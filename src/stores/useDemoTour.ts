@@ -174,7 +174,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     companyInvoice() {
       const trade = useTradeAccountsStore()
       const placed = useCommerceStore().orders.filter(o => o.channelId === channelId() && o.companyId === 'co-ta-4004-43017'
-        && o.paymentId && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
+        && o.paymentId && o.status !== 'Cancelled' && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
       const order = placed.find(o => o.poNumber === 'DUB-1048') ?? placed[0]
       const invoice = trade.invoiceFor(channelId(), order?.id ?? 64003)
       if (!invoice) return null

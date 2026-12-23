@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { companyOrders, manages } from '@/b2b/accounts'
-import { invoiceDate, invoiceStatus } from '@/b2b/invoices'
+import { invoiceStanding } from '@/b2b/invoices'
 import { localDateKey } from '@/maropay/model'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Order, OrderLineItem } from '@/stores/useCommerce'
@@ -136,7 +136,7 @@ const orders = computed(() => companyView.value
   : ordersOfShopper(commerce.orders, channelId.value, email.value))
 function invoiceText(order: Order) {
   const invoice = tradeAccounts.invoiceFor(channelId.value, order.id)
-  return invoice ? invoice.number + ' · ' + invoiceStatus(invoice, today()) + ' · Due ' + invoiceDate(invoice.due) : ''
+  return invoice ? invoice.number + ' · ' + invoiceStanding(invoice, today()) : ''
 }
 /** Lines a card shows before it says how many more there are. */
 const SHOWN_LINES = 3

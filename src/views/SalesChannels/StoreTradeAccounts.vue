@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, DOCUMENT_ASK_OPTIONS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, TRADE_ACCESS_OPTIONS, TRADE_DOCUMENT_KINDS, copySettings } from '@/b2b/settings'
 import type { OptionalTradeField, TradeSettings } from '@/b2b/settings'
 import { canApplyTheme } from '@/storefront/demoStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -43,11 +45,16 @@ const FIELD_LABELS: Record<OptionalTradeField, string> = {
 
 // The form works on a copy; Save writes it to the store.
 const form = ref<TradeSettings>(copySettings(DEFAULT_TRADE_SETTINGS))
+const openedWith = ref('')
 const tried = ref(false)
-watch(channelId, (id) => {
+function load(id: string): void {
   form.value = copySettings(trade.settingsFor(id))
+  openedWith.value = JSON.stringify(form.value)
   tried.value = false
-}, { immediate: true })
+}
+watch(channelId, load, { immediate: true })
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => JSON.stringify(form.value) !== openedWith.value), { beforeUnload: true, sameRoute: true })
 
 const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, form.value.defaultGroup])])
 /** What shoppers see with the choice made. */
@@ -79,7 +86,7 @@ function save(): void {
     minOrder: Number(form.value.minOrder),
     reviewDays: Number(form.value.reviewDays),
   })
-  tried.value = false
+  load(channelId.value)
   toast.success(`Business account settings for ${channel.value?.name ?? 'the store'} are saved.`)
 }
 </script>
@@ -226,5 +233,14 @@ function save(): void {
         />
       </MpFormGrid>
     </v-card>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>

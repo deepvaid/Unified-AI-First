@@ -1,3 +1,6 @@
+import { markRaw } from 'vue'
+import { VDialogTransition } from 'vuetify/components/transitions'
+import { returnFocusToMenuButton } from '@/utils/returnFocus'
 import {
   mp_color_light_background,
   mp_color_light_surface,
@@ -248,12 +251,15 @@ export const maropostDefaults = {
   // be set per component name — VSelect/VAutocomplete/VCombobox/VNumberInput
   // resolve the prop themselves and pass the boolean explicitly to their inner
   // VTextField, so a default on VTextField alone would be overridden.
+  // `persistentHint: true` keeps a hint's line in the form: a hint shown only while focused went
+  // away on mouse down, and the button below moved up from under the pointer.
   VTextField: {
     variant: 'outlined',
     density: 'comfortable',
     hideDetails: 'auto',
     color: 'primary',
     persistentPlaceholder: true,
+    persistentHint: true,
   },
   VSelect: {
     variant: 'outlined',
@@ -261,6 +267,7 @@ export const maropostDefaults = {
     hideDetails: 'auto',
     color: 'primary',
     persistentPlaceholder: true,
+    persistentHint: true,
   },
   VAutocomplete: {
     variant: 'outlined',
@@ -268,6 +275,7 @@ export const maropostDefaults = {
     hideDetails: 'auto',
     color: 'primary',
     persistentPlaceholder: true,
+    persistentHint: true,
   },
   VCombobox: {
     variant: 'outlined',
@@ -275,6 +283,7 @@ export const maropostDefaults = {
     hideDetails: 'auto',
     color: 'primary',
     persistentPlaceholder: true,
+    persistentHint: true,
   },
   VTextarea: {
     variant: 'outlined',
@@ -282,6 +291,7 @@ export const maropostDefaults = {
     hideDetails: 'auto',
     color: 'primary',
     persistentPlaceholder: true,
+    persistentHint: true,
   },
   // VFileInput has no persistentPlaceholder prop — it renders VField directly.
   // `active: true` pulls the same lever (permanent v-field--active).
@@ -291,6 +301,7 @@ export const maropostDefaults = {
     hideDetails: 'auto',
     color: 'primary',
     active: true,
+    persistentHint: true,
   },
   // Selection controls (P6-14). These had no defaults at all, so they fell through
   // to raw Vuetify — `hideDetails: false`, `density: 'default'` — which is why a
@@ -327,6 +338,7 @@ export const maropostDefaults = {
     hideDetails: 'auto',
     color: 'primary',
     persistentPlaceholder: true,
+    persistentHint: true,
   },
   // One toggle-group convention (P6-14). Three were in use — comfortable/outlined/
   // divided, compact/rounded-lg, and compact/rounded-lg/border — so a segmented
@@ -379,9 +391,13 @@ export const maropostDefaults = {
   // documenting a default that isn't true.
   VMenu: {
     offset: 4,
+    // Vuetify's own transition, with the one thing it leaves out (only Escape gave focus back).
+    transition: { component: markRaw(VDialogTransition), onBeforeLeave: returnFocusToMenuButton },
   },
   VTooltip: {
     location: 'top',
+    // Vuetify keeps every closed tooltip on the page as an empty, nameless role="tooltip".
+    eager: false,
     openDelay: 150,
     closeDelay: 0,
   },

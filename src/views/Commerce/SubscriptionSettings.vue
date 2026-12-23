@@ -5,9 +5,11 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { DEFAULT_SELF_SERVICE, copySelfService, selfServiceErrors } from '@/subscriptions/settings'
 import type { SelfServiceSettings } from '@/subscriptions/settings'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -37,16 +39,37 @@ const storeName = computed(() => stores.value.find((s) => s.id === storeId.value
 
 // The form works on a copy; Save writes it to the store's settings.
 const form = ref<SelfServiceSettings>(copySelfService(DEFAULT_SELF_SERVICE))
+const openedWith = ref('')
 const tried = ref(false)
+function load(id: string): void {
+  form.value = copySelfService(subscriptions.selfServiceFor(id))
+  openedWith.value = JSON.stringify(form.value)
+  tried.value = false
+}
 watch(stores, (list) => {
   if (!list.some((s) => s.id === storeId.value)) storeId.value = list[0]?.id ?? ''
 }, { immediate: true })
-watch(storeId, (id) => {
-  form.value = copySelfService(subscriptions.selfServiceFor(id))
-  tried.value = false
-}, { immediate: true })
+watch(storeId, load, { immediate: true })
+
+// Leaving the page and choosing another store both ask before they drop changes.
+const dirty = computed(() => JSON.stringify(form.value) !== openedWith.value)
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(dirty, { beforeUnload: true })
+const pendingStore = ref('')
+const confirmStore = ref(false)
+function chooseStore(id: string): void {
+  if (!dirty.value) {
+    storeId.value = id
+    return
+  }
+  pendingStore.value = id
+  confirmStore.value = true
+}
 
 const errors = computed(() => (tried.value ? selfServiceErrors(form.value) : {}))
+
+/** What the store's own words may still offer: "skipping and pausing". */
+const switchedOff = computed(() => [form.value.skip ? '' : 'skipping', form.value.pause ? '' : 'pausing'].filter(Boolean).join(' and '))
 
 /** The longest pause, typed: empty is until the subscriber resumes it. */
 const maxPause = computed({
@@ -72,8 +95,7 @@ function save(): void {
     cutoffDays: Number(form.value.cutoffDays),
     cancelReasons: form.value.cancelReasons.map((reason) => reason.trim()),
   })
-  form.value = copySelfService(subscriptions.selfServiceFor(storeId.value))
-  tried.value = false
+  load(storeId.value)
   toast.success(`Subscription settings for ${storeName.value} are saved.`)
 }
 </script>
@@ -102,14 +124,15 @@ function save(): void {
       <MpFormGrid :cols="2">
         <v-select
           v-if="stores.length > 1"
-          v-model="storeId"
+          :model-value="storeId"
           :items="stores"
           item-title="name"
           item-value="id"
           label="Store"
-          hint="Each store keeps its own settings. Switching store drops changes that are not saved."
+          hint="Each store keeps its own settings."
           persistent-hint
           class="mp-form-grid__full"
+          @update:model-value="chooseStore"
         />
 
         <MpFormSection title="What subscribers can do" :heading-level="2" />
@@ -125,6 +148,10 @@ function save(): void {
           persistent-hint
           class="mp-form-grid__full"
         />
+        <MpAlert v-if="switchedOff" tone="info" class="mp-form-grid__full">
+          With {{ switchedOff }} off, the purchase options, the Subscription collection and the checkout do not offer it.
+          Text written for the theme’s own sections, the store’s pages and the chatbot stays as it is, so check what it says.
+        </MpAlert>
 
         <MpFormSection title="Timing" :heading-level="2" />
         <v-text-field
@@ -174,5 +201,22 @@ function save(): void {
         </div>
       </MpFormGrid>
     </v-card>
+
+    <MpConfirmDialog
+      v-model="confirmStore"
+      danger
+      :title="leaveTitle"
+      :message="`Your changes for ${storeName} are not saved. Choosing another store discards them.`"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="storeId = pendingStore"
+    />
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>

@@ -7,11 +7,15 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import CampaignEmailPreview from '@/components/marketing/CampaignEmailPreview.vue'
 import CampaignContentEditor from '@/components/marketing/CampaignContentEditor.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useToast } from '@/composables/useToast'
+import { useAudience } from '@/composables/useAudience'
+import { emailCampaignGaps, isEditable, isPastSend, isWaiting, reachText, sentence } from '@/marketing/campaignRules'
+import { localDateKey } from '@/utils/localDate'
 import {
   useCampaignsStore,
   type Campaign,
@@ -19,7 +23,6 @@ import {
   type CampaignRecurringSchedule,
   type CampaignScheduleMethod,
 } from '@/stores/useCampaigns'
-import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { useContentStore } from '@/stores/useContent'
 import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
@@ -34,7 +37,6 @@ import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingA
 const router = useRouter()
 const route = useRoute()
 const store = useCampaignsStore()
-const contactsStore = useContactsStore()
 const cdpStore = useCdpEntitiesStore()
 const contentStore = useContentStore()
 const assetsStore = useMarketingAssetsStore()
@@ -64,20 +66,20 @@ const audienceTableIds = ref<number[]>([])
 const brand = ref('Maropost')
 const BRAND_OPTIONS = ['Maropost', 'Storefront Co', 'Wholesale Division']
 
-const listItems = computed(() => cdpStore.lists.map(l => ({ title: `${l.name} (${l.count.toLocaleString()})`, value: l.id })))
-const segmentItems = computed(() => contactsStore.segments.map(s => ({ title: `${s.name} (${s.count.toLocaleString()})`, value: s.id })))
-const tableItems = computed(() => cdpStore.tables.map(t => ({ title: `${t.name} (${t.rows.toLocaleString()})`, value: t.id })))
-const journeyItems = computed(() => store.journeys.map(j => ({ title: j.name, value: j.id })))
-const secureListItems = computed(() => cdpStore.secureLists.map(l => ({ title: `${l.name} (${l.contacts.toLocaleString()})`, value: l.id })))
+const suppressListIds = ref<number[]>([])
+const suppressJourneyIds = ref<number[]>([])
+const suppressSegmentIds = ref<number[]>([])
+const suppressSecureListIds = ref<number[]>([])
+const suppressCount = computed(() =>
+  suppressListIds.value.length + suppressJourneyIds.value.length + suppressSegmentIds.value.length + suppressSecureListIds.value.length,
+)
 
+const { listItems, segmentItems, tableItems, journeyItems, secureListItems, chosen, reach, describe, sourceIdsNamed } = useAudience(
+  { listIds: audienceListIds, segmentIds: audienceSegmentIds, tableIds: audienceTableIds },
+  { listIds: suppressListIds, segmentIds: suppressSegmentIds, journeyIds: suppressJourneyIds, secureListIds: suppressSecureListIds },
+)
 const audienceCount = computed(() => audienceListIds.value.length + audienceSegmentIds.value.length + audienceTableIds.value.length)
-const audienceContactTotal = computed(() => {
-  const listTotal = audienceListIds.value.reduce((sum, id) => sum + (cdpStore.lists.find(l => l.id === id)?.count ?? 0), 0)
-  const segmentTotal = audienceSegmentIds.value.reduce((sum, id) => sum + (contactsStore.segments.find(s => s.id === id)?.count ?? 0), 0)
-  const tableTotal = audienceTableIds.value.reduce((sum, id) => sum + (cdpStore.tables.find(t => t.id === id)?.rows ?? 0), 0)
-  return listTotal + segmentTotal + tableTotal
-})
-const zeroContactAudience = computed(() => audienceCount.value > 0 && audienceContactTotal.value === 0)
+const zeroContactAudience = computed(() => audienceCount.value > 0 && reach.value.contacts === 0)
 
 // Sender — UAT autofills these from the selected list's saved profile. The
 // source does it silently; here the fill is announced (autofilledFrom alert)
@@ -112,14 +114,6 @@ function toggleAllSegments() {
 function toggleAllTables() {
   audienceTableIds.value = audienceTableIds.value.length === tableItems.value.length ? [] : tableItems.value.map(i => i.value)
 }
-
-const suppressListIds = ref<number[]>([])
-const suppressJourneyIds = ref<number[]>([])
-const suppressSegmentIds = ref<number[]>([])
-const suppressSecureListIds = ref<number[]>([])
-const suppressCount = computed(() =>
-  suppressListIds.value.length + suppressJourneyIds.value.length + suppressSegmentIds.value.length + suppressSecureListIds.value.length,
-)
 
 // ── Step 3 — Content ──────────────────────────────────────────────────────────
 const contentId = ref<number | null>(null)
@@ -197,50 +191,20 @@ function sendTest() {
 onBeforeUnmount(() => { if (testTimer) clearTimeout(testTimer) })
 
 // ── Validity ──────────────────────────────────────────────────────────────────
-const step1Valid = computed(() => name.value.trim().length > 0 && subject.value.trim().length > 0)
-const step2Valid = computed(() =>
-  audienceCount.value > 0 && senderName.value.trim().length > 0 && senderEmail.value.trim().length > 0
-  && replyTo.value.trim().length > 0 && address.value.trim().length > 0,
-)
-const step3Valid = computed(() => contentId.value !== null)
-const step4Valid = computed(() => {
-  if (scheduleMethod.value === null) return false
-  if (scheduleMethod.value === 'send_now') return true
-  if (scheduleMethod.value === 'recurring') {
-    return recurringMode.value === 'day-of-week'
-      ? recurringDays.value.length > 0 && recurringTime.value.length > 0
-      : recurringTime.value.length > 0
-  }
-  return scheduleDate.value.length > 0 && scheduleTime.value.length > 0
-})
-
-const stepValid = computed(() => {
-  if (step.value === 1) return step1Valid.value
-  if (step.value === 2) return step2Valid.value
-  if (step.value === 3) return step3Valid.value
-  if (step.value === 4) return step4Valid.value
-  return step4Valid.value
-})
-
-const stepHint = computed(() => {
-  if (step.value === 1) return 'Add a campaign name and subject line to continue.'
-  if (step.value === 2) return 'Select at least one list, segment, or table, and complete the sender details.'
-  if (step.value === 3) return 'Choose content to continue.'
-  if (step.value === 4) {
-    if (scheduleMethod.value === null) return 'Choose a send method to continue.'
-    if (scheduleMethod.value === 'recurring') return 'Pick at least one weekday and a time.'
-    return 'Pick a send date and time to continue.'
-  }
-  return ''
-})
+// One list of what is missing, for the steps, the Review and the final button (src/marketing/campaignRules.ts).
+// A function, not only a computed: a date can pass while the page is open.
+const findGaps = () => emailCampaignGaps(buildInput(), reach.value, new Date())
+const gaps = computed(findGaps)
+const stepValid = computed(() => !gaps.value.some(g => step.value === totalSteps || g.step === step.value))
+const stepHint = computed(() => (step.value === totalSteps
+  ? 'Something is still missing. See the top of this page.'
+  : gaps.value.find(g => g.step === step.value)?.message ?? ''))
+const scheduleErrors = computed(() =>
+  (scheduleDate.value && isPastSend(scheduleDate.value, scheduleTime.value, new Date()) ? ['Pick a date and time that haven’t passed yet'] : []))
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 function buildInput(): CampaignDraftInput {
-  const parts: string[] = []
-  if (audienceListIds.value.length) parts.push(`${audienceListIds.value.length} list${audienceListIds.value.length > 1 ? 's' : ''}`)
-  if (audienceSegmentIds.value.length) parts.push(`${audienceSegmentIds.value.length} segment${audienceSegmentIds.value.length > 1 ? 's' : ''}`)
-  if (audienceTableIds.value.length) parts.push(`${audienceTableIds.value.length} table${audienceTableIds.value.length > 1 ? 's' : ''}`)
-  const method = scheduleMethod.value ?? 'send_now'
+  const method = scheduleMethod.value
 
   return {
     kind: 'email',
@@ -248,7 +212,7 @@ function buildInput(): CampaignDraftInput {
     subject: subject.value,
     preheader: preheader.value,
     tag: tag.value ?? '',
-    audienceSummary: parts.length ? parts.join(' · ') : '',
+    ...describe(),
     audienceListIds: [...audienceListIds.value],
     audienceSegmentIds: [...audienceSegmentIds.value],
     audienceTableIds: [...audienceTableIds.value],
@@ -267,8 +231,9 @@ function buildInput(): CampaignDraftInput {
     dynamicPreview: dynamicPreview.value,
     spamCheckResult: spamScore.value !== null ? `Spam score ${spamScore.value} — all clear` : null,
     spamScore: spamScore.value,
-    scheduleType: method === 'send_now' ? 'now' : 'scheduled',
-    scheduleMethod: method,
+    scheduleType: method === null || method === 'send_now' ? 'now' : 'scheduled',
+    // Left out until one is chosen: a draft must not reopen with Send now already picked.
+    scheduleMethod: method ?? undefined,
     recurring: method === 'recurring'
       ? { mode: recurringMode.value, days: [...recurringDays.value], interval: recurringInterval.value, time: recurringTime.value }
       : undefined,
@@ -298,13 +263,15 @@ const {
 } = useDirtyLeaveGuard(isDirty, {
   title: 'Leave campaign wizard?',
   message: 'You have unsaved changes. Leaving now will discard them.',
+  beforeUnload: true,
 })
 
-/** Auto-saves the wizard as a Draft (or, on the final action, finalizes it). Silently no-ops until Step 1 is valid. */
+/** Saves what is filled in as a Draft (or, on the final action, finalizes it). With nothing changed there is nothing to save. */
 function saveProgress(finalize = false) {
-  if (!step1Valid.value) return
+  if (!finalize && !isDirty.value) return
   const input = buildInput()
-  if (draftId.value == null) {
+  // Also when another tab deleted it meanwhile.
+  if (draftId.value == null || !store.getCampaign(draftId.value)) {
     draftId.value = store.createCampaign(input, finalize)
   } else {
     store.updateCampaignDraft(draftId.value, input, finalize)
@@ -317,6 +284,10 @@ const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll
   canAdvance: () => stepValid.value,
   onNavigate: (_from, to) => {
     saveProgress()
+    // The address names the draft, so a refresh comes back to it.
+    if (draftId.value != null && Number(route.query.id) !== draftId.value) {
+      void router.replace({ query: { ...route.query, id: String(draftId.value) } })
+    }
     if (to === 4 && !testSubject.value) testSubject.value = `Test — ${subject.value}`
   },
 })
@@ -324,7 +295,7 @@ const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll
 function saveDraft() {
   saveProgress(false)
   allowNextLeave()
-  toast.success('Draft saved')
+  if (draftSavedChip.value) toast.success(scheduledFor.value ? 'Draft saved. It won’t send until you schedule it again.' : 'Draft saved')
   router.push(campaignsRoute.value)
 }
 
@@ -336,23 +307,29 @@ const finalizeLabel = computed(() => {
   return 'Schedule campaign'
 })
 const finalizeMessage = computed(() => {
-  const audience = audienceContactTotal.value.toLocaleString()
-  if (scheduleMethod.value === 'send_now') return `"${name.value}" will start sending to ${audience} contacts immediately.`
-  if (scheduleMethod.value === 'recurring') return `"${name.value}" will send on its recurring schedule to ${audience} contacts.`
-  return `"${name.value}" will be scheduled for ${scheduleDate.value} at ${scheduleTime.value} to ${audience} contacts.`
+  const audience = reachText(reach.value)
+  if (scheduleMethod.value === 'send_now') return `"${name.value}" will start sending to ${audience} immediately.`
+  if (scheduleMethod.value === 'recurring') return `"${name.value}" will send on its recurring schedule to ${audience}.`
+  return `"${name.value}" will be scheduled for ${scheduleDate.value} at ${scheduleTime.value} to ${audience}.`
 })
 const finalizeConsequences = computed(() => {
-  const items = [`Audience: ${audienceContactTotal.value.toLocaleString()} contacts across ${audienceCount.value} source${audienceCount.value === 1 ? '' : 's'}`]
+  const items = [`Audience: ${reachText(reach.value)} across ${reach.value.sources} source${reach.value.sources === 1 ? '' : 's'}`]
   if (scheduleMethod.value === 'send_now') items.push('A send cannot be recalled once it starts')
   else items.push('You can pause or edit it from Email Campaigns until it starts sending')
   return items
 })
 
+/** True, and says why, when something is missing now. */
+function refuseIncomplete(): boolean {
+  const missing = findGaps()[0]
+  if (missing) toast.error(missing.message, { title: 'This campaign can’t go out yet' })
+  return !!missing
+}
 function requestFinalize() {
-  if (!step4Valid.value) return
-  confirmFinalize.value = true
+  if (!refuseIncomplete()) confirmFinalize.value = true
 }
 function finalizeCampaign() {
+  if (refuseIncomplete()) return
   saveProgress(true)
   allowNextLeave()
   toast.success(scheduleMethod.value === 'send_now'
@@ -362,10 +339,22 @@ function finalizeCampaign() {
 }
 
 // ── Edit hydration ────────────────────────────────────────────────────────────
+/** When the campaign being edited was scheduled to go out, in words; null for a draft. */
+const scheduledFor = ref<string | null>(null)
+
 function hydrateFrom(campaign: Campaign) {
   draftId.value = campaign.id
+  if (isWaiting(campaign.status)) scheduledFor.value = campaign.sentDate ? `scheduled for ${campaign.sentDate}` : 'sending on a recurring schedule'
   const c = campaign.config
-  if (!c) { name.value = campaign.name; return }
+  if (!c) {
+    // A sample has never been through the wizard: it has a name, its audience and maybe a date.
+    name.value = campaign.name
+    const audience = sourceIdsNamed(campaign.listName)
+    audienceListIds.value = audience.listIds
+    audienceSegmentIds.value = audience.segmentIds
+    scheduleDate.value = campaign.sentDate ?? ''
+    return
+  }
   name.value = c.name
   subject.value = c.subject
   preheader.value = c.preheader
@@ -387,7 +376,7 @@ function hydrateFrom(campaign: Campaign) {
   showPreviewLink.value = c.showPreviewLink
   dynamicPreview.value = c.dynamicPreview
   spamScore.value = c.spamScore ?? null
-  scheduleMethod.value = c.scheduleMethod ?? (c.scheduleType === 'now' ? 'send_now' : 'tzo')
+  scheduleMethod.value = c.scheduleMethod ?? null
   scheduleDate.value = c.scheduleDate ?? ''
   scheduleTime.value = c.scheduleTime ?? '09:00'
   preSendCalc.value = c.optimizations.preSend
@@ -426,6 +415,10 @@ onMounted(() => {
       void router.replace({ name: 'CreateAbCampaign', params: { accountId: accountId.value }, query: route.query })
       return
     }
+    if (!isEditable(existing.status)) {
+      void router.replace({ name: 'CampaignReport', params: { accountId: accountId.value, id: String(existing.id) } })
+      return
+    }
     hydrateFrom(existing)
     editingExisting.value = true
     step.value = 1
@@ -447,10 +440,6 @@ onMounted(() => {
 const pageTitle = computed(() => (editingExisting.value ? 'Edit email campaign' : 'New email campaign'))
 
 // ── Review helpers ────────────────────────────────────────────────────────────
-const selectedListNames = computed(() => audienceListIds.value.map(id => cdpStore.lists.find(l => l.id === id)?.name ?? `List ${id}`))
-const selectedSegmentNames = computed(() => audienceSegmentIds.value.map(id => contactsStore.segments.find(s => s.id === id)?.name ?? `Segment ${id}`))
-const selectedTableNames = computed(() => audienceTableIds.value.map(id => cdpStore.tables.find(t => t.id === id)?.name ?? `Table ${id}`))
-
 const scheduleSummary = computed(() => {
   if (scheduleMethod.value === null) return 'Not chosen yet'
   const method = SCHEDULE_METHODS.find(m => m.value === scheduleMethod.value)?.title ?? ''
@@ -477,9 +466,13 @@ const scheduleSummary = computed(() => {
     @back="prevStep"
   >
     <template #actions>
-      <v-chip v-if="draftSavedChip" size="small" variant="tonal" color="success" class="font-weight-medium">Draft saved</v-chip>
+      <v-chip v-if="draftSavedChip && !isDirty" size="small" variant="tonal" color="success" class="font-weight-medium">Draft saved</v-chip>
       <v-btn variant="text" class="text-none text-medium-emphasis" @click="saveDraft">Save &amp; exit</v-btn>
     </template>
+
+    <MpAlert v-if="scheduledFor && !draftSavedChip" tone="info" live="off" class="mb-6">
+      This campaign is {{ scheduledFor }}. If you change it, it becomes a draft and won’t send until you schedule it again.
+    </MpAlert>
 
     <!-- Step 1: Campaign details -->
     <MpWizardStepCard v-if="step === 1" title="Campaign details" description="Name your campaign and write the subject line recipients will see.">
@@ -550,10 +543,10 @@ const scheduleSummary = computed(() => {
               Select at least one list, segment, or table.
             </v-alert>
             <v-alert v-else-if="zeroContactAudience" type="warning" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
-              The selected sources have 0 contacts. The campaign cannot send until the audience includes at least 1 contact.
+              Nobody would receive this campaign: the selected sources have 0 contacts, or are suppressed below.
             </v-alert>
             <v-alert v-else type="success" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2" icon="user-check">
-              {{ audienceContactTotal.toLocaleString() }} contacts across {{ audienceCount }} source{{ audienceCount > 1 ? 's' : '' }}.
+              {{ sentence(reachText(reach)) }} across {{ reach.sources }} source{{ reach.sources === 1 ? '' : 's' }}.
             </v-alert>
           </MpFormGrid>
 
@@ -661,7 +654,7 @@ const scheduleSummary = computed(() => {
             />
 
             <template v-if="isDated">
-              <v-text-field v-model="scheduleDate" label="Select date *" type="date" />
+              <v-text-field v-model="scheduleDate" label="Select date *" type="date" :min="localDateKey(new Date())" :error-messages="scheduleErrors" />
               <v-text-field v-model="scheduleTime" label="Select time *" type="time" />
               <v-switch
                 v-model="preSendCalc"
@@ -748,9 +741,11 @@ const scheduleSummary = computed(() => {
     <!-- Step 5: Review -->
     <MpWizardStepCard v-if="step === 5" title="Review" description="Final review of your campaign before it goes out.">
 
-          <v-alert v-if="zeroContactAudience" type="warning" variant="tonal" density="compact" rounded="lg" class="text-body-2 mb-6">
-            The selected audience has 0 contacts — the campaign cannot send until at least 1 contact is included.
-          </v-alert>
+          <MpAlert v-if="gaps.length" tone="warning" title="Before this campaign can go out" live="polite" class="mb-6">
+            <ul class="pl-4">
+              <li v-for="gap in gaps" :key="gap.message">{{ stepTitles[gap.step - 1] }}: {{ gap.message }}</li>
+            </ul>
+          </MpAlert>
 
           <section class="d-flex flex-column ga-6">
             <div>
@@ -775,12 +770,11 @@ const scheduleSummary = computed(() => {
                 <dt>Audience</dt>
                 <dd>
                   <div class="d-flex flex-wrap ga-1">
-                    <v-chip v-for="n in selectedListNames" :key="`l-${n}`" size="small" variant="tonal">{{ n }}</v-chip>
-                    <v-chip v-for="n in selectedSegmentNames" :key="`s-${n}`" size="small" variant="tonal">{{ n }}</v-chip>
-                    <v-chip v-for="n in selectedTableNames" :key="`t-${n}`" size="small" variant="tonal">{{ n }}</v-chip>
+                    <v-chip v-for="source in chosen" :key="`${source.kind}-${source.id}`" size="small" variant="tonal">{{ source.name }}</v-chip>
                     <span v-if="!audienceCount" class="text-medium-emphasis">None selected</span>
                   </div>
                 </dd>
+                <dt>Contacts</dt><dd>{{ sentence(reachText(reach)) }}</dd>
                 <dt>Suppressed</dt><dd>{{ suppressCount ? `${suppressCount} source${suppressCount > 1 ? 's' : ''}` : 'None' }}</dd>
                 <dt>From</dt><dd>{{ senderName }} &lt;{{ senderEmail }}&gt;</dd>
                 <dt>Reply to</dt><dd>{{ replyTo }}</dd>
@@ -824,7 +818,7 @@ const scheduleSummary = computed(() => {
       </v-btn>
       <template v-else>
         <v-btn variant="outlined" class="text-none" @click="saveDraft">Save draft</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="rocket" :disabled="!step4Valid" @click="requestFinalize">
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="rocket" :disabled="gaps.length > 0" @click="requestFinalize">
           {{ finalizeLabel }}
         </v-btn>
       </template>

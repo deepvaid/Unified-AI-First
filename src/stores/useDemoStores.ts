@@ -25,6 +25,7 @@ import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
+import { DEFAULT_SELF_SERVICE } from '@/subscriptions/settings'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
 import type { DemoStoreBlueprint, DemoStoreId, StoreSnapshot } from '@/storefront/demoStores'
 import {
@@ -240,7 +241,7 @@ export const useDemoStores = defineStore('demoStores', () => {
 
   /** The store's storefront has a wishlist now: the sections drawing, with the header's wishlist tool. */
   function showsWishlist(channel: SalesChannel): boolean {
-    return useStoreThemesStore().themeForChannel(channel.id)?.styles.drawing === 'sections'
+    return useStoreThemesStore().publishedThemeFor(channel.id)?.styles.drawing === 'sections'
       && useStorefrontStore().chromeFor(channel).headerTools.includes('wishlist')
   }
 
@@ -267,7 +268,15 @@ export const useDemoStores = defineStore('demoStores', () => {
       subscribers: subscriptions.contracts.filter((contract) => contract.channelId === channel.id).length,
       tradeOnly: trade.settingsFor(channel.id).access === 'approved',
       tradeBuyers: trade.applicationsFor(channel.id).filter((app) => app.status === 'Approved' && !app.revoked).length,
+      businessAccounts: trade.settingsFor(channel.id).enabled,
+      priceLists: useProductExtrasStore().priceListsFor(channel.id).length,
+      selfServiceSet: selfServiceSet(channel.id),
     }
+  }
+
+  /** The merchant changed what the store's subscribers can do themselves. */
+  function selfServiceSet(channelId: string): boolean {
+    return JSON.stringify(useSubscriptionsStore().selfServiceFor(channelId)) !== JSON.stringify(DEFAULT_SELF_SERVICE)
   }
 
   /** What applying `blueprintId` to the store does, one line each, for its confirm dialog. Empty when it cannot. */
@@ -294,7 +303,10 @@ export const useDemoStores = defineStore('demoStores', () => {
     const connected = !!channel.webStore?.merchandiseConnected
     // Who saw prices before: the store's own theme's trade settings, or (blank) everyone.
     const accessBefore = seed?.trade?.settings.access ?? 'everyone'
-    const accessNow = useTradeAccountsStore().settingsFor(channelId).access
+    const trade = useTradeAccountsStore()
+    const accessNow = trade.settingsFor(channelId).access
+    const hasTrade = !!seed?.trade || trade.settingsFor(channelId).enabled || trade.applicationsFor(channelId).length > 0 || useProductExtrasStore().priceListsFor(channelId).length > 0
+    const launchSteps = useStoreLaunchStore().markedCount(channelId)
     return {
       original: original ? demoStoreFor(original).card.name : null,
       applied: running && running !== original ? demoStoreFor(running).card.name : null,
@@ -308,6 +320,11 @@ export const useDemoStores = defineStore('demoStores', () => {
       ...(showsWishlist(channel) ? { wishlist: true } : {}),
       ...(started !== connected ? { connectionBack: started ? 'connected' as const : 'disconnected' as const } : {}),
       ...(accessBefore !== accessNow ? { accessBack: accessBefore } : {}),
+      ...(hasTrade ? { trade: true } : {}),
+      ...(selfServiceSet(channelId) ? { selfServiceSet: true } : {}),
+      ...(useCheckoutSettingsStore().isSet(channelId) ? { checkoutSet: true } : {}),
+      ...(launchSteps ? { launchSteps } : {}),
+      ...(useAddressBookStore().isChanged(channelId) ? { addressesChanged: true } : {}),
     }
   }
 

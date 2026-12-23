@@ -13,9 +13,11 @@ import StorefrontAnchor from './StorefrontAnchor.vue'
 const props = defineProps<{
   /** The store's active plans, the preselected one first. */
   plans: SubscriptionPlan[]
+  /** Whether subscribers may skip and pause themselves (the store's self-service settings). */
+  can?: { skip: boolean; pause: boolean }
 }>()
 
-const terms = computed(() => cancelTermsText(props.plans))
+const terms = computed(() => cancelTermsText(props.plans, props.can))
 </script>
 
 <template>

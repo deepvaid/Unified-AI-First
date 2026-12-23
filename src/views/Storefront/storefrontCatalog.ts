@@ -1,7 +1,7 @@
 import { parseDecimal, zero } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
-import { productHandle, toHandle } from '@/storefront/handles'
+import { productByHandle, productHandle, toHandle } from '@/storefront/handles'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import type { SalesChannel } from '@/stores/useSalesChannels'
 import { canApplyTheme } from '@/storefront/demoStores'
@@ -32,12 +32,11 @@ export function storefrontProducts(products: Product[], channelId: string): Prod
   return sold.map((product) => withTradePrices(product, pct, currency))
 }
 
-// `/products/<name>-<id>`; the rule lives in src/storefront/handles.ts and is still exported from here.
+// A product's address; the rule lives in src/storefront/handles.ts and is still exported from here.
 export { productHandle }
 
 export function productFromHandle(products: Product[], channelId: string, handle: string): Product | undefined {
-  const id = Number(/-(\d+)$/.exec(handle)?.[1] ?? Number.NaN)
-  return storefrontProducts(products, channelId).find((p) => p.id === id)
+  return productByHandle(storefrontProducts(products, channelId), handle)
 }
 
 export interface StorefrontCollection {

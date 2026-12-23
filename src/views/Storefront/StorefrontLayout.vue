@@ -40,7 +40,7 @@ import { announce } from './storefrontAnnouncer'
 
 // A Maropost web store as its shoppers see it — full page, no admin chrome. Opened
 // from Themes › Show store and the store editor's View store. It draws the store's
-// current theme (colours, fonts, corner radius as CSS custom properties) and the
+// theme as last published, never the builder's draft (colours, fonts, corner radius as CSS custom properties) and the
 // header and footer the storefront renders (useStorefront; drawn by StorefrontHeader
 // and StorefrontFooter). Neelam-Store's is the
 // UAT crawl (docs/rebuild/neelam-store/CRAWL-SUMMARY.md). How the store takes
@@ -74,7 +74,7 @@ function link(href: string): string {
 }
 
 const channel = computed(() => found.value!)
-const theme = computed(() => (found.value ? themes.themeForChannel(found.value.id) : undefined))
+const theme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
 const chrome = computed(() => storefronts.chromeFor(channel.value))
 const currency = computed(() => found.value?.webStore?.currency ?? maropay.account?.currency ?? 'USD')
 // Kronor are shown whole ("586 kr" for 585,90): only the display is rounded, the order keeps the exact amount.

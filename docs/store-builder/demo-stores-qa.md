@@ -135,7 +135,7 @@ Vitaheal first.
 
 | # | Check | Expected |
 |---|---|---|
-| 4.11 | Restore Vitaheal first. Put Unwind in the cart on the Vitaheal storefront tab. Then, in the admin, **Apply** on the Northfold card. | Dialog "Apply Northfold to Vitaheal (demo)?", "Vitaheal (demo) becomes a copy of the Northfold store.", danger button **Apply theme**, and these lines: 20 products replace the 19 in this store; Northfold’s look, 6 collections, 8 pages and menus replace this store’s; 3 campaigns, 9 search rules and 5 size charts replace this store’s; The chatbot answers as a clothing store; Search works once this store connects to Merchandise Cloud; This store’s two subscription plans are paused, so no one new can subscribe; its nine subscribers keep their subscriptions; Changes you made to this store’s products and campaigns are not kept: a restore brings back the original store, not your changes; Orders already placed stay. The cart is emptied; Restore original store puts this store back as it started. No "Prices change" line: both stores sell in US dollars. |
+| 4.11 | Restore Vitaheal first. Put Unwind in the cart on the Vitaheal storefront tab. Then, in the admin, **Apply** on the Northfold card. | Dialog "Apply Northfold to Vitaheal (demo)?", "Vitaheal (demo) becomes a copy of the Northfold store.", danger button **Apply theme**, and these lines: 20 products replace the 19 in this store; Northfold’s look, 6 collections, 5 pages and menus replace this store’s; 3 campaigns, 9 search rules and 5 size charts replace this store’s; The chatbot answers as a clothing store; Business accounts are switched off, with their minimum order and bank transfer. Applications and approved buyers stay; This store’s price list is removed, so approved buyers pay the usual prices; Search works once this store connects to Merchandise Cloud; This store’s two subscription plans are paused, so no one new can subscribe; its nine subscribers keep their subscriptions; Changes you made to this store’s theme, products, pages, menus and campaigns are not kept: a restore brings back the original store, not your changes; Orders already placed stay. The cart is emptied; Restore original store puts this store back as it started. No "Prices change" line: both stores sell in US dollars. |
 | 4.12 | Press **Apply theme**. | Toast "Vitaheal (demo) is now a copy of Northfold" with **Show store**, which opens the storefront in a new tab. |
 | 4.13 | The storefront tab that was already open. | It shows Northfold's look, products and dollar prices without a reload. The cart says "This store changed while you were shopping, so your cart was emptied: Unwind." with **Got it**. |
 | 4.14 | The Themes page now. | Current theme Northfold, "Copied from Northfold on {today}", **Restore original store**. The Northfold card says Current theme. The Vitaheal card offers **Restore original store** and says its showcase store runs Northfold right now, so it can't be previewed. |
@@ -163,11 +163,11 @@ Vitaheal first.
 |---|---|---|
 | 4.27 | Sales channels › Create sales channel › Web Store, **Enable Store Builder** on. | Four steps: Choose type, Configure, Theme, Review. |
 | 4.28 | The Theme step. | "Start from a theme". **Blank** is selected. One card per theme with its thumbnail, kind and "Prices in …". Tab reaches each card and Space selects it. |
-| 4.29 | Name it "Test Garage", pick **Torqline**, go to Review. | "Starts with": "A copy of Torqline: 21 products, 9 collections, 7 pages and 3 campaigns, priced in US dollars". |
+| 4.29 | Name it "Test Garage", pick **Torqline**, go to Review. | "Starts with": "A copy of Torqline: 21 products, 9 collections, 4 pages and 3 campaigns, priced in US dollars". |
 | 4.30 | **Create sales channel**. | The store page opens on "Setting up Test Garage": four steps (five with Merchandise Cloud on), one running at a time, each saying Done, In progress or Waiting. The chip beside the name reads "Setting up", and there are no tabs, Preview or Edit theme yet. |
 | 4.30a | Reload while it is setting up. | The same step is running: setup did not start again. |
 | 4.30b | Wait a few seconds. | Toast "Test Garage is ready" with **Show store**. The overview appears with **Launch your store**, "5 of 8 steps done": a location, the first product, the theme, payments and the address are done. |
-| 4.30c | Press **Mark as done** on **Check your shipping**. Reload. | Toast "Marked as done: check your shipping". "6 of 8 steps done", also after the reload. |
+| 4.30c | Press **Mark as done** on **Check your shipping**. Reload. | Toast "Marked as done: check your shipping". "6 of 8 steps done", also after the reload. **Mark as not done** takes it back. |
 | 4.30d | **Open tax categories**, then Back. **Manage** on payments, then Back. | Each opens its page; nothing is a dead end. |
 | 4.30e | Mark the last two steps done. | "Every step is done" and a green "Your store is ready to launch" with **View store**, which opens the storefront in a new tab. |
 | 4.30f | At 375 px. | The checklist is one column, each step's buttons under its words. No sideways scroll. |
@@ -421,7 +421,8 @@ or restored elsewhere.
 | # | Check | Expected |
 |---|---|---|
 | B.1 | Change a product, a size chart, a campaign, a search rule, the chatbot and a theme section on a demo store, then reload. | Every change stays. |
-| B.2 | Edit a menu or a page, then reload. | The edit is gone: menus, pages, collections and the header and footer are not kept in the browser. |
+| B.2 | Edit the Main menu and a page, then reload, and open the storefront in a new tab. | Both edits stay, and the storefront shows them. Collections are not kept in the browser. |
+| B.2b | With the storefront open in a second tab, change a section in the theme builder, then press **Publish**. | The second tab does not change with the edit, and follows the Publish without a reload. |
 | B.3 | With the storefront open in a second tab, change a product in the admin. | The second tab follows without a reload. |
 | B.4 | With the storefront open in a second tab, apply a theme, then restore. | The second tab switches theme and back without a reload. Its cart is emptied each time. |
 | B.5 | With the sales channels list open in a second tab, create a store, then delete it. | The second tab's list gains it, then loses it. |

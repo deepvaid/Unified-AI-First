@@ -4,7 +4,7 @@
 // products published with their sync status, the orders, the tracking sent back, returns,
 // cancellations and recent activity. Day-to-day work stays in Maropost's own modules: products in
 // Products, orders in Orders (where the channel is named).
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -18,6 +18,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MarketplaceConnectionCard from '@/components/marketplace/MarketplaceConnectionCard.vue'
 import MarketplaceActivityFeed from '@/components/marketplace/MarketplaceActivityFeed.vue'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useMarketplacesStore, type MarketplaceChannel } from '@/stores/useMarketplaces'
@@ -140,6 +141,14 @@ function retry(indexes: number[]) {
   toast.success(`${marketplace.value.brandLabel} usually answers within a few minutes.`, {
     title: indexes.length === 1 ? 'Listing sent again' : `${indexes.length} listings sent again`,
   })
+}
+
+/** A row's own Retry goes with the press: a keyboard goes on to the next one, or to the heading after the last. */
+async function retryRow(index: number) {
+  retry([index])
+  await nextTick()
+  document.querySelector<HTMLElement>('.marketplace-detail__retry')?.focus()
+  void keepFocusOnPage()
 }
 
 function showFailed() {
@@ -333,7 +342,7 @@ function disconnect() {
           </template>
           <template #item.lastSyncedAt="{ item }">{{ formatAt(item.lastSyncedAt) }}</template>
           <template #item.actions="{ item }">
-            <v-btn v-if="item.status === 'failed'" variant="text" size="small" class="text-none" @click="retry([item.productIndex])">Retry</v-btn>
+            <v-btn v-if="item.status === 'failed'" variant="text" size="small" class="text-none marketplace-detail__retry" @click="retryRow(item.productIndex)">Retry</v-btn>
           </template>
           <template #no-data>
             <MpEmptyState icon="package" title="No products here" :description="statusFilter.length || productSearch ? 'Nothing matches these filters.' : `No products are listed on ${marketplace.label} yet.`" />

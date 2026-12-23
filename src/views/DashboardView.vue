@@ -15,6 +15,8 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { accentToVuetifyColor } from '@/components/dashboards/dashboardOptions'
 import type { WidgetSize } from '@/components/dashboards/widgetSizePresets'
+import { BUSINESS } from '@/business/profile'
+import { canCompare } from '@/stores/dashboards/period'
 import type {
   Dashboard,
   DashboardComparisonMode,
@@ -89,7 +91,6 @@ const comparisonOptions: Array<{ title: string; value: DashboardComparisonMode }
   { title: 'No comparison', value: 'none' },
   { title: 'Previous period', value: 'previous_period' },
   { title: 'Previous year', value: 'previous_year' },
-  { title: 'Custom comparison', value: 'custom' },
 ]
 
 const defaultDashboardFilters: DashboardFilterState = {
@@ -343,14 +344,10 @@ const draftRangeText = computed(() => {
   return `${rangeText(currentStart, currentEnd)} · ${days} ${days === 1 ? 'day' : 'days'}`
 })
 const draftComparisonText = computed(() => {
-  const { currentStart, currentEnd, previousStart, previousEnd } = draftWindow.value
-  const yearBefore = (date: Date) => new Date(date.getFullYear() - 1, date.getMonth(), date.getDate())
-  switch (dateDraft.value.comparison) {
-    case 'previous_period': return rangeText(previousStart, previousEnd)
-    case 'previous_year': return rangeText(yearBefore(currentStart), yearBefore(currentEnd))
-    case 'custom': return 'A custom comparison'
-    default: return ''
-  }
+  if (dateDraft.value.comparison === 'none') return ''
+  const { previousStart, previousEnd } = draftWindow.value
+  const dates = rangeText(previousStart, previousEnd)
+  return canCompare(dateDraft.value, draftWindow.value, BUSINESS.historyDays) ? dates : `${dates} · your orders don’t go back that far`
 })
 
 function applyDateDraft() {

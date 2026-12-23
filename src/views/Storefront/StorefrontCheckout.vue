@@ -29,6 +29,7 @@ import { lineTotal, useStorefrontCartStore, wholeQty } from '@/stores/useStorefr
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useStoreContentStore } from '@/stores/useStoreContent'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
@@ -1223,7 +1224,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <span v-if="errorFor('consent')" id="sf-co-consent-err" class="sf-field__error">{{ errorFor('consent') }}</span>
               <!-- A new tab, so what is typed here stays. -->
               <p v-if="subscriptionPolicy?.policyText || subscriptionPolicy?.termsLink" class="sf-co__terms">
-                {{ subscriptionPolicy.policyText }}
+                {{ useSubscriptionsStore().promiseOn(channelId, subscriptionPolicy.policyText) }}
                 <a v-if="subscriptionPolicy.termsLink" :href="router.resolve(storefront.link(subscriptionPolicy.termsLink)).href" target="_blank" rel="noopener">
                   Subscription terms<span class="sf-co__hidden"> (opens in a new tab)</span>
                 </a>

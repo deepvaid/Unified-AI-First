@@ -3,6 +3,7 @@ import type { Product, PriceListEntry } from './useCommerce'
 import { browserStorage, keepInBrowser } from './demoKeep'
 import { totalStock } from '@/storefront/catalog'
 import { slotAt } from '@/storefront/demoStorage'
+import { lineImage } from '@/storefront/shopperOrders'
 import { locations } from '@/commerce/stockLocations'
 import { demoBarcode } from '@/commerce/barcode'
 import { canPost, overlappingCounts, snapshot, stockStatus, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
@@ -68,9 +69,9 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
 
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
-    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0, barcode = demoBarcode(sku)) {
+    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku)) {
       const inventory = totalUnits(stockByLocation)
-      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory) })
+      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), imageUrl })
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
@@ -80,14 +81,14 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           const split = Object.fromEntries(Object.entries(v.stock).map(([name, n]) => [locationKey(name), n]))
           const label = v.title && variants.length > 1 ? p.name + ' · ' + v.title : p.name
           const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
-          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, 0, gtin)
+          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
         }
       } else {
         const i = Math.abs(p.id - 1000)
         const primary = warehouses[i % warehouses.length]!.id
         const saved = ledger.value.balances[key(p)]
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, (i * 37) % 500)
+        add(key(p), p.name, p.sku, p.category, primary, split, (i * 37) % 500, p.imageUrls?.[0])
       }
     }
     for (const entry of prices.value) {

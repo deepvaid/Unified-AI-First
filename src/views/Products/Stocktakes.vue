@@ -6,6 +6,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { canPost, conflicts, MULTIPLE_MATCHES, overlappingCounts, progress, readCountSheet, scan, splitScan, undoScan, validUnits, type CountLine, type ScanReceipt, type Stocktake } from '@/commerce/stocktake'
 import { filterStockRows, stockDate, stockQuantity, stocktakeImpact } from '@/commerce/stockDisplay'
 import { downloadCsv } from '@/utils/exportCsv'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useToast } from '@/composables/useToast'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -152,6 +153,8 @@ watch([take, () => props.visible], () => {
 watch(() => take.value?.id, () => {
   if (props.visible) window.scrollTo({ top: 0 })
 }, { flush: 'post' })
+// Start, Review, Edit counts and Post each take their own button away.
+watch(() => [take.value?.id, take.value?.status], () => void keepFocusOnPage())
 function create(sample = false) {
   name.value = ''
   location.value = sample ? 'loc-bondi' : props.locations[0]?.id ?? ''

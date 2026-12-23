@@ -24,8 +24,9 @@ import ProductMediaField from '@/components/products/ProductMediaField.vue'
 import SwatchHexField from '@/components/products/SwatchHexField.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { guessSwatch } from '@/components/products/swatchGuess'
-import { lowestPrice, totalStock, withPrimaryCollection } from '@/storefront/catalog'
-import { buildVariants, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
+import { amountProblem, lowestPrice, sellNotes, totalStock, unitsProblem, variantProblem, withPrimaryCollection } from '@/storefront/catalog'
+import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
+import { buildVariants, newVariantMemory, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useProductStores } from '@/composables/useProductStores'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -104,6 +105,20 @@ const images = ref<string[]>([])
 const seoTitle = ref('')
 const seoMetaDescription = ref('')
 const seoUrlHandle = ref('')
+/** The product's address in its store as it will be saved: the handle typed, or the name and id without one. */
+const address = computed(() => {
+  const product = { id: editingId.value ?? store.nextProductId(), name: title.value.trim() }
+  return { ...product, handle: ownHandle(seoUrlHandle.value, product) }
+})
+const handleProblem = computed(() => {
+  const other = handleTakenBy(store.products, address.value)
+  return other ? `“${other.name}” already has this handle. Choose another.` : null
+})
+// Without a handle of its own, its address follows its name.
+watch(title, (name, before) => {
+  const id = editingId.value
+  if (id !== null && seoUrlHandle.value === productHandle({ id, name: before.trim() })) seoUrlHandle.value = productHandle({ id, name: name.trim() })
+})
 // Social fields are edited on the product editor; kept here so this wizard never drops them.
 const seoSocial = ref({ ogTitle: '', ogDescription: '' })
 // Search engines truncate past these lengths; the counter turns red only through these rules.
@@ -221,12 +236,13 @@ const swatchProblem = computed(() => {
 const themes = useStoreThemesStore()
 const swatchBackground = computed(() => {
   const storeId = productStores.channelIds(salesChannels.value)[0]
-  return storeId ? themes.themeForChannel(storeId)?.styles.background : undefined
+  return storeId ? themes.publishedThemeFor(storeId)?.styles.background : undefined
 })
 
-/** One variant per combination of option values; a combination that was already there keeps its variant. */
+/** One variant per combination of option values; a combination that was there before, even a while ago, keeps its variant. */
+const variantMemory = newVariantMemory<ProductVariant>()
 function regenerateVariants() {
-  generatedVariants.value = buildVariants(options.value, generatedVariants.value, title => makeVariant(title))
+  generatedVariants.value = buildVariants(options.value, generatedVariants.value, title => makeVariant(title), variantMemory)
 }
 
 watch(options, regenerateVariants, { deep: true })
@@ -285,8 +301,9 @@ function buildDetail(): ProductDetail {
     url: url.value.trim(),
     description: description.value.trim(),
     hasVariants: hasVariants.value,
-    options: hasVariants.value ? options.value.filter(o => o.name.trim()).map(savedOption) : [],
-    variantsList: activeVariants.value.map(v => ({ ...v, stock: { ...v.stock } })),
+    options: hasVariants.value ? options.value.filter(o => o.name.trim() && o.values.length).map(savedOption) : [],
+    // A count left empty is 0.
+    variantsList: activeVariants.value.map(v => ({ ...v, stock: Object.fromEntries(Object.entries(v.stock).map(([at, units]) => [at, Number(units) || 0])) })),
     taxCategory: taxCategory.value,
     material: material.value,
     brand: brand.value,
@@ -318,18 +335,7 @@ function storeCompareAtPrice(): string {
 }
 
 /** What a shopper would trip over if this were published now. Shown on the last step. */
-const sellWarnings = computed(() => {
-  const variants = activeVariants.value
-  if (!variants.length) return []
-  const notes: string[] = []
-  if (variants.some(v => !(Number(v.price) > 0))) {
-    notes.push(variants.length > 1 ? 'Some variants have no price yet.' : 'There is no price yet.')
-  }
-  if (variants.every(v => v.manageInventory && !v.allowBackorder) && totalStock(variants) === 0) {
-    notes.push('There is no stock, so shoppers will see this product as sold out.')
-  }
-  return notes
-})
+const sellWarnings = computed(() => sellNotes(activeVariants.value))
 
 function formSnapshot() {
   return JSON.stringify({
@@ -369,6 +375,17 @@ function save(publishStatus: PublishStatus) {
     step.value = 1
     return
   }
+  if (handleProblem.value) {
+    step.value = 1
+    void nextTick(() => document.querySelector<HTMLInputElement>('.pw-handle input')?.focus())
+    return
+  }
+  // A price, cost or count below 0 is never saved.
+  if (activeVariants.value.some(variantProblem)) {
+    step.value = 3
+    void nextTick(() => document.querySelector<HTMLInputElement>('.pw-amounts .v-input--error input')?.focus())
+    return
+  }
   // A swatch typed as something that is not a colour is never saved over in silence.
   if (badSwatches.value.length) {
     step.value = 3
@@ -390,6 +407,7 @@ function save(publishStatus: PublishStatus) {
     detail,
     collections: [...collections.value],
     channelIds,
+    handle: address.value.handle,
     // A store product never goes out without a picture: it gets a drawn pack until one is added.
     imageUrls: images.value.length ? [...images.value] : productStores.placeholdersFor(salesChannels.value, title.value.trim()),
     // A store shows this price crossed out, so it is never made up for a store product.
@@ -457,8 +475,10 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
     defaultVariant.value.sku = f.sku
   }
   if (f.handle !== undefined) {
-    url.value = `/products/${f.handle}`
     seoUrlHandle.value = f.handle
+    // Another product has it (the same draft applied twice): this one goes by its name and id.
+    if (handleProblem.value) seoUrlHandle.value = ''
+    url.value = `/products/${productHandle(address.value)}`
   }
   if (f.description !== undefined) description.value = f.description
   if (f.brand !== undefined) brand.value = f.brand
@@ -533,6 +553,7 @@ onMounted(() => {
       sku.value = product.sku
       collections.value = [...product.collections]
       images.value = (product.imageUrls ?? []).filter(url => !isPlaceholderImage(url))
+      seoUrlHandle.value = productHandle(product)
       const d = product.detail
       if (d) {
         loadedDetail = d
@@ -559,12 +580,14 @@ onMounted(() => {
         if (d.seo) {
           seoTitle.value = d.seo.title
           seoMetaDescription.value = d.seo.metaDescription
-          seoUrlHandle.value = d.seo.urlHandle
           seoSocial.value = { ogTitle: d.seo.ogTitle, ogDescription: d.seo.ogDescription }
         }
         if (d.hasVariants) {
           // Built here rather than by the options watcher, so the form starts out unchanged.
-          generatedVariants.value = buildVariants(options.value, d.variantsList.map(v => makeVariant(v.title, v)), title => makeVariant(title))
+          // An id kept twice stays with the first variant that has it; the other is numbered again on Save.
+          const ids = d.variantsList.map(v => v.id)
+          generatedVariants.value = d.variantsList.map((v, i) => makeVariant(v.title, ids.indexOf(v.id) === i ? v : { ...v, id: undefined }))
+          regenerateVariants()
         } else {
           defaultVariant.value = d.variantsList[0] ? makeVariant(d.variantsList[0].title, d.variantsList[0]) : makeVariant('Default variant')
         }
@@ -678,14 +701,14 @@ onMounted(() => {
             <div class="d-flex flex-column ga-4">
               <div class="pw-seo">
                 <div class="text-caption text-medium-emphasis">Storefront URL preview</div>
-                <div class="pw-seo__url">/products/{{ seoUrlHandle || 'product-handle' }}</div>
+                <div class="pw-seo__url">/products/{{ title.trim() || address.handle ? productHandle(address) : 'product-handle' }}</div>
                 <div class="pw-seo__title">{{ seoTitle || title || 'Product title' }}</div>
                 <div class="pw-seo__desc">{{ seoMetaDescription || 'Add a meta description to control this snippet.' }}</div>
               </div>
               <MpFormGrid :cols="2">
                 <v-text-field v-model="seoTitle" label="SEO title" counter="60" :rules="[seoTitleRule]" class="mp-form-grid__full" />
                 <v-textarea v-model="seoMetaDescription" label="Meta description" rows="3" counter="155" :rules="[seoMetaRule]" class="mp-form-grid__full" />
-                <v-text-field v-model="seoUrlHandle" label="URL handle" prefix="/" class="mp-form-grid__full" />
+                <v-text-field v-model="seoUrlHandle" label="URL handle" prefix="/products/" :error-messages="handleProblem ?? undefined" class="mp-form-grid__full pw-handle" />
               </MpFormGrid>
             </div>
           </MpWizardStepCard>
@@ -826,12 +849,12 @@ onMounted(() => {
               </template>
               <div v-if="!generatedVariants.length" class="text-body-2 text-medium-emphasis py-4">Add at least one option with values above to generate variants.</div>
               <MpFormGrid v-else>
-                <div v-for="variant in generatedVariants" :key="variant.id" class="pw-variant">
+                <div v-for="variant in generatedVariants" :key="variant.id" class="pw-variant pw-amounts">
                   <MpFormGrid :cols="2">
                     <MpFormSection :title="variant.title" />
                     <v-text-field v-model="variant.sku" label="SKU" class="mp-form-grid__full" />
-                    <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" />
-                    <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" />
+                    <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.costPrice, 'cost') ?? undefined" />
+                    <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
                     <v-switch v-model="variant.manageInventory" label="Manage Inventory" />
                     <v-switch v-model="variant.allowBackorder" label="Allow Backorder" />
                     <template v-if="variant.manageInventory">
@@ -842,6 +865,7 @@ onMounted(() => {
                         :label="`In Stock — ${loc}`"
                         type="number"
                         min="0"
+                        :error-messages="unitsProblem(variant.stock[loc]) ?? undefined"
                       />
                     </template>
                   </MpFormGrid>
@@ -852,10 +876,10 @@ onMounted(() => {
 
           <!-- Without variants: default variant -->
           <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant.">
-            <MpFormGrid :cols="2">
+            <MpFormGrid :cols="2" class="pw-amounts">
               <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" />
-              <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" />
-              <v-text-field v-model="defaultVariant.price" label="Price" v-bind="priceAffix" type="number" />
+              <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.costPrice, 'cost') ?? undefined" />
+              <v-text-field v-model="defaultVariant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.price, 'price') ?? undefined" />
               <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" />
               <v-switch v-model="defaultVariant.allowBackorder" label="Allow Backorder" />
               <template v-if="defaultVariant.manageInventory">
@@ -866,6 +890,7 @@ onMounted(() => {
                   :label="`In Stock — ${loc}`"
                   type="number"
                   min="0"
+                  :error-messages="unitsProblem(defaultVariant.stock[loc]) ?? undefined"
                 />
               </template>
             </MpFormGrid>

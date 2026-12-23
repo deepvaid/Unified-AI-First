@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { activationBlocker } from '@/composables/useFlowTree'
+import { isDataJourney, type WithFlow } from '@/marketing/storage'
+import { keepPerAccount } from '@/stores/marketingKeep'
 import type { FlowNode } from '@/stores/journeyFlowData'
 import { dataJourneyTemplates, dataTemplateById, instantiateFrom, makeNode } from '@/stores/journeyFlowData'
 
@@ -59,7 +62,7 @@ function makeRuns(journeyId: number, name: string, count: number, last: string, 
 }
 
 export const useDataJourneysStore = defineStore('dataJourneys', () => {
-  const dataJourneys = ref<DataJourney[]>([
+  const sampleDataJourneys = (): DataJourney[] => [
     { id: 1, name: 'Salesforce Lead Sync', status: 'Enabled', endDate: '', endTime: '', allowMultiple: true, lastDisabledAt: null, createdAt: '2025-11-02T09:15:00Z', updatedAt: '2026-08-30T07:23:00Z' },
     { id: 2, name: 'Shopify Order Import', status: 'Enabled', endDate: '', endTime: '', allowMultiple: true, lastDisabledAt: null, createdAt: '2025-08-19T14:58:00Z', updatedAt: '2026-08-30T07:23:00Z' },
     { id: 3, name: 'Data Warehouse Export', status: 'Disabled', endDate: '', endTime: '', allowMultiple: false, lastDisabledAt: '2026-08-12T00:00:00Z', createdAt: '2026-01-12T11:05:00Z', updatedAt: '2026-08-12T00:00:00Z' },
@@ -72,7 +75,8 @@ export const useDataJourneysStore = defineStore('dataJourneys', () => {
     { id: 10, name: 'Loyalty Points Import', status: 'Enabled', endDate: '', endTime: '', allowMultiple: true, lastDisabledAt: null, createdAt: '2026-04-27T05:25:00Z', updatedAt: '2026-05-29T07:01:00Z' },
     { id: 11, name: 'Churn Score Export', status: 'Draft', endDate: '', endTime: '', allowMultiple: false, lastDisabledAt: null, createdAt: '2026-04-02T10:12:00Z', updatedAt: '2026-04-02T10:12:00Z' },
     { id: 12, name: 'Quarterly Data Cleanup', status: 'Disabled', endDate: '', endTime: '', allowMultiple: false, lastDisabledAt: '2026-03-04T00:00:00Z', createdAt: '2026-01-29T16:30:00Z', updatedAt: '2026-03-04T00:00:00Z' },
-  ])
+  ]
+  const dataJourneys = ref<DataJourney[]>([])
 
   // Run history per journey (empty entry = never ran).
   const instances = ref<Record<number, DataJourneyInstance[]>>({
@@ -86,12 +90,21 @@ export const useDataJourneysStore = defineStore('dataJourneys', () => {
   })
 
   const templateIds = ['salesforce-sync', 'shopify-orders', 'warehouse-export']
-  const flows = ref<Record<number, FlowNode[]>>(Object.fromEntries(
-    dataJourneys.value.map((j, i) => [
-      j.id,
-      instantiateFrom(dataTemplateById[templateIds[i % templateIds.length]!] ?? dataJourneyTemplates[0]!, `d${j.id}`),
-    ]),
-  ))
+  const flows = ref<Record<number, FlowNode[]>>({})
+
+  // Kept in the browser per account, each journey with its flow: what was made, changed or deleted here.
+  const { nextId } = keepPerAccount<WithFlow<DataJourney>>('data-journeys', {
+    samples: () => sampleDataJourneys().map((j, i) => ({
+      ...j,
+      flow: instantiateFrom(dataTemplateById[templateIds[i % templateIds.length]!] ?? dataJourneyTemplates[0]!, `d${j.id}`),
+    })),
+    isRow: isDataJourney,
+    read: () => dataJourneys.value.map(j => ({ ...j, flow: flows.value[j.id] ?? [] })),
+    take: (rows) => {
+      flows.value = Object.fromEntries(rows.map(row => [row.id, row.flow]))
+      dataJourneys.value = rows.map(({ flow: _flow, ...journey }) => journey)
+    },
+  })
 
   function getFlow(id: number): FlowNode[] | undefined {
     return flows.value[id]
@@ -120,13 +133,14 @@ export const useDataJourneysStore = defineStore('dataJourneys', () => {
     })]
   }
 
+  /** Always a draft at first: it has no steps yet, so there is nothing to enable. */
   function createDataJourney(payload: DataJourneyPayload): number {
-    const id = Math.max(0, ...dataJourneys.value.map(j => j.id)) + 1
+    const id = nextId()
     const now = new Date().toISOString()
     dataJourneys.value.unshift({
       id,
       name: payload.name,
-      status: payload.enabled ? 'Enabled' : 'Draft',
+      status: 'Draft',
       endDate: payload.endDate,
       endTime: payload.endTime,
       allowMultiple: payload.allowMultiple,
@@ -138,15 +152,17 @@ export const useDataJourneysStore = defineStore('dataJourneys', () => {
     return id
   }
 
-  function updateDataJourney(id: number, payload: DataJourneyPayload) {
+  /** Returns why it can't be enabled, when that was asked and its flow isn't complete; the rest is saved. */
+  function updateDataJourney(id: number, payload: DataJourneyPayload): string | null {
     const journey = find(id)
-    if (!journey) return
+    if (!journey) return null
+    const blocker = payload.enabled && journey.status !== 'Enabled' ? activationBlocker(flows.value[id] ?? []) : null
     const now = new Date().toISOString()
     journey.name = payload.name
     journey.endDate = payload.endDate
     journey.endTime = payload.endTime
     journey.allowMultiple = payload.allowMultiple
-    if (payload.enabled && journey.status !== 'Enabled') {
+    if (payload.enabled && journey.status !== 'Enabled' && !blocker) {
       journey.status = 'Enabled'
     } else if (!payload.enabled && journey.status === 'Enabled') {
       journey.status = 'Disabled'
@@ -155,29 +171,43 @@ export const useDataJourneysStore = defineStore('dataJourneys', () => {
     journey.updatedAt = now
     const run = instances.value[id]?.[0]
     if (run) run.name = payload.name
+    return blocker
   }
 
-  function setDataJourneyStatus(id: number, status: DataJourneyStatus) {
+  /** Persists a builder's node graph and name. */
+  function saveDataJourneyFlow(id: number, nodes: FlowNode[], name: string) {
     const journey = find(id)
     if (!journey) return
+    flows.value[id] = JSON.parse(JSON.stringify(nodes)) as FlowNode[]
+    journey.name = name
+    journey.updatedAt = new Date().toISOString()
+  }
+
+  /** Returns why it can't be enabled, when that is what was asked and its flow isn't complete. */
+  function setDataJourneyStatus(id: number, status: DataJourneyStatus): string | null {
+    const journey = find(id)
+    if (!journey) return null
+    const blocker = status === 'Enabled' ? activationBlocker(flows.value[id] ?? []) : null
+    if (blocker) return blocker
     if (journey.status === 'Enabled' && status !== 'Enabled') {
       journey.lastDisabledAt = new Date().toISOString()
     }
     journey.status = status
     journey.updatedAt = new Date().toISOString()
+    return null
   }
 
   /** List toggle: on = Enabled, off = Disabled (a Draft switched on becomes Enabled). */
-  function toggleDataJourney(id: number) {
+  function toggleDataJourney(id: number): string | null {
     const journey = find(id)
-    if (!journey) return
-    setDataJourneyStatus(id, journey.status === 'Enabled' ? 'Disabled' : 'Enabled')
+    if (!journey) return null
+    return setDataJourneyStatus(id, journey.status === 'Enabled' ? 'Disabled' : 'Enabled')
   }
 
   function duplicateDataJourney(id: number): number | undefined {
     const source = find(id)
     if (!source) return undefined
-    const newId = Math.max(0, ...dataJourneys.value.map(j => j.id)) + 1
+    const newId = nextId()
     const now = new Date().toISOString()
     dataJourneys.value.unshift({
       ...source,
@@ -212,6 +242,7 @@ export const useDataJourneysStore = defineStore('dataJourneys', () => {
     instanceCount,
     createDataJourney,
     updateDataJourney,
+    saveDataJourneyFlow,
     setDataJourneyStatus,
     toggleDataJourney,
     duplicateDataJourney,

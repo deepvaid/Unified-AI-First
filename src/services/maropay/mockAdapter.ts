@@ -1231,6 +1231,17 @@ export function markManualPayment(state: MaropayAccountState, paymentId: string,
   return ok(payment)
 }
 
+/** The order behind an unpaid invoice was cancelled, so no money is expected for it any more. */
+export function voidInvoicedPayment(state: MaropayAccountState, paymentId: string, env: AdapterEnv): Result<Payment> {
+  const payment = findPayment(state, paymentId)
+  if (!payment) return fail('not_found', 'That payment doesn’t exist on this account.')
+  if (payment.methodId !== 'on_account' || payment.status !== 'processing') return fail('stale_state', 'Only an unpaid invoice can be voided.')
+  payment.status = 'voided'
+  payment.expectedResolutionAt = null
+  event(state, payment, env, 'voided', 'Order cancelled, so its invoice was voided')
+  return ok(payment)
+}
+
 /** The shopper finishes (or walks away from) authentication or a redirect. */
 export function completeCheckoutAction(
   state: MaropayAccountState,
@@ -1320,7 +1331,7 @@ export function refundPayment(
     failureReason: status === 'failed' ? 'The shopper’s bank rejected the refund. Nothing was deducted.' : null,
   }
   payment.refunds.push(refund)
-  const via = payment.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[payment.provider]} (original provider)`
+  const via = payment.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[payment.provider]}${payment.legacy ? ' (original provider)' : ''}`
   if (status === 'failed') {
     event(state, payment, env, 'refund_failed', `Refund of ${formatMoney(amount)} failed — ${refund.failureReason}`)
     return ok({ payment, refund })

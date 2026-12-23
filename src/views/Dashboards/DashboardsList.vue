@@ -61,6 +61,13 @@ const selectedIds = ref<string[]>([])
 const hiddenColumns = ref<string[]>([])
 
 const createDialogOpen = ref(false)
+// Quick create opens the form from any page (`?create=1`); a refresh then shows the list.
+watch(() => route.query.create, (create) => {
+  if (!create) return
+  createDialogOpen.value = true
+  const { create: _create, ...query } = route.query
+  void router.replace({ query })
+}, { immediate: true })
 const editingDashboard = ref<Dashboard | null>(null)
 const editDialogOpen = ref(false)
 const confirmAction = ref<{

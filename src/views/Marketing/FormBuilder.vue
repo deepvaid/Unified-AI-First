@@ -357,6 +357,7 @@ function publishForm() {
     back-label="Back to Forms"
     :dirty="dirty"
     persistence-mode="explicit"
+    :wide-only="step === 4"
     @back="goBack"
   >
     <template #actions>
@@ -703,7 +704,7 @@ function publishForm() {
 
       <!-- STEP 4: Content -->
       <div v-else-if="step === 4" class="d-flex flex-column h-100 overflow-hidden">
-        <div class="d-flex flex-grow-1 overflow-hidden fb__split">
+        <div class="d-flex flex-grow-1 overflow-hidden">
           <!-- palette -->
           <aside class="fb-palette pa-3">
             <div class="mp-meta-label text-medium-emphasis mb-2 px-1">Blocks</div>
@@ -1074,11 +1075,5 @@ function publishForm() {
   .fb__panel { width: 260px; }
   .fb-settings { width: 260px; }
   .fb-palette { width: 160px; }
-}
-@media (max-width: 768px) {
-  .fb__panel,
-  .fb-settings,
-  .fb-palette { display: none; }
-  .fb__split { flex-direction: column; }
 }
 </style>
