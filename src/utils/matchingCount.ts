@@ -10,9 +10,15 @@ export function matchingCount(
 ): number {
   if (!search) return rows.length
   const text = search.toLocaleLowerCase()
-  const paths = headers.map((h) => h.value ?? h.key).filter((p) => typeof p === 'string').map((p) => p.split('.'))
-  return rows.filter((row) => paths.some((path) => {
-    const value = path.reduce<unknown>((at, name) => (at as Record<string, unknown> | null | undefined)?.[name], row)
+  // A column names where its value is, or works it out from the row.
+  const columns = headers.map((h) => h.value ?? h.key).flatMap((at): ((row: object) => unknown)[] => {
+    if (typeof at === 'function') return [(row) => at(row)]
+    if (typeof at !== 'string') return []
+    const path = at.split('.')
+    return [(row) => path.reduce<unknown>((part, name) => (part as Record<string, unknown> | null | undefined)?.[name], row)]
+  })
+  return rows.filter((row) => columns.some((valueIn) => {
+    const value = valueIn(row)
     return value != null && String(value).toLocaleLowerCase().includes(text)
   })).length
 }
