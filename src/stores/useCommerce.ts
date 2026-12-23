@@ -15,7 +15,7 @@ import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
 import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, ShownFulfillment } from '@/commerce/fulfillment'
-import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundState, stillToSend } from '@/commerce/orderRules'
+import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundedByHand, refundState, stillToSend } from '@/commerce/orderRules'
 import type { ActionState } from '@/commerce/orderRules'
 import { isOrderEditsMap, withEdit, withEntries } from '@/commerce/orderEdits'
 import type { OrderEdits, OrderEntry } from '@/commerce/orderEdits'
@@ -586,6 +586,8 @@ export interface Order {
   paymentCapturedAt: string | null
   /** Who processed the payment, when Maropay tracks it. Undefined = untracked (legacy seed data). */
   paymentProvider?: MaropayProvider
+  /** Its money arrived outside the store and no provider tracks it: a sample invoice, a draft marked as paid. Read it with `refundedByHand` (src/commerce/orderRules.ts). */
+  paidOutside?: true
   /** Maropay payment id; Maropay owns the payment record and this order carries its summary. */
   paymentId?: string
   trackingNumber: string | null
@@ -1842,7 +1844,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     Object.assign(order, next)
     keepRefund(order, { amount: Number(amount), reason, by: useRbacStore().currentUser?.name })
     syncQueue(order)
-    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${reason ? ` — ${reason}` : ''}`)
+    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} ${refundedByHand(order) ? 'recorded, to be sent by hand' : 'issued'}${reason ? ` — ${reason}` : ''}`)
     return { ok: true }
   }
 
@@ -2400,6 +2402,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillmentStatus: 'Not Ready',
       paymentStatus: 'Paid',
       paymentMethod: 'Manual — Marked as Paid',
+      paidOutside: true,
       paymentReference: `pay_${String(910000 + orderId * 731)}`,
       paymentCapturedAt: today,
       trackingNumber: null,

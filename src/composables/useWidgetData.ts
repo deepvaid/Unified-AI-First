@@ -1640,7 +1640,7 @@ export function useWidgetData(
             occurredAt: hoursAgo(5),
           })
         }
-        const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested')
+        const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded')
         if (returns.length) {
           items.push({
             id: 'att-returns', severity: 'warning', icon: 'undo-2', dataSource: 'commerce', routeName: 'SalesOrders', actionLabel: 'Review',

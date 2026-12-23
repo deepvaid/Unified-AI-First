@@ -207,6 +207,19 @@ test('an order refunded in full reads Refunded, in the queue too, and one not se
   assert.equal(commerce.isToSend(queued), false)
 })
 
+test('a refund on a paid sample invoice, or on a draft marked as paid, is recorded for the merchant to send', () => {
+  memory.clear()
+  const commerce = openTab()
+  const draft = commerce.convertDraftToOrder(commerce.draftOrders[0]!.id)!
+  for (const id of [64001, draft.id]) {
+    assert.equal(commerce.refundOrder(id, '5.00', 'Damaged').ok, true)
+    assert.equal(live(commerce, id).timeline.at(-1)!.text, 'Refund of $5.00 recorded, to be sent by hand — Damaged')
+  }
+  const card = seeded(commerce, (o) => !o.pos && o.paymentStatus === 'Paid' && parseFloat(o.total) > 5)
+  assert.equal(commerce.refundOrder(card.id, '5.00', '').ok, true)
+  assert.equal(card.timeline.at(-1)!.text, 'Refund of $5.00 issued')
+})
+
 test('Mark shipped and Mark fulfilled return only what they changed', () => {
   memory.clear()
   const commerce = openTab()

@@ -2,6 +2,8 @@
 // what each leaves behind. Every screen and bulk action asks here, so they agree.
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:commerce` runs
 // them in Node. A payment Maropay tracks has its own refund rules (src/maropay/).
+import { isManualKind } from '../maropay/providers.ts'
+import type { ProviderKind } from '../maropay/providers.ts'
 
 /** The fields these rules read. A commerce `Order` satisfies it. */
 export interface OrderFacts {
@@ -38,6 +40,10 @@ export const orderStatusOf = (order: Pick<OrderFacts, 'status' | 'paymentStatus'
   order.paymentStatus === 'Refunded' && order.status !== 'Cancelled' ? 'Refunded' : order.status
 
 // ── Refunds ──────────────────────────────────────────────────────────────────
+
+/** Whether an order's money arrived outside the store: a bank deposit, cheque or cash on delivery, an invoice, a draft marked as paid. Its refund is only recorded here; the merchant sends the money. */
+export const refundedByHand = (order: { paidOutside?: boolean; paymentProvider?: ProviderKind }): boolean =>
+  !!order.paidOutside || (!!order.paymentProvider && isManualKind(order.paymentProvider))
 
 /** What has been given back on an order: all of it once its payment is Refunded. */
 export function amountRefunded(order: Pick<OrderFacts, 'paymentStatus' | 'total' | 'refunded'>): number {

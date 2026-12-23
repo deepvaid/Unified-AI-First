@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { orderStatusOf } from '@/commerce/orderRules'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -70,7 +71,7 @@ export function useDaVinciContext() {
     const paymentIssues = commerce.orders.filter((order) =>
       ['Pending', 'Requires Action', 'Not Paid'].includes(order.paymentStatus),
     ).length
-    const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested').length
+    const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length
     lines.push(
       `Orders needing action: ${count(awaitingFulfilment)} awaiting fulfilment, ${count(paymentIssues)} with payment pending, ${count(returns)} return requests`,
     )

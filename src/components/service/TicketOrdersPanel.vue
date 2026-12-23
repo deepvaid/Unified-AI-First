@@ -13,8 +13,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useToast } from '@/composables/useToast'
-import { leftToRefund, orderStatusOf, refundState } from '@/commerce/orderRules'
-import { isManualKind } from '@/maropay/providers'
+import { leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, totalRows } from '@/commerce/registerSales'
 import { cancelConsequences as moneyConsequences } from '@/views/Commerce/cancelOrder'
@@ -138,7 +137,7 @@ const refundReasons = computed(() => useRefundsStore().reasons.map((reason) => r
 const refundOpen = ref(false)
 const left = computed(() => (order.value ? leftToRefund(order.value) : 0))
 /** Money that arrived outside the store goes back outside it: the merchant sends it. */
-const byHand = computed(() => !!order.value?.paymentProvider && isManualKind(order.value.paymentProvider))
+const byHand = computed(() => !!order.value && refundedByHand(order.value))
 const refundForm = reactive({ amount: 0 as number | null, reason: null as string | null })
 function openRefund() {
   if (!order.value) return
@@ -161,7 +160,7 @@ function confirmRefund() {
     toast.error(result.message)
     return
   }
-  tickets.logActivity(props.ticketId, `Refunded ${inOrder(amount)} on order ${order.value.orderNumber} — ${refundForm.reason}`)
+  tickets.logActivity(props.ticketId, `${byHand.value ? 'Recorded a refund of' : 'Refunded'} ${inOrder(amount)} on order ${order.value.orderNumber} — ${refundForm.reason}`)
   toast.success(byHand.value
     ? `Refund of ${inOrder(amount)} recorded for order ${order.value.orderNumber}. Send the money to the shopper yourself.`
     : `Refund of ${inOrder(amount)} issued for order ${order.value.orderNumber}`)
@@ -341,7 +340,7 @@ function confirmRefund() {
     <MpDialog
       v-model="refundOpen"
       :title="`Refund order ${order?.orderNumber ?? ''}`"
-      :subtitle="order ? `${byHand ? `${order.paymentMethod} is paid outside the store: send the money yourself` : `Goes back to ${order.paymentMethod}`}. ${inOrder(left)} left to refund.` : ''"
+      :subtitle="order ? `${byHand ? 'Paid outside the store: send the money yourself' : `Goes back to ${order.paymentMethod}`}. ${inOrder(left)} left to refund.` : ''"
       size="sm"
     >
       <MpFormGrid>

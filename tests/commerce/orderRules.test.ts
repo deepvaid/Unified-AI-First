@@ -2,7 +2,7 @@
 // store order (src/commerce/orderEdits.ts) and where its page's stages stand.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundState, skippedText, splitByState, stillToSend } from '../../src/commerce/orderRules.ts'
+import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundedByHand, refundState, skippedText, splitByState, stillToSend } from '../../src/commerce/orderRules.ts'
 import type { OrderFacts } from '../../src/commerce/orderRules.ts'
 import { isOrderEditsMap, withEdit, withEntries } from '../../src/commerce/orderEdits.ts'
 import { canSend, orderStagePosition } from '../../src/commerce/fulfillment.ts'
@@ -38,6 +38,12 @@ test('refunds add up to the cent, and stop at the total', () => {
   assert.deepEqual([amountRefunded(all), leftToRefund(all), refundState(all).reason], [1040, 0, 'Already refunded'])
   assert.equal(refundState(order({ paymentStatus: 'Voided' })).reason, 'Nothing to refund — payment voided')
   assert.equal(refundState(order({ total: '0.00' })).allowed, false)
+})
+
+test('a refund is sent by hand when the money arrived outside the store', () => {
+  for (const paymentProvider of ['bank_deposit', 'cheque', 'cod'] as const) assert.equal(refundedByHand({ paymentProvider }), true, paymentProvider)
+  assert.equal(refundedByHand({ paidOutside: true }), true, 'a sample invoice, a draft marked as paid')
+  for (const facts of [{ paymentProvider: 'stripe' }, { paymentProvider: 'maropay' }, {}] as const) assert.equal(refundedByHand(facts), false)
 })
 
 test('an order reads Refunded once all its money is back, wherever it had got to, unless it was cancelled', () => {

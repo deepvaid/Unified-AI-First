@@ -30,7 +30,7 @@ import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
-import { amountRefunded, leftToRefund, orderStatusOf, refundState } from '@/commerce/orderRules'
+import { amountRefunded, leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
 import { useRetailStore } from '@/stores/useRetail'
@@ -131,6 +131,8 @@ function openRefund() {
   refundReason.value = null
   refundDialog.value = true
 }
+/** Money that arrived outside the store goes back outside it: the merchant sends it. */
+const byHand = computed(() => !!order.value && refundedByHand(order.value))
 const refundValid = computed(() => {
   const amt = parseFloat(refundAmount.value)
   return !Number.isNaN(amt) && amt > 0 && amt <= refundable.value
@@ -146,7 +148,7 @@ function submitRefund() {
     return
   }
   refundDialog.value = false
-  notify(`Refunded ${money(amount).formatted}`)
+  notify(byHand.value ? `Refund of ${money(amount).formatted} recorded. Send the money to the shopper yourself.` : `Refunded ${money(amount).formatted}`)
 }
 
 /** What has been given back on the order, and what still can be. */
@@ -697,7 +699,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 
     <!-- ── Refund dialog ────────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
-      <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}, back to {{ order.paymentMethod }}.<template v-if="refunded">{{ ` ${money(String(refunded)).formatted} has been refunded already.` }}</template><template v-if="order.pos"> Stock stays as it is: to put items back in stock, refund the sale at the register.</template></div>
+      <MpAlert v-if="byHand" tone="info" live="off" title="Send the money yourself">
+        This order was paid outside the store, so nothing is sent from here. This records the refund on the order.
+      </MpAlert>
+      <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}{{ byHand ? '' : `, back to ${order.paymentMethod}` }}.<template v-if="refunded">{{ ` ${money(String(refunded)).formatted} has been refunded already.` }}</template><template v-if="order.pos"> Stock stays as it is: to put items back in stock, refund the sale at the register.</template></div>
       <MpAlert v-if="refundSplit" tone="info" live="polite">Give back {{ refundSplit }}.</MpAlert>
       <MpFormGrid>
         <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />

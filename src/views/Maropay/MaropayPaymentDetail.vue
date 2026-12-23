@@ -108,8 +108,8 @@ const ledger = computed(() => {
   if (isPositive(b.disputeFee)) lines.push({ label: 'Dispute fee', amount: negate(b.disputeFee) })
   return {
     lines,
-    total: { label: ours.value ? 'Net to you' : `Net before ${providerName.value}’s fees`, amount: b.net },
-    caption: `${formatMoney(b.remainingRefundable)} left to refund.${ours.value ? ' Processing fees aren’t returned on refunds.' : ` ${providerName.value} charged its own fees, which aren’t shown here.`}`,
+    total: { label: ours.value || byHand.value ? 'Net to you' : `Net before ${providerName.value}’s fees`, amount: b.net },
+    caption: `${formatMoney(b.remainingRefundable)} left to refund.${ours.value ? ' Processing fees aren’t returned on refunds.' : byHand.value ? '' : ` ${providerName.value} charged its own fees, which aren’t shown here.`}`,
   }
 })
 
@@ -251,7 +251,7 @@ function setRefundOutcome(value: string | null): void {
               <dt>Payout</dt>
               <dd>
                 <router-link v-if="payoutId" :to="{ name: 'MaropayPayoutDetail', params: { accountId, payoutId } }" class="mp-link">{{ payoutId }}</router-link>
-                <template v-else>{{ ours ? (payment.capturedAt ? 'Not paid out yet' : '—') : `Paid out by ${providerName}` }}</template>
+                <template v-else>{{ ours ? (payment.capturedAt ? 'Not paid out yet' : '—') : byHand ? 'Paid outside the store' : `Paid out by ${providerName}` }}</template>
               </dd>
             </div>
             <div><dt>Payment ID</dt><dd class="maropay-payment__mono">{{ payment.id }}</dd></div>
@@ -275,7 +275,7 @@ function setRefundOutcome(value: string | null): void {
           >
             <template #title><MaropayMoney :amount="refund.amount" /> refunded</template>
             <template #trailing>
-              <MpStatusChip :status="REFUND_STATUS[refund.status]" type="general" size="sm" />
+              <MpStatusChip :status="byHand ? 'Recorded' : REFUND_STATUS[refund.status]" type="general" size="sm" />
             </template>
           </MpListRow>
         </v-card>
