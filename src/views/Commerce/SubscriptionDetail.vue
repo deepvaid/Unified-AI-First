@@ -96,9 +96,14 @@ const failure = computed(() => {
   const tries = c.failure
     ? `Tried ${c.failure.attempts} ${c.failure.attempts === 1 ? 'time' : 'times'}. ${c.failure.nextRetryOn ? `Next retry ${dayLabel(c.failure.nextRetryOn)}.` : 'No more retries are planned.'}`
     : ''
-  if (reason !== 'payment' && swappedSinceFailure(c)) return {
-    reason, title: 'The product was changed: this renewal can be retried',
-    text: `${why}, so the renewal${due} was not charged or sent. It now sends ${sendsText(c)}. Retry it to check the stock and charge ${c.paymentMethod}.`,
+  if (reason !== 'payment' && swappedSinceFailure(c)) {
+    const problem = subscriptions.sendProblem(c)
+    return problem
+      ? { reason, title: 'The product was changed, but this renewal still can’t be sent', text: `${problem}, so a retry would not charge or send anything. Swap the product again, or retry once it is back in stock.` }
+      : {
+          reason, title: 'The product was changed: this renewal can be retried',
+          text: `${why}, so the renewal${due} was not charged or sent. It now sends ${sendsText(c)}. Retry it to check the stock and charge ${c.paymentMethod}.`,
+        }
   }
   switch (reason) {
     case 'payment': return {

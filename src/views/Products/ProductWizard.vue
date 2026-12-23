@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   PRODUCT_CHANNELS,
   useCommerceStore,
+  type Product,
   type ProductOption,
   type ProductVariant,
   type ProductDetail,
@@ -27,6 +28,8 @@ import { isPlaceholderImage } from '@/components/products/productMedia'
 import { guessSwatch } from '@/components/products/swatchGuess'
 import { amountProblem, lowestPrice, sellNotes, totalStock, unitsProblem, variantProblem, withPrimaryCollection } from '@/storefront/catalog'
 import { savedCounts } from '@/commerce/webOrderStock'
+import { totalUnits } from '@/commerce/stocktake'
+import { useStockApproval } from '@/composables/useStockApproval'
 import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
 import { buildVariants, newVariantMemory, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
@@ -326,15 +329,33 @@ function buildDetail(): ProductDetail {
 }
 
 /** What each variant had in stock when the form opened, by its id. */
-let openedStock = new Map<number, Record<string, number>>()
+const openedStock = shallowRef(new Map<number, Record<string, number>>())
+
+// Someone who cannot approve stock changes takes nothing off here either: the variants a product has
+// keep their stock, their SKU and their tracking. A variant they add starts with what they type.
+const { actor, mayApprove, whoApproves } = useStockApproval()
+const stockLocked = (variant: ProductVariant) => !mayApprove.value && openedStock.value.has(variant.id)
+const inStock = (stock: Record<string, number>) => Object.entries(stock).filter(([, units]) => units > 0).map(([at, units]) => `${units} at ${at}`).join(', ') || 'None'
+/** A variant with units in it that this person's changes would drop, once they have tried to save. */
+const droppedVariant = computed(() => {
+  if (mayApprove.value || !submitted.value) return null
+  const left = new Set(activeVariants.value.map(v => v.id))
+  const gone = [...openedStock.value].find(([id, stock]) => !left.has(id) && Object.values(stock).some(units => units > 0))
+  return gone ? `This would remove ${totalUnits(gone[1])} units of stock. Ask ${whoApproves.value} to change the options, or put them back.` : null
+})
 
 /** The variants with their counts as they are saved: one left alone keeps what orders placed meanwhile left of it (savedCounts). */
 function withLiveStock(variants: ProductVariant[]): ProductVariant[] {
   const product = store.products.find(p => p.id === editingId.value)
   if (!product) return variants
   return variants.map((v) => {
-    const live = product.detail ? product.detail.variantsList.find(now => now.id === v.id)?.stock : store.productStock(product)
-    return { ...v, stock: savedCounts(v.stock, openedStock.get(v.id), live) }
+    // A variant added here starts with exactly what was typed.
+    const opened = openedStock.value.get(v.id)
+    if (!opened) return v
+    // The product editor keeps a product with no variants of its own, whose stock is the product's.
+    const live = product.detail?.variantsList.length ? product.detail.variantsList.find(now => now.id === v.id)?.stock : store.productStock(product)
+    // Over the stock there now, so units booked in somewhere else meanwhile stay. A count that is no longer kept cannot be seen, so it is not changed.
+    return { ...v, stock: v.manageInventory ? { ...live, ...savedCounts(v.stock, opened, live) } : { ...opened, ...live } }
   })
 }
 
@@ -401,6 +422,11 @@ function save(publishStatus: PublishStatus) {
     void nextTick(() => document.querySelector<HTMLInputElement>('.pw-amounts .v-input--error input')?.focus())
     return
   }
+  if (droppedVariant.value) {
+    step.value = 3
+    void nextTick(() => document.querySelector('.pw-dropped')?.scrollIntoView({ block: 'center' }))
+    return
+  }
   // A swatch typed as something that is not a colour is never saved over in silence.
   if (badSwatches.value.length) {
     step.value = 3
@@ -410,6 +436,7 @@ function save(publishStatus: PublishStatus) {
   const built = buildDetail()
   const detail = { ...built, variantsList: withLiveStock(built.variantsList) }
   const channelIds = productStores.channelIds(salesChannels.value)
+  const edited = store.products.find(p => p.id === editingId.value)
   const input: ProductDraftInput = {
     name: title.value.trim(),
     sku: sku.value.trim(),
@@ -418,7 +445,9 @@ function save(publishStatus: PublishStatus) {
     price: representativePrice(),
     inventory: totalStock(detail.variantsList),
     variants: activeVariants.value.length,
-    type: 'product',
+    // A kit with stock of its own keeps its parts, which are not edited here.
+    type: edited?.type ?? 'product',
+    components: edited?.components,
     publishStatus,
     detail,
     collections: [...collections.value],
@@ -431,7 +460,8 @@ function save(publishStatus: PublishStatus) {
   }
   allowNextLeave()
   if (isEdit.value && editingId.value !== null) {
-    store.updateProductDraft(editingId.value, withVariantIds(input, editingId.value))
+    const saved = withVariantIds(input, editingId.value)
+    store.saveProductForm(editingId.value, saved, actor.value)
     trackSave(publishStatus, editingId.value)
     router.push({ ...productsRoute.value, query: { flash: 'product-updated', product: String(editingId.value) } })
   } else {
@@ -559,6 +589,11 @@ function discardProduct() {
 }
 
 // ── Load for edit ───────────────────────────────────────────────────────
+/** The one variant of a product that has none of its own: its SKU, price and stock are the product's. */
+function productVariant(product: Product) {
+  return makeVariant('Default variant', { sku: product.sku, price: product.price, stock: store.productStock(product) })
+}
+
 onMounted(() => {
   if (isEdit.value) {
     const product = store.products.find(p => p.id === editingId.value)
@@ -603,19 +638,17 @@ onMounted(() => {
           generatedVariants.value = d.variantsList.map((v, i) => makeVariant(v.title, ids.indexOf(v.id) === i ? v : { ...v, id: undefined }))
           regenerateVariants()
         } else {
-          defaultVariant.value = d.variantsList[0] ? makeVariant(d.variantsList[0].title, d.variantsList[0]) : makeVariant('Default variant')
+          defaultVariant.value = d.variantsList[0] ? makeVariant(d.variantsList[0].title, d.variantsList[0]) : productVariant(product)
         }
       } else {
         // Legacy seed product without a stored wizard detail — derive sensible defaults.
         brand.value = BRANDS.includes(product.vendor) ? product.vendor : ''
         categories.value = CATEGORIES.includes(product.category) ? [product.category] : []
-        defaultVariant.value = makeVariant('Default variant', {
-          sku: product.sku,
-          price: product.price,
-          stock: store.productStock(product),
-        })
+        defaultVariant.value = productVariant(product)
       }
-      openedStock = new Map(activeVariants.value.map(v => [v.id, { ...v.stock }]))
+      // Variants switched on with none added yet: the stock is still the product's own.
+      const opened = activeVariants.value.length ? activeVariants.value : [productVariant(product)]
+      openedStock.value = new Map(opened.map(v => [v.id, { ...v.stock }]))
       unlockAll()
     }
   } else {
@@ -681,7 +714,7 @@ onMounted(() => {
                 :error="submitted && !titleValid"
                 :error-messages="submitted && !titleValid ? ['Title is required'] : []"
               />
-              <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" />
+              <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" :class="{ 'mp-field-readonly': isEdit && !mayApprove }" :readonly="isEdit && !mayApprove" />
               <v-text-field v-model="subtitle" label="Subtitle" />
               <v-text-field :model-value="url" label="Product URL" placeholder="/products/my-product" prepend-inner-icon="link" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
               <!-- The field action sits in the label row, not on a row of its own. -->
@@ -798,6 +831,8 @@ onMounted(() => {
 
         <!-- Step 3 — Variants -->
         <template v-else>
+          <MpAlert v-if="droppedVariant" tone="error" class="pw-dropped">{{ droppedVariant }}</MpAlert>
+          <MpAlert v-if="isEdit && !mayApprove" tone="info" live="off">To change stock, save this product and use Adjust stock in Inventory. {{ whoApproves }} can change a SKU or stop tracking.</MpAlert>
           <MpAlert v-if="sellWarnings.length" tone="warning" title="Before you publish">
             {{ sellWarnings.join(' ') }}
           </MpAlert>
@@ -868,12 +903,13 @@ onMounted(() => {
                 <div v-for="variant in generatedVariants" :key="variant.id" class="pw-variant pw-amounts">
                   <MpFormGrid :cols="2">
                     <MpFormSection :title="variant.title" />
-                    <v-text-field v-model="variant.sku" label="SKU" placeholder="Auto-generated if blank" class="mp-form-grid__full" />
+                    <v-text-field v-model="variant.sku" label="SKU" placeholder="Auto-generated if blank" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(variant) }" :readonly="stockLocked(variant)" />
                     <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.costPrice, 'cost') ?? undefined" />
                     <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
-                    <v-switch v-model="variant.manageInventory" label="Manage Inventory" />
+                    <v-switch v-model="variant.manageInventory" label="Manage Inventory" :disabled="stockLocked(variant)" />
                     <v-switch v-model="variant.allowBackorder" label="Allow Backorder" />
-                    <template v-if="variant.manageInventory">
+                    <div v-if="stockLocked(variant)" class="mp-form-grid__full text-body-2">In stock: {{ inStock(variant.stock) }}</div>
+                    <template v-else-if="variant.manageInventory">
                       <v-text-field
                         v-for="loc in Object.keys(variant.stock)"
                         :key="loc"
@@ -893,12 +929,13 @@ onMounted(() => {
           <!-- Without variants: default variant -->
           <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant.">
             <MpFormGrid :cols="2" class="pw-amounts">
-              <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" />
+              <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(defaultVariant) }" :readonly="stockLocked(defaultVariant)" />
               <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.costPrice, 'cost') ?? undefined" />
               <v-text-field v-model="defaultVariant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.price, 'price') ?? undefined" />
-              <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" />
+              <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" :disabled="stockLocked(defaultVariant)" />
               <v-switch v-model="defaultVariant.allowBackorder" label="Allow Backorder" />
-              <template v-if="defaultVariant.manageInventory">
+              <div v-if="stockLocked(defaultVariant)" class="mp-form-grid__full text-body-2">In stock: {{ inStock(defaultVariant.stock) }}</div>
+              <template v-else-if="defaultVariant.manageInventory">
                 <v-text-field
                   v-for="loc in Object.keys(defaultVariant.stock)"
                   :key="loc"

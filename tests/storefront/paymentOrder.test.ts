@@ -36,6 +36,10 @@ test('the order set in the checkout builder is the one the Payments page lists a
   assert.equal(offer(state, order).defaultMethodId, 'cod', 'the first one is the one picked to start with')
   assert.equal(offer(state, order).acceptedMarks[0], 'Cash on delivery')
   assert.ok(!storefrontOffer(state, ATLAS, money(9995, 'USD'), { off: ['cod'] }).acceptedMarks.includes('Cash on delivery'), 'a method the builder hides is not shown as a way to pay')
+  // One hidden from the list is still a way to pay while its express button shows.
+  const applePay = (shownExpress?: () => []) => storefrontOffer(state, ATLAS, money(9995, 'USD'), { off: ['apple_pay'], shownExpress }).acceptedMarks.includes('Apple Pay')
+  assert.equal(applePay(), true)
+  assert.equal(applePay(() => []), false)
   assert.deepEqual(offer(state, order).express.map((m) => m.id), ['apple_pay', 'google_pay'])
   assert.deepEqual(offer(state, ['google_pay', 'apple_pay']).express.map((m) => m.id), ['apple_pay', 'google_pay'], 'the express buttons have an order of their own')
 })
