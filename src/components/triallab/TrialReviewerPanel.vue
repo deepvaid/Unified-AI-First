@@ -61,8 +61,10 @@ async function copyCode(code: string) {
 }
 
 function resetRun() {
+  // Started from the replica, it starts there again.
+  const query = run.value?.opensIn ? { app: run.value.opensIn } : undefined
   store.resetRun(props.variant)
-  router.replace(props.family === 'lab' ? `${base.value}/signup` : base.value)
+  router.replace({ path: props.family === 'lab' ? `${base.value}/signup` : base.value, query })
 }
 </script>
 

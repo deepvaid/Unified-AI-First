@@ -39,16 +39,22 @@ const companyError = computed(() => (submitted.value && classic.value && !compan
 const steps = computed(() => stepLabelsFor(config.value, family.value))
 
 const route = useRoute()
+const fromCurrent = computed(() => route.query.app === 'current')
 onMounted(() => {
-  const run = store.ensureRun(variant.value)
-  if (route.query.app === 'current') run.opensIn = 'current'
+  store.ensureRun(variant.value)
   arrive('signup')
 })
+
+/** The account opens in the app whose address the form was sent from. */
+function noteApp() {
+  store.ensureRun(variant.value).opensIn = fromCurrent.value ? 'current' : undefined
+}
 
 async function submit() {
   submitted.value = true
   if (emailError.value || passwordError.value || firstNameError.value || lastNameError.value || companyError.value) return
   submitting.value = true
+  noteApp()
   try {
     await new Promise(r => setTimeout(r, 500))
     const result = store.completeSignup(variant.value, email.value)
@@ -71,6 +77,7 @@ async function submit() {
 /** The live flow's form: the email, and the company the workspace is named after. The password comes after the email. */
 async function start(form: { email: string; company: string }) {
   submitting.value = true
+  noteApp()
   await new Promise(r => setTimeout(r, 500))
   existing.value = store.completeSignup(variant.value, form.email) === 'existing'
   submitting.value = false
@@ -87,7 +94,7 @@ function resumeExisting() {
 </script>
 
 <template>
-  <TrialStartForm v-if="config.signupForm === 'live'" :existing="existing" :submitting="submitting" @submit="start" @resume="resumeExisting" />
+  <TrialStartForm v-if="config.signupForm === 'live'" :existing="existing" :submitting="submitting" :sign-in="fromCurrent ? '/current' : undefined" @submit="start" @resume="resumeExisting" />
 
   <div v-else class="tl-stage">
     <MpWizardSteps :steps="steps" :current="1" class="tl-stage__steps" />

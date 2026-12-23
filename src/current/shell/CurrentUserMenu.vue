@@ -21,8 +21,10 @@ const LIVE_ACCOUNTS = [
   { id: '116000', name: 'Regular UID Cloud-UAT - 116000' },
 ]
 // An account someone signed up for is on screen as itself: its owner, its name, and a way to end the trial.
-const { account: trialAccount, exit } = useTrialAccount()
-const accounts = computed(() => (trialAccount.value ? [{ id: trialAccount.value.id, name: trialAccount.value.name }, ...LIVE_ACCOUNTS] : LIVE_ACCOUNTS))
+const { account: trialAccount, running, exit } = useTrialAccount()
+// The switcher lists a running trial from the live accounts too, so there is a way back to it.
+const listed = computed(() => trialAccount.value ?? running.value)
+const accounts = computed(() => (listed.value ? [{ id: listed.value.id, name: listed.value.name }, ...LIVE_ACCOUNTS] : LIVE_ACCOUNTS))
 const user = computed(() => {
   const owner = trialAccount.value?.owner
   if (!trialAccount.value || !owner) return SAMPLE_USER

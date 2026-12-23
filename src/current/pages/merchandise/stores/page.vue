@@ -2,7 +2,7 @@
 // Merchandising › store selection — live /merchandise/:accountId/stores, drawn from the Figma file
 // "Merchandising" (grid and list views) at the product owner's ask, 17 Dec 2026
 // (docs/current-app/specs/merchandising-unified.md). A store opens its Overview. The stores are the
-// account's web stores (kit/merchStores.ts), all connected; the count sits under the card's title, where
+// account's connected web stores (kit/merchStores.ts); the count sits under the card's title, where
 // every table card of the replica has it.
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -74,7 +74,7 @@ const headers = [
       <template #item.domain="{ item }"><span class="text-medium-emphasis">{{ item.domain }}</span></template>
       <template #item.merchandise="{ item }"><MpStatusChip :status="item.merchandise" type="connection" size="sm" /></template>
       <template #item.health="{ item }">
-        <span class="d-inline-flex align-center ga-2"><v-badge dot inline color="success" />{{ item.health }}</span>
+        <span class="d-inline-flex align-center ga-2"><v-badge dot inline :color="item.health === 'Healthy' ? 'success' : 'warning'" />{{ item.health }}</span>
       </template>
       <template #item.open="{ item }">
         <v-btn variant="text" color="primary" append-icon="chevron-right" :to="overview(item)" @click.stop>Open overview</v-btn>
@@ -96,6 +96,7 @@ const headers = [
           <template #trailing><v-icon icon="chevron-right" size="16" class="text-medium-emphasis" /></template>
         </MpListRow>
       </div>
+      <MpEmptyState v-else-if="!rows.length" icon="store" title="No stores yet" description="A web store connected to Merchandising shows here." :heading-level="3" />
       <MpEmptyState v-else icon="search" title="No results found" :description="`No store matches “${search.trim()}”.`" :heading-level="3" />
     </v-card>
   </CurPage>

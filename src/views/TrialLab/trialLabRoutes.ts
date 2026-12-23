@@ -44,7 +44,11 @@ function guardStage(to: RouteLocationNormalized): RouteLocationRaw | true {
   const go = (s: TrialStage) => store.routeFor(variant, s, base)
 
   if (stage === 'signup') {
-    return run?.account.signedUpAt ? store.entryRouteFor(variant, base) : true
+    if (!run?.account.signedUpAt) return true
+    // Signed up already and asked for from the replica: the account opens there. A bare /signup is also
+    // where the email's page sends someone back to their trial, so it changes nothing.
+    if (to.query.app === 'current') run.opensIn = 'current'
+    return store.entryRouteFor(variant, base)
   }
   if (!run?.account.signedUpAt) return go('signup')
   if (stage === 'verify') return true

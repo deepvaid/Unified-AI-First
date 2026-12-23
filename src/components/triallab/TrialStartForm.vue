@@ -6,10 +6,12 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { validateWorkEmail } from '@/stores/trialLabData'
 
-defineProps<{
+const { signIn = '/main-landing/login.html' } = defineProps<{
   /** An account already exists for the email. */
   existing?: boolean
   submitting?: boolean
+  /** Where "Sign in" leads. */
+  signIn?: string
 }>()
 const emit = defineEmits<{ submit: [form: { email: string; country: string; company: string }]; resume: [] }>()
 
@@ -72,7 +74,7 @@ function submit() {
       </form>
 
       <p class="trial-start__fine">No credit card required. No commitment.</p>
-      <p class="trial-start__fine">Already have an account? <a class="mp-link" href="/main-landing/login.html">Sign in</a></p>
+      <p class="trial-start__fine">Already have an account? <a class="mp-link" :href="signIn">Sign in</a></p>
     </v-card>
   </div>
 </template>

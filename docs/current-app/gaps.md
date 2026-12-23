@@ -163,7 +163,8 @@ For LiquidSky, the "Missing components" list is the one to read.
   (which has the frame to itself). Each `page.vue` under `pages/accounts/chatbot/` only imports its
   view from `src/views/Service/Chatbot*.vue`; their links stay in the replica through
   `src/composables/useChatbotLinks.ts` (`kit/chatbotLinks.ts`). "View plans" opens Settings: the
-  replica has no plans page. The chatbots are the target account's, as the screens read them.
+  live accounts have no plans page here (an account someone signed up for has, and it opens that).
+  The chatbots are the target account's, as the screens read them.
   `2000290` opens the same [list and creation drawer](specs/chatbots.md) at `/davinci/chatbots`
   by owner request on 18 Dec. The account-specific addresses remain valid. The menu address
   was observed in UAT; the creation and customization steps come from the target prototype.

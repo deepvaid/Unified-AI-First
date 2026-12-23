@@ -607,10 +607,10 @@ router.beforeEach((to, from) => {
  * Keeps the active account in sync with the account in the address, so every
  * subscription gate (sidebar locks, chatbot capabilities, billing, settings)
  * reflects the account you are actually looking at — not a stale switcher choice.
- * The replica keeps the live account in its addresses; no sandbox account applies there.
+ * The replica keeps the live account in its addresses; no sandbox account applies there, but one someone signed up for does.
  */
 function followAccount(to: RouteLocationNormalized) {
-  if (to.meta.currentApp) return
+  if (to.meta.currentApp && !usePlgStore().signedUp(String(to.params.accountId ?? ''))) return
   const accounts = useAccountsStore()
   const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
   if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {
