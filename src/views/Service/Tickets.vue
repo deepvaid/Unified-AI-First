@@ -357,11 +357,17 @@ const snippet = (t: Ticket) => t.thread.find(m => m.role === 'customer')?.body ?
 const selectedId = computed(() => Number(route.query.selected ?? 0))
 const selectedTicket = computed(() => (selectedId.value ? store.find(selectedId.value) : undefined))
 
-function openTicket(t: Ticket) {
-  router.replace({ query: { ...route.query, selected: String(t.id) } })
+async function openTicket(t: Ticket, byKeyboard = false) {
+  const opened = router.replace({ query: { ...route.query, selected: String(t.id) } })
   store.markRead(t.id)
   store.setActive(t.id)
+  if (!byKeyboard) return
+  // Past the rest of the list, to the ticket itself.
+  await opened
+  await nextTick()
+  detailEl.value?.querySelector<HTMLElement>('.tw-subject')?.focus()
 }
+const detailEl = ref<HTMLElement | null>(null)
 
 function clearSelection() {
   router.replace({ query: { ...route.query, selected: undefined } })
@@ -637,7 +643,7 @@ function newContact() {
                     class="tickets-row__check flex-grow-0"
                     @update:model-value="(v: boolean) => toggleChecked(t.id, v)"
                   ></v-checkbox-btn>
-                  <MpListRow clickable class="tickets-row__body" @click="openTicket(t)">
+                  <MpListRow clickable class="tickets-row__body" @click="(e: MouseEvent) => openTicket(t, e.detail === 0)">
                     <span class="d-flex align-center ga-2">
                       <span v-if="t.unread" class="tickets-unread-dot flex-shrink-0" role="img" aria-label="Unread"></span>
                       <span class="tickets-row__subject text-body-2 text-truncate" :class="{ 'tickets-row__subject--unread': t.unread }">
@@ -696,7 +702,7 @@ function newContact() {
           </template>
 
           <template #end>
-            <div class="tickets-detail">
+            <div ref="detailEl" class="tickets-detail">
               <TicketWorkspace
                 v-if="selectedTicket"
                 :ticket-id="selectedTicket.id"

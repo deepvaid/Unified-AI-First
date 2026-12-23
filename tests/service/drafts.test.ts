@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addressError, afterClosing, draftText, hasDraftContent, hasOpenContent, newDraft, withInserted, withMode, withSignature } from '../../src/service/drafts.ts'
+import { addressError, afterClosing, draftText, hasDraftContent, hasOpenContent, messageEnd, newDraft, withInserted, withMode, withSignature } from '../../src/service/drafts.ts'
 
 const customerEmail = 'sofia@example.com'
 const signature = '\n\nBest Regards,\nDeepak Vaidya'
@@ -100,4 +100,12 @@ test('addresses are checked one by one', () => {
   assert.equal(addressError(''), '')
   assert.equal(addressError('a@example.com, b@example.com;'), '')
   assert.equal(addressError('a@example.com, asdf'), '“asdf” isn’t an email address.')
+})
+
+test('after something is inserted, the writing goes on after it and above the sign-off', () => {
+  const signature = '\n\nBest regards,\nDeepak'
+  const reply = newDraft('Reply', { from: 'a@example.com', customerEmail: 'b@example.com', signature })
+  const inserted = withInserted({ ...reply, body: `Hi ${signature}` }, 'Your refund is on its way.')
+  assert.equal(inserted.body.slice(0, messageEnd(inserted)), 'Hi\n\nYour refund is on its way.')
+  assert.equal(messageEnd({ body: 'No sign-off', signature }), 11)
 })

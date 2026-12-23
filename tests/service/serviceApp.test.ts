@@ -255,3 +255,8 @@ test('a ticket made by hand in a round-robin inbox gets the next agent, a manual
   const manual = tickets.find(tickets.createTicket({ ...payload, inboxId: 'orders' }))!
   assert.deepEqual([manual.assignee, manual.activities.length, manual.thread[0]?.to], ['', 1, 'orders@maropost.com'])
 })
+
+test('no reply template brings a sign-off of its own: the inbox adds one', () => {
+  const { settings } = openTab()
+  for (const { name, body } of settings.replyTemplates.filter(t => t.kind === 'reply')) assert.doesNotMatch(body, /regards/i, name)
+})
