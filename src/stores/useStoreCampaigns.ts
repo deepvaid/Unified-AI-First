@@ -1,11 +1,12 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { keepPerChannel } from '@/stores/demoKeep'
+import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { demoChannelRecord, demoSnapshotOf } from '@/stores/useSalesChannels'
 import { campaignStatus, findByCode } from '@/storefront/campaigns'
 import type { CampaignScheduleStatus, StoreCampaign } from '@/storefront/campaigns'
-import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
+import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
+import { currentBlueprintId } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 
 // Storefront campaigns (store editor ▸ Campaigns — "Campaign Settings").
@@ -85,8 +86,15 @@ function isCampaignList(value: unknown): value is StoreCampaign[] {
     && Array.isArray(c.targets) && typeof c.startDate === 'string' && typeof c.endDate === 'string')
 }
 
-/** A store's campaigns as the theme it runs now seeds them; none for a store that started blank. */
-const seededCampaigns = (channel: InstallChannel | undefined): StoreCampaign[] => demoSnapshotOf(channel)?.campaigns ?? []
+/**
+ * A store's campaigns as the theme it runs now seeds them; none for a store that started blank.
+ * What a campaign sold is the theme's own store's: a copy has sold nothing with it yet.
+ */
+function seededCampaigns(channel: InstallChannel | undefined): StoreCampaign[] {
+  const campaigns = demoSnapshotOf(channel)?.campaigns ?? []
+  if (!channel || homeBlueprintOf(channel.id)?.id === currentBlueprintId(channel, browserStorage())) return campaigns
+  return campaigns.map((campaign) => ({ ...campaign, orders: 0, revenue: 0 }))
+}
 
 export const useStoreCampaignsStore = defineStore('storeCampaigns', () => {
   const campaigns = ref<StoreCampaign[]>(seedCampaigns())

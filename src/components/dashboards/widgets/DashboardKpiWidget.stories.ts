@@ -37,7 +37,7 @@ const meta = {
   args: {
     data: REVENUE_KPI,
     title: 'Revenue',
-    subtitle: 'Last 30 days',
+    subtitle: '',
     comparisonLabel: 'vs prev 30d',
     icon: 'dollar-sign',
     dataSource: 'commerce',
@@ -56,11 +56,15 @@ const meta = {
     },
     subtitle: {
       control: 'text',
-      description: 'Supporting line under the title, e.g. the metric definition.',
+      description: 'What the figure covers when it does not follow the dashboard\'s dates ("Right now"). Takes the change\'s place when there is no comparison, else sits under it.',
     },
     comparisonLabel: {
       control: 'text',
       description: 'Wording for the comparison period, e.g. \\"vs previous 30 days\\". Shown beside the delta.',
+    },
+    lowerIsBetter: {
+      control: 'boolean',
+      description: 'Going down is good news (open tickets, discounts): a fall is colored as good.',
     },
     icon: {
       control: 'text',
@@ -146,14 +150,13 @@ export const WithSecondaryStat: Story = {
       unit: 'count',
       value: 15,
       formattedValue: '15',
-      delta: -7.4,
-      deltaLabel: '-7.4%',
+      delta: null,
+      deltaLabel: 'No comparison',
       helperText: 'Open tickets requiring action',
       secondaryStat: '18 unresolved · oldest 3d',
     },
     title: 'Support health',
-    subtitle: 'Last 30 days',
-    comparisonLabel: 'vs prev 30d',
+    subtitle: 'Right now',
     icon: 'heart-pulse',
     dataSource: 'service',
   },
@@ -201,7 +204,7 @@ export const WithSparklineData: Story = {
     docs: {
       description: {
         story:
-          'Shopify stat-card style: real windowed values from `sparkline` are smoothed (moving average + downsample) and drawn as a soft bezier area curve — a stylized read of the trend, not a precise chart. Without data, the delta-shaped wobble fallback renders.',
+          'Shopify stat-card style: real windowed values from `sparkline` are smoothed (moving average + downsample) and drawn as a soft bezier area curve — a stylized read of the trend, not a precise chart. Without data, the delta-shaped wobble fallback renders; without a delta either, no line.',
       },
     },
   },

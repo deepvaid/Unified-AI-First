@@ -185,7 +185,7 @@ const daVinci = () => info('Da Vinci editing is not available here yet.')
     <template #toolbar-center>
       <!-- Toolbar controls: no label and no message line, so they sit flush in the bar. -->
       <v-select v-model="template" :items="templates" aria-label="Page" hide-details class="builder-page" />
-      <MpSegmentedControl :model-value="device" :items="DEVICES" ariaLabel="Preview size" class="builder-devices" @update:model-value="setDevice" />
+      <MpSegmentedControl :model-value="device" :items="DEVICES" ariaLabel="Preview size" @update:model-value="setDevice" />
     </template>
 
     <template #actions>
@@ -282,27 +282,6 @@ const daVinci = () => info('Da Vinci editing is not available here yet.')
 
 .builder-page {
   width: var(--mp-component-toolbar-titleMinWidth);
-}
-
-/* A phone is its own preview size: the sizes go, and the page picker takes a line under the store. */
-@media (max-width: $mp-layout-breakpointCompact) {
-  .builder-devices {
-    display: none;
-  }
-
-  .builder-page {
-    width: 100%;
-  }
-
-  :deep(.mp-builder__center) {
-    flex: 1 0 100%;
-    order: 1;
-    padding-inline: var(--mp-space-16);
-  }
-
-  :deep(.mp-builder__actions) {
-    order: 2;
-  }
 }
 
 .builder-panel {

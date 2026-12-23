@@ -25,7 +25,7 @@ import { storefrontProducts } from './storefrontCatalog'
 import type { SizedProduct } from '@/storefront/sizeCharts'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
-import { checkoutLookVars } from '@/storefront/checkoutSettings'
+import { checkoutLookVars, shownExpress } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
@@ -40,7 +40,7 @@ import { announce } from './storefrontAnnouncer'
 
 // A Maropost web store as its shoppers see it — full page, no admin chrome. Opened
 // from Themes › Show store and the store editor's View store. It draws the store's
-// current theme (colours, fonts, corner radius as CSS custom properties) and the
+// theme as last published, never the builder's draft (colours, fonts, corner radius as CSS custom properties) and the
 // header and footer the storefront renders (useStorefront; drawn by StorefrontHeader
 // and StorefrontFooter). Neelam-Store's is the
 // UAT crawl (docs/rebuild/neelam-store/CRAWL-SUMMARY.md). How the store takes
@@ -74,7 +74,7 @@ function link(href: string): string {
 }
 
 const channel = computed(() => found.value!)
-const theme = computed(() => (found.value ? themes.themeForChannel(found.value.id) : undefined))
+const theme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
 const chrome = computed(() => storefronts.chromeFor(channel.value))
 const currency = computed(() => found.value?.webStore?.currency ?? maropay.account?.currency ?? 'USD')
 // Kronor are shown whole ("586 kr" for 585,90): only the display is rounded, the order keeps the exact amount.
@@ -94,12 +94,16 @@ const demo = computed(() => found.value?.webStore?.demo === true)
 // Business accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.
 const trade = storefrontTrade(() => channelId.value)
 
+const { settings: checkoutSettings } = useCheckoutSettings(channelId)
+
 // An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.
 const tradeAccounts = useTradeAccountsStore()
 function offerFor(amount: Money) {
   const company = trade.buyer.value?.company
-  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
+  const offer = storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
     tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name })
+  // The checkout builder says which express buttons show, on every page that has them.
+  return { ...offer, express: shownExpress(offer.express, checkoutSettings.value) }
 }
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.
@@ -171,7 +175,6 @@ const chatbot = computed(() => (demo.value ? chatbots.onStorefront(channelId.val
 // The theme's variables, and its form controls' when it draws its own (storefrontControlVars).
 // On the checkout, the look the store's checkout builder gives it (its Background layer) goes
 // over the theme's: only what the merchant set there, so the rest stays the theme's.
-const { settings: checkoutSettings } = useCheckoutSettings(channelId)
 const themeVars = computed(() => ({
   ...storefrontThemeVars(theme.value?.styles),
   ...storefrontControlVars(theme.value?.styles),

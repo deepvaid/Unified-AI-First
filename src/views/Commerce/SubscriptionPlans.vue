@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useProductStores } from '@/composables/useProductStores'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
@@ -151,6 +152,7 @@ const formStore = ref('')
 const storeOptions = computed(() => stores.value.filter((s) => planStores.value.includes(s) || (!!editingId.value && s.id === formStore.value)))
 const form = ref<PlanInput>(blank())
 const attempted = ref(false)
+const { dirty, confirmDiscard, requestClose, discard } = useDrawerGuard(drawer, () => [formStore.value, form.value])
 
 const errors = computed(() => (attempted.value ? planErrors(form.value, productsOf(formStore.value)) : {}))
 // Shoppers buy the store's listed products; a renewal can also send one hidden from the storefront (a refill).
@@ -264,9 +266,20 @@ const example = computed(() => {
   }
 })
 
+/** Brings the first field in error, and its message, into view and focuses it: it can be above what the drawer shows. No toast: it would cover the drawer's buttons. */
+async function showFirstError() {
+  await nextTick()
+  const field = document.querySelector<HTMLElement>('.mp-drawer-wrapper.v-navigation-drawer--active :is(.v-input--error, .sp-renewals-error)')
+  field?.scrollIntoView({ block: 'center' })
+  field?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true })
+}
+
 function savePlan() {
   attempted.value = true
-  if (Object.keys(planErrors(form.value, productsOf(formStore.value))).length) return
+  if (Object.keys(planErrors(form.value, productsOf(formStore.value))).length) {
+    void showFirstError()
+    return
+  }
   // No rules is no key, as a plan without any is seeded.
   const { renewals, ...rest } = form.value
   const input: PlanInput = {
@@ -297,10 +310,12 @@ const confirmDelete = ref(false)
 const pendingDelete = ref<SubscriptionPlan | null>(null)
 
 function askDelete(plan: SubscriptionPlan) {
-  // A plan with delivery options that shoppers still hold is paused, not deleted.
-  const holding = plan.options?.length ? subscriptions.activeSubscribers(plan.id) : 0
+  // A plan that shoppers still hold, a paused or held subscription included, is paused, not deleted.
+  const holding = subscriptions.subscribersOn(plan.id)
   if (holding) {
-    toast.warning(`“${plan.name}” has ${holding} active ${holding === 1 ? 'subscriber' : 'subscribers'}, so it can’t be deleted. Pause it instead: shoppers stop seeing it, and subscribers keep their deliveries.`)
+    const active = subscriptions.activeSubscribers(plan.id)
+    const who = `${holding} ${holding === 1 ? 'subscriber' : 'subscribers'}${active < holding ? ` (${active} active)` : ''}`
+    toast.warning(`“${plan.name}” has ${who}, so it can’t be deleted. ${plan.status === 'Paused' ? 'It is paused already' : 'Pause it instead'}: shoppers ${plan.status === 'Paused' ? 'don’t see' : 'stop seeing'} it, and subscribers keep their deliveries.`)
     return
   }
   pendingDelete.value = plan
@@ -435,6 +450,8 @@ function doDelete() {
       v-model="drawer"
       :title="editingId ? 'Edit plan' : 'New fixed delivery plan'"
       subtitle="Shown as a purchase option on the product page"
+      :guarded="dirty"
+      @close="requestClose"
     >
       <MpFormGrid :cols="2">
         <v-text-field v-model="form.name" label="Plan name *" placeholder="Monthly subscription" class="mp-form-grid__full" :error-messages="errors.name" />
@@ -513,7 +530,7 @@ function doDelete() {
         </div>
       </MpFormGrid>
       <p v-else class="text-body-2 text-medium-emphasis mb-0">No renewal rules: each product renews as itself.</p>
-      <MpAlert v-if="errors.renewals" tone="error">{{ errors.renewals }}</MpAlert>
+      <MpAlert v-if="errors.renewals" tone="error" class="sp-renewals-error">{{ errors.renewals }}</MpAlert>
       <v-btn variant="outlined" prepend-icon="plus" class="text-none align-self-start" :disabled="!form.productIds.length" @click="addRule">Add renewal rule</v-btn>
 
       <MpFormSection title="Cancelling" />
@@ -549,12 +566,21 @@ function doDelete() {
       </MpFormGrid>
 
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="savePlan">
           {{ editingId ? 'Save changes' : 'Create plan' }}
         </v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      title="Discard changes?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      danger
+      @confirm="discard"
+    />
 
     <MpConfirmDialog
       v-model="confirmDelete"

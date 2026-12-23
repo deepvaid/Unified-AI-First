@@ -124,7 +124,7 @@ test('the three steps with nothing to read are marked done by the merchant', () 
   assert.deepEqual(row(before, 'taxes').link, { label: 'Open tax categories', target: 'taxes' })
   const after = launchChecklist(facts({ confirmed: ['shipping', 'taxes'] }))
   assert.equal(row(after, 'shipping').done, true)
-  assert.equal(row(after, 'shipping').action, null, 'a step marked done has no button left')
+  assert.deepEqual(row(after, 'shipping').action, { label: 'Mark as not done', target: 'unconfirm' }, 'a mark can be taken back')
   assert.deepEqual(row(after, 'taxes').link, { label: 'Open tax categories', target: 'taxes' }, 'its page is still one press away')
   assert.equal(row(after, 'branding').done, false)
   // No step the store can read is ever marked by hand.
@@ -140,6 +140,9 @@ test('payments are done once the store accepts a way to pay, and the step names 
   assert.equal(paid.done, true)
   assert.equal(paid.description, 'Shoppers can pay with Maropay, Stripe.')
   assert.deepEqual(paid.action, { label: 'Manage', target: 'payments' })
+  const hidden = row(launchChecklist(facts({ paymentMethods: ['Stripe'], paymentsHidden: true })), 'payments')
+  assert.equal(hidden.done, false)
+  assert.equal(hidden.description, 'Every payment method is switched off in the checkout builder. Switch one on so shoppers can pay.')
 })
 
 test('with every step done the store is ready to launch', () => {
@@ -149,7 +152,7 @@ test('with every step done the store is ready to launch', () => {
 
 test('the name step says what shoppers really read at the top of the store', () => {
   // A store made from a theme shows the theme's brand, whatever the store is called in the admin.
-  assert.equal(row(launchChecklist(facts()), 'branding').description, 'Shoppers see “Daybloom” at the top of every page: the name your theme came with.')
+  assert.equal(row(launchChecklist(facts()), 'branding').description, 'Shoppers see “Daybloom” at the top of every page. The name and logo come with your theme and can’t be changed here yet.')
   assert.equal(row(launchChecklist(facts({ brand: 'My Shop' })), 'branding').description, 'Shoppers see “My Shop” at the top of every page.')
 })
 

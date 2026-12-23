@@ -6,7 +6,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { localDateKey } from '@/maropay/model'
 import { formatMoney } from '@/maropay/money'
-import { invoiceStatus, type Invoice } from '@/b2b/invoices'
+import { invoiceStatus, isUnpaid, type Invoice } from '@/b2b/invoices'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -32,7 +32,7 @@ const rows = computed(() => trade.invoices.map(i => ({
   store: channels.channels.find(c => c.id === i.channelId)?.name, po: commerce.getOrderById(i.orderId)?.poNumber,
   status: invoiceStatus(i, localDateKey(Date.now())),
 })).sort((a,b) => b.issued.localeCompare(a.issued) || b.orderId - a.orderId))
-const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid'].map(key => ({
+const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid', 'Voided'].map(key => ({
   key, label: key, count: rows.value.filter(i => key === 'All' || i.status === key).length,
 })))
 const filtered = computed(() => rows.value.filter(i => (active.value === 'All' || i.status === active.value)
@@ -60,7 +60,7 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
         <template #item.amount.amount="{ item }">{{ formatMoney(item.amount) }}</template>
         <template #item.status="{ item }"><MpStatusChip :status="item.status" type="invoice" /></template>
         <template #item.actions="{ item }">
-          <v-btn variant="text" @click="selected = item">{{ item.receipt ? 'View payment' : 'Record payment' }}</v-btn>
+          <v-btn variant="text" @click="selected = item">{{ item.receipt ? 'View payment' : isUnpaid(item) ? 'Record payment' : 'View invoice' }}</v-btn>
         </template>
         <template #no-data><MpEmptyState title="No invoices found" description="Try a different status or search." icon="receipt" /></template>
       </v-data-table>

@@ -111,6 +111,8 @@ export interface SnapshotCheckout extends CheckoutProfile {
    * does. A demo store's pages and chatbot say delivery is free on every order, so it doesn't.
    */
   expressDelivery?: boolean
+  /** How long standard delivery takes, as the store's pages say it. Absent: the usual 3–5 business days. */
+  standardTime?: string
 }
 
 /** Everything Apply clones into a store. Plain data: snapshotFor() hands each caller its own copy. */

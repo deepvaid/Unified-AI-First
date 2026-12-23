@@ -9,6 +9,8 @@ export interface InventoryItem {
   incoming: number
   stockByLocation: Balances
   status: string
+  /** The product's picture, in the variant's colour where it has one. */
+  imageUrl?: string
 }
 export interface CountLine {
   id: string

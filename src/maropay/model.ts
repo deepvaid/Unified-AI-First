@@ -723,6 +723,12 @@ export interface CheckoutOrderSnapshot {
   lineItems: CheckoutLineItem[]
   shipping: string
   total: string
+  /**
+   * The sales channel and the location the order was placed with. Kept, because the order is rebuilt
+   * from its session after a reload, when the store may sell another theme's products or none yet.
+   * Absent on an order placed before 22 December 2026.
+   */
+  placed?: { salesChannel: string; shipsFrom: string }
 }
 
 export interface CheckoutSession {

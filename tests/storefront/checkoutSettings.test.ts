@@ -4,7 +4,7 @@ import { formatMoney } from '../../src/maropay/money.ts'
 import {
   DEFAULT_CHECKOUT, SEARCH_FROM_CHOICES, checkoutLookVars, cloneCheckout, cssImage, deliveryMethods, deliveryNote,
   deliveryPriceText, freshCheckout, hasChanges, inOrder, isCheckoutImage, isKeptCheckout, moved, nextStep, readCheckout,
-  readKeptCheckout, shownMethods, stepOfError, stepOfPart, stepsOf, switched,
+  readKeptCheckout, shownExpress, shownMethods, stepOfError, stepOfPart, stepsOf, switched,
 } from '../../src/storefront/checkoutSettings.ts'
 
 test('a store nobody has set keeps the checkout it always had', () => {
@@ -148,4 +148,36 @@ test('the look sets only what the merchant chose, fonts quoted for CSS', () => {
     '--sf-heading-font': '"Source Serif 4"',
     '--sf-button-bg': '#0B5FFF',
   })
+})
+
+test('express buttons show in the merchant’s order, and not at all while express would skip something the checkout insists on', () => {
+  const methods = [{ id: 'apple_pay' }, { id: 'google_pay' }]
+  const settings = cloneCheckout(DEFAULT_CHECKOUT)
+  const ids = () => shownExpress(methods, settings).map((m) => m.id)
+  assert.deepEqual(ids(), ['apple_pay', 'google_pay'])
+  settings.express.order = ['google_pay', 'apple_pay']
+  settings.options.instructions = { visible: true, required: false, help: '' }
+  assert.deepEqual(ids(), ['google_pay', 'apple_pay'], 'optional instructions stop nothing')
+  settings.options.instructions.required = true
+  assert.deepEqual(ids(), [])
+  settings.options.instructions.visible = false
+  assert.deepEqual(ids().length, 2, 'instructions the checkout never asks for stop nothing')
+  settings.payment.terms = 'required'
+  assert.deepEqual(ids(), [])
+  settings.payment.terms = 'off'
+  settings.express.visible = false
+  assert.deepEqual(ids(), [])
+})
+
+test('an express payment never says the shopper needs no signature: they were not asked', () => {
+  const settings = cloneCheckout(DEFAULT_CHECKOUT)
+  settings.options.signature.visible = true
+  assert.equal(deliveryNote(settings, false, '', true), '')
+  assert.equal(deliveryNote(settings, true, '', true), 'Signature required on delivery.')
+})
+
+test('standard delivery takes the time the store’s pages promise, else 3–5 business days', () => {
+  const offer = { express: false, pickup: false }
+  assert.equal(deliveryMethods('USD', offer, 'none')[0]!.time, '3–5 business days')
+  assert.equal(deliveryMethods('USD', { ...offer, standardTime: '3–7 business days' }, 'none')[0]!.time, '3–7 business days')
 })

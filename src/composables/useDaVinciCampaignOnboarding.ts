@@ -281,7 +281,7 @@ export function useDaVinciCampaignOnboarding() {
       subject: copy.subject,
       preheader: copy.preheader,
       tag: first ? 'Onboarding' : '',
-      audienceSummary: audience.kind === 'list' ? '1 list' : '1 segment',
+      audienceSummary: audience.name,
       audienceListIds: audience.kind === 'list' ? [audience.id] : [],
       audienceSegmentIds: audience.kind === 'segment' ? [audience.id] : [],
       audienceTableIds: [],

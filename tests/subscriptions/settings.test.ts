@@ -5,7 +5,7 @@ import { CANCEL_REASONS, allowedActions, contractFromLine, recordFailure } from 
 import type { SubscriptionContract } from '../../src/subscriptions/contracts.ts'
 import { linePlan } from '../../src/subscriptions/plans.ts'
 import type { SubscriptionPlan } from '../../src/subscriptions/plans.ts'
-import { DEFAULT_SELF_SERVICE, changesClosed, copySelfService, isSelfServiceSettings, selfServiceErrors, shopperActions } from '../../src/subscriptions/settings.ts'
+import { DEFAULT_SELF_SERVICE, changesClosed, copySelfService, isSelfServiceSettings, keptPromises, keptTerms, manageText, selfServiceErrors, shopperActions } from '../../src/subscriptions/settings.ts'
 
 const [THREE_MONTH, MONTHLY] = VITAHEAL_PLANS as [SubscriptionPlan, SubscriptionPlan]
 const TODAY = '2026-11-18'
@@ -85,4 +85,28 @@ test('the settings form saves whole numbers in range and a list of distinct reas
     assert.deepEqual(selfServiceErrors(ok), {})
     assert.ok(isSelfServiceSettings(ok))
   }
+})
+
+test('a store’s own words promise no skip or pause it switched off, and keep the rest', () => {
+  const both = { skip: true, pause: true }
+  const noSkip = { skip: false, pause: true }
+  const none = { skip: false, pause: false }
+  const says = 'Save 20% to 30% on every delivery. Skip or pause anytime.'
+  assert.equal(keptPromises(says, both), says)
+  assert.equal(keptPromises(says, noSkip), 'Save 20% to 30% on every delivery. Pause anytime.')
+  assert.equal(keptPromises(says, none), 'Save 20% to 30% on every delivery.')
+  assert.equal(keptPromises('Pause, skip or cancel any time.', noSkip), 'Pause or cancel any time.')
+  assert.equal(keptPromises('Skip or cancel anytime', none), 'Cancel anytime')
+  assert.equal(keptPromises('Our best price per pack', none), 'Our best price per pack')
+  assert.deepEqual([both, noSkip, none].map(manageText), ['Skip, pause or change it from your account', 'Pause or change it from your account', 'Change it from your account'])
+})
+
+test('how subscriptions work, on a product page: what had to go is said again from the plans', () => {
+  const row = ['A monthly delivery saves 20%.', 'Your account page shows each upcoming delivery. Skip a delivery or pause from your account at any time; cancel a monthly subscription at any time.']
+  assert.equal(keptTerms(row, [THREE_MONTH, MONTHLY], { skip: true, pause: true }), row)
+  assert.deepEqual(keptTerms(row, [THREE_MONTH, MONTHLY], { skip: false, pause: false }), [
+    'A monthly delivery saves 20%.', 'Your account page shows each upcoming delivery.',
+    'On the 3-month supply, you can cancel any time after your third delivery. On every other plan, you can cancel at any time.',
+  ])
+  assert.equal(keptTerms(row, [MONTHLY], { skip: false, pause: true })[2], 'You can pause or cancel at any time from your account page, before the next charge date.')
 })

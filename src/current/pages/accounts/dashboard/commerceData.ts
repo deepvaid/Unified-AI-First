@@ -14,7 +14,7 @@ import { webOrderFacts } from '@/business/orders'
 import { BUSINESS, webRevenueTarget } from '@/business/profile'
 import { CATALOGUE, isVehicle } from '@/business/catalogue'
 import { seeded } from '@/business/random'
-import { STORE_PRODUCTS, storeSaleFacts } from '@/business/storeSales'
+import { STORE_PRODUCTS, storeSalesSoFar } from '@/business/storeSales'
 import { isoDate } from '../../../kit/seed'
 import { WEB_STORES, type WebStore } from '../../../kit/stores'
 import { TODAY, cents, dateAgo, daysAgoOf, dollars, monD } from './data'
@@ -268,7 +268,7 @@ function onlineHistory(): CommerceDay[] {
 function posHistory(): CommerceDay[] {
   const days = Array.from({ length: BUSINESS.historyDays }, (_, d) => blank(d))
   const seen = new Set<string>()
-  for (const sale of [...storeSaleFacts()].sort((a, b) => b.daysAgo - a.daysAgo || a.minute - b.minute)) {
+  for (const sale of [...storeSalesSoFar(new Date())].sort((a, b) => b.daysAgo - a.daysAgo || a.minute - b.minute)) {
     const day = days[sale.daysAgo]!
     if (sale.status === 'voided') {
       day.canceled++

@@ -103,8 +103,8 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     for (const row of quickOrderRows(storefrontProducts(useCommerceStore().products, channelId())).filter((r) => r.inStock)) {
       if (total >= Math.max(minimum * 1.2, 1)) break
       const qty = 4
-      cart.add(channelId(), row.product, qty, row.variant ? { variant: row.variant } : undefined)
-      total += Number(row.price) * qty
+      const added = cart.add(channelId(), row.product, qty, row.variant ? { variant: row.variant } : undefined)
+      total += Number(row.price) * added.qty
     }
     if (total > 0) note.value = `${note.value} A sample order is in the cart.`.trim()
   }
@@ -174,7 +174,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     companyInvoice() {
       const trade = useTradeAccountsStore()
       const placed = useCommerceStore().orders.filter(o => o.channelId === channelId() && o.companyId === 'co-ta-4004-43017'
-        && o.paymentId && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
+        && o.paymentId && o.status !== 'Cancelled' && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
       const order = placed.find(o => o.poNumber === 'DUB-1048') ?? placed[0]
       const invoice = trade.invoiceFor(channelId(), order?.id ?? 64003)
       if (!invoice) return null

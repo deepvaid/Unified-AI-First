@@ -5,10 +5,12 @@ import { useMarketingAssetsStore, type DynamicContentRule } from '@/stores/useMa
 import { useContactsStore } from '@/stores/useContacts'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import DynamicContentBlockEditor from '@/components/marketing/DynamicContentBlockEditor.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 // UAT parity: /accounts/:id/dynamic_contents/new and /:id/edit — the
 // full-page dynamic content editor: Name (lowercase/numbers/underscores),
@@ -78,6 +80,11 @@ function openPreview(content: string) {
   previewOpen.value = true
 }
 
+const formState = () => JSON.stringify([name.value, contentFeedId.value, originalContent.value, rules.value])
+const openedWith = formState()
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => formState() !== openedWith), { beforeUnload: true })
+
 function cancel() {
   router.push(`/accounts/${accountId.value}/dynamic_contents`)
 }
@@ -99,6 +106,7 @@ function save() {
     store.addDynamicContent(payload)
     toast.success('Dynamic content created')
   }
+  allowNextLeave()
   cancel()
 }
 </script>
@@ -179,6 +187,15 @@ function save() {
         <p v-if="previewHtml" class="preview-body">{{ previewHtml }}</p>
         <p v-else class="text-medium-emphasis">This block has no content yet.</p>
       </MpDialog>
+
+      <MpConfirmDialog
+        v-model="confirmLeave"
+        danger
+        :title="leaveTitle"
+        :message="leaveMessage"
+        :confirm-label="leaveConfirmLabel"
+        @confirm="discardAndLeave"
+      />
     </template>
 
     <MpEmptyState

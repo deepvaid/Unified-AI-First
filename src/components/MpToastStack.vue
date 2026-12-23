@@ -91,6 +91,13 @@ function handleAction(toast: Toast) {
   pointer-events: none;
 }
 
+/* An open drawer and a wizard have their buttons in this corner: the stack sits above that footer
+   (its inset, a button and the shell's own margin). */
+body:has(.mp-drawer-wrapper.v-navigation-drawer--active) .mp-toast-stack,
+body:has(.mp-wizard-shell__foot) .mp-toast-stack {
+  bottom: calc(var(--mp-component-control-height) + 2 * var(--mp-component-dialog-padding) + 2 * var(--mp-space-12));
+}
+
 .mp-toast {
   pointer-events: auto;
   animation: mp-toast-in 200ms ease;

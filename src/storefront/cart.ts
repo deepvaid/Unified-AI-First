@@ -2,6 +2,7 @@
 // `npm run test:storefront` runs them in Node.
 
 import type { LinePlan } from '../subscriptions/plans.ts'
+import { variantUnits } from './variants.ts'
 
 export interface CartLine {
   productId: number
@@ -119,6 +120,79 @@ export function boughtOnce(lines: CartLine[], products: readonly PricedProduct[]
     return addLine(cart, { ...once, price: (variant ?? product)?.price ?? line.price })
   }, [])
   return { lines: kept, dropped }
+}
+
+// ── How many a cart may hold ─────────────────────────────────────────────────
+// One rule wherever a shopper sets a quantity: no more than is in stock, unless the
+// product allows backorders or its stock isn't tracked, and never more than MAX_QTY of
+// a line. A line on a subscription plan counts too, for the units of its first delivery only
+// (three of a 3-month supply), which ships with the order; a later delivery is checked
+// against the stock of its own day (useSubscriptions). A quantity that is lowered always
+// comes with why.
+
+/** The fields the stock rule reads. A commerce `Product` satisfies it. */
+export interface StockedProduct {
+  id: number
+  sku: string
+  inventory: number
+  detail?: { variantsList: { id: number; manageInventory: boolean; allowBackorder: boolean; stock: Record<string, number> }[] }
+}
+
+/** The units of a product, or of the variant chosen, that can be sold now; Infinity when stock sets no limit. */
+export function unitsToSell(product: StockedProduct | undefined, variantId?: number): number {
+  if (!product) return Infinity
+  const variants = product.detail?.variantsList ?? []
+  const variant = variants.find((v) => v.id === variantId)
+  if ((variant ? [variant] : variants).some((v) => !v.manageInventory || v.allowBackorder)) return Infinity
+  return Math.max(0, variant ? variantUnits(variant) : product.inventory)
+}
+
+type CartItem = Pick<CartLine, 'productId' | 'variantId'>
+const sameItem = (a: CartItem, b: CartItem): boolean => a.productId === b.productId && a.variantId === b.variantId
+/** Units in one of a line: a whole delivery on a plan. */
+const unitsEach = (line: { plan?: Pick<LinePlan, 'unitsPerDelivery'> }): number => line.plan?.unitsPerDelivery ?? 1
+
+/** How many more of an item fit in the cart. */
+export interface CartRoom {
+  left: number
+  /** Why no more than that: "Only 5 in stock, 2 of them already in your cart." */
+  why: string
+}
+
+/** The room for more of `item`, of which `units` can be sold (unitsToSell): on a plan, how many deliveries. `where` says where the units the cart holds are. */
+export function roomFor(lines: readonly CartLine[], item: Pick<CartLine, 'productId' | 'variantId' | 'plan'>, units: number, where = 'already in your cart'): CartRoom {
+  const held = lines.reduce((n, l) => (sameItem(l, item) ? n + l.qty * unitsEach(l) : n), 0)
+  const onLine = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0
+  const left = Math.floor((units - held) / unitsEach(item))
+  if (left < MAX_QTY - onLine) {
+    const taken = held >= units ? (units > 1 ? 'all ' : '') : `${held} of them `
+    return {
+      left: Math.max(0, left),
+      why: units ? `Only ${units} in stock${held ? `, ${taken}${where}` : ''}.` : 'Out of stock.',
+    }
+  }
+  return { left: Math.max(0, MAX_QTY - onLine), why: `${MAX_QTY} is the most of one item${onLine ? `, and your cart has ${onLine}` : ''}.` }
+}
+
+/** What is wrong with a quantity typed beside an item; empty when it can be added, or nothing was typed (blank, or 0). */
+export function quantityProblem(typed: unknown, room: CartRoom): string {
+  const qty = Number(typed ?? '')
+  if (!Number.isInteger(qty) || qty < 0) return 'Enter a whole number.'
+  return qty > room.left ? room.why : ''
+}
+
+/**
+ * For each line, why it cannot be paid for as it is: together with the cart's other
+ * lines of the same item it asks for more than can be sold now. Empty when it can.
+ */
+export function stockProblems(lines: readonly { productId?: number; variantId?: number; sku: string; qty: number; plan?: Pick<LinePlan, 'unitsPerDelivery'> }[], products: readonly StockedProduct[]): string[] {
+  const items = lines.map((line) => ({ line, product: lineProduct(products, line) }))
+  return items.map(({ line, product }) => {
+    const units = unitsToSell(product, line.variantId)
+    const asked = items.reduce((n, other) => (other.product === product && other.line.variantId === line.variantId ? n + other.line.qty * unitsEach(other.line) : n), 0)
+    if (asked <= units) return ''
+    return units ? `Only ${units} in stock. You asked for ${asked}.` : 'Out of stock.'
+  })
 }
 
 /** The product a line was bought from: by its id, or by its SKU for a line saved before lines carried one. */

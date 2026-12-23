@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { companyOrders } from '@/b2b/accounts'
-import { invoiceDate, invoiceStatus } from '@/b2b/invoices'
+import { invoiceStanding } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 
 import { computed, inject, nextTick, ref } from 'vue'
@@ -100,9 +100,14 @@ function unitPrice(line: OrderLineItem) {
 async function orderAgain(): Promise<void> {
   if (!order.value || !personal.value) return
   const { lines, unavailable } = reorderLines(order.value, storefrontProducts(commerce.products, channelId.value))
-  for (const line of lines) cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
-  cart.noteUnavailable(channelId.value, unavailable)
-  const count = lines.reduce((n, line) => n + line.qty, 0)
+  const fewer: string[] = []
+  let count = 0
+  for (const line of lines) {
+    const added = cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
+    count += added.qty
+    if (added.why) fewer.push(`${line.product.name}${line.variant ? ` (${line.variant.title})` : ''}: ${added.why}`)
+  }
+  cart.noteUnavailable(channelId.value, unavailable, fewer)
   if (count) storefront.announce(`Added ${count} ${count === 1 ? 'item' : 'items'} to your cart.`)
   await router.push(storefront.link('/cart-page'))
 }
@@ -180,7 +185,7 @@ async function signedIn(): Promise<void> {
         <div>
           <h1 id="sf-ord-title" class="sf-ord__title" tabindex="-1">Order {{ order.orderNumber }}</h1>
           <p v-if="!personal && order.companyId">Placed by {{ order.customer.name }} · {{ tradeAccounts.companyById(order.companyId)?.name }}</p>
-          <p v-if="invoice">{{ invoice.number }} · {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoiceDate(invoice.due) }}</p>
+          <p v-if="invoice">{{ invoice.number }} · {{ invoiceStanding(invoice, invoiceDay(Date.now())) }}</p>
           <p class="sf-muted sf-ord__placed">Placed {{ placed }} · {{ sums.count }} {{ sums.count === 1 ? 'item' : 'items' }}<template v-if="order.poNumber"> · PO number {{ order.poNumber }}</template></p>
         </div>
         <div class="sf-ord__head-side">
@@ -229,6 +234,7 @@ async function signedIn(): Promise<void> {
               </div>
               <div><dt>Shipping</dt><dd>{{ sums.shipping.amount ? formatMoney(sums.shipping) : 'Free' }}</dd></div>
               <div class="sf-ord__grand"><dt>Total</dt><dd>{{ formatMoney(sums.total) }}</dd></div>
+              <div v-if="sums.refunded"><dt>Refunded</dt><dd>−{{ formatMoney(sums.refunded) }}</dd></div>
             </dl>
             <p v-if="order.paymentMethod && order.paymentMethod !== '—'" class="sf-ord__paid-with sf-muted">Paid with {{ order.paymentMethod }}</p>
           </section>

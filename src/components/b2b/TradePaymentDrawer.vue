@@ -4,7 +4,7 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
 import { formatMoney } from '@/maropay/money'
-import { invoiceDate, paymentMethods, validReceipt, termsLabels, type Invoice, type Receipt } from '@/b2b/invoices'
+import { invoiceDate, isUnpaid, paymentMethods, validReceipt, termsLabels, type Invoice, type Receipt } from '@/b2b/invoices'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -31,7 +31,7 @@ async function save() {
 </script>
 
 <template>
-  <MpDrawerWrapper :model-value="!!invoice" :title="invoice?.receipt ? 'Payment details' : 'Record payment'"
+  <MpDrawerWrapper :model-value="!!invoice" :title="invoice?.receipt ? 'Payment details' : invoice?.voidedOn ? 'Invoice details' : 'Record payment'"
     :subtitle="invoice?.number" @update:model-value="!$event && (selected = undefined)">
     <MpFormGrid v-if="invoice">
       <dl class="mp-label-value mp-label-value--inline">
@@ -43,6 +43,9 @@ async function save() {
       <MpAlert v-if="invoice.receipt" tone="success" title="Paid">
         {{ invoice.receipt.method }} · {{ invoiceDate(invoice.receipt.date) }}
       </MpAlert>
+      <MpAlert v-else-if="invoice.voidedOn" tone="info" title="Voided">
+        The order was cancelled on {{ invoiceDate(invoice.voidedOn) }}, so nothing is owed.
+      </MpAlert>
       <template v-else>
         <v-select v-model="receipt.method" label="Payment method *" :items="paymentMethods" />
         <v-text-field v-model="receipt.date" type="date" label="Payment date *" :min="invoice.issued" :max="today()" />
@@ -50,8 +53,8 @@ async function save() {
       </template>
     </MpFormGrid>
     <template #footer>
-      <v-btn variant="text" @click="selected = undefined">{{ invoice?.receipt ? 'Close' : 'Cancel' }}</v-btn>
-      <v-btn v-if="!invoice?.receipt" color="primary" variant="flat" @click="save">Record payment</v-btn>
+      <v-btn variant="text" @click="selected = undefined">{{ invoice && isUnpaid(invoice) ? 'Cancel' : 'Close' }}</v-btn>
+      <v-btn v-if="invoice && isUnpaid(invoice)" color="primary" variant="flat" @click="save">Record payment</v-btn>
     </template>
   </MpDrawerWrapper>
 </template>

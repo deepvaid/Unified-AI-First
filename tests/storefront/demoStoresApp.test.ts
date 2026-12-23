@@ -297,8 +297,8 @@ test('what a browser kept before the registry is read under the same keys, and n
   first.storeCampaigns.setEmailCampaign(first.storeCampaigns.campaignsForChannel(VH)[0]!.id, first.emails.createCampaign({ kind: 'email', name: 'Announcement', tag: STORE_CAMPAIGN_TAG, audienceSummary: 'Vitaheal customers' } as Parameters<typeof first.emails.createCampaign>[0]))
   await settle()
   const saved = Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
-  // The keys browsers already hold, since the theme library (part 4) the theme's edits, and since seed 2 the seed it holds.
-  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')).sort(), [...VITAHEAL_KEYS, VH_SEED, keyOf('mp.vitaheal-demo.', 'themes')].sort())
+  // The keys browsers already hold, since the theme library (part 4) the theme's edits, since seed 2 the seed it holds, and the menus.
+  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')).sort(), [...VITAHEAL_KEYS, VH_SEED, keyOf('mp.vitaheal-demo.', 'themes'), 'mp.vitaheal-demo.menus.v1'].sort())
 
   const second = startApp(saved)
   await settle()

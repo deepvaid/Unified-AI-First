@@ -84,7 +84,7 @@ test('applying Northfold to Vitaheal says what is replaced, what changes, what s
   assert.ok(lines.includes('The chatbot answers as a clothing store.'))
   assert.ok(lines.includes('Prices change to US dollars.'))
   assert.ok(lines.includes('This store’s three subscription plans are paused, so no one new can subscribe; its eight subscribers keep their subscriptions.'))
-  assert.ok(lines.includes('Changes you made to this store’s products and campaigns are not kept: a restore brings back the original store, not your changes.'))
+  assert.ok(lines.includes('Changes you made to this store’s theme, products, pages, menus and campaigns are not kept: a restore brings back the original store, not your changes.'))
   assert.ok(!lines.some((line) => line.includes('are added.')), 'Northfold brings no plans')
   assert.deepEqual(lines.slice(-2), ['Orders already placed stay. The cart is emptied.', 'Restore original store puts this store back as it started.'])
 })
@@ -117,14 +117,14 @@ test('a theme in the store\'s own currency says nothing about prices; one plan a
 test('a restore names the theme it goes back to, and what it removes', () => {
   const facts = { original: 'Vitaheal', applied: null, plans: 3, subscribers: 8, campaigns: 2, sizeCharts: 0, announcesByEmail: true }
   const lines = restoreSummary(facts)
-  assert.equal(lines[0], 'The theme goes back to Vitaheal as it was published, with its collections, pages and menus.')
+  assert.equal(lines[0], 'The theme goes back to Vitaheal as it was published, with its collections, pages, menus and search rules.')
   assert.ok(lines.includes('Duplicated and draft themes are removed.'))
   assert.equal(restoreMessage('Vitaheal (demo)', facts), 'Vitaheal (demo) goes back to how it started: the Vitaheal theme, its products, plans and campaigns.')
   assert.ok(lines.includes('Subscription plans go back to the original three, and subscribers to the original eight.'))
   assert.ok(lines.includes('Campaigns go back to the original two, and their announcement emails are removed.'))
   assert.equal(lines.at(-1), 'B2B users, credit, orders and invoices reset for this store. Retail orders stay.')
-  assert.equal(restoreSummary({ ...facts, applied: 'Torqline' })[0], 'The theme goes back to Vitaheal, with its collections, pages and menus.')
-  assert.deepEqual(restoreSummary({ ...facts, applied: 'Torqline', pricesBackTo: 'SEK' }).slice(0, 2), ['The theme goes back to Vitaheal, with its collections, pages and menus.', 'Prices go back to Swedish kronor.'])
+  assert.equal(restoreSummary({ ...facts, applied: 'Torqline' })[0], 'The theme goes back to Vitaheal, with its collections, pages, menus and search rules.')
+  assert.deepEqual(restoreSummary({ ...facts, applied: 'Torqline', pricesBackTo: 'SEK' }).slice(0, 2), ['The theme goes back to Vitaheal, with its collections, pages, menus and search rules.', 'Prices go back to Swedish kronor.'])
   assert.deepEqual(restoreParts(facts), { card: 'Products, subscription plans and subscribers' })
   assert.deepEqual(restoreParts({ plans: 0, sizeCharts: 5 }), { card: 'Products, size charts and campaigns' })
   assert.deepEqual(restoreParts({ plans: 0, sizeCharts: 0 }), { card: 'Products and campaigns' })
@@ -152,4 +152,38 @@ test('counts and currencies read as words', () => {
   assert.equal(currencyName('USD'), 'US dollars')
   assert.equal(currencyName('SEK'), 'Swedish kronor')
   assert.equal(currencyName('XYZ'), 'XYZ')
+})
+
+test('the page count is the Pages list’s: policies and blog posts are not pages', () => {
+  assert.equal(factsOf('northfold').pages, 5)
+  assert.equal(factsOf('vitaheal').pages, 7)
+})
+
+test('Apply says what becomes of business accounts and price lists, and nothing where neither side has any', () => {
+  const store: StoreFacts = { name: 'S', blank: false, products: 1, currency: 'USD', activePlans: 0, runs: null, broughtPlans: 0, subscribers: 0, sizeCharts: 0 }
+  const trade = (facts: Partial<StoreFacts>, id: DemoStoreId) => applySummary({ ...store, ...facts }, factsOf(id)).filter((line) => /[Bb]usiness account|price list/.test(line))
+  assert.deepEqual(trade({}, 'northfold'), [])
+  assert.deepEqual(trade({ businessAccounts: true, priceLists: 1, tradeBuyers: 1 }, 'northfold'), [
+    'Business accounts are switched off, with their minimum order and bank transfer. Applications and approved buyers stay.',
+    'This store’s price list is removed, so approved buyers pay the usual prices.',
+  ])
+  assert.deepEqual(trade({ businessAccounts: true, priceLists: 2 }, 'torqline'), [
+    'Business account settings, the minimum order and bank transfer included, change to Torqline’s.',
+    'Torqline’s price list replaces this store’s.',
+  ])
+  assert.deepEqual(trade({ blank: true }, 'torqline'), ['Business accounts are switched on, with Torqline’s settings.', 'Torqline’s price list is added.'])
+  assert.ok(applySummary({ ...store, selfServiceSet: true }, factsOf('northfold')).includes('What subscribers can change themselves goes back to the usual settings.'))
+})
+
+test('a restore names what else it resets, only where the store has it', () => {
+  const facts = { original: 'Northfold', applied: null, plans: 0, subscribers: 0, campaigns: 1, sizeCharts: 0, announcesByEmail: true }
+  const extra = restoreSummary({ ...facts, trade: true, selfServiceSet: true, checkoutSet: true, launchSteps: 1, addressesChanged: true }).filter((line) => !restoreSummary(facts).includes(line))
+  assert.deepEqual(extra, [
+    'Business account settings, price lists and applications go back to how they started, decisions included.',
+    'What subscribers can change themselves goes back to the usual settings.',
+    'The checkout goes back to the usual one: your checkout builder changes are removed.',
+    'The launch step you marked done is unmarked.',
+    'Changes to saved addresses at the checkout are undone.',
+  ])
+  assert.ok(restoreSummary({ ...facts, original: null, checkoutSet: true }).includes('The checkout goes back to the usual one: your checkout builder changes are removed.'))
 })
