@@ -303,6 +303,7 @@ const endsRun = computed(() => {
   opacity: 0.7; transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .flow-node-wrap:hover .add-btn, .add-btn:hover, .add-btn:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .add-btn::before { content: ''; position: absolute; inset: calc(-1 * var(--mp-space-8)); } }
 .add-btn:hover, .add-btn:focus-visible {
   background: rgb(var(--v-theme-primary)); border-color: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary)); transform: scale(1.12);
