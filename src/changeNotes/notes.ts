@@ -23,6 +23,21 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'on-account-reads-the-same',
+    date: '2026-12-23',
+    title: 'Orders on account read the same to the buyer and the merchant',
+    body: 'They ship first, and the buyer sees which invoice is due and when. The sample orders are at the business price, a payment has one reference, and applications are listed newest first across stores. The walkthrough pictures are retaken.',
+    area: 'Commerce',
+    to: { name: 'TradeInvoices' },
+  },
+  {
+    id: 'stores-keep-their-colours',
+    date: '2026-12-23',
+    title: 'A store keeps its own colours when Maropost is in dark mode',
+    body: 'Parts of a store, such as the company page, took the dark theme’s text colours and could not be read. The Invoices list now fits a tablet too.',
+    area: 'Storefront',
+  },
+  {
     id: 'plans-open-what-was-paid-for',
     date: '2026-12-22',
     title: 'A cloud you buy opens at once, and Billing is your own',
