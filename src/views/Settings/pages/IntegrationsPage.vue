@@ -1,50 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
+import { INTEGRATION_APPS } from '@/views/Integrations/apps'
 
-const integrations = [
-  { name: 'Shopify',          icon: 'shopping-bag', color: 'success',   connected: true,  desc: 'Sync orders, products & customers' },
-  { name: 'WooCommerce',      icon: 'code-2',        color: 'secondary', connected: false, desc: 'Connect your WooCommerce store' },
-  { name: 'Stripe',           icon: 'credit-card',  color: 'primary',   connected: true,  desc: 'Payment and subscription data sync' },
-  { name: 'Zapier',           icon: 'zap',          color: 'warning',   connected: false, desc: '5000+ app integrations' },
-  { name: 'Google Analytics', icon: 'globe',        color: 'error',     connected: true,  desc: 'Campaign performance tracking' },
-  { name: 'Facebook Pixel',   icon: 'share-2',      color: 'info',      connected: false, desc: 'Ad retargeting audience sync' },
-  { name: 'HubSpot CRM',      icon: 'git-merge',    color: 'error',     connected: false, desc: 'Two-way CRM sync' },
-  { name: 'Salesforce',       icon: 'cloud',        color: 'primary',   connected: false, desc: 'Enterprise CRM integration' },
-  { name: 'Neto',             icon: 'store',        color: 'success',   connected: false, desc: 'Neto e-commerce platform sync' },
-]
+const route = useRoute()
+const directory = computed(() => ({ name: 'AppStore', params: { accountId: String(route.params.accountId) } }))
 </script>
 
 <template>
   <div class="settings-page">
     <MpPageHeader :level="2" density="compact"
       title="Integrations"
-      subtitle="Connect Maropost to the tools your team already uses."
+      subtitle="The tools that work with Maropost, and which of them are connected."
     />
 
-    <SettingsSection title="Available Integrations" description="Connect and manage commerce, analytics, and automation tools.">
+    <SettingsSection title="Integrations" description="The same apps as in the App Directory.">
       <div class="integration-grid">
-        <div v-for="intg in integrations" :key="intg.name" class="integration-card">
+        <div v-for="intg in INTEGRATION_APPS" :key="intg.name" class="integration-card">
           <div class="integration-card__header">
-            <v-icon :color="intg.color" size="20">{{ intg.icon }}</v-icon>
+            <v-icon size="20" class="text-medium-emphasis">{{ intg.icon }}</v-icon>
             <MpStatusChip :status="intg.connected ? 'Connected' : 'Disconnected'" type="connection" size="sm" />
           </div>
           <div class="integration-card__name">{{ intg.name }}</div>
           <div class="integration-card__desc">{{ intg.desc }}</div>
-          <!-- Nine equal tiles: none is the page's primary action, so every tile
-               action is outlined; the destructive one keeps the error colour. -->
-          <v-btn
-            :color="intg.connected ? 'error' : undefined"
-            variant="outlined"
-            size="small"
-            block
-            class="text-none integration-card__cta"
-          >
-            {{ intg.connected ? 'Disconnect' : 'Connect' }}
-          </v-btn>
         </div>
       </div>
+      <RouterLink class="mp-link text-body-2 d-inline-block mt-4" :to="directory">Open the App Directory</RouterLink>
     </SettingsSection>
   </div>
 </template>
@@ -85,11 +69,5 @@ const integrations = [
   font-size: var(--mp-fontSize-12);
   color: var(--muted);
   line-height: var(--mp-lineHeight-compact);
-  flex: 1;
-  margin-bottom: var(--mp-space-12);
-}
-
-.integration-card__cta {
-  margin-top: auto;
 }
 </style>

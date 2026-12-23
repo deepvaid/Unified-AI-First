@@ -11,6 +11,7 @@ import { localDateKey } from '@/maropay/model'
 import type { MarketplaceConnection } from '@/marketplace/connection'
 import type { MarketplaceId, PriceRule } from '@/marketplace/catalog'
 import type { Category } from '@/business/catalogue'
+import { latestSync } from '@/marketplace/activity'
 import { seededMarketplaceChannels } from '@/marketplace/seeds'
 import { readMarketplaceRecord, writeMarketplaceRecord } from '@/marketplace/storage'
 
@@ -102,6 +103,9 @@ export interface ConnectMarketplacePayload {
   priceRule: PriceRule
   categoryMap: Partial<Record<Category, string>>
 }
+
+/** The part of it that can be changed once the marketplace is connected. */
+export type MarketplaceChoices = Pick<ConnectMarketplacePayload, 'productIndexes' | 'priceRule' | 'categoryMap'>
 
 export const CHANNEL_STATUS_LABELS: Record<SalesChannelStatus, string> = {
   connected: 'Connected',
@@ -426,9 +430,15 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   /** Stores deleted here: their ids and slots are never used again in this browser. */
   let retired: RetiredStore[] = readCreatedRecord(browserStorage()).retired
   // Marketplace channels: the seeded Amazon and eBay, then those connected in this browser (src/marketplace/).
+  const keptMarketplaces = readMarketplaceRecord(browserStorage())
   const seededMarketplaces = seededMarketplaceChannels(Date.now())
+  // A sync the merchant asked for since the seeded one is still the last sync after a reload.
+  for (const channel of seededMarketplaces) {
+    const lastSyncAt = latestSync(channel.lastActivityAt, keptMarketplaces.events[channel.id])
+    Object.assign(channel, { lastActivityAt: lastSyncAt, updatedAt: lastSyncAt, marketplace: { ...channel.marketplace!, lastSyncAt } })
+  }
   const connectedHere = new Set<string>()
-  const storedMarketplaces = readMarketplaceRecord(browserStorage()).channels.filter((channel) => {
+  const storedMarketplaces = keptMarketplaces.channels.filter((channel) => {
     if (seedChannels.some((seed) => seed.id === channel.id) || seededMarketplaces.some((seed) => seed.id === channel.id)) return false
     connectedHere.add(channel.id)
     return true
@@ -514,6 +524,12 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
 
   function marketplaceChannels(accountId: string) {
     return channelsForAccount(accountId).filter((channel) => channel.type === 'marketplace')
+  }
+
+  /** Another channel of the account goes by this name: lists and filters tell channels apart by it. */
+  function nameTaken(accountId: string, name: string): boolean {
+    const typed = name.trim().toLowerCase()
+    return channelsForAccount(accountId).some((channel) => channel.name.trim().toLowerCase() === typed)
   }
 
   function channelsNeedingAttention(accountId: string) {
@@ -644,6 +660,20 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     else channels.value.splice(firstCreated, 0, channel)
     saveMarketplaces()
     return channel
+  }
+
+  /** Changes what a marketplace connected here lists, at what price and where. False when nothing changed, or it is one of the seeded ones: their orders hold what they list. */
+  function updateMarketplace(channelId: string, choices: MarketplaceChoices): boolean {
+    const channel = channels.value.find((entry) => entry.id === channelId)
+    if (!channel?.marketplace || !connectedHere.has(channelId)) return false
+    const { productIndexes, priceRule, categoryMap } = channel.marketplace
+    if (JSON.stringify([productIndexes, priceRule, categoryMap]) === JSON.stringify([choices.productIndexes, choices.priceRule, choices.categoryMap])) return false
+    const timestamp = nowIso()
+    channel.marketplace = { ...channel.marketplace, productIndexes: [...choices.productIndexes], priceRule: choices.priceRule, categoryMap: { ...choices.categoryMap }, lastSyncAt: timestamp }
+    channel.lastActivityAt = timestamp
+    channel.updatedAt = timestamp
+    saveMarketplaces()
+    return true
   }
 
   /** Takes a marketplace connected here out of the list and this browser. */
@@ -846,9 +876,11 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     webStoreChannels,
     offlineStoreChannels,
     marketplaceChannels,
+    nameTaken,
     channelsNeedingAttention,
     getDefaultOfflineStore,
     connectMarketplace,
+    updateMarketplace,
     disconnectMarketplace,
     isConnectedHere,
     setMarketplaceState,

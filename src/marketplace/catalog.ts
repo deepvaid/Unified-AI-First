@@ -57,6 +57,17 @@ const USD_TO = { USD: 1, AUD: 1.5 } as const
 /** How a channel prices its listings against the shop's own prices. */
 export type PriceRule = { kind: 'same' } | { kind: 'adjust'; percent: number }
 
+/** How far a percentage can move the shop's prices: every price stays above zero, and a slipped digit is caught. */
+export const PERCENT_MIN = -90
+export const PERCENT_MAX = 500
+
+/** What is wrong with a price adjustment as typed; null when it can be used. An empty field is not 0%. */
+export function percentProblem(typed: unknown): string | null {
+  const percent = typeof typed === 'string' && typed.trim() ? Number(typed) : typed
+  if (typeof percent !== 'number' || !Number.isFinite(percent)) return 'Enter a percentage.'
+  return percent < PERCENT_MIN || percent > PERCENT_MAX ? `Enter a percentage from ${PERCENT_MIN} to ${PERCENT_MAX}.` : null
+}
+
 export function priceOn(marketplace: Marketplace, usd: number, rule: PriceRule): number {
   const adjusted = rule.kind === 'adjust' ? usd * (1 + rule.percent / 100) : usd
   return Math.round(adjusted * USD_TO[marketplace.currency] * 100) / 100

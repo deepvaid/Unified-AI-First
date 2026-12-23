@@ -29,7 +29,8 @@ const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { useMarketplacesStore, isMarketplaceChannel } = await import('@/stores/useMarketplaces')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { AMAZON_CHANNEL_ID, EBAY_CHANNEL_ID } = await import('@/marketplace/seeds')
-const { RETRY_SETTLE_MS } = await import('@/marketplace/listings')
+const { RETRY_SETTLE_MS, listedIndexes } = await import('@/marketplace/listings')
+const { leftToRefund } = await import('@/commerce/orderRules')
 
 const ACCOUNT = '2000290'
 
@@ -105,4 +106,118 @@ test('a marketplace connected here is kept, comes back after a reload, and can b
   assert.equal(again.channels.disconnectMarketplace(AMAZON_CHANNEL_ID), false)
   assert.equal(again.channels.disconnectMarketplace(walmart.id), true)
   assert.equal(startApp().channels.getChannel(ACCOUNT, walmart.id), undefined)
+})
+
+const channelOf = (app: ReturnType<typeof startApp>, id: string) => {
+  const channel = app.channels.getChannel(ACCOUNT, id)
+  assert.ok(isMarketplaceChannel(channel))
+  return channel
+}
+
+test('everything sold on Amazon and eBay is listed there, at its listed price', () => {
+  memory.clear()
+  const app = startApp()
+  for (const id of [AMAZON_CHANNEL_ID, EBAY_CHANNEL_ID]) {
+    const channel = channelOf(app, id)
+    const listed = new Map(app.marketplaces.listings(channel, Date.now()).map((listing) => [listing.sku, listing.price]))
+    const wrong = app.marketplaces.orders(channel).flatMap((order) => order.lineItems.filter((line) => listed.get(line.sku) !== Number(line.price)))
+    assert.deepEqual(wrong.map((line) => line.product), [], id)
+  }
+})
+
+test('an Amazon order cancelled here says so, when it was; one shipped here sends its tracking then', () => {
+  memory.clear()
+  const app = startApp()
+  const amazon = channelOf(app, AMAZON_CHANNEL_ID)
+  const before = Date.now()
+  const [cancel, ship] = app.marketplaces.orders(amazon).filter((order) => order.status === 'Processing' && app.commerce.fulfillStateOf(order).allowed && app.commerce.cancelStateOf(order).allowed)
+  assert.ok(app.commerce.cancelOrder(cancel!.id))
+  assert.ok(app.commerce.markOrderFulfilled(ship!.id))
+  const now = Date.now() + 1000
+  const cancelled = app.marketplaces.cancellations(amazon, now).find((item) => item.orderId === cancel!.id)!
+  assert.equal(cancelled.by, 'merchant')
+  assert.ok(Date.parse(cancelled.cancelledAt) >= before)
+  const sent = app.marketplaces.fulfilments(amazon, now).find((item) => item.orderId === ship!.id)!
+  assert.ok(Date.parse(sent.sentAt) >= before)
+  assert.ok(app.marketplaces.activity(amazon, now).some((entry) => entry.text === `Order ${cancel!.orderNumber} cancelled in Maropost`))
+})
+
+test('a fulfillment worked step by step sends its tracking when it ships, not when it gets its label', () => {
+  memory.clear()
+  const app = startApp()
+  const amazon = channelOf(app, AMAZON_CHANNEL_ID)
+  const item = app.commerce.fulfillments.find((f) => f.orderId === 2)!
+  const sent = () => app.marketplaces.fulfilments(amazon, Date.now() + 1000).find((update) => update.orderId === 2)
+  if (item.status === 'Picked') app.commerce.packFulfillment(item.id)
+  assert.ok(app.commerce.pickFulfillmentCarrier(item.id, { carrier: 'UPS', service: 'Standard', trackingNumber: '1Z1' }))
+  assert.equal(sent(), undefined)
+  const before = Date.now()
+  assert.ok(app.commerce.shipFulfillment(item.id))
+  assert.ok(Date.parse(sent()!.sentAt) >= before)
+})
+
+test('returns say Refunded for refunded orders only, over the whole year', () => {
+  memory.clear()
+  const app = startApp()
+  for (const id of [AMAZON_CHANNEL_ID, EBAY_CHANNEL_ID]) {
+    const channel = channelOf(app, id)
+    const byId = new Map(app.marketplaces.orders(channel).map((order) => [order.id, order]))
+    const returns = app.marketplaces.returns(channel, Date.now())
+    assert.ok(returns.length > 50)
+    for (const item of returns) assert.equal(item.status === 'refunded', byId.get(item.orderId)!.paymentStatus === 'Refunded')
+  }
+})
+
+test('revenue is what was kept: no cancelled orders, and refunds taken off', () => {
+  memory.clear()
+  const app = startApp()
+  const ebay = channelOf(app, EBAY_CHANNEL_ID)
+  const now = Date.now()
+  const before = app.marketplaces.recentSales(ebay, now)
+  const recent = app.marketplaces.orders(ebay).slice(0, before.orders)
+  const kept = recent.filter((order) => order.status !== 'Cancelled').reduce((sum, order) => sum + leftToRefund(order), 0)
+  assert.ok(Math.abs(before.revenue - kept) < 0.01)
+  const paid = recent.find((order) => order.paymentStatus === 'Paid' && !order.paymentId && Number(order.total) > 20)!
+  assert.ok(app.commerce.refundOrder(paid.id, '10.00', '').ok)
+  assert.ok(Math.abs(app.marketplaces.recentSales(ebay, now).revenue - (before.revenue - 10)) < 0.01)
+})
+
+test('Sync now is still the last sync after a reload', () => {
+  memory.clear()
+  const app = startApp()
+  app.marketplaces.syncNow(channelOf(app, EBAY_CHANNEL_ID))
+  const at = channelOf(app, EBAY_CHANNEL_ID).marketplace.lastSyncAt
+  const again = channelOf(startApp(), EBAY_CHANNEL_ID)
+  assert.equal(again.marketplace.lastSyncAt, at)
+  assert.equal(again.lastActivityAt, at)
+})
+
+test('which marketplaces list a product comes from their listings', () => {
+  memory.clear()
+  const app = startApp()
+  const names = (productId: number) => app.marketplaces.channelsListing(ACCOUNT, productId).map((channel) => channel.name)
+  assert.deepEqual(names(1003), ['Amazon', 'eBay'])
+  assert.deepEqual(names(1000), [])
+  assert.deepEqual(names(2001), [])
+  const walmart = app.channels.connectMarketplace(ACCOUNT, {
+    name: 'Walmart US', marketplaceId: 'walmart-us', sellerAccount: 'x', sellerId: 'y', productIndexes: [4], priceRule: { kind: 'same' }, categoryMap: {},
+  })
+  assert.deepEqual(names(1003), ['Amazon', 'eBay'])
+  assert.deepEqual(names(1004), ['Amazon', 'eBay', 'Walmart US'])
+
+  // What it lists can be changed later, and the change is kept. The seeded ones own the shop's orders.
+  assert.ok(isMarketplaceChannel(walmart))
+  assert.equal(app.marketplaces.changeListings(walmart, { productIndexes: [3, 5], priceRule: { kind: 'adjust', percent: 5 }, categoryMap: {} }), true)
+  assert.equal(app.marketplaces.changeListings(channelOf(app, EBAY_CHANNEL_ID), { productIndexes: [3], priceRule: { kind: 'same' }, categoryMap: {} }), false)
+  const again = startApp()
+  assert.deepEqual(listedIndexes(channelOf(again, walmart.id).marketplace), [3, 5])
+  assert.deepEqual(channelOf(again, walmart.id).marketplace.priceRule, { kind: 'adjust', percent: 5 })
+})
+
+test('a sales channel\'s name is taken once, whatever its case or spaces', () => {
+  memory.clear()
+  const app = startApp()
+  assert.ok(app.channels.nameTaken(ACCOUNT, ' amazon '))
+  assert.ok(!app.channels.nameTaken(ACCOUNT, 'Walmart US'))
+  assert.ok(!app.channels.nameTaken(ACCOUNT, ''))
 })
