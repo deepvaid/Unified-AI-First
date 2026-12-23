@@ -36,7 +36,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     title: 'Campaigns you send or schedule become Sent by themselves',
     body: 'One you send reads Sent a few minutes later, with “No results yet” until there are figures. The samples now hold regular sends in November and December, so the 30-day comparisons look like a normal business.',
     area: 'Platform',
-    to: { name: 'Campaigns' },
+    to: { name: 'EmailCampaigns' },
   },
   {
     id: 'publishing-says-what-cannot-be-bought',
