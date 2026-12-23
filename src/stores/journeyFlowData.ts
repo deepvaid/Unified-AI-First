@@ -2,6 +2,8 @@
 // templates (mirror the legacy "New Journey" gallery), and the seeded flow
 // graphs for the mock journeys in useCampaigns.
 
+import { isEmailAddress } from '@/service/model'
+
 export type NodeCategory = 'trigger' | 'action' | 'filter' | 'delay' | 'end'
 
 export interface ConfigField {
@@ -17,6 +19,8 @@ export interface ConfigField {
   type: 'text' | 'number' | 'select' | 'switch' | 'content-picker' | 'multi-select'
     | 'textarea' | 'radio' | 'note' | 'action' | 'link'
   options?: string[]
+  /** What a text field has to hold, when it is not free text. */
+  format?: 'email'
   /** The choices are the account's own segments or lists, by name, in place of `options`. */
   optionsFrom?: 'segments' | 'lists'
   /** Prefilled value when a node has no explicit config for this key yet. */
@@ -27,6 +31,14 @@ export interface ConfigField {
   placeholder?: string
   /** `link` only: route name. */
   to?: string
+}
+
+/** What is wrong with a field's value, or ''. A label ending in ' *' is required. */
+export function fieldError({ label, format }: ConfigField, value: unknown): string {
+  if (value == null || (Array.isArray(value) ? value.length === 0 : String(value).trim() === '')) {
+    return label.trim().endsWith('*') ? `${label.replace(/\s*\*$/, '')} is required` : ''
+  }
+  return format === 'email' && !isEmailAddress(String(value)) ? 'Enter an email address like name@example.com.' : ''
 }
 
 export interface CatalogItem {
@@ -159,8 +171,8 @@ export const nodeCatalog: CatalogItem[] = [
       { section: 'Send email', key: 'subject', label: 'Subject *', type: 'text' },
       { section: 'Send email', key: 'preheader', label: 'Preheader', type: 'text' },
       { section: 'Send email', key: 'fromName', label: 'From Name *', type: 'text' },
-      { section: 'Send email', key: 'fromEmail', label: 'From Email *', type: 'text' },
-      { section: 'Send email', key: 'replyTo', label: 'Reply To *', type: 'text' },
+      { section: 'Send email', key: 'fromEmail', label: 'From Email *', type: 'text', format: 'email' },
+      { section: 'Send email', key: 'replyTo', label: 'Reply To *', type: 'text', format: 'email' },
       { section: 'Send email', key: 'content', label: 'Content *', type: 'content-picker' },
       { section: 'Send email', key: 'previewLink', label: 'Preview Link', type: 'switch' },
       { section: 'Send email', key: 'address', label: 'Address *', type: 'text' },
@@ -334,8 +346,8 @@ export const dataNodeCatalog: CatalogItem[] = [
     { section: 'Campaign', key: 'subject', label: 'Subject', type: 'text' },
     { section: 'Campaign', key: 'preheader', label: 'Preheader', type: 'text' },
     { section: 'Campaign', key: 'fromName', label: 'From name', type: 'text' },
-    { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text' },
-    { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text' },
+    { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text', format: 'email' },
+    { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text', format: 'email' },
     { section: 'Campaign', key: 'brand', label: 'Brand', type: 'select', options: ['Maropost', 'Atlas Outfitters'] },
     { section: 'Campaign', key: 'content', label: 'Content', type: 'content-picker' },
     { section: 'Campaign', key: 'previewLink', label: 'Preview link', type: 'switch' },

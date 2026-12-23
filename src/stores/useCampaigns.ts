@@ -476,6 +476,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
 
   /** Persists a builder's node graph and name for a journey and stamps the updated time. */
   function saveJourneyFlow(id: number, nodes: FlowNode[], name: string) {
+    const before = journeyFlows.value[id]?.[0]?.title
     journeyFlows.value[id] = nodes.map(n => ({
       ...n,
       children: [...n.children],
@@ -485,6 +486,9 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     const journey = journeys.value.find(j => j.id === id)
     if (!journey) return
     journey.name = name
+    // The list's Trigger. The samples have a short name of their own for it, kept until their trigger changes.
+    const trigger = nodes[0]?.title ?? 'Choose a trigger'
+    if (journey.settings || trigger !== before) journey.trigger = trigger
     journey.updatedAt = new Date().toISOString()
   }
 
