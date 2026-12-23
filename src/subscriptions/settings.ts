@@ -7,8 +7,11 @@
 // orders can only delay it, contracts.ts). The defaults are what shoppers could do
 // before these settings existed.
 
+import { sentencesOf } from '../storefront/productPage.ts'
 import { CANCEL_REASONS, allowedActions } from './contracts.ts'
 import type { ContractAction, SubscriptionContract } from './contracts.ts'
+import { cancelTermsText } from './plans.ts'
+import type { SubscriptionPlan } from './plans.ts'
 
 export interface SelfServiceSettings {
   /** The shopper can skip a delivery. */
@@ -104,4 +107,41 @@ export function shopperActions(contract: SubscriptionContract, settings: Readonl
   ])
   const closed = changesClosed(contract, settings, today)
   return allowedActions(contract, 'customer').filter((action) => !off.has(action) && !(closed && BEFORE_CUTOFF.includes(action)))
+}
+
+/** A sentence that is a promise and nothing else: "Skip or pause anytime.", "Pause, skip or cancel any time." */
+const PROMISE = /^((?:skip|pause|cancel)(?:(?:, or |, | or )(?:skip|pause|cancel))*) (any ?time)([.!]?)$/i
+
+/**
+ * A store's own words about its subscriptions, without the skip or the pause it has
+ * switched off: "Skip or pause anytime." becomes "Skip anytime." where pausing is off.
+ * A longer sentence that offers one is left out. Everything else reads as written.
+ */
+export function keptPromises(text: string, can: Pick<SelfServiceSettings, 'skip' | 'pause'>): string {
+  const broken = (words: string): boolean => (!can.skip && /\bskip/i.test(words)) || (!can.pause && /\bpaus/i.test(words))
+  if (!broken(text)) return text
+  return sentencesOf(text).flatMap((sentence) => {
+    if (!broken(sentence)) return [sentence]
+    const [, verbs = '', when, end] = PROMISE.exec(sentence) ?? []
+    const left = (verbs.toLowerCase().match(/skip|pause|cancel/g) ?? []).filter((verb) => !broken(verb)).join(' or ')
+    return left ? [`${left.charAt(0).toUpperCase()}${left.slice(1)} ${when}${end}`] : []
+  }).join(' ')
+}
+
+/**
+ * A product page's "How subscriptions work", in the store's own words as keptPromises
+ * keeps them. When any had to go, when a shopper can skip, pause or cancel follows
+ * from the product's plans (cancelTermsText), so what was still true is said.
+ */
+export function keptTerms(paragraphs: string[], plans: Pick<SubscriptionPlan, 'status' | 'name' | 'minOrders'>[], can: Pick<SelfServiceSettings, 'skip' | 'pause'>): string[] {
+  const kept = paragraphs.map((paragraph) => keptPromises(paragraph, can))
+  if (kept.every((paragraph, i) => paragraph === paragraphs[i])) return paragraphs
+  return [...kept, cancelTermsText(plans, can)].filter(Boolean)
+}
+
+/** What a subscriber does from their account page, in a line: "Skip, pause or change it from your account". */
+export function manageText(can: Pick<SelfServiceSettings, 'skip' | 'pause'>): string {
+  const verbs = [...(can.skip ? ['skip'] : []), ...(can.pause ? ['pause'] : [])]
+  const text = verbs.length ? `${verbs.join(', ')} or change it` : 'change it'
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)} from your account`
 }

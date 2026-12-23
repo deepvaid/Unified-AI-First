@@ -6,6 +6,7 @@ import {
   FULFILLMENT_STEPS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
 } from '@/commerce/fulfillment'
 import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
+import { packedLine } from '@/subscriptions/orders'
 import { lineImage, placeLine, variantLine } from './orderLines'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
@@ -226,8 +227,8 @@ async function copyTracking(): Promise<void> {
                     </div>
                   </div>
                 </td>
-                <td class="text-end text-no-wrap fd-num">{{ money(li.price) }}</td>
-                <td class="text-end fd-num">{{ li.qty }}</td>
+                <td class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
+                <td class="text-end fd-num">{{ packedLine(li).qty }}</td>
                 <td class="text-no-wrap">{{ item.location }}</td>
                 <td class="text-end text-no-wrap font-weight-medium fd-num">{{ lineAmount(li) }}</td>
               </tr>

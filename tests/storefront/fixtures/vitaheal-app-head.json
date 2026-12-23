@@ -4394,7 +4394,8 @@
           "intervalUnit": "month",
           "unitsPerDelivery": 3,
           "freeShipping": true,
-          "minOrders": 3
+          "minOrders": 3,
+          "discountPct": 30
         },
         "price": "83.97",
         "currency": "USD",
@@ -4461,7 +4462,8 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": true
+          "freeShipping": true,
+          "discountPct": 20
         },
         "price": "22.39",
         "currency": "USD",
@@ -4516,7 +4518,8 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": true
+          "freeShipping": true,
+          "discountPct": 20
         },
         "price": "31.19",
         "currency": "USD",
@@ -4584,7 +4587,8 @@
           "intervalUnit": "month",
           "unitsPerDelivery": 3,
           "freeShipping": true,
-          "minOrders": 3
+          "minOrders": 3,
+          "discountPct": 30
         },
         "price": "136.47",
         "currency": "USD",
@@ -4645,7 +4649,8 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": true
+          "freeShipping": true,
+          "discountPct": 20
         },
         "price": "32.79",
         "currency": "USD",
@@ -4712,7 +4717,8 @@
           "intervalUnit": "month",
           "unitsPerDelivery": 3,
           "freeShipping": true,
-          "minOrders": 3
+          "minOrders": 3,
+          "discountPct": 30
         },
         "price": "58.77",
         "currency": "USD",
@@ -4778,7 +4784,8 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": true
+          "freeShipping": true,
+          "discountPct": 20
         },
         "price": "31.99",
         "currency": "USD",
@@ -4848,7 +4855,8 @@
             "qty": 3,
             "price": "83.97"
           },
-          "minOrders": 3
+          "minOrders": 3,
+          "discountPct": 30
         },
         "price": "69.99",
         "currency": "USD",
@@ -4905,7 +4913,8 @@
             "qty": 3,
             "price": "81.87"
           },
-          "minOrders": 3
+          "minOrders": 3,
+          "discountPct": 30
         },
         "price": "86.07",
         "currency": "USD",
@@ -6514,7 +6523,8 @@
             "order": {
               "id": 900001,
               "number": "#20001"
-            }
+            },
+            "kind": "start"
           }
         ]
       },
@@ -6556,17 +6566,20 @@
           {
             "date": "2026-11-03",
             "text": "Renewal charged to Visa •••• 4242",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-08-03",
             "text": "Renewal charged to Visa •••• 4242",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-05-03",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6608,17 +6621,20 @@
           {
             "date": "2026-11-05",
             "text": "Renewal charged to Mastercard •••• 5454",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-10-05",
             "text": "Renewal charged to Mastercard •••• 5454",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-09-05",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6660,27 +6676,32 @@
           {
             "date": "2026-11-02",
             "text": "Renewal charged to Visa •••• 1881",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-10-02",
             "text": "Renewal charged to Visa •••• 1881",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-09-02",
             "text": "Renewal charged to Visa •••• 1881",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-08-02",
             "text": "Renewal charged to Visa •••• 1881",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-07-02",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6722,22 +6743,26 @@
           {
             "date": "2026-10-13",
             "text": "Renewal charged to Amex •••• 0005",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-07-13",
             "text": "Renewal charged to Amex •••• 0005",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-04-13",
             "text": "Renewal charged to Amex •••• 0005",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-01-13",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6784,22 +6809,26 @@
           {
             "date": "2026-11-01",
             "text": "Renewal charged to Visa •••• 7720",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-10-01",
             "text": "Renewal charged to Visa •••• 7720",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-09-01",
             "text": "Renewal charged to Visa •••• 7720",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-08-01",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6846,12 +6875,14 @@
           {
             "date": "2026-08-18",
             "text": "Renewal charged to Mastercard •••• 3102",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-05-18",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6899,17 +6930,20 @@
           {
             "date": "2026-10-16",
             "text": "Renewal charged to Visa •••• 6009",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-09-16",
             "text": "Renewal charged to Visa •••• 6009",
-            "actor": "merchant"
+            "actor": "merchant",
+            "kind": "renewal"
           },
           {
             "date": "2026-08-16",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       },
@@ -6951,7 +6985,8 @@
           {
             "date": "2026-10-20",
             "text": "Subscription started",
-            "actor": "customer"
+            "actor": "customer",
+            "kind": "start"
           }
         ]
       }
