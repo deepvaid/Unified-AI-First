@@ -40,6 +40,7 @@ import {
   nextId,
   nextNumber,
   ok,
+  takenBy,
 } from '../../maropay/model.ts'
 import type {
   ActionTask,
@@ -1070,7 +1071,7 @@ function sessionPayment(state: MaropayAccountState, session: CheckoutSession, st
     orderId: null,
     orderNumber: null,
     provider: session.providerId,
-    processorRef: ours ? `pi_mp${state.accountId}_${n}` : `${session.providerId}_${state.accountId}_${n}`,
+    processorRef: ours ? `pi_mp${state.accountId}_${n}` : `${session.methodId === 'on_account' ? 'on_account' : session.providerId}_${state.accountId}_${n}`,
     methodId: session.methodId,
     methodLabel: session.methodId === 'card' ? session.cardLabel ?? CARD_LABEL : session.methodLabel,
     amount: session.amount,
@@ -1092,7 +1093,7 @@ function sessionPayment(state: MaropayAccountState, session: CheckoutSession, st
   }
   state.payments.unshift(payment)
   session.paymentId = payment.id
-  event(state, payment, env, 'created', `Checkout started on ${facts?.label ?? session.methodLabel}${ours ? '' : ` through ${providerLabel(session.providerId)}`}`)
+  event(state, payment, env, 'created', `Checkout started on ${facts?.label ?? session.methodLabel}${ours ? '' : ` through ${takenBy(payment)}`}`)
   return payment
 }
 

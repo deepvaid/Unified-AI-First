@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 const MODAL = '.v-dialog.v-overlay--active, .mp-drawer-wrapper.v-navigation-drawer--active'
 
 const isShown = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0
+const isOff = (el: Element) => el.matches(':disabled')
 
 /** The button a menu opened from, given anything inside that menu. */
 function menuButton(el: Element): HTMLElement | null {
@@ -33,17 +34,18 @@ function focusHeading() {
   heading.focus({ preventScroll: true })
 }
 
-/** Give focus back to what opened a dialog or drawer, or to the page's heading when that is gone. */
+/** Give focus back to what opened a dialog or drawer, or to the page's heading when that is gone or turned off. */
 export function returnFocus(trail: HTMLElement[]) {
-  const target = trail.find(isShown)
+  const target = trail.find((el) => isShown(el) && !isOff(el))
   if (target) target.focus()
   else focusHeading()
 }
 
-/** After an action that takes its own button off the page: a keyboard goes on from the page's heading. */
+/** After an action that takes its own button off the page, or turns it off (Refund, once all is refunded): a keyboard goes on from the page's heading. */
 export async function keepFocusOnPage() {
   await nextTick()
-  if (!document.activeElement || document.activeElement === document.body) focusHeading()
+  const el = document.activeElement
+  if (!el || el === document.body || isOff(el)) focusHeading()
 }
 
 /** `onBeforeLeave` of every v-menu (maropostTheme): a menu closed from inside gives focus back to its button. */

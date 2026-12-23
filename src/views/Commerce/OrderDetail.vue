@@ -19,13 +19,14 @@ import MpAlert from '@/components/MpAlert.vue'
 import MaropayRefundDrawer from '@/components/maropay/MaropayRefundDrawer.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { formatMoney, isPositive } from '@/maropay/money'
-import { PROVIDER_LABELS, refundMessage } from '@/maropay/model'
+import { refundMessage, takenBy } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
-import { deliverySummary, intervalLabel } from '@/subscriptions/plans'
-import { allowedActions, dayLabel, orderSequence, sendsText } from '@/subscriptions/contracts'
+import { intervalLabel } from '@/subscriptions/plans'
+import { allowedActions, deliveryText, orderSequence, sendsText } from '@/subscriptions/contracts'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
@@ -80,7 +81,7 @@ const paymentBreakdown = computed(() => (payment.value ? maropay.breakdownFor(pa
 const paymentRoute = computed(() => (payment.value ? { name: 'MaropayPaymentDetail', params: { accountId: accountId.value, paymentId: payment.value.id } } : null))
 const paymentProviderLabel = computed(() => {
   if (!payment.value) return null
-  const label = PROVIDER_LABELS[payment.value.provider]
+  const label = takenBy(payment.value)
   // "Original provider" only for history taken before the store used Maropay; a current provider is simply named.
   return payment.value.provider === 'maropay' ? 'Maropay' : payment.value.legacy ? `${label} (original provider)` : label
 })
@@ -109,8 +110,9 @@ function voidPayment() {
 function recordManual(outcome: 'received' | 'not_received') {
   if (!payment.value) return
   const result = maropay.markManualPayment(payment.value.id, outcome, `manual_${payment.value.id}_${outcome}`)
-  if (result.ok) notify(outcome === 'received' ? `Marked as paid — ${formatMoney(payment.value.amount)} received` : 'Marked as not received')
-  else toast.error(result.error.message)
+  if (!result.ok) return toast.error(result.error.message)
+  notify(outcome === 'received' ? `Marked as paid — ${formatMoney(payment.value.amount)} received` : 'Marked as not received')
+  void keepFocusOnPage()
 }
 
 function onMaropayRefunded({ refund }: RefundResult) {
@@ -219,7 +221,7 @@ const orderSubscriptions = computed(() => (order.value?.lineItems.some((li) => l
 
 function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
   const n = order.value ? orderSequence(contract, order.value.id) : null
-  const next = contract.status === 'Active' && contract.nextChargeOn ? dayLabel(contract.nextChargeOn)
+  const next = contract.status === 'Active' && contract.nextChargeOn ? calendarDay(contract.nextChargeOn)
     : contract.status === 'Payment failed' ? 'On hold' : contract.status === 'Paused' ? 'Paused' : 'None'
   const frequency = intervalLabel(contract.plan)
   return [
@@ -417,7 +419,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                       <div class="text-caption text-medium-emphasis">{{ li.sku }}</div>
                       <div v-if="li.plan" class="text-caption d-flex align-center ga-1">
                         <v-icon size="12">repeat</v-icon>
-                        Subscription: {{ li.plan.name }} ({{ deliverySummary(li.plan) }})
+                        Subscription: {{ li.plan.name }} ({{ deliveryText({ qty: li.qty, plan: li.plan }) }})
                       </div>
                     </div>
                   </div>
@@ -523,7 +525,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
-              <dd>{{ order.fulfilledFromLocation }}</dd>
+              <dd>{{ store.pickedFrom(order) }}</dd>
             </div>
             <div v-if="linkedFulfillment">
               <dt>Fulfillment</dt>

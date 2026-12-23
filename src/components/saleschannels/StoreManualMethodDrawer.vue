@@ -6,12 +6,13 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import { useToast } from '@/composables/useToast'
 import { useMaropayStore } from '@/stores/useMaropay'
-import { connectionOf, providerLabel } from '@/maropay/providers'
+import { PROVIDER_SPECS, connectionOf, providerLabel } from '@/maropay/providers'
 import type { OwnProviderKind } from '@/maropay/providers'
 
 // Configure a manual method (bank deposit, cheque, cash on delivery): what the
 // shopper reads at checkout and after the order — the real product's display
 // name, checkout description and payment instructions — and whether it's offered.
+// A method the store does not have yet starts from its usual wording and is added on Save.
 
 const model = defineModel<boolean>({ default: false })
 
@@ -30,17 +31,25 @@ const canManage = computed(() => maropay.can('manage_methods', props.channelId))
 const form = reactive({ displayName: '', checkoutDescription: '', paymentInstructions: '', offered: true })
 
 watch(model, (open) => {
-  if (!open || !connection.value?.manual) return
-  form.displayName = connection.value.manual.displayName
-  form.checkoutDescription = connection.value.manual.checkoutDescription
-  form.paymentInstructions = connection.value.manual.paymentInstructions
-  form.offered = connection.value.status === 'active'
+  const manual = connection.value?.manual ?? (props.kind && PROVIDER_SPECS[props.kind].manual)
+  if (!open || !manual) return
+  form.displayName = manual.displayName
+  form.checkoutDescription = manual.checkoutDescription
+  form.paymentInstructions = manual.paymentInstructions
+  form.offered = !connection.value || connection.value.status === 'active'
 })
 
 const nameError = computed(() => (form.displayName.trim() ? '' : 'Give the method a name shoppers will see at checkout.'))
 
 function save(): void {
   if (!props.kind || nameError.value) return
+  if (!connection.value) {
+    const added = maropay.connectProvider(props.channelId, props.kind)
+    if (!added.ok) {
+      toast.error(added.error.message)
+      return
+    }
+  }
   const saved = maropay.updateManualMethod(props.channelId, props.kind, {
     displayName: form.displayName, checkoutDescription: form.checkoutDescription, paymentInstructions: form.paymentInstructions,
   })

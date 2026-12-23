@@ -16,7 +16,7 @@ import { MAX_QTY } from '@/stores/useStorefrontCart'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import { placedOn } from '@/storefront/shopperOrders'
-import { cancelOpensOn, chargeAmount, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, sendsText, shopperStatusLabel, upcomingCharges } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, deliveryName, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, sendsText, shopperStatusLabel, swappedSinceFailure, upcomingCharges } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, SubscriptionContract } from '@/subscriptions/contracts'
 import { deliverySummary, minimumText, ordinal, planTitle } from '@/subscriptions/plans'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
@@ -102,6 +102,7 @@ const closedNote = computed(() => {
 const alert = computed(() => {
   if (c.value.status !== 'Payment failed') return ''
   const reason = c.value.failure?.reason ?? 'payment'
+  if (reason !== 'payment' && swappedSinceFailure(c.value)) return `${failureText(c.value.failure ?? { reason }, c.value)}, so we changed the product: your next delivery sends ${sendsText(c.value)}. It is on hold and nothing has been charged yet.`
   switch (reason) {
     case 'payment': return `We couldn’t take your last payment with ${c.value.paymentMethod}, so your delivery is on hold.`
     case 'out_of_stock': return `${failureText(c.value.failure ?? { reason }, c.value)}, so your delivery is on hold and nothing was charged. You can wait for it to come back, or cancel.`
@@ -179,8 +180,8 @@ function skip(date: string): void {
   const wasNext = date === c.value.nextChargeOn
   if (!subscriptions.skipDate(c.value.id, date, 'customer')) return
   emit('done', wasNext
-    ? `Skipped. Your next ${c.value.product} delivery is now ${dayLabel(latest().nextChargeOn!)}.`
-    : `Skipped the delivery of ${dayLabel(date)}. Your next ${c.value.product} delivery is still ${dayLabel(latest().nextChargeOn!)}.`)
+    ? `Skipped. Your next ${deliveryName(c.value)} is now ${dayLabel(latest().nextChargeOn!)}.`
+    : `Skipped the delivery of ${dayLabel(date)}. Your next ${deliveryName(c.value)} is still ${dayLabel(latest().nextChargeOn!)}.`)
 }
 
 /** Order now, and Try the payment again: the next delivery is charged now and its order placed, or the card says why not. */
@@ -188,7 +189,7 @@ function charge(): void {
   const amount = formatMoney(chargeAmount(c.value))
   const result = subscriptions.chargeNow(c.value.id, 'customer')
   emit('done', result.ok
-    ? `Thank you. We took ${amount} with ${c.value.paymentMethod} and your ${c.value.product} delivery is on its way (order ${result.order.number}).`
+    ? `Thank you. We took ${amount} with ${c.value.paymentMethod} and placed order ${result.order.number}: ${sendsText(c.value)}.`
     : result.message)
 }
 
@@ -200,7 +201,7 @@ function pause(): void {
   if (pauseLimit.value) {
     const count = pauseCount.value
     if (subscriptions.pauseFor(c.value.id, count, 'customer')) {
-      emit('done', `Paused for ${count} ${count === 1 ? 'delivery' : 'deliveries'}. Your next ${c.value.product} delivery is ${dayLabel(latest().nextChargeOn!)}.`)
+      emit('done', `Paused for ${count} ${count === 1 ? 'delivery' : 'deliveries'}. Your next ${deliveryName(c.value)} is ${dayLabel(latest().nextChargeOn!)}.`)
     }
     return
   }
@@ -209,7 +210,7 @@ function pause(): void {
 
 function resume(): void {
   if (!subscriptions.resume(c.value.id, 'customer')) return
-  emit('done', `Welcome back. Your next ${c.value.product} delivery is ${dayLabel(latest().nextChargeOn!)}.`)
+  emit('done', `Welcome back. Your next ${deliveryName(c.value)} is ${dayLabel(latest().nextChargeOn!)}.`)
 }
 
 function changePlan(): void {
@@ -230,7 +231,7 @@ function changeQty(): void {
   }
   if (!subscriptions.setQty(c.value.id, qty.value, 'customer')) return
   const now = latest()
-  emit('done', `Updated. Each ${c.value.product} delivery now sends ${sendsText(now)} for ${formatMoney(chargeAmount(now))}, from ${dayLabel(now.nextChargeOn!)}.`)
+  emit('done', `Updated. Each delivery now sends ${sendsText(now)} for ${formatMoney(chargeAmount(now))}, from ${dayLabel(now.nextChargeOn!)}.`)
 }
 
 const regionLabel = computed(() => storefront.checkout.value.regionLabel)
@@ -251,7 +252,7 @@ function changeAddress(): void {
     void close()
     return
   }
-  emit('done', `Your ${c.value.product} deliveries now go to ${a.line1.trim()}, ${a.city.trim()}.`)
+  emit('done', `Your ${c.value.product} subscription now delivers to ${a.line1.trim()}, ${a.city.trim()}.`)
 }
 
 function cancel(): void {

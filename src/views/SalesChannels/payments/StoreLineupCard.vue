@@ -61,9 +61,17 @@ const maropayRate = computed(() => {
   return labels.length ? labels.join(' / ') : null
 })
 
+/** A row changes under its open menu; keep focus on its kebab, so the next change is one key away. */
+async function focusRow(kind: ProviderKind): Promise<void> {
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-lineup="${kind}"] [aria-haspopup="menu"]`)?.focus()
+}
+
 function toggle(kind: OwnProviderKind, enabled: boolean): void {
   const result = maropay.setProviderStatus(props.channelId, kind, enabled ? 'active' : 'inactive')
-  if (!result.ok) toast.error(result.error.message)
+  if (!result.ok) return void toast.error(result.error.message)
+  toast.success(`${providerLabel(kind)} is ${enabled ? 'on' : 'off'} at checkout.`)
+  void focusRow(kind)
 }
 
 // ── Reordering ─────────────────────────────────────────────────────
@@ -77,7 +85,7 @@ function commit(next: ProviderKind[]): void {
   else toast.error(result.error.message)
 }
 
-async function move(kind: ProviderKind, direction: -1 | 1): Promise<void> {
+function move(kind: ProviderKind, direction: -1 | 1): void {
   const next = [...lineup.value]
   const from = next.indexOf(kind)
   const to = from + direction
@@ -85,9 +93,7 @@ async function move(kind: ProviderKind, direction: -1 | 1): Promise<void> {
   next.splice(from, 1)
   next.splice(to, 0, kind)
   commit(next)
-  // The row moved under the open menu; keep focus on its kebab so the next move is one key away.
-  await nextTick()
-  document.querySelector<HTMLElement>(`[data-lineup="${kind}"] [aria-haspopup="menu"]`)?.focus()
+  void focusRow(kind)
 }
 
 function onDragStart(kind: ProviderKind): void {

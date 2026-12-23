@@ -206,6 +206,11 @@ export function sendsText(contract: Pick<SubscriptionContract, 'product' | 'vari
   return stepLabel({ ...each, qty: each.qty * contract.qty })
 }
 
+/** A subscription's delivery by name: "Unwind delivery", or "delivery of 2 × Clear Focus" once it sends another product than the one bought. */
+export function deliveryName(contract: Pick<SubscriptionContract, 'product' | 'variantTitle' | 'qty' | 'plan'>): string {
+  return contract.plan.renewsAs ? `delivery of ${sendsText(contract)}` : `${contract.product} delivery`
+}
+
 /** How much comes and how often, the quantity counted in: "6 units every 3 months". One unit of a delivery option is its frequency alone. */
 export function deliveryText(contract: Pick<SubscriptionContract, 'qty' | 'plan'>): string {
   const { byFrequency, ...plan } = contract.plan
@@ -354,6 +359,17 @@ export function failureText(failure: Pick<ContractFailure, 'reason' | 'product'>
     case 'out_of_stock': return `${product} is out of stock`
     case 'product_removed': return `${product} is no longer sold`
   }
+}
+
+/** Whether the merchant changed the product after the renewal was held: what failed is not what a retry sends. */
+export function swappedSinceFailure(contract: Pick<SubscriptionContract, 'status' | 'history'>): boolean {
+  return contract.status === 'Payment failed' && !!contract.history[0]?.text.startsWith('Product changed:')
+}
+
+/** The charge date of a renewal that was not charged. One charged early is on hold for a day still to come. */
+export function failedChargeText(contract: Pick<SubscriptionContract, 'nextChargeOn'>, today: string): string {
+  const date = contract.nextChargeOn!
+  return date > today ? `On hold, due ${dayLabel(date)}` : `Failed ${dayLabel(date)}`
 }
 
 // ── Starting one ─────────────────────────────────────────────────────────────

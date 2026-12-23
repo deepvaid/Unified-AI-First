@@ -482,10 +482,11 @@ export function stepLabel(step: Pick<RenewalStep, 'name' | 'qty' | 'variantTitle
 /**
  * What each later delivery sends and costs, as the shopper's pages say it under a
  * line on a plan: "Renews as 3 × Unwind Refill, $83.97 per delivery". `formatMoney`
- * writes the price as the store does.
+ * writes the price as the store does; `lineQty` is how many of the line were bought.
  */
-export function renewsAsLine(step: RenewalStep, currency: string, formatMoney: (amount: Money) => string): string {
-  return `Renews as ${stepLabel(step)}, ${formatMoney(fromDecimal(step.price, currency))} per delivery`
+export function renewsAsLine(step: RenewalStep, currency: string, formatMoney: (amount: Money) => string, lineQty = 1): string {
+  const each = fromDecimal(step.price, currency)
+  return `Renews as ${stepLabel({ ...step, qty: step.qty * lineQty })}, ${formatMoney(money(each.amount * lineQty, currency))} per delivery`
 }
 
 /** A line bought on a plan. `price` is the unit price as a decimal string: here, the price of one delivery. */

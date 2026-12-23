@@ -217,8 +217,8 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   // ── Web orders ───────────────────────────────────────────────────
   // An order takes its units as it is placed, once: it is rebuilt from its checkout on every start,
-  // and that takes nothing. What it took is remembered here until the order is cancelled, or its
-  // store's products are replaced (a restore, another theme).
+  // and that takes nothing. What it took is remembered here, and given back once: not after the
+  // order is cancelled, nor after its store's products are replaced (a restore, another theme).
 
   function rowOf(item: { productId: number; variantId?: number }) {
     const p = products.value.find(product => product.id === item.productId)
@@ -231,6 +231,12 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     const row = orderItems([line], products.value).map(rowOf)[0]
     const at = row && Object.keys(pickUnits(row.stockByLocation, row.locationId, 1))[0]
     return at && locationName(at)
+  }
+  /** The locations an order, or one of its lines, was taken from, by name. A line's product may be gone since (another theme). */
+  function takenAt(orderKey: string, line?: OrderLineItem) {
+    const items = line && [line, ...orderItems([line], products.value)]
+    const taken = ledger.value.webOrders?.[orderKey]?.taken ?? []
+    return [...new Set(taken.filter(t => !items || items.some(i => i.productId === t.productId && i.variantId === t.variantId)).map(t => locationName(t.location)))]
   }
   /** Units past what is there (a backorder) are not taken, so a cancellation never puts them back. */
   function takeWebOrder(orderKey: string, order: Pick<Order, 'orderNumber' | 'salesChannel' | 'channelId' | 'lineItems' | 'fulfilledFromLocation'>) {
@@ -252,15 +258,21 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   /** The order was cancelled before it shipped: what it took goes back where it was. */
   function putBackWebOrder(orderKey: string, orderNumber: string, actor: string) {
-    for (const item of ledger.value.webOrders?.[orderKey]?.taken ?? []) {
+    const order = ledger.value.webOrders?.[orderKey]
+    if (!order || order.settled) return
+    for (const item of order.taken) {
       const row = rowOf(item)
       if (row) adjustStock(row.id, (row.stockByLocation[item.location] ?? 0) + item.units, item.location, actor, 'Web order cancelled', orderNumber)
     }
-    forgetWebOrders(kept => kept === orderKey)
+    order.settled = true
   }
-  function forgetWebOrders(gone: (orderKey: string, channelId: string | null) => boolean) {
+  /** A store's stock is as seeded again: its orders from before put nothing on top of it. */
+  function settleWebOrders(channelId: string) {
+    for (const order of Object.values(ledger.value.webOrders ?? {})) if (order.channelId === channelId) order.settled = true
+  }
+  function forgetWebOrders(gone: (orderKey: string) => boolean) {
     const kept = Object.entries(ledger.value.webOrders ?? {})
-    const left = kept.filter(([orderKey, order]) => !gone(orderKey, order.channelId))
+    const left = kept.filter(([orderKey]) => !gone(orderKey))
     if (left.length < kept.length) ledger.value.webOrders = Object.fromEntries(left)
   }
   function productStock(product: Product) {
@@ -269,7 +281,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     return Object.fromEntries(Object.entries(row.stockByLocation).map(([id, qty]) => [locationName(id), qty]))
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
-  const webOrders = { stockedIn, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
+  const webOrders = { stockedIn, takenAt, take: takeWebOrder, putBack: putBackWebOrder, settle: settleWebOrders, forget: forgetWebOrders }
   return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }

@@ -37,3 +37,10 @@ test('payments an earlier provider took export without guessed fees', () => {
   assert.equal(row.Fee, '')
   assert.equal(row.Net, '')
 })
+
+test('an order on account was taken on company credit, not by the bank deposit method that carries it', () => {
+  const state = buildScenario('m10', context())
+  const onAccount = { ...state.payments[0]!, provider: 'bank_deposit' as const, methodId: 'on_account', methodLabel: 'Pay on account (Net 30)' }
+  assert.equal(transactionCsvRow(onAccount, 'Atlas Outfitters', null).Provider, 'Company credit')
+  assert.equal(transactionCsvRow({ ...onAccount, methodId: 'bank_deposit' }, 'Atlas Outfitters', null).Provider, 'Bank deposit')
+})

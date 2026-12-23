@@ -116,13 +116,18 @@ function configure(kind: OwnProviderKind): void {
 }
 
 async function onChoose(kind: OwnProviderKind): Promise<void> {
+  // The chooser's drawer closes first; then the new provider's own drawer opens. A manual method is added when that is saved.
+  if (isManualKind(kind)) {
+    await nextTick()
+    configure(kind)
+    return
+  }
   const result = maropay.connectProvider(channelId.value, kind)
   if (!result.ok) {
     toast.error(result.error.message)
     return
   }
-  toast.success(isManualKind(kind) ? `${providerLabel(kind)} is on at checkout.` : `${providerLabel(kind)} added. Finish connecting it to take payments.`)
-  // The chooser's drawer closes first; then the new provider's own drawer opens.
+  toast.success(`${providerLabel(kind)} added. Finish connecting it to take payments.`)
   await nextTick()
   configure(kind)
 }

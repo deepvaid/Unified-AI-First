@@ -225,6 +225,8 @@ export interface AssistantOrder {
   items: Array<{ name: string; qty: number }>
   /** As the store writes it: "585,90 kr". */
   total: string
+  /** What has been given back of it, written the same way. Absent: nothing. */
+  refunded?: string
 }
 
 export interface AssistantSubscription {
@@ -232,6 +234,8 @@ export interface AssistantSubscription {
   number: string
   email: string
   product: string
+  /** Its delivery by name, once it sends another product: "delivery of 2 × Clear Focus" (deliveryName). Absent: "<product> delivery". */
+  delivery?: string
   plan: string
   status: ContractStatus
   nextChargeOn: string | null
@@ -246,9 +250,10 @@ export interface AssistantSubscription {
   cancelOpensOn?: string | null
   /**
    * Why the last renewal was not charged, while the status is 'Payment failed', and the
-   * store's words for it ("Clear Focus Refill is out of stock"; failureText). Absent: a declined payment.
+   * store's words for it ("Clear Focus Refill is out of stock"; failureText). `swapped`: the merchant has changed
+   * the product since (swappedSinceFailure). Absent: a declined payment.
    */
-  failure?: { reason: FailureReason; says: string }
+  failure?: { reason: FailureReason; says: string; swapped?: boolean }
 }
 
 export interface AssistantContext {
@@ -431,11 +436,12 @@ function orderLine(order: AssistantOrder, day: (date: string) => string): string
   const items = order.items.map((item) => (item.qty > 1 ? `${item.qty} × ${item.name}` : item.name)).join(', ')
   const placed = `Order ${order.number}, placed ${day(order.date)}: ${items}, ${order.total}.`
   const { key, message, tracking } = order.status
-  if (key === 'cancelled') return `${placed} It was cancelled, so nothing will be sent.`
   if (key === 'refunded') return `${placed} It has been refunded.`
-  if (key === 'shipped') return `${placed} It has shipped${tracking ? `, tracking number ${tracking.number}` : ''}.`
-  if (key === 'preparing') return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.`
-  return `${placed} ${message}`
+  const back = order.refunded ? ` ${order.refunded} of it has been refunded.` : ''
+  if (key === 'cancelled') return `${placed} It was cancelled, so nothing will be sent.${back}`
+  if (key === 'shipped') return `${placed} It has shipped${tracking ? `, tracking number ${tracking.number}` : ''}.${back}`
+  if (key === 'preparing') return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.${back}`
+  return `${placed} ${message}${back}`
 }
 
 /** Whether an order can still be cancelled, by where it stands, and how to ask. The chat cancels nothing itself. */
@@ -471,12 +477,17 @@ function answerOrder(question: string, email: string, ctx: AssistantContext): As
 
 const SUBSCRIPTION_ORDER: Record<ContractStatus, number> = { 'Payment failed': 0, Active: 1, Paused: 2, Cancelled: 3 }
 
+const deliveryOf = (s: AssistantSubscription): string => s.delivery ?? `${s.product} delivery`
+
 /**
  * A renewal that was not charged, by its reason: a declined payment the shopper can
  * pay again; a product the store cannot send holds the delivery without a charge,
  * and the shopper may cancel.
  */
 function failedLead(s: AssistantSubscription): string {
+  if (s.failure?.swapped && s.failure.reason !== 'payment') {
+    return `${s.failure.says}, so we changed the product: your next ${deliveryOf(s)} is on hold, and nothing has been charged yet.`
+  }
   switch (s.failure?.reason) {
     case 'out_of_stock':
       return `Your ${s.product} delivery is on hold because ${s.failure.says}, so nothing was charged. You can wait for it to come back, or cancel on your account page.`
@@ -503,13 +514,13 @@ function answerSubscription(question: string, email: string, ctx: AssistantConte
   else if (first.status === 'Paused') lead = `Your ${first.product} subscription is paused. Nothing is charged or sent until you resume it on your account page.`
   else if (first.status === 'Cancelled') lead = `Your ${first.product} subscription is cancelled, so nothing more is charged.`
   else if (/\bskip\w*/.test(text)) lead = first.canSkip
-    ? `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. You can skip it right here.`
+    ? `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}. You can skip it right here.`
     // The store does not let shoppers skip, or its cutoff before the charge has passed.
-    : `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. It can’t be skipped from here or your account page, so write to us if you need to change it.`
+    : `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}. It can’t be skipped from here or your account page, so write to us if you need to change it.`
   else if (/\b(paus\w*|cancel\w*|change|stop)\b/.test(text)) {
     // Only what the store's settings and cutoff offer the shopper now, as on the account page.
     const offered = [...(first.canPause === false ? [] : ['pause']), ...(first.canChangePlan === false ? [] : ['change plan'])]
-    const next = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}.`
+    const next = `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}.`
     if (first.cancelOpensOn) {
       // A plan's minimum orders not placed yet: cancelling opens later.
       const minimum = `once your plan’s minimum orders are placed.`
@@ -520,7 +531,7 @@ function answerSubscription(question: string, email: string, ctx: AssistantConte
       const all = [...offered, 'cancel']
       lead = `${next} You can ${all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all[all.length - 1]}` : all[0]} on your account page.`
     }
-  } else lead = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}, ${first.price} with your ${first.plan}.`
+  } else lead = `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}, ${first.price} with your ${first.plan}.`
   const more = mine.length > 1 ? ` You have ${mine.length} subscriptions; here they all are.` : ''
   return [{ kind: 'subscriptions', text: `${lead}${more}`, subscriptions: mine }]
 }
@@ -776,6 +787,11 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
   if (shown && (!number || number === shown.number) && CANCEL.test(text) && CANCEL_THAT.test(text)
     && !SUBSCRIPTION.test(text) && !PLAN_WORDS.test(text) && !/\bpolicy\b/.test(text)) {
     return turn([cancelReply(shown, ctx)])
+  }
+
+  // ── "How much was refunded?", after an order with a refund was shown ──
+  if (shown?.refunded && (!number || number === shown.number) && /\brefunded\b|\b(my|the) refund\b/.test(text) && !GENERAL.test(text) && !SUBSCRIPTION.test(text) && !/\bpolicy\b/.test(text)) {
+    return turn([{ kind: 'order', text: orderLine(shown, ctx.formatDay ?? dayLabel), order: shown }])
   }
 
   // ── A fibre to avoid (a clothing store): what everything is made of, never advice ──
