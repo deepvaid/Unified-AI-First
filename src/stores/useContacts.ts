@@ -5,7 +5,8 @@ import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
 import { localDateKey } from '@/utils/localDate'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { browserStorage } from '@/stores/demoKeep'
+import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
+import { slotAt } from '@/storefront/demoStorage'
 import type { Segment } from '@/segments/model'
 import { seedSegments } from '@/segments/seeds'
 import { readSegments, writeSegments } from '@/segments/storage'
@@ -99,6 +100,14 @@ export interface Contact {
   optedInSms?: boolean
   customFields?: Record<string, string | boolean>
   triggerJourneys?: boolean
+}
+
+/** Contacts saved from the register, by account: enough of each to be read back as one. */
+function isKeptContacts(value: unknown): value is Record<string, Contact[]> {
+  return typeof value === 'object' && value !== null && Object.values(value).every((list) => Array.isArray(list)
+    && list.every((c: Partial<Contact> | null) => !!c && typeof c.id === 'number' && typeof c.orders === 'number'
+      && [c.firstName, c.lastName, c.email, c.phone, c.revenue, c.status].every((text) => typeof text === 'string') && Array.isArray(c.tags)
+      && !!c.loyalty && typeof c.loyalty.points === 'number' && typeof c.loyalty.visits === 'number' && c.loyalty.tier in LOYALTY_TIER_LABELS))
 }
 
 // ── Segments ──────────────────────────────────────────────────────────────────
@@ -214,6 +223,7 @@ export const useContactsStore = defineStore('contacts', () => {
       loyalty: { tier: 'member', points: 0, visits: 0, homeLocationId: payload.homeLocationId, memberSince: today },
     }
     contacts.value.unshift(contact)
+    keepMember(contact)
     return contact
   }
 
@@ -226,12 +236,55 @@ export const useContactsStore = defineStore('contacts', () => {
     contact.orders += 1
     contact.revenue = (parseFloat(contact.revenue) + amount).toFixed(2)
     contact.lastActive = new Date().toISOString().split('T')[0]!
-    const spend = parseFloat(contact.revenue)
-    contact.loyalty.tier = spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member'
+    contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
+    keepMember(contact)
   }
 
-  // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
+  const tierFor = (spend: number): LoyaltyTier => (spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member')
+
+  /** Takes back what a refunded or voided counter sale gave a member: its points and spend. The visit was made. */
+  function takeBackLoyalty(contactId: number, amount: number, points: number): void {
+    const contact = contacts.value.find((c) => c.id === contactId)
+    if (!contact?.loyalty) return
+    contact.loyalty.points = Math.max(0, contact.loyalty.points - points)
+    contact.revenue = Math.max(0, parseFloat(contact.revenue) - amount).toFixed(2)
+    contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
+    keepMember(contact)
+  }
+
   const accounts = useAccountsStore()
+
+  // Register sales are kept per account (useCommerce), so the members they changed are too: one who
+  // joined at the till, and the points, visits and spend of one who bought there.
+  const copyOf = (contact: Contact): Contact => JSON.parse(JSON.stringify(contact)) as Contact
+  const sampleMembers = contacts.value.filter((c) => c.loyalty).map(copyOf)
+  const memberSlot = slotAt('mp.retail.customers.v1', browserStorage(), isKeptContacts)
+  const keptMembers = ref<Record<string, Contact[]>>(memberSlot.load() ?? {})
+  const membersHere = (): Contact[] => keptMembers.value[accounts.activeId] ?? []
+
+  function keepMember(contact: Contact): void {
+    keptMembers.value = { ...keptMembers.value, [accounts.activeId]: [copyOf(contact), ...membersHere().filter((c) => c.id !== contact.id)] }
+  }
+
+  function forgetMembers(ids: number[]): void {
+    if (membersHere().some((c) => ids.includes(c.id))) keptMembers.value = { ...keptMembers.value, [accounts.activeId]: membersHere().filter((c) => !ids.includes(c.id)) }
+  }
+
+  /** The account's members as they were left: the samples, and those who joined at the till, newest first. */
+  function showMembers(): void {
+    const kept = new Map(membersHere().map((c) => [c.id, copyOf(c)]))
+    const samples = sampleMembers.map((c) => kept.get(c.id) ?? copyOf(c))
+    const joined = [...kept.values()].filter((c) => !sampleMembers.some((sample) => sample.id === c.id)).sort((x, y) => y.id - x.id)
+    contacts.value = [...joined, ...contacts.value.filter((c) => !c.loyalty), ...samples]
+  }
+  if (membersHere().length) showMembers()
+  watch(() => accounts.activeId, showMembers)
+  keepInBrowser(memberSlot, () => keptMembers.value, (saved) => {
+    keptMembers.value = saved ?? {}
+    showMembers()
+  })
+
+  // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
   const segments = ref<Segment[]>(readSegments(browserStorage(), accounts.activeId) ?? seedSegments())
   watch(() => accounts.activeId, (accountId) => {
     segments.value = readSegments(browserStorage(), accountId) ?? seedSegments()
@@ -518,16 +571,20 @@ export const useContactsStore = defineStore('contacts', () => {
 
   function updateContact(id: number, patch: Partial<Omit<Contact, 'id'>>): void {
     const contact = contacts.value.find(c => c.id === id)
-    if (contact) Object.assign(contact, patch)
+    if (!contact) return
+    Object.assign(contact, patch)
+    if (contact.loyalty) keepMember(contact)
   }
 
   function deleteContact(id: number): void {
     const ix = contacts.value.findIndex(c => c.id === id)
     if (ix !== -1) contacts.value.splice(ix, 1)
+    forgetMembers([id])
   }
 
   function deleteContacts(ids: number[]): void {
     contacts.value = contacts.value.filter(c => !ids.includes(c.id))
+    forgetMembers(ids)
   }
 
   function addContactTags(id: number, newTags: string[]): void {
@@ -570,6 +627,7 @@ export const useContactsStore = defineStore('contacts', () => {
     loyaltyContacts,
     addLoyaltyContact,
     recordLoyaltyPurchase,
+    takeBackLoyalty,
     segments,
     lists,
     getContactById,

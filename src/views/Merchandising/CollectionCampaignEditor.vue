@@ -20,6 +20,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
   bookedCollections, campaignProblems, campaignStatus, isExpired, ruleFitsCampaign, ruleSpan as spanOf, ruleStatus, runsLabel, spanLabel, timeZoneLabel,
   type CampaignRuleKind, type CampaignSpan,
@@ -68,14 +69,19 @@ function save() {
   }
   if (!campaign.value || !canSave.value) return
   store.saveCampaign(campaign.value.id, form.value)
+  form.value.name = campaign.value.name
   toast.success('Campaign updated')
 }
+
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(dirty, { beforeUnload: true })
 
 const confirmDeleteCampaign = ref(false)
 function deleteCampaign() {
   if (!campaign.value) return
   store.deleteCampaign(campaign.value.id)
   toast.success('Campaign deleted')
+  allowNextLeave()
   router.push(listRoute.value)
 }
 
@@ -331,5 +337,14 @@ function deleteRule() {
       @confirm="deleteRule"
     />
     </template>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>

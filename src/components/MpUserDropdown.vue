@@ -9,7 +9,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccountsStore, type Account } from '@/stores/useAccounts'
-import { LANGUAGES, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
+import { LANGUAGES, LANGUAGE_NOTE, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
 import { forgetStartChoice } from '@/visitor/startChoice'
 import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { useToast } from '@/composables/useToast'
@@ -108,20 +108,11 @@ watch(userMenuOpen, (open) => {
   }
 })
 
-// A v-menu that stays open on content click cancels Enter, which leaves its buttons reachable
-// but only operable with Space. This gives Enter back to the user menu's buttons.
-function activateOnEnter(event: KeyboardEvent) {
-  const button = (event.target as HTMLElement).closest('button')
-  if (!button || button.disabled) return
-  event.preventDefault()
-  button.click()
-}
-
 // The menu stays open so the Language row shows the new choice.
 function chooseLanguage(code: LanguageCode) {
   profileStore.setLanguage(code)
   sidePanel.value = null
-  toast.success(`Language changed to ${profileStore.currentLanguage.label}`)
+  toast.success(`Language set to ${profileStore.currentLanguage.label}. ${LANGUAGE_NOTE}`)
 }
 
 function switchAccount(id: string) {
@@ -168,7 +159,7 @@ function openStub(label: string) {
         </v-avatar>
       </button>
     </template>
-      <div class="um-cascade-wrap" @keydown.enter="activateOnEnter">
+      <div class="um-cascade-wrap">
         <div v-if="switchAccountOpen" class="um-cascade-card">
           <div class="um-cascade-card__header">All accounts</div>
           <div class="um-switch-search">

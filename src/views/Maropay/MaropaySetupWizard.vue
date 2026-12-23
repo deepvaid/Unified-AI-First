@@ -2,6 +2,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -16,6 +17,7 @@ import MaropayRatesTable from '@/components/maropay/MaropayRatesTable.vue'
 import MaropaySetupTimeline from '@/components/maropay/MaropaySetupTimeline.vue'
 import MaropaySupportAlert from '@/components/maropay/MaropaySupportAlert.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { formatMoney, money } from '@/maropay/money'
@@ -36,7 +38,8 @@ import { setupTimeline } from '@/maropay/setupTimeline'
 //   requirement — a submitted setup the partner needs more from (?task=)
 //   outcome     — submitted: under review, verified or declined, never "approved"
 //   locked      — store operations users, who can't edit setup
-// The wizard autosaves, so it has no leave guard (MpWizardShell's contract).
+// The wizard autosaves, so leaving asks only about what is not kept yet: bank details typed but not
+// saved, and an answer to a request that has not been sent.
 
 const route = useRoute()
 const router = useRouter()
@@ -434,8 +437,9 @@ function askOwner(): void {
 
 function saveAndExit(): void {
   save({ next: currentKey.value })
-  toast.success('Progress saved. Pick up where you left off from Maropay.')
-  void router.push(overviewRoute.value)
+  void router.push(overviewRoute.value).then((stopped) => {
+    if (!stopped) toast.success('Progress saved. Pick up where you left off from Maropay.')
+  })
 }
 
 // ── Requirement ────────────────────────────────────────────────────
@@ -500,6 +504,15 @@ async function sendRequirement(): Promise<void> {
   void router.replace({ query: {} })
   void focusRegion()
 }
+
+// ── Leaving ────────────────────────────────────────────────────────
+
+const unsaved = computed(() => (mode.value === 'wizard' && payoutFormOpen.value && payoutDirty.value)
+  || (mode.value === 'requirement' && Boolean(requirementDocument.value || requirementBackDocument.value || requirementValue.value.trim())))
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(unsaved, {
+    message: 'What you entered here is not saved yet. Leaving now discards it. Your other answers are kept.', beforeUnload: true,
+  })
 
 // ── Outcome ────────────────────────────────────────────────────────
 // The status page is a timeline (src/maropay/setupTimeline.ts): submitted → verified → payments →
@@ -1176,6 +1189,15 @@ watch(() => [maropay.state, maropay.actingRole], enter)
       </v-btn>
       <v-btn v-else variant="outlined" class="text-none" :to="overviewRoute">Go to overview</v-btn>
     </template>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </MpWizardShell>
 </template>
 

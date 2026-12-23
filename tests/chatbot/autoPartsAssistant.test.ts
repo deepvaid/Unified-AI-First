@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ASSISTANT_PROFILES, assistantProfile } from '../../src/chatbot/assistantProfiles.ts'
+import { ASSISTANT_PROFILES, assistantProfile, helpText } from '../../src/chatbot/assistantProfiles.ts'
 import { chatLineVehicle, kindAsked, partByNumber, partsNamed, vehiclesCovered } from '../../src/chatbot/partsAnswers.ts'
 import { NEW_CONVERSATION, assistantProduct, assistantReply, withoutPrice } from '../../src/chatbot/storeAssistant.ts'
 import type { AssistantContext, AssistantOrder, AssistantReply, AssistantState, AssistantTurn } from '../../src/chatbot/storeAssistant.ts'
@@ -68,7 +68,7 @@ test('Torqline’s chatbot is on the auto-parts profile, which reads like a part
   assert.equal(profile, ASSISTANT_PROFILES['auto-parts'])
   assert.equal(profile.subscriptions, false)
   assert.ok(profile.parts)
-  assert.match(profile.help, /part fits your vehicle.*part number/)
+  assert.match(helpText(profile.help, { tracking: true, shopping: true }), /part fits your vehicle.*part number/)
   assert.match(profile.placeholder, /part/)
   assert.match(said('Hi'), /^Hi! I can check whether a part fits your vehicle/)
   assert.match(said('How do I pause my subscription?'), /We don’t sell subscriptions/)

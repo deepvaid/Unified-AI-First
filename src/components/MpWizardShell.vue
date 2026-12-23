@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useSlots, watch } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 
@@ -60,14 +60,9 @@ const emit = defineEmits<{
 
 const slots = useSlots()
 
-// A new step takes the keyboard to its own content: the button that led here may be gone or
-// disabled, which left focus at the top of the page. A field the step focuses itself keeps it.
+// Each step opens at its top: the body is one scroller, so it kept the last step's position.
 const body = ref<HTMLElement | null>(null)
-watch(() => props.current, async () => {
-  await nextTick()
-  const el = body.value
-  if (el && !el.contains(document.activeElement)) el.focus()
-})
+watch(() => props.current, () => body.value?.scrollTo({ top: 0 }), { flush: 'post' })
 
 const composedSubtitle = computed(() => {
   if (props.subtitle) return props.subtitle
@@ -76,10 +71,21 @@ const composedSubtitle = computed(() => {
   }
   return undefined
 })
+
+// The button that changed the step can go with it, which left the keyboard at the top of the page.
+// It goes on from the new step's heading, or from the body when the step has none.
+const shell = ref<HTMLElement | null>(null)
+watch(() => props.current, () => {
+  const step = shell.value?.querySelector<HTMLElement>('.mp-wizard-shell__body')
+  const heading = step?.querySelector<HTMLElement>('h2, h3')
+  if (heading) heading.tabIndex = -1
+  ;(heading ?? step)?.focus({ preventScroll: true })
+}, { flush: 'post' })
 </script>
 
 <template>
   <div
+    ref="shell"
     class="mp-wizard-shell d-flex flex-column"
     :class="standalone ? 'mp-wizard-shell--contain' : 'mp-frame-fill'"
   >
@@ -113,7 +119,7 @@ const composedSubtitle = computed(() => {
       class="mp-wizard-shell__body flex-grow-1 overflow-y-auto bg-background"
       tabindex="0"
       role="group"
-      :aria-label="steps?.length && current ? `${title}: ${steps[current - 1]}` : title"
+      :aria-label="title"
     >
       <div class="mp-wizard-shell__measure" :class="`mp-wizard-shell__measure--${measure}`">
         <slot />

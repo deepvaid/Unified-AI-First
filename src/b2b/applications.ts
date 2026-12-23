@@ -9,6 +9,7 @@
 // store and the applicant talk by email, never here: an email tells the applicant
 // the decision (the prototype sends none), and the store's account page shows it.
 
+import { addressProblems } from '../storefront/addressRules.ts'
 import { placedOn } from '../storefront/shopperOrders.ts'
 import { OPTIONAL_TRADE_FIELDS, TRADE_DOCUMENT_KINDS, documentsAsked } from './settings.ts'
 import type { OptionalTradeField, TradeDocumentKind, TradeSettings } from './settings.ts'
@@ -242,7 +243,7 @@ function oneOfEachKind(documents: readonly ApplicationDocument[]): ApplicationDo
 // ── Applying ─────────────────────────────────────────────────────────────────
 
 export type ApplicationField =
-  | 'email' | 'firstName' | 'lastName' | 'legalName' | 'businessType' | 'addressLine1' | 'city' | 'postalCode' | 'country' | 'terms'
+  | 'email' | 'firstName' | 'lastName' | 'legalName' | 'businessType' | 'addressLine1' | 'city' | 'region' | 'postalCode' | 'country' | 'terms'
   | OptionalTradeField
   | TradeDocumentKind
 
@@ -266,9 +267,9 @@ export function applicationErrors(
   if (!input.applicant.lastName.trim()) errors.lastName = 'Enter your last name.'
   if (!input.business.legalName.trim()) errors.legalName = 'Enter the business’s legal name.'
   if (!BUSINESS_TYPES.some((type) => type.value === input.business.type)) errors.businessType = 'Choose the type of business.'
-  if (!input.address.line1.trim()) errors.addressLine1 = 'Enter the business address.'
-  if (!input.address.city.trim()) errors.city = 'Enter the city.'
-  if (!input.address.postalCode.trim()) errors.postalCode = 'Enter the ZIP or postal code.'
+  const { line1, ...place } = addressProblems(input.address)
+  if (line1) errors.addressLine1 = line1
+  Object.assign(errors, place)
   if (!input.address.country.trim()) errors.country = 'Choose the country.'
   const optional: Record<OptionalTradeField, string> = {
     phone: input.applicant.phone, tradingName: input.business.tradingName, industry: input.business.industry,

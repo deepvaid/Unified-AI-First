@@ -134,7 +134,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <div class="sf-receipt__tear" aria-hidden="true" />
 
       <dl class="sf-receipt__facts">
-        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : 'Due ' + invoiceDate(session.invoice.due) }}</dd></div>
+        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : session.invoice.voidedOn ? 'Voided' : 'Due ' + invoiceDate(session.invoice.due) }}</dd></div>
         <div><dt>Order</dt><dd>{{ session.order?.orderNumber ?? '—' }}</dd></div>
         <div><dt>{{ manual ? 'Pay by' : 'Paid with' }}</dt><dd>{{ paidWith }}</dd></div>
         <div><dt>Date</dt><dd>{{ when }}</dd></div>

@@ -22,7 +22,7 @@ import { localDateKey } from '@/maropay/model'
 import { DEMO_STORES, demoStoreFor, type DemoStoreId } from '@/storefront/demoStores'
 import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { currencyName, startSummary, themeFacts } from '@/storefront/demoStores/summary'
-import { FIRST_CREATED_SLOT } from '@/storefront/createdStores'
+import { FIRST_CREATED_SLOT, domainProblem, givenDomain } from '@/storefront/createdStores'
 import { CONNECTOR, MARKETPLACES, marketplaceFor, type MarketplaceId } from '@/marketplace/catalog'
 import { savePendingConnection } from '@/marketplace/pending'
 
@@ -71,7 +71,9 @@ const locationOptions = computed(() =>
 )
 
 const canContinueFromType = computed(() => !!selectedType.value)
-const canCreate = computed(() => !!selectedType.value && name.value.trim().length > 0)
+/** Only a web store has a domain: one typed before another type was chosen is not used. */
+const domainError = computed(() => (selectedType.value === 'web_store' ? domainProblem(domain.value) : null))
+const canCreate = computed(() => !!selectedType.value && name.value.trim().length > 0 && !domainError.value)
 const canConnect = computed(() => canCreate.value && !!selectedMarketplace.value)
 
 const { step, maxStep, goTo, next: nextStep, prev: prevStep } = useWizardSteps(() => steps.value.length, {
@@ -83,7 +85,8 @@ const isThemeStep = computed(() => hasThemeStep.value && step.value === 3)
 const stepHint = computed(() => {
   if (step.value === 1 && !canContinueFromType.value) return 'Choose a channel type to continue'
   if (step.value === 2 && isMarketplace.value && !selectedMarketplace.value) return 'Choose a marketplace to continue'
-  if (step.value === 2 && !canCreate.value) return 'Name the channel to continue'
+  if (step.value === 2 && !name.value.trim()) return 'Name the channel to continue'
+  if (step.value === 2 && domainError.value) return 'Check the storefront domain to continue'
   return undefined
 })
 
@@ -230,6 +233,7 @@ const reviewRows = computed(() => {
   return [
     { label: 'Channel type', value: type ? CHANNEL_TYPE_LABELS[type] : 'Not selected' },
     { label: 'Name', value: name.value || 'Not provided' },
+    ...(type === 'web_store' ? [{ label: 'Domain', value: domain.value.trim() || givenDomain(salesChannels.newChannelId(name.value)) }] : []),
     {
       label: 'Connected clouds',
       value: type === 'web_store'
@@ -344,6 +348,8 @@ const reviewRows = computed(() => {
           v-model="domain"
           label="Storefront domain"
           placeholder="new-store.maropost.store"
+          :rules="[(v: string) => domainProblem(v ?? '') ?? true]"
+          validate-on="invalid-input"
         />
         <v-textarea
           v-model="description"

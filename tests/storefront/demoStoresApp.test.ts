@@ -43,6 +43,7 @@ const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { useCampaignsStore, STORE_CAMPAIGN_TAG } = await import('@/stores/useCampaigns')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { homeBlueprintOf } = await import('@/storefront/demoStores')
+const { startedLabel } = await import('@/chatbot/chatbotSettings')
 const { VITAHEAL_CUSTOMERS_LIST_ID } = await import('@/stores/useCdpEntities')
 const { VITAHEAL_CAMPAIGN_CONTENT_ID } = await import('@/stores/useContent')
 const { NORTHFOLD_CUSTOMERS_LIST_ID, useCdpEntitiesStore } = await import('@/stores/useCdpEntities')
@@ -296,8 +297,8 @@ test('what a browser kept before the registry is read under the same keys, and n
   first.storeCampaigns.setEmailCampaign(first.storeCampaigns.campaignsForChannel(VH)[0]!.id, first.emails.createCampaign({ kind: 'email', name: 'Announcement', tag: STORE_CAMPAIGN_TAG, audienceSummary: 'Vitaheal customers' } as Parameters<typeof first.emails.createCampaign>[0]))
   await settle()
   const saved = Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
-  // The keys browsers already hold, since the theme library (part 4) the theme's edits, and since seed 2 the seed it holds.
-  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')).sort(), [...VITAHEAL_KEYS, VH_SEED, keyOf('mp.vitaheal-demo.', 'themes')].sort())
+  // The keys browsers already hold, since the theme library (part 4) the theme's edits, since seed 2 the seed it holds, and the menus.
+  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')).sort(), [...VITAHEAL_KEYS, VH_SEED, keyOf('mp.vitaheal-demo.', 'themes'), 'mp.vitaheal-demo.menus.v1'].sort())
 
   const second = startApp(saved)
   await settle()
@@ -326,7 +327,10 @@ test('every store holds for Vitaheal what it held before the registry, in an emp
     assert.deepEqual(blueprint, { original: 'vitaheal', slot: 2 }, scenario)
     if (scenario === 'fresh') assert.equal(assistantProfile, 'wellness')
     const parts = { ...now, channel: { ...now.channel, webStore }, chatbot: { ...now.chatbot, config } }
-    const before = beforeRegistry[scenario]
+    // Since 22 December 2026 a chat held on the store says its real day, not "Today" for good (its id has the time).
+    const conversations = await frozen(async () => beforeRegistry[scenario].conversations.map((chat: { id: string; startedAt: string }) =>
+      (chat.id.startsWith('live-') ? { ...chat, startedAt: startedLabel(new Date(Number(chat.id.slice(5))).toISOString()) } : chat)))
+    const before = { ...beforeRegistry[scenario], conversations }
     assert.deepEqual(Object.keys(parts).sort(), Object.keys(before).sort(), scenario)
     for (const part of Object.keys(before)) assert.deepEqual(parts[part], before[part], `${scenario}: ${part}`)
   }

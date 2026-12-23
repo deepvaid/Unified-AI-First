@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  POS_PROMOTIONS, cashRound, changeDue, formatPhone, lineBreakdown, quickTenderAmounts, saleTotals,
+  POS_PROMOTIONS, cashRound, changeDue, discountProblem, formatPhone, lineBreakdown, priceProblem, quickTenderAmounts, saleTotals,
   taxRuleFor, taxRuleSummary, validateCoupon, validateCustomer,
   type CouponSource, type CustomerDraft, type SaleLine, type SaleTotals,
 } from '../../src/views/Retail/pos/saleModel.ts'
@@ -170,4 +170,15 @@ test('customer details: a visitor’s number with + and a country code works at 
   // And a duplicate is found across stores and formats
   const withOwen = [...others, { id: 3, name: 'Owen Castillo', email: 'owen@example.com', phone: '+1 (646) 555-0117' }]
   assert.deepEqual(validateCustomer(draft({ phone: '+1 646 555 0117' }), 'AU', withOwen, null).duplicate, { id: 3, name: 'Owen Castillo', field: 'phone' })
+})
+
+test('a discount over what there is to take it off, or a price that is empty or below zero, is refused with a reason', () => {
+  const money = (n: number) => `$${n.toFixed(2)}`
+  assert.equal(discountProblem('amount', '99999', 468, money), 'A discount can’t be more than $468.00')
+  assert.equal(discountProblem('amount', '468', 468, money), '')
+  assert.equal(discountProblem('amount', '', 468, money), 'Enter an amount above $0.00')
+  assert.equal(discountProblem('percent', '150', 468, money), 'A discount can’t be more than 100%')
+  assert.equal(discountProblem('percent', '-5', 468, money), 'Enter a percentage above 0')
+  assert.equal(discountProblem('percent', '100', 468, money), '')
+  assert.deepEqual(['', '-20', '0', '30'].map(priceProblem), ['Enter a price', 'A price can’t be below $0.00', '', ''])
 })

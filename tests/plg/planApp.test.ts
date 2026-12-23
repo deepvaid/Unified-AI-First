@@ -1,0 +1,171 @@
+// Plans as the app runs them: what an account buys, moves to annual, cancels or lets run out decides
+// which clouds are open, what Billing lists and what is kept in the browser. The stores import each
+// other with '@/', so the resolve hook is registered first.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { register } from 'node:module'
+
+register('../support/appImports.mjs', import.meta.url)
+
+const memory = new Map<string, string>()
+const localStorage = {
+  getItem: (key: string) => memory.get(key) ?? null,
+  setItem: (key: string, value: string) => { memory.set(key, String(value)) },
+  removeItem: (key: string) => { memory.delete(key) },
+  key: (index: number) => [...memory.keys()][index] ?? null,
+  get length() { return memory.size },
+  clear: () => memory.clear(),
+}
+const startWindow = () => Object.assign(globalThis, { localStorage, window: Object.assign(new EventTarget(), { localStorage }) })
+startWindow()
+
+const { nextTick } = await import('vue')
+const { createPinia, setActivePinia, disposePinia, getActivePinia } = await import('pinia')
+const { useAccountsStore } = await import('@/stores/useAccounts')
+const { usePlgStore } = await import('@/stores/usePlg')
+const { metaAccess } = await import('@/router/access')
+const { cartNotes, termOf } = await import('@/plg/plan')
+
+/** The app after a refresh, with what the browser kept. */
+function startApp(accountId?: string) {
+  const previous = getActivePinia()
+  if (previous) disposePinia(previous)
+  startWindow()
+  setActivePinia(createPinia())
+  const accounts = useAccountsStore()
+  const plg = usePlgStore()
+  if (accountId) accounts.switchTo(accountId)
+  return { accounts, plg }
+}
+
+const signUp = () => {
+  memory.clear()
+  const app = startApp()
+  const id = app.plg.createTrialAccount({ firstName: 'Sam', lastName: 'Birch', email: 'sam@example.com', companyName: 'Birch Supply' })
+  app.accounts.switchTo(id)
+  return { ...app, id }
+}
+
+const CLOUDS = ['marketing', 'commerce', 'retail', 'service'] as const
+const open = (accounts: ReturnType<typeof useAccountsStore>) => CLOUDS.filter((cloud) => metaAccess({ requires: cloud }, accounts).open)
+const day = (iso?: string) => Math.round((new Date(iso!).getTime() - Date.now()) / 86_400_000)
+
+test('a cloud that was bought opens at once, and is still open after a refresh', async () => {
+  memory.clear()
+  const { accounts, plg } = startApp('2000292')
+  assert.deepEqual(open(accounts), ['marketing'])
+  plg.activatePaidPlan({ selections: { commerce: 'professional' }, cycle: 'monthly' })
+  assert.deepEqual(open(accounts), ['marketing', 'commerce'])
+  assert.ok(accounts.hasSubscription('analytics'), 'what the plans do not sell stays as it was')
+  await nextTick()
+  const later = startApp('2000292')
+  assert.deepEqual(open(later.accounts), ['marketing', 'commerce'])
+  later.accounts.switchTo('2000293')
+  assert.deepEqual(open(later.accounts), ['marketing', 'commerce'], 'another account keeps its own')
+})
+
+test('a trial opens three clouds, its end closes them, and buying opens what was bought', async () => {
+  const { accounts, plg, id } = signUp()
+  assert.deepEqual(open(accounts), ['marketing', 'commerce', 'service'])
+  plg.states[id]!.trialEndsAt = new Date(Date.now() - 1000).toISOString()
+  assert.deepEqual(open(accounts), [])
+  plg.activatePaidPlan({ selections: { retail: 'essential' }, cycle: 'monthly' })
+  assert.deepEqual(open(accounts), ['retail'])
+})
+
+test('a demo state for a trial leaves a demo account as open as it was', () => {
+  memory.clear()
+  const { accounts, plg } = startApp('2000290')
+  for (const preset of ['trial-d3', 'trial-expired', 'paid-build', 'grace'] as const) {
+    plg.applyDemoPreset(preset)
+    assert.deepEqual(open(accounts), [...CLOUDS], preset)
+  }
+})
+
+test('a cancelled cloud stays open until the period it was paid for ends', async () => {
+  memory.clear()
+  const { accounts, plg } = startApp('2000292')
+  plg.activatePaidPlan({ selections: { commerce: 'essential' }, cycle: 'annual' })
+  plg.cancelSubscription({ reason: 'Other' })
+  assert.deepEqual(open(accounts), ['marketing', 'commerce'])
+  // Marketing is billed monthly, Commerce for a year: the month ends first.
+  plg.states['2000292']!.terms!.marketing!.renewsAt = new Date(Date.now() - 1000).toISOString()
+  await nextTick()
+  const later = startApp('2000292')
+  assert.deepEqual(open(later.accounts), ['commerce'])
+  assert.equal(later.plg.active.tiers.marketing, undefined, 'it can be bought again')
+})
+
+test('cancelling a trial keeps it until the trial ends, not longer', () => {
+  const { plg } = signUp()
+  plg.cancelSubscription({ reason: 'Other' })
+  assert.equal(plg.active.cancelAt, plg.active.trialEndsAt)
+})
+
+test('buying one cloud for a year leaves the others on their own billing', () => {
+  memory.clear()
+  const { plg } = startApp('2000290')
+  const before = termOf(plg.active, 'marketing')
+  assert.deepEqual(cartNotes(plg.active, { service: 'enterprise' }, 'annual'), [
+    'Service Cloud moves from Professional, billed monthly, to Enterprise, billed annually.',
+    'Marketing Cloud, Commerce Cloud and Retail Cloud stay as they are and are not charged today.',
+  ])
+  plg.activatePaidPlan({ selections: { service: 'enterprise' }, cycle: 'annual' })
+  assert.equal(termOf(plg.active, 'service').cycle, 'annual')
+  assert.equal(day(termOf(plg.active, 'service').renewsAt), 365)
+  const after = termOf(plg.active, 'marketing')
+  assert.equal(after.cycle, 'monthly')
+  assert.equal(day(after.startedAt), day(before.startedAt))
+  assert.equal(day(after.renewsAt), day(before.renewsAt))
+  assert.equal(day(plg.active.renewsAt), day(before.renewsAt), 'the next renewal is the first of them')
+})
+
+test('the same plan moves to annual, and a new customer has nothing to be told', () => {
+  memory.clear()
+  const { plg } = startApp('2000290')
+  assert.equal(cartNotes(plg.active, { service: 'professional' }, 'annual')[0], 'Service Cloud Professional moves from monthly to annual billing.')
+  plg.activatePaidPlan({ selections: { service: 'professional' }, cycle: 'annual' })
+  assert.equal(plg.active.tiers.service, 'professional')
+  assert.equal(termOf(plg.active, 'service').cycle, 'annual')
+  assert.deepEqual(cartNotes(signUp().plg.active, { service: 'professional' }, 'annual'), [])
+})
+
+test('a new account has no payments until it pays, and then its own', async () => {
+  const { plg, id } = signUp()
+  assert.deepEqual(plg.active.payments ?? [], [])
+  assert.equal(plg.active.card, undefined)
+  const used = { ...plg.active.usage.emailSends }
+  plg.activatePaidPlan({
+    selections: { marketing: 'essential' }, cycle: 'monthly', addOns: ['dedicated_ip'],
+    payment: { description: 'Marketing Cloud — Essential, Dedicated IP', amount: 288.3, currency: 'USD', card: { last4: '4242', expiry: '12/28' }, billingEmail: 'pay@example.com' },
+  })
+  assert.equal(plg.active.usage.emailSends.used, used.used, 'the usage it had')
+  assert.equal(plg.active.usage.emailSends.limit, 2_000_000)
+  await nextTick()
+  const later = startApp(id)
+  assert.deepEqual(later.plg.active.payments!.map((p) => [p.description, p.amount]), [['Marketing Cloud — Essential, Dedicated IP', 288.3]])
+  assert.deepEqual(later.plg.active.card, { last4: '4242', expiry: '12/28' })
+  assert.equal(later.plg.active.billingEmail, 'pay@example.com')
+})
+
+test('a demo account’s invoices add up to its plans and are not older than them', () => {
+  memory.clear()
+  const { plg } = startApp('2000290')
+  const { payments, startedAt } = plg.active
+  assert.equal(payments!.length, 3)
+  for (const payment of payments!) {
+    assert.equal(payment.amount, 899 + 789 + 799 + 379 + 79)
+    assert.ok(payment.date >= startedAt && new Date(payment.date).getTime() <= Date.now())
+  }
+})
+
+test('a plan saved by the version before this one still loads', () => {
+  memory.clear()
+  const { terms: _terms, payments: _payments, card: _card, ...old } = JSON.parse(JSON.stringify(startApp('2000290').plg.active))
+  memory.set('mp.plg.v1', JSON.stringify({ 2000290: old, 2000291: null }))
+  const { accounts, plg } = startApp('2000290')
+  assert.deepEqual(open(accounts), [...CLOUDS])
+  assert.equal(termOf(plg.active, 'marketing').cycle, 'monthly')
+  assert.equal(plg.active.payments!.length, 3)
+  assert.equal(plg.active.card?.last4, '4242')
+})
