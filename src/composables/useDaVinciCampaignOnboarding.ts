@@ -102,7 +102,7 @@ export function useDaVinciCampaignOnboarding() {
     const choices = audienceChoices()
     const exact = choices.find((audience) => normalized.includes(audience.name.toLowerCase()))
     if (exact) return exact
-    if (/\bvip\b|loyal|best customer/.test(normalized)) {
+    if (/\bvips?\b|loyal|best customer/.test(normalized)) {
       return choices.find((audience) => /vip|loyal/.test(audience.name.toLowerCase())) ?? null
     }
     if (/lapsed|inactive|win.?back|reconnect/.test(normalized)) {
@@ -150,10 +150,10 @@ export function useDaVinciCampaignOnboarding() {
       {
         id: 'content',
         label: 'Email content',
-        description: content.items.length
-          ? `${content.items.length} templates are available to review in the campaign builder.`
+        description: content.activeItems.length
+          ? `${content.activeItems.length} templates are available to review in the campaign builder.`
           : 'Create or import email content before scheduling the campaign.',
-        status: content.items.length ? 'ready' : 'needs-setup',
+        status: content.activeItems.length ? 'ready' : 'needs-setup',
         routeName: 'EmailContent',
         actionLabel: 'Browse templates',
       },

@@ -36,7 +36,7 @@ const toast = useToast()
 const LANGUAGES = ['English (US)', 'English (UK)', 'French', 'German', 'Spanish', 'Italian']
 const BRAND_OPTIONS = ['Maropost', 'Storefront Co', 'Wholesale Division']
 const TAG_OPTIONS = ['Transactional', 'Onboarding', 'Billing', 'Shipping']
-const contentOptions = computed(() => content.items.map(i => ({ title: i.name, value: i.id })))
+const contentOptions = computed(() => content.choices([contentId.value]))
 
 const canCreate = computed(() => name.value.trim() !== '' && subject.value.trim() !== '')
 

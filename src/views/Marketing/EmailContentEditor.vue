@@ -48,9 +48,11 @@ const blocks = ref<EmailBlock[]>(copyOf(item.value?.blocks))
 const selectedId = ref<string | null>(blocks.value[0]?.id ?? null)
 const selected = computed(() => blocks.value.find(b => b.id === selectedId.value) ?? null)
 
-const savedSnapshot = ref(JSON.stringify(blocks.value))
+const name = ref(item.value?.name ?? '')
+const typed = () => JSON.stringify([name.value.trim(), blocks.value])
+const savedSnapshot = ref(typed())
 // Deleted in another tab: there is nothing left to save it to.
-const isDirty = computed(() => !!item.value && JSON.stringify(blocks.value) !== savedSnapshot.value)
+const isDirty = computed(() => !!item.value && typed() !== savedSnapshot.value)
 const {
   confirmLeave,
   allowNextLeave,
@@ -61,10 +63,11 @@ const {
 } = useDirtyLeaveGuard(isDirty, { beforeUnload: true })
 
 // Saved in another tab: with nothing typed here, this one follows, so that its next save doesn't undo the other's.
-watch(() => item.value?.blocks, (saved) => {
+watch([() => item.value?.blocks, () => item.value?.name], ([saved, savedName]) => {
   if (!saved || isDirty.value) return
   blocks.value = copyOf(saved)
-  savedSnapshot.value = JSON.stringify(blocks.value)
+  name.value = savedName ?? ''
+  savedSnapshot.value = typed()
 })
 
 const toast = useToast()
@@ -124,8 +127,11 @@ function setListText(block: EmailBlock, value: string) {
   block.items = value.split('\n')
 }
 function save() {
+  content.rename(contentId.value, name.value)
+  // Left empty, it keeps the name it had.
+  name.value = item.value?.name ?? ''
   content.saveBlocks(contentId.value, blocks.value)
-  savedSnapshot.value = JSON.stringify(blocks.value)
+  savedSnapshot.value = typed()
   toast.success('Content saved')
 }
 function saveAndClose() {
@@ -142,10 +148,24 @@ function saveAndClose() {
         :back-to="backTo"
         back-label="Back to Email Content"
         :title="item.name"
-        :subtitle="`Block editor · ${blocks.length} blocks`"
         :dirty="isDirty"
         persistence-mode="explicit"
       >
+        <template #title>
+          <!-- The name is an editable field, so the page heading is screen-reader only (W-18). -->
+          <h1 class="d-sr-only">{{ item.name }}</h1>
+          <!-- Toolbar chrome, not a form: compact and hide-details are deliberate here. -->
+          <v-text-field
+            v-model="name"
+            density="compact"
+            hide-details
+            class="ece-name"
+            aria-label="Content name"
+            :placeholder="item.name"
+          />
+          <span class="text-caption text-medium-emphasis text-truncate">Block editor · {{ blocks.length }} blocks</span>
+        </template>
+
         <template #actions>
           <v-btn variant="text" class="text-none" prepend-icon="eye" @click="previewOpen = true">Preview</v-btn>
           <v-btn variant="outlined" class="text-none" prepend-icon="save" @click="save">Save</v-btn>
@@ -271,7 +291,7 @@ function saveAndClose() {
         </template>
       </MpBuilderShell>
 
-      <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${item.name}`">
+      <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${name.trim() || item.name}`">
         <div class="ece-doc">
           <EmailContentBlock
             v-for="block in blocks"
@@ -306,6 +326,9 @@ function saveAndClose() {
 </template>
 
 <style scoped>
+.ece-name {
+  max-width: 280px;
+}
 /* Editor chrome (palette, canvas frame, block selection, floating controls) is on
    tokens; the rendered email inside .ece-doc is EmailContentBlock. */
 .ece-palette__item {

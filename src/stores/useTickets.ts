@@ -251,11 +251,11 @@ export const useTicketsStore = defineStore('tickets', () => {
     seedTicket({
       id: 1523, subject: 'Where is my refund?', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Medium', channel: 'Email', type: 'Payment', assignee: 'Chris Parker', tags: ['Refund'],
-      linkedOrderId: 19, // already refunded
-      createdAt: '2026-08-31T07:02:00Z', body: 'I returned my order ten days ago and still have no refund on my card.',
+      linkedOrderId: 19, // refunded two weeks ago, before it was shipped
+      createdAt: '2026-08-31T07:02:00Z', body: 'You refunded my order before it shipped, but I still don’t see the money on my card.',
       replies: [
-        { author: 'Chris Parker', body: 'Hi Rohan — your refund was issued today and should appear within 3–5 business days.' },
-        { author: 'Deepak Vaidya', body: 'Refund approved by finance yesterday. Waiting on the bank, 5–7 days.', note: true, pinned: true },
+        { author: 'Chris Parker', body: 'Hi Rohan — your order was refunded in full to the card you paid with. I’m asking our payment provider where the money is now.' },
+        { author: 'Deepak Vaidya', body: 'Finance confirms the full refund went out. Waiting on the bank, 5–7 days.', note: true, pinned: true },
       ],
     }),
     seedTicket({

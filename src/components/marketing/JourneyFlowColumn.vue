@@ -71,6 +71,7 @@ const endsRun = computed(() => {
     <!-- Node card -->
     <div class="d-flex flex-column align-center flow-node-wrap">
       <div class="flow-node"
+        :data-node-id="seg.node.id"
         :class="{
           'flow-node--selected': selectedId === seg.node.id,
           'flow-node--warn': !seg.node.configured,
