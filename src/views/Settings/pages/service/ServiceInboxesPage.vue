@@ -14,6 +14,7 @@ import { useToast } from '@/composables/useToast'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useTicketsStore } from '@/stores/useTickets'
 import { formatSla, inboxReadiness, type Inbox } from '@/service/model'
+import { viewsDeletedText } from '@/service/ticketFilters'
 
 const route = useRoute()
 const toast = useToast()
@@ -83,6 +84,7 @@ const deleteConsequences = computed(() => {
       ? `${count} ticket${count === 1 ? '' : 's'} move${count === 1 ? 's' : ''} to ${moveTarget.value.name}`
       : 'No tickets are affected',
     ...(emails ? [`${emails} support email${emails === 1 ? '' : 's'} stop${emails === 1 ? 's' : ''} creating tickets`] : []),
+    ...viewsDeletedText(tickets.customViews.filter(v => v.inboxId === inbox.id)),
     'Templates scoped to this inbox become available in every inbox',
   ]
 })
@@ -93,6 +95,13 @@ function performDelete() {
   settings.deleteInbox(inbox.id, moveTarget.value.id)
   toast.success(`${inbox.name} deleted`)
   deleteTarget.value = null
+}
+
+// Service is kept in the browser, so there is one way back to the samples.
+const confirmRestore = ref(false)
+function restoreSampleData() {
+  settings.restoreSampleData()
+  toast.success('Sample data restored')
 }
 </script>
 
@@ -193,6 +202,24 @@ function performDelete() {
         </template>
       </v-data-table>
     </v-card>
+
+    <p class="text-body-2 text-medium-emphasis">
+      Tickets, replies and Service settings are kept in this browser.
+      <button type="button" class="mp-link" @click="confirmRestore = true">Restore sample data</button>
+    </p>
+
+    <MpConfirmDialog
+      v-model="confirmRestore"
+      danger
+      title="Restore sample data?"
+      message="Service goes back to how it was before you changed anything. This cannot be undone."
+      :consequences="[
+        'Tickets you created, replies, notes and drafts are deleted',
+        'Inboxes, reply templates, ticket types, tags, agents and saved views go back to the samples',
+      ]"
+      confirm-label="Restore sample data"
+      @confirm="restoreSampleData"
+    />
 
     <MpConfirmDialog
       v-model="confirmDelete"

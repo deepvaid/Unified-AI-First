@@ -170,7 +170,9 @@ function finish() {
     nodes: boundNodes(),
     settings: { endDate: s.endDate || undefined, endTime: s.endTime || undefined, enabled: s.enabled, retrigger: s.retrigger },
   })
-  toast.success('Journey created successfully')
+  if (s.enabled && store.journeys.find(j => j.id === id)?.status !== 'Active') {
+    toast.info('It is a draft for now. It goes live when you save it with every step set up.', { title: 'Journey created' })
+  } else toast.success('Journey created successfully')
   allowNextLeave()
   router.replace({ name: 'JourneyBuilder', params: { accountId: accountId.value, id } })
 }

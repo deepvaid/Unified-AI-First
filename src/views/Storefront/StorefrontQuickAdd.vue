@@ -5,6 +5,7 @@ import { parseDecimal, toDecimal } from '@/maropay/money'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
 import { addsDirectly, cardPhoto, cardPrice, soldOutText } from '@/storefront/listing'
 import { galleryFor } from '@/storefront/productPage'
@@ -56,6 +57,7 @@ const emit = defineEmits<{
 const storefront = inject(STOREFRONT)!
 const cart = useStorefrontCartStore()
 const commerce = useCommerceStore()
+const subscriptions = useSubscriptionsStore()
 const channelId = computed(() => storefront.channel.value.id)
 
 const open = ref(false)
@@ -63,6 +65,9 @@ const product = ref<Product | null>(null)
 const selection = ref<Record<string, string>>()
 const variant = ref<ProductVariant>()
 const stage = ref<'choose' | 'added'>('choose')
+/** Why the cart takes no more of what is chosen ("Only 5 in stock, all already in your cart."). */
+const limit = ref('')
+watch(variant, () => { limit.value = '' })
 /** The picker's exposed API (a generic component, so typed by hand). */
 const picker = ref<{ validate: () => boolean; focus: (optionName?: string) => Promise<void> } | null>(null)
 const addedActions = ref<HTMLElement | null>(null)
@@ -175,30 +180,40 @@ const detailsHref = computed(() => {
  * first colour in stock ('opened').
  */
 function start(p: Product, color?: string): 'added' | 'opened' {
-  if (addsDirectly(p, storefront.sellsParts.value ? storefront.fitOf(p) : 'unknown', plansOf(p).length > 0)) {
-    addDirect(p)
-    return 'added'
-  }
+  // When the cart takes no more of it, the drawer opens instead and says why.
+  const why = addsDirectly(p, storefront.sellsParts.value ? storefront.fitOf(p) : 'unknown', plansOf(p).length > 0) ? addDirect(p) : undefined
+  if (why === '') return 'added'
   const colorKey = p.detail?.options.find((option) => optionKind(option) === 'color')
   product.value = p
   variant.value = undefined
   availableAtOpen.value = new Set((p.detail?.variantsList ?? []).filter(variantAvailable).map((v) => v.id))
   stage.value = 'choose'
+  limit.value = ''
   // The card's colour, then (on a theme that opens on the lowest-priced choice) the cheapest choice in it.
   const query = color && colorKey ? { [optionKey(colorKey.name)]: optionKey(color) } : {}
   selection.value = preselect.value ? cheapestInitialSelection(p, query) : initialSelection(p, query)
   optionId.value = firstOptionId()
   open.value = true
+  if (why) void nextTick(() => refuse(why))
   return 'opened'
 }
 
-function addDirect(p: Product): void {
+/** Says why nothing more went into the cart. */
+function refuse(why: string): void {
+  limit.value = why
+  storefront.announce(why)
+}
+
+/** Adds one; returns why the cart takes no more, or '' when there is nothing to say. */
+function addDirect(p: Product): string {
   const v = variantFor(p, initialSelection(p))
-  if (v && !variantAvailable(v)) return
-  cart.add(channelId.value, p, 1, { ...(v ? { variant: v } : {}), ...vehicleFor(p, v) })
+  if (v && !variantAvailable(v)) return ''
+  const { why } = cart.add(channelId.value, p, 1, { ...(v ? { variant: v } : {}), ...vehicleFor(p, v) })
+  if (why) return why
   const what = v && p.detail?.options.length ? describeVariant(v, p.detail.options) : ''
   storefront.announce(`Added to your cart · ${p.name}${what ? ` · ${what}` : ''}`)
   emit('added', p, v)
+  return ''
 }
 
 /** Add to cart in the drawer: asks for what is missing, refuses a size that is sold out, else adds. */
@@ -222,12 +237,13 @@ async function add(): Promise<void> {
     return
   }
   const chosen = option.value
-  cart.add(channelId.value, p, 1, {
+  const { why } = cart.add(channelId.value, p, 1, {
     variant: v,
     ...vehicleFor(p, v),
     // A line on a plan keeps what later deliveries send and cost (a starter kit, then refills), worked out now.
     ...(chosen?.plan ? { plan: linePlan(chosen.plan, renewalOf(p, chosen.plan)), price: toDecimal(chosen.price) } : {}),
   })
+  if (why) return refuse(why)
   stage.value = 'added'
   storefront.announce(`Added to your cart · ${p.name}${line.value ? ` · ${line.value}` : ''}`)
   emit('added', p, v)
@@ -294,9 +310,10 @@ defineExpose({ start })
         :options="purchase"
         :format-money="storefront.formatMoney"
         :variant="purchaseVariant"
-        :policy-text="buyBox?.policyText"
+        :policy-text="subscriptions.promiseOn(channelId, buyBox?.policyText ?? '')"
         :terms-href="buyBox?.termsLink"
       />
+      <p v-if="stage === 'choose' && limit" class="sf-qa__limit">{{ limit }}</p>
     </template>
 
     <template #footer>
@@ -324,6 +341,12 @@ defineExpose({ start })
 
 .sf-qa__summary--added {
   margin-bottom: 0;
+}
+
+.sf-qa__limit {
+  margin: 16px 0 0;
+  color: var(--sf-error, #b3261e);
+  font-size: 14px;
 }
 
 .sf-qa__media {

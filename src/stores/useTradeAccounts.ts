@@ -14,7 +14,7 @@ import * as rules from '@/b2b/applications'
 import type { ApplicationDocument, ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
 import { buyersOn, companiesOn, emailKey, emptyRecords, isCompanyRecords, manages, subCompany, userProblem } from '@/b2b/accounts'
 import type { CompanyRecords, TradeBuyer } from '@/b2b/accounts'
-import { companyCredit, defaultTerms, validReceipt } from '@/b2b/invoices'
+import { companyCredit, defaultTerms, isUnpaid, validReceipt } from '@/b2b/invoices'
 import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
 import { companyIdOf, matchCompany } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
@@ -188,7 +188,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
 
   function recordPayment(invoice: Invoice, receipt: Receipt): boolean {
     const current = invoiceFor(invoice.channelId, invoice.orderId)
-    if (!current || current.receipt || !validReceipt(current, receipt, today())) return false
+    if (!current || !isUnpaid(current) || !validReceipt(current, receipt, today())) return false
     current.receipt = { ...receipt }
     if (keptCompanies.save(invoice.channelId)) return true
     delete current.receipt
@@ -454,7 +454,8 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       if (!data) return
       const current = invoiceFor(bill.channelId, bill.orderId)
       if (!current) data.invoices.push({ ...bill })
-      else if (!current.receipt && bill.receipt) current.receipt = { ...bill.receipt }
+      else if (isUnpaid(current) && bill.receipt) current.receipt = { ...bill.receipt }
+      else if (isUnpaid(current) && bill.voidedOn) current.voidedOn = bill.voidedOn
     },
     companies, companiesOn: (id: string) => companies.value.filter(c => c.channelId === id), companyById, companyOf, companyMatching, documentFromFile, documentUrl,
     submitVerified(channelId: string, input: ApplicationInput, code: string): SubmitResult {

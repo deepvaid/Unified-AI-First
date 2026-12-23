@@ -106,7 +106,7 @@ test('delivery options wait behind buying once, unless the theme puts the subscr
 test('a line bought on a delivery option reads by its frequency', () => {
   const row = offeredRows(PLAN)[1]!
   const line = linePlan(row)
-  assert.deepEqual(line, { id: 'plan-7~o2', name: 'Subscribe and save', intervalCount: 2, intervalUnit: 'month', unitsPerDelivery: 1, freeShipping: false, byFrequency: true })
+  assert.deepEqual(line, { id: 'plan-7~o2', name: 'Subscribe and save', intervalCount: 2, intervalUnit: 'month', unitsPerDelivery: 1, freeShipping: false, discountPct: 20, byFrequency: true })
   assert.equal(deliverySummary(line), 'every 2 months')
   assert.equal(deliverySummary(row), 'every 2 months')
   assert.equal(planTitle(row), 'Deliver every 2 months')

@@ -94,7 +94,13 @@ const tabCount = (key: string) => {
 
 // Toggle journey status between Active and Paused
 function toggleStatus(journey: typeof store.journeys[0]) {
-  journey.status = journey.status === 'Active' ? 'Paused' : 'Active'
+  const next = journey.status === 'Active' ? 'Paused' : 'Active'
+  const blocker = store.setJourneyStatus(journey.id, next)
+  if (blocker) {
+    toast.error(blocker, { title: `Can’t activate “${journey.name}”`, action: { label: 'Open journey', onClick: () => openBuilder(journey.id) } })
+    return
+  }
+  toast.success(`“${journey.name}” is ${next === 'Active' ? 'active' : 'paused'}`)
 }
 
 const toast = useToast()
