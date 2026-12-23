@@ -13,6 +13,7 @@ import { storefrontThemeVars } from '@/stores/themeBuilderData'
 import {
   CHECKOUT_FONTS, DEFAULT_CHECKOUT, DELIVERY_OPTIONS, FREE_LABEL, NEWSLETTER_LABEL, SEARCH_FROM_CHOICES, cloneCheckout, lookWarnings, moved, noMethodShows, switched,
 } from '@/storefront/checkoutSettings'
+import { orderFromMove } from '@/storefront/paymentOrder'
 import type { ButtonColours, CheckoutSettings, DeliveryOption } from '@/storefront/checkoutSettings'
 import { keepArrowFocus } from '@/utils/arrowFocus'
 import CheckoutColorField from './CheckoutColorField.vue'
@@ -34,6 +35,8 @@ const props = defineProps<{
   express: Array<{ id: string; label: string }>
   /** The payment methods the store offers, likewise. */
   payment: Array<{ id: string; label: string; provider: string }>
+  /** The ids of `payment` in the store's own order, from its Payments page. */
+  ownPaymentOrder: string[]
   /** Where the store's payment methods are set up. */
   paymentsTo: RouteLocationRaw
   threeSteps: boolean
@@ -72,8 +75,10 @@ function setMethod(list: 'express' | 'payment', id: string, on: boolean): void {
   edit((d) => { d[list].off = switched(d[list].off, id, on) })
 }
 function moveMethod(list: 'express' | 'payment', id: string, by: -1 | 1): void {
-  const ids = (list === 'express' ? props.express : props.payment).map((m) => m.id)
-  edit((d) => { d[list].order = moved(ids, d[list].order, id, by) })
+  edit((d) => {
+    if (list === 'express') d.express.order = moved(props.express.map((m) => m.id), d.express.order, id, by)
+    else d.payment.order = orderFromMove(props.ownPaymentOrder, d.payment.order, id, by)
+  })
 }
 
 const OPTION_LABELS: Record<DeliveryOption, string> = { signature: 'Signature box', 'purchase-order': 'PO number', instructions: 'Delivery instructions' }

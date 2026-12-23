@@ -9,18 +9,21 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import StoreLineupRow from '@/components/saleschannels/StoreLineupRow.vue'
 import StoreProviderRow from '@/components/saleschannels/StoreProviderRow.vue'
 import { useToast } from '@/composables/useToast'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { STORE_ACTIVATION_LABELS } from '@/maropay/model'
-import { connectionOf, lineupFor, providerLabel } from '@/maropay/providers'
+import { connectionOf, providerLabel } from '@/maropay/providers'
 import type { OwnProviderKind, ProviderKind } from '@/maropay/providers'
 import { checkoutMethods, joinList, storePaymentsTarget } from '@/maropay/readiness'
 import type { MaropayTarget } from '@/maropay/readiness'
+import { checkoutLineup, orderFromLineup } from '@/storefront/paymentOrder'
 
 // The checkout lineup: every provider on a store, in the order shoppers see them
 // — the merchant's own PayPal, Stripe, eWay, Afterpay or Zip, the manual methods
 // paid outside the store and, once it is live, Maropay. Rows drag into a new
 // order (pointer) or move through their menu (keyboard); the order is saved as
-// the store's lineup and the storefront follows it. Adding, configuring and
+// the store's lineup, and in the checkout builder's order when it has set one, so
+// the storefront follows either page. Adding, configuring and
 // removing go through the page's drawers and dialogs.
 
 const props = defineProps<{
@@ -36,12 +39,13 @@ const emit = defineEmits<{
 }>()
 
 const maropay = useMaropayStore()
+const checkoutSettings = useCheckoutSettingsStore()
 const toast = useToast()
 
 const setup = computed(() => maropay.storeProvidersFor(props.channelId))
 const binding = computed(() => maropay.bindingFor(props.channelId))
 const live = computed(() => binding.value?.activation === 'live')
-const lineup = computed(() => lineupFor(setup.value, { maropay: live.value }))
+const lineup = computed(() => checkoutLineup(maropay.state, props.channelId, checkoutSettings.published(props.channelId).payment.order))
 const canManage = computed(() => maropay.can('manage_methods', props.channelId))
 const reorderable = computed(() => canManage.value && lineup.value.length > 1)
 
@@ -69,7 +73,8 @@ const over = ref<ProviderKind | null>(null)
 
 function commit(next: ProviderKind[]): void {
   const result = maropay.reorderLineup(props.channelId, next)
-  if (!result.ok) toast.error(result.error.message)
+  if (result.ok) checkoutSettings.reorderPayment(props.channelId, (order) => orderFromLineup(maropay.state, props.channelId, order))
+  else toast.error(result.error.message)
 }
 
 async function move(kind: ProviderKind, direction: -1 | 1): Promise<void> {

@@ -41,8 +41,8 @@ const idPrefix = `sf-pv-${useId()}`
 const sample = computed(() => money(4999, maropay.account?.currency ?? 'USD'))
 /** What the store's checkout shows of it: the checkout builder says which methods and express buttons, and in what order. */
 const offer = computed(() => {
-  const all = storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true, cardsVia: props.cardsVia })
   const settings = checkoutSettings.published(props.channelId)
+  const all = storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true, cardsVia: props.cardsVia, order: settings.payment.order })
   const methods = shownMethods(all.methods, settings.payment)
   return {
     ...all,
