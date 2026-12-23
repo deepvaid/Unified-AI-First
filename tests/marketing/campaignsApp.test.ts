@@ -432,11 +432,13 @@ test('the list names the trigger a journey has now', () => {
   const settings = { enabled: false, retrigger: false }
   const id = campaigns.createJourney({ name: 'New', templateId: 'scratch', settings })
   const triggerOf = (journey: number) => campaigns.journeys.find((j) => j.id === journey)!.trigger
-  const saveWith = (journey: number, title?: string) => {
+  const saveWith = (journey: number, change = {}) => {
     const [first, ...rest] = campaigns.journeyFlows[journey]!
-    campaigns.saveJourneyFlow(journey, title ? [{ ...first!, title }, ...rest] : [first!, ...rest], 'New')
+    campaigns.saveJourneyFlow(journey, [{ ...first!, ...change }, ...rest], 'New')
   }
-  saveWith(id, 'New Subscription')
+  saveWith(id)
+  assert.equal(triggerOf(id), 'Choose a trigger')
+  saveWith(id, { title: 'New Subscription' })
   assert.equal(triggerOf(id), 'New Subscription')
   // One made before this was right is put right by its next save.
   campaigns.journeys.find((j) => j.id === id)!.trigger = 'Choose a trigger'
@@ -445,8 +447,19 @@ test('the list names the trigger a journey has now', () => {
   // A sample's own short name stays until its trigger changes.
   saveWith(1)
   assert.equal(triggerOf(1), 'List Join')
-  saveWith(1, 'Product Purchased')
+  // Naming the step is not choosing another trigger.
+  saveWith(1, { title: 'My entry door' })
+  assert.equal(triggerOf(1), 'List Join')
+  saveWith(id, { title: 'My entry door', configured: true })
+  assert.equal(triggerOf(id), 'New Subscription')
+  // The step keeps the merchant's name while its trigger changes.
+  saveWith(1, { kind: 'product-purchased' })
   assert.equal(triggerOf(1), 'Product Purchased')
+  // Sample 7 has no trigger yet. Its first one is New Subscription, the kind its empty step already has.
+  saveWith(7)
+  assert.equal(triggerOf(7), 'Referral Link Click')
+  saveWith(7, { title: 'New Subscription' })
+  assert.equal(triggerOf(7), 'New Subscription')
 })
 
 test('a journey step refuses an address that is not one', () => {

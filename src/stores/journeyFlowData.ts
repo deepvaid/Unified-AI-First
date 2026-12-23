@@ -417,6 +417,13 @@ export function makeNode(seed: NodeSeed): FlowNode {
   }
 }
 
+/** What starts a flow, by its kind: a step's title is the merchant's to change. */
+export function triggerName(nodes: FlowNode[] | undefined): string {
+  const first = nodes?.[0]
+  if (!first || (!first.configured && first.title === 'Choose a trigger')) return 'Choose a trigger'
+  return catalogByKind[first.kind]?.title ?? first.title
+}
+
 // ── Demo flows for the seeded mock journeys ─────────────────────────────────
 // These richer graphs (branches, tags, A/B split) power the seeded journeys the
 // showcase and builder demos rely on. They are NOT the "New Journey" gallery —
