@@ -20,6 +20,10 @@ const MONEY: Record<Country, { locale: string; currency: string }> = {
   US: { locale: 'en-US', currency: 'USD' },
 }
 
+export function currencyOf(country: Country): string {
+  return MONEY[country].currency
+}
+
 export function formatMoney(amount: number, country: Country): string {
   const { locale, currency } = MONEY[country]
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount)
@@ -203,11 +207,15 @@ export interface SaleTotals {
   total: number
 }
 
+export interface SaleOptions {
+  promos: PosPromotion[]
+  orderDiscount?: LineDiscount | null
+  coupon?: Coupon | null
+  taxRule: TaxRule
+}
+
 /** Applied in this order: automatic promos → item discounts → whole-sale discount → coupon. */
-export function saleTotals(
-  lines: SaleLine[],
-  opts: { promos: PosPromotion[]; orderDiscount?: LineDiscount | null; coupon?: Coupon | null; taxRule: TaxRule },
-): SaleTotals {
+export function saleTotals(lines: SaleLine[], opts: SaleOptions): SaleTotals {
   let subtotal = 0
   let afterLines = 0
   const promoOff = new Map<string, { title: string; percent: number; off: number }>()
@@ -263,7 +271,31 @@ export function saleTotals(
   }
 }
 
+/**
+ * What each line came to with every discount in: its own, and its part of the whole-sale discount and
+ * the coupon. The lines add up to the sale before added tax, to the cent.
+ */
+export function lineShares(lines: SaleLine[], opts: SaleOptions): number[] {
+  const finals = lines.map((line) => lineCents(line, opts.promos).final)
+  const before = finals.reduce((sum, final) => sum + final, 0)
+  const totals = saleTotals(lines, opts)
+  const base = cents(totals.subtotal) + cents(totals.discountTotal)
+  let seen = 0
+  let shared = 0
+  return finals.map((final) => {
+    seen += final
+    const share = (before ? Math.round((base * seen) / before) : 0) - shared
+    shared += share
+    return dollars(share)
+  })
+}
+
 /* ── Cash ──────────────────────────────────────────────────────── */
+
+/** NZ rounds to 10c and the US still has the cent: neither is rounded yet. */
+export function roundsCash(country: Country): boolean {
+  return country === 'AU' || country === 'CA'
+}
 
 /** AU and CA have both withdrawn the 1c coin: cash totals round to the nearest 5c. Card stays exact. */
 export function cashRound(amount: number): number {

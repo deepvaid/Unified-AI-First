@@ -1,4 +1,5 @@
 import { amountRefunded } from '@/commerce/orderRules'
+import { byThisTime } from '@/commerce/registerSales'
 import { locations } from '@/commerce/stockLocations'
 import { defineStore } from 'pinia'
 import { computed, ref, watch, watchEffect } from 'vue'
@@ -332,14 +333,14 @@ export const useRetailStore = defineStore('retail', () => {
   /* KPIs — scoped to the active location, or the whole estate when scoped to "all".
      Sales live in the shared order store; retail supplies only the scope.
 
-     "Today" is today's sales and the comparisons are with yesterday's, counted. (It used to add up
+     "Today" is today's sales and the comparisons are with yesterday's up to the same time, counted. (It used to add up
      every sale on record and call it today, with yesterday as 92% of it and typed-in changes.) */
   const kpis = computed(() => {
     const commerce = useCommerceStore()
     const scope = scopedLocationIds.value
     const now = new Date()
     const dayKey = (daysAgo: number) => localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
-    const on = (date: string) => commerce.posOrders.filter((o) => o.date === date && scope.includes(o.pos?.locationId ?? ''))
+    const on = (date: string) => commerce.posOrders.filter((o) => o.date === date && scope.includes(o.pos?.locationId ?? '') && byThisTime(o, now))
     const day = (date: string) => {
       const txns = on(date)
       const completed = txns.filter((o) => o.status === 'Completed')
@@ -366,6 +367,7 @@ export const useRetailStore = defineStore('retail', () => {
       txnCountYesterday: yesterday.count,
       txnTrend: change(today.count, yesterday.count),
       avgBasket: today.basket,
+      avgBasketYesterday: yesterday.basket,
       avgBasketTrend: change(today.basket, yesterday.basket),
       returnsToday: today.refunds,
       returnsYesterday: yesterday.refunds,

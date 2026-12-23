@@ -41,6 +41,8 @@ export interface SaleFact {
   returned?: number
   lines: SaleLine[]
   payment: PaymentKind
+  /** A sale paid in more than one way: what each way paid. Absent: `payment` paid it all. */
+  payments?: Array<{ kind: PaymentKind; amount: number }>
   /** A web or marketplace order that has left the warehouse: it cost a label and a box. */
   shipped: boolean
   /** The ad source that brought it, if one did. */
@@ -183,8 +185,8 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
 
   // Payment fees, by how the sale was paid. A marketplace takes its own payment: see its selling fee.
   const paymentFees = PAYMENT_GROUPS.map((group) => {
-    const paid = kept.filter((fact) => fact.payment === group.kind)
-    return { label: group.label, rate: group.rate, payments: paid.length, charged: sum(paid, (fact) => fact.booked), fee: sum(paid, (fact) => paymentFee(fact.payment, fact.booked)) }
+    const paid = kept.flatMap((fact) => fact.payments ?? [{ kind: fact.payment, amount: fact.booked }]).filter((payment) => payment.kind === group.kind)
+    return { label: group.label, rate: group.rate, payments: paid.length, charged: sum(paid, (payment) => payment.amount), fee: sum(paid, (payment) => paymentFee(payment.kind, payment.amount)) }
   }).filter((group) => group.payments > 0)
 
   // Marketplace selling fees, on what each marketplace sold.

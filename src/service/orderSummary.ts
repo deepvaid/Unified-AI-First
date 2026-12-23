@@ -52,7 +52,7 @@ export function orderSummaryText(order: OrderFacts): string {
     `Order ${order.orderNumber} — placed ${formatOrderDate(order.date)}`,
     // What each line cost the customer, after its discount, so the lines add up to the total.
     ...order.lineItems.map(item =>
-      `• ${item.product} × ${item.qty} — ${money(lineTotal(item))}${item.discountPct ? ` (${item.discountPct}% off)` : ''}`),
+      `• ${item.product} × ${item.qty} — ${money(lineTotal(item))}${item.discountPct ? ` (${+item.discountPct.toFixed(1)}% off)` : ''}`),
     ...(shipping > 0 ? [`Shipping ${money(shipping)}`] : []),
     ...(rest < 0 ? [`Discount −${money(-rest)}`] : []),
     ...(rest > 0 ? [`Tax ${money(rest)}`] : []),

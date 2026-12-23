@@ -17,6 +17,10 @@ import { afterRefund, cancelState, fulfillState, refundState } from '@/commerce/
 import type { ActionState } from '@/commerce/orderRules'
 import { isOrderEditsMap, withEdit, withEntries } from '@/commerce/orderEdits'
 import type { OrderEdits, OrderEntry } from '@/commerce/orderEdits'
+import { applyChange, changeOf, isRegisterBooks, nextReceipt, orderTotal, refundGoes, taxIn } from '@/commerce/registerSales'
+import type { RegisterBook, RegisterBooks, RegisterTotals } from '@/commerce/registerSales'
+import { locations } from '@/commerce/stockLocations'
+import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
@@ -58,6 +62,10 @@ const paymentMethods = ['Visa •••• 4242', 'Mastercard •••• 8888'
 
 /** In-store order ids start here: yearly web order IDs stay below this range. (Checkout's own start at 900,000.) */
 const POS_ORDER_ID_BASE = 100_000
+/** Sales rung up here start higher: they are kept, so a sample sale must never take one of their ids. */
+const REGISTER_SALE_ID_BASE = 200_000
+/** The newest sample sale's receipt number: the first sale rung up here is the next one. */
+const NEWEST_SAMPLE_RECEIPT = 12048
 
 /** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
 const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
@@ -505,12 +513,18 @@ export const TENDER_LABELS: Record<TenderType, string> = {
   split: 'Split',
 }
 
+/** How a sale was paid, by name: "Card", or "Cash + Card" for a split one. */
+const paidWith = (tenders: OrderTender[]): string => [...new Set(tenders.map((tender) => TENDER_LABELS[tender.type]))].join(' + ')
+
 /** BORIS = bought online, returned in store. */
 export type OrderOrigin = 'in_store' | 'boris'
 
 export interface OrderTender {
   type: TenderType
+  /** What it paid. */
   amount: number
+  /** Cash: what was handed over, when that was more. */
+  tendered?: number
 }
 
 /** Present only on orders taken at a register. */
@@ -522,6 +536,13 @@ export interface OrderPosMeta {
   staffId: string
   origin: OrderOrigin
   hasReceipt: boolean
+  /** What it came to, as its receipt says it. Every screen that shows a register sale reads this. */
+  totals: RegisterTotals
+  /** The loyalty member on the sale (Contact.id), for a sale rung up here. */
+  customerId?: number
+  /** As they were called when it was rung up here. */
+  locationName?: string
+  registerName?: string
 }
 
 export interface Order {
@@ -691,6 +712,21 @@ function buildAddress(name: string, cityState: string, seed: number): OrderAddre
   }
 }
 
+/** A sale in a store has no address to send to or to bill. */
+const inStoreAddress = (name: string): OrderAddress => ({ name, line1: 'Bought in store', city: '', region: '', postalCode: '', country: '' })
+
+const copyOf = (order: Order): Order => JSON.parse(JSON.stringify(order)) as Order
+/** Rung up here, not a sample sale. */
+const isKeptSale = (order: Pick<Order, 'id' | 'pos'>): boolean => !!order.pos && order.id >= REGISTER_SALE_ID_BASE
+
+/** A store's name and currency. */
+function storeFacts(locationId: string): { name: string; currency: string } {
+  const store = locations.find((location) => location.id === locationId)
+  return { name: store?.name ?? locationId, currency: store ? currencyOf(store.country) : 'USD' }
+}
+
+const cents = (amount: number): number => Math.round(amount * 100) / 100
+
 function pickOrderTags(i: number): string[] {
   const tags: string[] = []
   if (i % 3 === 0) tags.push(ORDER_TAG_POOL[i % ORDER_TAG_POOL.length]!)
@@ -799,11 +835,12 @@ function buildPosOrders(): Order[] {
     }),
   }))
   const all = [...seed, ...generated]
-  // Receipt numbers count up in the order the sales were rung up; the newest is POS-12048.
+  // Receipt numbers count up in the order the sales were rung up, the ones still to come today included,
+  // so a sale keeps its number all day.
   const rungUp = all
     .map((sale, index) => ({ index, at: sale.daysAgo * 1440 - (sale.minute ?? 13 * 60) }))
     .sort((a, b) => b.at - a.at || a.index - b.index)
-  const receiptNumber = new Map(rungUp.map((entry, rank) => [entry.index, 12048 - (all.length - 1) + rank]))
+  const receiptNumber = new Map(rungUp.map((entry, rank) => [entry.index, NEWEST_SAMPLE_RECEIPT - (all.length - 1) + rank]))
 
   const now = Date.now()
   const orders = all.map((t, i): Order => {
@@ -821,15 +858,24 @@ function buildPosOrders(): Order[] {
     const date = localDateKey(at)
     const name = t.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+    const store = storeFacts(t.locationId)
+    const money = (amount: number): string => formatMoneyParts(amount, store.currency).formatted
+    const shelf = cents(t.lines.reduce((sum, l) => sum + l.price * l.qty, 0))
+    const markdown = cents(subtotalNum - shelf)
+    // A split sale took about half in cash, in whole fives, and the rest by card.
+    const inCash = Math.round(gross / 10) * 5
+    const tenders: OrderTender[] = t.tender === 'split'
+      ? [{ type: 'cash', amount: inCash }, { type: 'card', amount: cents(gross - inCash) }]
+      : [{ type: t.tender, amount: gross }]
 
     const timeline: OrderTimelineEvent[] = [
-      { id: 1, kind: 'event', text: `Sold in store — register ${t.registerId}`, date },
+      { id: 1, kind: 'event', text: `Sold in store — ${store.name}`, date },
     ]
     if (map.paymentStatus === 'Paid') {
-      timeline.push({ id: 2, kind: 'event', text: `Payment of $${gross.toFixed(2)} taken (${TENDER_LABELS[t.tender]})`, date })
+      timeline.push({ id: 2, kind: 'event', text: `Payment of ${money(gross)} taken (${paidWith(tenders)})`, date })
     }
-    if (t.status === 'refunded') timeline.push({ id: 3, kind: 'event', text: `Refund of $${gross.toFixed(2)} issued`, date })
-    if (t.status === 'partial_refund') timeline.push({ id: 3, kind: 'event', text: `Refund of $${refunded} issued`, date })
+    if (t.status === 'refunded') timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(gross)} issued`, date })
+    if (t.status === 'partial_refund') timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(Number(refunded))} issued`, date })
     if (t.status === 'voided') timeline.push({ id: 4, kind: 'event', text: 'Sale voided at the register', date })
     if (t.status === 'suspended') timeline.push({ id: 5, kind: 'event', text: 'Sale suspended — parked at the register', date })
 
@@ -846,7 +892,7 @@ function buildPosOrders(): Order[] {
       fulfillmentStatus: map.fulfillmentStatus,
       paymentStatus: map.paymentStatus,
       ...(t.status === 'partial_refund' ? { refunded } : {}),
-      paymentMethod: TENDER_LABELS[t.tender],
+      paymentMethod: paidWith(tenders),
       paymentReference: `pos_${String(910000 + i * 731)}`,
       paymentCapturedAt: map.paymentStatus === 'Pending' ? null : date,
       trackingNumber: null,
@@ -864,14 +910,14 @@ function buildPosOrders(): Order[] {
       notes: null,
       tags: [],
       salesChannel: 'POS',
-      currency: 'USD',
+      currency: store.currency,
       region: '—',
       country: '—',
       phone: '—',
-      shippingAddress: buildAddress(name, '—', i),
-      billingAddress: buildAddress(name, '—', i),
+      shippingAddress: inStoreAddress(name),
+      billingAddress: inStoreAddress(name),
       fulfillmentStage: map.stage,
-      fulfilledFromLocation: t.locationId,
+      fulfilledFromLocation: store.name,
       timeline,
       channelType: 'offline_store' as const,
       channelId: 'pos-store',
@@ -882,13 +928,25 @@ function buildPosOrders(): Order[] {
         staffId: t.staffId,
         origin: t.origin,
         hasReceipt: t.hasReceipt,
+        totals: {
+          subtotal: shelf,
+          discounts: markdown ? [{ key: 'order', label: `Sale discount ${t.discountPct}%`, amount: markdown }] : [],
+          discountTotal: markdown,
+          taxMode: 'exclusive',
+          taxes: [{ label: 'Tax', rate: STORE_TAX, amount: cents(gross - subtotalNum) }],
+          total: gross,
+          rounding: 0,
+        },
       },
-      tenders: [{ type: t.tender, amount: totalNum }],
+      tenders,
     }
   })
-  // Newest first, like the web orders.
-  return [...rungUp].reverse().map((entry) => orders[entry.index]!)
+  // One timed later than now has not happened yet.
+  const sofar = new Date(now).toISOString()
+  return orders.filter((order) => order.pos!.rungAt! <= sofar)
 }
+
+const newestFirst = (a: Order, b: Order): number => (b.pos?.rungAt ?? '').localeCompare(a.pos?.rungAt ?? '')
 
 /** Saved demo products are only read back when they still look like products. */
 function isProductList(value: unknown): value is Product[] {
@@ -1254,6 +1312,8 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   // The generated web orders, then the registers' sales, then the Vitaheal (demo) subscribers' first
   // orders and renewals that its seed keeps (vitahealSubscriptionOrders), so both subscription kinds show.
+  const registerSlot = slotAt('mp.commerce.register.v1', browserStorage(), isRegisterBooks)
+  const registerBooks = ref<RegisterBooks>(registerSlot.load() ?? {})
   const orders = ref<Order[]>(webFacts.map((fact) => {
     // An anchor's details cycle by its day, as they always have; a generated order's by its id.
     const i = fact.anchor ? fact.daysAgo : fact.id
@@ -1328,7 +1388,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       timeline,
       ...channelIdentity(webChannelFor(i)),
     }
-  }).concat(buildPosOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
+  }).concat(registerOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
 
   const trade = useTradeAccountsStore()
   function seedTradeOrders(channelId: string): void {
@@ -1381,47 +1441,93 @@ export const useCommerceStore = defineStore('commerce', () => {
   /** Orders taken at a register — the retail transactions log. */
   const posOrders = computed(() => orders.value.filter((o) => o.channelType === 'offline_store'))
 
-  /** Record a sale rung up at a register. */
-  // Only reverse units actually taken from this register. Oversold units
-  // and pre-seeded receipts have no physical deduction to reverse.
-  const posDeductions = new Map<number, Map<string, number>>()
+  // ── The registers' book ──────────────────────────────────────────
+  // What is done at the registers here is kept per account, as the stock ledger keeps the stock it
+  // moves: the sales rung up, and what was done to a sample sale. The sample sales themselves are made
+  // again on every start.
+
+  function registerBook(): RegisterBook {
+    return registerBooks.value[useAccountsStore().activeId] ?? { sales: [], changes: {} }
+  }
+  function setRegisterBook(book: RegisterBook): void {
+    registerBooks.value = { ...registerBooks.value, [useAccountsStore().activeId]: book }
+  }
+
+  /** The account's register sales, newest first: the sample ones as they were left, and the ones rung up here. */
+  function registerOrders(): Order[] {
+    const book = registerBook()
+    const samples = buildPosOrders()
+    for (const order of samples) {
+      const change = book.changes[order.id]
+      if (change) applyChange(order, change)
+    }
+    return [...book.sales.map((sale) => copyOf(sale.order)), ...samples].sort(newestFirst)
+  }
+
+  /** Another account, or another tab's sale: the register sales in place of the ones on show. */
+  function showRegister(): void {
+    const at = orders.value.findIndex((order) => order.pos && !isKeptSale(order))
+    const others = orders.value.filter((order) => !order.pos)
+    const before = orders.value.slice(0, Math.max(0, at)).filter((order) => !order.pos).length
+    orders.value = [...others.slice(0, before), ...registerOrders(), ...others.slice(before)]
+  }
+  watch(() => useAccountsStore().activeId, showRegister)
+  keepInBrowser(registerSlot, () => registerBooks.value, (saved) => {
+    registerBooks.value = saved ?? {}
+    showRegister()
+  })
+
+  /** Keeps a register sale the way it is now. */
+  function keepRegisterSale(order: Order): void {
+    const book = registerBook()
+    setRegisterBook(isKeptSale(order)
+      ? { ...book, sales: book.sales.map((sale) => (sale.order.id === order.id ? { ...sale, order: copyOf(order) } : sale)) }
+      : { ...book, changes: { ...book.changes, [order.id]: changeOf(order) } })
+  }
+
+  /** Record a sale rung up at a register: what it came to, how it was paid, and the stock it took. */
   function addPosOrder(payload: {
     locationId: string
     registerId: string
+    registerName?: string
     staffId: string
-    customerName?: string
+    /** The loyalty member on the sale. */
+    customer?: { id: number; name: string; email: string }
+    /** What was paid. */
     total: number
     tender: TenderType
     itemCount: number
-    lines?: Array<{ sku: string; name: string; qty: number; price: number }>
+    /** `discountPct` is everything that came off the line, its part of a whole-sale discount included. */
+    lines?: Array<{ sku: string; name: string; qty: number; price: number; discountPct?: number; coupon?: string }>
+    totals?: RegisterTotals
+    tenders?: OrderTender[]
   }): Order {
-    const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_ORDER_ID_BASE - 1) + 1
-    // Register orders are session-local, but their inventory movements survive a reload.
-    // Never reuse a receipt number already referenced by a movement or another sale.
-    let receipt = 12100 + posOrders.value.length
-    for (const entry of [...stock.stockHistory.value, ...posOrders.value]) {
-      const reference = 'orderNumber' in entry ? entry.orderNumber : entry.reference
-      if (reference && /^POS-\d+$/.test(reference)) receipt = Math.max(receipt, Number(reference.slice(4)) + 1)
-    }
-    const name = payload.customerName ?? 'Walk-in customer'
+    const made = Object.values(registerBooks.value).flatMap((book) => book.sales)
+    const nextId = made.reduce((max, sale) => Math.max(max, sale.order.id), REGISTER_SALE_ID_BASE - 1) + 1
+    const receipt = nextReceipt(NEWEST_SAMPLE_RECEIPT, registerBooks.value, stock.stockHistory.value.map((entry) => entry.reference))
+    const name = payload.customer?.name ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
     const rungAt = new Date()
     const date = localDateKey(rungAt)
-    const subtotal = (payload.total / 1.1).toFixed(2)
+    const store = storeFacts(payload.locationId)
+    const totals: RegisterTotals = payload.totals
+      ?? { subtotal: payload.total, discounts: [], discountTotal: 0, taxMode: 'inclusive', taxes: [], total: payload.total, rounding: 0 }
+    const tenders = payload.tenders ?? [{ type: payload.tender, amount: payload.total }]
 
     const order: Order = {
       id: nextId,
       orderNumber: `POS-${receipt}`,
-      customer: { name, email: '—', avatar: initials },
+      customer: { name, email: payload.customer?.email || '—', avatar: initials },
       city: '—',
       itemCount: payload.itemCount,
-      subtotal,
+      // The goods, with every discount off and the tax out.
+      subtotal: (totals.total - taxIn(totals)).toFixed(2),
       shipping: '0.00',
       total: payload.total.toFixed(2),
       status: 'Completed',
       fulfillmentStatus: 'Shipped',
       paymentStatus: 'Paid',
-      paymentMethod: TENDER_LABELS[payload.tender],
+      paymentMethod: paidWith(tenders),
       paymentReference: `pos_${Date.now()}`,
       paymentCapturedAt: date,
       trackingNumber: null,
@@ -1433,23 +1539,23 @@ export const useCommerceStore = defineStore('commerce', () => {
         qty: l.qty,
         price: l.price.toFixed(2),
         status: 'Shipped',
-        coupon: null,
-        discountPct: 0,
+        coupon: l.coupon ?? null,
+        discountPct: l.discountPct ?? 0,
       })),
       notes: null,
       tags: [],
       salesChannel: 'POS',
-      currency: 'USD',
+      currency: store.currency,
       region: '—',
       country: '—',
       phone: '—',
-      shippingAddress: buildAddress(name, '—', nextId),
-      billingAddress: buildAddress(name, '—', nextId),
+      shippingAddress: inStoreAddress(name),
+      billingAddress: inStoreAddress(name),
       fulfillmentStage: 'Shipped',
-      fulfilledFromLocation: payload.locationId,
+      fulfilledFromLocation: store.name,
       timeline: [
-        { id: 1, kind: 'event', text: `Sold in store — register ${payload.registerId}`, date },
-        { id: 2, kind: 'event', text: `Payment of $${payload.total.toFixed(2)} taken (${TENDER_LABELS[payload.tender]})`, date },
+        { id: 1, kind: 'event', text: `Sold in store — ${[store.name, payload.registerName].filter(Boolean).join(', ')}`, date },
+        ...tenders.map((tender, i): OrderTimelineEvent => ({ id: i + 2, kind: 'event', text: `Payment of ${formatMoneyParts(tender.amount, store.currency).formatted} taken (${TENDER_LABELS[tender.type]})`, date })),
       ],
       channelType: 'offline_store',
       channelId: 'pos-store',
@@ -1460,47 +1566,57 @@ export const useCommerceStore = defineStore('commerce', () => {
         staffId: payload.staffId,
         origin: 'in_store',
         hasReceipt: true,
+        totals,
+        locationName: store.name,
+        ...(payload.registerName ? { registerName: payload.registerName } : {}),
+        ...(payload.customer ? { customerId: payload.customer.id } : {}),
       },
-      tenders: [{ type: payload.tender, amount: payload.total }],
+      tenders,
     }
-    const deductions = new Map<string, number>()
+    // Only units actually taken from this store are put back by a void: oversold ones never left it.
+    const taken: Record<string, number> = {}
     for (const line of order.lineItems) {
       const id = 'pos-' + line.sku
       const available = stock.inventoryById.value.get(id)?.stockByLocation[payload.locationId] ?? 0
-      const taken = Math.min(available, line.qty)
-      if (taken > 0 && stock.adjustStock(id, available - taken, payload.locationId, payload.staffId, 'Register sale', order.orderNumber)) {
-        deductions.set(id, (deductions.get(id) ?? 0) + taken)
+      const units = Math.min(available, line.qty)
+      if (units > 0 && stock.adjustStock(id, available - units, payload.locationId, payload.staffId, 'Register sale', order.orderNumber)) {
+        taken[id] = (taken[id] ?? 0) + units
       }
     }
-    if (deductions.size) posDeductions.set(nextId, deductions)
     orders.value.unshift(order)
+    const book = registerBook()
+    setRegisterBook({ ...book, sales: [{ order: copyOf(order), taken }, ...book.sales] })
     return order
   }
 
   function refundPosOrder(id: number): void {
     const order = getOrderById(id)
     if (!order?.pos || order.status !== 'Completed' || order.paymentStatus !== 'Paid') return
+    const money = (amount: number): string => formatMoneyParts(amount, order.currency).formatted
+    const back = refundGoes(order, orderTotal(order), money)
     order.status = 'Refunded'
     order.paymentStatus = 'Refunded'
     order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
-    logOrderEvent(order, `Refund of $${Math.abs(parseFloat(order.total)).toFixed(2)} issued at the register`)
+    logOrderEvent(order, `Refund of ${money(orderTotal(order))} issued at the register${back ? `: ${back}` : ''}`)
+    keepRegisterSale(order)
   }
 
   function voidPosOrder(id: number): void {
     const order = getOrderById(id)
     if (!order?.pos || order.status === 'Cancelled' || order.status === 'Refunded' || order.paymentStatus === 'Refunded') return
     const { locationId, staffId } = order.pos
-    for (const [sku, qty] of posDeductions.get(id) ?? []) {
+    const taken = registerBook().sales.find((sale) => sale.order.id === id)?.taken ?? {}
+    for (const [sku, qty] of Object.entries(taken)) {
       const current = stock.inventoryById.value.get(sku)?.stockByLocation[locationId] ?? 0
       stock.adjustStock(sku, current + qty, locationId, staffId, 'Register void', order.orderNumber)
     }
-    posDeductions.delete(id)
     order.status = 'Cancelled'
     order.paymentStatus = 'Voided'
     order.fulfillmentStatus = 'Cancelled'
     order.lineItems.forEach(line => { line.status = 'Cancelled' })
     order.total = '0.00'
     logOrderEvent(order, 'Sale voided at the register')
+    keepRegisterSale(order)
   }
 
   function logOrderEvent(order: Order, text: string, kind: 'note' | 'event' = 'event'): OrderEntry {
@@ -1516,8 +1632,12 @@ export const useCommerceStore = defineStore('commerce', () => {
   const editsSlot = slotAt('mp.commerce.orders.v1', browserStorage(), isOrderEditsMap)
   const editsByOrder = ref<Record<string, OrderEdits>>(editsSlot.load() ?? {})
 
-  /** Keeps a change to a store order. Any other order is made again from its seed, and keeps nothing. */
+  /** Keeps a change to a store order or a register sale. Any other order is made again from its seed, and keeps nothing. */
   function keepEdit(order: Order, change: Omit<Partial<OrderEdits>, 'entries'>, entry?: OrderEntry): void {
+    if (order.pos) {
+      keepRegisterSale(order)
+      return
+    }
     const key = fulfillments.value.find((f) => f.orderId === order.id)?.savedAs
     if (key) editsByOrder.value = { ...editsByOrder.value, [key]: withEdit(editsByOrder.value[key], change, entry) }
   }
@@ -1625,12 +1745,14 @@ export const useCommerceStore = defineStore('commerce', () => {
       return refund.status === 'failed' ? { ok: false, message: refund.failureReason ?? 'The refund didn’t go through.' } : { ok: true }
     }
     const next = afterRefund(order, amount)
+    const back = refundGoes(order, Number(amount), (part) => formatMoneyParts(part, order.currency).formatted)
     if (!next) return { ok: false, message: refundState(order).reason || 'That’s more than is left to refund on this order.' }
     Object.assign(order, next)
     // A register sale with all its money given back is no longer a sale.
     if (order.pos && next.paymentStatus === 'Refunded') order.status = 'Refunded'
     syncQueue(order)
-    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${reason ? ` — ${reason}` : ''}`)
+    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${back ? `: ${back}` : ''}${reason ? ` — ${reason}` : ''}`)
+    if (order.pos) keepRegisterSale(order)
     return { ok: true }
   }
 

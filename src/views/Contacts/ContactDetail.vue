@@ -4,6 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
 import { formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { orderTotal } from '@/commerce/registerSales'
+import { calendarDay } from '@/utils/displayDate'
+import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
@@ -27,9 +31,27 @@ const store = useContactsStore()
 const retail = useRetailStore()
 const toast = useToast()
 
+const commerce = useCommerceStore()
 const contactId = computed(() => Number(route.params.id))
 const contact = computed(() => store.getContactById(contactId.value))
 const detail = computed(() => store.getContactDetail(contactId.value))
+/** The contact's orders: what they bought at a register here, on record in Commerce, then their sample history. */
+const contactOrders = computed(() => {
+  const rungUp = commerce.posOrders.filter((o) => o.pos?.customerId === contactId.value).map((o) => ({
+    id: o.orderNumber,
+    orderId: o.id as number | undefined,
+    date: calendarDay(o.date),
+    total: formatMoneyParts(orderTotal(o), o.currency).formatted,
+    items: o.itemCount,
+    status: o.status,
+    paymentStatus: o.paymentStatus,
+    fulfillmentStatus: o.fulfillmentStatus,
+  }))
+  const samples = detail.value?.orders ?? []
+  // The contact's own count has the register sales in it already.
+  const before = rungUp.length ? samples.slice(0, Math.max(0, (contact.value?.orders ?? 0) - rungUp.length)) : samples
+  return [...rungUp, ...before.map((o) => ({ ...o, orderId: undefined, total: formatCurrencyCents(o.total) }))]
+})
 
 function goToContacts() {
   router.push(`/accounts/${route.params.accountId}/contacts`)
@@ -642,17 +664,21 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
           <!-- ─── ORDERS TAB ────────────────────────────────────────────── -->
           <v-window-item value="orders">
             <div class="pa-1">
-              <div class="mp-section-title mb-3">All Orders ({{ detail.orders.length }})</div>
-              <v-card v-if="detail.orders.length" flat border rounded="lg">
+              <div class="mp-section-title mb-3">All Orders ({{ contactOrders.length }})</div>
+              <v-card v-if="contactOrders.length" flat border rounded="lg">
                 <v-data-table
                   :headers="visibleOrderHeaders"
-                  :items="detail.orders"
+                  :items="contactOrders"
                   items-per-page="10"
                   density="comfortable"
                   class="bg-transparent"
                 >
+                  <template v-slot:item.id="{ item }">
+                    <RouterLink v-if="item.orderId" class="mp-link" :to="{ name: 'OrderDetail', params: { accountId: route.params.accountId, orderId: item.orderId } }">{{ item.id }}</RouterLink>
+                    <template v-else>{{ item.id }}</template>
+                  </template>
                   <template v-slot:item.total="{ item }">
-                    <span class="font-weight-medium">${{ item.total.toFixed(2) }}</span>
+                    <span class="font-weight-medium">{{ item.total }}</span>
                   </template>
                   <template v-slot:item.status="{ item }">
                     <MpStatusChip :status="item.status" type="order" size="sm" />

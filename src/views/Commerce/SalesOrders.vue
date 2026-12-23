@@ -24,6 +24,7 @@ import type { OrderKind } from '@/subscriptions/orders'
 import { calendarDay } from '@/utils/displayDate'
 import { inControlCell } from '@/utils/rowClick'
 import { leftToRefund, skippedText, splitByState } from '@/commerce/orderRules'
+import { orderTotal, totalRows } from '@/commerce/registerSales'
 import { isUnpaid } from '@/b2b/invoices'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { cancelConsequences } from './cancelOrder'
@@ -598,7 +599,7 @@ function exportOrders() {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr v-for="li in item.lineItems" :key="li.sku">
+                      <tr v-for="(li, i) in item.lineItems" :key="i">
                         <td>
                           <span class="ord-exp__product">{{ li.product }}</span>
                           <span class="ord-exp__sku">{{ li.sku }}</span>
@@ -616,11 +617,10 @@ function exportOrders() {
 
                   <!-- Totals -->
                   <div class="ord-exp__totals">
-                    <div class="ord-exp__total-line"><span>Subtotal</span><span class="mp-money">{{ money(item.subtotal, item.currency).formatted }}</span></div>
-                    <div class="ord-exp__total-line"><span>Shipping</span><span class="mp-money">{{ money(item.shipping, item.currency).formatted }}</span></div>
+                    <div v-for="(row, i) in totalRows(item)" :key="i" class="ord-exp__total-line"><span>{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount), item.currency).formatted }}</span></div>
                     <div class="ord-exp__total-line ord-exp__total-line--grand">
                       <span>Order total</span>
-                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total, item.currency).symbol }}{{ money(item.total, item.currency).integer }}<span v-if="money(item.total, item.currency).cents !== '00'" class="mp-money__cents">.{{ money(item.total, item.currency).cents }}</span></span>
+                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(String(orderTotal(item)), item.currency).symbol }}{{ money(String(orderTotal(item)), item.currency).integer }}<span v-if="money(String(orderTotal(item)), item.currency).cents !== '00'" class="mp-money__cents">.{{ money(String(orderTotal(item)), item.currency).cents }}</span></span>
                     </div>
                   </div>
 

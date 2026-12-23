@@ -1022,8 +1022,7 @@ export function useWidgetData(
       }
       case 'retail_avg_basket': {
         const k = retail.kpis
-        const previous = k.avgBasket / (1 + k.avgBasketTrend / 100)
-        return buildKpiData(k.avgBasket, pickPreviousValue(filters, k.avgBasket, previous), 'currency', 'Average basket per transaction today')
+        return buildKpiData(k.avgBasket, pickPreviousValue(filters, k.avgBasket, k.avgBasketYesterday), 'currency', 'Average basket per transaction today')
       }
       case 'retail_returns_today': {
         const k = retail.kpis
