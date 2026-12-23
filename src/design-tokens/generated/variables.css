@@ -1950,6 +1950,9 @@
   --mp-component-illustration-size-sm: 120px;
   --mp-component-illustration-size-md: 160px;
   --mp-component-illustration-size-lg: 180px;
+  --mp-component-loader-size-sm: var(--mp-space-32);
+  --mp-component-loader-size-md: var(--mp-space-80);
+  --mp-component-loader-size-lg: 160px;
   --mp-component-table-rowMinHeight: var(--mp-space-48);
   --mp-component-table-headerMinHeight: var(--mp-component-control-height);
   --mp-component-table-cellPaddingBlock: var(--mp-space-14);
