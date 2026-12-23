@@ -13,6 +13,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useAccountsStore } from '@/stores/useAccounts'
 import {
   usePlgStore,
@@ -43,6 +44,7 @@ import { useTicketsStore } from '@/stores/useTickets'
 const route = useRoute()
 const router = useRouter()
 const accountsStore = useAccountsStore()
+const links = usePlgLinks()
 const plg = usePlgStore()
 const contacts = useContactsStore()
 const tickets = useTicketsStore()
@@ -137,7 +139,7 @@ function notify(text: string) {
 }
 
 function goToPlans(tab?: PlgCloud) {
-  router.push({ name: 'Plans', params: { accountId: accountId.value }, query: tab && { tab } })
+  router.push(links.plans(accountId.value, tab && { tab }))
 }
 
 // ─── Overview: status strip ──────────────────────────────────────────────────
@@ -340,11 +342,7 @@ const storePackages = computed(() => {
     })
 })
 
-const packagesRoute = (storeId: string) => ({
-  name: 'Plans',
-  params: { accountId: accountId.value },
-  query: { tab: 'merchandising', store: storeId, return: route.fullPath },
-})
+const packagesRoute = (storeId: string) => links.plans(accountId.value, { tab: 'merchandising', store: storeId, return: route.fullPath })
 
 const packageDowngrade = ref<{ storeId: string; store: string; to: MerchTier; loses: string[]; message: string } | null>(null)
 const packageDowngradeOpen = ref(false)
@@ -518,7 +516,7 @@ const usageRows = computed(() => {
     <MpPageHeader
       title="Account & Billing"
       subtitle="Manage your subscription, products, usage, and invoices."
-      :back-to="{ name: 'Dashboard', params: { accountId } }"
+      :back-to="links.dashboard(accountId)"
     >
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Billing sections" controls-id="billing-section" />

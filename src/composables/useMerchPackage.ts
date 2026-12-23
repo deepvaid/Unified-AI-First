@@ -7,23 +7,22 @@ import {
   type MerchFeature, type MerchLimit,
 } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useMerchandisingStore, type EngineType } from '@/stores/useMerchandising'
 
 export function useMerchPackage() {
   const { accountId, channelId } = useMerchLinks()
   const merch = useMerchandisingStore()
   const route = useRoute()
+  const links = usePlgLinks()
 
   const plan = computed(() => merch.planFor(channelId.value))
   const planName = computed(() => MERCH_PLAN_NAMES[plan.value])
   /** A store with every feature and no meter on it says nothing about packages. */
   const metered = computed(() => plan.value !== 'enterprise')
   /** The packages for this store. Paying comes back to this page; `feature` is what the merchant came for, which the suggestion goes by. */
-  const plansFor = (feature?: MerchFeature): RouteLocationRaw => ({
-    name: 'Plans',
-    params: { accountId: accountId.value },
-    query: { tab: 'merchandising', store: channelId.value, ...(feature && { feature }), return: route.fullPath },
-  })
+  const plansFor = (feature?: MerchFeature): RouteLocationRaw =>
+    links.plans(accountId.value, { tab: 'merchandising', store: channelId.value, ...(feature && { feature }), return: route.fullPath })
 
   const has = (key: MerchFeature): boolean => includes(plan.value, key)
 

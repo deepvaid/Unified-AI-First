@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
@@ -37,8 +38,10 @@ const lastNameError = computed(() => (submitted.value && classic.value && !lastN
 const companyError = computed(() => (submitted.value && classic.value && !company.value.trim() ? 'Company name is required' : ''))
 const steps = computed(() => stepLabelsFor(config.value, family.value))
 
+const route = useRoute()
 onMounted(() => {
-  store.ensureRun(variant.value)
+  const run = store.ensureRun(variant.value)
+  if (route.query.app === 'current') run.opensIn = 'current'
   arrive('signup')
 })
 

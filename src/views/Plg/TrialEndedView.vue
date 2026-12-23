@@ -2,12 +2,13 @@
 // What the end of a free trial means for this account: what is kept and until when, what has stopped,
 // and the plan that brings it back. Opened from the banner and the trial's chip once it is over.
 import { computed, ref } from 'vue'
-import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 import { useAccountRecords } from '@/composables/useAccountRecords'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { formatMoney } from '@/plg/currency'
 import { MERCH_PLAN_NAMES } from '@/plg/merchandising'
 import { packageCartParam, packageDef, pausesOn, SALES_LED, suggestionReason, suggestPackage } from '@/plg/merchPlans'
@@ -23,10 +24,11 @@ const router = useRouter()
 const plg = usePlgStore()
 const merch = useMerchandisingStore()
 const salesChannels = useSalesChannelsStore()
+const links = usePlgLinks()
 const accountId = computed(() => String(route.params.accountId))
 
 // The page is about a trial that is over: with one running, or a plan, Billing has the answer.
-if (!plg.isExpired) void router.replace({ name: 'Billing', params: { accountId: accountId.value } })
+if (!plg.isExpired) void router.replace(links.billing(accountId.value))
 
 const until = computed(() => keptUntil(plg.active))
 const untilText = computed(() => until.value.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))
@@ -80,21 +82,17 @@ const lines = computed(() => [
     : []),
 ])
 
-const plansRoute = computed<RouteLocationRaw>(() => ({ name: 'Plans', params: { accountId: accountId.value } }))
+const plansRoute = computed(() => links.plans(accountId.value))
 /** The plans page with this order in it. Paying leads back to the store's Merchandising, where the paused work is. */
-const suggestedRoute = computed<RouteLocationRaw>(() => ({
-  name: 'Plans',
-  params: { accountId: accountId.value },
-  query: {
-    commerce: commerce.tier,
-    cycle: 'annual',
-    ...(store.value && tier.value && {
-      tab: 'merchandising',
-      store: store.value.id,
-      return: router.resolve({ name: 'MerchandisingChannelOverview', params: { accountId: accountId.value, channelId: store.value.id } }).fullPath,
-      ...(!salesLed.value && { merchandising: packageCartParam({ [store.value.id]: tier.value }) }),
-    }),
-  },
+const suggestedRoute = computed(() => links.plans(accountId.value, {
+  commerce: commerce.tier,
+  cycle: 'annual',
+  ...(store.value && tier.value && {
+    tab: 'merchandising',
+    store: store.value.id,
+    return: router.resolve(links.merchandising(accountId.value, store.value.id)).fullPath,
+    ...(!salesLed.value && { merchandising: packageCartParam({ [store.value.id]: tier.value }) }),
+  }),
 }))
 const salesOpen = ref(false)
 </script>

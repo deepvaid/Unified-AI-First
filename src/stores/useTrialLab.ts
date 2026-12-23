@@ -158,6 +158,8 @@ export interface TrialRun {
   security: SecurityState
   /** The real app account this run entered (see useEnterWorkspace), or null while still in the lab. */
   accountId: string | null
+  /** Signed up from the replica of the current app (`/signup?app=current`), so the account opens there. */
+  opensIn?: 'current'
 }
 
 /** The trial-lab run currently impersonating a real app account — drives the AppBar identity and switcher. */

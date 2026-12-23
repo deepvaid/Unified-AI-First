@@ -17,6 +17,9 @@ import { provideServiceLinks } from '@/composables/useServiceLinks'
 import { pageKey } from '@/router/pageKey'
 import { currentChatbotLinks } from '../kit/chatbotLinks'
 import { CURRENT_SERVICE_LINKS } from '../kit/serviceLinks'
+import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
+import PlgTwoStepGate from '@/components/plg/PlgTwoStepGate.vue'
+import { provideTrialAccount } from '../kit/trialAccount'
 import { CURRENT_ACCOUNT_ID } from '../paths'
 import { CURRENT_ACCOUNT } from './currentAccount'
 
@@ -29,7 +32,13 @@ watch(() => route.params.accountId, (id) => {
 }, { immediate: true })
 provide(CURRENT_ACCOUNT, readonly(accountId))
 provideChatbotLinks(currentChatbotLinks(accountId))
-const menu = computed(() => buildCurrentMenu(accountId.value))
+// An account someone signed up for: its plan, store and setup steps show here too.
+const { account: trialAccount, setup } = provideTrialAccount(accountId)
+const menu = computed(() => {
+  const live = buildCurrentMenu(accountId.value)
+  if (!trialAccount.value) return live
+  return { ...live, progress: live.progress && setup.value ? { ...live.progress, ...setup.value } : undefined }
+})
 
 // The live sidebar opens expanded. Narrow windows rail it and phones overlay it, as in App.vue;
 // the choice is kept for this visit only, so it never changes this app's stored preference.
@@ -86,6 +95,10 @@ onUnmounted(() => {
     @update:rail="rail = $event"
   />
   <CurrentAppBar v-model:dock-open="dockOpen" :account-id="accountId" />
+  <template v-if="trialAccount">
+    <PlgTrialBanner />
+    <PlgTwoStepGate />
+  </template>
   <div class="mp-content-frame" :class="{ 'cur-docked': dockOpen && !smAndDown }">
     <v-container fluid class="mp-main-shell">
       <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>

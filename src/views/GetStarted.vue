@@ -9,6 +9,7 @@ import MpChecklist, { type ChecklistGroup } from '@/components/MpChecklist.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
 import WelcomeDialog from '@/components/onboarding/WelcomeDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useToast } from '@/composables/useToast'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useOnboardingStore, type SetupGoal } from '@/stores/useOnboarding'
@@ -102,9 +103,8 @@ function taskState(id: string): 'done' | 'skipped' | 'todo' {
   return 'todo'
 }
 
-function taskRoute(routeName: string) {
-  return { name: routeName, params: { accountId: accountId.value } }
-}
+const links = usePlgLinks()
+const taskLink = (id: string) => links.task(accountId.value, taskById.value[id]!, store.taskTo(taskById.value[id]!))
 
 const tasks = computed(() => store.visiblePhases.flatMap((phase) => phase.tasks))
 const taskById = computed(() => Object.fromEntries(tasks.value.map((task) => [task.id, task])))
@@ -166,7 +166,7 @@ function doReset() {
           : `You've been through every step (${store.doneCount} done, ${store.skippedCount} skipped). Revisit a skipped step anytime.` }}
       </p>
       <div class="d-flex justify-center gap-2">
-        <v-btn color="primary" variant="flat" class="text-none" :to="taskRoute('Dashboard')">Go to dashboard</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" :to="links.dashboard(accountId)">Go to dashboard</v-btn>
         <v-btn variant="text" class="text-none" @click="confirmReset = true">Start over</v-btn>
       </div>
     </v-card>
@@ -175,11 +175,12 @@ function doReset() {
     <MpChecklist v-else ref="checklist" v-model:expanded="expandedId" :groups="groups">
       <template #actions="{ task }">
         <v-btn
+          v-if="taskLink(task.id)"
           color="primary"
           variant="flat"
           size="small"
           class="text-none"
-          :to="store.taskTo(taskById[task.id]!)"
+          :to="taskLink(task.id)"
         >{{ taskById[task.id]!.cta }}</v-btn>
         <v-btn
           v-if="task.id === 'first-product' && task.state !== 'done' && emptyStore"

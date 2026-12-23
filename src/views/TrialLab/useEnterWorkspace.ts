@@ -64,7 +64,8 @@ export function useEnterWorkspace() {
     else if (store.config(variant).signupForm !== 'live') profile.clearName()
     store.linkAccount(variant, id)
     store.recordEvent(variant, 'workspace_entered', { variant })
-    await router.push({ name: 'GetStarted', params: { accountId: id } })
+    // The replica names a route by its address (src/current/routes.ts).
+    await router.push({ name: run.opensIn === 'current' ? 'cur:accounts/:accountId/onboarding' : 'GetStarted', params: { accountId: id } })
     return true
   }
 

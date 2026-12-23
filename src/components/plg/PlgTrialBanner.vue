@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpBanner from '@/components/MpBanner.vue'
 import { useBannerOffset } from '@/composables/useBannerOffset'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore } from '@/stores/useAccounts'
 import PlgTalkToSalesDialog from './PlgTalkToSalesDialog.vue'
@@ -14,6 +15,7 @@ const dismissedThisSession = ref(false)
 const plg = usePlgStore()
 const accounts = useAccountsStore()
 const router = useRouter()
+const links = usePlgLinks()
 const route = useRoute()
 
 const salesDialogOpen = ref(false)
@@ -23,7 +25,7 @@ const banner = ref<InstanceType<typeof MpBanner> | null>(null)
 useBannerOffset(computed(() => (banner.value?.$el as HTMLElement | undefined) ?? null))
 
 const visible = computed(() =>
-  plg.isTrial && ((plg.isExpiring && !dismissedThisSession.value) || (plg.isExpired && route.name !== 'TrialEnded')),
+  plg.isTrial && ((plg.isExpiring && !dismissedThisSession.value) || (plg.isExpired && !route.path.endsWith('/trial-ended'))),
 )
 
 const icon = computed(() => (plg.isExpired ? 'circle-alert' : 'clock-alert'))
@@ -35,7 +37,7 @@ const message = computed(() =>
 )
 
 function goToUpgrade() {
-  router.push({ name: 'Plans', params: { accountId: accounts.activeId } })
+  router.push(links.plans(accounts.activeId))
 }
 
 function dismiss() {
@@ -58,7 +60,7 @@ function dismiss() {
       <v-btn size="small" color="primary" variant="flat" class="text-none" @click="goToUpgrade">
         {{ plg.isExpired ? 'Choose a plan' : 'Upgrade' }}
       </v-btn>
-      <v-btn v-if="plg.isExpired" size="small" variant="text" class="text-none" :to="{ name: 'TrialEnded', params: { accountId: accounts.activeId } }">
+      <v-btn v-if="plg.isExpired" size="small" variant="text" class="text-none" :to="links.trialEnded(accounts.activeId)">
         See what is kept
       </v-btn>
       <v-btn v-else size="small" variant="text" class="text-none" @click="salesDialogOpen = true">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore } from '@/stores/useAccounts'
 import PlgTalkToSalesDialog from './PlgTalkToSalesDialog.vue'
@@ -11,6 +12,7 @@ const TRIAL_DAYS = 14
 const plg = usePlgStore()
 const accounts = useAccountsStore()
 const router = useRouter()
+const links = usePlgLinks()
 
 const menuOpen = ref(false)
 const salesDialogOpen = ref(false)
@@ -59,7 +61,7 @@ const tokensLimitLabel = computed(() => formatCompact(tokensUsage.value.limit))
 
 function goToUpgrade() {
   menuOpen.value = false
-  router.push({ name: 'Plans', params: { accountId: accounts.activeId } })
+  router.push(links.plans(accounts.activeId))
 }
 
 function openTalkToSales() {
@@ -127,7 +129,7 @@ function openTalkToSales() {
 
         <div class="plg-trial-menu__actions">
           <v-btn block color="primary" variant="flat" class="text-none" @click="goToUpgrade">{{ plg.isExpired ? 'Choose a plan' : 'Upgrade now' }}</v-btn>
-          <v-btn v-if="plg.isExpired" block variant="outlined" class="text-none" :to="{ name: 'TrialEnded', params: { accountId: accounts.activeId } }" @click="menuOpen = false">See what is kept</v-btn>
+          <v-btn v-if="plg.isExpired" block variant="outlined" class="text-none" :to="links.trialEnded(accounts.activeId)" @click="menuOpen = false">See what is kept</v-btn>
           <v-btn block variant="text" class="text-none" @click="openTalkToSales">Talk to sales</v-btn>
         </div>
       </v-card>

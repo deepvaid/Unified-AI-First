@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'trial-in-the-current-app',
+    date: '2026-12-24',
+    title: 'The free trial works in the current app too',
+    body: 'Sign up at /current/signup and the account opens in the copy of today’s app: its own store in Merchandising, crowns on what a package adds, plans, checkout and billing. The live account you know there is unchanged.',
+    area: 'Platform',
+  },
+  {
     id: 'merchandising-packages-on-plans',
     date: '2026-12-24',
     title: 'Merchandising packages can be bought, a store at a time',

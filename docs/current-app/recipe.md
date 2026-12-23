@@ -37,6 +37,10 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
 - **Merchandising (Unified)** (`merchandise/stores/[storeId]/`) is the same: each page is the target
   app's own Merchandising screen under the first-wave menu (17 Dec 2026). Change it in
   `src/views/Merchandising/`; the store selection (`merchandise/stores/page.vue`) is still the replica's.
+- **The plan screens** (`accounts/plans/`, `accounts/trial-ended/`, and `accounts/account-&-billing/` and
+  `accounts/onboarding/` for an account someone signed up for) are the target's too (24 Dec 2026). Ask
+  `useTrialAccount()` (`kit/trialAccount.ts`) whether such an account is on screen; it is null for
+  `2002172`, which keeps its own pages. Links go through `kit/plgLinks.ts`.
 - **Chatbots** (`accounts/chatbot/` and `davinci/chatbots/`) uses the target's list, creation
   drawer and builder on both accounts (18 Dec 2026). Change the shared screens in
   `src/views/Service/Chatbot*.vue`; `kit/chatbotLinks.ts` keeps navigation inside `/current`.

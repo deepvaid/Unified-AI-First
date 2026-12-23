@@ -2,7 +2,7 @@
 // Merchandising › store selection — live /merchandise/:accountId/stores, drawn from the Figma file
 // "Merchandising" (grid and list views) at the product owner's ask, 17 Dec 2026
 // (docs/current-app/specs/merchandising-unified.md). A store opens its Overview. The stores are the
-// account's web stores (kit/stores.ts), all connected; the count sits under the card's title, where
+// account's web stores (kit/merchStores.ts), all connected; the count sits under the card's title, where
 // every table card of the replica has it.
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,14 +14,14 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { cur } from '../../../paths'
-import { WEB_STORES } from '../../../kit/stores'
+import { useMerchStores } from '../../../kit/merchStores'
 import { storeRow } from './merch'
 
 type Row = ReturnType<typeof storeRow>
 
 const route = useRoute()
 const router = useRouter()
-const overview = (row: Row) => cur(`/merchandise/${String(route.params.accountId)}/stores/${row.number}/home`)
+const overview = (row: Row) => cur(`/merchandise/${String(route.params.accountId)}/stores/${row.id}/home`)
 
 const VIEWS = [
   { value: 'grid', label: 'Grid view', icon: 'layout-grid' },
@@ -29,10 +29,11 @@ const VIEWS = [
 ]
 const view = ref<string | null>('grid')
 const search = ref('')
-const rows = WEB_STORES.map(storeRow)
+const stores = useMerchStores()
+const rows = computed(() => stores.value.map(storeRow))
 const found = computed(() => {
   const text = search.value.trim().toLowerCase()
-  return text ? rows.filter((row) => `${row.name} ${row.domain}`.toLowerCase().includes(text)) : rows
+  return text ? rows.value.filter((row) => `${row.name} ${row.domain}`.toLowerCase().includes(text)) : rows.value
 })
 
 const headers = [
@@ -52,7 +53,7 @@ const headers = [
       v-model:search="search"
       :headers="headers"
       :items="rows"
-      item-value="number"
+      item-value="id"
       title="Select store to login"
       searchable
       search-placeholder="Search stores or domains…"
@@ -85,7 +86,7 @@ const headers = [
         <template #actions><MpSegmentedControl v-model="view" :items="VIEWS" size="sm" ariaLabel="Store view" /></template>
       </MpDataTableToolbar>
       <div v-if="found.length" class="store-grid">
-        <MpListRow v-for="row in found" :key="row.number" variant="boxed" :to="overview(row)" :subtitle="row.platform">
+        <MpListRow v-for="row in found" :key="row.id" variant="boxed" :to="overview(row)" :subtitle="row.platform">
           <!-- One line each, cut with an ellipsis, as the Figma's tiles are. -->
           <template #title><span class="d-block text-truncate" :title="row.domain">{{ row.domain }}</span></template>
           <template #subtitle><span class="d-block text-truncate">{{ row.name }} · {{ row.platform }}</span></template>

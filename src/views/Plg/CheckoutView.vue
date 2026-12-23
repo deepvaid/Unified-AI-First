@@ -39,10 +39,27 @@ const accountId = computed(() => {
   return id ?? accountsStore.activeId
 })
 
+const queryText = (key: string) => {
+  const raw = route.query[key]
+  return (Array.isArray(raw) ? raw[0] : raw) ?? undefined
+}
+/** A page the address names, when it is one of this account's own: nothing else is followed. */
+function ownPage(key: string): string | null {
+  const path = queryText(key)
+  if (!path?.startsWith('/') || path.startsWith('//')) return null
+  const page = router.resolve(path)
+  if (!page.matched.length || page.params.accountId !== accountId.value) return null
+  // `?plg=` puts a demo state on the account: going back with it would undo the purchase.
+  const { plg: _preset, ...query } = page.query
+  return router.resolve({ path: page.path, query, hash: page.hash }).fullPath
+}
+
 // Back to plans carries the cart with it, so the Plans page can restore it.
-const plansRoute = computed(() => {
-  const { coupon: _coupon, ...query } = route.query
-  return { name: 'Plans', params: { accountId: accountId.value }, query }
+// Opened from the replica of the current app, the order says where its plans page is (usePlgLinks).
+const plansRoute = computed<RouteLocationRaw>(() => {
+  const { coupon: _coupon, back: _back, landing: _landing, ...query } = route.query
+  const back = ownPage('back')
+  return back ? { path: back, query } : { name: 'Plans', params: { accountId: accountId.value }, query }
 })
 
 // The Plans page hands over the display currency; amounts stay in USD underneath.
@@ -58,10 +75,6 @@ const cycleParam = computed<BillingCycle>(() => (route.query.cycle === 'annual' 
 
 /** What was just paid for, which stays on the page until it is left. */
 const paid = ref<{ selections: Partial<Record<PlgCloud, PlanTier>>; packages: PackageCart } | null>(null)
-const queryText = (key: string) => {
-  const raw = route.query[key]
-  return (Array.isArray(raw) ? raw[0] : raw) ?? undefined
-}
 // A plan the account has is left out, so a refresh or Back after paying cannot buy it again.
 const asked = computed<Partial<Record<PlgCloud, PlanTier>>>(() => {
   const out: Partial<Record<PlgCloud, PlanTier>> = {}
@@ -215,15 +228,10 @@ function pay() {
 }
 
 // ── Where paying leads ─────────────────────────────────────────────────────
-/** The page the customer came from, when the address names one of this account's own. */
+/** The page the customer came from. */
 const returnTo = computed(() => {
-  const path = queryText('return')
-  if (!path?.startsWith('/') || path.startsWith('//')) return null
-  const page = router.resolve(path)
-  if (!page.matched.length || page.params.accountId !== accountId.value) return null
-  // `?plg=` puts a demo state on the account: going back with it would undo the purchase.
-  const { plg: _preset, ...query } = page.query
-  return router.resolve({ path: page.path, query, hash: page.hash })
+  const path = ownPage('return')
+  return path ? router.resolve(path) : null
 })
 
 /** Whether what was bought opens the page the customer came from: its cloud, and on its store the feature it is. */
@@ -245,6 +253,8 @@ function landingAfter(bought: PackageCart, withCloud: boolean): { to: RouteLocat
     : 'Your plan is active.'
   const page = returnTo.value
   if (page && isOpen(page)) return { to: page.fullPath, message: `${message} You’re back where you left off.` }
+  const landing = ownPage('landing')
+  if (landing) return { to: landing, message }
   if (store && (page || !withCloud)) return { to: { name: 'MerchandisingChannelOverview', params: { accountId: accountId.value, channelId: store } }, message }
   return null
 }
@@ -309,8 +319,8 @@ async function onApproved() {
         icon="shopping-cart"
         :title="nothingToPay.title"
         :description="nothingToPay.description"
-        :action-label="nothingToPay.held ? 'Go to Account & Billing' : 'Back to plans'"
-        @action="router.push(nothingToPay.held ? { name: 'Billing', params: { accountId } } : plansRoute)"
+        :action-label="!nothingToPay.held ? 'Back to plans' : ownPage('landing') ? 'Continue' : 'Go to Account & Billing'"
+        @action="router.push(nothingToPay.held ? (ownPage('landing') ?? { name: 'Billing', params: { accountId } }) : plansRoute)"
       />
 
       <div v-else class="plg-checkout__grid">

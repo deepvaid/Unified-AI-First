@@ -10,6 +10,7 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -41,6 +42,7 @@ const route = useRoute()
 const router = useRouter()
 const plg = usePlgStore()
 const accountsStore = useAccountsStore()
+const links = usePlgLinks()
 
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -491,7 +493,7 @@ async function continueToCheckout() {
   // The order goes in this page's address too, so the browser's Back finds it as it was left.
   const { coupon: _coupon, ...order } = query
   await router.replace({ query: order })
-  router.push({ name: 'Checkout', params: { accountId: accountId.value }, query })
+  router.push(links.checkout(accountId.value, query))
 }
 
 const salesOpen = ref(false)
@@ -588,7 +590,7 @@ const salesOpen = ref(false)
           <MpAlert v-if="!stores.length" tone="info" class="mb-4">
             A package is for a store, and this account has none yet. Merchandising Basic comes with every Commerce store.
             <template #actions>
-              <v-btn v-if="plg.active.mode === 'paid' && plg.active.tiers.commerce" variant="text" size="small" class="text-none" :to="{ name: 'CreateSalesChannel', params: { accountId } }">Create a store</v-btn>
+              <v-btn v-if="plg.active.mode === 'paid' && plg.active.tiers.commerce" variant="text" size="small" class="text-none" :to="links.newStore(accountId)">Create a store</v-btn>
               <v-btn v-else variant="text" size="small" class="text-none" @click="activeTab = 'commerce'">See Commerce plans</v-btn>
             </template>
           </MpAlert>
