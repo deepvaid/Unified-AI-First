@@ -96,13 +96,14 @@ const markup = computed(() => registry[props.name] ?? '')
 /* The dark accent is a light: at full strength in shapes this large it glares, and its own active
    step is as bright, so the lit side is eased and the shaded side mixed down to the page. */
 .v-theme--maropostDark .mp-illustration {
-  --il-paper: color-mix(in srgb, var(--on-surface) 10%, var(--surface-overlay));
+  --il-paper: color-mix(in srgb, var(--accent-default) 6%, color-mix(in srgb, var(--on-surface) 10%, var(--surface-overlay)));
   --il-edge: color-mix(in srgb, var(--on-surface) 18%, var(--surface-overlay));
   --il-line: color-mix(in srgb, var(--on-surface-muted) 48%, var(--surface-overlay));
   --il-accent: color-mix(in srgb, var(--accent-default) 86%, var(--surface-canvas));
-  --il-deep: color-mix(in srgb, var(--accent-default) 58%, var(--surface-canvas));
-  --il-mid: color-mix(in srgb, var(--accent-default) 34%, var(--surface-overlay));
-  --il-tint: color-mix(in srgb, var(--warn) 82%, var(--surface-canvas));
+  --il-deep: color-mix(in srgb, var(--accent-default) 46%, var(--surface-canvas));
+  --il-soft: color-mix(in srgb, var(--accent-default) 34%, var(--surface-overlay));
+  --il-mid: color-mix(in srgb, var(--accent-default) 52%, var(--surface-overlay));
+  --il-tint: color-mix(in srgb, var(--warn) 92%, var(--surface-canvas));
   --il-side: color-mix(in srgb, var(--surface-canvas) 32%, transparent);
 }
 
@@ -133,7 +134,7 @@ const markup = computed(() => registry[props.name] ?? '')
 
 .mp-illustration__halo {
   stroke: currentColor;
-  stroke-width: 1.2;
+  stroke-width: 1.5;
   stroke-linecap: round;
 }
 </style>

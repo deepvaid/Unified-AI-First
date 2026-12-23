@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
   <circle cx="52" cy="38" r="14" fill="var(--il-tint)"/>
-  <g fill="var(--il-shade)"><ellipse cx="80" cy="104" rx="54" ry="4"/><ellipse cx="80" cy="104" rx="44" ry="2.8"/><ellipse cx="80" cy="104" rx="32" ry="1.7"/></g>
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="104" rx="54" ry="3.5"/><ellipse cx="80" cy="104" rx="48.6" ry="3.1"/><ellipse cx="80" cy="104" rx="42.7" ry="2.8"/><ellipse cx="80" cy="104" rx="36.2" ry="2.3"/><ellipse cx="80" cy="104" rx="29.2" ry="1.9"/><ellipse cx="80" cy="104" rx="21.6" ry="1.4"/></g>
   <path d="M26 102a3 3 0 0 1-2.7-4.3L42 62q7-12 15 0L78 102Z" fill="var(--il-soft)"/>
   <path d="M84 102 105 66q8-12 16 0L137 97.5a3 3 0 0 1-2.7 4.5Z" fill="var(--il-mid)"/><path d="M113 60q4.5 0 8 6L137 97.5a3 3 0 0 1-2.7 4.5H116Z" fill="var(--il-shade)"/>
   <path d="M38 102 68 50q11-17 22 0L122 102Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/><path d="M79 42q6 0 11 8L122 102H92Q100 70 79 42Z" fill="var(--il-shade)" opacity=".7"/>

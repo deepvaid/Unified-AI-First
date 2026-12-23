@@ -13,14 +13,16 @@ const CY = 59
 const INNER = 42
 const OUTER = 51
 const REACH = 59
+/** Where the ground shadow begins: a dot on it reads as dirt. */
+const FOOT = 97
 /** The strongest point of the ring: up and to the left, where the drawings' light comes from. */
 const LIT = -TAU * 0.36
-const LEVELS = [0.16, 0.3, 0.45, 0.6, 0.8]
+const LEVELS = [0.24, 0.4, 0.56, 0.72, 0.9]
 
 function dot(i: number, count: number, radius: number, strength: number) {
   const a = (i / count) * TAU + (rng(i * 5 + 10) - 0.5) * 0.12
   const lit = 0.5 + 0.5 * Math.cos(a - LIT)
-  return { x: CX + Math.cos(a) * radius, y: CY + Math.sin(a) * radius, o: strength * (0.18 + 0.82 * lit) }
+  return { x: CX + Math.cos(a) * radius, y: CY + Math.sin(a) * radius, o: strength * (0.4 + 0.6 * lit) }
 }
 
 const dots = [
@@ -32,7 +34,7 @@ const dots = [
     const t = rng(i * 7 + 51)
     return dot(i, 130, OUTER + t * (REACH - OUTER), (0.2 + rng(i * 3 + 20) * 0.35) * (1 - t * 0.8))
   }),
-]
+].filter((d) => d.y < FOOT)
 
 /** One path per strength of dot. */
 export const haloPaths = LEVELS.map((opacity, level) => ({

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
-  <g fill="var(--il-shade)"><ellipse cx="80" cy="103" rx="42" ry="4.5"/><ellipse cx="80" cy="103" rx="34" ry="3.1"/><ellipse cx="80" cy="103" rx="25" ry="1.9"/></g>
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="103" rx="42" ry="3.5"/><ellipse cx="80" cy="103" rx="37.8" ry="3.1"/><ellipse cx="80" cy="103" rx="33.2" ry="2.8"/><ellipse cx="80" cy="103" rx="28.1" ry="2.3"/><ellipse cx="80" cy="103" rx="22.7" ry="1.9"/><ellipse cx="80" cy="103" rx="16.8" ry="1.4"/></g>
   <g stroke-linejoin="round" stroke-width="2">
   <path d="M46 55 80 42 72 31 39 43Z" fill="var(--il-mid)" stroke="var(--il-mid)"/>
   <path d="M114 55 80 42 88 31 121 43Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
