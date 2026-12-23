@@ -31,7 +31,7 @@ import { isUnpaid } from '@/b2b/invoices'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { cancelConsequences } from './cancelOrder'
 import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const retail = useRetailStore()
@@ -191,7 +191,7 @@ const filteredOrders = computed(() => {
 
   return orders
 })
-/** The rows the search leaves: what is counted, exported and selected with Select all. Worked out once per search: the list holds tens of thousands of orders. */
+/** The rows the search leaves: what is counted, exported and added by Select all. Worked out once per search: the list holds tens of thousands of orders. */
 const shownOrders = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
 
 /** The chip a subscription order carries in the order cell; none on a one-time order. */
@@ -260,9 +260,8 @@ function clearAllFilters() {
   filters.value = { fulfillment: null, payment: null, channel: null, orderType: null }
 }
 
-function selectAll() {
-  selected.value = shownOrders.value.map((o) => o.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownOrders.value))
 
 // ─── Row / bulk actions ───────────────────────────────────────────────────────
 const trade = useTradeAccountsStore()
@@ -667,9 +666,9 @@ function exportOrders() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="shownOrders.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" prepend-icon="package-check" class="text-none" rounded="lg" @click="askFulfillBulk">Mark Fulfilled</v-btn>
       <v-btn size="small" variant="flat" color="surface" prepend-icon="ban" class="text-none text-error" rounded="lg" @click="askCancelBulk">Cancel Orders</v-btn>

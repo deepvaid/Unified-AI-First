@@ -168,9 +168,16 @@ test('a part refund at the till comes off every card that shows the store\'s sal
   }
   const basket = () => read('kpi', 'retail_avg_sale_value', { rangePreset: 'today' }).value!
   const sales = () => read('kpi', 'retail_sale_count', { rangePreset: 'today' }).value!
+  const revenue = () => read('kpi', 'retail_revenue', { rangePreset: 'today' }).value!
   const sale = commerce.addPosOrder({ locationId: 'loc-bondi', registerId: 'reg-bondi-1', staffId: 'assoc-1', total: 438, tender: 'card', itemCount: 2 })
-  const [store, average] = [byStore(), basket()]
+  const [store, average, all] = [byStore(), basket(), revenue()]
   commerce.refundPosOrder(sale.id, { amount: 219 })
   near(byStore(), store - 219)
   near(basket(), average - 219 / sales())
+  near(revenue(), all - 219)
+  near(revenue(), basket() * sales())
+  // The rest of it: the sale is no longer one.
+  commerce.refundPosOrder(sale.id)
+  near(revenue(), all - 438)
+  near(revenue(), basket() * sales())
 })

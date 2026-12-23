@@ -16,7 +16,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
 import { inControlCell } from '@/utils/rowClick'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -61,12 +61,11 @@ function clearAllFilters() {
   statusFilter.value = []
 }
 
-/** The rows the search leaves: what is counted, exported and selected with Select all. */
+/** The rows the search leaves: what is counted, exported and added by Select all. */
 const shownDrafts = computed(() => matchingRows(filteredDrafts.value, visibleHeaders.value, search.value))
 
-function selectAll() {
-  selected.value = shownDrafts.value.map(d => d.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownDrafts.value))
 
 // ── Row / bulk actions ───────────────────────────────────────────
 function sendInvoice(draft: DraftOrder) {
@@ -241,9 +240,9 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="shownDrafts.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="primary" class="text-none" prepend-icon="send" rounded="lg" @click="sendInvoicesBulk">Send Invoice</v-btn>
       <v-btn size="small" variant="flat" color="error" class="text-none" prepend-icon="trash-2" rounded="lg" @click="askDeleteBulk">Delete Drafts</v-btn>

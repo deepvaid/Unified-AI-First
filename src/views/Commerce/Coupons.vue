@@ -17,7 +17,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -97,12 +97,11 @@ const filteredPromotions = computed(() => {
   return rows
 })
 
-/** The rows the search leaves: what is counted, exported and selected with Select all. */
+/** The rows the search leaves: what is counted, exported and added by Select all. */
 const shownPromotions = computed(() => matchingRows(filteredPromotions.value, visibleHeaders.value, search.value))
 
-function selectAll() {
-  selected.value = shownPromotions.value.map(p => p.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownPromotions.value))
 
 // ── Create / edit navigation (full-page composer) ─────────────────
 function openNewPromotion() {
@@ -363,9 +362,9 @@ onMounted(() => {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="shownPromotions.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" class="text-none" prepend-icon="download" rounded="lg" @click="exportCsv">Export</v-btn>
       <v-btn size="small" variant="flat" color="warning" class="text-none" prepend-icon="pause" rounded="lg" @click="bulkDeactivate">Deactivate</v-btn>

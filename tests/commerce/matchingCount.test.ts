@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { matchingCount, matchingRows } from '../../src/utils/matchingCount.ts'
+import { matchingCount, matchingRows, selectedWith } from '../../src/utils/matchingCount.ts'
 
 const rows = [
   { number: '#1001', customer: { name: 'Ana Ruiz' }, total: 42.5, tags: ['Gift', 'Web'], note: 'not a column' },
@@ -32,4 +32,11 @@ test('an export takes the rows the count is of', () => {
   assert.equal(matchingRows(rows, headers, ''), rows)
   assert.deepEqual(matchingRows(rows, headers, 'web').map((row) => row.number), ['#1001', '#1003'])
   for (const search of ['', 'ana', '42', 'zzzz']) assert.equal(matchingRows(rows, headers, search).length, matchingCount(rows, headers, search))
+})
+
+test('Select all adds the rows on screen to what an earlier search ticked', () => {
+  assert.deepEqual(selectedWith([], [{ id: 1 }, { id: 2 }]), [1, 2])
+  assert.deepEqual(selectedWith([7, 2], [{ id: 1 }, { id: 2 }]), [7, 2, 1])
+  // Nothing on screen left to add: as many as are ticked already, so the bar stops offering it.
+  assert.deepEqual(selectedWith([7, 1, 2], [{ id: 1 }, { id: 2 }]), [7, 1, 2])
 })

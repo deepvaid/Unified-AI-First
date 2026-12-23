@@ -20,7 +20,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { BRANDS as CATALOGUE_BRANDS } from '@/business/catalogue'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const search = ref('')
@@ -193,12 +193,11 @@ const filteredProducts = computed(() =>
   ),
 )
 
-/** The rows the search leaves: what is counted, exported and selected with Select all. */
+/** The rows the search leaves: what is counted, exported and added by Select all. */
 const shownProducts = computed(() => matchingRows(filteredProducts.value, visibleHeaders.value, search.value))
 
-function selectAll() {
-  selected.value = shownProducts.value.map(p => p.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownProducts.value))
 
 // ── Row / bulk actions ────────────────────────────────────────────
 function duplicate(product: PurchasableGiftCard) {
@@ -410,9 +409,9 @@ function notify(text: string) { toast.success(text) }
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="shownProducts.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" class="text-none" prepend-icon="download" rounded="lg" @click="exportCsv">Export</v-btn>
       <v-btn size="small" variant="flat" color="success" class="text-none" prepend-icon="eye" rounded="lg" @click="bulkSetStatus('Active')">Publish</v-btn>

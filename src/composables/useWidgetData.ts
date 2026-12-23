@@ -871,7 +871,7 @@ export function useWidgetData(
         return { kind: 'activity', items: liveActivity() }
       case 'retail_revenue': {
         const sales = retailSales()
-        return retailKpi(taken(sales.current), taken(sales.previous), 'currency', 'Retail revenue from POS')
+        return retailKpi(kept(sales.current), kept(sales.previous), 'currency', 'Retail revenue from POS')
       }
       case 'retail_sale_count': {
         const sales = retailSales()

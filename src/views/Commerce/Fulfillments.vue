@@ -19,7 +19,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -115,12 +115,11 @@ const filteredFulfillments = computed(() => {
   return rows
 })
 
-/** The rows the search leaves: what is counted, exported and selected with Select all. */
+/** The rows the search leaves: what is counted, exported and added by Select all. */
 const shownFulfillments = computed(() => matchingRows(filteredFulfillments.value, visibleHeaders.value, search.value))
 
-function selectAll() {
-  selected.value = shownFulfillments.value.map(f => f.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownFulfillments.value))
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
 function goToOrder(item: FulfillmentQueueItem) {
@@ -335,9 +334,9 @@ function exportFulfillments() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="shownFulfillments.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="success" class="text-none" prepend-icon="truck" rounded="lg" @click="askShip([...selected])">Mark Shipped</v-btn>
       <v-btn size="small" variant="flat" color="secondary" class="text-none" prepend-icon="printer" rounded="lg" @click="printPackingSlips">Print Packing Slips</v-btn>

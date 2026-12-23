@@ -25,3 +25,8 @@ export function matchingRows<T extends object>(rows: T[], headers: Headers, sear
 export function matchingCount(rows: object[], headers: Headers, search: string | null | undefined): number {
   return matchingRows(rows, headers, search).length
 }
+
+/** What Select all leaves ticked: the rows on screen, added to the ones an earlier search ticked. */
+export function selectedWith(selected: number[], rows: { id: number }[]): number[] {
+  return [...new Set([...selected, ...rows.map((row) => row.id)])]
+}
