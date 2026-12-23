@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { countLabel } from '@/merchandising/countLabel'
+import { moveFilter } from '@/merchandising/filters'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -12,7 +14,7 @@ import MerchProductCard from '@/components/merchandising/MerchProductCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { catalogFor } from '@/storefront/catalog'
-import { searchStore } from '@/storefront/search'
+import { meaningWords, searchStore } from '@/storefront/search'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
   useMerchandisingStore,
@@ -45,7 +47,12 @@ const pinnedIds = ref<string[]>([...(pin.value?.pinnedProductIds ?? [])])
 const savedSnapshot = ref(JSON.stringify({ q: query.value, p: pinnedIds.value }))
 
 const dirty = computed(() => JSON.stringify({ q: query.value, p: pinnedIds.value }) !== savedSnapshot.value)
-const canSave = computed(() => dirty.value && !!query.value.trim())
+// Search uses one pin for a query, whatever its capitals or small words: a second for the same one would never be read.
+const meant = (text: string) => meaningWords(text).join(' ')
+const existing = computed(() => (query.value.trim() && (isNew.value || meant(query.value) !== meant(pin.value?.query ?? ''))
+  ? store.searchPinList.find((p) => p.id !== pinId.value && meant(p.query) === meant(query.value))
+  : undefined))
+const canSave = computed(() => dirty.value && !!query.value.trim() && !existing.value)
 
 // Sidebar links and the header Back used to drop unsaved pin edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
@@ -151,6 +158,16 @@ function resetDrag() {
   dragOverIndex.value = null
 }
 
+/* ── Move by menu (the order without a mouse) ─────────────────── */
+const announcement = ref('')
+function move(id: string, by: -1 | 1) {
+  // A pinned id whose product is gone is not on screen: the order moves among the ones that are.
+  const shown = pinnedProducts.value.map((p) => p.id)
+  const next = moveFilter(shown, id, by)
+  pinnedIds.value = [...next, ...pinnedIds.value.filter((p) => !shown.includes(p))]
+  announcement.value = `${pinnedProducts.value.find((p) => p.id === id)?.title} moved to position ${next.indexOf(id) + 1} of ${next.length}`
+}
+
 /* ── Save / delete ────────────────────────────────────────────── */
 const confirmDelete = ref(false)
 
@@ -235,13 +252,21 @@ function performDelete() {
       />
     </div>
 
+    <p class="d-sr-only" role="status">{{ announcement }}</p>
+
+    <MpAlert v-if="existing" tone="warning" title="This search already has a pin">
+      Each search has one set of pins.
+      <router-link class="mp-link" :to="links.to('MerchandisingChannelSearchPinEdit', { pinId: existing.id })">Edit the pins for “{{ existing.query }}”</router-link>
+      instead.
+    </MpAlert>
+
     <!-- Two-pane grid -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden spin-workspace">
       <!-- Pinned pane -->
       <section class="spin-pane spin-pane--pinned d-flex flex-column">
         <div class="px-4 py-3 d-flex align-center justify-space-between">
           <span class="text-subtitle-2 font-weight-bold">Pinned ({{ pinnedProducts.length }})</span>
-          <span class="text-caption text-medium-emphasis">Drag to reorder</span>
+          <span class="text-caption text-medium-emphasis">Drag, or use a product's menu, to reorder</span>
         </div>
         <v-divider />
         <div class="pa-4 flex-grow-1 overflow-y-auto">
@@ -270,8 +295,10 @@ function performDelete() {
                 :product="product"
                 pinned
                 :rank="index + 1"
+                :pinned-total="pinnedProducts.length"
                 :selected="selectedIds.includes(product.id)"
                 @toggle-pin="unpin(product.id)"
+                @move="(by) => move(product.id, by)"
                 @toggle-select="toggleSelect(product.id)"
               />
             </div>

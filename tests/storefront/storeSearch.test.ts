@@ -5,7 +5,7 @@ import { demoStoreFor } from '../../src/storefront/demoStores/index.ts'
 import type { SalesChannel } from '../../src/stores/useSalesChannels.ts'
 
 // One rule for the storefront's header and the admin's previews of it: a store can be searched once it is
-// connected to Merchandise Cloud and sells products of its own.
+// connected to Merchandise Cloud and has products to search: its own, or the shared catalogue it sells.
 
 const store = (patch: Partial<SalesChannel> = {}): SalesChannel => ({
   id: 'own-store',
@@ -37,8 +37,14 @@ test('a store not yet connected to Merchandise Cloud has no search', () => {
   assert.equal(canSearch(store({ merchandising: { status: 'sync_issue', health: 'error' } }), ownProducts), false)
 })
 
-test('a connected store on the shared catalogue keeps the header it had', () => {
-  assert.equal(canSearch(store({ merchandising: connected }), [{}, { channelIds: ['another-store'] }]), false)
+test('a connected store on the shared catalogue is searched over the products it sells', () => {
+  assert.equal(canSearch(store({ merchandising: connected }), [{}, { channelIds: ['another-store'] }]), true)
+})
+
+test('a store that sells only its own products and has none yet has nothing to search', () => {
+  const blank = store({ merchandising: connected })
+  blank.webStore!.blueprint = demoStoreFor('vitaheal').homeChannel.webStore!.blueprint
+  assert.equal(canSearch(blank, [{}, { channelIds: ['another-store'] }]), false)
 })
 
 test('no store, no search', () => {

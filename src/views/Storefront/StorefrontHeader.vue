@@ -127,7 +127,7 @@ function search(): void {
   if (!q) return
   void router.push(storefront.link(`/search?q=${encodeURIComponent(q)}`))
   // The results page has its own box with the query in it: the header's starts empty again.
-  if (searchable.value) query.value = ''
+  query.value = ''
 }
 
 // ── Sections drawing ────────────────────────────────────────────────────
@@ -513,7 +513,7 @@ function onMenuClosed(): void {
         </StorefrontAnchor>
 
         <div class="sf-tools">
-          <form v-if="chrome.headerTools.includes('search') || searchable" class="sf-search" :class="{ 'sf-search--ring': searchable }" role="search" @submit.prevent="search">
+          <form v-if="searchable" class="sf-search sf-search--ring" role="search" @submit.prevent="search">
             <input v-model="query" type="search" :placeholder="chrome.searchPlaceholder" :aria-label="chrome.searchPlaceholder">
             <button type="submit" class="sf-search__go" aria-label="Search">
               <v-icon size="16">search</v-icon>

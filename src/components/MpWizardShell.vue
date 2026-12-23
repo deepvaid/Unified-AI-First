@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useSlots } from 'vue'
+import { computed, nextTick, ref, useSlots, watch } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 
@@ -60,6 +60,15 @@ const emit = defineEmits<{
 
 const slots = useSlots()
 
+// A new step takes the keyboard to its own content: the button that led here may be gone or
+// disabled, which left focus at the top of the page. A field the step focuses itself keeps it.
+const body = ref<HTMLElement | null>(null)
+watch(() => props.current, async () => {
+  await nextTick()
+  const el = body.value
+  if (el && !el.contains(document.activeElement)) el.focus()
+})
+
 const composedSubtitle = computed(() => {
   if (props.subtitle) return props.subtitle
   if (props.steps?.length && props.current) {
@@ -100,10 +109,11 @@ const composedSubtitle = computed(() => {
     <!-- Focusable so a step with no fields (a review, a summary) can still be
          scrolled from the keyboard (WCAG 2.1.1 — W-13). -->
     <div
+      ref="body"
       class="mp-wizard-shell__body flex-grow-1 overflow-y-auto bg-background"
       tabindex="0"
       role="group"
-      :aria-label="title"
+      :aria-label="steps?.length && current ? `${title}: ${steps[current - 1]}` : title"
     >
       <div class="mp-wizard-shell__measure" :class="`mp-wizard-shell__measure--${measure}`">
         <slot />

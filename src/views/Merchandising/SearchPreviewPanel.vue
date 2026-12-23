@@ -129,7 +129,13 @@ const scores = computed(() => {
         >
           <template #lead><v-icon size="18" class="text-medium-emphasis">sliders-horizontal</v-icon></template>
         </MpListRow>
-        <p v-if="!row.pinnedTo && !row.rules.length" class="text-body-2 text-medium-emphasis mb-0">
+        <!-- No final score: the order is the shop's own search, which reads pins but no merchandising rules yet. -->
+        <p v-if="!row.pinnedTo && row.finalScore === undefined" class="text-body-2 text-medium-emphasis mb-0">
+          No pin places this product. To pin it for a search, go to
+          <router-link class="mp-link" :to="links.to('MerchandisingChannelSearchDefaults')">Default merchandising</router-link>.
+          This store's shop doesn't use merchandising rules yet.
+        </p>
+        <p v-else-if="!row.pinnedTo && !row.rules.length" class="text-body-2 text-medium-emphasis mb-0">
           No rules applied. To apply rules to this product, go to
           <router-link class="mp-link" :to="links.to('MerchandisingChannelSearchDefaults')">Default merchandising</router-link>.
         </p>

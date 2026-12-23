@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
-import { ALL_DAY, rangeLabel, timeZoneLabel, type CampaignSpan } from '@/merchandising/campaigns'
+import { ALL_DAY, spanLabel, timeZoneLabel, type CampaignSpan } from '@/merchandising/campaigns'
 import { isoDay } from '@/stores/useMerchandising'
 
 const props = withDefaults(defineProps<{
@@ -39,7 +39,7 @@ watch(open, (isOpen) => {
 })
 watch(allDay, (on) => { if (on) { startTime.value = ALL_DAY.startTime; endTime.value = ALL_DAY.endTime } })
 
-const shown = computed(() => (props.modelValue.start && props.modelValue.end ? rangeLabel(props.modelValue.start, props.modelValue.end) : ''))
+const shown = computed(() => (props.modelValue.start && props.modelValue.end ? spanLabel(props.modelValue) : ''))
 const first = computed(() => picked.value[0])
 const last = computed(() => picked.value[picked.value.length - 1])
 const ready = computed(() => !!first.value && !!last.value && !!startTime.value && !!endTime.value)

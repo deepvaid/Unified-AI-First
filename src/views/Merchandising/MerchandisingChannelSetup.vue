@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
@@ -20,16 +19,18 @@ const accountId = computed(() => String(route.params.accountId ?? '2000290'))
 const channelId = computed(() => String(route.params.channelId ?? ''))
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 
-// A store shown to prospects gets a real answer; the others keep the prototype's note.
 const demo = computed(() => channel.value?.webStore?.demo === true)
 
+const healthy = computed(() => !!channel.value && merchandisingHealth(channel.value) === 'healthy')
+
 function reviewConnection() {
-  notice.value = demo.value ? 'The connection is healthy.' : 'Connection review queued.'
+  notice.value = healthy.value ? 'The connection is healthy.' : 'The connection needs attention: the last product sync did not finish.'
 }
 
 function checkSync() {
-  if (!demo.value) return reviewConnection()
-  salesChannels.connectMerchandising(accountId.value, channelId.value)
+  if (!healthy.value) return reviewConnection()
+  // On a store shown to prospects the check is a sync of its own, dated now.
+  if (demo.value) salesChannels.connectMerchandising(accountId.value, channelId.value)
   const count = catalogFor(useCommerceStore().products, channelId.value).length
   notice.value = `${count} ${count === 1 ? 'product is' : 'products are'} in sync.`
 }
@@ -38,10 +39,6 @@ const disconnectDialog = ref(false)
 function disconnect() {
   salesChannels.disconnectMerchandising(accountId.value, channelId.value)
 }
-
-/* — Status & usage (Findify parity) — */
-
-const solutionsEnabled = ref(true)
 
 // Assembled without a literal closing script tag so the SFC parser stays happy.
 const jsTag = computed(() => {
@@ -62,7 +59,7 @@ async function copyJsTag() {
 <template>
   <div v-if="channel" class="d-flex flex-column gap-5">
     <MpPageHeader title="Connection & sync" :subtitle="`${providerLabel(channel)} · ${channelDomain(channel)}`" />
-    <MpAlert v-if="notice" tone="success" dismissible @dismiss="notice = ''">{{ notice }}</MpAlert>
+    <MpAlert v-if="notice" :tone="healthy ? 'success' : 'warning'" dismissible @dismiss="notice = ''">{{ notice }}</MpAlert>
     <v-card flat border rounded="lg" class="pa-6">
       <div class="d-flex align-start justify-space-between ga-4 flex-wrap">
         <div>
@@ -95,20 +92,6 @@ async function copyJsTag() {
       danger
       @confirm="disconnect"
     />
-
-    <!-- A switch that changes nothing is not shown on a store that is demonstrated to prospects. -->
-    <v-card v-if="!demo" flat border rounded="lg" class="pa-6">
-      <div class="text-subtitle-1 font-weight-bold mb-1">Solutions status</div>
-      <MpFormGrid>
-        <v-switch
-          v-model="solutionsEnabled"
-          color="success"
-          label="Merchandising Cloud solutions"
-          hint="Turning this off pauses search, Smart Collections and recommendations across this channel."
-          persistent-hint
-        />
-      </MpFormGrid>
-    </v-card>
 
     <v-card flat border rounded="lg" class="pa-6">
       <div class="text-subtitle-1 font-weight-bold mb-4">Integration snippet</div>
