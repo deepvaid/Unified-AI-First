@@ -101,7 +101,8 @@ function roleText(value: LocationRole[]) {
   return value.map((role) => LOCATION_ROLE_LABELS[role]).join(', ')
 }
 
-function registerStatusLabel(status: Register['status']) {
+function registerStatusLabel({ status, deactivated }: Register) {
+  if (deactivated) return 'Deactivated'
   if (status === 'online') return 'Online'
   if (status === 'syncing') return 'Syncing'
   return 'Offline'
@@ -241,7 +242,7 @@ function registerStatusLabel(status: Register['status']) {
             <span class="text-body-2">{{ item.pendingOfflineTxns }}</span>
           </template>
           <template #item.status="{ item }">
-            <MpStatusChip :status="registerStatusLabel(item.status)" type="general" size="sm" />
+            <MpStatusChip :status="registerStatusLabel(item)" type="general" size="sm" />
           </template>
           <template #item.lastSeenAt="{ item }">
             <span class="text-body-2">{{ formatDate(item.lastSeenAt) }}</span>

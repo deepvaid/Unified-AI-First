@@ -48,7 +48,8 @@ export function orderSummaryText(order: OrderFacts): string {
     // What each line cost the customer, after its discount, so the lines add up to the total.
     ...order.lineItems.map(item =>
       `• ${item.product} × ${item.qty} — ${money(lineTotal(item))}${item.discountPct ? ` (${+item.discountPct.toFixed(1)}% off)` : ''}`),
-    `Total ${money(order.total)} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
+    // A refunded register sale carries its total as a minus.
+    `Total ${money(Math.abs(Number(order.total)))} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
   ]
   if (order.trackingNumber) lines.push(`Tracking: ${[order.courier, order.trackingNumber].filter(Boolean).join(' ')}`)
   return lines.join('\n')
