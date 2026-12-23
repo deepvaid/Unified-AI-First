@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-says-what-the-shop-uses',
+    date: '2026-12-23',
+    title: 'Merchandising shows each store’s own figures, and says what its shop uses',
+    body: 'Reports add up to what the store sold, and a store connected a moment ago shows nothing yet. Where a store’s shop does not use a setting yet, such as search rules or collection campaigns, the screen says so. Recommendation filters now work in the shop.',
+    area: 'Commerce',
+  },
+  {
+    id: 'campaigns-start-on-time',
+    date: '2026-12-23',
+    title: 'Collection campaigns start and end at their times',
+    body: 'A campaign set for 23:30 is Scheduled until then and goes Live with the page open. Search works in every connected store, a redirect must be a path or a full address, and pinned products can be reordered from their menu.',
+    area: 'Commerce',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
