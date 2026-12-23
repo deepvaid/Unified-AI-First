@@ -34,6 +34,8 @@ const rows = computed(() => trade.invoices.map(i => ({
   store: channels.channels.find(c => c.id === i.channelId)?.name, po: commerce.getOrderById(i.orderId)?.poNumber,
   status: invoiceStatus(i, localDateKey(Date.now()), commerce.getOrderById(i.orderId)?.paymentStatus === 'Refunded'),
 })).sort((a,b) => b.issued.localeCompare(a.issued) || b.orderId - a.orderId))
+// Nothing is owed on these, so they name no due date where it stands beside the status.
+const hasDueDate = (status: string) => !['Refunded', 'Voided'].includes(status)
 const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid', 'Refunded', 'Voided'].map(key => ({
   key, label: key, count: rows.value.filter(i => key === 'All' || i.status === key).length,
 })))
@@ -54,7 +56,7 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
           <v-btn variant="text" color="primary" @click="selected = item">{{ item.number }}</v-btn>
           <div v-if="!isVisible('status')" class="pb-2">
             <MpStatusChip :status="item.status" type="invoice" />
-            <span class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
+            <span v-if="hasDueDate(item.status)" class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
           </div>
         </template>
         <template #item.company="{ item }">
@@ -72,7 +74,7 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
         <template #item.amount.amount="{ item }">{{ formatMoney(item.amount) }}</template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="invoice" />
-          <span v-if="!isVisible('due')" class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
+          <span v-if="!isVisible('due') && hasDueDate(item.status)" class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
         </template>
         <template #item.actions="{ item }">
           <v-btn variant="text" @click="selected = item">{{ item.receipt ? 'View payment' : isUnpaid(item) ? 'Record payment' : 'View invoice' }}</v-btn>

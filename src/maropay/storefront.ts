@@ -91,8 +91,10 @@ export interface StorefrontOfferOptions {
   cardsVia?: 'maropay' | 'existing'
   /** The order of method ids the checkout builder published (`payment.order`), over the store's own; empty: none. */
   order?: readonly string[]
-  /** The methods the checkout builder hides: their marks are not shown as ways to pay. */
+  /** The methods the checkout builder hides: neither their marks nor their instalments are promised. */
   off?: readonly string[]
+  /** Which of the express buttons the checkout builder shows. Absent: all of them. */
+  shownExpress?: (methods: ShopperMethod[]) => ShopperMethod[]
   /** How the store writes an amount, for the instalment captions. Absent: Maropay's own "$94.19". */
   format?: (amount: Money) => string
   /**
@@ -254,7 +256,11 @@ export function storefrontOffer(state: MaropayAccountState, channelId: string, a
   const cardsVia = methods.find((m) => m.id === 'card')?.providerId ?? null
   const checkout = binding?.checkout ?? defaultCheckoutSettings()
   const preferred = binding?.defaultMethodId ?? null
-  const labelsOf = (ids: string[]) => methods.filter((m) => ids.includes(m.id)).map((m) => m.label)
+  // The express buttons have an order of their own in the builder.
+  const wallets = checkout.expressWallets ? own.filter((m) => EXPRESS_IDS.includes(m.id)) : []
+  const express = options.shownExpress?.(wallets) ?? wallets
+  const listed = methods.filter((m) => !options.off?.includes(m.id))
+  const labelsOf = (ids: string[]) => listed.filter((m) => ids.includes(m.id)).map((m) => m.label)
   const providers: StorefrontOffer['providers'] = []
   for (const m of methods) if (!providers.some((p) => p.id === m.providerId)) providers.push({ id: m.providerId, label: m.providerLabel })
   return {
@@ -263,13 +269,13 @@ export function storefrontOffer(state: MaropayAccountState, channelId: string, a
     providers,
     methods,
     defaultMethodId: methods.some((m) => m.id === preferred) ? preferred : methods[0]?.id ?? null,
-    // The express buttons have an order of their own in the builder.
-    express: checkout.expressWallets ? own.filter((m) => EXPRESS_IDS.includes(m.id)) : [],
+    express,
     payIn4: { labels: labelsOf(PAY_IN_4_IDS), amount: fraction(amount, 4) },
     monthly: { labels: labelsOf(MONTHLY_IDS), amount: fraction(amount, 12) },
     // A manual method's mark is its kind ("Bank deposit"), whatever the merchant calls it at checkout.
     // A trade buyer's bank transfer is no provider of the store's, so its mark is the name checkout gives it.
-    acceptedMarks: [...new Set(methods.filter((m) => !options.off?.includes(m.id)).flatMap((m) =>
+    // A method hidden from the list is still a way to pay while it has an express button.
+    acceptedMarks: [...new Set(methods.filter((m) => listed.includes(m) || express.some((e) => e.id === m.id)).flatMap((m) =>
       m.id === 'card'
         ? (m.providerId === 'maropay' ? [MAROPAY_SHOPPER_LABEL, ...CARD_BRANDS] : CARD_BRANDS)
         : [isManualKind(m.providerId) && !m.tradeOnly ? providerLabel(m.providerId) : m.label]))],

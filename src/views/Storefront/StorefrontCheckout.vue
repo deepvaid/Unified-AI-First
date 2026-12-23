@@ -707,7 +707,9 @@ async function pay(chosen: ShopperMethod): Promise<void> {
   if (shortfall.value || outOfStock.value.length) return
   busy.value = true
   await delay(700)
-  if (chosen.disabled || !options.value.some(m => m.id === chosen.id && !m.disabled && m.label === chosen.label)) {
+  // An express button has a list of its own: it can show while its method is hidden from the payment list.
+  const offered = viaExpress.value ? expressMethods.value : options.value
+  if (chosen.disabled || !offered.some(m => m.id === chosen.id && !m.disabled && m.label === chosen.label)) {
     busy.value = false
     problem.value = 'Review your payment options and try again.'
     return refocusPay()
