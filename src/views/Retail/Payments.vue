@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRetailStore } from '@/stores/useRetail'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import { PROVIDERS, isSurcharge } from './pos/tillSettings'
 
 const store = useRetailStore()
 const settings = computed(() => store.paymentsSettings)
-
-const PROVIDERS = [
-  { value: 'maropost_payments', title: 'Maropay' },
-  { value: 'stripe', title: 'Stripe Terminal' },
-  { value: 'adyen', title: 'Adyen' },
-]
 
 const TIP_PRESETS = [
   { label: '5 / 10 / 15%', value: [5, 10, 15] },
   { label: '10 / 15 / 20%', value: [10, 15, 20] },
   { label: '15 / 18 / 20%', value: [15, 18, 20] },
 ]
+
+/** As typed: only a percentage that can be charged is kept. */
+const surcharge = ref(String(settings.value.surchargePct))
+function setSurcharge(typed: string) {
+  surcharge.value = typed
+  if (isSurcharge(Number(typed))) store.updatePaymentsSettings({ surchargePct: Number(typed) })
+}
 
 const tipPresetLabel = computed({
   get: () => TIP_PRESETS.find((p) => p.value.join() === settings.value.tipPresets.join())?.label ?? TIP_PRESETS[0]!.label,
@@ -74,16 +76,19 @@ const tipPresetLabel = computed({
         />
         <v-text-field
           v-if="settings.surchargeEnabled"
-          :model-value="settings.surchargePct"
+          :model-value="surcharge"
           label="Surcharge"
           type="number"
           step="0.1"
           suffix="%"
-          @update:model-value="(v) => store.updatePaymentsSettings({ surchargePct: Number(v) })"
+          :error-messages="isSurcharge(Number(surcharge)) ? undefined : 'Enter a percentage above 0, up to 100'"
+          @update:model-value="setSurcharge"
         />
         <v-switch
           :model-value="settings.cashRoundingEnabled"
           label="Round cash totals to the nearest 5c"
+          hint="At stores in Australia and Canada, where there are no 1c coins."
+          persistent-hint
           class="mp-form-grid__full"
           @update:model-value="(v) => store.updatePaymentsSettings({ cashRoundingEnabled: !!v })"
         />

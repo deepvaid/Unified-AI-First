@@ -420,6 +420,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
             <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
+            <div v-if="order.pos?.totals.tip" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Tip, paid on top</span><span class="mp-money">{{ money(String(order.pos.totals.tip)).formatted }}</span></div>
           </div>
         </v-card>
 
@@ -463,7 +464,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             <div>
               <dt>Method</dt>
               <dd v-if="order.tenders && order.tenders.length > 1">
-                <div v-for="(t, i) in order.tenders" :key="i">{{ TENDER_LABELS[t.type] }} {{ money(String(t.amount)).formatted }}</div>
+                <div v-for="(t, i) in order.tenders" :key="i">{{ TENDER_LABELS[t.type] }} {{ money(String(t.amount + (t.tip ?? 0))).formatted }}</div>
               </dd>
               <dd v-else>{{ order.paymentMethod }}</dd>
             </div>
@@ -671,7 +672,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 
     <!-- ── Refund dialog ────────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
-      <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}, back to {{ order.paymentMethod }}.<template v-if="refunded"> {{ money(String(refunded)).formatted }} has been refunded already.</template></div>
+      <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}, back to {{ order.paymentMethod }}.<template v-if="refunded">{{ ` ${money(String(refunded)).formatted} has been refunded already.` }}</template><template v-if="order.pos"> Stock stays as it is: to put items back in stock, refund the sale at the register.</template></div>
       <MpAlert v-if="refundSplit" tone="info" live="polite">Give back {{ refundSplit }}.</MpAlert>
       <MpFormGrid>
         <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />

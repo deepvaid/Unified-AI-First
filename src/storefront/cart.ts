@@ -104,12 +104,18 @@ export function repriceLines(lines: CartLine[], products: readonly PricedProduct
  * product is not there. Such a line merges with a line bought once of the same
  * product or variant, up to MAX_QTY. Lines bought once stay as they are. A line on
  * a plan whose product is sold only on a plan (a starter kit) cannot be bought
- * once: it is taken out and returned in `dropped`, so the shopper can be told.
+ * once: it is taken out and returned in `dropped`, so the shopper can be told. So is
+ * a merged line that MAX_QTY cut short, in `cut`, with how many were asked for.
  */
-export function boughtOnce(lines: CartLine[], products: readonly PricedProduct[]): { lines: CartLine[]; dropped: CartLine[] } {
+export function boughtOnce(lines: CartLine[], products: readonly PricedProduct[]): { lines: CartLine[]; dropped: CartLine[]; cut: { line: CartLine; asked: number }[] } {
   const dropped: CartLine[] = []
+  const asked = new Map<string, number>()
+  const put = (cart: CartLine[], line: CartLine): CartLine[] => {
+    asked.set(lineKey(line), (asked.get(lineKey(line)) ?? 0) + line.qty)
+    return addLine(cart, line)
+  }
   const kept = lines.reduce<CartLine[]>((cart, line) => {
-    if (!line.plan) return addLine(cart, line)
+    if (!line.plan) return put(cart, line)
     const product = products.find((p) => p.id === line.productId)
     if (product?.purchaseOption === 'subscription') {
       dropped.push(line)
@@ -117,17 +123,19 @@ export function boughtOnce(lines: CartLine[], products: readonly PricedProduct[]
     }
     const { plan: _, ...once } = line
     const variant = line.variantId === undefined ? undefined : product?.detail?.variantsList.find((v) => v.id === line.variantId)
-    return addLine(cart, { ...once, price: (variant ?? product)?.price ?? line.price })
+    return put(cart, { ...once, price: (variant ?? product)?.price ?? line.price })
   }, [])
-  return { lines: kept, dropped }
+  const cut = kept.map((line) => ({ line, asked: asked.get(lineKey(line))! })).filter(({ line, asked }) => asked > line.qty)
+  return { lines: kept, dropped, cut }
 }
 
 // ── How many a cart may hold ─────────────────────────────────────────────────
 // One rule wherever a shopper sets a quantity: no more than is in stock, unless the
 // product allows backorders or its stock isn't tracked, and never more than MAX_QTY of
-// a line. A line on a subscription plan counts too, for its first delivery only, which
-// ships with the order; a later delivery is checked against the stock of its own day
-// (useSubscriptions). A quantity that is lowered always comes with why.
+// a line. A line on a subscription plan counts too, for the units of its first delivery only
+// (three of a 3-month supply), which ships with the order; a later delivery is checked
+// against the stock of its own day (useSubscriptions). A quantity that is lowered always
+// comes with why.
 
 /** The fields the stock rule reads. A commerce `Product` satisfies it. */
 export interface StockedProduct {
@@ -148,7 +156,8 @@ export function unitsToSell(product: StockedProduct | undefined, variantId?: num
 
 type CartItem = Pick<CartLine, 'productId' | 'variantId'>
 const sameItem = (a: CartItem, b: CartItem): boolean => a.productId === b.productId && a.variantId === b.variantId
-const unitsOf = (lines: readonly CartLine[]): number => lines.reduce((n, l) => n + l.qty, 0)
+/** Units in one of a line: a whole delivery on a plan. */
+const unitsEach = (line: { plan?: Pick<LinePlan, 'unitsPerDelivery'> }): number => line.plan?.unitsPerDelivery ?? 1
 
 /** How many more of an item fit in the cart. */
 export interface CartRoom {
@@ -157,14 +166,15 @@ export interface CartRoom {
   why: string
 }
 
-/** The room for more of `item`, of which `units` can be sold (unitsToSell). `where` says where the ones the cart holds are. */
+/** The room for more of `item`, of which `units` can be sold (unitsToSell): on a plan, how many deliveries. `where` says where the units the cart holds are. */
 export function roomFor(lines: readonly CartLine[], item: Pick<CartLine, 'productId' | 'variantId' | 'plan'>, units: number, where = 'already in your cart'): CartRoom {
-  const held = unitsOf(lines.filter((l) => sameItem(l, item)))
-  const onLine = unitsOf(lines.filter((l) => lineKey(l) === lineKey(item)))
-  if (units - held < MAX_QTY - onLine) {
+  const held = lines.reduce((n, l) => (sameItem(l, item) ? n + l.qty * unitsEach(l) : n), 0)
+  const onLine = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0
+  const left = Math.floor((units - held) / unitsEach(item))
+  if (left < MAX_QTY - onLine) {
     const taken = held >= units ? (units > 1 ? 'all ' : '') : `${held} of them `
     return {
-      left: Math.max(0, units - held),
+      left: Math.max(0, left),
       why: units ? `Only ${units} in stock${held ? `, ${taken}${where}` : ''}.` : 'Out of stock.',
     }
   }
@@ -182,11 +192,11 @@ export function quantityProblem(typed: unknown, room: CartRoom): string {
  * For each line, why it cannot be paid for as it is: together with the cart's other
  * lines of the same item it asks for more than can be sold now. Empty when it can.
  */
-export function stockProblems(lines: readonly { productId?: number; variantId?: number; sku: string; qty: number }[], products: readonly StockedProduct[]): string[] {
+export function stockProblems(lines: readonly { productId?: number; variantId?: number; sku: string; qty: number; plan?: Pick<LinePlan, 'unitsPerDelivery'> }[], products: readonly StockedProduct[]): string[] {
   const items = lines.map((line) => ({ line, product: lineProduct(products, line) }))
   return items.map(({ line, product }) => {
     const units = unitsToSell(product, line.variantId)
-    const asked = items.reduce((n, other) => (other.product === product && other.line.variantId === line.variantId ? n + other.line.qty : n), 0)
+    const asked = items.reduce((n, other) => (other.product === product && other.line.variantId === line.variantId ? n + other.line.qty * unitsEach(other.line) : n), 0)
     if (asked <= units) return ''
     return units ? `Only ${units} in stock. You asked for ${asked}.` : 'Out of stock.'
   })

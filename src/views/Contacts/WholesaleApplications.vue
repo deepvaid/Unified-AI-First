@@ -227,6 +227,7 @@ function confirmReject(): void {
         hover
         density="comfortable"
         :items-per-page="15"
+        :sort-by="[{ key: 'submittedAt', order: 'desc' }]"
         fixed-header
         class="flex-grow-1"
         @click:row="(_: Event, row: { item: Row }) => router.push(detailRoute(row.item))"

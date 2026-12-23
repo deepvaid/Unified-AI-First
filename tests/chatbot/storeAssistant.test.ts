@@ -274,9 +274,10 @@ test('an unknown shopper is asked for an email, then a code, and is then signed 
 })
 
 test('the shopper signed in on the store now wins over an email confirmed earlier in the chat', () => {
-  const asNobody = chat(['Where is my order?', 'nobody@example.com', '111111'])
-  assert.equal(asNobody.state.email, 'nobody@example.com')
-  const afterCheckout = assistantReply('Where is my order?', ctx({ email: LINNEA }), asNobody.state)
+  const both = { orders: [order(), order({ id: 1, number: '#20001', email: 'axel@example.com' })] }
+  const asAxel = chat(['Where is my order?', 'axel@example.com', '111111'], ctx(both))
+  assert.equal(asAxel.state.email, 'axel@example.com')
+  const afterCheckout = assistantReply('Where is my order?', ctx({ ...both, email: LINNEA }), asAxel.state)
   assert.ok(afterCheckout.replies[0]!.kind === 'order' && afterCheckout.replies[0]!.order.email === LINNEA)
 })
 
@@ -300,6 +301,75 @@ test('an order that does not exist is said plainly, with a way to reach the stor
   assert.match(none.replies[0]!.text, /can’t find an order for nobody@example\.com/)
   const wrongNumber = chat(['order #99999', LINNEA])
   assert.match(wrongNumber.replies[0]!.text, /can’t find order #99999/)
+})
+
+test('a mistyped email can be corrected, and never signs the shopper in', () => {
+  // With the order's number: the wrong email says nothing about the order, the right one shows it.
+  const wrong = chat(['Where is order #20007?', 'linea.berg@example.com'])
+  assert.equal(wrong.replies.length, 1)
+  assert.equal(wrong.replies[0]!.kind, 'text')
+  assert.doesNotMatch(wrong.replies[0]!.text, /Electrolytes|58\.77|linnea/)
+  assert.match(wrong.replies[0]!.text, /another email/)
+  const right = assistantReply(LINNEA, ctx(), wrong.state)
+  assert.ok(right.replies[0]!.kind === 'order' && right.signedIn === undefined)
+  // The number and the email together, both mistyped, then both right.
+  const both = chat(['Where is order #20070, linea.berg@example.com', `Sorry, #20007 and ${LINNEA}`])
+  assert.equal(both.replies[0]!.kind, 'order')
+
+  // Without a number: a code each time, and only the email that has an order is signed in.
+  const nobody = chat(['Where is my order?', 'linea.berg@example.com', '111111'])
+  assert.equal(nobody.signedIn, undefined)
+  assert.equal(nobody.state.email, null)
+  const coded = assistantReply(LINNEA, ctx(), nobody.state)
+  assert.equal(coded.state.pending?.step, 'code')
+  const done = assistantReply('222222', ctx(), coded.state)
+  assert.ok(done.replies[0]!.kind === 'order' && done.signedIn === LINNEA)
+
+  // Seen before the code is typed: the new email gets the code.
+  const early = chat(['Where is my order?', 'linea.berg@example.com', LINNEA])
+  assert.match(early.replies[0]!.text, /6-digit code to linnea\.berg/)
+  // A subscription the same way.
+  const plan = chat(['When is my next delivery?', 'linea.berg@example.com', '111111', LINNEA, '222222'])
+  assert.ok(plan.replies[0]!.kind === 'subscriptions' && plan.signedIn === LINNEA)
+})
+
+test('with guest tracking off, an order number and its email are not enough: the code is asked for', () => {
+  const closed = ctx({ guestTracking: false })
+  for (const messages of [[`Where is order #20007? My email is ${LINNEA}`], ['Where is order #20007?', LINNEA]]) {
+    const turn = chat(messages, closed)
+    assert.equal(turn.replies[0]!.kind, 'text')
+    assert.equal(turn.state.pending?.step, 'code')
+    const done = assistantReply('123456', closed, turn.state)
+    assert.ok(done.replies[0]!.kind === 'order' && done.signedIn === LINNEA)
+  }
+})
+
+test('“Can I cancel it?” after an order was shown answers about that order', () => {
+  const said = (over: Partial<AssistantOrder>, message = 'Can I cancel it?') =>
+    chat(['Where is order #20007?', LINNEA, message], ctx({ orders: [order(over)] })).replies.map((r) => r.text).join(' ')
+  assert.match(said({}), /#20007 has not shipped yet, so it can still be cancelled\. I can’t cancel it in this chat/)
+  assert.match(said({}, 'I ordered by mistake, can I still cancel?'), /#20007 has not shipped yet/)
+  assert.match(said({ fulfillment: 'Shipped' }), /#20007 has already shipped, so it can’t be cancelled/)
+  assert.match(said({ status: 'Cancelled' }), /#20007 is already cancelled/)
+  assert.match(said({ status: 'Refunded' }), /#20007 has already been refunded/)
+  // Still about it after a thank-you, and with a way to reach the store.
+  const later = chat(['Where is order #20007?', LINNEA, 'Thanks', 'Can I cancel it?']).replies[0]!
+  assert.ok(later.kind === 'text' && later.link && /#20007/.test(later.text))
+  // Nothing shown yet, or a subscription shown since: not about an order.
+  assert.doesNotMatch(chat(['Can I cancel it?']).replies[0]!.text, /#20007/)
+  assert.doesNotMatch(chat(['Where is my order?', 'When is my next delivery?', 'Can I cancel it?'], ctx({ email: LINNEA })).replies[0]!.text, /#20007/)
+  assert.doesNotMatch(chat(['Where is my order?', 'Can I cancel my subscription?'], ctx({ email: LINNEA })).replies[0]!.text, /#20007/)
+})
+
+test('“I want to cancel my order” shows the order and says whether it can be cancelled', () => {
+  const turn = chat(['I want to cancel my order'], ctx({ email: LINNEA }))
+  assert.equal(turn.replies[0]!.kind, 'order')
+  assert.match(turn.replies[1]!.text, /can still be cancelled/)
+  assert.match(chat(['Can I cancel order #20007?']).replies[0]!.text, /Which email did you order with/)
+})
+
+test('a request for a person says when the store’s team is there', () => {
+  assert.match(chat(['Can I talk to a human?'], ctx({ hours: 'Monday to Friday, 9:00 AM to 5:00 PM' })).replies[0]!.text, /We’re here Monday to Friday, 9:00 AM to 5:00 PM\./)
 })
 
 test('a shipped, a cancelled and a refunded order each say so', () => {
@@ -394,6 +464,16 @@ test('with order tracking turned off, the shopper is pointed to the store instea
   const reply = chat(['Where is my order?'], ctx({ trackingEnabled: false, email: LINNEA })).replies[0]!
   assert.equal(reply.kind, 'text')
   assert.match(reply.text, /can’t look up orders/)
+})
+
+test('what is turned off is not offered: orders with tracking off, products with shopping off', () => {
+  for (const profile of ['wellness', 'supplements', 'apparel', 'auto-parts', 'home', 'confectionery'] as const) {
+    const said = (over: Partial<AssistantContext>) => ['Hi', 'qwerty zxcvb'].map((m) => chat([m], ctx({ profile, entries: [], subscriptions: [], ...over })).replies[0]!.text).join(' ')
+    assert.match(said({}), /look up your order/, profile)
+    assert.doesNotMatch(said({ trackingEnabled: false }), /your order|subscription delivery/, profile)
+    assert.doesNotMatch(said({ shoppingEnabled: false }), /suggest|part number/, profile)
+    assert.match(said({ trackingEnabled: false, shoppingEnabled: false }), /I can .*answer questions about/, profile)
+  }
 })
 
 // ── The store's own pages ────────────────────────────────────────────────────

@@ -46,8 +46,13 @@ export function invoiceStanding(invoice: Invoice, today: string): string {
   return status === 'Voided' ? status : `${status} · Due ${invoiceDate(invoice.due)}`
 }
 
+/** How an order on account is paid, to its buyer: "On account, Net 30". */
+export function onAccount(invoice: Pick<Invoice, 'terms'>): string {
+  return 'On account, ' + termsLabels[invoice.terms]
+}
+
 /** Whether an invoice still waits for its money. */
-export function isUnpaid(invoice: Invoice): boolean {
+export function isUnpaid(invoice: Pick<Invoice, 'receipt' | 'voidedOn'>): boolean {
   return !invoice.receipt && !invoice.voidedOn
 }
 

@@ -236,8 +236,19 @@ export const useContactsStore = defineStore('contacts', () => {
     contact.orders += 1
     contact.revenue = (parseFloat(contact.revenue) + amount).toFixed(2)
     contact.lastActive = new Date().toISOString().split('T')[0]!
-    const spend = parseFloat(contact.revenue)
-    contact.loyalty.tier = spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member'
+    contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
+    keepMember(contact)
+  }
+
+  const tierFor = (spend: number): LoyaltyTier => (spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member')
+
+  /** Takes back what a refunded or voided counter sale gave a member: its points and spend. The visit was made. */
+  function takeBackLoyalty(contactId: number, amount: number, points: number): void {
+    const contact = contacts.value.find((c) => c.id === contactId)
+    if (!contact?.loyalty) return
+    contact.loyalty.points = Math.max(0, contact.loyalty.points - points)
+    contact.revenue = Math.max(0, parseFloat(contact.revenue) - amount).toFixed(2)
+    contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
     keepMember(contact)
   }
 
@@ -616,6 +627,7 @@ export const useContactsStore = defineStore('contacts', () => {
     loyaltyContacts,
     addLoyaltyContact,
     recordLoyaltyPurchase,
+    takeBackLoyalty,
     segments,
     lists,
     getContactById,

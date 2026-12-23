@@ -49,6 +49,14 @@ export function emptyRecords(): CompanyRecords {
   return { locations: [], terms: {}, admins: {}, users: [], invoices: [], history: [] }
 }
 
+/**
+ * The records a browser kept, with the sample orders' invoices for what those orders come to now
+ * (`seeded`): the orders are made again on every start, and their price was once another.
+ */
+export function atSamplePrices(kept: CompanyRecords, seeded: CompanyRecords): CompanyRecords {
+  return { ...kept, invoices: kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })) }
+}
+
 export function companiesOn(channelId: string, apps: readonly TradeApplication[], records: CompanyRecords): Company[] {
   const derived = companiesOf(apps.filter(a => a.channelId === channelId))
   const saved = records.locations.filter(c => c.channelId === channelId)
@@ -59,11 +67,21 @@ export function companiesOn(channelId: string, apps: readonly TradeApplication[]
 }
 
 export function subCompany(parent: Company, id: string, name: string, address: TradeAddress, taxId: string, createdAt: string): Company | undefined {
-  if (parent.parentId || id === parent.id || !name.trim() || !address.line1.trim() || !address.city.trim() || !address.country.trim()) return
+  if (parent.parentId || id === parent.id || Object.keys(subCompanyProblems(name, address)).length) return
   return {
     id, parentId: parent.id, channelId: parent.channelId, name: name.trim(), legalName: name.trim(), tradingName: '',
     type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(), address: { ...address },
     customerGroup: parent.customerGroup, createdAt,
+  }
+}
+
+/** What a sub-company still needs, by field; empty when it can be saved. */
+export function subCompanyProblems(name: string, address: TradeAddress): Partial<Record<'name' | 'line1' | 'city' | 'country', string>> {
+  return {
+    ...(name.trim() ? {} : { name: 'Enter a name.' }),
+    ...(address.line1.trim() ? {} : { line1: 'Enter a street address.' }),
+    ...(address.city.trim() ? {} : { city: 'Enter a city.' }),
+    ...(address.country.trim() ? {} : { country: 'Enter a country.' }),
   }
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { productFieldValues, ruleFieldOptions, type RuleProduct } from '../../src/merchandising/ruleFields.ts'
+import { passesFilters, productFieldValues, ruleFieldOptions, type RuleProduct } from '../../src/merchandising/ruleFields.ts'
 
 const product = (patch: Partial<RuleProduct>): RuleProduct => ({ brand: '', color: '', size: '', category: '', tags: [], ...patch })
 
@@ -39,4 +39,14 @@ test('a condition is compared with the same values the picker offers', () => {
   assert.deepEqual(productFieldValues(clothing[1]!, 'Discounted'), ['Yes'])
   assert.deepEqual(productFieldValues(clothing[0]!, 'Discounted'), ['No'])
   assert.deepEqual(productFieldValues(clothing[0]!, 'Material'), [])
+})
+
+test('a filter keeps what it includes and leaves out what it excludes; one with no values yet does nothing', () => {
+  const [top, knit] = clothing as [RuleProduct, RuleProduct]
+  assert.equal(passesFilters(top, []), true)
+  assert.equal(passesFilters(top, [{ action: 'include', field: 'Category', values: ['Tops'] }]), true)
+  assert.equal(passesFilters(knit, [{ action: 'include', field: 'Category', values: ['Tops'] }]), false)
+  assert.equal(passesFilters(knit, [{ action: 'exclude', field: 'Tags', values: ['Knitwear'] }]), false)
+  assert.equal(passesFilters(top, [{ action: 'exclude', field: 'Tags', values: ['Knitwear'] }]), true)
+  for (const action of ['include', 'exclude']) assert.equal(passesFilters(top, [{ action, field: 'Tags', values: [] }]), true, action)
 })

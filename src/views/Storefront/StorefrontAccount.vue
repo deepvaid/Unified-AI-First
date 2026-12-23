@@ -269,7 +269,7 @@ watch(mine, (list) => {
                 <p v-if="invoiceText(order)">{{ invoiceText(order) }}</p>
                 <p class="sf-muted">Placed {{ placed(order) }} · {{ itemsText(order) }}</p>
               </div>
-              <StorefrontOrderStatus :status="shopperOrderStatus(order)" />
+              <StorefrontOrderStatus :status="shopperOrderStatus(order, tradeAccounts.invoiceFor(channelId, order.id))" />
             </div>
 
             <ul class="sf-order__lines">

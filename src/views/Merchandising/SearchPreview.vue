@@ -155,7 +155,8 @@ function open(row: RankedProduct<MerchProduct>) {
             Add <router-link class="mp-link" :to="links.to('MerchandisingChannelSynonyms')">synonyms</router-link>
             or <router-link class="mp-link" :to="links.to('MerchandisingChannelRedirects')">redirects</router-link> for this query
           </li>
-          <li>
+          <!-- A store with its own products: its shop does not read merchandising rules yet. -->
+          <li v-if="!store.ownData">
             Create a <router-link class="mp-link" :to="links.to('MerchandisingChannelSearchDefaults', {}, { tab: 'rules' })">search merchandising rule</router-link>
             to surface related products
           </li>

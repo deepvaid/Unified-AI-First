@@ -158,11 +158,23 @@ export function searchStore<T extends SearchableProduct>(query: string, all: T[]
 }
 
 /**
+ * A redirect's address as it is kept: a path in the store ("/collections/sleep") or a full address.
+ * One typed without https:// ("www.example.com/shops") gets it. Null for anything else.
+ */
+export function redirectAddress(typed: string): string | null {
+  const text = typed.trim()
+  if (/\s/.test(text)) return null
+  if (/^\/(?!\/)/.test(text)) return text
+  const url = /^https?:\/\//i.test(text) ? text : `https://${text.replace(/^\/\//, '')}`
+  return /^https?:\/\/[^/?#@:]+\.[^/?#@:.]+(:\d+)?([/?#]|$)/i.test(url) ? url : null
+}
+
+/**
  * Where a redirect sends a shopper inside the store: the path for a URL on the
  * store's own domain or a path, or null for somewhere else on the web.
  */
 export function redirectPath(leadsTo: string, domain: string | undefined): string | null {
-  const target = leadsTo.trim()
+  const target = redirectAddress(leadsTo) ?? leadsTo.trim()
   if (target.startsWith('/')) return target
   const onStore = domain ? new RegExp(`^(https?:)?//${domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=/|$)`, 'i').exec(target) : null
   return onStore ? target.slice(onStore[0].length) || '/' : null
@@ -279,9 +291,11 @@ export const RECOMMENDATION_ROW = 4
  *   everything, so a small shared collection counts for more.
  * - Newest: the latest added first.
  * - Popular, trending and the rest: the store's own order.
+ *
+ * `allows` is the engine's filters: a product they leave out is never recommended.
  */
-export function recommendFor<T extends SearchableProduct>(product: T, products: T[], engine: RecommendationEngineLike): T[] {
-  const others = products.filter((p) => p.id !== product.id)
+export function recommendFor<T extends SearchableProduct>(product: T, products: T[], engine: RecommendationEngineLike, allows: (p: T) => boolean = () => true): T[] {
+  const others = products.filter((p) => p.id !== product.id && allows(p))
   const size = (collection: string): number => products.filter((p) => p.collections.includes(collection)).length
   const closeness = (other: T): number => other.collections
     .filter((c) => product.collections.includes(c))

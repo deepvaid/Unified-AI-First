@@ -76,6 +76,10 @@ the pinned/selected chrome.
       control: 'number',
       description: '1-based position badge, shown only on pinned cards to say where in the manual order this product sits.',
     },
+    pinnedTotal: {
+      control: 'number',
+      description: 'How many products are pinned. With a `rank` it adds the menu whose Move up and Move down emit `move` (-1 or 1), the way to change the order without a mouse.',
+    },
     selected: {
       control: 'boolean',
       description: 'Selection state for bulk actions. Controlled — the card emits `toggleSelect`.',
