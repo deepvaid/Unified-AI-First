@@ -59,6 +59,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Analytics › Sales by Order': { about: 'Sales listed order by order, with what each order came to.', words: ['sales by order', 'orders report', 'order report'] },
   'Analytics › Dispatched Orders': { about: 'The orders that have been sent out, and when.', words: ['dispatched orders', 'shipped orders report', 'dispatch report'] },
   'Analytics › Sales Summary': { about: 'Sales for a period: gross sales, discounts, returns and net sales, with where the orders came from.', words: ['sales summary', 'sales report', 'net sales', 'gross sales'] },
+  'Analytics › Refunds': { about: 'What was refunded, why, which items came back, and who gave each refund.', words: ['refunds', 'refunds report', 'refund report', 'returns report', 'refund reasons', 'faulty stock'] },
   'Analytics › Profit': { about: 'From revenue to net income, with every cost on its own line, for the business and for each sales channel and store.', words: ['profit', 'profit report', 'profit and loss', 'p&l', 'net income', 'margin', 'margins', 'profit by channel', 'profit by store', 'profitability'], tour: 'profit' },
   'Analytics › eRFM Report': { about: 'Contacts grouped by how recently, how often and how much they engage and buy.', words: ['erfm', 'rfm', 'erfm report', 'rfm report'] },
   'Analytics › Campaign Reports': { about: 'How each email campaign did: sent, opened, clicked and what it earned.', words: ['campaign reports', 'campaign report', 'email reports', 'campaign results', 'campaign performance'] },

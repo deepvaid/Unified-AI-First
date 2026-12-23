@@ -162,7 +162,7 @@ function focusPageHeading(): void {
 
 // A store shown to prospects names itself in the browser tab, where the router's fallback reads "Storefront home · Maropost".
 // The wordmark too: a theme applied in another tab renames the store without a navigation.
-watch(() => [route.fullPath, demo.value, chrome.value.wordmark], () => {
+watch(() => [route.fullPath, demo.value, found.value && chrome.value.wordmark], () => {
   if (demo.value) document.title = chrome.value.wordmark
 }, { immediate: true, flush: 'post' })
 
@@ -183,25 +183,29 @@ const themeVars = computed(() => ({
 </script>
 
 <template>
-  <div v-if="found" class="storefront sf-surface" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
-    <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
-    <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
-    <StorefrontHeader :torqline="torqline" />
+  <!-- A store is drawn in its theme's colours whatever the merchant's app is set to: the app's own
+       parts in it (fields, rows, drawers and dialogs) stay light too. -->
+  <v-theme-provider v-if="found" theme="maropostLight">
+    <div class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
+      <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
+      <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
+      <StorefrontHeader :torqline="torqline" />
 
-    <div class="sf-body">
-      <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
-      <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
-      <RouterView />
+      <div class="sf-body">
+        <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
+        <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
+        <RouterView />
+      </div>
+
+      <StorefrontFooter />
+
+      <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
+      <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
+
+      <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
+      <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
     </div>
-
-    <StorefrontFooter />
-
-    <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
-    <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
-
-    <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
-    <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
-  </div>
+  </v-theme-provider>
 
   <MpEmptyState
     v-else

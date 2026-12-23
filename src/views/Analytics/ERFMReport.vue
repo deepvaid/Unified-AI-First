@@ -427,6 +427,7 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
         History goes back {{ ERFM_MAX_HISTORY_MONTHS }} months.
       </p>
 
+      <!-- A text field may not say it is expanded, so only what it opens is said. -->
       <div class="erfm-dates">
         <v-menu v-model="baseDateMenu" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
@@ -435,6 +436,10 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
               :model-value="erfmBaseDate"
               label="Base date"
               readonly
+              aria-haspopup="dialog"
+              :aria-expanded="undefined"
+              :aria-controls="undefined"
+              :aria-owns="undefined"
               append-inner-icon="calendar"
               class="erfm-dates__field"
             />
@@ -456,6 +461,10 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
               :model-value="erfmComparisonDate"
               label="Comparison date"
               readonly
+              aria-haspopup="dialog"
+              :aria-expanded="undefined"
+              :aria-controls="undefined"
+              :aria-owns="undefined"
               append-inner-icon="calendar"
               class="erfm-dates__field"
             />

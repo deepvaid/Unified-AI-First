@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  abCampaignGaps, audienceReach, audienceSummary, emailCampaignGaps, isEditable, isPastSend, reachText, smsCampaignGaps,
+  abCampaignGaps, audienceReach, audienceSummary, emailCampaignGaps, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps,
   type AudienceSource,
 } from '../../src/marketing/campaignRules.ts'
 import type { CampaignDraftInput } from '../../src/stores/useCampaigns.ts'
@@ -99,4 +99,27 @@ test('an SMS campaign: a message, the opt-out, an audience and a time that is ah
 
 test('only a campaign that has not started can be edited', () => {
   assert.deepEqual(['Draft', 'Scheduled', 'Recurring', 'Sending', 'Sent'].filter(isEditable), ['Draft', 'Scheduled', 'Recurring'])
+})
+
+test('a campaign made here moves from Scheduled to Sending to Sent by its date', () => {
+  const at = (hours: number, minutes: number) => new Date(2026, 11, 24, hours, minutes)
+  const schedule = { date: '2026-12-24', time: '09:00' }
+  const start = at(9, 0).toISOString()
+  assert.equal(sendProgress({ status: 'Scheduled' }, schedule, at(8, 59)), null)
+  assert.deepEqual(sendProgress({ status: 'Scheduled' }, schedule, at(9, 0)), { status: 'Sending', sentAt: start })
+  assert.equal(sendProgress({ status: 'Sending', sentAt: start }, schedule, at(9, 2)), null)
+  assert.deepEqual(sendProgress({ status: 'Sending', sentAt: start }, schedule, at(9, 3)), { status: 'Sent', sentAt: start })
+  // Opened again days later: straight to Sent.
+  assert.deepEqual(sendProgress({ status: 'Scheduled' }, schedule, new Date(2026, 11, 28)), { status: 'Sent', sentAt: start })
+  // Saved as Sending before the time was kept.
+  assert.deepEqual(sendProgress({ status: 'Sending' }, { date: null, time: null }, at(9, 0)), { status: 'Sent' })
+  // No date to go by, or nothing to do.
+  assert.equal(sendProgress({ status: 'Scheduled' }, { date: null, time: null }, at(9, 0)), null)
+  for (const status of ['Draft', 'Recurring', 'Sent']) assert.equal(sendProgress({ status }, schedule, at(23, 0)), null)
+})
+
+test('a campaign has figures only once something was delivered', () => {
+  assert.equal(hasResults({ status: 'Sent', metrics: { sent: 0 } }), false)
+  assert.equal(hasResults({ status: 'Sent', metrics: { sent: 312 } }), true)
+  assert.equal(hasResults({ status: 'Sending', metrics: { sent: 312 } }), false)
 })

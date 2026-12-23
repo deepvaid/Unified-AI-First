@@ -213,6 +213,7 @@ test('a subscription put in the cart before the buyer signed in is bought once, 
   app.cart.followTradeDiscount(VH, tradeDiscountOn(VH), sold(app))
   app.cart.buyOnce(VH, sold(app))
   assert.deepEqual(app.cart.planOnlyFor(VH), [kit.name])
+  assert.deepEqual(app.cart.cutFor(VH), [])
   const tradePrice = sold(app).find((p) => p.id === product.id)!.price
   assert.equal(tradePrice, (Math.round(Number(usual) * 70) / 100).toFixed(2))
   const lines = app.cart.linesFor(VH)
@@ -456,12 +457,15 @@ test('two tabs compete for shop credit, one bill survives reload and one payment
   assert.equal(bill.terms, 'net15')
   assert.equal(payment!.expectedResolutionAt, null)
   assert.equal(app.commerce.getOrderById(bill.orderId)?.companyId, buyer.companyId)
+  const lastLine = (tab: Tab) => tab.commerce.getOrderById(bill.orderId)!.timeline.at(-1)!.text
+  assert.equal(lastLine(app), 'Placed on account (Net 15), invoice INV-1004')
   assert.equal(app.maropay.confirmCheckout(session.id).ok, true)
   assert.equal(app.trade.creditFor(buyer.company).available.amount, 0)
   await settle()
   const merchant = openTab()
   const receipt = { method: 'Cheque' as const, date: bill.issued }
   assert.equal(await merchant.maropay.recordInvoicePayment(bill, receipt), true)
+  assert.equal(lastLine(merchant), 'Payment of $5,000.00 received by cheque, invoice INV-1004')
   assert.equal(await second.maropay.recordInvoicePayment(bill, receipt), false)
   await settle()
   const fresh = openTab()

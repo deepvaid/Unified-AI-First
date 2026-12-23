@@ -15,7 +15,7 @@ function route(name: string, accountId: string, channelId: string): RouteLocatio
  * "coming soon" or "prototype only" and nothing behind it. They stay in every
  * other store's rail, and at their addresses.
  */
-const NOT_FOR_DEMO = ['integrations', 'fields']
+const NOT_FOR_DEMO = ['fields']
 
 export function merchandisingMenu(accountId: string, channelId: string, demo = false): MpSectionRailGroup[] {
   const groups = allGroups(accountId, channelId)
@@ -65,7 +65,6 @@ function allGroups(accountId: string, channelId: string): MpSectionRailGroup[] {
         { slug: 'product-sync', label: 'Product sync', icon: 'package', to: route('MerchandisingChannelProductSync', accountId, channelId), match: ['MerchandisingChannelProductSync'] },
         { slug: 'filters', label: 'Filters', icon: 'list-filter', to: route('MerchandisingChannelFilters', accountId, channelId), match: ['MerchandisingChannelFilters'] },
         { slug: 'color-mapping', label: 'Colour mapping', icon: 'palette', to: route('MerchandisingChannelColorMapping', accountId, channelId), match: ['MerchandisingChannelColorMapping'] },
-        { slug: 'integrations', label: 'Integrations', icon: 'puzzle', to: route('MerchandisingChannelIntegrations', accountId, channelId), match: ['MerchandisingChannelIntegrations'] },
         { slug: 'fields', label: 'Field transformations', icon: 'wand-sparkles', to: route('MerchandisingChannelFields', accountId, channelId), match: ['MerchandisingChannelFields'] },
       ],
     },

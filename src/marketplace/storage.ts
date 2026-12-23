@@ -5,7 +5,7 @@
 import type { SalesChannel } from '../stores/useSalesChannels.ts'
 import type { StorageLike } from '../storefront/demoStorage.ts'
 import type { ActivityEntry, ActivityKind } from './activity.ts'
-import { isMarketplaceId } from './catalog.ts'
+import { PERCENT_MAX, PERCENT_MIN, isMarketplaceId } from './catalog.ts'
 
 export const MARKETPLACE_STORAGE_KEY = 'mp.marketplace.v1'
 
@@ -32,6 +32,14 @@ function isMarketplaceChannel(value: unknown): value is SalesChannel {
     && (connection.priceRule?.kind === 'same' || (connection.priceRule?.kind === 'adjust' && Number.isFinite(connection.priceRule.percent)))
     && (connection.productIndexes === undefined || (Array.isArray(connection.productIndexes) && connection.productIndexes.every(Number.isInteger)))
     && Number.isInteger(connection.failing)
+}
+
+/** A price adjustment kept before there was a limit (-150%) comes back at the nearest one there is. */
+function withinLimits(channel: SalesChannel): SalesChannel {
+  const connection = channel.marketplace!
+  const rule = connection.priceRule
+  if (rule.kind === 'same' || (rule.percent >= PERCENT_MIN && rule.percent <= PERCENT_MAX)) return channel
+  return { ...channel, marketplace: { ...connection, priceRule: { kind: 'adjust', percent: Math.min(PERCENT_MAX, Math.max(PERCENT_MIN, rule.percent)) } } }
 }
 
 const ACTIVITY_KINDS: readonly ActivityKind[] = ['connected', 'products', 'inventory', 'order', 'fulfilment', 'return', 'cancellation', 'failure', 'sync']
@@ -67,7 +75,7 @@ export function readMarketplaceRecord(storage: StorageLike | undefined): Marketp
   try {
     const parsed = JSON.parse(storage?.getItem(MARKETPLACE_STORAGE_KEY) ?? '{}') as Partial<MarketplaceRecord> | null
     const seen = new Set<string>()
-    const channels = (Array.isArray(parsed?.channels) ? parsed.channels.filter(isMarketplaceChannel) : []).filter((channel) => {
+    const channels = (Array.isArray(parsed?.channels) ? parsed.channels.filter(isMarketplaceChannel).map(withinLimits) : []).filter((channel) => {
       if (seen.has(channel.id)) return false
       seen.add(channel.id)
       return true

@@ -19,6 +19,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -223,7 +224,7 @@ function exportFulfillments() {
         v-model:search="search"
         title="Fulfillment Queue"
         :active-filters="activeFilterEntries"
-        :total-count="filteredFulfillments.length"
+        :total-count="matchingCount(filteredFulfillments, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >

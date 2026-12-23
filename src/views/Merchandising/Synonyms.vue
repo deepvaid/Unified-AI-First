@@ -22,6 +22,7 @@ import {
   type Synonym,
   type SynonymType,
 } from '@/stores/useMerchandising'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -280,7 +281,7 @@ function doDelete() {
         v-model:search="search"
         title="Synonyms"
         search-placeholder="Search synonym…"
-        :total-count="filteredSynonyms.length"
+        :total-count="matchingCount(filteredSynonyms, headers, search)"
         :active-filters="activeFilterEntries"
         @remove-filter="removeFilter"
         @clear-filters="clearFilters"

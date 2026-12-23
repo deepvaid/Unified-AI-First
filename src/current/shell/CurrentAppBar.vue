@@ -83,7 +83,7 @@ function askDaVinci() {
           :items="[]"
           placeholder="Find or Ask"
           ariaLabel="Search"
-          shortcut="⌘K"
+          shortcut="K"
         />
       </div>
     </template>

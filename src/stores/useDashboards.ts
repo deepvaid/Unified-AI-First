@@ -1039,12 +1039,25 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     writeState()
   }
 
-  function removeWidget(accountId: string, dashboardId: string, widgetId: string) {
+  /** Takes a widget off its dashboard. The way back is returned: it puts the widget, and the cards that closed up, where they were. */
+  function removeWidget(accountId: string, dashboardId: string, widgetId: string): (() => void) | undefined {
     const dashboard = getDashboardById(accountId, dashboardId)
-    if (!dashboard) return
-    dashboard.widgets = dashboard.widgets.filter((widget) => widget.id !== widgetId)
+    const before = dashboard?.widgets
+    const index = before?.findIndex((widget) => widget.id === widgetId) ?? -1
+    if (!dashboard || !before || index < 0) return undefined
+    dashboard.widgets = before.filter((widget) => widget.id !== widgetId)
     dashboard.updatedAt = nowIso()
     writeState()
+
+    return () => {
+      const now = getDashboardsForAccount(accountId).find((entry) => entry.id === dashboardId)
+      if (!now || now.widgets.some((widget) => widget.id === widgetId)) return
+      const places = new Map(before.map((widget) => [widget.id, widget.layout]))
+      now.widgets = now.widgets.map((widget) => ({ ...widget, layout: places.get(widget.id) ?? widget.layout }))
+      now.widgets.splice(index, 0, before[index]!)
+      now.updatedAt = nowIso()
+      writeState()
+    }
   }
 
   function resizeWidget(

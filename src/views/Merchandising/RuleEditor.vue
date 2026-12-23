@@ -347,7 +347,7 @@ function performDelete() {
                 <th class="text-caption font-weight-bold">Action</th>
                 <th class="text-caption font-weight-bold">Field</th>
                 <th class="text-caption font-weight-bold">Values</th>
-                <th class="rule-actions-col" />
+                <th class="rule-actions-col"><span class="d-sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -415,7 +415,7 @@ function performDelete() {
           <div v-if="!previewCollectionId" class="text-body-2 text-medium-emphasis text-center py-8">
             Select at least one collection to preview the rule.
           </div>
-          <div v-else class="rule-preview-grid" :class="{ 'rule-preview-grid--expanded': previewExpanded }">
+          <div v-else class="rule-preview-grid" :class="{ 'rule-preview-grid--expanded': previewExpanded }" role="region" aria-label="Rule preview" tabindex="0">
             <MerchProductCard
               v-for="(entry, index) in previewGrid"
               :key="entry.product.id"
@@ -487,6 +487,11 @@ function performDelete() {
   gap: var(--mp-space-10);
   max-height: 60vh;
   overflow-y: auto;
+}
+
+.rule-preview-grid:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .rule-preview-grid--expanded {

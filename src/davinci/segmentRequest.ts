@@ -1,29 +1,32 @@
 // Which segment a request means, and how many contacts it holds. Pure — unit-tested under
 // `node --test` (tests/davinci/segmentRequest.test.ts).
 //
-// The bug this replaces: every segment ask got one of two canned cards. "Create a segment of customers
-// who haven't purchased in 90 days" came back as "High-intent shoppers" (viewed a product 3+ times, no
-// purchase yet) with a made-up size — in an account that already had a "Lapsed 90 Days" segment.
+// The request is read by the same reader as Build with AI (src/segments/fromDescription.ts), so a
+// segment drafted here is made of the builder's own criteria: the card shows them, Save keeps them and
+// Edit opens on them. A request it cannot read gives no draft. It used to give "High-intent shoppers"
+// (no purchase yet) for "people who bought twice" and "customers in Texas".
 
-export type SegmentKind =
-  | 'lapsed'
-  | 'unengaged'
-  | 'cart'
-  | 'new'
-  | 'repeat'
-  | 'vip'
-  | 'high-value'
-  | 'engaged'
-  | 'high-intent'
+import { readDescription } from '../segments/fromDescription.ts'
+import {
+  countForModel, standardFieldType, summarizeCriterion,
+  type SegmentBuilderModel, type StoredCriterion, type StoredRule,
+} from '../segments/model.ts'
+
+/** Requests the account may already have a segment for, under a name of its own. */
+export type SegmentKind = 'lapsed' | 'unengaged' | 'cart' | 'new' | 'repeat' | 'vip' | 'high-value' | 'engaged'
 
 export interface SegmentSpec {
-  kind: SegmentKind
+  /** Null for a condition of its own ("clicked an SMS in the last 14 days"). */
+  kind: SegmentKind | null
   /** Card title, e.g. "Lapsed buyers · 60 days". */
   name: string
   /** The same name without the window — read aloud ("Lapsed buyers"). */
   spokenName: string
+  /** Its criteria, one line each, as the builder words them. */
   rules: string[]
-  /** The window the request named, or the kind's default, in days. Null for kinds without one. */
+  /** What Save keeps, and Edit opens on. */
+  model: SegmentBuilderModel
+  /** The window of a kind that has one, in days. */
   days: number | null
   /** The spend a high-value ask named, in dollars. */
   amount: number | null
@@ -34,17 +37,21 @@ export interface ExistingSegment {
   name: string
   description?: string
   count: number
+  nextGen?: SegmentBuilderModel
 }
 
 export interface SegmentAnswer {
-  spec: SegmentSpec
+  /** Null when the request names nothing a segment can test. */
+  spec: SegmentSpec | null
+  /** The parts of the request the segment does not hold, as they were written. */
+  unused: string[]
   /** The account already has this segment — show it rather than draft a twin. */
   existing: ExistingSegment | null
   /** Contacts in it: the existing segment's count, or an estimate from its nearest relative. */
   size: number
 }
 
-// ── The window ───────────────────────────────────────────────────────────────
+// ── What an existing segment's name and description say ─────────────────────────
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -77,88 +84,157 @@ function spendAmount(text: string): number | null {
 
 // ── The kind ─────────────────────────────────────────────────────────────────
 
-const NEGATION = "(?:haven'?t|have not|hasn'?t|has not|didn'?t|did not|don'?t|do not|not|no|without|never)"
-const NOT_BOUGHT = new RegExp(`\\b${NEGATION}\\b[^.]{0,40}\\b(?:purchas\\w*|bought|buy\\w*|order\\w*|shop\\w*|spen[dt]\\w*)\\b`)
-const LAPSED = /\b(?:lapsed|lapsing|churn\w*|at[- ]risk|win[- ]?back|stopped (?:buying|ordering|purchasing))\b/
-const NOT_ENGAGED = new RegExp(`\\b${NEGATION}\\b[^.]{0,40}\\b(?:open\\w*|click\\w*|engag\\w*|read)\\b|\\b(?:inactive|dormant|unengaged|disengaged)\\b`)
-const CART = /\babandon\w*\b[^.]{0,20}\b(?:carts?|baskets?|checkout)\b|\b(?:carts?|baskets?)\b[^.]{0,20}\babandon\w*/
-const NEW = /\bnew (?:customers?|subscribers?|sign-?ups?|contacts?|buyers?|shoppers?|members?)\b|\bfirst[- ]time\b|\b(?:just|recently|newly) (?:joined|signed up|subscribed)\b|\b(?:signed up|joined|subscribed) (?:in|within|during|over) the (?:last|past)\b/
-const REPEAT = /\b(?:repeat|returning|frequent)\b|\bmore than once\b|\b(?:2|two|3|three)\+? (?:or more )?(?:orders|purchases)\b|\bmultiple (?:orders|purchases)\b/
-const VIP = /\bvips?\b|\bloyal(?:ty)?\b/
-const HIGH_VALUE = /\b(?:best|top|biggest|high[- ]?(?:value|spend\w*)|big spenders?)\b|\b(?:spent|spend|spending)\b[^.]{0,20}\b(?:over|more than|above|at least)\b|\blifetime (?:value|spend)\b|\bltv\b/
-const ENGAGED = /\b(?:engaged|active)\b|\b(?:open\w*|click\w*)\b/
+const isOrders = (c: StoredCriterion) => c.field === 'Placed Orders' && c.optionalFilters.length === 0
+const notInThePast = (c: StoredCriterion) => c.frequency === 'Nothing' && c.recency === 'In The Past'
+const isEver = (c: StoredCriterion) => isOrders(c) && c.frequency === 'At Least Once' && c.recency === 'At Anytime'
 
-function kindOf(t: string): SegmentKind {
-  if (CART.test(t)) return 'cart'
-  if (NOT_BOUGHT.test(t) || LAPSED.test(t)) return 'lapsed'
-  if (NOT_ENGAGED.test(t)) return 'unengaged'
-  if (NEW.test(t)) return 'new'
-  if (REPEAT.test(t)) return 'repeat'
-  if (VIP.test(t)) return 'vip'
-  if (HIGH_VALUE.test(t)) return 'high-value'
-  if (ENGAGED.test(t)) return 'engaged'
-  return 'high-intent'
+/** The kind its criteria make together, with its days or amount. Null when they are a condition of their own. */
+function kindOf(rule: StoredRule, t: string): { kind: SegmentKind; days?: string; amount?: string } | null {
+  if (rule.connector === 'OR') return null
+  const [c, second] = rule.criteria
+  if (!c) return null
+  const { criteria } = rule
+  if (second) {
+    if (criteria.length === 2 && notInThePast(second) && isOrders(second)) {
+      if (isEver(c)) return { kind: 'lapsed', days: second.recencyValue }
+      if (c.field === 'Entered Funnel') return { kind: 'cart', days: second.recencyValue }
+    }
+    const quiet = criteria.every((o) => /^(?:Opened|Clicked) Emails$/.test(o.field) && notInThePast(o) && o.recencyValue === c.recencyValue)
+    return quiet ? { kind: 'unengaged', days: c.recencyValue } : null
+  }
+  if (isOrders(c)) {
+    if (notInThePast(c)) return { kind: 'lapsed', days: c.recencyValue }
+    const twice = (c.frequency === 'At Least' && c.frequencyValue === '2') || (c.frequency === 'Greater Than' && c.frequencyValue === '1')
+    return twice && c.recency === 'At Anytime' ? { kind: 'repeat' } : null
+  }
+  if (/^(?:Opened|Clicked) Emails$/.test(c.field)) {
+    if (notInThePast(c)) return { kind: 'unengaged', days: c.recencyValue }
+    return /\b(?:engaged|active)\b/.test(t) && c.recency === 'In The Past' ? { kind: 'engaged', days: c.recencyValue } : null
+  }
+  if (c.field === 'created_at' && c.operator === 'In The Past') return { kind: 'new', days: c.value }
+  if (c.field === 'Lifetime Value' && /^(?:Greater Than|At Least)$/.test(c.monetaryOperator)) return { kind: 'high-value', amount: c.monetaryValue }
+  if (c.field === 'RFM Group' && /\bvips?\b|\bloyal\b/.test(t)) return { kind: 'vip' }
+  if (c.field === 'Engagement Level' && c.operator !== 'Not Engaged') return { kind: 'engaged' }
+  return null
 }
 
-const DEFAULT_DAYS: Partial<Record<SegmentKind, number>> = { lapsed: 90, unengaged: 120, cart: 7, new: 30, engaged: 30 }
+// ── The name ─────────────────────────────────────────────────────────────────
 
-const money = (value: number) => `$${value.toLocaleString('en-US')}`
+const money = (value: string) => `$${Number(value).toLocaleString('en-US')}`
 
-/** The segment `text` asks for: its name and the rules that define it. */
-export function segmentSpecFor(text: string): SegmentSpec {
-  const t = text.toLowerCase()
-  const kind = kindOf(t)
-  const days = kind in DEFAULT_DAYS ? windowDays(t) ?? DEFAULT_DAYS[kind]! : null
-  const amount = kind === 'high-value' ? spendAmount(t) ?? 500 : null
-  const windowed = (label: string) => ({ name: `${label} · ${days} days`, spokenName: label })
+const KIND_NAME: Record<SegmentKind, string> = {
+  lapsed: 'Lapsed buyers', unengaged: 'Inactive subscribers', cart: 'Cart abandoners', new: 'New signups',
+  repeat: 'Repeat buyers', vip: 'VIP customers', 'high-value': 'High-value customers', engaged: 'Engaged subscribers',
+}
 
-  switch (kind) {
-    case 'lapsed':
-      return {
-        kind, days, amount, ...windowed('Lapsed buyers'),
-        rules: ['Has placed at least 1 order', `No order in the last ${days} days`, 'Subscribed to email'],
-      }
-    case 'unengaged':
-      return {
-        kind, days, amount, ...windowed('Inactive subscribers'),
-        rules: [`No opens or clicks in the last ${days} days`, 'Still subscribed to email'],
-      }
-    case 'cart':
-      return {
-        kind, days, amount, ...windowed('Cart abandoners'),
-        rules: [`Added to cart in the last ${days} days`, 'Did not complete checkout', 'Has an email address'],
-      }
-    case 'new': {
-      const buyers = /\b(?:customers?|buyers?|shoppers?|first[- ]time)\b/.test(t)
-      return {
-        kind, days, amount, ...windowed(buyers ? 'New customers' : 'New signups'),
-        rules: [buyers ? `First order in the last ${days} days` : `Joined in the last ${days} days`, 'Subscribed to email'],
-      }
-    }
-    case 'repeat':
-      return { kind, days, amount, name: 'Repeat buyers', spokenName: 'Repeat buyers', rules: ['2 or more orders', 'Subscribed to email'] }
-    case 'vip':
-      return {
-        kind, days, amount, name: 'VIP customers', spokenName: 'VIP customers',
-        rules: ['Tagged VIP or in a loyalty tier', 'Subscribed to email'],
-      }
-    case 'high-value':
-      return {
-        kind, days, amount, name: 'High-value customers', spokenName: 'High-value customers',
-        rules: [`Lifetime spend over ${money(amount!)}`, 'Subscribed to email'],
-      }
-    case 'engaged':
-      return {
-        kind, days, amount, ...windowed('Engaged subscribers'),
-        rules: [`Opened or clicked an email in the last ${days} days`, 'Subscribed to email'],
-      }
-    default:
-      return {
-        kind, days, amount, name: 'High-intent shoppers', spokenName: 'High-intent shoppers',
-        rules: ['Viewed a product 3+ times in 14 days', 'Added to cart in the last 30 days', 'No purchase yet'],
-      }
+/** Done, and not done. */
+const ACTIVITY_NAME: Record<string, [string, string]> = {
+  'Placed Orders': ['Ordered', 'No orders'],
+  'Received Coupon': ['Received a coupon', 'No coupon received'],
+  'Opened Emails': ['Opened email', 'No email opens'],
+  'Clicked Emails': ['Clicked email', 'No email clicks'],
+  'Received Emails': ['Received email', 'No email received'],
+  'Was Sent Emails': ['Was sent email', 'Not sent email'],
+  'Clicked SMS': ['Clicked SMS', 'No SMS clicks'],
+  'Delivered SMS': ['Received SMS', 'No SMS received'],
+  'Was Sent SMS': ['Was sent SMS', 'Not sent SMS'],
+  'Replied SMS': ['Replied to SMS', 'No SMS replies'],
+}
+
+/** "over $500", "under 3 times", "5+ times". */
+function comparedName(op: string, value: string): string {
+  if (op === 'Less Than') return `under ${value}`
+  if (op === 'At Most') return `up to ${value}`
+  if (op === 'At Least') return `${value}+`
+  return op === 'Greater Than' ? `over ${value}` : value
+}
+
+function timesName(c: StoredCriterion): string {
+  if (c.frequency === 'At Least Once' || c.frequency === 'Nothing') return ''
+  if (c.frequency === 'Between') return ` ${c.frequencyValue}–${c.frequencyValueTo} times`
+  if (c.frequency === 'Equal To' && Number(c.frequencyValue) <= 2) return c.frequencyValue === '1' ? ' once' : ' twice'
+  return ` ${comparedName(c.frequency, c.frequencyValue)} times`
+}
+
+function windowName(recency: string, value: string, valueTo: string): string {
+  switch (recency) {
+    case 'At Anytime': return ''
+    case 'In The Past': return `${value} days`
+    case 'More Than': return `over ${value} days ago`
+    case 'Between': return `${value} to ${valueTo}`
+    default: return `${recency.toLowerCase()} ${value}`.trim()
   }
 }
+
+function criterionName(c: StoredCriterion): { label: string; window: string } {
+  const verbs = ACTIVITY_NAME[c.field]
+  if (verbs) {
+    const amount = c.optionalFilters.length ? ` ${comparedName(c.monetaryOperator, money(c.monetaryValue))}` : ''
+    // "Ordered" alone reads as half a name.
+    const plain = c.frequency === 'At Least Once' && c.recency === 'At Anytime' && !amount
+    return { label: `${verbs[c.frequency === 'Nothing' ? 1 : 0]}${plain ? ' at least once' : timesName(c)}${amount}`, window: windowName(c.recency, c.recencyValue, c.recencyValueTo) }
+  }
+  switch (c.field) {
+    case 'Lifetime Value': return { label: `Lifetime value ${comparedName(c.monetaryOperator, money(c.monetaryValue))}`, window: '' }
+    case 'created_at': return { label: 'Joined', window: windowName(c.operator === 'Is' ? 'On' : c.operator, c.value, c.valueTo) }
+    case 'domain name': return { label: c.operator === 'Equals' ? `${c.value} addresses` : `Not ${c.value}`, window: '' }
+    case 'Entered Funnel': return { label: 'Abandoned cart', window: '' }
+    case 'Visited Site': return { label: 'Visited the site', window: '' }
+    default: return { label: `${c.operator} contacts`, window: '' }
+  }
+}
+
+/** A name from its first two criteria: "Ordered twice · 60 days", "Opened email 3 times + Ordered twice · 30 days". */
+function nameOf(rule: StoredRule): Pick<SegmentSpec, 'name' | 'spokenName'> {
+  const parts = rule.criteria.slice(0, 2).map(criterionName)
+  const more = rule.criteria.length > 2 ? ` + ${rule.criteria.length - 2} more` : ''
+  const sign = rule.connector === 'OR' ? ' or ' : ' + '
+  const oneWindow = parts.every((p) => p.window === parts[0]!.window) ? parts[0]!.window : null
+  const dotted = (label: string, window: string) => (window ? `${label} · ${window}` : label)
+  const labels = parts.map((p) => p.label).join(sign)
+  return {
+    name: oneWindow === null ? parts.map((p) => dotted(p.label, p.window)).join(sign) + more : dotted(labels + more, oneWindow),
+    spokenName: labels.replace(' + ', ' and '),
+  }
+}
+
+// ── The request ──────────────────────────────────────────────────────────────
+
+/** "Hey Da Vinci, can you build me…": how it is asked for, not who is in it. */
+const ASKING = /^(?:(?:hey|hi|hello|ok|okay|so|well)\b[,.!]?\s+)*(?:da ?vinci\b[,:!]?\s+)?(?:(?:please|kindly)\s+)?(?:(?:can|could|would|will) (?:you|u)\s+)?(?:(?:i(?:'d| would)? (?:want|need|like)(?: to)?|let'?s)\s+)?(?:(?:please|help me)\s+)?(?:(?:build|create|make|set ?up|define|save|start|draft|generate|find|list|show|give)\b\s*)?/i
+
+/** The segment `text` asks for, and what in it is not used. */
+export function segmentSpecFor(text: string, today: Date = new Date()): Pick<SegmentAnswer, 'spec' | 'unused'> {
+  const { rule, unused } = readDescription(text.replace(/[’‘]/g, "'").trim().replace(ASKING, ''), today)
+  if (!rule) return { spec: null, unused }
+  const t = text.toLowerCase()
+  const kind = kindOf(rule, t)
+  let names = nameOf(rule)
+  if (kind) {
+    const buyers = kind.kind === 'new' && /\bnew (?:customers?|buyers?|shoppers?)\b/.test(t)
+    const over = kind.amount && kind.amount !== '500' ? ` · over ${money(kind.amount)}` : ''
+    const spokenName = buyers ? 'New customers' : KIND_NAME[kind.kind]
+    names = { spokenName, name: spokenName + (kind.days ? ` · ${kind.days} days` : over) }
+  }
+  return {
+    spec: {
+      kind: kind?.kind ?? null,
+      ...names,
+      rules: ruleLines({ includeAllActive: false, rules: [rule] }),
+      model: { includeAllActive: false, rules: [rule] },
+      days: kind?.days ? Number(kind.days) : null,
+      amount: kind?.amount ? Number(kind.amount) : null,
+    },
+    unused,
+  }
+}
+
+/** A segment's criteria, one line each. */
+export function ruleLines(model: SegmentBuilderModel): string[] {
+  return model.rules.flatMap((rule) => rule.criteria).map((c) => summarizeCriterion(c, standardFieldType(c.field)))
+}
+
+export const sameRules = (a: SegmentBuilderModel, b: SegmentBuilderModel): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 // ── The account's own segments ───────────────────────────────────────────────
 
@@ -172,17 +248,10 @@ const RELATIVE: Record<SegmentKind, RegExp> = {
   vip: /\bvips?\b|\bloyal\w*/i,
   'high-value': /\bhigh[- ]value\b|\bltv\b|\blifetime\b/i,
   engaged: /\bengaged\b/i,
-  'high-intent': /\bhigh[- ]intent\b/i,
 }
 
 /** A longer "nothing since" window holds fewer contacts; a longer "within the last" window holds more. */
 const SHRINKS_WITH_WINDOW: SegmentKind[] = ['lapsed', 'unengaged']
-
-/** Share of the account's largest audience a kind takes when it has no relative to measure against. */
-const SHARE: Record<SegmentKind, number> = {
-  lapsed: 0.22, unengaged: 0.16, cart: 0.05, new: 0.12, repeat: 0.3, vip: 0.02, 'high-value': 0.1, engaged: 0.4, 'high-intent': 0.28,
-}
-const DEFAULT_BASE = 5000
 
 const describe = (segment: ExistingSegment) => `${segment.name} ${segment.description ?? ''}`
 const daysIn = (segment: ExistingSegment): number | null => windowDays(describe(segment))
@@ -192,28 +261,31 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 /**
  * The segment a request means, measured against the segments the account already has: the same segment
- * if it exists (its real count), else an estimate scaled from its nearest relative, else a share of the
- * account's largest audience.
+ * if it exists (its real count), else an estimate scaled from its nearest relative, else the count the
+ * builder gives those rules. `audience` is who a segment is cut from: the subscribed contacts.
  */
-export function answerSegmentRequest(text: string, existing: ExistingSegment[]): SegmentAnswer {
-  const spec = segmentSpecFor(text)
-  const relatives = existing.filter((segment) => RELATIVE[spec.kind].test(describe(segment)))
+export function answerSegmentRequest(text: string, existing: ExistingSegment[], audience: number, today: Date = new Date()): SegmentAnswer {
+  const { spec, unused } = segmentSpecFor(text, today)
+  if (!spec) return { spec, unused, existing: null, size: 0 }
 
-  const same = relatives.find((segment) => {
-    if (spec.days != null) return daysIn(segment) === spec.days
-    if (spec.amount != null) return (amountIn(segment) ?? spec.amount) === spec.amount
-    return true
-  })
-  if (same) return { spec, existing: same, size: same.count }
+  // With part of the request unread, a segment that matches the rest is not the one asked for.
+  const { kind } = spec
+  const relatives = kind ? existing.filter((segment) => RELATIVE[kind].test(describe(segment))) : []
+  const same = unused.length ? undefined
+    : existing.find((segment) => segment.nextGen && sameRules(segment.nextGen, spec.model))
+      ?? relatives.find((segment) => {
+        if (spec.days != null) return daysIn(segment) === spec.days
+        if (spec.amount != null) return (amountIn(segment) ?? spec.amount) === spec.amount
+        return true
+      })
+  if (same) return { spec, unused, existing: same, size: same.count }
 
   // A relative with another window: "Lapsed 90 Days" tells us roughly how many lapse in 60.
   const relative = relatives.find((segment) => spec.days != null && daysIn(segment) != null)
-  if (relative && spec.days != null) {
+  if (relative && kind && spec.days != null) {
     const ratio = spec.days / daysIn(relative)!
-    const factor = SHRINKS_WITH_WINDOW.includes(spec.kind) ? clamp(1 / Math.sqrt(ratio), 0.4, 2) : clamp(ratio, 0.25, 4)
-    return { spec, existing: null, size: roundToTen(relative.count * factor) }
+    const factor = SHRINKS_WITH_WINDOW.includes(kind) ? clamp(1 / Math.sqrt(ratio), 0.4, 2) : clamp(ratio, 0.25, 4)
+    return { spec, unused, existing: null, size: roundToTen(relative.count * factor) }
   }
-
-  const base = existing.reduce((largest, segment) => Math.max(largest, segment.count), 0) || DEFAULT_BASE
-  return { spec, existing: null, size: roundToTen(base * SHARE[spec.kind]) }
+  return { spec, unused, existing: null, size: roundToTen(countForModel({ audience, model: spec.model, logic: 'all' })) }
 }

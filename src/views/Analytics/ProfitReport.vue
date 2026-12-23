@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpAlert from '@/components/MpAlert.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -13,8 +14,9 @@ import ProfitByScopeTable from '@/components/profit/ProfitByScopeTable.vue'
 import ProfitLineDrawer from '@/components/profit/ProfitLineDrawer.vue'
 import ProfitOperatingCosts from '@/components/profit/ProfitOperatingCosts.vue'
 import ProfitStatement from '@/components/profit/ProfitStatement.vue'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
-import { ACCOUNTING_PROVIDERS, accountingName, type AccountingProvider, type OperatingCosts } from '@/profit/inputs'
+import { ACCOUNTING_PROVIDERS, accountingName, draftChanged, replacedBySample, type AccountingProvider, type CostsDraft, type OperatingCosts } from '@/profit/inputs'
 import type { LineKey, SplitBy } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { WINDOW_DAYS, useProfitStore, type ProfitWindow } from '@/stores/useProfit'
@@ -113,9 +115,46 @@ function editCosts() {
   nextTick(() => costsCard.value?.focus())
 }
 
+// What is typed in the costs card and not saved yet, for each account it was typed in. It is kept here,
+// so it is still there after another tab or scope; leaving the page asks.
+const drafts = ref<Record<string, CostsDraft | null>>({})
+const draft = computed({
+  get: () => drafts.value[accounts.activeId] ?? null,
+  set: (typed) => { drafts.value[accounts.activeId] = typed },
+})
+const unsavedCosts = computed(() => !!draft.value && draftChanged(draft.value, profit.inputs.operating))
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(
+  computed(() => unsavedCosts.value || Object.entries(drafts.value).some(([id, typed]) => typed && id !== accounts.activeId)),
+  { message: 'You have operating costs you have not saved. Leaving now will discard them.', beforeUnload: true },
+)
+
 function saveOperating(operating: OperatingCosts) {
   profit.saveOperating(operating)
+  draft.value = null
   toast.success('Operating costs saved. They repeat every month.')
+}
+
+/** What the merchant gave that sample figures, or accounting software's, would take the place of. */
+const replaced = computed(() => replacedBySample(profit.inputs, unsavedCosts.value))
+
+const confirmSample = ref(false)
+function fillSample() {
+  profit.fillSample()
+  draft.value = null
+  toast.success('Sample operating costs and a sample tax rate are filled in.')
+}
+
+const confirmClear = ref(false)
+const clearMessage = computed(() => [
+  'Net income and break-even stay empty until you enter them again. Your tax rate and shipping cost stay.',
+  connected.value ? `${connected.value} is disconnected.` : '',
+].filter(Boolean).join(' '))
+function clearCosts() {
+  profit.clearCosts()
+  draft.value = null
+  toast.success('Operating costs cleared.')
+  // The link that opened the question is gone with the costs.
+  nextTick(() => costsCard.value?.focus())
 }
 
 function setShipping(perOrder: number | null) {
@@ -141,6 +180,7 @@ function openConnect() {
 function connect() {
   if (!provider.value) return
   profit.connectAccounting(provider.value)
+  draft.value = null
   connectOpen.value = false
   toast.success(`${accountingName(provider.value)} connected. Operating costs and tax now come from your accounts.`)
 }
@@ -199,11 +239,12 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
         <ProfitOperatingCosts
           v-if="!split"
           ref="costsCard"
+          v-model:draft="draft"
           :operating="profit.inputs.operating"
           :accounting="connected"
           @save="saveOperating"
-          @fill-sample="profit.fillSample()"
-          @clear="profit.clearInputs()"
+          @fill-sample="replaced ? (confirmSample = true) : fillSample()"
+          @clear="confirmClear = true"
         />
       </div>
 
@@ -237,6 +278,9 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
           @click="provider = option.id"
         />
       </div>
+      <MpAlert v-if="replaced" tone="warning" live="off">
+        This replaces the {{ replaced }} you entered. Disconnecting later does not bring them back.
+      </MpAlert>
       <p class="profit-report__demo">
         A demo connection: it fills sample figures for this account and sends nothing to the software you pick.
       </p>
@@ -245,6 +289,31 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
         <v-btn color="primary" variant="flat" :disabled="!provider" @click="connect">Connect</v-btn>
       </template>
     </MpDialog>
+
+    <MpConfirmDialog
+      v-model="confirmSample"
+      title="Fill sample figures?"
+      :message="`They replace the ${replaced} you entered.`"
+      confirm-label="Replace with sample figures"
+      danger
+      @confirm="fillSample"
+    />
+    <MpConfirmDialog
+      v-model="confirmClear"
+      title="Clear monthly operating costs?"
+      :message="clearMessage"
+      confirm-label="Clear costs"
+      danger
+      @confirm="clearCosts"
+    />
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>
 

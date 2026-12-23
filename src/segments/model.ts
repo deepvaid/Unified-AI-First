@@ -165,8 +165,54 @@ export function recencyKind(recency: string): 'none' | 'days' | 'date' | 'dateRa
 }
 
 const filled = (s: string) => s.trim() !== ''
+const numberIn = (s: string) => Number(s.replace(/,/g, ''))
+
+/** Why a value can match nobody, by the field it is in. A value not there yet is no problem: it is just not finished. */
+export type CriterionProblems = Partial<Record<'value' | 'valueTo' | 'frequencyValue' | 'frequencyValueTo' | 'recencyValue' | 'recencyValueTo' | 'monetaryValue', string>>
+
+export function criterionProblems(c: StoredCriterion, type: SegmentFieldType): CriterionProblems {
+  const problems: CriterionProblems = {}
+  const whole = (key: keyof CriterionProblems, least: number, message: string) => {
+    const n = numberIn(c[key])
+    if (filled(c[key]) && !(Number.isInteger(n) && n >= least)) problems[key] = message
+  }
+  const days = (key: 'value' | 'recencyValue') => whole(key, 1, 'Enter 1 day or more, as a whole number.')
+  const dates = (from: 'value' | 'recencyValue', to: 'valueTo' | 'recencyValueTo') => {
+    if (filled(c[from]) && filled(c[to]) && c[to] < c[from]) problems[to] = 'Choose the start date or a later one.'
+  }
+  const range = (from: 'value' | 'frequencyValue', to: 'valueTo' | 'frequencyValueTo') => {
+    if (filled(c[from]) && filled(c[to]) && !problems[to] && numberIn(c[to]) < numberIn(c[from])) problems[to] = `Enter ${c[from]} or more.`
+  }
+
+  if (c.category === 'Contact Attributes') {
+    const kind = valueKind(type, c.operator)
+    if (kind === 'days') days('value')
+    if (kind === 'dateRange') dates('value', 'valueTo')
+    if (kind === 'numberRange') range('value', 'valueTo')
+    return problems
+  }
+  if (usesFrequency(c)) {
+    const f = frequencyKind(c.frequency)
+    const least = c.frequency === 'Less Than' ? 1 : 0
+    if (f !== 'none') whole('frequencyValue', least, `Enter ${least} or more, as a whole number.`)
+    if (f === 'countRange') {
+      whole('frequencyValueTo', 0, 'Enter 0 or more, as a whole number.')
+      range('frequencyValue', 'frequencyValueTo')
+    }
+    const r = recencyKind(c.recency)
+    if (r === 'days') days('recencyValue')
+    if (r === 'dateRange') dates('recencyValue', 'recencyValueTo')
+  }
+  if (usesAmount(c) && filled(c.monetaryValue)) {
+    const n = numberIn(c.monetaryValue)
+    if (c.monetaryOperator === 'Less Than' && !(n > 0)) problems.monetaryValue = 'Enter more than $0.'
+    else if (!(n >= 0)) problems.monetaryValue = 'Enter $0 or more.'
+  }
+  return problems
+}
 
 export function isCriterionComplete(c: StoredCriterion, type: SegmentFieldType): boolean {
+  if (Object.keys(criterionProblems(c, type)).length > 0) return false
   if (!c.category || !c.field) return false
   if (c.category === 'Contact Attributes') {
     if (!c.operator) return false
@@ -279,6 +325,11 @@ export function toBuilderRules(
       confirmed: isCriterionComplete(c, typeOf(c.field)),
     })),
   }))
+}
+
+/** Rules with nothing in them: they would let every contact in. No rules at all counts as one. */
+export function emptyRules(model: Pick<SegmentBuilderModel, 'rules'>): number {
+  return model.rules.length === 0 ? 1 : model.rules.filter((rule) => rule.criteria.length === 0).length
 }
 
 export function criteriaCount(model: SegmentBuilderModel): number {

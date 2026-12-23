@@ -19,6 +19,7 @@ import {
   type EngineType,
   type RecommendationEngine,
 } from '@/stores/useMerchandising'
+import { matchingCount } from '@/utils/matchingCount'
 
 const links = useMerchLinks()
 const router = useRouter()
@@ -151,7 +152,7 @@ function onToggle(engine: RecommendationEngine) {
         v-model:search="search"
         title="All engines"
         search-placeholder="Search engines…"
-        :total-count="filteredEngines.length"
+        :total-count="matchingCount(filteredEngines, headers, search)"
       >
         <!-- Filter popover: `hide-details` is deliberate — these selects can never
              carry a hint or an error, and the popover is a dense surface. -->

@@ -82,15 +82,19 @@ export const OriginalProvider: Story = {
   args: { payment: paypal, remaining: paypal.amount, refund: fakeRefund(paypal) },
 }
 
-/** The store can't cover the refund right now (the reviewer's "Balance too low" switch): Refund pressed, the reason shown. */
+/** The store can't cover the refund right now (the reviewer's "Balance too low" switch): a reason chosen and Refund pressed, what stopped it shown. */
 export const Refused: Story = {
   args: {
     remaining: money(ours.amount.amount - 2500, 'USD'),
     refund: () => fail('insufficient_balance', 'Your Maropay balance can’t cover this refund right now. It can be issued once new payments settle.'),
   },
-  // The refusal only shows once Refund is pressed; the drawer teleports, so it is found in `document`.
+  // The refusal only shows once Refund is pressed; the drawer and the select's menu teleport, so they are found in `document`.
   play: async () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
+    document.querySelector('.mp-drawer-wrapper .v-select .v-field')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    document.querySelector<HTMLElement>('.v-overlay-container .v-list-item')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 300))
     const refund = [...document.querySelectorAll<HTMLButtonElement>('.mp-drawer-wrapper button')].find((b) => b.textContent?.trim().startsWith('Refund'))
     refund?.click()
     await new Promise((resolve) => setTimeout(resolve, 700))

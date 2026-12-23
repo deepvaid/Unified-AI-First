@@ -320,7 +320,7 @@ function buildMarkerIcon(size: number, sessions: number, label: string): L.DivIc
     html: `
       <div class="live-map__pin" style="--pin-size: ${size}px;">
         <span class="live-map__pin-pulse"></span>
-        <span class="live-map__pin-dot" aria-label="${label}: ${sessions} sessions"></span>
+        <span class="live-map__pin-dot" role="img" aria-label="${label}: ${sessions} sessions"></span>
       </div>
     `,
     iconSize: [container, container],

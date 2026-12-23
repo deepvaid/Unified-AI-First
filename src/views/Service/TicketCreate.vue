@@ -76,6 +76,9 @@ const orderHint = computed(() => {
 })
 watch(() => form.contact, () => { form.orderId = null })
 
+const agentHint = computed(() =>
+  !form.assignee && settings.findInbox(form.inboxId)?.assignment === 'round-robin' ? 'Left empty, it goes to the next agent in turn.' : '')
+
 // Required: who it's for, where it lives, what it says.
 const canCreate = computed(() =>
   !!form.inboxId && !!form.contact && !!form.subject.trim() && !!form.description.trim(),
@@ -111,7 +114,8 @@ function create() {
   })
   const order = contactOrders.value.find(o => o.id === form.orderId)
   if (order) store.linkOrder(id, order)
-  toast.success(`Ticket #${id} created`)
+  const agent = store.find(id)?.assignee
+  toast.success(agent && !form.assignee ? `Ticket #${id} created and assigned to ${agent}` : `Ticket #${id} created`)
   allowNextLeave()
   router.push(links.tickets(accountId.value, { selected: String(id) }))
 }
@@ -195,7 +199,7 @@ function saveContact() {
         <v-select v-model="form.channel" :items="TICKET_CHANNELS" label="Channel" clearable></v-select>
         <v-select v-model="form.status" :items="TICKET_STATUSES" label="Status"></v-select>
         <v-select v-model="form.priority" :items="TICKET_PRIORITIES" label="Priority"></v-select>
-        <v-select v-model="form.assignee" :items="settings.agentNames" label="Agent" clearable></v-select>
+        <v-select v-model="form.assignee" :items="settings.agentNames" label="Agent" clearable :hint="agentHint" persistent-hint></v-select>
         <v-select v-model="form.tags" :items="settings.tagNames" label="Tags" multiple chips>
           <template #chip="{ item }">
             <span class="d-inline-flex" @mousedown.stop @click.stop>

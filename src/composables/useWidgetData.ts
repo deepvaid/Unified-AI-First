@@ -8,6 +8,8 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useProfitStore } from '@/stores/useProfit'
 import { useRetailStore, STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { useTicketsStore } from '@/stores/useTickets'
+import { useServiceSettingsStore } from '@/stores/useServiceSettings'
+import { replyDue } from '@/service/replies'
 import {
   DOTTED_BLUES,
   DOTTED_PIE_BLUES,
@@ -41,6 +43,7 @@ import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
+import { hasResults } from '@/marketing/campaignRules'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
 
 // The date rules are pure (src/stores/dashboards/period.ts); the date menu reads its dates from here.
@@ -262,6 +265,7 @@ export function useWidgetData(
   const profit = useProfitStore()
   const retail = useRetailStore()
   const tickets = useTicketsStore()
+  const serviceSettings = useServiceSettingsStore()
 
   const data = computed<DashboardWidgetData>(() => {
     const widget = toValue(widgetRef)
@@ -332,7 +336,7 @@ export function useWidgetData(
     }
     /** The average of a rate over the campaigns sent in the period. */
     const campaignRateKpi = (rate: typeof openRate, helper: string): DashboardWidgetData => {
-      const sent = withPrevious(campaigns.campaigns.filter((campaign) => campaign.status === 'Sent'), sentOn)
+      const sent = withPrevious(campaigns.campaigns.filter(hasResults), sentOn)
       const average = (list: typeof sent.current) => averageRate(list.map((campaign) => campaign.metrics), rate)
       if (!sent.current.length) return { ...buildKpiData(0, null, 'percent', helper), formattedValue: '—', deltaLabel: 'No campaigns sent' }
       return {
@@ -406,7 +410,7 @@ export function useWidgetData(
       }
       order('a-order-1', newest, '2m ago')
       const lastSent = campaigns.campaigns
-        .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate)
+        .filter((campaign) => hasResults(campaign) && campaign.sentDate)
         .sort((a, b) => (b.sentDate ?? '').localeCompare(a.sentDate ?? ''))[0]
       if (lastSent) items.push({ id: 'a-campaign', tag: 'email', icon: 'mail', eyebrow: `Campaign sent · ${sendLabel(lastSent.sentDate)}`, title: lastSent.name, meta: `${formatNumber(lastSent.metrics.sent, 'count')} recipients` })
       order('a-order-2', second, '9m ago')
@@ -556,7 +560,7 @@ export function useWidgetData(
       }
       case 'marketing_open_rate_over_time': {
         const sentCampaigns = [...campaigns.campaigns]
-          .filter((campaign) => campaign.status === 'Sent')
+          .filter(hasResults)
           .sort((left, right) => (left.sentDate ?? '').localeCompare(right.sentDate ?? ''))
           .slice(-7)
         const labels = sentCampaigns.map((campaign) => sendLabel(campaign.sentDate))
@@ -566,7 +570,7 @@ export function useWidgetData(
       case 'marketing_campaign_revenue': {
         const grouped = new Map<string, number>()
         campaigns.campaigns
-          .filter((campaign) => campaign.status === 'Sent')
+          .filter(hasResults)
           .forEach((campaign) => {
             const folderName = folders.getFolder(campaign.folderId)?.name ?? 'Unfiled'
             grouped.set(folderName, (grouped.get(folderName) ?? 0) + campaign.metrics.revenue)
@@ -576,7 +580,7 @@ export function useWidgetData(
       }
       case 'marketing_top_campaigns': {
         const rows = [...campaigns.campaigns]
-          .filter((campaign) => campaign.status === 'Sent')
+          .filter(hasResults)
           .sort((left, right) => right.metrics.revenue - left.metrics.revenue)
           .slice(0, 6)
           .map((campaign) => ({
@@ -730,7 +734,7 @@ export function useWidgetData(
         // chart reads as a full comparison; the timeseries view keeps its 7.
         const isBars = widget.type === 'bar'
         const sentCampaigns = [...campaigns.campaigns]
-          .filter((c) => c.status === 'Sent')
+          .filter(hasResults)
           .sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))
           .slice(isBars ? -8 : -7)
         return {
@@ -745,7 +749,7 @@ export function useWidgetData(
       }
       case 'marketing_recent_campaigns': {
         const rows = [...campaigns.campaigns]
-          .filter((c) => c.status === 'Sent')
+          .filter(hasResults)
           .sort((a, b) => (b.sentDate ?? '').localeCompare(a.sentDate ?? ''))
           .slice(0, 5)
           .map((c) => ({
@@ -772,7 +776,7 @@ export function useWidgetData(
       }
       case 'marketing_total_campaign_revenue': {
         const sentCampaigns = [...campaigns.campaigns]
-          .filter((c) => c.status === 'Sent')
+          .filter(hasResults)
           .sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))
           .slice(-7)
         const labels = sentCampaigns.map((c) => sendLabel(c.sentDate))
@@ -1113,7 +1117,7 @@ export function useWidgetData(
         // The period's campaigns, from send to order: sends, opens and clicks are the campaigns' own;
         // sessions are the visits email brought, orders the ones credited to email, carts what that
         // many orders imply. (It was six fixture numbers ending in 10 orders and $4,450.)
-        const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent' && sentInWindow(campaign))
+        const sentCampaigns = campaigns.campaigns.filter((campaign) => hasResults(campaign) && sentInWindow(campaign))
         const add = (pick: (metrics: (typeof sentCampaigns)[number]['metrics']) => number) => sentCampaigns.reduce((sum, campaign) => sum + pick(campaign.metrics), 0)
         const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const emailOrders = ranges.current.filter((order) => sourceOf(order) === 'Email')
@@ -1160,7 +1164,7 @@ export function useWidgetData(
         const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const total = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
         const bySource = revenueBySource(ranges.current)
-        const sentCampaigns = campaigns.campaigns.filter((c) => c.status === 'Sent' && sentInWindow(c))
+        const sentCampaigns = campaigns.campaigns.filter((c) => hasResults(c) && sentInWindow(c))
         return {
           kind: 'donut',
           variant: 'ring',
@@ -1349,7 +1353,7 @@ export function useWidgetData(
             total: formatNumber(parseFloat(order.total), 'currency'),
           }))
         const sentCampaigns = [...campaigns.campaigns]
-          .filter((c) => c.status === 'Sent')
+          .filter(hasResults)
           .sort((a, b) => b.metrics.revenue - a.metrics.revenue)
           .slice(0, 4)
         const maxRevenue = Math.max(...sentCampaigns.map((c) => c.metrics.revenue), 1)
@@ -1437,8 +1441,8 @@ export function useWidgetData(
       case 'service_tickets_breakdown': {
         const open = tickets.visibleTickets.filter((t) => t.status !== 'Closed')
         const awaiting = tickets.visibleTickets.filter((t) => t.status === 'Pending').length
-        const slaCutoff = Date.now() - 48 * 60 * 60 * 1000
-        const breaching = open.filter((t) => new Date(t.createdAt ?? '').getTime() < slaCutoff).length
+        const slaOf = (inboxId: string) => serviceSettings.findInbox(inboxId)?.slaMinutes ?? null
+        const breaching = open.filter((t) => replyDue(t, slaOf(t.inboxId), Date.now())?.state === 'late').length
         const resolved = tickets.visibleTickets.filter((t) => t.status === 'Closed').length
         return {
           kind: 'breakdown',
@@ -1453,7 +1457,7 @@ export function useWidgetData(
         }
       }
       case 'marketing_deliverability_breakdown': {
-        const sentCampaigns = campaigns.campaigns.filter((c) => c.status === 'Sent')
+        const sentCampaigns = campaigns.campaigns.filter(hasResults)
         const totalSent = sentCampaigns.reduce((sum, c) => sum + c.metrics.sent, 0)
         const delivered = totalSent ? 97 + (totalSent % 13) / 10 : 98.2
         return {

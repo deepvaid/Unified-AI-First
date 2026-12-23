@@ -31,6 +31,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
 import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
+import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
 import { useRetailStore } from '@/stores/useRetail'
 import { cancelConsequences } from './cancelOrder'
@@ -38,6 +39,9 @@ import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
 import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
 import { calendarDay } from '@/utils/displayDate'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { orderAddressProblems } from '@/commerce/orderEdits'
+import { regionRequired } from '@/storefront/addressRules'
 
 const route = useRoute()
 const router = useRouter()
@@ -115,16 +119,17 @@ function onMaropayRefunded({ refund }: RefundResult) {
 }
 
 // Refund dialog (orders Maropay doesn't track)
+const refundReasons = computed(() => useRefundsStore().reasons.map((reason) => reason.label))
 const refundDialog = ref(false)
 const refundAmount = ref('')
-const refundReason = ref('')
+const refundReason = ref<string | null>(null)
 function openRefund() {
   if (payment.value) {
     maropayRefundOpen.value = true
     return
   }
   refundAmount.value = refundable.value.toFixed(2)
-  refundReason.value = ''
+  refundReason.value = null
   refundDialog.value = true
 }
 const refundValid = computed(() => {
@@ -134,9 +139,9 @@ const refundValid = computed(() => {
 /** A sale paid in more than one way: where the amount typed goes back. */
 const refundSplit = computed(() => (order.value && refundValid.value ? refundGoes(order.value, parseFloat(refundAmount.value), (n) => money(String(n)).formatted) : ''))
 function submitRefund() {
-  if (!order.value || !refundValid.value) return
+  if (!order.value || !refundValid.value || !refundReason.value) return
   const amount = parseFloat(refundAmount.value).toFixed(2)
-  const result = store.refundOrder(order.value.id, amount, refundReason.value.trim())
+  const result = store.refundOrder(order.value.id, amount, refundReason.value)
   if (!result.ok) {
     toast.error(result.message)
     return
@@ -180,14 +185,19 @@ const infoGrid = computed(() => order.value ? [
 const addressDrawer = ref(false)
 const addressKind = ref<'shipping' | 'billing'>('shipping')
 const addressForm = ref<OrderAddress>({ name: '', line1: '', city: '', region: '', postalCode: '', country: '' })
+/** Said once Save has been pressed; each goes as its field is put right. */
+const addressTried = ref(false)
+const addressErrors = computed(() => (addressTried.value ? orderAddressProblems(addressForm.value) : {}))
 function openAddressDrawer(kind: 'shipping' | 'billing') {
   if (!order.value) return
   addressKind.value = kind
   addressForm.value = { ...(kind === 'shipping' ? order.value.shippingAddress : order.value.billingAddress) }
+  addressTried.value = false
   addressDrawer.value = true
 }
 function saveAddress() {
-  if (!order.value) return
+  addressTried.value = true
+  if (!order.value || Object.keys(addressErrors.value).length) return
   store.updateOrderAddress(order.value.id, addressKind.value, { ...addressForm.value })
   addressDrawer.value = false
   notify(`${addressKind.value === 'shipping' ? 'Shipping' : 'Billing'} address updated`)
@@ -278,6 +288,14 @@ function addNote() {
   noteText.value = ''
   notify('Note added')
 }
+// Leaving with a note typed and not added asks first; so does going on to another order.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => !!noteText.value.trim()), {
+  title: 'Discard this note?',
+  message: 'The internal note you typed has not been added to the order. Leaving now will discard it.',
+  confirmLabel: 'Discard note',
+  beforeUnload: true,
+  sameRoute: true,
+})
 const timelineNewestFirst = computed(() => order.value ? [...order.value.timeline].reverse() : [])
 
 // Typed glyph for each timeline entry, inferred from its text (store only stores note|event)
@@ -621,6 +639,15 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       @confirm="confirmCancel"
     />
 
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      danger
+      @confirm="noteText = ''; discardAndLeave()"
+    />
+
     <MarkFulfilledDialog v-model="fulfillDialog" :order="order" />
 
     <!-- ── Cancel a subscription this order belongs to ─────────────── -->
@@ -676,23 +703,23 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       <MpAlert v-if="refundSplit" tone="info" live="polite">Give back {{ refundSplit }}.</MpAlert>
       <MpFormGrid>
         <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />
-        <v-text-field v-model="refundReason" label="Reason (optional)" />
+        <v-select v-model="refundReason" :items="refundReasons" label="Reason *" placeholder="Choose a reason" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="refundDialog = false">Cancel</v-btn>
-        <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid" @click="submitRefund">Issue Refund</v-btn>
+        <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid || !refundReason" @click="submitRefund">Issue Refund</v-btn>
       </template>
     </MpDrawerWrapper>
 
     <!-- ── Address drawer ───────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Edit Shipping Address' : 'Edit Billing Address'" size="sm">
       <MpFormGrid :cols="2">
-        <v-text-field v-model="addressForm.name" label="Full name" class="mp-form-grid__full" />
-        <v-text-field v-model="addressForm.line1" label="Address" class="mp-form-grid__full" />
-        <v-text-field v-model="addressForm.city" label="City" />
-        <v-text-field v-model="addressForm.region" label="State / Region" />
-        <v-text-field v-model="addressForm.postalCode" label="Postal code" />
-        <v-text-field v-model="addressForm.country" label="Country" />
+        <v-text-field v-model="addressForm.name" label="Full name *" :error-messages="addressErrors.name" class="mp-form-grid__full" />
+        <v-text-field v-model="addressForm.line1" label="Address *" :error-messages="addressErrors.line1" class="mp-form-grid__full" />
+        <v-text-field v-model="addressForm.city" label="City *" :error-messages="addressErrors.city" />
+        <v-text-field v-model="addressForm.region" :label="regionRequired(addressForm.country) ? 'State / Region *' : 'State / Region'" :error-messages="addressErrors.region" />
+        <v-text-field v-model="addressForm.postalCode" label="Postal code *" :error-messages="addressErrors.postalCode" />
+        <v-text-field v-model="addressForm.country" label="Country *" :error-messages="addressErrors.country" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>

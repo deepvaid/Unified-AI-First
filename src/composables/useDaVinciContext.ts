@@ -11,6 +11,7 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { averageRate, clickRate, openRate } from '@/marketing/campaignRates'
+import { hasResults } from '@/marketing/campaignRules'
 
 // Compact live-workspace context for the Gemini brain — the grounding block the
 // Amboras audit called out (docs/davinci-amboras-audit-2026-07.md, P0-3), extended
@@ -101,7 +102,7 @@ export function useDaVinciContext() {
     )
 
     const sentCampaigns = campaigns.campaigns
-      .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate)
+      .filter((campaign) => hasResults(campaign) && campaign.sentDate)
       .sort((a, b) => (b.sentDate ?? '').localeCompare(a.sentDate ?? ''))
     const last = sentCampaigns[0]
     if (last) {

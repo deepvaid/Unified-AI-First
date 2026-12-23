@@ -438,6 +438,8 @@ export interface Refund {
   /** The provider that returns the money — always the payment's original provider. */
   provider: MaropayProvider
   failureReason: string | null
+  /** Who gave it. Absent on one from before this was kept. */
+  by?: string
 }
 
 export type PaymentEventKind =

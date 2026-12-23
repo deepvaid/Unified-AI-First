@@ -4,7 +4,7 @@
 // products published with their sync status, the orders, the tracking sent back, returns,
 // cancellations and recent activity. Day-to-day work stays in Maropost's own modules: products in
 // Products, orders in Orders (where the channel is named).
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -77,14 +77,21 @@ const formatDay = (key: string) => new Intl.DateTimeFormat('en-US', { month: 'sh
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 type Tab = 'overview' | 'products' | 'orders' | 'fulfilment' | 'returns' | 'cancellations' | 'activity'
 const TABS: Tab[] = ['overview', 'products', 'orders', 'fulfilment', 'returns', 'cancellations', 'activity']
-// A link can open a tab (?tab=products), also while the page is already open (the guided tour moves from
-// one tab to the next, and back to the overview when a link drops it); switching tabs here leaves the
-// address alone.
-const activeTab = ref<Tab>(TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'overview')
-watch(() => route.query.tab, (tab, was) => {
-  if (TABS.includes(tab as Tab)) activeTab.value = tab as Tab
-  else if (was) activeTab.value = 'overview'
-})
+const STATUSES: ListingStatus[] = ['live', 'pending', 'failed']
+// The address says which tab is open, and which listings Products shows (?tab=products&status=failed), so a
+// refresh, Back from an order and a link (the guided tour) all open the page as it was.
+const activeTab = ref<Tab>('overview')
+const statusFilter = ref<string[]>([])
+watch(() => [route.query.tab, route.query.status], ([tab, status]) => {
+  // On the way to another page the address is that page's already.
+  if (route.params.channelId !== props.channel.id) return
+  activeTab.value = TABS.includes(tab as Tab) ? (tab as Tab) : 'overview'
+  statusFilter.value = STATUSES.filter((value) => String(status ?? '').split(',').includes(value))
+}, { immediate: true })
+function show(tab: Tab, statuses: string[] = []) {
+  const { tab: _tab, status: _status, ...query } = route.query
+  router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } })
+}
 const tabs = computed(() => [
   { label: 'Overview', key: 'overview' },
   { label: 'Products', key: 'products', count: counts.value.total },
@@ -96,21 +103,15 @@ const tabs = computed(() => [
 ])
 
 // ── Overview figures ──────────────────────────────────────────────────────────
-const DAY = 86_400_000
-const recentOrders = computed(() => {
-  const since = slowNow.value - 30 * DAY
-  return orders.value.filter((order) => new Date(`${order.date}T12:00:00`).getTime() >= since)
-})
-const revenue30d = computed(() => recentOrders.value.reduce((sum, order) => sum + Number(order.total), 0))
+const recent = computed(() => marketplaces.recentSales(props.channel, slowNow.value))
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 })
 
 // ── Products ──────────────────────────────────────────────────────────────────
 const productSearch = ref('')
-const statusFilter = ref<string[]>([])
 const statusQuickFilter = {
   key: 'status',
   label: 'Status',
-  options: (['live', 'pending', 'failed'] as ListingStatus[]).map((value) => ({ label: LISTING_STATUS_LABELS[value], value })),
+  options: STATUSES.map((value) => ({ label: LISTING_STATUS_LABELS[value], value })),
 }
 const productHeaders = [
   { title: 'Product', key: 'name', sortable: true },
@@ -137,7 +138,7 @@ function retry(indexes: number[]) {
   marketplaces.retry(props.channel, indexes)
   refresh()
   // Retried listings are Pending now: a Failed-only view would show nothing.
-  if (indexes.length > 1) statusFilter.value = []
+  if (indexes.length > 1) show('products')
   toast.success(`${marketplace.value.brandLabel} usually answers within a few minutes.`, {
     title: indexes.length === 1 ? 'Listing sent again' : `${indexes.length} listings sent again`,
   })
@@ -151,13 +152,22 @@ async function retryRow(index: number) {
   void keepFocusOnPage()
 }
 
-function showFailed() {
-  statusFilter.value = ['failed']
-  activeTab.value = 'products'
+// ── Orders, fulfilment, returns, cancellations ────────────────────────────────
+/** Each tab keeps its own search. */
+const search = reactive({ orders: '', fulfilment: '', returns: '', cancellations: '' })
+function found<T>(rows: T[], typed: string, texts: (row: T) => string[]): T[] {
+  const query = typed.trim().toLowerCase()
+  return query ? rows.filter((row) => texts(row).some((text) => text.toLowerCase().includes(query))) : rows
 }
+/** The customer of each order, for the tables that do not name them. */
+const customerOf = computed(() => new Map(orders.value.map((order) => [order.id, order.customer.name])))
+const fulfilmentRows = computed(() => found(fulfilments.value, search.fulfilment, (row) => [row.orderNumber, row.marketplaceOrderId, row.trackingNumber, customerOf.value.get(row.orderId) ?? '']))
+const returnRows = computed(() => found(returns.value, search.returns, (row) => [row.orderNumber, row.marketplaceOrderId, row.customer, row.item]))
+const cancellationRows = computed(() => found(cancellations.value, search.cancellations, (row) => [row.orderNumber, row.marketplaceOrderId, row.customer]))
+/** What a table says when the search, not the marketplace, is why it is empty. */
+const noMatch = { icon: 'search', title: 'No matches', description: 'Nothing here matches your search.', actionLabel: 'Clear search' }
+const CANCELLED_BY = computed(() => ({ merchant: 'You', buyer: 'Buyer', marketplace: marketplace.value.brandLabel }))
 
-// ── Orders ────────────────────────────────────────────────────────────────────
-const orderSearch = ref('')
 const orderHeaders = [
   { title: 'Order', key: 'orderNumber', sortable: true, width: 110 },
   { title: `${marketplace.value.brandLabel} order`, key: 'marketplaceOrderId', sortable: false, hideBelow: 'lg' as const },
@@ -168,25 +178,24 @@ const orderHeaders = [
   { title: 'Fulfilment', key: 'fulfillmentStatus', sortable: true, width: 170, hideBelow: 'md' as const },
 ]
 const { visibleHeaders: orderColumns } = useResponsiveTableHeaders(orderHeaders)
-const orderRows = computed(() => {
-  const query = orderSearch.value.trim().toLowerCase()
-  return orders.value
-    .map((order) => ({
-      id: order.id,
-      orderNumber: order.orderNumber,
-      marketplaceOrderId: marketplaceOrderIdFor(marketplace.value.brand, order.id),
-      date: order.date,
-      customer: order.customer.name,
-      total: order.total,
-      status: order.status,
-      fulfillmentStatus: order.fulfillmentStatus,
-    }))
-    .filter((order) => !query || [order.orderNumber, order.marketplaceOrderId, order.customer].some((value) => value.toLowerCase().includes(query)))
-})
-const ordersInOrdersList = computed(() => ({ name: 'SalesOrders', params: { accountId: accountId.value }, query: { channel: props.channel.name } }))
-const openOrder = (id: number) => router.push({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(id) } })
+const orderRows = computed(() => found(
+  orders.value.map((order) => ({
+    id: order.id,
+    orderNumber: order.orderNumber,
+    marketplaceOrderId: marketplaceOrderIdFor(marketplace.value.brand, order.id),
+    date: order.date,
+    customer: order.customer.name,
+    total: order.total,
+    status: order.status,
+    fulfillmentStatus: order.fulfillmentStatus,
+  })),
+  search.orders,
+  (order) => [order.orderNumber, order.marketplaceOrderId, order.customer],
+))
+const ordersInOrdersList = computed(() => ({ name: 'SalesOrders', params: { accountId: accountId.value }, query: { channel: props.channel.id } }))
+const orderRoute = (id: number) => ({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(id) } })
+const openOrder = (id: number) => router.push(orderRoute(id))
 
-// ── Fulfilment, returns, cancellations ────────────────────────────────────────
 const fulfilmentHeaders = [
   { title: 'Order', key: 'orderNumber', sortable: true, width: 110 },
   { title: `${marketplace.value.brandLabel} order`, key: 'marketplaceOrderId', sortable: false, hideBelow: 'lg' as const },
@@ -254,7 +263,7 @@ function disconnect() {
           :tabs="tabs"
           aria-label="Marketplace sections"
           controls-id="marketplace-tab-panel"
-          @update:model-value="activeTab = $event as Tab"
+          @update:model-value="show($event as Tab)"
         />
       </template>
     </MpPageHeader>
@@ -268,16 +277,16 @@ function disconnect() {
         <MpAlert v-else-if="counts.failed" tone="warning" :title="health">
           {{ marketplace.brandLabel }} rejected {{ counts.failed === 1 ? 'a listing' : 'some listings' }}. Each one says what to fix in Maropost; then retry it.
           <template #actions>
-            <v-btn variant="text" class="text-none" @click="showFailed">Review listings</v-btn>
+            <v-btn variant="text" class="text-none" @click="show('products', ['failed'])">Review listings</v-btn>
           </template>
         </MpAlert>
 
         <v-row>
           <v-col cols="12" sm="6" lg="3">
-            <MpKpiCard label="Orders" :value="recentOrders.length.toLocaleString('en-US')" icon="shopping-bag" period="Last 30 days" />
+            <MpKpiCard label="Orders" :value="recent.orders.toLocaleString('en-US')" icon="shopping-bag" period="Last 30 days" />
           </v-col>
           <v-col cols="12" sm="6" lg="3">
-            <MpKpiCard label="Revenue" :value="compact.format(revenue30d)" icon="circle-dollar-sign" period="Last 30 days" />
+            <MpKpiCard label="Revenue" :value="compact.format(recent.revenue)" icon="circle-dollar-sign" period="Last 30 days" sub-stat="After cancellations and refunds" />
           </v-col>
           <v-col cols="12" sm="6" lg="3">
             <MpKpiCard label="Live listings" :value="`${counts.live} of ${counts.total}`" icon="package" />
@@ -295,7 +304,7 @@ function disconnect() {
             <v-card flat border rounded="lg" class="mp-card-inset h-100">
               <MpSectionHeader icon="history" title="Recent activity" :heading-level="2">
                 <template #actions>
-                  <v-btn variant="text" class="text-none" size="small" @click="activeTab = 'activity'">View all</v-btn>
+                  <v-btn variant="text" class="text-none" size="small" @click="show('activity')">View all</v-btn>
                 </template>
               </MpSectionHeader>
               <MarketplaceActivityFeed :entries="activity" :limit="6" :now="slowNow" />
@@ -308,11 +317,12 @@ function disconnect() {
       <v-card v-else-if="activeTab === 'products'" flat border rounded="lg">
         <MpDataTableToolbar
           v-model:search="productSearch"
-          v-model:quick-filter-value="statusFilter"
+          :quick-filter-value="statusFilter"
           :title="`Products on ${marketplace.label}`"
           search-placeholder="Search products, SKUs or listing IDs..."
           :total-count="productRows.length"
           :quick-filter="statusQuickFilter"
+          @update:quick-filter-value="show('products', $event)"
         >
           <template v-if="failedIndexes.length" #actions>
             <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retry(failedIndexes)">
@@ -323,7 +333,8 @@ function disconnect() {
         <v-data-table :headers="productColumns" :items="productRows" item-value="productIndex" :items-per-page="10">
           <template #item.name="{ item }">
             <div class="py-2">
-              <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
+              <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) } }">{{ item.name }}</RouterLink>
+              <div v-else class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
               <div v-if="item.reason" class="marketplace-detail__reason text-caption">{{ item.reason }}</div>
             </div>
@@ -346,7 +357,7 @@ function disconnect() {
       <!-- Orders -->
       <v-card v-else-if="activeTab === 'orders'" flat border rounded="lg">
         <MpDataTableToolbar
-          v-model:search="orderSearch"
+          v-model:search="search.orders"
           :title="`Orders from ${marketplace.label}`"
           search-placeholder="Search order numbers or customers..."
           :total-count="orderRows.length"
@@ -357,14 +368,16 @@ function disconnect() {
         </MpDataTableToolbar>
         <v-data-table :headers="orderColumns" :items="orderRows" item-value="id" :items-per-page="10" hover @click:row="(_e: Event, { item }: { item: { id: number } }) => openOrder(item.id)">
           <template #item.orderNumber="{ item }">
-            <RouterLink class="mp-link" :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.id) } }" @click.stop>{{ item.orderNumber }}</RouterLink>
+            <RouterLink class="mp-link" :to="orderRoute(item.id)" @click.stop>{{ item.orderNumber }}</RouterLink>
           </template>
           <template #item.date="{ item }">{{ formatDay(item.date) }}</template>
           <template #item.total="{ item }">{{ orderMoney(item.total) }}</template>
           <template #item.status="{ item }"><MpStatusChip :status="item.status" type="order" size="sm" /></template>
           <template #item.fulfillmentStatus="{ item }"><MpStatusChip :status="item.fulfillmentStatus" type="fulfillment" size="sm" /></template>
           <template #no-data>
+            <MpEmptyState v-if="search.orders.trim()" v-bind="noMatch" @action="search.orders = ''" />
             <MpEmptyState
+              v-else
               icon="shopping-bag"
               :title="`No orders from ${marketplace.label} yet`"
               :description="`They'll appear here and in Orders as ${marketplace.brandLabel} sends them.`"
@@ -375,42 +388,48 @@ function disconnect() {
 
       <!-- Fulfilment updates sent back -->
       <v-card v-else-if="activeTab === 'fulfilment'" flat border rounded="lg">
-        <MpDataTableToolbar :title="`Tracking sent to ${marketplace.brandLabel}`" :total-count="fulfilments.length" />
-        <v-data-table :headers="fulfilmentColumns" :items="fulfilments" item-value="orderId" :items-per-page="10">
+        <MpDataTableToolbar v-model:search="search.fulfilment" :title="`Tracking sent to ${marketplace.brandLabel}`" search-placeholder="Search orders, customers or tracking..." :total-count="fulfilmentRows.length" />
+        <v-data-table :headers="fulfilmentColumns" :items="fulfilmentRows" item-value="orderId" :items-per-page="10">
+          <template #item.orderNumber="{ item }"><RouterLink class="mp-link" :to="orderRoute(item.orderId)">{{ item.orderNumber }}</RouterLink></template>
           <template #item.sentAt="{ item }">{{ formatAt(item.sentAt) }}</template>
           <template #item.status="{ item }">
             <div class="py-2">
               <MpStatusChip :status="FULFILMENT_UPDATE_LABELS[item.status]" type="general" size="sm" />
-              <div v-if="item.reason" class="marketplace-detail__reason text-caption">{{ item.reason }}</div>
+              <div v-if="item.reason" class="text-caption text-medium-emphasis mt-1">{{ item.reason }}</div>
             </div>
           </template>
           <template #no-data>
-            <MpEmptyState icon="truck" title="No tracking sent yet" :description="`When an order from ${marketplace.brandLabel} ships, its tracking goes back from here.`" />
+            <MpEmptyState v-if="search.fulfilment.trim()" v-bind="noMatch" @action="search.fulfilment = ''" />
+            <MpEmptyState v-else icon="truck" title="No tracking sent yet" :description="`When an order from ${marketplace.brandLabel} ships, its tracking goes back from here.`" />
           </template>
         </v-data-table>
       </v-card>
 
       <!-- Returns -->
       <v-card v-else-if="activeTab === 'returns'" flat border rounded="lg">
-        <MpDataTableToolbar :title="`Returns from ${marketplace.brandLabel}`" :total-count="returns.length" />
-        <v-data-table :headers="returnColumns" :items="returns" item-value="orderId" :items-per-page="10">
+        <MpDataTableToolbar v-model:search="search.returns" :title="`Returns from ${marketplace.brandLabel}`" search-placeholder="Search orders, customers or items..." :total-count="returnRows.length" />
+        <v-data-table :headers="returnColumns" :items="returnRows" item-value="orderId" :items-per-page="10">
+          <template #item.orderNumber="{ item }"><RouterLink class="mp-link" :to="orderRoute(item.orderId)">{{ item.orderNumber }}</RouterLink></template>
           <template #item.requestedAt="{ item }">{{ formatAt(item.requestedAt) }}</template>
           <template #item.status="{ item }"><MpStatusChip :status="RETURN_STATUS_LABELS[item.status]" type="general" size="sm" /></template>
           <template #no-data>
-            <MpEmptyState icon="undo-2" title="No returns" :description="`Returns buyers open on ${marketplace.brandLabel} show up here.`" />
+            <MpEmptyState v-if="search.returns.trim()" v-bind="noMatch" @action="search.returns = ''" />
+            <MpEmptyState v-else icon="undo-2" title="No returns" :description="`Returns buyers open on ${marketplace.brandLabel} show up here.`" />
           </template>
         </v-data-table>
       </v-card>
 
       <!-- Cancellations -->
       <v-card v-else-if="activeTab === 'cancellations'" flat border rounded="lg">
-        <MpDataTableToolbar :title="`Cancellations from ${marketplace.brandLabel}`" :total-count="cancellations.length" />
-        <v-data-table :headers="cancellationColumns" :items="cancellations" item-value="orderId" :items-per-page="10">
-          <template #item.by="{ item }">{{ item.by === 'buyer' ? 'Buyer' : marketplace.brandLabel }}</template>
+        <MpDataTableToolbar v-model:search="search.cancellations" :title="`Cancelled ${marketplace.brandLabel} orders`" search-placeholder="Search order numbers or customers..." :total-count="cancellationRows.length" />
+        <v-data-table :headers="cancellationColumns" :items="cancellationRows" item-value="orderId" :items-per-page="10">
+          <template #item.orderNumber="{ item }"><RouterLink class="mp-link" :to="orderRoute(item.orderId)">{{ item.orderNumber }}</RouterLink></template>
+          <template #item.by="{ item }">{{ CANCELLED_BY[item.by] }}</template>
           <template #item.total="{ item }">{{ orderMoney(item.total) }}</template>
           <template #item.cancelledAt="{ item }">{{ formatAt(item.cancelledAt) }}</template>
           <template #no-data>
-            <MpEmptyState icon="circle-x" title="No cancellations" :description="`Orders cancelled on ${marketplace.brandLabel} show up here.`" />
+            <MpEmptyState v-if="search.cancellations.trim()" v-bind="noMatch" @action="search.cancellations = ''" />
+            <MpEmptyState v-else icon="circle-x" title="No cancellations" :description="`Cancelled ${marketplace.brandLabel} orders show up here.`" />
           </template>
         </v-data-table>
       </v-card>

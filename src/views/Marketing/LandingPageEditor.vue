@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useLandingPagesStore, defaultLandingBlock, defaultLandingStyle } from '@/stores/useLandingPages'
 import type { LandingPageBlock, LandingPageBlockType, LandingPageStyle, BaseFont } from '@/stores/useLandingPages'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
@@ -49,11 +49,24 @@ const PALETTE: PaletteItem[] = [
 ]
 
 // ─── Working copy of page content (autosaved into the store, see below) ───
-const pageName = ref(page.value?.name ?? '')
-const pageUrl = ref(page.value?.url ?? '')
-const seo = ref(page.value ? { ...page.value.seo } : { description: '', pageTitle: '', redirectAfterExpiry: '', metaKeywords: '', tracking: '' })
-const blocks = ref<LandingPageBlock[]>(page.value ? page.value.blocks.map(b => ({ ...b, items: [...b.items], networks: [...b.networks], iconSet: [...b.iconSet], links: b.links.map(l => ({ ...l })) })) : [])
-const pageStyle = ref<LandingPageStyle>(page.value ? { ...page.value.style } : defaultLandingStyle())
+const pageName = ref('')
+const pageUrl = ref('')
+const seo = ref({ description: '', pageTitle: '', redirectAfterExpiry: '', metaKeywords: '', tracking: '' })
+const blocks = ref<LandingPageBlock[]>([])
+const pageStyle = ref<LandingPageStyle>(defaultLandingStyle())
+// The page these edits belong to. The address already names somewhere else by the time the last ones are saved on leaving.
+let editedId: number | undefined
+function load(id: number) {
+  const source = lpStore.pages.find(p => p.id === id)
+  editedId = source?.id
+  if (!source) return
+  pageName.value = source.name
+  pageUrl.value = source.url
+  seo.value = { ...source.seo }
+  blocks.value = source.blocks.map(b => ({ ...b, items: [...b.items], networks: [...b.networks], iconSet: [...b.iconSet], links: b.links.map(l => ({ ...l })) }))
+  pageStyle.value = { ...source.style }
+}
+load(pageId.value)
 
 const selectedId = ref<string | null>(null)
 const selected = computed(() => blocks.value.find(b => b.id === selectedId.value) ?? null)
@@ -219,8 +232,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 // ─── Autosave (debounced) ──────────────────────────────────────────────────
 const dirty = ref(false)
 let saveTimer: ReturnType<typeof setTimeout> | null = null
-// The page these edits belong to. The address already names somewhere else by the time the last ones are saved on leaving.
-const editedId = page.value?.id
 function flushSave() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   if (editedId === undefined) return
@@ -240,6 +251,20 @@ function markDirty() {
 }
 watch([blocks, pageStyle, pageName, pageUrl, seo], markDirty, { deep: true })
 onUnmounted(() => { if (dirty.value) flushSave() })
+// Another page opened from this one: the screen stays, so its last edits are saved and the next page is put in their place.
+onBeforeRouteUpdate(async (to) => {
+  if (to.params.id === String(editedId)) return
+  if (dirty.value) flushSave()
+  load(Number(to.params.id))
+  selectedId.value = null
+  undoStack.value = []
+  settingsOpen.value = false
+  previewOpen.value = to.query.preview === '1'
+  // Loading is not an edit.
+  await nextTick()
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
+  dirty.value = false
+})
 
 // ─── Topbar actions ────────────────────────────────────────────────────────
 const toast = useToast()
@@ -464,7 +489,9 @@ function saveAndClose() {
         <!-- center: canvas -->
         <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
         <div class="lpe-canvas flex-grow-1" @click.self="selectedId = null">
-          <div class="lpe-sheet" :class="`lpe-sheet--${device}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }" @click.self="selectedId = null">
+          <!-- The page is the merchant's own, on its own background: its text stays in the light theme's colours whatever the app is set to. -->
+          <v-theme-provider theme="maropostLight">
+          <div class="lpe-sheet mp-force-light v-theme--maropostLight" :class="`lpe-sheet--${device}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }" @click.self="selectedId = null">
             <div class="lpe-content" @click.self="selectedId = null">
               <div v-if="!blocks.length" class="lpe-empty text-center py-16 px-6">
                 <v-icon size="34" color="primary" class="mb-3">layout-template</v-icon>
@@ -497,6 +524,7 @@ function saveAndClose() {
               </template>
             </div>
           </div>
+          </v-theme-provider>
         </div>
 
         <!-- right: block settings or page style -->
@@ -556,11 +584,13 @@ function saveAndClose() {
             @update:model-value="v => previewDevice = v as typeof previewDevice"
           />
         </template>
-        <div class="lpe-sheet" :class="`lpe-sheet--${previewDevice}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }">
+        <v-theme-provider theme="maropostLight">
+        <div class="lpe-sheet mp-force-light v-theme--maropostLight" :class="`lpe-sheet--${previewDevice}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }">
           <div class="lpe-content">
             <LandingBlockView v-for="block in blocks" :key="block.id" :block="block" :palette="PALETTE" />
           </div>
         </div>
+        </v-theme-provider>
       </MpBuilderPreviewDialog>
 
       <MpConfirmDialog
@@ -672,6 +702,7 @@ function saveAndClose() {
 }
 .lpe-sheet {
   border-radius: 12px;
+  color: rgb(var(--v-theme-on-surface));
   box-shadow: 0 12px 32px -16px rgba(var(--v-theme-on-surface), 0.28), 0 1px 2px rgba(var(--v-theme-on-surface), 0.08);
   transition: width 0.25s ease, max-width 0.25s ease;
   min-height: 520px;

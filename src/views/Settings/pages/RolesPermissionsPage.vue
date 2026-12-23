@@ -18,6 +18,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { PRODUCT_META, PRODUCT_ORDER, type ProductKey, type Role } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -206,7 +207,7 @@ function confirmDelete() {
         v-model:hidden-columns="hiddenColumns"
         search-placeholder="Search roles"
         :headers="headers"
-        :total-count="filteredRoles.length"
+        :total-count="matchingCount(filteredRoles, visibleHeaders, search)"
       />
 
       <MpTableSkeleton v-if="loading" :rows="8" :columns="5" />

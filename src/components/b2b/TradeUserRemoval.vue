@@ -42,7 +42,7 @@ function remove() {
       <v-select v-model="replacement" label="Company admin" :items="[
         { title: 'Appoint later', value: '' },
         ...candidates.map(b => ({ title: b.name + ' · ' + b.company.name, value: b.id }))]" />
-      <p v-if="!replacement">Only the merchant can appoint a new admin. Other buyers can continue to order.</p>
+      <p v-if="!replacement" class="text-body-2">You can appoint a new admin later. Other buyers can continue to order.</p>
       <MpAlert v-if="failed" tone="error">Check the replacement and try again.</MpAlert>
     </MpFormGrid>
     <template #footer>

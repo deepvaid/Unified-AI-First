@@ -12,6 +12,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/preference_pages — "Preference Management".
 // Editor-type + page-type filters, kebab = Preview / Edit / Delete Permanently,
@@ -182,7 +183,7 @@ const toast = useToast()
         title="Preference Pages"
         search-placeholder="Search pages"
         :active-filters="activeFilterEntries"
-        :total-count="filteredPages.length"
+        :total-count="matchingCount(filteredPages, headers, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >

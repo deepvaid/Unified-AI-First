@@ -9,6 +9,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/footers — footer list with an editor-type filter,
 // a Default chip beside the default footer's name, and a kebab of
@@ -97,7 +98,7 @@ function doDelete() {
         title="Footers"
         search-placeholder="Search footers"
         :active-filters="activeFilterEntries"
-        :total-count="filteredFooters.length"
+        :total-count="matchingCount(filteredFooters, headers, search)"
         @remove-filter="editorFilter = []"
         @clear-filters="editorFilter = []"
       />

@@ -200,6 +200,49 @@ export const PickerEscape: Story = {
   },
 }
 
+/**
+ * Opened from far down a long page: the scrim covers the whole window, and a list opens under its
+ * field. The smoke check runs this with the system's Reduce Motion on, which once sent the list
+ * off-screen.
+ */
+export const OnScrolledPage: Story = {
+  parameters: overlayDocs(),
+  render: () => ({
+    components,
+    setup: () => ({ open: ref(false) }),
+    template: `
+      <div class="d-flex flex-column justify-end" style="height: 300vh">
+        <v-btn variant="outlined" class="align-self-start" @click="open = true">Add user</v-btn>
+        <MpDrawerWrapper v-model="open" title="Add user">
+          <v-text-field label="Name" />
+          <v-select label="Location" :items="['Dublin', 'Westerville']" />
+        </MpDrawerWrapper>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const body = canvasElement.ownerDocument.body
+    const trigger = within(canvasElement).getByRole('button', { name: 'Add user' })
+    trigger.scrollIntoView()
+    await expect(window.scrollY).toBeGreaterThan(0)
+    await fireEvent.click(trigger)
+
+    const picker = await within(body).findByRole('combobox', { name: 'Location' })
+    const scrim = body.querySelector('.v-navigation-drawer__scrim')!.getBoundingClientRect()
+    await expect(scrim.top).toBeLessThanOrEqual(0)
+    await expect(scrim.bottom).toBeGreaterThanOrEqual(window.innerHeight)
+
+    picker.focus()
+    await fireEvent.keyDown(picker, { key: 'ArrowDown' })
+    await waitFor(() => {
+      const field = picker.closest('.v-field')!.getBoundingClientRect()
+      const list = body.querySelector('.v-menu > .v-overlay__content')!.getBoundingClientRect()
+      expect(Math.abs(list.left - field.left)).toBeLessThan(2)
+      expect(Math.abs(list.top - field.bottom)).toBeLessThan(12)
+    })
+  },
+}
+
 // ── Template: Variants · Sizes · States ──────────────────────────────────────
 
 /**

@@ -45,7 +45,7 @@ function bar(options: { tabs?: boolean; query?: string; openOnLoad?: boolean } =
             :tabs="tabs"
             placeholder="Find or Ask"
             ariaLabel="Search this workspace"
-            shortcut="⌘K"
+            shortcut="K"
             @select="(item) => { chosen = item.title; open = false }"
           >
             <template #brand><v-icon size="13" color="secondary">sparkles</v-icon> Da Vinci</template>
@@ -94,7 +94,7 @@ query changes, and acts on \`select\`.
   :tabs="['All', 'Commerce', 'Marketing']"
   placeholder="Find or Ask"
   ariaLabel="Search this workspace"
-  shortcut="⌘K"
+  shortcut="K"
   @select="go"
 />
 \`\`\`
@@ -124,7 +124,7 @@ query changes, and acts on \`select\`.
     tabs: { control: false, description: 'Type tabs above the list. Fewer than two shows none.' },
     placeholder: { control: 'text' },
     ariaLabel: { control: 'text', description: 'Names the field: it has no visible label.' },
-    shortcut: { control: 'text', description: 'The keyboard shortcut shown in the field. Empty for none.' },
+    shortcut: { control: 'text', description: 'The letter that, with ⌘ on a Mac and Ctrl elsewhere, goes to the field. The field shows it. Empty for none.' },
     select: { control: false, description: 'Event — the row that was chosen.', table: { category: 'events' } },
     brand: { control: false, description: 'Slot — a mark at the end of the panel footer.', table: { category: 'slots' } },
   },

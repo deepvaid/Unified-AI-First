@@ -15,6 +15,7 @@ import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { matchingCount } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -112,7 +113,7 @@ function exportCsv() {
         v-model:search="search"
         title="All Campaigns"
         :active-filters="activeFilterEntries"
-        :total-count="filteredCampaigns.length"
+        :total-count="matchingCount(filteredCampaigns, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

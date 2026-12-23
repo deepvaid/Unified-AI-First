@@ -323,7 +323,7 @@ const searchGroups = computed(() => {
           :tabs="paletteTypeTabs"
           placeholder="Find or Ask"
           ariaLabel="Universal AI search"
-          shortcut="⌘K"
+          shortcut="K"
           @select="(item) => (item as PaletteItem).run()"
         >
           <template #brand><v-icon size="13" color="secondary">sparkles</v-icon> Da Vinci</template>

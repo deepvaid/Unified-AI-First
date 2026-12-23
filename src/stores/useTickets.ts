@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type { TicketChannel, TicketFolder, TicketPriority, TicketStatus } from '@/service/model'
 import { hasDraftContent, type ComposerMode, type TicketDraft } from '@/service/drafts'
 import { changedTickets, draftsKey, readDesk, readDrafts, serviceKey, withKeptTickets, writeDrafts, writeService } from '@/service/storage'
+import { nextInTurn } from '@/service/replies'
 import { emptyTicketFilters, moveView as moveSavedView, viewsWithout } from '@/service/ticketFilters'
 import { browserStorage } from '@/stores/demoKeep'
 import { keepPerAccount } from '@/stores/serviceKeep'
@@ -595,7 +596,12 @@ export const useTicketsStore = defineStore('tickets', () => {
     customViews.value = customViews.value.filter(v => !(v.name === name && v.inboxId === inboxId))
   }
 
+  /** Without an agent, a ticket in a round-robin inbox goes to the next one in turn. */
   function createTicket(payload: NewTicketPayload): number {
+    const settings = useServiceSettingsStore()
+    const inTurn = !payload.assignee && settings.findInbox(payload.inboxId)?.assignment === 'round-robin'
+      ? nextInTurn(settings.agentNames, visibleTickets.value.filter(t => t.inboxId === payload.inboxId))
+      : ''
     const id = Math.max(1500, ...tickets.value.map(t => t.id)) + 1
     const now = new Date().toISOString()
     const ticket: Ticket = {
@@ -609,7 +615,7 @@ export const useTicketsStore = defineStore('tickets', () => {
       priority: payload.priority,
       channel: payload.channel,
       type: payload.type,
-      assignee: payload.assignee,
+      assignee: payload.assignee || inTurn,
       group: 'General',
       inboxId: payload.inboxId,
       tags: payload.tags,
@@ -622,7 +628,7 @@ export const useTicketsStore = defineStore('tickets', () => {
         author: payload.customer,
         role: 'customer',
         action: payload.channel ? `reported via ${payload.channel}` : 'reported',
-        to: 'support@maropost.com',
+        to: settings.emailsFor(payload.inboxId).find(e => e.isDefault)?.address,
         time: now,
         body: payload.description,
         attachments: payload.attachments?.length ? [...payload.attachments] : undefined,
@@ -630,6 +636,7 @@ export const useTicketsStore = defineStore('tickets', () => {
       activities: [{ id: nextRowId(id, []), actor: me(), time: now, text: 'Ticket created' }],
       linkedOrderId: null,
     }
+    if (inTurn) pushActivity(ticket, 'System', `Assigned to ${inTurn} by round robin`)
     tickets.value.unshift(ticket)
     return id
   }

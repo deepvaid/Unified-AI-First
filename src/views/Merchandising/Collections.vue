@@ -21,6 +21,7 @@ import {
   type SmartCollection,
 } from '@/stores/useMerchandising'
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
+import { matchingCount } from '@/utils/matchingCount'
 
 const links = useMerchLinks()
 const router = useRouter()
@@ -144,7 +145,7 @@ function submitCreate() {
         :quick-filter="filterTypeQuickFilter"
         v-model:search="search"
         search-placeholder="Filter collections…"
-        :total-count="filteredCollections.length"
+        :total-count="matchingCount(filteredCollections, headers, search)"
       />
 
       <v-data-table

@@ -36,6 +36,8 @@ const { useMaropayStore } = await import('@/stores/useMaropay')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { useSubscriptionsStore } = await import('@/stores/useSubscriptions')
 const { useAccountsStore } = await import('@/stores/useAccounts')
+const { useRbacStore } = await import('@/stores/useRbac')
+const { useRefundsStore } = await import('@/stores/useRefunds')
 const { parseDecimal } = await import('@/maropay/money')
 const { linePlan } = await import('@/subscriptions/plans')
 const { VITAHEAL_STARTER_KIT_ID, VITAHEAL_UNWIND_REFILL_ID } = await import('@/storefront/vitahealDemo')
@@ -185,6 +187,18 @@ test('a refund leaves the stock alone; cancelling the refunded order, still here
   assert.equal(left(tab, item), had - 2)
   assert.equal(tab.commerce.cancelOrder(order.id), true)
   assert.equal(left(tab, item), had)
+})
+
+test('a refund through the store’s payment provider says why and who in the Refunds report, after a reload too', async () => {
+  openBrowser()
+  const tab = openTab()
+  const order = buy([{ ...stocked(tab), qty: 2 }])(tab)!
+  assert.equal(tab.commerce.refundOrder(order.id, '20.00', 'Late delivery').ok, true)
+  await settle()
+  const me = useRbacStore().currentUser!.name
+  for (const refunds of [useRefundsStore(), (openTab(), useRefundsStore())]) {
+    assert.deepEqual(refunds.refunds.filter((row) => row.orderId === order.id).map((row) => [row.amount, row.reason, row.by]), [[20, 'Late delivery', me]])
+  }
 })
 
 test('too few where the order ships from: the rest comes from another location, and goes back there', () => {
@@ -364,4 +378,17 @@ test('a payments reset forgets the orders: the next one with the same number giv
   await settle()
   assert.deepEqual(JSON.parse(memory.get(LEDGER)!).webOrders, {})
   assert.ok(useAccountsStore().activeId)
+})
+
+test('a store order’s refunds stay on its timeline after a reload, once each', async () => {
+  openBrowser()
+  const first = openTab()
+  const line = stocked(first)
+  const order = buy([{ productId: line.productId, sku: line.sku, qty: 1 }])(first)!
+  const refunds = (tab: Tab) => tab.commerce.getOrderById(order.id)!.timeline.filter((e) => e.text.startsWith('Refund of')).map((e) => e.text)
+  assert.equal(first.commerce.refundOrder(order.id, '5.00', 'Damaged').ok, true)
+  assert.equal(refunds(first).length, 1)
+  assert.match(refunds(first)[0]!, /\$5\.00 issued .* — Damaged$/)
+  await settle()
+  assert.deepEqual(refunds(openTab()), refunds(first))
 })
