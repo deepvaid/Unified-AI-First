@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { computed } from 'vue'
 import StockAdjustmentRequest from './StockAdjustmentRequest.vue'
-import { isolateStorage } from '@/stories/decorators'
+import { freshStock, isolateStorage } from '@/stories/decorators'
 import { useCommerceStore } from '@/stores/useCommerce'
 
 const CAP = 'pos-CAP-001-NVY'
@@ -11,7 +11,7 @@ const meta = {
   title: 'Product/Products/StockAdjustmentRequest',
   component: StockAdjustmentRequest,
   tags: ['autodocs'],
-  decorators: [isolateStorage],
+  decorators: [freshStock, isolateStorage],
   parameters: {
     docs: {
       description: {

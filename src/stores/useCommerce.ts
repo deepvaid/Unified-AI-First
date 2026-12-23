@@ -1133,7 +1133,9 @@ export const useCommerceStore = defineStore('commerce', () => {
    */
   function attachDemo(channelId: string): void {
     const channel = demoChannel(channelId)
-    if (channel) attachStore(channel)
+    if (!channel) return
+    attachStore(channel)
+    adoptIds()
   }
 
   /**
@@ -1191,6 +1193,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.imageUrls?.length ? { imageUrls: input.imageUrls } : {}),
       ...(input.handle ? { handle: input.handle } : {}),
     }
+    // A product that is not kept over a reload leaves its id, and its stock, to the next one.
+    forgetStock(product)
     products.value.unshift(product)
     useOnboardingStore().complete('first-product')
     return product
@@ -1335,7 +1339,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const { webOrders: webOrderStock, soldBeyond, saveProductForm: squareStock, ...stock } = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, soldBeyond, saveProductForm: squareStock, adoptIds, forgetStock, ...stock } = stockLedger(products, priceLists)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
       ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,

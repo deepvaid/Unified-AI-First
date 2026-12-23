@@ -703,7 +703,7 @@ function openVariantsWizard() {
             empty-action-label="Add options and variants"
             @empty-action="openVariantsWizard"
           />
-          <!-- That form keeps no parts, so a kit made from them is not opened in it. -->
+          <!-- That form would give a kit made from its parts stock of its own. -->
           <v-btn v-if="variantRows.length && product && !madeFromParts(product)" variant="outlined" prepend-icon="pencil" class="text-none align-self-start" @click="openVariantsWizard">
             Edit options and variants
           </v-btn>

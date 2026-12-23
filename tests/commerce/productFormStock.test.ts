@@ -193,24 +193,113 @@ test('a count kept from before a product had one stock record is still about it'
   assert.equal(load(false).stocktakes[0]!.lines[0]!.id, id)
 })
 
-test('another tab sells an item whose form was saved here: the sale stays sold', async () => {
-  const admin = load()
-  const { product, id } = catalogueProduct(admin)
-  saveForm(admin, product, form(admin, product, admin.productStock(product)))
+/** Something happens in a second tab, and the first one hears of it. */
+async function inAnotherTab(change: (shop: Store) => void) {
   await nextTick()
-  const at = admin.inventoryById.get(id)!.locationId
-  const units = stock(admin, id, at)
   setActivePinia(createPinia())
-  const shop = useCommerceStore()
-  shop.adjustStock(id, units - 10, at, 'Web', 'Web order')
+  change(useCommerceStore())
   await nextTick()
   const key = [...memory.keys()].find((k) => k.includes('commerce.inventory'))!
   window.dispatchEvent(Object.assign(new Event('storage'), { key, newValue: memory.get(key), storageArea: localStorage }))
   await nextTick()
+}
+
+test('another tab sells an item whose form was saved here: the sale stays sold', async () => {
+  const admin = load()
+  const { product, id } = catalogueProduct(admin)
+  saveForm(admin, product, form(admin, product, admin.productStock(product)))
+  const at = admin.inventoryById.get(id)!.locationId
+  const units = stock(admin, id, at)
+  await inAnotherTab((shop) => shop.adjustStock(id, units - 10, at, 'Web', 'Web order'))
   assert.equal(stock(admin, id, at), units - 10)
   saveForm(admin, product, form(admin, product, admin.productStock(product)))
   await nextTick()
   assert.equal(stock(load(false), id, at), units - 10)
+})
+
+test('the same when it was given sizes here, which another tab cannot know of', async () => {
+  const admin = load()
+  const { product, id } = catalogueProduct(admin)
+  const units = product.inventory
+  saveForm(admin, product, form(admin, product, {}, sizes(product, units - 60, 60)))
+  await inAnotherTab((shop) => shop.adjustStock(id, stock(shop, id, 'Main Warehouse') - 10, 'Main Warehouse', 'Web', 'Web order'))
+  saveForm(admin, product, form(admin, product, {}, sizes(product, units - 60, 60)))
+  await nextTick()
+  assert.equal(load(false).products.find((p) => p.id === product.id)!.inventory, units - 10)
+})
+
+test('two sizes with no SKU of their own: after a reload the rest of the count can still be approved', async () => {
+  const store = load()
+  const { product } = catalogueProduct(store)
+  const detail = sizes(product, 20, 20)
+  for (const v of detail.variantsList) v.sku = ''
+  saveForm(store, product, form(store, product, {}, detail))
+  const other = store.inventory.find((row) => row.id.startsWith('product-') && !row.fromParts && !row.id.startsWith(`product-${product.id}-`) && !row.id.includes(':') && row.stockByLocation[row.locationId]! > 5)!
+  const rows = [...store.inventory.filter((row) => row.id.startsWith(`product-${product.id}-`)), other]
+  assert.equal(rows.length, 3)
+  const id = store.startStocktake(rows, other.locationId, 'Selected SKUs', false, 'Ben')
+  const count = take(store, id)
+  for (const line of count.lines) line.counted = line.id === other.id ? line.expected - 2 : line.expected
+  Object.assign(count, { note: 'Shrinkage', status: 'In review' })
+  assert.equal(store.submitStocktake(id, 'Ben'), true)
+  const units = other.stockByLocation[other.locationId]!
+  await nextTick()
+  const again = load(false)
+  assert.equal(again.postStocktake(id, 'Ana'), true)
+  assert.equal(stock(again, other.id, other.locationId), units - 2)
+})
+
+test('a catalogue product has its first SKU back after a reload: its stock and a request are still its own', async () => {
+  const store = load()
+  const { product, id } = catalogueProduct(store)
+  const sku = product.sku
+  const input = form(store, product, {})
+  input.detail.variantsList = []
+  store.saveProductForm(product.id, { ...input, inventory: product.inventory, sku: 'NEW-1' }, 'Ana')
+  const renamed = `product-${product.id}-NEW-1`
+  const at = store.inventoryById.get(renamed)!.locationId
+  store.adjustStock(renamed, 40, at, 'Ana', 'Recount')
+  const request = store.requestAdjustment(renamed, 35, at, 'Ben', 'Damaged')
+  assert.ok(request)
+  await nextTick()
+  const again = load(false)
+  assert.deepEqual([again.products.find((p) => p.id === product.id)!.sku, stock(again, id, at)], [sku, 40])
+  assert.equal(again.postStocktake(request, 'Ana'), true)
+  assert.equal(stock(again, id, at), 35)
+})
+
+test('variants switched on with none added yet: the lines add up, and a reload shows the same', async () => {
+  const store = load()
+  const { product } = catalogueProduct(store)
+  const units = product.inventory
+  saveForm(store, product, form(store, product, { ...store.productStock(product), 'Main Warehouse': 50 }))
+  assert.equal(product.inventory, units + 50)
+  saveForm(store, product, form(store, product, {}, { hasVariants: true, variantsList: [] }))
+  assert.deepEqual([product.inventory, units + moved(store)], [0, 0])
+  await nextTick()
+  assert.equal(load(false).products.find((p) => p.id === product.id)!.inventory, 0)
+})
+
+test('a new product starts with its own stock, not with what an earlier one left under its id', async () => {
+  const store = load()
+  const blank = (units: number) => ({ ...form(store, store.products[0]!, { 'Main Warehouse': units }), name: 'New', sku: '', inventory: units })
+  const first = store.createProduct(blank(80))
+  const row = store.inventory.find((item) => item.id.startsWith(`product-${first.id}-`))!
+  store.adjustStock(row.id, 25, 'Main Warehouse', 'Ana', 'Recount')
+  store.deleteProduct(first.id)
+  const second = store.createProduct(blank(100))
+  assert.equal(second.id, first.id)
+  await inAnotherTab((shop) => shop.adjustStock(CAP, 3, AT, 'Ana', 'Recount'))
+  assert.equal(store.products.find((p) => p.id === second.id)!.inventory, 100)
+})
+
+test('an untouched save keeps where a product is held, what it costs and what is on its way', () => {
+  const store = load()
+  const { product, id } = catalogueProduct(store)
+  const was = store.inventoryById.get(id)!
+  saveForm(store, product, form(store, product, store.productStock(product)))
+  const now = store.inventoryById.get(id)!
+  assert.deepEqual([now.locationId, now.cost, now.incoming], [was.locationId, was.cost, was.incoming])
 })
 
 test('a new SKU leaves the stock where it is', () => {

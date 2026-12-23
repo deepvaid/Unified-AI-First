@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { ref } from 'vue'
 import AdjustStockDrawer from './AdjustStockDrawer.vue'
-import { isolateStorage, overlayDocs } from '@/stories/decorators'
+import { freshStock, isolateStorage, overlayDocs } from '@/stories/decorators'
 import { useCommerceStore } from '@/stores/useCommerce'
 
 const LOCATIONS = [{ id: 'loc-bondi', name: 'Bondi Junction' }, { id: 'loc-chadstone', name: 'Chadstone' }]
@@ -23,7 +23,7 @@ const meta = {
   title: 'Product/Products/AdjustStockDrawer',
   component: AdjustStockDrawer,
   tags: ['autodocs'],
-  decorators: [isolateStorage],
+  decorators: [freshStock, isolateStorage],
   parameters: {
     ...overlayDocs('760px'),
     docs: {

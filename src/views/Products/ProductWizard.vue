@@ -424,6 +424,7 @@ function save(publishStatus: PublishStatus) {
   }
   if (droppedVariant.value) {
     step.value = 3
+    void nextTick(() => document.querySelector('.pw-dropped')?.scrollIntoView({ block: 'center' }))
     return
   }
   // A swatch typed as something that is not a colour is never saved over in silence.
@@ -435,6 +436,7 @@ function save(publishStatus: PublishStatus) {
   const built = buildDetail()
   const detail = { ...built, variantsList: withLiveStock(built.variantsList) }
   const channelIds = productStores.channelIds(salesChannels.value)
+  const edited = store.products.find(p => p.id === editingId.value)
   const input: ProductDraftInput = {
     name: title.value.trim(),
     sku: sku.value.trim(),
@@ -443,7 +445,9 @@ function save(publishStatus: PublishStatus) {
     price: representativePrice(),
     inventory: totalStock(detail.variantsList),
     variants: activeVariants.value.length,
-    type: 'product',
+    // A kit with stock of its own keeps its parts, which are not edited here.
+    type: edited?.type ?? 'product',
+    components: edited?.components,
     publishStatus,
     detail,
     collections: [...collections.value],
@@ -826,7 +830,7 @@ onMounted(() => {
 
         <!-- Step 3 — Variants -->
         <template v-else>
-          <MpAlert v-if="droppedVariant" tone="error">{{ droppedVariant }}</MpAlert>
+          <MpAlert v-if="droppedVariant" tone="error" class="pw-dropped">{{ droppedVariant }}</MpAlert>
           <MpAlert v-if="isEdit && !mayApprove" tone="info" live="off">To change stock, save this product and use Adjust stock in Inventory. {{ whoApproves }} can change a SKU or stop tracking.</MpAlert>
           <MpAlert v-if="sellWarnings.length" tone="warning" title="Before you publish">
             {{ sellWarnings.join(' ') }}

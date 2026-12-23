@@ -72,9 +72,21 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   const variantName = (p: Product, v: Pick<ProductVariant, 'title'>) => (v.title && p.detail!.variantsList.length > 1 ? p.name + ' · ' + v.title : p.name)
   const byLocation = (stock: Record<string, number>): Balances => Object.fromEntries(Object.entries(stock).map(([name, n]) => [locationKey(name), n]))
   const byName = (balances: Balances) => Object.fromEntries(Object.entries(balances).map(([id, n]) => [locationName(id), n]))
-  watch(() => ledger.value.balances, saved => {
+  // A catalogue product's form is not kept in this browser: after a reload it has its first SKU back, and no
+  // sizes. Its stock is kept, one split per product, whichever SKU it was filed under.
+  const productOf = (id: string) => Number(/^product-(\d+)-/.exec(id)?.[1] ?? NaN)
+  const keptIds = computed(() => new Map(Object.keys(ledger.value.balances).map(id => [productOf(id), id])))
+  const keptStock = (p: Product): Balances | undefined => ledger.value.balances[key(p)] ?? ledger.value.balances[keptIds.value.get(p.id) ?? '']
+  /** Without `balances`, nothing is kept for the product from here on. */
+  function keepStock(p: Product, balances?: Balances) {
+    // One figure that is not a count of units would lose the whole ledger on the next start (validLedger).
+    if (balances && !Object.values(balances).every(validUnits)) return
+    for (const id of Object.keys(ledger.value.balances)) if (productOf(id) === p.id) delete ledger.value.balances[id]
+    if (balances) ledger.value.balances[key(p)] = balances
+  }
+  watch(() => ledger.value.balances, () => {
     for (const p of products.value) {
-      const split = saved[key(p)]
+      const split = keptStock(p)
       const variant = only(p)
       if (!split || p.channelIds?.length || (p.detail?.variantsList?.length && !variant)) continue
       // Its form was saved in this tab, and its stock has changed in another since.
@@ -92,17 +104,19 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
+      const i = Math.abs(p.id - 1000)
+      const primary = warehouses[i % warehouses.length]!.id
+      // What the catalogue knows of a product, its form saved or not.
+      const catalogue = p.channelIds?.length || variants?.length && !only(p) ? undefined : { cost: CATALOGUE[p.id - 1000]?.cost, incoming: (i * 37) % 500 }
       if (variants?.length) {
         for (const v of variants) {
           if (!v.manageInventory) continue
           const split = byLocation(v.stock)
           const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
-          add(variantKey(p, v), variantName(p, v), v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || undefined, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
+          add(variantKey(p, v), variantName(p, v), v.sku || p.sku, p.category, catalogue && primary in split ? primary : Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || catalogue?.cost, catalogue?.incoming, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
         }
       } else {
-        const i = Math.abs(p.id - 1000)
-        const primary = warehouses[i % warehouses.length]!.id
-        const saved = ledger.value.balances[key(p)]
+        const saved = keptStock(p)
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
         add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, p.imageUrls?.[0])
         if (madeFromParts(p)) rows[rows.length - 1]!.fromParts = true
@@ -116,11 +130,28 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     return rows
   })
   const inventoryById = computed(() => new Map(inventory.value.map(row => [row.id, row])))
+  /**
+   * What is written down about an item that goes by another id by now. A product sold as one thing used
+   * to go by its variant, and a catalogue product has its first SKU back after a reload.
+   */
+  function adoptIds() {
+    const rowFor = (id: string) => {
+      if (inventoryById.value.has(id)) return undefined
+      const p = products.value.find(item => item.id === productOf(id))
+      const variant = /:(\d+)$/.exec(id)?.[1]
+      return p && (!variant || only(p)?.id === Number(variant)) ? inventoryById.value.get(key(p)) : undefined
+    }
+    for (const take of ledger.value.counts.filter(isOpen)) {
+      for (const line of take.lines) {
+        const row = rowFor(line.id)
+        if (row && !take.lines.some(other => other.id === row.id)) Object.assign(line, { id: row.id, sku: row.sku, barcode: row.barcode })
+      }
+    }
+    for (const move of ledger.value.history) move.item = (move.item && rowFor(move.item)?.id) || move.item
+  }
+  adoptIds()
   // A count saved before products had barcodes can be scanned too, and one saved before lines had a cost has a value.
-  /** A product sold as one thing went by its variant once a store sold it or its form was saved. */
-  const plainId = (id: string) => (inventoryById.value.has(id) ? id : id.replace(/:\d+$/, ''))
   for (const take of ledger.value.counts) {
-    if (isOpen(take)) for (const line of take.lines) if (inventoryById.value.get(plainId(line.id))?.sku === line.sku) line.id = plainId(line.id)
     // Kits made from their parts are no longer counted (`fromParts`).
     if (isOpen(take)) take.lines = take.lines.filter(line => !inventoryById.value.get(line.id)?.fromParts)
     for (const line of take.lines) {
@@ -128,7 +159,6 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       line.cost ??= inventoryById.value.get(line.id)?.cost
     }
   }
-  for (const move of ledger.value.history) if (move.item && inventoryById.value.get(plainId(move.item))?.sku === move.sku) move.item = plainId(move.item)
   /** An item's lines in the counts that are open, at one location or anywhere. */
   const countsOf = (id: string, location?: string) => ledger.value.counts
     .filter(take => isOpen(take) && (!location || take.location === location)).flatMap(take => take.lines.filter(line => line.id === id))
@@ -149,25 +179,23 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     if (p && variant) {
       variant.stock = byName(balances)
       p.inventory = totalStock(p.detail!.variantsList)
-      keepStock(p)
-    } else {
-      ledger.value.balances[row.id] = balances
-      if (p) p.inventory = totalUnits(balances)
-    }
+      moveKept(p, row.stockByLocation, balances)
+    } else if (p) {
+      keepStock(p, balances)
+      p.inventory = totalUnits(balances)
+    } else ledger.value.balances[row.id] = balances
     if (p) p.status = stockStatus(p.inventory)
     if (p) refreshKits(p)
   }
   /**
-   * What a reload starts a catalogue product from: its form is not kept in this browser, its stock is.
-   * A store's own products are kept with the store.
+   * What is kept for a product with variants moves by as much as they did, so what another tab sold of it
+   * stays sold. A store's own products are kept with the store.
    */
-  function keepStock(p: Product) {
-    const tracked = p.detail?.variantsList.filter(v => v.manageInventory) ?? []
-    if (p.channelIds?.length || !tracked.length) return
-    const total: Balances = {}
-    for (const v of tracked) for (const [at, n] of Object.entries(byLocation(v.stock))) total[at] = (total[at] ?? 0) + n
-    // One figure that is not a count of units would lose the whole ledger on the next start (validLedger).
-    if (Object.values(total).every(validUnits)) ledger.value.balances[key(p)] = total
+  function moveKept(p: Product, before: Balances, after: Balances) {
+    if (p.channelIds?.length || madeFromParts(p)) return
+    const kept = keptStock(p)
+    keepStock(p, kept ? Object.fromEntries(Object.keys({ ...kept, ...before, ...after })
+      .map(at => [at, Math.max(0, (kept[at] ?? 0) + (after[at] ?? 0) - (before[at] ?? 0))])) : allStock(stockUnits(p)))
   }
   /** The kits made from this product: as many as their parts still make. */
   function refreshKits(p: Product) {
@@ -175,7 +203,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       if (!madeFromParts(kit) || !kit.components!.some(part => part.productId === p.id)) continue
       const units = kitUnits(kit, products.value)
       if (!Number.isFinite(units)) continue
-      delete ledger.value.balances[key(kit)]
+      keepStock(kit)
       kit.inventory = units
       kit.status = stockStatus(units)
     }
@@ -210,6 +238,11 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     if (!variants.length) return row && !row.fromParts ? [{ who: 0, id: row.id, sku: row.sku, name: row.name, tracked: true, stockByLocation: { ...row.stockByLocation } }] : []
     return variants.map(v => ({ who: only(p) ? 0 : v.id, id: variantKey(p, v), sku: v.sku || p.sku, name: variantName(p, v), tracked: v.manageInventory, stockByLocation: byLocation(v.stock) }))
   }
+  function allStock(units: { stockByLocation: Balances }[]) {
+    const total: Balances = {}
+    for (const { stockByLocation } of units) for (const [at, n] of Object.entries(stockByLocation)) total[at] = (total[at] ?? 0) + n
+    return total
+  }
   /**
    * Saves a product's own form, and squares the ledger with it. Stock typed there is written down like
    * any other change by hand, a variant dropped or added with units in it included. Open counts,
@@ -217,21 +250,21 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
    */
   function saveProductForm(p: Product, save: () => void, actor: string) {
     const before = stockUnits(p)
-    const oldKey = key(p)
+    const inStore = !!p.channelIds?.length
     save()
-    // With no variants of its own, its stock is only here, under the SKU.
-    if (key(p) !== oldKey && !p.detail?.variantsList.length && before[0]) ledger.value.balances[key(p)] = before[0].stockByLocation
     const after = stockUnits(p)
+    const write = (unit: typeof before[number], was: Balances, now: Balances) => record({ ...unit, stockByLocation: was },
+      { ...Object.fromEntries(Object.keys(was).map(at => [at, 0])), ...now }, actor, 'Product edited', undefined, true)
     for (const was of before) {
       const now = after.find(unit => unit.who === was.who)
       if (now) follow(was, now)
-      if (now?.tracked) record({ ...now, stockByLocation: was.stockByLocation }, now.stockByLocation, actor, 'Product edited', undefined, true)
-      if (!now && was.tracked) record(was, Object.fromEntries(Object.keys(was.stockByLocation).map(at => [at, 0])), actor, 'Product edited', undefined, true)
+      if (now?.tracked) write(now, was.stockByLocation, now.stockByLocation)
+      if (!now && was.tracked) write(was, was.stockByLocation, {})
     }
-    for (const now of after) {
-      if (now.tracked && !before.some(was => was.who === now.who)) record({ ...now, stockByLocation: {} }, now.stockByLocation, actor, 'Product edited', undefined, true)
-    }
-    keepStock(p)
+    for (const now of after) if (now.tracked && !before.some(was => was.who === now.who)) write(now, {}, now.stockByLocation)
+    // While a store sold it, its stock was kept with the store: what is kept here is from before that.
+    if (inStore) keepStock(p)
+    moveKept(p, allStock(before), allStock(after))
     refreshKits(p)
   }
   /** An item goes by another id or SKU from now on: what is open or already written down is still about it. */
@@ -356,6 +389,6 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
   const webOrders = { stockedIn, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
-  return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, requestAdjustment, saveProductForm, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
+  return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, requestAdjustment, saveProductForm, adoptIds, forgetStock: (p: Product) => keepStock(p), transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }
