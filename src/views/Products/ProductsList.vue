@@ -13,6 +13,8 @@ import { formatStorePrice } from '@/storefront/price'
 import { notBuyable } from '@/storefront/catalog'
 import { useToast } from '@/composables/useToast'
 import { useProductStores } from '@/composables/useProductStores'
+import { useStockApproval } from '@/composables/useStockApproval'
+import { madeFromParts } from '@/commerce/webOrderStock'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -242,13 +244,24 @@ const confirmDelete = ref(false)
 const pendingDelete = ref<Product | null>(null)
 const bulkDelete = ref(false)
 
+// Deleting a product takes its stock off with it, so it needs the same yes as taking it off by hand.
+// A kit made from its parts has none of its own.
+const { mayApprove, whoApproves } = useStockApproval()
+function deletable(products: Product[]) {
+  const stocked = mayApprove.value ? undefined : products.find(p => p.inventory > 0 && !madeFromParts(p))
+  if (stocked) toast.warning(`${stocked.name} still has ${stocked.inventory.toLocaleString()} in stock. Ask ${whoApproves.value} to delete it.`)
+  return !stocked
+}
+
 function askDelete(product: Product) {
+  if (!deletable([product])) return
   pendingDelete.value = product
   bulkDelete.value = false
   confirmDelete.value = true
 }
 
 function askBulkDelete() {
+  if (!deletable(store.products.filter(p => selected.value.includes(p.id)))) return
   pendingDelete.value = null
   bulkDelete.value = true
   confirmDelete.value = true

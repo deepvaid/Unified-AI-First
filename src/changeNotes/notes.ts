@@ -52,6 +52,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     area: 'Commerce',
   },
   {
+    id: 'stock-taken-off-by-hand-is-approved',
+    date: '2026-12-23',
+    title: 'Taking stock off by hand can need approval too',
+    body: 'Someone in the Stock Counter role can still add stock at once, but what they take off goes to a manager with a reason, and stock stays as it is until it is approved. Owners and managers adjust stock as before. Stock changed on a product’s own form now shows in Movements. “Try approving” on Stocktakes shows it.',
+    area: 'Commerce',
+    to: { name: 'Inventory', query: { view: 'stocktakes' } },
+  },
+  {
     id: 'menu-by-keyboard',
     date: '2026-12-23',
     title: 'The side menu works by keyboard, and pages open at their top',
@@ -92,7 +100,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'stocktakes-can-be-approved',
     date: '2026-12-23',
     title: 'A stocktake can go to a manager for approval',
-    body: 'Give someone the new Stock Counter role and their counts wait for approval; everyone who could post still can. The manager sees the largest differences first, in units and value, and approves or asks for some items to be counted again. Selling goes on while a count waits. “Try approving a count” on Stocktakes shows it.',
+    body: 'Give someone the new Stock Counter role and their counts wait for approval; everyone who could post still can. The manager sees the largest differences first, in units and value, and approves or asks for some items to be counted again. Selling goes on while a count waits. “Try approving” on Stocktakes shows it.',
     area: 'Commerce',
     to: { name: 'Inventory', query: { view: 'stocktakes' } },
   },
