@@ -867,7 +867,7 @@ onMounted(() => {
                 <div v-for="variant in generatedVariants" :key="variant.id" class="pw-variant pw-amounts">
                   <MpFormGrid :cols="2">
                     <MpFormSection :title="variant.title" />
-                    <v-text-field v-model="variant.sku" label="SKU" class="mp-form-grid__full" />
+                    <v-text-field v-model="variant.sku" label="SKU" placeholder="Auto-generated if blank" class="mp-form-grid__full" />
                     <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.costPrice, 'cost') ?? undefined" />
                     <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
                     <v-switch v-model="variant.manageInventory" label="Manage Inventory" />
