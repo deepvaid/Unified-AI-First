@@ -44,11 +44,13 @@ const filterCourierQuickFilter = {
 }
 
 
-// Dispatched = fulfillmentStatus "Shipped" (order.status carries the sales state, not dispatch).
+// Dispatched = fulfillmentStatus "Shipped" (order.status carries the sales state, not dispatch). A sale
+// at the register is "Shipped" too, over the counter: no courier took it, so it is not a dispatch.
 const dispatchedOrders = computed(() =>
   store.orders.filter(
     (o) =>
       o.fulfillmentStatus === 'Shipped' &&
+      o.channelType !== 'offline_store' &&
       isWithinRange(o.date, dateRange.value) &&
       (filterCourier.value.length === 0 || (o.courier != null && filterCourier.value.includes(o.courier))),
   ),

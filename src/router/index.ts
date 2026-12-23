@@ -4,6 +4,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { currentRoutes } from '@/current/routes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
+import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDemoTourStore } from '@/stores/useDemoTour'
 import { metaAccess } from './access'
@@ -602,6 +603,8 @@ router.beforeEach((to) => {
   // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
   if (to.meta.currentApp) return true
   const accounts = useAccountsStore()
+  // The plan decides what the account subscribes to, so its store has to be there before the gate asks.
+  usePlgStore()
 
   // Keep the active account in sync with the account in the URL, so every
   // subscription gate (sidebar locks, chatbot capabilities, billing, settings)

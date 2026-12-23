@@ -64,7 +64,7 @@ export const BLACK_FRIDAY_PROMO: Promo = {
       cycle: 'annual',
       percentOff: 0.125,
       invoices: 1,
-      description: 'Black Friday: 30% off first year',
+      description: 'Black Friday: extra 12.5% off first year',
     },
   },
 }

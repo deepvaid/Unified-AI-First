@@ -1,3 +1,4 @@
+import type { DashboardTimeBasis } from './metricCatalog'
 import type { DashboardDatePreset } from './types'
 
 // Pure data (type-only import) so the Da Vinci widget resolver can name the
@@ -13,4 +14,16 @@ export const DASHBOARD_RANGE_LABELS: Record<DashboardDatePreset, string> = {
   year_to_date: 'This year so far',
   black_friday_cyber_monday: 'Black Friday Cyber Monday',
   custom: 'Custom range',
+}
+
+/** What a widget that does not follow the dashboard's dates covers instead (`timeBasis` in metricCatalog.ts). */
+export const TIME_BASIS_LABELS: Record<DashboardTimeBasis, string> = {
+  sends: 'Latest sends',
+  latest: 'Most recent',
+  all_time: 'All time',
+  month: 'This month so far',
+  now: 'Right now',
+  today: 'Today',
+  last_30_days: 'Last 30 days',
+  last_12_months: 'Last 12 months',
 }
