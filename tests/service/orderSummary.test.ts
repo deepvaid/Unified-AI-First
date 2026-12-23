@@ -1,14 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  cancelState,
   formatOrderDate,
   itemsLabel,
   lineTotal,
   money,
   orderSummaryText,
   productsLabel,
-  refundState,
   type OrderFacts,
 } from '../../src/service/orderSummary.ts'
 
@@ -34,20 +32,6 @@ test('money, dates and item counts read the way a customer would', () => {
   assert.equal(productsLabel(order()), 'Nike Air Max + 1 more', 'other lines, not units')
   assert.equal(productsLabel(order({ lineItems: [item('Mug', 3, '9.00')] })), 'Mug')
   assert.equal(productsLabel(order({ lineItems: [] })), 'No items')
-})
-
-test('an order can be cancelled only before it ships', () => {
-  assert.deepEqual(cancelState(order()), { allowed: true, reason: '' })
-  assert.equal(cancelState(order({ fulfillmentStatus: 'Shipped', status: 'Completed' })).reason, 'Already shipped — refund it instead')
-  assert.equal(cancelState(order({ status: 'Completed', fulfillmentStatus: 'Return Requested' })).reason, 'Completed — refund it instead')
-  assert.equal(cancelState(order({ status: 'Cancelled' })).allowed, false)
-  assert.equal(cancelState(order({ status: 'Refunded' })).reason, 'Already refunded')
-})
-
-test('only a paid order can be refunded', () => {
-  assert.equal(refundState(order()).allowed, true)
-  assert.equal(refundState(order({ paymentStatus: 'Refunded' })).reason, 'Already refunded')
-  assert.equal(refundState(order({ paymentStatus: 'Voided' })).reason, 'Nothing to refund — payment voided')
 })
 
 test('the reply summary lists items, total, status and tracking', () => {

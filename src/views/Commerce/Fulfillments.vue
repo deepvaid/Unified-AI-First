@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useCommerceStore, FULFILLMENT_QUEUE_STATUSES, type FulfillmentQueueItem, type FulfillmentQueueStatus } from '@/stores/useCommerce'
-import { fulfillmentNumber } from '@/commerce/fulfillment'
+import { canSend, fulfillmentNumber } from '@/commerce/fulfillment'
+import { fulfillState, skippedText, splitByState } from '@/commerce/orderRules'
 import { downloadCsv } from '@/utils/exportCsv'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
@@ -31,7 +32,8 @@ const toast = useToast()
 function notify(text: string) { toast.success(text) }
 
 // Legacy-parity columns: ID | Order | Customer | Location | Fulfillment Status |
-// Payment Status | Product QTY | Order Status | Sales Channel | Total | Created At | Actions
+// Payment Status | Order Status | Total | Created At | Actions. The live page's Sales Channel and
+// Product QTY sit under the order number and the total: as columns they pushed Actions out of view at 1280.
 const headers = [
   { title: 'ID', key: 'id', sortable: true, width: 90 },
   { title: 'Order', key: 'orderNumber', sortable: true },
@@ -39,15 +41,13 @@ const headers = [
   { title: 'Location', key: 'location', hideBelow: 'lg' as const },
   { title: 'Fulfillment', key: 'status' },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'lg' as const },
-  { title: 'Qty', key: 'productQty', align: 'center' as const, hideBelow: 'lg' as const },
   { title: 'Order Status', key: 'orderStatus', hideBelow: 'md' as const },
-  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
   { title: 'Created At', key: 'createdAt', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 48 },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 const filters = ref({
@@ -123,7 +123,6 @@ function goToOrder(item: FulfillmentQueueItem) {
   router.push({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(item.orderId) } })
 }
 const detailRoute = (item: FulfillmentQueueItem) => ({ name: 'FulfillmentDetail', params: { accountId: accountId.value, fulfillmentId: item.id } })
-const isSent = (item: FulfillmentQueueItem) => item.status === 'Shipped' || item.status === 'Delivered'
 const total = (item: FulfillmentQueueItem) => formatMoneyParts(Number(item.total) || 0, item.currency).formatted
 
 function packItem(item: FulfillmentQueueItem) {
@@ -133,21 +132,34 @@ function deliverItem(item: FulfillmentQueueItem) {
   if (store.deliverFulfillment(item.id)) notify(`${item.orderNumber} marked delivered`)
 }
 
+/** Still to be sent: its order is not cancelled or refunded, and it has not left yet. */
+const shipState = (item: FulfillmentQueueItem) => fulfillState({ status: item.orderStatus, paymentStatus: item.paymentStatus, fulfillmentStatus: item.status })
+const canShip = (item: FulfillmentQueueItem) => shipState(item).allowed
+const awaiting = computed(() => store.fulfillments.filter(canShip).length)
+
 // Ship dialog (row + bulk) with optional tracking number
 const shipDialog = ref(false)
 const shipIds = ref<number[]>([])
 const shipTracking = ref('')
 /** A fulfillment with a label already has its tracking number: only the others can take one here. */
 const shipNeedsTracking = computed(() => shipIds.value.some((id) => !store.fulfillmentById(id)?.parcel))
+/** The selected fulfillments that stay as they are, each with why. */
+const shipSkipped = ref('')
 function askShip(ids: number[]) {
-  shipIds.value = ids
+  const { allowed, skipped } = splitByState(store.fulfillments.filter((f) => ids.includes(f.id)), shipState, (f) => fulfillmentNumber(f.id))
+  shipSkipped.value = skippedText(skipped)
+  if (!allowed.length) {
+    toast.warning(`Nothing to ship. ${shipSkipped.value}`)
+    return
+  }
+  shipIds.value = allowed.map((f) => f.id)
   shipTracking.value = ''
   shipDialog.value = true
 }
 function confirmShip() {
-  store.markShipped([...shipIds.value], shipTracking.value.trim() || undefined)
-  notify(`${shipIds.value.length} fulfillment${shipIds.value.length === 1 ? '' : 's'} marked shipped`)
-  selected.value = selected.value.filter(id => !shipIds.value.includes(id))
+  const done = store.markShipped([...shipIds.value], shipTracking.value.trim() || undefined)
+  notify([`${done.length} fulfillment${done.length === 1 ? '' : 's'} marked shipped.`, shipSkipped.value].filter(Boolean).join(' '))
+  selected.value = selected.value.filter(id => !done.includes(id))
   shipDialog.value = false
 }
 
@@ -178,7 +190,7 @@ function exportFulfillments() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Fulfillment"
-      :subtitle="`${store.fulfillments.filter(f => !isSent(f)).length} orders awaiting fulfillment`"
+      :subtitle="`${awaiting} order${awaiting === 1 ? '' : 's'} awaiting fulfillment`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportFulfillments">Export</v-btn>
@@ -272,6 +284,7 @@ function exportFulfillments() {
             :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.orderId) } }"
             class="text-primary font-weight-bold text-decoration-none"
           >{{ item.orderNumber }}</router-link>
+          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis text-no-wrap">{{ item.salesChannel }}</div>
         </template>
 
         <template v-slot:item.status="{ item }">
@@ -282,20 +295,13 @@ function exportFulfillments() {
           <MpStatusChip :status="item.paymentStatus" type="payment" size="sm" />
         </template>
 
-        <template v-slot:item.productQty="{ item }">
-          <span class="text-body-2 fq-num">{{ item.productQty }}</span>
-        </template>
-
         <template v-slot:item.orderStatus="{ item }">
           <MpStatusChip :status="item.orderStatus" type="order" size="sm" />
         </template>
 
-        <template v-slot:item.salesChannel="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ item.salesChannel }}</span>
-        </template>
-
         <template v-slot:item.total="{ item }">
           <span class="font-weight-bold text-no-wrap fq-num">{{ total(item) }}</span>
+          <div class="text-caption text-medium-emphasis text-no-wrap fq-num">{{ item.productQty }} item{{ item.productQty === 1 ? '' : 's' }}</div>
         </template>
 
         <template v-slot:item.createdAt="{ item }">
@@ -306,10 +312,10 @@ function exportFulfillments() {
           <MpRowActionsMenu ariaLabel="Fulfillment actions" :itemLabel="item.orderNumber">
             <MpMenuItem icon="package-check" title="View fulfillment" :to="detailRoute(item)"></MpMenuItem>
             <MpMenuItem icon="eye" title="View order" @click="goToOrder(item)"></MpMenuItem>
-            <MpMenuItem v-if="item.status === 'Picked'" icon="package" title="Pack" @click="packItem(item)"></MpMenuItem>
-            <MpMenuItem v-if="item.status === 'Packed'" icon="tag" title="Pick carrier" :to="detailRoute(item)"></MpMenuItem>
-            <MpMenuItem v-if="!isSent(item)" icon="truck" title="Mark shipped" @click="askShip([item.id])"></MpMenuItem>
-            <MpMenuItem v-if="item.status === 'Shipped'" icon="package-check" title="Mark delivered" @click="deliverItem(item)"></MpMenuItem>
+            <MpMenuItem v-if="item.status === 'Picked' && canShip(item)" icon="package" title="Pack" @click="packItem(item)"></MpMenuItem>
+            <MpMenuItem v-if="item.status === 'Packed' && canShip(item)" icon="tag" title="Pick carrier" :to="detailRoute(item)"></MpMenuItem>
+            <MpMenuItem v-if="canShip(item)" icon="truck" title="Mark shipped" @click="askShip([item.id])"></MpMenuItem>
+            <MpMenuItem v-if="item.status === 'Shipped' && canSend({ status: item.orderStatus, paymentStatus: item.paymentStatus })" icon="package-check" title="Mark delivered" @click="deliverItem(item)"></MpMenuItem>
           </MpRowActionsMenu>
         </template>
 
@@ -340,13 +346,16 @@ function exportFulfillments() {
       :title="`Mark ${shipIds.length === 1 ? 'fulfillment' : `${shipIds.length} fulfillments`} shipped?`"
     >
       <div class="text-body-2 text-medium-emphasis">
-        The linked order{{ shipIds.length === 1 ? '' : 's' }} will be updated to Shipped and the customer{{ shipIds.length === 1 ? '' : 's' }} notified.
+        The linked order{{ shipIds.length === 1 ? ' is updated to Shipped, and the customer sees' : 's are updated to Shipped, and their customers see' }} it on the order.
+        <template v-if="shipSkipped"> {{ shipSkipped }}</template>
       </div>
       <v-text-field
         v-if="shipNeedsTracking"
         v-model="shipTracking"
         label="Tracking number (optional)"
         placeholder="e.g. 1Z999AA10123456784"
+        hint="Left empty, a parcel without a label gets a sample number."
+        persistent-hint
       />
 
       <template #footer>

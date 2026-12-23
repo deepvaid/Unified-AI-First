@@ -1,3 +1,4 @@
+import { amountRefunded } from '@/commerce/orderRules'
 import { locations } from '@/commerce/stockLocations'
 import { defineStore } from 'pinia'
 import { computed, ref, watch, watchEffect } from 'vue'
@@ -342,7 +343,8 @@ export const useRetailStore = defineStore('retail', () => {
     const day = (date: string) => {
       const txns = on(date)
       const completed = txns.filter((o) => o.status === 'Completed')
-      const sales = completed.reduce((sum, o) => sum + parseFloat(o.total), 0)
+      // What was given back on a partly refunded sale is not a sale.
+      const sales = completed.reduce((sum, o) => sum + parseFloat(o.total) - amountRefunded(o), 0)
       return {
         sales,
         count: completed.length,
