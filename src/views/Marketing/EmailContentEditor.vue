@@ -1,31 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContentStore } from '@/stores/useContent'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpBuilderPreviewDialog from '@/components/MpBuilderPreviewDialog.vue'
+import EmailContentBlock from '@/components/marketing/EmailContentBlock.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
-
-type BlockType = 'title' | 'paragraph' | 'list' | 'image' | 'button' | 'divider' | 'spacer' | 'social' | 'html'
-
-interface EmailBlock {
-  id: string
-  type: BlockType
-  text: string
-  items: string[]
-  alt: string
-  label: string
-  url: string
-  height: number
-  align: 'left' | 'center' | 'right'
-}
+import { newBlock, type EmailBlock, type EmailBlockType } from '@/marketing/emailBlocks'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,7 +24,7 @@ const contentId = computed(() => Number(route.params.id))
 const item = computed(() => content.items.find(i => i.id === contentId.value))
 const backTo = computed(() => ({ name: 'EmailContent', params: { accountId: accountId.value } }))
 
-const PALETTE: { type: BlockType; label: string; icon: string }[] = [
+const PALETTE: { type: EmailBlockType; label: string; icon: string }[] = [
   { type: 'title', label: 'Title', icon: 'heading' },
   { type: 'paragraph', label: 'Paragraph', icon: 'text' },
   { type: 'list', label: 'List', icon: 'list' },
@@ -54,30 +42,8 @@ const ALIGN_ITEMS = [
   { value: 'right', icon: 'align-right', label: 'Align right' },
 ]
 
-let counter = 0
-function makeId() {
-  counter += 1
-  return `b${counter}`
-}
-
-function defaults(type: BlockType): EmailBlock {
-  const base: EmailBlock = { id: makeId(), type, text: '', items: [], alt: '', label: '', url: '', height: 24, align: 'left' }
-  switch (type) {
-    case 'title': return { ...base, text: 'Your headline here', align: 'center' }
-    case 'paragraph': return { ...base, text: 'Write a short, friendly paragraph to introduce this email.' }
-    case 'list': return { ...base, items: ['First point', 'Second point', 'Third point'] }
-    case 'image': return { ...base, alt: 'Hero image' }
-    case 'button': return { ...base, label: 'Shop now', url: 'https://', align: 'center' }
-    case 'html': return { ...base, text: '<!-- custom HTML -->' }
-    default: return base
-  }
-}
-
-const blocks = ref<EmailBlock[]>([
-  { ...defaults('title'), text: 'Welcome to Maropost 🎉' },
-  { ...defaults('paragraph'), text: 'Thanks for joining. Here’s everything you need to get started with your store.' },
-  { ...defaults('button'), label: 'Explore your dashboard' },
-])
+// A copy: what is typed is the content's own only once it is saved.
+const blocks = ref<EmailBlock[]>((item.value?.blocks ?? []).map(b => ({ ...b, items: [...b.items] })))
 const selectedId = ref<string | null>(blocks.value[0]?.id ?? null)
 const selected = computed(() => blocks.value.find(b => b.id === selectedId.value) ?? null)
 
@@ -90,13 +56,13 @@ const {
   leaveTitle,
   leaveMessage,
   leaveConfirmLabel,
-} = useDirtyLeaveGuard(isDirty)
+} = useDirtyLeaveGuard(isDirty, { beforeUnload: true })
 
 const toast = useToast()
 const previewOpen = ref(false)
 
-function addBlock(type: BlockType) {
-  const block = defaults(type)
+function addBlock(type: EmailBlockType) {
+  const block = newBlock(type, blocks.value)
   const idx = selectedId.value ? blocks.value.findIndex(b => b.id === selectedId.value) : blocks.value.length - 1
   blocks.value.splice(idx + 1, 0, block)
   selectedId.value = block.id
@@ -122,6 +88,7 @@ function setListText(block: EmailBlock, value: string) {
   block.items = value.split('\n')
 }
 function save() {
+  content.saveBlocks(contentId.value, blocks.value)
   savedSnapshot.value = JSON.stringify(blocks.value)
   toast.success('Content saved')
 }
@@ -130,10 +97,6 @@ function saveAndClose() {
   allowNextLeave()
   router.push(backTo.value)
 }
-
-watch(contentId, () => {
-  savedSnapshot.value = JSON.stringify(blocks.value)
-})
 </script>
 
 <template>
@@ -207,24 +170,7 @@ watch(contentId, () => {
                 </v-tooltip>
               </div>
 
-              <h2 v-if="block.type === 'title'" class="ece-title" :style="{ textAlign: block.align }">{{ block.text }}</h2>
-              <p v-else-if="block.type === 'paragraph'" class="ece-paragraph" :style="{ textAlign: block.align }">{{ block.text }}</p>
-              <ul v-else-if="block.type === 'list'" class="ece-list">
-                <li v-for="(li, i) in block.items" :key="i">{{ li }}</li>
-              </ul>
-              <div v-else-if="block.type === 'image'" class="ece-image">
-                <v-icon size="32">image</v-icon>
-                <span class="text-caption text-medium-emphasis">{{ block.alt || 'Image' }}</span>
-              </div>
-              <div v-else-if="block.type === 'button'" :style="{ textAlign: block.align }">
-                <span class="ece-button">{{ block.label }}</span>
-              </div>
-              <hr v-else-if="block.type === 'divider'" class="ece-divider" />
-              <div v-else-if="block.type === 'spacer'" :style="{ height: `${block.height}px` }" />
-              <div v-else-if="block.type === 'social'" class="ece-social" :style="{ textAlign: block.align }">
-                <v-icon>facebook</v-icon><v-icon>instagram</v-icon><v-icon>twitter</v-icon><v-icon>linkedin</v-icon>
-              </div>
-              <pre v-else-if="block.type === 'html'" class="ece-html">{{ block.text }}</pre>
+              <EmailContentBlock :block="block" />
             </div>
           </div>
         </div>
@@ -282,26 +228,7 @@ watch(contentId, () => {
 
       <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${item.name}`">
         <div class="ece-doc">
-          <template v-for="block in blocks" :key="`pv-${block.id}`">
-            <h2 v-if="block.type === 'title'" class="ece-title" :style="{ textAlign: block.align }">{{ block.text }}</h2>
-            <p v-else-if="block.type === 'paragraph'" class="ece-paragraph" :style="{ textAlign: block.align }">{{ block.text }}</p>
-            <ul v-else-if="block.type === 'list'" class="ece-list">
-              <li v-for="(li, i) in block.items" :key="i">{{ li }}</li>
-            </ul>
-            <div v-else-if="block.type === 'image'" class="ece-image">
-              <v-icon size="32">image</v-icon>
-              <span class="text-caption text-medium-emphasis">{{ block.alt || 'Image' }}</span>
-            </div>
-            <div v-else-if="block.type === 'button'" class="pa-2" :style="{ textAlign: block.align }">
-              <span class="ece-button">{{ block.label }}</span>
-            </div>
-            <hr v-else-if="block.type === 'divider'" class="ece-divider" />
-            <div v-else-if="block.type === 'spacer'" :style="{ height: `${block.height}px` }" />
-            <div v-else-if="block.type === 'social'" class="ece-social pa-2" :style="{ textAlign: block.align }">
-              <v-icon>facebook</v-icon><v-icon>instagram</v-icon><v-icon>twitter</v-icon><v-icon>linkedin</v-icon>
-            </div>
-            <pre v-else-if="block.type === 'html'" class="ece-html">{{ block.text }}</pre>
-          </template>
+          <EmailContentBlock v-for="block in blocks" :key="block.id" :block="block" />
         </div>
       </MpBuilderPreviewDialog>
 
@@ -330,8 +257,7 @@ watch(contentId, () => {
 
 <style scoped>
 /* Editor chrome (palette, canvas frame, block selection, floating controls) is on
-   tokens; the rendered email inside .ece-doc (.ece-title … .ece-html) is a
-   merchant-facing simulation and keeps its own literal type scale. */
+   tokens; the rendered email inside .ece-doc is EmailContentBlock. */
 .ece-palette__item {
   width: 100%;
   padding: var(--mp-space-8) var(--mp-space-10);
@@ -393,64 +319,6 @@ watch(contentId, () => {
 .ece-block--selected .ece-block__controls,
 .ece-block:focus-within .ece-block__controls {
   display: flex;
-}
-.ece-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.3;
-  color: rgb(var(--v-theme-on-surface));
-}
-.ece-paragraph {
-  font-size: 0.95rem;
-  line-height: 1.6;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ece-list {
-  padding-left: 20px;
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-size: 0.95rem;
-  line-height: 1.7;
-}
-.ece-image {
-  height: 160px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border-radius: 8px;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ece-button {
-  display: inline-block;
-  padding: 10px 24px;
-  background: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-primary));
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-.ece-divider {
-  border: none;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.16);
-  margin: 4px 0;
-}
-.ece-social {
-  display: flex;
-  gap: 12px;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ece-social[style*="center"] { justify-content: center; }
-.ece-social[style*="right"] { justify-content: flex-end; }
-.ece-html {
-  font-family: monospace;
-  font-size: 0.8rem;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  padding: 10px;
-  border-radius: 6px;
-  color: rgb(var(--v-theme-on-surface-variant));
-  white-space: pre-wrap;
 }
 :deep(.ece-mono textarea) {
   font-family: var(--mp-fontFamily-mono);

@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { useCampaignsStore } from '@/stores/useCampaigns'
-import { isContentItem } from '@/marketing/storage'
+import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
+import { isContentItem, isEmailBlocks } from '@/marketing/storage'
 
 /**
  * Email content — the reusable email bodies a campaign later points at.
@@ -47,6 +48,8 @@ export interface ContentItem {
   archived: boolean
   /** How many live campaigns point at this body — the source never surfaces this. */
   usedByCampaigns: number
+  /** What the email says, block by block. */
+  blocks: EmailBlock[]
 }
 
 /** An account-authored template, shown on the gallery's MY TEMPLATES tab. */
@@ -144,7 +147,7 @@ function scramble(i: number, salt: number): number {
 }
 
 function seedContent(): ContentItem[] {
-  const out: ContentItem[] = []
+  const out: Omit<ContentItem, 'blocks'>[] = []
   for (let i = 0; i < 120; i += 1) {
     const prefix = NAME_PREFIX[scramble(i, 1) % NAME_PREFIX.length]
     const suffix = NAME_SUFFIX[scramble(i, 2) % NAME_SUFFIX.length]
@@ -244,7 +247,12 @@ function seedContent(): ContentItem[] {
     archived: false,
     usedByCampaigns: 0,
   })
-  return out.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+  return out
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .map((item) => ({
+      ...item,
+      blocks: startingBlocks(item.name, 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.', 'Shop the collection'),
+    }))
 }
 
 function seedTemplates(): ContentTemplate[] {
@@ -280,7 +288,7 @@ export const useContentStore = defineStore('content', () => {
     samples: () => samples.map(item => ({ ...item })),
     isRow: isContentItem,
     read: () => items.value,
-    take: (rows) => { items.value = rows },
+    take: (rows) => { items.value = rows.map(row => (isEmailBlocks(row.blocks) ? row : { ...row, blocks: startingBlocks() })) },
   })
   const templates = ref<ContentTemplate[]>(seedTemplates())
   const library = ref<LibraryTemplate[]>(LIBRARY)
@@ -303,10 +311,18 @@ export const useContentStore = defineStore('content', () => {
     const now = new Date().toISOString()
     const item: ContentItem = {
       id: nextId(), name, editorType, createdAt: now, updatedAt: now,
-      folderId, archived: false, usedByCampaigns: 0,
+      folderId, archived: false, usedByCampaigns: 0, blocks: startingBlocks(),
     }
     items.value.unshift(item)
     return item
+  }
+
+  /** Keeps what the editor holds now: a copy, so that typing on changes nothing until the next save. */
+  function saveBlocks(id: number, blocks: readonly EmailBlock[]) {
+    const item = getItem(id)
+    if (!item) return
+    item.blocks = blocks.map(block => ({ ...block, items: [...block.items] }))
+    item.updatedAt = new Date().toISOString()
   }
 
   function moveToFolder(ids: number[], folderId: string | null) {
@@ -347,7 +363,7 @@ export const useContentStore = defineStore('content', () => {
 
   return {
     items, templates, library, activeItems, archivedItems,
-    getItem, editorSlugFor, createContent, moveToFolder, cloneContent,
+    getItem, editorSlugFor, createContent, saveBlocks, moveToFolder, cloneContent,
     setArchived, removeContent, reassignFolder, removeTemplate,
   }
 })

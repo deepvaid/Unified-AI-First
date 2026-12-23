@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'email-content-is-kept',
+    date: '2026-12-23',
+    title: 'What you write in the email content editor is saved',
+    body: 'Save used to say “Content saved” and keep nothing. Your blocks are now there after a refresh and in a copy, and the preview page shows the same email as the editor. Each sample email opens with its own headline.',
+    area: 'Platform',
+    to: { name: 'EmailContent' },
+  },
+  {
     id: 'each-record-its-own-page',
     date: '2026-12-23',
     title: 'Opening another record, or switching account, asks about unsaved changes first',
