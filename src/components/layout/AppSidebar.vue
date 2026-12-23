@@ -159,6 +159,14 @@ function onPanelKeydown(event: KeyboardEvent, group: NavGroup) {
 function onPanelClick(event: MouseEvent, group: NavGroup) {
   if (!event.detail) leavePanel(group)
 }
+// A page chosen by keyboard can turn the menu into icons, or back (Maropay, Retail): the module is then
+// another element, which takes the focus over.
+watch(effectiveRail, async () => {
+  const module = document.activeElement?.closest('#app-sidebar') && document.activeElement.getAttribute('aria-controls')
+  if (!module) return
+  await nextTick()
+  document.querySelector<HTMLElement>(`#app-sidebar [aria-controls="${module}"]`)?.focus()
+})
 const appsExpanded = ref(false)
 const flyoutOpen = ref(false)
 const flyoutGroupTitle = ref<string | null>(null)

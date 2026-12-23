@@ -112,6 +112,8 @@ async function move(id: string, dir: -1 | 1) {
   // The page moves the block's element, which takes the focus off the button that was pressed.
   const pressed = document.activeElement as HTMLElement | null
   await nextTick()
+  // A block's buttons show only while it holds the focus, unless it is the selected one: the block first.
+  pressed?.closest<HTMLElement>('.ece-block')?.focus()
   pressed?.focus()
 }
 const labelOf = (block: EmailBlock) => PALETTE.find(p => p.type === block.type)?.label

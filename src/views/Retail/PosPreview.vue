@@ -550,7 +550,8 @@ const freshLineId = ref<string | null>(null)
 let freshTimer: ReturnType<typeof setTimeout> | undefined
 function markFresh(id: string, name: string) {
   freshLineId.value = id
-  nextTick(() => screenEl.value?.querySelector(`[data-line-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }))
+  // On a phone the cart is a sheet below the screen until it is opened: scrolling to it would slide the whole register up.
+  if (!isPhone.value || cartSheetOpen.value) nextTick(() => screenEl.value?.querySelector(`[data-line-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }))
   clearTimeout(freshTimer)
   freshTimer = setTimeout(() => { freshLineId.value = null }, 1400)
   readyForNextScan()

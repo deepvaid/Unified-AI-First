@@ -1795,7 +1795,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   const shownFulfillmentOf = (order: Order): ShownFulfillment => shownFulfillment(order, fulfillmentByOrder.value.get(order.id))
   const cancelStateOf = (order: Order): ActionState => cancelState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
   const fulfillStateOf = (order: Order): ActionState => fulfillState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
-  const isToSend = (order: Order): boolean => stillToSend({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
+  // Asked of every order at once (38,000 of them), so it reads four fields rather than copying each order.
+  const isToSend = (order: Order): boolean => stillToSend({ status: order.status, paymentStatus: order.paymentStatus, pos: order.pos, fulfillmentStatus: shownFulfillmentOf(order).status })
 
   /** Cancels an order that has not shipped: the units a store order took go back into stock. An unpaid invoice for it is voided, which frees the company's credit. False when it cannot be cancelled. */
   function cancelOrder(id: number): boolean {

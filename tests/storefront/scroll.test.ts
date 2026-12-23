@@ -61,7 +61,9 @@ async function tab() {
   const { scrollBehavior: behave, notePane, isReturning } = await import(`../../src/router/scroll.ts?tab=${Math.random()}`) as typeof import('../../src/router/scroll.ts')
   // What a framed page (Settings, the store editor) scrolls in place of the window.
   const pane = { scrollTop: 0 }
-  ;(globalThis as { document?: unknown }).document = { querySelector: () => pane }
+  /** How tall the page is now, on a window of 800. */
+  const root = { scrollHeight: 100000 }
+  ;(globalThis as { document?: unknown }).document = { querySelector: () => pane, documentElement: root }
   const entries: { path: string; state: Record<string, unknown> }[] = [{ path: STORE, state: { position: 0 } }]
   let index = 0
   let popstate: (() => void) | undefined
@@ -70,6 +72,8 @@ async function tab() {
   const win = {
     scrollX: 0,
     scrollY: 0,
+    innerHeight: 800,
+    removeEventListener() {},
     history: {
       get state() { return entries[index]!.state },
       replaceState(state: Record<string, unknown>) { entries[index]!.state = state },
@@ -102,6 +106,7 @@ async function tab() {
   }
   return {
     pane,
+    root,
     /** What a list asks before it shows its loading rows. */
     drawnAgain: () => drawnAgain,
     isReturning,
@@ -198,4 +203,34 @@ test('a list knows it is come back to, so it is drawn at its full length for the
   assert.equal(t.drawnAgain(), true)
   assert.equal(t.isReturning(), false)
   t.done()
+})
+
+test('back to a page whose cards are not drawn yet waits until it is long enough', async () => {
+  const t = await tab()
+  t.click('/dashboard')
+  t.scrollTo(2500)
+  t.click('/orders')
+  t.root.scrollHeight = 818
+  const place = t.back() as unknown as Promise<Place>
+  assert.ok(place instanceof Promise)
+  setTimeout(() => { t.root.scrollHeight = 5018 }, 50)
+  assert.deepEqual(await place, { left: 0, top: 2500 })
+  t.done()
+})
+
+test('a page left again while it is still being drawn is not scrolled', async () => {
+  const t = await tab()
+  t.click('/dashboard')
+  t.scrollTo(2500)
+  t.click('/orders')
+  t.root.scrollHeight = 818
+  const place = t.back() as unknown as Promise<Place | false>
+  t.click('/contacts')
+  assert.equal(await place, false)
+  t.done()
+})
+
+test('a page of the menu that is a view of another one opens at its top', () => {
+  const inventory = at('Inventory', '/commerce/2000290/inventory')
+  assert.deepEqual(scrollFor(at('Inventory', '/commerce/2000290/inventory', { view: 'stocktakes' }), inventory), { top: 0 })
 })

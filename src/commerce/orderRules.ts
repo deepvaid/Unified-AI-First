@@ -101,7 +101,7 @@ export function fulfillState(order: Pick<OrderFacts, 'status' | 'fulfillmentStat
 }
 
 /** Whether an order is waiting to be sent, as the Not Fulfilled tab and Da Vinci count them. A sale parked at a register is not. */
-export const stillToSend = (order: OrderFacts): boolean => !order.pos && fulfillState(order).allowed
+export const stillToSend = (order: Pick<OrderFacts, 'status' | 'fulfillmentStatus' | 'paymentStatus' | 'pos'>): boolean => !order.pos && fulfillState(order).allowed
 
 // ── Several orders at once ───────────────────────────────────────────────────
 

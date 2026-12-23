@@ -57,6 +57,31 @@ function land(): { entry: string; returned: boolean; replaced: boolean } | undef
   return { entry: current, returned, replaced }
 }
 
+/**
+ * A place to return to, once the page is long enough to have it: the dashboard's cards take their
+ * height a moment after the page is drawn, and the browser cuts a scroll past the end. Not waited for
+ * beyond a second, nor once the visitor has scrolled or gone on.
+ */
+function onceLongEnough(place: Place, entry: string): Place | false | Promise<Place | false> {
+  const root = document.documentElement
+  const fits = () => !root || root.scrollHeight - window.innerHeight >= place.top
+  if (fits()) return place
+  return new Promise((resolve) => {
+    const until = Date.now() + 1000
+    let moved = false
+    const stop = () => { moved = true }
+    window.addEventListener('wheel', stop, { once: true, passive: true })
+    window.addEventListener('touchmove', stop, { once: true, passive: true })
+    const look = () => {
+      if (!moved && current === entry && !fits() && Date.now() < until) return void setTimeout(look, 16)
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchmove', stop)
+      resolve(moved || current !== entry ? false : place)
+    }
+    look()
+  })
+}
+
 /** The part of the app that draws a page: an editor's is the same before and after what it made has an address. */
 const pageOf = (route: RouteLocationNormalized) => route.matched[route.matched.length - 1]?.components?.default
 
@@ -72,10 +97,11 @@ export const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) =>
     scrollPane(paneOf.get(landed.entry) ?? 0)
     const place = placeOf.get(landed.entry) ?? (window.history.state.scroll as Place | null | undefined) ?? savedPosition
     placeOf.delete(landed.entry)
-    if (place) return place
+    if (place) return onceLongEnough(place, landed.entry)
   } else if (savedPosition) return savedPosition
   if (!String(to.name ?? '').startsWith('Storefront')) {
-    if (to.path === from.path || (landed?.replaced && pageOf(to) === pageOf(from))) return false
+    // Stocktakes is Inventory's address with ?view=stocktakes, and a page of its own in the menu.
+    if ((to.path === from.path && to.query.view === from.query.view) || (landed?.replaced && pageOf(to) === pageOf(from))) return false
     // A link to a part of a page: the page brings that part into view itself.
     if (to.hash) return false
     if (!landed?.returned) scrollPane(0)
