@@ -26,6 +26,8 @@ import VehicleFitmentCard from '@/components/products/VehicleFitmentCard.vue'
 import VariantGrid from '@/components/products/VariantGrid.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { useProductStores } from '@/composables/useProductStores'
+import { useStockApproval } from '@/composables/useStockApproval'
+import { madeFromParts } from '@/commerce/webOrderStock'
 import { useMarketplacesStore } from '@/stores/useMarketplaces'
 import { CONNECTOR } from '@/marketplace/catalog'
 import { parseDecimal } from '@/maropay/money'
@@ -78,6 +80,8 @@ const taxCategoryOptions = computed(() => extras.taxCategories.map((c) => c.name
 // Stores that sell their own products join the sales channels. A product in one
 // is priced in its currency, offered its collections, and links to its page there.
 const productStores = useProductStores(accountId)
+// Stock is kept under the SKU: changing it needs the same permission as taking stock off.
+const { actor, mayApprove, whoApproves } = useStockApproval()
 const channelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map((s) => s.name)])
 /** The marketplaces that list it, from their own listings. */
 const marketplaces = useMarketplacesStore()
@@ -440,7 +444,7 @@ async function save() {
   const wasPublished = p.publishStatus === 'Published'
   saving.value = true
   await new Promise((resolve) => setTimeout(resolve, 450))
-  store.updateProductDraft(p.id, {
+  store.saveProductForm(p.id, {
     name: form.value.name.trim(),
     sku: form.value.sku,
     category: p.category,
@@ -470,7 +474,7 @@ async function save() {
     imageUrls: form.value.images.length
       ? [...form.value.images]
       : productStores.placeholdersFor(form.value.detail.salesChannels, form.value.name.trim()),
-  })
+  }, actor.value)
   saving.value = false
   snapshot.value = JSON.stringify(form.value)
   trackSave(p.id, wasPublished)
@@ -642,7 +646,7 @@ function openVariantsWizard() {
               label="Title *"
               :error-messages="form.name.trim() ? [] : ['Title is required']"
             />
-            <v-text-field v-model="form.sku" label="SKU" />
+            <v-text-field v-model="form.sku" label="SKU" :class="{ 'mp-field-readonly': !mayApprove }" :readonly="!mayApprove" :hint="mayApprove ? '' : `Stock is kept under the SKU. Ask ${whoApproves} to change it.`" />
             <v-text-field v-model="form.detail.subtitle" label="Subtitle" />
             <v-text-field :model-value="productUrl" label="Product URL" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
             <!-- The field action sits in the label row, not on a row of its own. -->
@@ -699,7 +703,8 @@ function openVariantsWizard() {
             empty-action-label="Add options and variants"
             @empty-action="openVariantsWizard"
           />
-          <v-btn v-if="variantRows.length" variant="outlined" prepend-icon="pencil" class="text-none align-self-start" @click="openVariantsWizard">
+          <!-- That form would give a kit made from its parts stock of its own. -->
+          <v-btn v-if="variantRows.length && product && !madeFromParts(product)" variant="outlined" prepend-icon="pencil" class="text-none align-self-start" @click="openVariantsWizard">
             Edit options and variants
           </v-btn>
         </v-card>

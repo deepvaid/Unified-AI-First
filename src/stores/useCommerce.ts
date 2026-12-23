@@ -1135,7 +1135,9 @@ export const useCommerceStore = defineStore('commerce', () => {
    */
   function attachDemo(channelId: string): void {
     const channel = demoChannel(channelId)
-    if (channel) attachStore(channel)
+    if (!channel) return
+    attachStore(channel)
+    adoptIds()
   }
 
   /**
@@ -1193,6 +1195,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.imageUrls?.length ? { imageUrls: input.imageUrls } : {}),
       ...(input.handle ? { handle: input.handle } : {}),
     }
+    // A product that is not kept over a reload leaves its id, and its stock, to the next one.
+    forgetStock(product)
     products.value.unshift(product)
     useOnboardingStore().complete('first-product')
     return product
@@ -1287,6 +1291,12 @@ export const useCommerceStore = defineStore('commerce', () => {
     return clone
   }
 
+  /** An existing product's own form, saved by `actor`: the stock typed there is in Movements, and open counts follow the product. */
+  function saveProductForm(id: number, input: ProductDraftInput, actor: string): void {
+    const product = products.value.find((p) => p.id === id)
+    if (product) squareStock(product, () => updateProductDraft(id, input), actor)
+  }
+
   function deleteProduct(id: number): void {
     products.value = products.value.filter((p) => p.id !== id)
   }
@@ -1331,7 +1341,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const { webOrders: webOrderStock, soldBeyond, ...stock } = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, soldBeyond, saveProductForm: squareStock, adoptIds, forgetStock, ...stock } = stockLedger(products, priceLists)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
       ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
@@ -2584,7 +2594,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     ...stock,
-    nextProductId, createProduct, updateProductDraft, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
+    nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,
     inventoryImports,
