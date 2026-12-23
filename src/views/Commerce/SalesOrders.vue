@@ -19,6 +19,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
+import { useProductStores } from '@/composables/useProductStores'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
 import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
@@ -45,10 +46,12 @@ const accountId = computed(() => route.params.accountId as string)
  * place of the fulfillment column.
  */
 const posMode = computed(() => route.name === 'RetailTransactions')
-/** The channels to filter by: the ones orders name, then the marketplaces connected here, by id (they have no orders yet). */
+/** The channels to filter by: the shop's usual ones, then the web stores with products of their own and the marketplaces connected here, by id. */
 const salesChannels = useSalesChannelsStore()
+const webStores = useProductStores(accountId).stores
 const channelOptions = computed(() => [
   ...SALES_CHANNELS.map((name) => ({ title: name, value: name })),
+  ...(posMode.value ? [] : webStores.value.map((channel) => ({ title: channel.name, value: channel.id }))),
   ...salesChannels.marketplaceChannels(accountId.value)
     .filter((channel) => !Object.values(ORDER_SOURCE_CHANNELS).includes(channel.id))
     .map((channel) => ({ title: channel.name, value: channel.id })),

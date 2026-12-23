@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'orders-by-web-store',
+    date: '2026-12-23',
+    title: 'Filter Sales Orders by web store',
+    body: 'The Sales Channel filter offered only Online Store, POS, Instagram Shop and the marketplaces. It now lists each web store that sells its own products too, so you can look at one brand’s orders on their own.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
     id: 'store-shoppers-in-contacts',
     date: '2026-12-23',
     title: 'Shoppers from your web stores are in Contacts',
