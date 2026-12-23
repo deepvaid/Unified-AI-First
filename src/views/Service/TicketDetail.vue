@@ -88,6 +88,11 @@ const listLabel = computed(() => {
   flex-direction: column;
 }
 
+/* The state's own full width would add to the gutters and push it off centre. */
+.mp-empty-state.ticket-page {
+  width: auto;
+}
+
 @media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {
   .ticket-head { padding: var(--mp-space-16) var(--mp-space-16) var(--mp-space-12); }
   .ticket-page { margin: 0 var(--mp-space-16) var(--mp-space-16); }

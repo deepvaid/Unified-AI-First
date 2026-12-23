@@ -745,6 +745,18 @@ tr:focus-within .action-btns {
     linear-gradient(to left, var(--scroll-shade), transparent);
 }
 
+/* An empty table wider than its card (a phone): the state stays in the part that shows, as wide
+   as that part, while the column headings scroll. */
+.v-table__wrapper:has(.mp-empty-state) {
+  container-type: inline-size;
+}
+
+.v-data-table-rows-no-data .mp-empty-state {
+  position: sticky;
+  left: var(--mp-component-table-cellPaddingInline);
+  max-width: calc(100cqi - 2 * var(--mp-component-table-cellPaddingInline));
+}
+
 /* Dialog/modal scrim — semantic backdrop token */
 .v-overlay__scrim {
   background: var(--scrim-overlay) !important;
