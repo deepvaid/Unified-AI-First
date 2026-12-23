@@ -40,7 +40,7 @@ test('each refund is a row, with who gave it, why, where and what came back', ()
 test('money given back before refunds were kept is a row of its own, with nothing made up about it', () => {
   const rows = refundsOf(web({ refunded: '45.00', refunds: [{ at: '2026-12-02', amount: '30.00', reason: 'Other', by: 'Cy' }] }), names)
   assert.equal(comes(rows), 45)
-  assert.deepEqual([rows[1]!.amount, rows[1]!.by, rows[1]!.reason, rows[1]!.day], [15, null, null, '2026-12-01'])
+  assert.deepEqual([rows[0]!.amount, rows[0]!.by, rows[0]!.reason, rows[0]!.day], [15, null, null, '2026-12-01'])
 })
 
 test('rows never come to more than was given back, and an order with nothing given back has none', () => {
@@ -66,6 +66,28 @@ test('what each item was refunded comes to the refund to the cent', () => {
 test('the cash part follows the way the money goes back: cards first, then cash', () => {
   const rows = refundsOf(till({ refunded: '70.00', refunds: [{ at: '2026-12-02', amount: '30.00' }, { at: '2026-12-03', amount: '40.00' }] }), names)
   assert.deepEqual(rows.map((row) => row.cash), [0, 30])
+})
+
+test('money given back before refunds were kept went back first, so later cash is credited to who gave it', () => {
+  const sale = till({ paymentStatus: 'Refunded', refunded: undefined, refunds: [{ at: '2026-12-23T03:00:00.000Z', amount: '60.00', by: 's2' }] })
+  sale.pos!.rungAt = '2026-12-23T01:00:00.000Z'
+  assert.deepEqual(refundsOf(sale, names).map((row) => [row.by, row.amount, row.cash]), [[null, 40, 0], ['Ben', 60, 60]])
+})
+
+test('a refund given at another store counts there', () => {
+  const [row] = refundsOf(till({ refunds: [{ at: '2026-12-04T02:00:00.000Z', amount: '30.00', locationId: 'loc-2' }] }), names)
+  assert.equal(row!.place, 'loc-2')
+})
+
+test('items nobody has said anything about are counted apart from the ones not back in stock', () => {
+  const orders = [
+    till({ id: 1, refunds: [{ at: '2026-12-02', amount: '30.00', units: [1, 0], restocked: false }] }),
+    till({ id: 2, refunds: [{ at: '2026-12-02', amount: '30.00', units: [1, 0] }] }),
+  ]
+  const rows = orders.flatMap((order) => refundsOf(order, names))
+  const totals = refundTotals(rows, [])
+  assert.deepEqual([totals.notRestocked.units, totals.stockUnknown], [1, 1])
+  assert.deepEqual(byItem(rows).map((row) => [row.units, row.notRestocked, row.stockUnknown]), [[2, 1, 1]])
 })
 
 test('every split of the report comes to its total', () => {

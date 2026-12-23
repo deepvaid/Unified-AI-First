@@ -12,6 +12,7 @@ import { CUSTOMER_GROUPS } from '@/b2b/settings'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -36,6 +37,7 @@ const configId = computed(() => {
   return raw === undefined ? null : Number(raw)
 })
 const isEdit = computed(() => configId.value !== null)
+const notFound = computed(() => isEdit.value && !store.pricingConfigurations.some((x) => x.id === configId.value))
 
 const emptyForm = (): PricingInput => ({
   title: '', description: '', salesChannel: '',
@@ -53,7 +55,8 @@ function load() {
   } else {
     const config = store.pricingConfigurations.find((p) => p.id === configId.value)
     if (!config) {
-      router.replace(listPath.value)
+      // Nothing to edit, so nothing to lose on leaving.
+      snapshot.value = JSON.stringify(form.value)
       return
     }
     form.value = {
@@ -164,7 +167,18 @@ async function save(status: 'Draft' | 'Active') {
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column ga-5">
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="tags"
+      title="Price list not found"
+      description="This price list may have been deleted, or the link is incorrect."
+      action-label="Back to Price lists"
+      action-icon="arrow-left"
+      :heading-level="1"
+      @action="router.push(listPath)"
+    />
+  </div>
+  <div v-else class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="Commerce · Price lists"
       :title="isEdit ? 'Edit price list' : 'New price list'"

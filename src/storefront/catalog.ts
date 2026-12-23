@@ -129,3 +129,22 @@ export function kitSellNotes(kit: { components: number; price: number; units: nu
   if (kit.units <= 0) notes.push('There isn’t enough stock to make one, so shoppers will see this kit as sold out.')
   return notes
 }
+
+/** Why no shopper could buy a product as it is saved, in a word or two ("no price"), or null when they could. */
+export function notBuyable(product: {
+  price: string
+  inventory: number
+  type?: string
+  components?: readonly unknown[]
+  detail?: { hasVariants: boolean; variantsList: (StockVariant & { price: string })[] }
+}): string | null {
+  const { price, inventory, detail } = product
+  if (product.type === 'kit' && !product.components?.length) return 'no products in the kit'
+  // Without variants of its own the product is its one variant.
+  const own = product.type !== 'kit' && detail && (detail.hasVariants || detail.variantsList.length > 0)
+  const variants = own ? detail.variantsList : [{ price, manageInventory: true, allowBackorder: false, stock: { all: inventory } }]
+  if (!variants.length) return 'no variants'
+  const priced = variants.filter((v) => Number(v.price) > 0)
+  if (!priced.length) return 'no price'
+  return priced.some((v) => !v.manageInventory || v.allowBackorder || totalStock([v]) > 0) ? null : 'no stock'
+}

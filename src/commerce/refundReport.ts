@@ -25,7 +25,7 @@ export interface RefundRow {
   customer: string
   /** The day the money went back (yyyy-mm-dd). */
   day: string
-  /** The store it was sold at, or the online sales channel. */
+  /** The store it was given at, or the online sales channel. */
   place: string
   /** Who gave it. Null: not recorded. */
   by: string | null
@@ -85,7 +85,11 @@ export function refundsOf(order: RefundOrder, names: Names): RefundRow[] {
   const kept: OrderRefund[] = [...(order.refunds ?? [])]
   // Given back before refunds were kept one by one: all that is known is how much.
   const unrecorded = total - kept.reduce((given, refund) => given + cents(refund.amount), 0)
-  if (unrecorded > 0) kept.push({ at: order.date, amount: dollars(unrecorded).toFixed(2) })
+  if (unrecorded > 0) {
+    // It went back before any refund given since; a sample sale's own refund has the time of its sale.
+    const since = kept.findIndex((refund) => refund.at > (order.pos?.rungAt ?? order.date))
+    kept.splice(since < 0 ? kept.length : since, 0, { at: order.date, amount: dollars(unrecorded).toFixed(2) })
+  }
   let before = 0
   return kept.flatMap((refund, i) => {
     const amount = Math.min(cents(refund.amount), total - before)
@@ -101,7 +105,7 @@ export function refundsOf(order: RefundOrder, names: Names): RefundRow[] {
       orderNumber: order.orderNumber,
       customer: order.customer.name,
       day: dayOf(refund.at),
-      place: placeOf(order, names),
+      place: refund.locationId ? names.location(refund.locationId) : placeOf(order, names),
       by: refund.by ? names.staff(refund.by) : null,
       reason: refund.reason || null,
       amount: dollars(amount),
@@ -128,6 +132,8 @@ export interface RefundTotals {
   withoutItem: number
   /** Items that did not go back into stock, and what was given back for them. */
   notRestocked: { units: number; amount: number }
+  /** Items nobody has said it of: on their way back, or refunded without a word on them. */
+  stockUnknown: number
   /** Refunds as a part of the sales in the same period, 0 to 1. Null: nothing sold. */
   share: number | null
 }
@@ -144,6 +150,7 @@ export function refundTotals(rows: readonly RefundRow[], sales: readonly SaleRow
     cash: sum(rows, (row) => row.cash),
     withoutItem: sum(rows.filter((row) => !row.items.length), (row) => row.amount),
     notRestocked: { units: unitsOf(lost), amount: sum(lost, (row) => row.amount) },
+    stockUnknown: unitsOf(rows.filter((row) => row.restocked === null)),
     share: sold > 0 ? amount / sold : null,
   }
 }
@@ -206,19 +213,22 @@ export interface ItemRow {
   amount: number
   /** Units that did not go back into stock. */
   notRestocked: number
+  /** Units nobody has said it of. */
+  stockUnknown: number
   /** The reason most of its units came back for. */
   mainReason: string | null
 }
 
 export function byItem(rows: readonly RefundRow[]): ItemRow[] {
-  const lines = rows.flatMap((row) => row.items.map((item) => ({ ...item, reason: row.reason, lost: row.restocked === false })))
+  const lines = rows.flatMap((row) => row.items.map((item) => ({ ...item, reason: row.reason, restocked: row.restocked })))
   const count = (some: typeof lines): number => some.reduce((units, line) => units + line.units, 0)
   return largestFirst(grouped(lines, (line) => line.sku).map(([sku, own]) => ({
     sku,
     product: own[0]!.product,
     units: count(own),
     amount: sum(own, (line) => line.amount),
-    notRestocked: count(own.filter((line) => line.lost)),
+    notRestocked: count(own.filter((line) => line.restocked === false)),
+    stockUnknown: count(own.filter((line) => line.restocked === null)),
     mainReason: grouped(own, (line) => line.reason ?? '').sort((a, b) => count(b[1]) - count(a[1]))[0]![0] || null,
   })))
 }

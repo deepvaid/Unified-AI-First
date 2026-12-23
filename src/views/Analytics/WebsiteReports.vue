@@ -10,6 +10,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { websiteReports } = storeToRefs(store)
@@ -89,7 +90,7 @@ function exportCsv() {
         v-model:search="search"
         title="Page Analytics · Last 30 days"
         :active-filters="activeFilterEntries"
-        :total-count="filteredReports.length"
+        :total-count="matchingCount(filteredReports, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

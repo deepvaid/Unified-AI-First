@@ -11,6 +11,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { transactionalReports } = storeToRefs(store)
@@ -95,7 +96,7 @@ function exportCsv() {
         v-model:search="search"
         title="Transactional Events"
         :active-filters="activeFilterEntries"
-        :total-count="filteredReports.length"
+        :total-count="matchingCount(filteredReports, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

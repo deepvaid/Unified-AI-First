@@ -27,7 +27,9 @@ const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useRefundsStore } = await import('@/stores/useRefunds')
 const { useRbacStore } = await import('@/stores/useRbac')
+const { useMaropayStore } = await import('@/stores/useMaropay')
 const { amountRefunded } = await import('@/commerce/orderRules')
+const { localDateKey } = await import('@/utils/localDate')
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 const ALL = { preset: 'This year' } as const
@@ -85,6 +87,37 @@ test('a refund at the register keeps its reason, who gave it and where the item 
   assert.match(first.commerce.getOrderById(id)!.timeline.at(-1)!.text, /issued at the register by Priya Sharma — Faulty or damaged\. Brought back: .*, not put back in stock$/)
   await settle()
   check(openTab())
+})
+
+test('a change to a sample sale keeps the refunds given here, not the one it came with', async () => {
+  memory.clear()
+  const first = openTab()
+  const sale = first.commerce.posOrders.find((o) => o.paymentStatus === 'Partially Refunded')!
+  const seeded = rowsFor(first, sale.id)[0]!
+  first.commerce.setOrderTags(sale.id, ['VIP'])
+  first.commerce.refundPosOrder(sale.id, { amount: 1, staffId: 'assoc-1', reason: 'Other', locationId: 'loc-soho' })
+  await settle()
+  const [book] = Object.values(JSON.parse(memory.get('mp.commerce.register.v1')!)) as [{ changes: Record<string, { refunds: { amount: string }[] }> }]
+  assert.deepEqual(book.changes[sale.id]!.refunds.map((refund) => refund.amount), ['1.00'])
+  assert.deepEqual(rowsFor(openTab(), sale.id).map((row) => [row.amount, row.reason, row.place]), [[1, 'Other', 'SoHo Flagship'], [seeded.amount, seeded.reason, seeded.place]], 'newest first')
+})
+
+test('Maropay: a refund on its way counts with its reason, and a sample order keeps what it knows of its own', () => {
+  memory.clear()
+  const tab = openTab()
+  const known = new Map(tab.refunds.refunds.map((row) => [row.id, row]))
+  const maropay = useMaropayStore()
+  maropay.applyScenario('m05')
+  const tracked = tab.commerce.orders.filter((o) => o.paymentId)
+  const seeded = tracked.flatMap((o) => rowsFor(tab, o.id)).filter((row) => known.has(row.id))
+  assert.ok(seeded.length > 0)
+  for (const row of seeded) assert.deepEqual(row, known.get(row.id), row.orderNumber)
+
+  const paid = tracked.find((o) => o.paymentStatus === 'Paid')!
+  maropay.setFailure('refundOutcome', 'pending')
+  assert.ok(tab.commerce.refundOrder(paid.id, '20.00', 'Faulty or damaged').ok)
+  const today = localDateKey(new Date())
+  assert.deepEqual(rowsFor(tab, paid.id).map((row) => [row.day, row.amount, row.reason, row.by]), [[today, 20, 'Faulty or damaged', useRbacStore().currentUser!.name]])
 })
 
 test('a refund kept before reasons were is still counted, with no reason made up', async () => {

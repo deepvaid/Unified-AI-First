@@ -15,6 +15,34 @@ export const isWaiting = (status: string): boolean => status === 'Scheduled' || 
 /** A campaign that has started sending can't be changed any more. */
 export const isEditable = (status: string): boolean => status === 'Draft' || isWaiting(status)
 
+/** How long a campaign made here reads Sending before it reads Sent. */
+export const SENDING_MINUTES = 3
+
+export interface SendTiming {
+  status: string
+  /** When it was sent, or when the date it was scheduled for came. */
+  sentAt?: string
+}
+
+/**
+ * Where a campaign made here stands `now`: a scheduled one starts sending at its date and time (on this
+ * browser's clock, as the wizard checks it), and one that is sending is sent a few minutes later.
+ * `null` when nothing has changed. One saved as Sending before the time was kept has long gone out.
+ */
+export function sendProgress(campaign: SendTiming, schedule: { date?: string | null; time?: string | null }, now: Date): { status: 'Sending' | 'Sent'; sentAt?: string } | null {
+  const { status } = campaign
+  if (status !== 'Scheduled' && status !== 'Sending') return null
+  const start = status === 'Scheduled' ? Date.parse(`${schedule.date}T${schedule.time || '00:00'}`) : campaign.sentAt ? Date.parse(campaign.sentAt) : 0
+  if (Number.isNaN(start) || start > now.getTime()) return null
+  const reached = now.getTime() - start < SENDING_MINUTES * 60_000 ? 'Sending' : 'Sent'
+  if (reached === status) return null
+  return { status: reached, ...(start ? { sentAt: new Date(start).toISOString() } : {}) }
+}
+
+/** Sent, with figures to show: one sent here has none, and is left out of every rate, total and chart. */
+export const hasResults = (campaign: { status: string; metrics: { sent: number } }): boolean =>
+  campaign.status === 'Sent' && campaign.metrics.sent > 0
+
 // ── Audience ─────────────────────────────────────────────────────────────────
 
 /** A list, segment, table, journey or secure list a campaign goes to, or leaves out. */

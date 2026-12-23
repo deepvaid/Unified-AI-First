@@ -16,6 +16,7 @@ import { useLandingPagesStore } from '@/stores/useLandingPages'
 import { useContentStore } from '@/stores/useContent'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
 import { formatRate, openRate } from '@/marketing/campaignRates'
+import { hasResults } from '@/marketing/campaignRules'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useContactsStore } from '@/stores/useContacts'
 import { shortDate } from '@/utils/displayDate'
@@ -114,7 +115,7 @@ const recentActivity = computed<ActivityItem[]>(() => {
       icon: 'mail', tag: 'email',
       eyebrow: shortDate(c.sentDate!),
       title: `${c.name} sent to ${c.listName}`,
-      meta: `${formatRate(openRate(c.metrics))} open`,
+      meta: hasResults(c) ? `${formatRate(openRate(c.metrics))} open` : 'No results yet',
       to: `${base.value}/campaigns/${c.id}/report`,
       sortKey: looseDateValue(c.sentDate!),
     })

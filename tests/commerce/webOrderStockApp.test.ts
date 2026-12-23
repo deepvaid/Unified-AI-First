@@ -379,3 +379,16 @@ test('a payments reset forgets the orders: the next one with the same number giv
   assert.deepEqual(JSON.parse(memory.get(LEDGER)!).webOrders, {})
   assert.ok(useAccountsStore().activeId)
 })
+
+test('a store order’s refunds stay on its timeline after a reload, once each', async () => {
+  openBrowser()
+  const first = openTab()
+  const line = stocked(first)
+  const order = buy([{ productId: line.productId, sku: line.sku, qty: 1 }])(first)!
+  const refunds = (tab: Tab) => tab.commerce.getOrderById(order.id)!.timeline.filter((e) => e.text.startsWith('Refund of')).map((e) => e.text)
+  assert.equal(first.commerce.refundOrder(order.id, '5.00', 'Damaged').ok, true)
+  assert.equal(refunds(first).length, 1)
+  assert.match(refunds(first)[0]!, /\$5\.00 issued .* — Damaged$/)
+  await settle()
+  assert.deepEqual(refunds(openTab()), refunds(first))
+})

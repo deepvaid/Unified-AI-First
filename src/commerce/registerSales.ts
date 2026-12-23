@@ -89,7 +89,7 @@ export interface KeptSale {
 
 /** What was done here to a sample sale. `entries` are the lines it added to the timeline. */
 export type SampleChange = Pick<Order, 'status' | 'paymentStatus' | 'fulfillmentStatus' | 'total' | 'tags'>
-  & { refunded?: string; refunds?: OrderRefund[]; entries: OrderTimelineEvent[]; /** Units brought back, line by line. */ returned?: number[] }
+  & { refunded?: string; /** The refunds given here. */ refunds?: OrderRefund[]; entries: OrderTimelineEvent[]; /** Units brought back, line by line. */ returned?: number[] }
 
 export interface RegisterBook {
   /** Newest first. */
@@ -103,6 +103,8 @@ export type RegisterBooks = Record<string, RegisterBook>
 
 /** The change that puts a sample sale back the way it is now. */
 export function changeOf(order: Order): SampleChange {
+  // A sample sale's own refund has the time of its sale, and is made again with it.
+  const refunds = (order.refunds ?? []).filter((refund) => refund.at !== order.pos?.rungAt)
   return {
     status: order.status,
     paymentStatus: order.paymentStatus,
@@ -110,7 +112,7 @@ export function changeOf(order: Order): SampleChange {
     total: order.total,
     tags: [...order.tags],
     ...(order.refunded ? { refunded: order.refunded } : {}),
-    ...(order.refunds ? { refunds: order.refunds.map((refund) => ({ ...refund })) } : {}),
+    ...(refunds.length ? { refunds: refunds.map((refund) => ({ ...refund })) } : {}),
     ...(order.lineItems.some((line) => line.returned) ? { returned: order.lineItems.map((line) => line.returned ?? 0) } : {}),
     entries: order.timeline.filter((entry) => entry.at).map((entry) => ({ ...entry })),
   }
@@ -118,8 +120,9 @@ export function changeOf(order: Order): SampleChange {
 
 /** Puts a kept change on a sample sale made again from its seed. */
 export function applyChange(order: Order, change: SampleChange): void {
-  const { entries, returned, ...rest } = change
+  const { entries, returned, refunds, ...rest } = change
   Object.assign(order, rest, { tags: [...change.tags] })
+  if (refunds) order.refunds = [...(order.refunds ?? []), ...refunds.map((refund) => ({ ...refund }))]
   if (returned) order.lineItems.forEach((line, i) => { line.returned = returned[i] ?? 0 })
   if (change.status === 'Cancelled') order.lineItems.forEach((line) => { line.status = 'Cancelled' })
   order.timeline = [...order.timeline, ...entries.map((entry) => ({ ...entry }))]

@@ -18,6 +18,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -42,6 +43,7 @@ const collectionId = computed(() => {
   return raw === undefined ? null : Number(raw)
 })
 const isEdit = computed(() => collectionId.value !== null)
+const notFound = computed(() => isEdit.value && !store.collections.some((x) => x.id === collectionId.value))
 
 const emptyRule = (): CollectionRule => ({ field: 'Title', operator: 'Contains', value: '' })
 
@@ -70,7 +72,8 @@ function load() {
   } else {
     const collection = store.collections.find((c) => c.id === collectionId.value)
     if (!collection) {
-      router.replace(listPath.value)
+      // Nothing to edit, so nothing to lose on leaving.
+      snapshot.value = JSON.stringify(form.value)
       return
     }
     form.value = {
@@ -232,7 +235,18 @@ async function save() {
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column ga-5">
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="folder-x"
+      title="Collection not found"
+      description="This collection may have been deleted, or the link is incorrect."
+      action-label="Back to Collections"
+      action-icon="arrow-left"
+      :heading-level="1"
+      @action="router.push(listPath)"
+    />
+  </div>
+  <div v-else class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="Products · Collections"
       :title="isEdit ? `Edit ${form.type.toLowerCase()} collection` : `New ${form.type.toLowerCase()} collection`"

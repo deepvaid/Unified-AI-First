@@ -1753,6 +1753,8 @@ const refundUnits = ref<number[]>([])
 const refundTyped = ref<string | number>('')
 const refundTouched = ref(false)
 const refundRestock = ref(true)
+/** The cashier moved the switch: a reason no longer sets it. */
+const refundRestockSet = ref(false)
 const refundReason = ref<string | null>(null)
 /** The shop's own reasons (Analytics › Refunds). */
 const refundReasons = computed(() => useRefundsStore().reasons)
@@ -1793,6 +1795,7 @@ function openRefund() {
   refundTyped.value = ''
   refundTouched.value = false
   refundRestock.value = true
+  refundRestockSet.value = false
   refundReason.value = null
   refundProblem.value = ''
   refundOpen.value = true
@@ -1800,13 +1803,14 @@ function openRefund() {
 
 function chooseRefundBy(by: 'items' | 'amount') {
   refundBy.value = by
+  refundTouched.value = false
   if (by === 'amount') nextTick(() => document.getElementById('pos-refund-amount')?.focus())
 }
 
 /** Something faulty does not go back on the shelf; the cashier can still say otherwise. */
 function chooseRefundReason(reason: RefundReason) {
   refundReason.value = reason.label
-  refundRestock.value = reason.restock
+  if (!refundRestockSet.value) refundRestock.value = reason.restock
 }
 
 function confirmRefund() {
@@ -1821,6 +1825,7 @@ function confirmRefund() {
     ...(items && refundRestock.value ? { restockAt: store.activeLocation.id } : {}),
     staffId: activeStaffId.value,
     staffName: activeStaffMember.value.name,
+    locationId: store.activeLocation.id,
     reason: refundReason.value,
   })
   if (!result.ok) {
@@ -3442,7 +3447,7 @@ const apkQrUrl = computed(() =>
               </div>
               <PosNotice v-if="refundTouched && !refundReason" id="pos-refund-reason-error" tone="warn" icon="triangle-alert" role="alert">Pick a reason. It shows in the Refunds report.</PosNotice>
 
-              <v-switch v-if="refundBy === 'items'" v-model="refundRestock" :label="`Put back in stock at ${store.activeLocation.name}`" color="var(--mp-color-light-pos-accentInk)" hide-details />
+              <v-switch v-if="refundBy === 'items'" v-model="refundRestock" :label="`Put back in stock at ${store.activeLocation.name}`" color="var(--mp-color-light-pos-accentInk)" hide-details @update:model-value="refundRestockSet = true" />
 
               <PosNotice v-if="refundProblem" tone="warn" icon="triangle-alert" role="alert">{{ refundProblem }}</PosNotice>
               <PosNotice v-else-if="refundSays" icon="rotate-ccw" role="status">{{ refundSays }}</PosNotice>

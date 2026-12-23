@@ -162,7 +162,7 @@ function focusPageHeading(): void {
 
 // A store shown to prospects names itself in the browser tab, where the router's fallback reads "Storefront home · Maropost".
 // The wordmark too: a theme applied in another tab renames the store without a navigation.
-watch(() => [route.fullPath, demo.value, chrome.value.wordmark], () => {
+watch(() => [route.fullPath, demo.value, found.value && chrome.value.wordmark], () => {
   if (demo.value) document.title = chrome.value.wordmark
 }, { immediate: true, flush: 'post' })
 

@@ -173,6 +173,12 @@ const { atTop, atBottom } = useScrollEdges(body)
 
 /* Closed state lives in global.scss as .mp-float-drawer (shared with the copilot dock). */
 
+/* Teleported to body, Vuetify's absolute scrim is only the first window tall, so a scrolled
+   page stayed undimmed below it. */
+.v-navigation-drawer__scrim {
+  position: fixed;
+}
+
 /* Clip the panel (and its scrolling body) to the rounded shell. */
 .mp-drawer-wrapper :deep(.v-navigation-drawer__content) {
   border-radius: inherit;

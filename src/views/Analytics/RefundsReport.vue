@@ -17,7 +17,7 @@ import RefundReasonsDrawer from '@/components/refunds/RefundReasonsDrawer.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
-import type { DateRangeValue } from '@/stores/useAnalytics'
+import { DEFAULT_DATE_RANGE, dateRangePresets, type DateRangeValue } from '@/stores/useAnalytics'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { downloadCsv } from '@/utils/exportCsv'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
@@ -35,8 +35,8 @@ const { loading } = useInitialLoad()
 const NO_REASON = 'No reason given'
 const NOBODY = 'Not recorded'
 
-// ── What is shown: kept in the address, so Back from an order returns to it ───
-type Query = Partial<Record<'tab' | 'place' | 'reason' | 'by' | 'stock', string | string[] | undefined>>
+// ── What is shown: kept in the address (the search aside), so Back from an order returns to it ───
+type Query = Partial<Record<'tab' | 'place' | 'range' | 'from' | 'to' | 'reason' | 'by' | 'stock', string | string[] | undefined>>
 const go = (change: Query) => { router.replace({ query: { ...route.query, ...change } }) }
 const one = (key: keyof Query): string | null => (typeof route.query[key] === 'string' ? (route.query[key] as string) : null)
 const some = (key: keyof Query): string[] => [route.query[key] ?? []].flat().filter((value): value is string => typeof value === 'string')
@@ -44,7 +44,13 @@ const some = (key: keyof Query): string[] => [route.query[key] ?? []].flat().fil
 const TABS = [{ label: 'Overview', key: 'overview' }, { label: 'All refunds', key: 'all' }]
 const tab = computed({ get: () => (one('tab') === 'all' ? 'all' : 'overview'), set: (to: string) => go({ tab: to === 'all' ? 'all' : undefined }) })
 
-const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
+const dateRange = computed<DateRangeValue>({
+  get: (): DateRangeValue => {
+    if (one('range') === 'Custom') return { preset: 'Custom', from: one('from') ?? undefined, to: one('to') ?? undefined }
+    return { preset: dateRangePresets.find((preset) => preset === one('range')) ?? DEFAULT_DATE_RANGE.preset }
+  },
+  set: ({ preset, from, to }) => go({ range: preset === DEFAULT_DATE_RANGE.preset ? undefined : preset, from, to }),
+})
 const place = computed({ get: () => one('place'), set: (to: string | null) => go({ place: to ?? undefined }) })
 const placeOptions = computed(() => [
   { title: 'All stores and channels', value: null },
@@ -81,7 +87,7 @@ const { visibleHeaders: giverHeaders, isVisible: giverShows } = useResponsiveTab
   { title: 'Of own sales', key: 'share', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
 ])
-const { visibleHeaders: itemHeaders } = useResponsiveTableHeaders([
+const { visibleHeaders: itemHeaders, isVisible: itemShows } = useResponsiveTableHeaders([
   { title: 'Product', key: 'product', sortable: false },
   { title: 'Main reason', key: 'mainReason', hideBelow: 'md' as const },
   { title: 'Items', key: 'units', align: 'end' as const },
@@ -94,7 +100,10 @@ const itemsDescription = computed(() => (totals.value.withoutItem
   : 'What came back, and what it was refunded for.'))
 
 /** Opens the list on one reason's, or one person's, refunds. */
-const openList = (filter: Pick<Query, 'reason' | 'by'>) => go({ tab: 'all', reason: undefined, by: undefined, stock: undefined, ...filter })
+function openList(filter: Pick<Query, 'reason' | 'by'>) {
+  search.value = ''
+  go({ tab: 'all', reason: undefined, by: undefined, stock: undefined, ...filter })
+}
 
 // ── All refunds ──────────────────────────────────────────────────────────────
 const search = ref('')
@@ -176,6 +185,7 @@ function saveReasons(reasons: RefundReason[]) {
       <template #actions>
         <v-select v-model="place" :items="placeOptions" aria-label="Store or channel" hide-details class="refunds-report__place" />
         <MpDateRangeSelect v-model="dateRange" />
+        <v-btn variant="flat" prepend-icon="list" class="text-none" color="surface" @click="reasonsOpen = true">Edit reasons</v-btn>
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
       <template #tabs>
@@ -197,7 +207,7 @@ function saveReasons(reasons: RefundReason[]) {
           <MpKpiCard label="Refunds given" :value="totals.count.toLocaleString('en-US')" icon="receipt" :sub-stat="totals.count ? `${formatCurrency(totals.amount / totals.count)} on average` : ''" />
         </v-col>
         <v-col cols="12" sm="6" md="3">
-          <MpKpiCard label="Not back in stock" :value="count(totals.notRestocked.units, 'item')" icon="package-x" :sub-stat="`${formatCurrency(totals.notRestocked.amount)} refunded for them`" />
+          <MpKpiCard label="Not back in stock" :value="count(totals.notRestocked.units, 'item')" icon="package-x" :sub-stat="totals.stockUnknown ? `${totals.stockUnknown.toLocaleString('en-US')} more not recorded` : `${formatCurrency(totals.notRestocked.amount)} refunded for them`" />
         </v-col>
       </v-row>
 
@@ -205,11 +215,7 @@ function saveReasons(reasons: RefundReason[]) {
         <v-col cols="12" lg="5">
           <v-card flat border rounded="lg" class="refunds-card h-100">
             <div class="refunds-card__head">
-              <MpSectionHeader title="Why" description="Choose a reason to see its refunds.">
-                <template #actions>
-                  <v-btn variant="outlined" class="text-none" @click="reasonsOpen = true">Edit reasons</v-btn>
-                </template>
-              </MpSectionHeader>
+              <MpSectionHeader title="Why" description="Choose a reason to see its refunds." />
             </div>
             <v-data-table :headers="reasonHeaders" :items="report.reasons" item-value="reason" density="comfortable" :items-per-page="-1" hide-default-footer>
               <template #item.reason="{ item }">
@@ -250,9 +256,14 @@ function saveReasons(reasons: RefundReason[]) {
               <template #item.product="{ item }">
                 <div class="font-weight-medium">{{ item.product }}</div>
                 <div class="refunds-card__under">{{ item.sku }}</div>
+                <div v-if="!itemShows('mainReason')" class="refunds-card__under">{{ item.mainReason ?? NO_REASON }}</div>
+                <div v-if="!itemShows('notRestocked') && item.notRestocked" class="refunds-card__under">{{ item.notRestocked }} not back in stock</div>
               </template>
               <template #item.mainReason="{ item }">{{ item.mainReason ?? NO_REASON }}</template>
-              <template #item.notRestocked="{ item }"><span class="num">{{ item.notRestocked || '—' }}</span></template>
+              <template #item.notRestocked="{ item }">
+                <span class="num">{{ item.notRestocked || (item.stockUnknown ? '' : '—') }}</span>
+                <div v-if="item.stockUnknown" class="refunds-card__under num">{{ item.stockUnknown }} not recorded</div>
+              </template>
               <template #item.amount="{ item }"><span class="num font-weight-medium">{{ formatCurrency(item.amount) }}</span></template>
             </v-data-table>
           </v-card>
@@ -296,11 +307,12 @@ function saveReasons(reasons: RefundReason[]) {
           <router-link :to="orderLink(item)" class="mp-link" @click.stop>{{ item.orderNumber }}</router-link>
           <div class="refunds-card__under">{{ item.customer }}</div>
           <!-- What a narrow table drops, in the order it drops it. -->
+          <div v-if="!listShows('items')" class="refunds-card__under">{{ [itemNames(item).join(', ') || 'Money only', item.place, item.items.length ? stockOf(item) : ''].filter(Boolean).join(' · ') }}</div>
           <div v-if="!listShows('by')" class="refunds-card__under">Given by {{ item.by ?? NOBODY }}</div>
           <div v-if="!listShows('reason')" class="refunds-card__under">{{ item.reason ?? NO_REASON }} · {{ showDay(item.day) }}</div>
         </template>
         <template #item.day="{ item }"><span class="num">{{ showDay(item.day) }}</span></template>
-        <template #item.items="{ item }"><MpExpandableList :items="itemNames(item)" empty-text="Money only" /></template>
+        <template #item.items="{ item }"><!-- Opening the rest of the items must not open the order. --><MpExpandableList :items="itemNames(item)" empty-text="Money only" @click.stop /></template>
         <template #item.reason="{ item }">{{ item.reason ?? NO_REASON }}</template>
         <template #item.by="{ item }">{{ item.by ?? NOBODY }}</template>
         <template #item.restocked="{ item }">{{ stockOf(item) }}</template>

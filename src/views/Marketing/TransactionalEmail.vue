@@ -10,6 +10,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { shortDate } from '@/utils/displayDate'
+import { matchingCount } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -62,7 +63,7 @@ function confirmDelete() {
         v-model:search="search"
         title="Flows"
         search-placeholder="Search flows..."
-        :total-count="filtered.length"
+        :total-count="matchingCount(filtered, headers, search)"
       />
 
       <v-data-table v-if="transactionalEmails.length" :headers="headers" :items="filtered" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">

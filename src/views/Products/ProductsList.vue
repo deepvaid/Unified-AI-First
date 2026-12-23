@@ -10,6 +10,7 @@ import { useMarketplacesStore } from '@/stores/useMarketplaces'
 import { downloadCsv } from '@/utils/exportCsv'
 import { parseDecimal } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
+import { notBuyable } from '@/storefront/catalog'
 import { useToast } from '@/composables/useToast'
 import { useProductStores } from '@/composables/useProductStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -312,9 +313,14 @@ function applyBulk() {
 
 function bulkPublish(status: 'Draft' | 'Published') {
   const count = selected.value.length
+  const stuck = selectedProducts.value.flatMap((p) => { const why = notBuyable(p); return why ? [`${p.name} (${why})`] : [] })
   store.setProductsPublishStatus(selected.value, status)
   selected.value = []
   toast.success(`${count} product${count === 1 ? '' : 's'} set to ${status.toLowerCase()}`)
+  if (status === 'Published' && stuck.length) {
+    const more = stuck.length > 5 ? ` and ${stuck.length - 5} more` : ''
+    toast.warning(`${stuck.slice(0, 5).join(', ')}${more}.`, { title: `Shoppers can’t buy ${stuck.length === 1 ? 'one of these' : `${stuck.length} of these`} yet` })
+  }
 }
 
 // ── Export ──────────────────────────────────────────────────────────

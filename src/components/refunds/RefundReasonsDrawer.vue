@@ -57,7 +57,8 @@ function save() {
         <span>Back in stock</span>
       </div>
       <div v-for="(reason, i) in draft" :key="reason.id" class="refund-reasons__row">
-        <v-text-field v-model="reason.label" :aria-label="`Reason ${i + 1}`" :error-messages="attempted ? problems[i] : undefined" />
+        <!-- The register shows it on a chip that does not wrap. -->
+        <v-text-field v-model="reason.label" maxlength="40" :aria-label="`Reason ${i + 1}`" :error-messages="attempted ? problems[i] : undefined" />
         <v-switch v-model="reason.restock" :aria-label="`${reason.label || `Reason ${i + 1}`}: items usually go back in stock`" hide-details />
         <v-btn icon="trash-2" variant="text" size="small" :aria-label="`Remove ${reason.label || `reason ${i + 1}`}`" :disabled="draft.length === 1" @click="remove(i)" />
       </div>

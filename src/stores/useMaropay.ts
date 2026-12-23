@@ -20,6 +20,8 @@ import type { RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { OrderPaymentSummary } from '@/stores/useCommerce'
+import type { OrderEntry } from '@/commerce/orderEdits'
+import type { OrderRefund } from '@/commerce/refunds'
 import { useNotifications } from '@/stores/useNotifications'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -183,11 +185,25 @@ export const useMaropayStore = defineStore('maropay', () => {
       provider: p.provider,
       paymentId: p.id,
       paymentStatus: orderPaymentStatusLabel(p.status),
-      ...(isPositive(refunded) ? { refunded: toDecimal(refunded), refunds: p.refunds.filter((r) => r.status === 'succeeded').map((r) => ({ at: r.at, amount: toDecimal(r.amount), ...(r.reason ? { reason: r.reason } : {}), ...(r.by ? { by: r.by } : {}) })) } : {}),
+      ...(isPositive(refunded) ? { refunded: toDecimal(refunded), refunds: orderRefunds(p) } : {}),
       paymentMethod: p.methodLabel,
       paymentCapturedAt: p.capturedAt ? localDateKey(Date.parse(p.capturedAt)) : null,
       ...(timelineText ? { timelineText } : {}),
+      refundLines: refundLines(p),
     }
+  }
+
+  /** The refunds `refunded` adds up: all but the ones that failed. None for a payment seeded as refunded: its order says more. */
+  function orderRefunds(p: Payment): OrderRefund[] | undefined {
+    if (p.refunds.some((r) => r.idempotencyKey.startsWith('hist_'))) return undefined
+    return p.refunds.filter((r) => r.status !== 'failed')
+      .map((r) => ({ at: r.at, amount: toDecimal(r.amount), ...(r.reason ? { reason: r.reason } : {}), ...(r.by ? { by: r.by } : {}) }))
+  }
+
+  /** The payment's refunds as lines on its order's timeline. An order seeded as refunded says so itself. */
+  function refundLines(p: Payment): OrderEntry[] {
+    if (p.refunds.some((r) => r.idempotencyKey.startsWith('hist_'))) return []
+    return p.timeline.filter((e) => e.kind.startsWith('refund_')).map((e) => ({ kind: 'event', text: e.text, at: e.at }))
   }
 
   function paymentLine(p: Payment): string {
@@ -849,15 +865,9 @@ export const useMaropayStore = defineStore('maropay', () => {
     return run((e) => adapter.voidPayment(state.value, paymentId, e), (p) => syncOrder(p, paymentLine(p)))
   }
 
-  function refundLine(p: Payment, amount: Money, status: 'pending' | 'succeeded' | 'failed', reason: string): string {
-    const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]}${p.legacy ? ' (original provider)' : ''}`
-    if (status === 'failed') return `Refund of ${formatMoney(amount)} failed — nothing was deducted`
-    return `Refund of ${formatMoney(amount)} ${status === 'pending' ? 'started' : 'issued'} ${via}${reason ? ` — ${reason}` : ''}`
-  }
-
   function refund(paymentId: string, amount: Money, reason: string, key: string) {
     return run((e) => adapter.refundPayment(state.value, paymentId, amount, reason, key, e),
-      ({ payment, refund: r }) => syncOrder(payment, refundLine(payment, r.amount, r.status, reason)))
+      ({ payment }) => syncOrder(payment))
   }
 
   /** Refunds from the order page (useCommerce.refundOrder delegates here for tracked orders). */
@@ -871,7 +881,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function settleRefund(paymentId: string, refundId: string, outcome: 'succeeded' | 'failed') {
     return run((e) => adapter.settleRefund(state.value, paymentId, refundId, outcome, e),
-      ({ payment, refund: r }) => syncOrder(payment, refundLine(payment, r.amount, r.status, '')))
+      ({ payment }) => syncOrder(payment))
   }
 
   /** Reviewer control: deliver a processor event. The default id makes a second delivery a duplicate. */

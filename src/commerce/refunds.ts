@@ -11,6 +11,8 @@ export interface OrderRefund {
   reason?: string
   /** Who gave it: a register's staff id, or a name. */
   by?: string
+  /** The store it was given at, for a refund at a register. Absent: where the sale was made. */
+  locationId?: string
   /** Units that came back, line by line. Absent: only money was given back. */
   units?: number[]
   /** Whether those units went back into stock. Absent: nobody said. */
@@ -45,7 +47,7 @@ const maybe = (value: unknown, type: 'string' | 'boolean'): boolean => value ===
 /** Checks a refund the browser kept. */
 export function isOrderRefund(value: unknown): value is OrderRefund {
   return isObject(value) && typeof value.at === 'string' && typeof value.amount === 'string'
-    && maybe(value.reason, 'string') && maybe(value.by, 'string') && maybe(value.restocked, 'boolean')
+    && maybe(value.reason, 'string') && maybe(value.by, 'string') && maybe(value.locationId, 'string') && maybe(value.restocked, 'boolean')
     && (value.units === undefined || (Array.isArray(value.units) && value.units.every((units) => typeof units === 'number')))
 }
 

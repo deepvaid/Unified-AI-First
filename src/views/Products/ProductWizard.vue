@@ -96,7 +96,6 @@ const confirmCancel = ref(false)
 const title = ref('')
 const sku = ref('')
 const subtitle = ref('')
-const url = ref('')
 const description = ref('')
 const hasVariants = ref(false)
 /** The product's pictures, the first one leading. */
@@ -111,6 +110,8 @@ const address = computed(() => {
   const product = { id: editingId.value ?? store.nextProductId(), name: title.value.trim() }
   return { ...product, handle: ownHandle(seoUrlHandle.value, product) }
 })
+/** Empty until there is a name or a handle to make it from. */
+const url = computed(() => (title.value.trim() || address.value.handle ? `/products/${productHandle(address.value)}` : ''))
 const handleProblem = computed(() => {
   const other = handleTakenBy(store.products, address.value)
   return other ? `“${other.name}” already has this handle. Choose another.` : null
@@ -299,7 +300,7 @@ function buildDetail(): ProductDetail {
   return {
     ...loadedDetail,
     subtitle: subtitle.value.trim(),
-    url: url.value.trim(),
+    url: url.value,
     description: description.value.trim(),
     hasVariants: hasVariants.value,
     options: hasVariants.value ? options.value.filter(o => o.name.trim() && o.values.length).map(savedOption) : [],
@@ -493,7 +494,6 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
     seoUrlHandle.value = f.handle
     // Another product has it (the same draft applied twice): this one goes by its name and id.
     if (handleProblem.value) seoUrlHandle.value = ''
-    url.value = `/products/${productHandle(address.value)}`
   }
   if (f.description !== undefined) description.value = f.description
   if (f.brand !== undefined) brand.value = f.brand
@@ -574,7 +574,6 @@ onMounted(() => {
         loadedDetail = d
         loadedVariantIds = d.variantsList.map(v => v.id)
         subtitle.value = d.subtitle
-        url.value = d.url
         description.value = d.description
         hasVariants.value = d.hasVariants
         options.value = d.options.length ? d.options.map(copyOption) : [{ name: '', values: [] }]
@@ -683,7 +682,7 @@ onMounted(() => {
               />
               <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" />
               <v-text-field v-model="subtitle" label="Subtitle" />
-              <v-text-field v-model="url" label="Product URL" placeholder="/products/my-product" prepend-inner-icon="link" />
+              <v-text-field :model-value="url" label="Product URL" placeholder="/products/my-product" prepend-inner-icon="link" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
               <!-- The field action sits in the label row, not on a row of its own. -->
               <div class="mp-form-grid__full pw-field-action">
                 <v-textarea v-model="description" label="Description" rows="4" auto-grow />

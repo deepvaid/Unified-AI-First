@@ -621,12 +621,14 @@ export interface OrderPaymentSummary {
   paymentStatus: OrderPaymentStatusLabel
   /** What has been given back so far, in the order's currency; omitted when nothing has. */
   refunded?: string
-  /** The refunds that went through, oldest first. */
+  /** The refunds `refunded` adds up, oldest first; omitted when the order knows more about them. */
   refunds?: OrderRefund[]
   paymentMethod?: string
   paymentCapturedAt?: string | null
   /** Appended to the order timeline; omitted when Maropay re-projects state after a reload. */
   timelineText?: string
+  /** The refunds the payment has had, each with its time: they are on the timeline after a reload too. */
+  refundLines?: OrderEntry[]
 }
 
 /** An order placed through Maropay checkout. Maropay keeps the snapshot and rebuilds it after reloads. */
@@ -1636,7 +1638,7 @@ export const useCommerceStore = defineStore('commerce', () => {
    * same: the money, the member's points, and the items that came back (`units` of each line, put into
    * stock at `restockAt`). Without an amount, all that is left. Any rest can be refunded later.
    */
-  function refundPosOrder(id: number, refund: { amount?: number; units?: readonly number[]; restockAt?: string; staffId?: string; staffName?: string; reason?: string; fromOrder?: boolean } = {}): { ok: true } | { ok: false; message: string } {
+  function refundPosOrder(id: number, refund: { amount?: number; units?: readonly number[]; locationId?: string; restockAt?: string; staffId?: string; staffName?: string; reason?: string; fromOrder?: boolean } = {}): { ok: true } | { ok: false; message: string } {
     const order = getOrderById(id)
     if (!order?.pos) return { ok: false, message: 'This sale is no longer here.' }
     const amount = refund.amount ?? leftToRefund(order)
@@ -1657,6 +1659,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       amount,
       reason: refund.reason,
       by: refund.fromOrder ? useRbacStore().currentUser?.name : refund.staffId,
+      locationId: refund.locationId,
       ...(units.some(Boolean) ? { units, restocked: !!refund.restockAt } : {}),
     })
     order.lineItems.forEach((line, i) => {
@@ -1862,7 +1865,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     order.paymentId = summary.paymentId
     order.paymentStatus = summary.paymentStatus
     order.refunded = summary.refunded
-    order.refunds = summary.refunds
+    order.refunds = summary.refunds ?? (summary.refunded ? paymentOriginals.get(orderId)?.refunds : undefined)
     if (summary.paymentMethod !== undefined) order.paymentMethod = summary.paymentMethod
     if (summary.paymentCapturedAt !== undefined) order.paymentCapturedAt = summary.paymentCapturedAt
     syncFulfillmentPayment(orderId, summary.paymentStatus)
@@ -1871,6 +1874,12 @@ export const useCommerceStore = defineStore('commerce', () => {
       const ids = maropayTimelineIds.get(orderId) ?? new Set<number>()
       ids.add(order.timeline[order.timeline.length - 1]!.id)
       maropayTimelineIds.set(orderId, ids)
+    }
+    if (summary.refundLines?.length) {
+      const before = new Set(order.timeline.map((e) => e.id))
+      order.timeline = withEntries(order.timeline, summary.refundLines)
+      const added = order.timeline.filter((e) => !before.has(e.id)).map((e) => e.id)
+      maropayTimelineIds.set(orderId, new Set([...(maropayTimelineIds.get(orderId) ?? []), ...added]))
     }
   }
 

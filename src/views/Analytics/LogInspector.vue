@@ -11,6 +11,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingCount } from '@/utils/matchingCount'
 
 const toast = useToast()
 const search = ref('')
@@ -97,7 +98,7 @@ function exportCsv() {
         v-model:search="search"
         title="System Logs"
         :active-filters="activeFilterEntries"
-        :total-count="filteredLogs.length"
+        :total-count="matchingCount(filteredLogs, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

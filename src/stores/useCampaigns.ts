@@ -7,7 +7,7 @@ import { localDateKey } from '@/utils/localDate'
 import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { keepPerAccount } from '@/stores/marketingKeep'
-import { isWaiting } from '@/marketing/campaignRules'
+import { isWaiting, sendProgress } from '@/marketing/campaignRules'
 import { isCampaign, isJourney, type WithFlow } from '@/marketing/storage'
 import { activationBlocker } from '@/composables/useFlowTree'
 import { demoSlot } from '@/storefront/demoStorage'
@@ -128,6 +128,8 @@ export interface Campaign {
    * An announcement saved before stores were told apart has none: it is Vitaheal's.
    */
   storeChannelId?: string
+  /** When it started going out, for one sent or scheduled here (`sendProgress`). */
+  sentAt?: string
 }
 
 export type JourneyStatus = 'Active' | 'Paused' | 'Draft'
@@ -213,6 +215,15 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 34, name: 'End of Summer Clearance — Last Chance', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-08-20', listName: 'Master Subscriber List', metrics: { sent: 44870, opens: 19240, clicks: 6130, unsubscribes: 168, revenue: 61240.00 } },
     { id: 35, name: 'Labor Day Ride Sale — Weekend Only', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-09-04', listName: 'Master Subscriber List', metrics: { sent: 45010, opens: 20410, clicks: 6920, unsubscribes: 177, revenue: 72680.50 } },
     { id: 36, name: 'Fall Commuter Check — Lights, Locks & Tune-Ups', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-14', listName: 'Newsletter Subscribers', metrics: { sent: 18432, opens: 8110, clicks: 2540, unsubscribes: 61, revenue: 24310.25 } },
+    // Late October to mid-December: only two small sends fell between Fall Commuter and Cyber Monday, so a
+    // 30-day card in December compared a normal month with almost nothing. Numbered well past the rest, so
+    // that a campaign already made in someone's browser keeps its own number.
+    { id: 101, name: 'Halloween Night Ride — Lights & Reflectives', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-29', listName: 'Master Subscriber List', metrics: { sent: 45060, opens: 20120, clicks: 6480, unsubscribes: 158, revenue: 52340.00 } },
+    { id: 102, name: 'Cold-Weather Gear Is Here — Gloves, Grips & Lights', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-11-05', listName: 'Product Announcements', metrics: { sent: 32710, opens: 14390, clicks: 4710, unsubscribes: 82, revenue: 31880.50 } },
+    { id: 103, name: 'Veterans Day Weekend Sale — Three Days Only', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-11-11', listName: 'Master Subscriber List', metrics: { sent: 45110, opens: 20980, clicks: 7050, unsubscribes: 171, revenue: 63910.00 } },
+    { id: 104, name: 'Holiday Ride List — Our Riders\' Favorites', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-11-18', listName: 'Master Subscriber List', metrics: { sent: 45180, opens: 19870, clicks: 6390, unsubscribes: 149, revenue: 48260.25 } },
+    { id: 105, name: 'VIP Thank-You — First Look at the New Year', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-12-10', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 281, clicks: 121, unsubscribes: 1, revenue: 9840.00 } },
+    { id: 106, name: 'Last Order Dates for Holiday Delivery', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-12-16', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 20260, clicks: 6870, unsubscribes: 137, revenue: 58120.75 } },
   ])
   const campaigns = ref<Campaign[]>([])
 
@@ -237,8 +248,22 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     samples: sampleCampaigns,
     isRow: isCampaign,
     read: () => campaigns.value.filter((c) => !isAnnouncement(c)),
-    take: (rows) => { campaigns.value = [...campaigns.value.filter(isAnnouncement), ...rows] },
+    take: (rows) => {
+      campaigns.value = [...campaigns.value.filter(isAnnouncement), ...rows]
+      catchUp()
+    },
   })
+  /** Brings the campaigns made here to where they stand now. The samples, which have no configuration, stay as written. */
+  function catchUp(now: Date = new Date()): void {
+    for (const campaign of campaigns.value) {
+      if (!campaign.config) continue
+      const step = sendProgress(campaign, { date: campaign.config.scheduleDate, time: campaign.config.scheduleTime }, now)
+      if (step) Object.assign(campaign, step)
+    }
+  }
+  // An open page catches up by itself.
+  if (typeof window !== 'undefined') window.setInterval?.(() => catchUp(), 20_000)
+
   /** Also past the announcements, which every account sees. */
   const newCampaignId = (): number => Math.max(nextCampaignId(), ...campaigns.value.map((c) => c.id + 1))
 
@@ -265,8 +290,10 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   function applyFinalizeStatus(campaign: Campaign, input: CampaignDraftInput) {
     const method = input.scheduleMethod ?? (input.scheduleType === 'now' ? 'send_now' : 'tzo')
     if (method === 'send_now') {
+      const now = new Date()
       campaign.status = 'Sending'
-      campaign.sentDate = localDateKey(new Date())
+      campaign.sentAt = now.toISOString()
+      campaign.sentDate = localDateKey(now)
     } else if (method === 'recurring') {
       campaign.status = 'Recurring'
       campaign.sentDate = null
@@ -341,6 +368,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       name: `${original.name} (Copy)`,
       status: 'Draft',
       sentDate: null,
+      sentAt: undefined,
       config: original.config && { ...original.config, name: `${original.name} (Copy)` },
       metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 },
     })
@@ -472,7 +500,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   }
 
   return {
-    campaigns, createCampaign, updateCampaignDraft, pauseCampaign, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, markAnnouncement, restoreDemoHistory,
+    campaigns, createCampaign, updateCampaignDraft, pauseCampaign, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
     journeys, journeyFlows, getFlow, createJourney, setJourneyStatus,
     saveJourneyFlow, duplicateJourney, deleteJourney,
   }

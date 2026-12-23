@@ -16,6 +16,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/ab_reports — every A/B test with roll-up metrics;
 // rows expand into variant child rows (A, B, final) and the name opens the
@@ -116,7 +117,7 @@ function detailLink(campaignId: number) {
         v-model:search="search"
         title="A/B tests"
         search-placeholder="Search A/B tests"
-        :total-count="filtered.length"
+        :total-count="matchingCount(filtered, visibleHeaders, search)"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="8" />
 
