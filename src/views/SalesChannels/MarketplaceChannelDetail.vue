@@ -139,11 +139,15 @@ const failedIndexes = computed(() => listings.value.filter((listing) => listing.
 function retry(indexes: number[]) {
   marketplaces.retry(props.channel, indexes)
   refresh()
-  // Retried listings are Pending now: a Failed-only view would show nothing.
-  if (indexes.length > 1) show('products')
   toast.success(`${marketplace.value.brandLabel} usually answers within a few minutes.`, {
     title: indexes.length === 1 ? 'Listing sent again' : `${indexes.length} listings sent again`,
   })
+}
+
+function retryAll() {
+  retry(failedIndexes.value)
+  // Retried listings are Pending now: a Failed-only view would show nothing.
+  show('products')
 }
 
 /** A row's own Retry goes with the press: a keyboard goes on to the next one, or to the heading after the last. */
@@ -327,7 +331,7 @@ function disconnect() {
           @update:quick-filter-value="show('products', $event)"
         >
           <template v-if="failedIndexes.length" #actions>
-            <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retry(failedIndexes)">
+            <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retryAll">
               Retry {{ failedIndexes.length }} failed
             </v-btn>
           </template>

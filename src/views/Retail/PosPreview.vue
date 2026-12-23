@@ -462,7 +462,11 @@ function addSelectedToCart() {
 const scanFieldRef = ref<{ focus: (options?: FocusOptions) => void } | null>(null)
 
 function focusScanField() {
-  nextTick(() => scanFieldRef.value?.focus?.())
+  nextTick(() => {
+    if (!cartSheetOpen.value) scanFieldRef.value?.focus?.()
+    // The open cart covers the field on a phone: the focus stays in the cart, on Close when its button is gone.
+    else if (document.activeElement?.matches('body, .pos-sheet-overlay *')) screenEl.value?.querySelector<HTMLElement>('.pos-cart__collapse')?.focus()
+  })
 }
 
 /**
