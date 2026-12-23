@@ -8,9 +8,9 @@ const page = { template: '<p />' }
 /**
  * A tab left open while a new version went live: the file of every page in `gone` answers 404. As in the
  * built app, Vite reports the missing file and then hands the router nothing to show. `load` is a fresh
- * load of an address, in the same tab.
+ * load of an address, in the same tab. The pages in `unstyled` miss their styles only.
  */
-function tab(gone: string[], blocked = false) {
+function tab(gone: string[], blocked = false, unstyled: string[] = []) {
   const kept = new Map<string, string>()
   const loads: string[] = []
   const messages: string[] = []
@@ -18,17 +18,24 @@ function tab(gone: string[], blocked = false) {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => { if (blocked) throw new Error('blocked'); kept.set(key, value) },
   }
-  async function load(address: string) {
+  /** `earlier` is the page before it in the tab's history. */
+  async function load(address: string, earlier = '/') {
     let missing = (_: { preventDefault(): void }) => {}
+    let stepped = () => {}
     const at = new URL(address, 'http://app.test')
+    const location = { pathname: at.pathname, search: at.search, hash: at.hash, assign: (to: string) => loads.push(to), reload: () => loads.push(address) }
     ;(globalThis as { window?: unknown }).window = {
-      location: { pathname: at.pathname, search: at.search, hash: at.hash, assign: (to: string) => loads.push(to), reload: () => loads.push(address) },
-      addEventListener: (_type: string, listener: typeof missing) => { missing = listener },
+      location,
+      addEventListener: (type: string, listener: () => void) => { if (type === 'popstate') stepped = listener; else missing = listener },
     }
     const fails = () => missing({ preventDefault() {} })
+    const history = createMemoryHistory()
+    history.push(earlier)
+    history.push(address)
     const router = createRouter({
-      history: createMemoryHistory(),
+      history,
       routes: ['/list', '/detail', '/other'].map((path) => ({ path, component: () => {
+        if (unstyled.includes(path)) fails()
         if (!gone.includes(path)) return Promise.resolve(page)
         fails()
         return Promise.resolve(undefined as never)
@@ -37,7 +44,14 @@ function tab(gone: string[], blocked = false) {
     recoverFromStaleChunks(router, () => messages.push('gave up'))
     const open = (to: string) => router.push(to).catch(() => {})
     await open(address)
-    return { open, fails }
+    /** The browser's Back to an address: it is in the address bar before the router looks for the page. */
+    const back = async (to: string) => {
+      const settled = new Promise<void>((resolve) => { router.onError(() => resolve()); router.afterEach(() => resolve()) })
+      location.pathname = to
+      router.back()
+      await settled
+    }
+    return { open, fails, back, stepped: () => { location.pathname = router.currentRoute.value.path; stepped() } }
   }
   return { load, loads, messages, forget: () => kept.clear() }
 }
@@ -85,4 +99,19 @@ test('with storage blocked nothing is loaded again', async () => {
   const { load, loads, messages } = tab(['/detail'], true)
   await (await load('/list')).open('/detail')
   assert.deepEqual([loads, messages], [[], ['gave up']])
+})
+
+test('Back to a page whose file is gone loads it once the router has stepped back, which would cut an earlier load off', async () => {
+  const { load, loads, messages } = tab(['/list'])
+  const { back, stepped } = await load('/other', '/list')
+  await back('/list')
+  assert.deepEqual([loads, messages], [[], []])
+  stepped()
+  assert.deepEqual([loads, messages], [['/list'], []])
+})
+
+test('a page that opens without its styles is loaded afresh once it is open', async () => {
+  const { load, loads, messages } = tab([], false, ['/detail'])
+  await (await load('/list')).open('/detail')
+  assert.deepEqual([loads, messages], [['/detail'], []])
 })

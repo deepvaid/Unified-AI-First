@@ -1,4 +1,4 @@
-import type { Router } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, type Router } from 'vue-router'
 import { readStored, writeStored } from '../utils/browserStorage.ts'
 
 // After a deploy, a tab that still holds the previous index.html asks for route
@@ -15,10 +15,15 @@ const CHUNK_ERROR_RE = /Failed to fetch dynamically imported module|Importing a 
 export function recoverFromStaleChunks(router: Router, onGivenUp: () => void): void {
   /** The page being opened, else the one on screen. */
   let wanted = ''
+  let opening = false
+  /** A file was missing while a page was being opened: dealt with once the router is done with it. */
+  let missing = false
   let handled = false
 
-  function recover(): void {
-    // Vite and the router both report the same missing file.
+  const address = () => window.location.pathname + window.location.search + window.location.hash
+
+  function recover(steppingBack = false): void {
+    // A page can miss several files at once.
     if (handled) return
     handled = true
     const reloadedAt = Number(readStored(CHUNK_RELOAD_KEY, 'sessionStorage')) || 0
@@ -27,26 +32,43 @@ export function recoverFromStaleChunks(router: Router, onGivenUp: () => void): v
       onGivenUp()
       return
     }
+    const page = wanted
     // Assigning the address one is at would only scroll when it has a hash.
-    const { pathname, search, hash } = window.location
-    if (wanted === pathname + search + hash) window.location.reload()
-    else window.location.assign(wanted)
+    const load = () => (page === address() ? window.location.reload() : window.location.assign(page))
+    // The router's step back would cut a load off that has started.
+    if (steppingBack) window.addEventListener('popstate', load, { once: true })
+    else load()
   }
 
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault()
-    recover()
+    if (opening) missing = true
+    else recover()
   })
 
   router.beforeEach((to) => {
     wanted = to.fullPath
-    handled = false
+    opening = true
+    missing = handled = false
   })
 
-  router.onError((err, to) => {
-    if (CHUNK_ERROR_RE.test(String((err as Error)?.message ?? err))) recover()
+  router.afterEach((_to, _from, failure) => {
+    // Another page is being opened instead.
+    if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+    wanted = router.currentRoute.value.fullPath
+    opening = false
+    // The page opened without a part of it, such as its styles.
+    if (missing) recover()
+  })
+
+  router.onError((err, to, from) => {
+    // After the browser's Back or Forward the address is the wanted page's already, and the router
+    // steps back to the page on screen. On a tab's first page there is nothing to step back to.
+    if (CHUNK_ERROR_RE.test(String((err as Error)?.message ?? err))) recover(from.matched.length > 0 && address() === to.fullPath)
     else console.error('[Router Error]', err)
+    if (wanted !== to.fullPath) return
     // The page on screen stays, so a file missing from now on is one of its own.
-    if (wanted === to.fullPath) wanted = router.currentRoute.value.fullPath
+    wanted = router.currentRoute.value.fullPath
+    opening = false
   })
 }
