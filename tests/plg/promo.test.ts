@@ -72,6 +72,13 @@ test('a pasted code survives stray spaces and lower case', () => {
   assert.equal(validateCoupon(promo, '', 'monthly', [essential]), null)
 })
 
+test('the annual wording names what the line takes off, not the headline it adds up to', () => {
+  const { description, percentOff } = promo.coupons.annual
+  assert.ok(description.includes(`${percentOff * 100}%`), description)
+  assert.ok(!description.includes(`${promo.headlinePercent}%`), description)
+  assert.ok(description.length <= 50)
+})
+
 test('the invoice wording says invoices, not months', () => {
   assert.equal(promo.coupons.monthly.description, 'Black Friday: 30% off first 3 invoices')
   assert.ok(promo.coupons.monthly.description.length <= 50)

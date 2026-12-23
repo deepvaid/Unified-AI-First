@@ -5,7 +5,7 @@ import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoSt
 import { currentBlueprintId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import type { DemoStoreId, StoreBlueprintRef, StoreSnapshot } from '@/storefront/demoStores/types'
-import { nextStoreSlot, readCreatedRecord, writeCreatedStores } from '@/storefront/createdStores'
+import { givenDomain, nextStoreSlot, readCreatedRecord, writeCreatedStores } from '@/storefront/createdStores'
 import type { RetiredStore } from '@/storefront/createdStores'
 import { localDateKey } from '@/maropay/model'
 import type { MarketplaceConnection } from '@/marketplace/connection'
@@ -524,10 +524,14 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     return offlineStoreChannels(accountId)[0]
   }
 
+  /** The id a new channel called `name` gets. Never the id of a store deleted here: what the app keeps by store id would follow it. */
+  function newChannelId(name: string): string {
+    return makeId(name, new Set([...channels.value.map((channel) => channel.id), ...retired.map((store) => store.id)]))
+  }
+
   function createChannel(accountId: string, payload: CreateSalesChannelPayload) {
     const timestamp = nowIso()
-    // Never the id of a store deleted here: what the app keeps by store id would follow it.
-    const id = makeId(payload.name, new Set([...channels.value.map((channel) => channel.id), ...retired.map((store) => store.id)]))
+    const id = newChannelId(payload.name)
     const base = {
       id,
       accountId,
@@ -556,7 +560,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
             ...(payload.merchandiseConnected ? ['merchandise' as const] : []),
           ],
           webStore: {
-            domain: payload.domain?.trim() || `${id}.maropost.store`,
+            domain: payload.domain?.trim() || givenDomain(id),
             storeBuilderEnabled: !!payload.storeBuilderEnabled,
             published: !!theme,
             merchandiseConnected: !!payload.merchandiseConnected,
@@ -848,6 +852,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     disconnectMarketplace,
     isConnectedHere,
     setMarketplaceState,
+    newChannelId,
     createChannel,
     isCreatedStore,
     madeWith,

@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useFormsStore, embedScriptFor, type AcquisitionForm } from '@/stores/useForms'
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFolderSelect from '@/components/MpFolderSelect.vue'
@@ -117,12 +118,13 @@ const selected = ref<number[]>([])
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true, minWidth: '240px' },
-  { title: 'Form type', key: 'builderType', minWidth: '140px' },
+  { title: 'Form type', key: 'builderType', minWidth: '140px', hideBelow: 'md' as const },
   { title: 'Status', key: 'enabled', minWidth: '128px' },
   { title: 'Updated at', key: 'updated', sortable: true, minWidth: '150px' },
-  { title: 'Created at', key: 'createdAt', sortable: true, minWidth: '150px' },
+  { title: 'Created at', key: 'createdAt', sortable: true, minWidth: '150px', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function formatDate(iso: string) {
   const t = Date.parse(iso)
@@ -287,7 +289,7 @@ function doDuplicate(form: AcquisitionForm) {
       <v-data-table
         v-else
         v-model="selected"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="items"
         item-value="id"
         show-select
@@ -317,6 +319,9 @@ function doDuplicate(form: AcquisitionForm) {
 
         <template #item.name="{ item }">
           <button type="button" class="af-name" @click="editForm(item)">{{ item.name }}</button>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('builderType')" class="text-caption text-medium-emphasis">{{ item.builderType }}</div>
+          <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">Created {{ formatDate(item.createdAt) }}</div>
         </template>
 
         <template #item.builderType="{ item }">

@@ -37,7 +37,7 @@ const idPrefix = `sf-pv-${useId()}`
 /** The sample order the checkout options use for the pay button's words. */
 const sample = computed(() => money(4999, maropay.account?.currency ?? 'USD'))
 const offer = computed(() => storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true, cardsVia: props.cardsVia }))
-const themeVars = computed(() => storefrontThemeVars(themes.themeForChannel(props.channelId)?.styles))
+const themeVars = computed(() => storefrontThemeVars(themes.publishedThemeFor(props.channelId)?.styles))
 const pending = computed(() => maropay.methodsForStore(props.channelId).filter((m) => m.status === 'pending_approval').map((m) => m.label))
 const otherProviders = computed(() => offer.value.providers.some((p) => p.id !== 'maropay'))
 

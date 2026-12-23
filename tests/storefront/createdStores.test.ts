@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CREATED_STORES_KEY, FIRST_CREATED_SLOT, MAX_STORE_SLOT, nextStoreSlot, readCreatedRecord, readCreatedStores, storeKeys, writeCreatedStores,
+  CREATED_STORES_KEY, FIRST_CREATED_SLOT, MAX_STORE_SLOT, domainProblem, givenDomain, nextStoreSlot, readCreatedRecord, readCreatedStores, storeKeys, writeCreatedStores,
 } from '../../src/storefront/createdStores.ts'
 import type { SalesChannel } from '../../src/stores/useSalesChannels.ts'
 import { DEMO_STORES } from '../../src/storefront/demoStores/index.ts'
@@ -70,4 +70,10 @@ test('a store\'s keys are its own: a store whose id starts the same keeps its ke
   for (const key of ['mp.demo-store.garage.products.v1', 'mp.demo-store.garage.themes.v1', 'mp.demo-store.garage-2.products.v1', 'mp.vitaheal-demo.products.v1', CREATED_STORES_KEY]) storage.setItem(key, '[]')
   assert.deepEqual(storeKeys(storage, 'garage'), ['mp.demo-store.garage.products.v1', 'mp.demo-store.garage.themes.v1'])
   assert.deepEqual(storeKeys(undefined, 'garage'), [])
+})
+
+test('a new store’s domain is a host name, or left empty for the address it is given', () => {
+  for (const good of ['', '  ', 'shop.example.com', 'New-Store.maropost.store', 'shop.co']) assert.equal(domainProblem(good), null, good)
+  for (const bad of ['my shop!!', 'http://??', 'https://shop.example.com', 'shop', '-shop.example.com', 'shop..com', 'shop.example.com/', 'shop.1']) assert.match(domainProblem(bad) ?? '', /^Enter a domain/, bad)
+  assert.equal(givenDomain('maple-lane'), 'maple-lane.maropost.store')
 })

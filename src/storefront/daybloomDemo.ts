@@ -604,8 +604,8 @@ export function daybloomSubscriptions(ctx: InstallContext): SubscriptionContract
     const failed = seed.status === 'Payment failed' ? due.pop() : undefined
 
     const history: ContractEvent[] = [
-      { date: startedOn, text: 'Subscription started', actor: 'customer' },
-      ...due.map((date): ContractEvent => ({ date, text: `Renewal charged to ${seed.card}`, actor: 'merchant' })),
+      { date: startedOn, text: 'Subscription started', actor: 'customer', kind: 'start' },
+      ...due.map((date): ContractEvent => ({ date, text: `Renewal charged to ${seed.card}`, actor: 'merchant', kind: 'renewal' })),
     ]
     if (failed) history.push({ date: failed, text: `Renewal payment failed: ${seed.card} was declined`, actor: 'merchant' })
     if (stoppedOn && seed.status === 'Paused') history.push({ date: stoppedOn, text: 'Paused. Nothing is charged or sent until it is resumed', actor: 'customer' })

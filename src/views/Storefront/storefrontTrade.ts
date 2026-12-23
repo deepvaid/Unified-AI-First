@@ -2,7 +2,9 @@ import { computed } from 'vue'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
+import type { ProductRow } from '@/storefront/productPage'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
+import { keptTerms } from '@/subscriptions/settings'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
@@ -40,6 +42,12 @@ export function tradeDiscountOn(channelId: string): number {
  */
 export function plansOfferedTo(channelId: string, productId: number): SubscriptionPlan[] {
   return tradeBuyerOn(channelId) ? [] : useSubscriptionsStore().offeredFor(channelId, productId)
+}
+
+/** A product's rows, "How subscriptions work" offering no skip or pause the store's self-service settings switched off. */
+export function rowsAsOffered(channelId: string, productId: number, rows: ProductRow[]): ProductRow[] {
+  const can = useSubscriptionsStore().selfServiceFor(channelId)
+  return rows.map((row) => (row.plans ? { ...row, paragraphs: keptTerms(row.paragraphs, plansOfferedTo(channelId, productId), can) } : row))
 }
 
 /**

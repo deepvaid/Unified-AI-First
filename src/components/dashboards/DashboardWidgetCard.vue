@@ -222,7 +222,7 @@ function handleAttentionCollapse(collapsed: boolean) {
         variant="outlined"
         divided
         class="dashboard-widget-card__view-toggle"
-        aria-label="Revenue by channel view"
+        aria-label="Online revenue by source view"
       >
         <v-btn value="trend" size="small">Trend</v-btn>
         <v-btn value="compare" size="small">Compare</v-btn>

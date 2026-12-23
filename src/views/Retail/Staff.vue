@@ -15,6 +15,7 @@ import { STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { localDateKey } from '@/utils/localDate'
 import { useToast } from '@/composables/useToast'
+import { inControlCell } from '@/utils/rowClick'
 
 const store = useRetailStore()
 const commerce = useCommerceStore()
@@ -141,7 +142,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         density="comfortable"
         :items-per-page="25"
         class="retail-clickable-rows"
-        @click:row="(_e: Event, { item }: { item: StaffMember }) => openEdit(item)"
+        @click:row="(e: Event, { item }: { item: StaffMember }) => { if (!inControlCell(e)) openEdit(item) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">

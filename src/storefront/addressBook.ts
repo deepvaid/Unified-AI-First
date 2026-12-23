@@ -3,6 +3,8 @@
 // store's warehouse. Billing belongs to the account and delivery to the order, so
 // checkout never copies one from the other. Pure: `npm run test:storefront` runs it.
 
+import { addressProblems } from './addressRules.ts'
+
 export interface SavedAddress {
   id: string
   /** Who receives it: a person, a team ("Receiving") or both. */
@@ -132,11 +134,8 @@ export function cannotBill(a: Pick<SavedAddress, 'country'>, billsTo: readonly s
 
 /** What is wrong with a new or edited address, by field; empty when it can be used. */
 export function addressErrors(input: AddressInput, deliversTo: readonly string[]): Partial<Record<keyof AddressInput, string>> {
-  const e: Partial<Record<keyof AddressInput, string>> = {}
+  const e: Partial<Record<keyof AddressInput, string>> = addressProblems(input)
   if (!input.name.trim()) e.name = 'Enter who receives it.'
-  if (!input.line1.trim()) e.line1 = 'Enter a street address.'
-  if (!input.city.trim()) e.city = 'Enter a city.'
-  if (!input.postalCode.trim()) e.postalCode = 'Enter a ZIP or postcode.'
   const why = cannotDeliver(input, deliversTo)
   if (why) e.country = `${why}. Choose another country.`
   return e

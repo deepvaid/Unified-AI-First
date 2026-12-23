@@ -30,6 +30,9 @@ function fmtMoney(n: number) {
 
 /* ── KPIs ───────────────────────────────────────────────────── */
 
+/** "+8.4% vs yesterday" by this time of day, or nothing when yesterday had sold nothing by now. */
+const onYesterday = (change: number, was: number) => (was ? `${change >= 0 ? '+' : ''}${change}% vs yesterday` : undefined)
+
 const kpis = computed(() => {
   const k = store.kpis
   return [
@@ -38,7 +41,7 @@ const kpis = computed(() => {
       value: fmtMoney(k.salesToday),
       icon: 'trending-up',
       color: 'retail',
-      trend: `${k.salesTrend >= 0 ? '+' : ''}${k.salesTrend}% vs yesterday`,
+      trend: onYesterday(k.salesTrend, k.salesYesterday),
       trendPositive: k.salesTrend >= 0,
       period: store.isAllLocations ? 'All locations' : store.activeLocation.name,
     },
@@ -47,7 +50,7 @@ const kpis = computed(() => {
       value: String(k.txnCountToday),
       icon: 'receipt',
       color: 'primary',
-      trend: `${k.txnTrend >= 0 ? '+' : ''}${k.txnTrend}% vs yesterday`,
+      trend: onYesterday(k.txnTrend, k.txnCountYesterday),
       trendPositive: k.txnTrend >= 0,
       period: 'Completed today',
     },
@@ -56,7 +59,7 @@ const kpis = computed(() => {
       value: fmtMoney(k.avgBasket),
       icon: 'shopping-bag',
       color: 'analytics',
-      trend: `${k.avgBasketTrend >= 0 ? '+' : ''}${k.avgBasketTrend}% vs yesterday`,
+      trend: onYesterday(k.avgBasketTrend, k.avgBasketYesterday),
       trendPositive: k.avgBasketTrend >= 0,
       period: 'Per transaction',
     },

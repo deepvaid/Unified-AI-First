@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage } from '@/stores/demoKeep'
+import { formKey, keepForm, readForm } from '@/utils/accountForm'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 interface NotifPref { key: string; label: string; desc: string; value: boolean }
 
@@ -16,8 +21,25 @@ const prefs = ref<NotifPref[]>([
   { key: 'productUpdates', label: 'Product Updates',           desc: 'Be notified about new Maropost features',               value: false },
 ])
 
+const prefsKey = formKey('notifications', useAccountsStore().activeId)
+const asForm = () => Object.fromEntries(prefs.value.map((p) => [p.key, p.value]))
+const kept = readForm(browserStorage(), prefsKey, asForm())
+for (const pref of prefs.value) pref.value = kept[pref.key] ?? pref.value
+
+function keepPrefs() {
+  if (!keepForm(browserStorage(), prefsKey, asForm())) {
+    toast.warning('This browser is not letting us keep it, so it lasts until you leave this page.', { title: 'Not kept' })
+  }
+}
+
 const toast = useToast()
-function save() { toast.success('Preferences saved') }
+const savedPrefs = ref(JSON.stringify(prefs.value))
+function save() {
+  savedPrefs.value = JSON.stringify(prefs.value)
+  toast.success('Preferences saved')
+}
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => JSON.stringify(prefs.value) !== savedPrefs.value), { beforeUnload: true })
 </script>
 
 <template>
@@ -49,8 +71,17 @@ function save() { toast.success('Preferences saved') }
     </SettingsSection>
 
     <div class="settings-save-bar">
-      <v-btn color="primary" variant="flat" class="text-none" @click="save">Save preferences</v-btn>
+      <v-btn color="primary" variant="flat" class="text-none" @click="save(); keepPrefs()">Save preferences</v-btn>
     </div>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>
 

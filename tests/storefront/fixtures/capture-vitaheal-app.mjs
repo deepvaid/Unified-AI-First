@@ -88,6 +88,10 @@
 // as synced smart collections (useMerchandising `collectionList`), dated the day the store last
 // synced, in UTC so the date is the same in every time zone. Every other merchandising list, and
 // every other part, was checked identical; nothing the browser keeps changed.
+//
+// Patched on 2026-12-22, by path: in `fresh.contracts` each `plan` keeps its discount (`discountPct`), and in
+// `saved.contracts` the events that placed an order are marked as such on read (`kind`, withMarks in
+// src/subscriptions/contracts.ts), since that browser saved them before the mark was kept.
 
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'

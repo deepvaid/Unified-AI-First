@@ -208,3 +208,20 @@ test('templates read back from storage are shape-checked before use', () => {
   assert.ok(!isReceiptTemplate({ ...standard, sections: [{ id: 'nope', kind: 'nope', visible: true, settings: {} }] }))
   assert.ok(!isReceiptTemplate(null))
 })
+
+test('a split sale prints every payment, the rounding of its cash and the change, and they come to the total', () => {
+  const sale: ReceiptSale = {
+    ...sampleSale(), tender: 'split', cashTendered: null, cardLast4: '4242',
+    payments: [{ type: 'card', amount: 100 }, { type: 'cash', amount: 46.9, tendered: 50 }],
+  }
+  const lines = text(standard, sale, bondi)
+  assert.ok(lines.some((l) => /^Card \*{4}4242\s+\$100\.00$/.test(l)))
+  assert.ok(lines.some((l) => /^Cash\s+\$50\.00$/.test(l)))
+  assert.ok(lines.some((l) => /^Change\s+\$3\.10$/.test(l)))
+  assert.ok(!lines.some((l) => /^Rounding|Split/.test(l)))
+  const total = renderReceipt(standard, sale, robson).total
+  const cash = Math.round((total - 100) * 20) / 20
+  const rounded = renderReceipt(standard, { ...sale, payments: [{ type: 'card', amount: 100 }, { type: 'cash', amount: cash }] }, robson)
+  assert.equal(rounded.amountPaid, Math.round((100 + cash) * 100) / 100)
+  assert.equal(toText(rounded).some((l) => l.startsWith('Rounding')), rounded.amountPaid !== total)
+})

@@ -49,7 +49,8 @@ type AnyPersistedDashboardState = PersistedDashboardStateV1 | PersistedDashboard
 // layouts win over seeds, so a changed default arrangement needs a key bump to
 // take effect. (v32 was a first pass of the same change, never released.)
 // v34: "Where each dollar goes" (each cost as a share of revenue) joins them.
-const STORAGE_KEY = 'mp.dashboard-hub.v34'
+// v35: the Overview's channel chart is by sales channel (DTC, marketplaces, in store, B2B).
+const STORAGE_KEY = 'mp.dashboard-hub.v35'
 const LEGACY_STORAGE_KEY_V1 = 'mp.dashboard-hub.v1'
 // The Overview starts with 25 of its own; the rest is room for the merchant's and Da Vinci's.
 const MAX_WIDGETS_PER_DASHBOARD = 32
@@ -231,7 +232,7 @@ function makeSetupWidget(layout: DashboardLayout): DashboardWidget {
 // palette is visible without scrolling (SCOP-312 — stakeholders compare `?chart=` links).
 function comparisonWidgets(y: number): DashboardWidget[] {
   return [
-    { ...makeWidget('Revenue by channel', 'demo_channel_trend', 'timeseries', createLayout(0, y, 7, 7)), chartVariant: 'line' },
+    { ...makeWidget('Online revenue by source', 'demo_channel_trend', 'timeseries', createLayout(0, y, 7, 7)), chartVariant: 'line', subtitle: 'Where online shoppers came from' },
     makeWidget('Traffic mix', 'demo_channel_mix', 'pie', createLayout(7, y, 5, 7)),
   ]
 }
@@ -266,10 +267,8 @@ function buildHomeWidgets(account: Account): DashboardWidget[] {
 
   // Orders and revenue are the shared backbone — either cloud sells them.
   // Layout mirrors the approved shadcn dashboard-01 Overview: KPI row with
-  // trend footers, gradient area + radial score, six-channel line + mix donut,
+  // trend footers, gradient area + radial score, sales-channel stack + mix donut,
   // grouped volume bars + domain donut, two chip tables, activity feed.
-  // SCOP-312's palette comparison stays satisfied — demo_channel_trend and
-  // demo_channel_mix are both in this set.
   if (account.subscriptions.includes('commerce') || account.subscriptions.includes('retail')) {
     const overview: DashboardWidget[] = [
       makeWidget('Gross order value', 'commerce_revenue', 'kpi', createLayout(0, 0, 3, 4)),
@@ -283,7 +282,7 @@ function buildHomeWidgets(account: Account): DashboardWidget[] {
       { ...makeWidget('Sessions by device type', 'analytics_sessions_by_device', 'donut', createLayout(8, 4, 4, 8)), subtitle: 'Storefront sessions' },
       { ...makeWidget('Sessions by country', 'analytics_sessions_by_country', 'bar', createLayout(0, 12, 7, 8)), chartVariant: 'stacked-column', subtitle: 'Weekly sessions · top 4 markets' },
       { ...makeWidget('Sales by product name', 'commerce_sales_by_product', 'stacked_bar', createLayout(7, 12, 5, 8)), subtitle: 'Revenue share · top products' },
-      { ...makeWidget('Revenue by channel', 'demo_channel_trend', 'timeseries', createLayout(0, 20, 7, 8)), chartVariant: 'line' },
+      { ...makeWidget('Revenue by sales channel', 'commerce_channel_weekly', 'stacked_bar', createLayout(0, 20, 7, 8)), subtitle: 'Gross order value by how you sell' },
       { ...makeWidget('Contacts by domain', 'contacts_by_domain', 'donut', createLayout(7, 20, 5, 8)), subtitle: 'All contacts · top 5 domains' },
       { ...makeWidget('Customers over time', 'commerce_customers_over_time', 'timeseries', createLayout(0, 28, 7, 8)), chartVariant: 'stacked-area', subtitle: 'Orders from first-time and returning buyers' },
       makeWidget('Traffic mix', 'demo_channel_mix', 'pie', createLayout(7, 28, 5, 8)),

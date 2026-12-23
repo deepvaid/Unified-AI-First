@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { browserStorage } from '@/stores/demoKeep'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
 /**
@@ -100,28 +102,80 @@ const SEED: AppNotification[] = [
   },
 ]
 
+// ── What was read, kept per account ──────────────────────────────────────────
+
+const readKey = (accountId: string): string => `mp.notifications.read.v1:${accountId}`
+
+function savedReadIds(accountId: string): string[] {
+  try {
+    const saved: unknown = JSON.parse(browserStorage()?.getItem(readKey(accountId)) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** The account a notification's page belongs to; undefined when it opens none. */
+function accountOf(to: RouteLocationRaw | undefined): string | undefined {
+  const params = to && typeof to === 'object' && 'params' in to ? to.params : undefined
+  return typeof params?.accountId === 'string' ? params.accountId : undefined
+}
+
 export const useNotifications = defineStore('notifications', () => {
-  const items = ref<AppNotification[]>([...SEED])
+  const accounts = useAccountsStore()
+  /** What the app itself has told since it opened, newest first, whichever account it was for. */
+  const pushed: AppNotification[] = []
+  const readByAccount = new Map<string, Set<string>>()
+
+  function readIn(accountId: string): Set<string> {
+    if (!readByAccount.has(accountId)) readByAccount.set(accountId, new Set(savedReadIds(accountId)))
+    return readByAccount.get(accountId)!
+  }
+
+  function keepRead(ids: string[]): void {
+    const read = readIn(accounts.activeId)
+    for (const id of ids) read.add(id)
+    try {
+      browserStorage()?.setItem(readKey(accounts.activeId), JSON.stringify([...read]))
+    } catch {
+      // Blocked or full: read until the page is closed.
+    }
+  }
+
+  /** An account's feed. One made by signing up starts empty: the sample rows are the demo business's. */
+  function feedFor(accountId: string): AppNotification[] {
+    const own = !!accounts.accounts.find((a) => a.id === accountId)?.owner
+    const told = own ? pushed.filter((n) => (accountOf(n.to) ?? accountId) === accountId) : pushed
+    const read = readIn(accountId)
+    return [...told, ...(own ? [] : SEED)].map((n) => ({ ...n, read: n.read || read.has(n.id) }))
+  }
+
+  const items = ref<AppNotification[]>(feedFor(accounts.activeId))
+  watch(() => accounts.activeId, (id) => { items.value = feedFor(id) }, { flush: 'sync' })
 
   const unreadCount = computed(() => items.value.filter((n) => !n.read).length)
 
   function markRead(id: string) {
     const item = items.value.find((n) => n.id === id)
-    if (item) item.read = true
+    if (!item) return
+    item.read = true
+    keepRead([id])
   }
 
   function markAllRead() {
     items.value.forEach((n) => {
       n.read = true
     })
+    keepRead(items.value.map((n) => n.id))
   }
 
   /** Adds a notification to the top of the feed. Pushing an id that already exists is a no-op. */
   function push(input: { id: string; title: string; to?: RouteLocationRaw; downloadable?: boolean }): AppNotification {
-    const existing = items.value.find((n) => n.id === input.id)
+    const existing = pushed.find((n) => n.id === input.id)
     if (existing) return existing
     const item: AppNotification = { ...input, time: formatNotificationTime(new Date()), read: false }
-    items.value = [item, ...items.value]
+    pushed.unshift(item)
+    items.value = feedFor(accounts.activeId)
     return item
   }
 
