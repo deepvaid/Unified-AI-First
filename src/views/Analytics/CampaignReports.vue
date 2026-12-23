@@ -81,17 +81,20 @@ function reportLink(campaign: Campaign) {
 /** The rows the search leaves: what is counted and exported. */
 const shownRows = computed(() => matchingRows(filteredCampaigns.value, visibleHeaders.value, search.value))
 
+/** A campaign that has sent nothing yet has no figures: a dash, not a zero. */
+const figure = (c: Campaign, value: string | number, none = '--') => (c.metrics.sent > 0 ? value : none)
+
 function exportCsv() {
   downloadCsv('campaign-reports', shownRows.value, [
     { title: 'Campaign Name', value: 'name' },
     { title: 'Status', value: 'status' },
     { title: 'Sent Date', value: (c) => c.sentDate ?? '' },
-    { title: 'Sent', value: (c) => c.metrics.sent },
-    { title: 'Delivered', value: (c) => delivered(c.metrics.sent) },
-    { title: 'Opens', value: (c) => c.metrics.opens },
-    { title: 'Clicks', value: (c) => c.metrics.clicks },
-    { title: 'Bounces', value: (c) => c.metrics.sent - delivered(c.metrics.sent) },
-    { title: 'Total Revenue', value: (c) => c.metrics.revenue },
+    { title: 'Sent', value: (c) => figure(c, c.metrics.sent, '') },
+    { title: 'Delivered', value: (c) => figure(c, delivered(c.metrics.sent), '') },
+    { title: 'Opens', value: (c) => figure(c, c.metrics.opens, '') },
+    { title: 'Clicks', value: (c) => figure(c, c.metrics.clicks, '') },
+    { title: 'Bounces', value: (c) => figure(c, c.metrics.sent - delivered(c.metrics.sent), '') },
+    { title: 'Total Revenue', value: (c) => figure(c, c.metrics.revenue, '') },
   ])
   toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
@@ -140,12 +143,12 @@ function exportCsv() {
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
-        <template v-slot:[`item.metrics.sent`]="{ item }">{{ item.metrics.sent.toLocaleString('en-US') }}</template>
-        <template v-slot:item.delivered="{ item }">{{ delivered(item.metrics.sent).toLocaleString('en-US') }}</template>
-        <template v-slot:[`item.metrics.opens`]="{ item }">{{ item.metrics.opens.toLocaleString('en-US') }}</template>
-        <template v-slot:[`item.metrics.clicks`]="{ item }">{{ item.metrics.clicks.toLocaleString('en-US') }}</template>
-        <template v-slot:item.bounces="{ item }">{{ (item.metrics.sent - delivered(item.metrics.sent)).toLocaleString('en-US') }}</template>
-        <template v-slot:[`item.metrics.revenue`]="{ item }">{{ formatCurrency(item.metrics.revenue) }}</template>
+        <template v-slot:[`item.metrics.sent`]="{ item }">{{ figure(item, item.metrics.sent.toLocaleString('en-US')) }}</template>
+        <template v-slot:item.delivered="{ item }">{{ figure(item, delivered(item.metrics.sent).toLocaleString('en-US')) }}</template>
+        <template v-slot:[`item.metrics.opens`]="{ item }">{{ figure(item, item.metrics.opens.toLocaleString('en-US')) }}</template>
+        <template v-slot:[`item.metrics.clicks`]="{ item }">{{ figure(item, item.metrics.clicks.toLocaleString('en-US')) }}</template>
+        <template v-slot:item.bounces="{ item }">{{ figure(item, (item.metrics.sent - delivered(item.metrics.sent)).toLocaleString('en-US')) }}</template>
+        <template v-slot:[`item.metrics.revenue`]="{ item }">{{ figure(item, formatCurrency(item.metrics.revenue)) }}</template>
         <template #no-data>
           <MpEmptyState
             icon="bar-chart-2"

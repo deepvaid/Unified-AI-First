@@ -28,6 +28,7 @@ const { useCampaignsStore } = await import('@/stores/useCampaigns')
 const { useDataJourneysStore } = await import('@/stores/useDataJourneys')
 const { useSmsStore } = await import('@/stores/useSms')
 const { useContentStore } = await import('@/stores/useContent')
+const { catalogByKind, fieldError } = await import('@/stores/journeyFlowData')
 const { useFoldersStore } = await import('@/stores/useFolders')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useToast } = await import('@/composables/useToast')
@@ -372,4 +373,91 @@ test('a scheduled campaign whose content is deleted goes back to a draft', async
   again.campaigns.catchUp(new Date('2099-02-01T12:00'))
   assert.deepEqual(using.map((id) => again.campaigns.getCampaign(id)!.status), ['Draft', 'Draft', 'Draft'])
   assert.deepEqual([elsewhere, gone].map((id) => again.campaigns.getCampaign(id)!.status), ['Sent', 'Sent'])
+})
+
+test('archived content is not offered to a campaign, unless the campaign already sends it', () => {
+  memory.clear()
+  const { content } = open()
+  const kept = content.createContent('Winter email', 'WYSIWYG').id
+  const archived = content.createContent('Autumn email', 'WYSIWYG').id
+  content.setArchived([archived], true)
+  const offered = (chosen: (number | null)[]) => content.choices(chosen).map((c) => c.value)
+  assert.ok(offered([null]).includes(kept) && !offered([null]).includes(archived))
+  assert.ok(offered([archived]).includes(archived))
+})
+
+test('a content counts every campaign that sends it, split groups included', () => {
+  memory.clear()
+  const { campaigns, content } = open()
+  const item = content.createContent('Winter email', 'WYSIWYG')
+  assert.equal(content.usedBy(item), 0)
+  campaigns.createCampaign(input({ contentId: item.id }), true)
+  campaigns.createCampaign(input({ contentId: item.id, scheduleMethod: 'send_now' }), true)
+  const group = { id: 1, name: 'A', subject: 'S', preheader: '', fromName: 'M', sizePercent: 10, date: '', time: '' }
+  campaigns.createCampaign(input({ contentId: null, splitGroups: [{ ...group, contentId: 200 }, { ...group, id: 2, contentId: item.id }] }))
+  assert.equal(content.usedBy(item), 3)
+  // The sample's own campaigns still count.
+  const sample = content.items.find((i) => i.usedByCampaigns > 0)!
+  assert.equal(content.usedBy(sample), sample.usedByCampaigns)
+})
+
+test('a renamed content keeps its new name after a refresh, and journeys that send it follow', async () => {
+  memory.clear()
+  const app = open()
+  const item = app.content.createContent('Untitled content', 'Drag & Drop')
+  const flow = structuredClone(JSON.parse(JSON.stringify(app.campaigns.journeyFlows[1]!)) as typeof app.campaigns.journeyFlows[1])!
+  const step = flow.find((n) => n.kind === 'send-email')!
+  step.config.content = 'Untitled content'
+  app.campaigns.saveJourneyFlow(1, flow, 'Welcome')
+  app.content.rename(item.id, '  ')
+  assert.equal(app.content.getItem(item.id)!.name, 'Untitled content')
+  app.content.rename(item.id, ' Winter email ')
+  await nextTick()
+
+  const again = open()
+  assert.equal(again.content.getItem(item.id)!.name, 'Winter email')
+  assert.equal(again.campaigns.journeyFlows[1]!.find((n) => n.id === step.id)!.config.content, 'Winter email')
+
+  // Two contents with one name: the journey may mean the other one, which still has it.
+  const first = again.content.createContent('Twin', 'WYSIWYG')
+  again.content.createContent('Twin', 'WYSIWYG')
+  again.campaigns.journeyFlows[1]!.find((n) => n.id === step.id)!.config.content = 'Twin'
+  again.content.rename(first.id, 'Not the twin')
+  assert.equal(again.campaigns.journeyFlows[1]!.find((n) => n.id === step.id)!.config.content, 'Twin')
+})
+
+test('the list names the trigger a journey has now', () => {
+  memory.clear()
+  const { campaigns } = open()
+  const settings = { enabled: false, retrigger: false }
+  const id = campaigns.createJourney({ name: 'New', templateId: 'scratch', settings })
+  const triggerOf = (journey: number) => campaigns.journeys.find((j) => j.id === journey)!.trigger
+  const saveWith = (journey: number, title?: string) => {
+    const [first, ...rest] = campaigns.journeyFlows[journey]!
+    campaigns.saveJourneyFlow(journey, title ? [{ ...first!, title }, ...rest] : [first!, ...rest], 'New')
+  }
+  saveWith(id, 'New Subscription')
+  assert.equal(triggerOf(id), 'New Subscription')
+  // One made before this was right is put right by its next save.
+  campaigns.journeys.find((j) => j.id === id)!.trigger = 'Choose a trigger'
+  saveWith(id)
+  assert.equal(triggerOf(id), 'New Subscription')
+  // A sample's own short name stays until its trigger changes.
+  saveWith(1)
+  assert.equal(triggerOf(1), 'List Join')
+  saveWith(1, 'Product Purchased')
+  assert.equal(triggerOf(1), 'Product Purchased')
+})
+
+test('a journey step refuses an address that is not one', () => {
+  const field = (key: string) => catalogByKind['send-email']!.fields.find((f) => f.key === key)!
+  assert.match(fieldError(field('fromEmail'), 'not-an-email'), /email address/)
+  assert.match(fieldError(field('replyTo'), 'nobody'), /email address/)
+  assert.equal(fieldError(field('replyTo'), 'help@example.com'), '')
+  assert.equal(fieldError(field('fromEmail'), ' '), 'From Email is required')
+  assert.equal(fieldError(field('preheader'), ''), '')
+  // Not required on a data journey, but an address when it is filled in.
+  const reply = catalogByKind['dj-send-campaign']!.fields.find((f) => f.key === 'replyTo')!
+  assert.equal(fieldError(reply, ''), '')
+  assert.match(fieldError(reply, 'nobody'), /email address/)
 })

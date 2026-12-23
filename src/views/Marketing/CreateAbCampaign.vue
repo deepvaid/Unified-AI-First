@@ -60,7 +60,7 @@ const showPreviewLink = ref(false)
 const LANGUAGES = ['English (US)', 'English (UK)', 'French', 'German', 'Spanish', 'Italian']
 
 const tagOptions = computed(() => assetsStore.tags.map(t => t.name))
-const contentOptions = computed(() => contentStore.items.map(i => ({ title: i.name, value: i.id })))
+const contentOptions = computed(() => contentStore.choices(groups.value.map(g => g.contentId)))
 /** The group's content, or null when none is chosen or the one chosen has been deleted. */
 const contentOf = (group: AbSplitGroup): number | null =>
   group.contentId !== null && contentStore.getItem(group.contentId) ? group.contentId : null

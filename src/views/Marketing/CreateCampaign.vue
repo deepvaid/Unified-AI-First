@@ -117,7 +117,7 @@ function toggleAllTables() {
 
 // ── Step 3 — Content ──────────────────────────────────────────────────────────
 const contentId = ref<number | null>(null)
-const contentOptions = computed(() => contentStore.items.map(i => ({ title: i.name, value: i.id })))
+const contentOptions = computed(() => contentStore.choices([contentId.value]))
 const selectedContent = computed(() => contentStore.items.find(i => i.id === contentId.value) ?? null)
 /** The content this campaign was saved with has been deleted: another one has to be chosen. */
 const contentGone = computed(() => contentId.value !== null && !selectedContent.value)

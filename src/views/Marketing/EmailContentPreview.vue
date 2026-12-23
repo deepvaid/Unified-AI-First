@@ -22,6 +22,7 @@ const router = useRouter()
 const accountId = computed(() => String(route.params.accountId))
 const listPath = computed(() => `/accounts/${accountId.value}/contents`)
 const item = computed(() => store.getItem(Number(route.params.id)))
+const usedBy = computed(() => (item.value ? store.usedBy(item.value) : 0))
 
 const device = ref<'desktop' | 'mobile'>('desktop')
 
@@ -91,8 +92,8 @@ function createCampaign() {
       <div class="ecp-meta">
         <MpStatusChip :status="item.editorType" type="general" size="sm" variant="tonal" />
         <span class="text-body-2 text-medium-emphasis">Created {{ formatDate(item.createdAt) }}</span>
-        <span v-if="item.usedByCampaigns" class="text-body-2 text-medium-emphasis">
-          Used by {{ item.usedByCampaigns }} campaign{{ item.usedByCampaigns === 1 ? '' : 's' }}
+        <span v-if="usedBy" class="text-body-2 text-medium-emphasis">
+          Used by {{ usedBy }} campaign{{ usedBy === 1 ? '' : 's' }}
         </span>
       </div>
 
