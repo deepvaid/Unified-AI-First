@@ -1,4 +1,4 @@
-import type { RouterScrollBehavior } from 'vue-router'
+import type { RouteLocationNormalized, RouterScrollBehavior } from 'vue-router'
 
 type Place = { left: number; top: number }
 
@@ -15,8 +15,27 @@ let leftAt: Place | undefined
 let made = 0
 let listening = false
 
-/** Notes the entry a navigation landed on, and whether the shopper came back to it rather than making it. */
-function land(): { entry: string; returned: boolean } | undefined {
+/**
+ * A page with a rail beside it (Settings, the store editor) scrolls in a pane of its own, marked
+ * `data-page-scroll`, not with the window. The router knows nothing of it, so its place is kept here.
+ */
+const paneOf = new Map<string, number>()
+let paneLeftAt = 0
+const pane = () => typeof document === 'undefined' ? null : document.querySelector('[data-page-scroll]')
+function scrollPane(top: number) {
+  const el = pane()
+  if (el) el.scrollTop = top
+}
+/** Before a navigation, while the page being left is still on screen. */
+export function notePane() {
+  paneLeftAt = pane()?.scrollTop ?? 0
+}
+
+/** While a page is being drawn: whether Back or Forward led to it. */
+export const isReturning = () => leftAt !== undefined
+
+/** Notes the entry a navigation landed on: whether the visitor came back to it, and whether it is the same entry under another address. */
+function land(): { entry: string; returned: boolean; replaced: boolean } | undefined {
   if (typeof window === 'undefined' || !window.history.state) return undefined
   if (!listening) {
     listening = true
@@ -25,31 +44,43 @@ function land(): { entry: string; returned: boolean } | undefined {
   }
   const state = window.history.state as { entry?: string }
   const returned = !!state.entry && state.entry !== current
+  const replaced = !!state.entry && state.entry === current
   if (current && state.entry !== current) {
     // Left with Back or Forward: keep its place. Left with a click: the entry holds it, and any kept place is stale.
     if (returned && leftAt) placeOf.set(current, leftAt)
     else placeOf.delete(current)
+    paneOf.set(current, paneLeftAt)
   }
   leftAt = undefined
   if (!state.entry) window.history.replaceState({ ...state, entry: `${Date.now().toString(36)}-${++made}` }, '')
   current = (window.history.state as { entry: string }).entry
-  return { entry: current, returned }
+  return { entry: current, returned, replaced }
 }
 
+/** The part of the app that draws a page: an editor's is the same before and after what it made has an address. */
+const pageOf = (route: RouteLocationNormalized) => route.matched[route.matched.length - 1]?.components?.default
+
 /**
- * Where the window scrolls after a navigation. Back and forward return to where the page was.
- * On a store's storefront a new page opens at its top, as on any web shop, and so does a new search;
- * a new filter, sort or variant on the same page keeps the shopper's place. Admin pages keep their
- * place, as before.
+ * Where the page scrolls after a navigation. Back and forward return to where it was. Another page
+ * opens at its top, on a storefront and in the admin; a new filter, tab, sort or variant on the same
+ * page keeps the place. So does an admin page that puts another address in the place of its own, and
+ * on a storefront a new search starts at the top.
  */
 export const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) => {
   const landed = land()
   if (landed?.returned) {
+    scrollPane(paneOf.get(landed.entry) ?? 0)
     const place = placeOf.get(landed.entry) ?? (window.history.state.scroll as Place | null | undefined) ?? savedPosition
     placeOf.delete(landed.entry)
     if (place) return place
   } else if (savedPosition) return savedPosition
-  if (!String(to.name ?? '').startsWith('Storefront')) return false
+  if (!String(to.name ?? '').startsWith('Storefront')) {
+    if (to.path === from.path || (landed?.replaced && pageOf(to) === pageOf(from))) return false
+    // A link to a part of a page: the page brings that part into view itself.
+    if (to.hash) return false
+    if (!landed?.returned) scrollPane(0)
+    return { top: 0 }
+  }
   // The sticky header can search again from far down the last results: new results start at the top.
   const newSearch = to.name === 'StorefrontSearch' && String(to.query.q ?? '') !== String(from.query.q ?? '')
   return to.path !== from.path || newSearch ? { top: 0 } : false

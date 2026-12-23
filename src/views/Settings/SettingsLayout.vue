@@ -33,7 +33,7 @@ const groups = computed(() => settingsRailGroups(accountId.value))
       :groups="groups"
     />
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
-    <div class="settings-shell__content">
+    <div class="settings-shell__content" data-page-scroll>
       <router-view :key="pageKey" />
     </div>
   </div>

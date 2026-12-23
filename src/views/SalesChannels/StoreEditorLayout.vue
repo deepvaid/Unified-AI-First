@@ -54,7 +54,7 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
   <div v-else-if="showRail" class="store-shell mp-frame-fill d-flex">
     <StoreEditorSidebar :channel="channel" />
     <!-- A div, not <main>: v-main is already the page's main landmark. -->
-    <div class="store-shell__content">
+    <div class="store-shell__content" data-page-scroll>
       <router-view :key="pageKey" />
     </div>
   </div>
