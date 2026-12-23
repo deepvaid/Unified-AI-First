@@ -35,7 +35,7 @@ import {
   isEmail, lineShares, priceProblem, quickTenderAmounts, roundsCash as countryRoundsCash, saleTotals, taxRuleFor, taxRuleSummary, validateCoupon, validateCustomer,
   type Coupon, type CustomerDraft, type CustomerField, type DiscountReason, type LineDiscount,
 } from './pos/saleModel'
-import { checkAgain, type CartLine, type ParkedSale } from './pos/registerDesk'
+import { checkAgain, shortUnits, type CartLine, type ParkedSale } from './pos/registerDesk'
 import { cashLeft, changeOf, isCovered, leftToPay, roundingOf, takePayment, totalPaid, type PayMethod, type Payment } from './pos/splitPayment'
 import { surchargeOn, taken, tendersOf, tipOf, withSurcharge } from './pos/tillCharges'
 import { PROVIDERS, waysToPay } from './pos/tillSettings'
@@ -145,8 +145,7 @@ const isOffline = computed(() => store.offlineMode)
 function toggleOffline() { store.setOfflineMode(!store.offlineMode) }
 
 /* ── Staff (mock logged-in staff) ────────────────────────────── */
-const activeStaffId = ref('assoc-1')
-const activeStaffMember = computed(() => store.staffList.find((a) => a.id === activeStaffId.value) ?? store.staffList[0]!)
+const activeStaffMember = computed(() => store.staffOnRegister(store.activeLocation.id))
 
 /* ── POS navigation ────────────────────────────────────────────── */
 type PosView = 'sale' | 'products' | 'customers' | 'transactions' | 'settings' | 'getapp'
@@ -502,12 +501,19 @@ function onScanSubmit() {
 
 // Cashiers scan the moment the sale screen is up — keep the field focused
 onMounted(focusScanField)
+let onLeave: (() => void) | undefined
+onBeforeUnmount(() => onLeave?.())
 onMounted(() => {
   // The register opens at the store it was last used at, with the sale that was open there.
   const last = store.storeLocations.find((l) => l.id === register.desk.locationId)
   const paying = register.desk.open.payments.length > 0
   const atStore = store.storeLocations.some((l) => l.id === store.activeLocationId)
-  if (!atStore || (paying && last)) store.setActiveLocation((last ?? store.storeLocations[0]!).id)
+  if (!atStore || (paying && last)) {
+    // Only the register moves there: the rest of Retail goes on where it was.
+    const before = store.activeLocationId
+    onLeave = () => store.setActiveLocation(before)
+    store.setActiveLocation((last ?? store.storeLocations[0]!).id)
+  }
   register.desk.locationId = store.activeLocation.id
   // Payments were taken towards it: back to paying, so none is forgotten.
   if (paying) openPay()
@@ -1454,7 +1460,7 @@ function chargeNow() {
       locationId: store.activeLocation.id,
       registerId: activeRegister.value.id,
       registerName: activeRegister.value.name,
-      staffId: activeStaffId.value,
+      staffId: activeStaffMember.value.id,
       customer: customer ? { id: customer.id, name: customer.name, email: customer.email } : undefined,
       total,
       tender,
@@ -1568,29 +1574,31 @@ function askPark() {
 
 function parkSale() {
   if (!parkSheetOpen.value || !cart.value.length) return
-  const parked = register.park(parkName.value)
+  const parked = register.park(parkName.value, shortUnits(cart.value, onHandHere))
   parkSheetOpen.value = false
   cartSheetOpen.value = false
   resumeNotes.value = []
   flashGridToast(`Sale parked: ${parkedLabel(parked)}`)
+  focusScanField()
 }
 
 /** A sale with items on it is parked first, so resuming never loses one. */
 function resumeParked(p: ParkedSale) {
   const parked = register.takeParked(p.id)
   if (!parked) return
-  const aside = cart.value.length ? register.park(customerName.value) : null
+  const aside = cart.value.length ? register.park(customerName.value, shortUnits(cart.value, onHandHere)) : null
   const { sale, changes } = checkAgain(parked.sale, {
     price: (sku) => commerce.priceFor(sku, store.activeChannelId) ?? undefined,
     onHand: onHandHere,
     coupon: (code) => validateCoupon(code, commerce.promotions, new Date().toISOString().slice(0, 10), posCountry.value),
     money: fmt,
-  })
+  }, parked.short)
   register.desk.open = sale
   resumeNotes.value = changes
   parkedSheetOpen.value = false
   flashGridToast(`Sale resumed: ${parkedLabel(parked)}${aside ? `. The one you had open is parked: ${parkedLabel(aside)}` : ''}`)
   if (changes.length) announce(`Changed since it was parked: ${changes.join(' ')}`)
+  focusScanField()
 }
 
 function deleteParked(p: ParkedSale) {
@@ -1598,7 +1606,9 @@ function deleteParked(p: ParkedSale) {
   const gone = register.takeParked(p.id)
   if (!gone) return
   flashUndo(`${parkedLabel(gone)} deleted`, () => { register.desk.parked.splice(at, 0, gone) })
-  if (!parkedHere.value.length) parkedSheetOpen.value = false
+  if (parkedHere.value.length) return
+  parkedSheetOpen.value = false
+  focusScanField()
 }
 
 /* ── Formatters ────────────────────────────────────────────────── */
@@ -1833,7 +1843,7 @@ function confirmRefund() {
     amount: refundAmount.value,
     ...(items ? { units: refundUnits.value } : {}),
     ...(items && refundRestock.value ? { restockAt: store.activeLocation.id } : {}),
-    staffId: activeStaffId.value,
+    staffId: activeStaffMember.value.id,
     staffName: activeStaffMember.value.name,
     locationId: store.activeLocation.id,
     reason: refundReason.value,
@@ -2865,7 +2875,7 @@ const apkQrUrl = computed(() =>
                 <template v-if="quickLookAvailable">
                   Only {{ quickLookAvailable }} left here — {{ quickLookShort }} will be more than in stock.
                 </template>
-                <template v-else>None left here — the line is flagged so stock gets recounted.</template>
+                <template v-else>None left here. Stock movements will show it needs a recount.</template>
               </PosNotice>
 
               <!-- Quantity and Add share a row, so the action stays in view without scrolling -->
@@ -3151,7 +3161,7 @@ const apkQrUrl = computed(() =>
             </template>
             <div v-if="oversellItem" class="pos-sheet-body">
               <p class="pos-sheet-copy">
-                If the customer is holding it, sell it anyway — the line is flagged so stock gets recounted.
+                If the customer is holding it, sell it anyway. Stock movements will show it needs a recount.
                 Otherwise, check whether another store has one.
               </p>
               <div v-if="oversellShowStores" class="pos-sheet-list pos-sheet-body__list">

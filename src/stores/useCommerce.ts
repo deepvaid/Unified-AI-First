@@ -1331,7 +1331,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const { webOrders: webOrderStock, soldBeyond, ...stock } = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, soldBeyond, noteOversold, ...stock } = stockLedger(products, priceLists)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
       ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
@@ -1630,6 +1630,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       if (units > 0 && stock.adjustStock(id, available - units, payload.locationId, payload.staffId, 'Register sale', order.orderNumber)) {
         taken[id] = (taken[id] ?? 0) + units
       }
+      if (units < line.qty) noteOversold(id, line.qty - units, payload.locationId, payload.staffId, order.orderNumber)
     }
     orders.value.unshift(order)
     const book = registerBook()
