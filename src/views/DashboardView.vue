@@ -1274,7 +1274,7 @@ function toggleFavoriteActive() {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-@media (max-width: $mp-layout-breakpointSplit) {
+@media (max-width: $mp-layout-breakpointCompact) {
   .dashboard-page-header__top {
     flex-direction: column;
     align-items: stretch;
@@ -1291,7 +1291,9 @@ function toggleFavoriteActive() {
     align-items: stretch;
     gap: var(--mp-space-6);
   }
+}
 
+@media (max-width: $mp-layout-breakpointSplit) {
   .dashboard-date-menu {
     grid-template-columns: 1fr;
     width: min(92vw, 760px);

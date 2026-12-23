@@ -374,10 +374,16 @@ function removeWidget(id: string) {
   }
 }
 
-/* 3-up KPI cells on medium widths (tablet landscape); charts stay full-width. */
+/* A tablet held sideways: KPIs four to a row, as a dashboard seeds them, so none is left on a row of its
+   own. Two cards sized by their content pair up; a lone one, charts and tables keep the full width. */
 @media (min-width: 960px) {
   .dashboard-grid__mobile-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dashboard-grid__mobile-item--auto.dashboard-grid__mobile-item:has(+ .dashboard-grid__mobile-item--auto),
+  .dashboard-grid__mobile-item--auto + .dashboard-grid__mobile-item--auto {
+    grid-column: span 2;
   }
 }
 
