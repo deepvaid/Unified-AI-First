@@ -152,6 +152,13 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
   padding: var(--mp-space-24) var(--mp-layout-shellInsetInline) var(--mp-layout-shellInsetBlock);
 }
 
+/* A list page fills the pane and grows past it, so the pane scrolls: held to the pane's height, its
+   cards would shrink and cut off their own rows and buttons. */
+.merch-shell__content > :deep(.h-100:has(.v-table)) {
+  height: auto !important; /* over Vuetify's own !important */
+  min-height: 100%;
+}
+
 /* Wizard child (MpWizardShell standalone) owns its bands and scroll. */
 .merch-shell__content--flush {
   padding: 0;

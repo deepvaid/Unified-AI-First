@@ -118,7 +118,7 @@ defineExpose({ create: openCreate })
 
     <MerchNotUsedNote what="promo cards" />
 
-    <v-card v-if="cards.length === 0" flat border rounded="lg" class="pa-6">
+    <v-card v-if="cards.length === 0" flat border rounded="lg" class="flex-shrink-0 pa-6">
       <MpEmptyState
         emphasis="prominent"
         illustration="empty-content"
