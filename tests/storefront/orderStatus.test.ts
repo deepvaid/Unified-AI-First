@@ -5,7 +5,7 @@ import type { ShopperOrder } from '../../src/storefront/orderStatus.ts'
 
 // An order as checkout places it: Processing, not ready, paid.
 const placed: ShopperOrder = { status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null }
-const status = (over: Partial<ShopperOrder>) => shopperOrderStatus({ ...placed, ...over })
+const status = (over: Partial<ShopperOrder>, invoice?: Parameters<typeof shopperOrderStatus>[1]) => shopperOrderStatus({ ...placed, ...over }, invoice)
 
 test('a new order is being prepared', () => {
   const s = status({})
@@ -63,6 +63,17 @@ test('an order still waiting for its money says so, except cash on delivery, whi
   // An authorised payment is taken when the order ships, and a dispute leaves the order where it is.
   assert.equal(status({ paymentStatus: 'Authorised' }).key, 'preparing')
   assert.equal(status({ paymentStatus: 'Disputed' }).key, 'preparing')
+})
+
+test('an order on account ships before it is paid: it is being packed, and says when its invoice is due', () => {
+  const invoice = { number: 'INV-1004', due: '2027-01-21' }
+  const s = status({ paymentStatus: 'Pending', paymentProvider: 'bank_deposit' }, invoice)
+  assert.deepEqual([s.key, s.label], ['preparing', 'Preparing'])
+  assert.equal(s.message, 'We are packing your order. Its tracking number shows here once it ships. Invoice INV-1004 is due Jan 21, 2027.')
+  assert.equal(status({ fulfillmentStatus: 'Shipped', paymentStatus: 'Pending' }, invoice).key, 'shipped')
+  // Paid, it reads as any paid order; cancelled, its invoice is voided and nothing is due.
+  assert.doesNotMatch(status({}, { ...invoice, receipt: { date: '2026-12-23', method: 'Cheque' } }).message, /INV-1004/)
+  assert.equal(status({ status: 'Cancelled', paymentStatus: 'Voided' }, { ...invoice, voidedOn: '2026-12-23' }).key, 'cancelled')
 })
 
 test('a fully refunded order is refunded; a partial refund leaves the order where it was', () => {

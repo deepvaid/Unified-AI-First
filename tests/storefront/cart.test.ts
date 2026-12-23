@@ -108,16 +108,18 @@ test('a line whose product or variant is not in the list keeps the price it was 
 test('for a shopper offered no plan, a plan line is bought once at the price shown now, merging with the same line bought once', () => {
   const products = [{ id: 2005, price: '195.30', detail: { variantsList: [{ id: 20052, price: '210.00' }] } }]
   const lines = [onPlan(threeMonth, '585.90', 2), tee(300102, 'M / Black'), { ...once, qty: 98 }, { ...onPlan(monthly, '223.20'), variantId: 20052, variantTitle: 'Berry' }]
-  const { lines: bought, dropped } = boughtOnce(lines, products)
+  const { lines: bought, dropped, cut } = boughtOnce(lines, products)
   // Two of the plan line join the 98 bought once, up to the most a line holds; the variant on a plan takes its variant's price.
   assert.deepEqual(bought.map((l) => [lineKey(l), l.price, l.qty]), [['2005', '195.30', MAX_QTY], ['3001/300102', '38.00', 1], ['2005/20052', '210.00', 1]])
   assert.ok(bought.every((l) => !('plan' in l)))
   assert.deepEqual(dropped, [])
+  // What did not fit is named, with how many were asked for.
+  assert.deepEqual(cut, [{ line: bought[0], asked: 100 }])
   // A plan line whose product is not in the list keeps its price; the cart it was given is untouched.
   assert.deepEqual(boughtOnce([onPlan(threeMonth, '585.90')], []).lines.map((l) => [lineKey(l), l.price]), [['2005', '585.90']])
   assert.equal(lines[0]!.plan, threeMonth)
   // Nothing on a plan: the same lines.
-  assert.deepEqual(boughtOnce([once, tee(300102, 'M / Black')], products), { lines: [once, tee(300102, 'M / Black')], dropped: [] })
+  assert.deepEqual(boughtOnce([once, tee(300102, 'M / Black')], products), { lines: [once, tee(300102, 'M / Black')], dropped: [], cut: [] })
 })
 
 test('a product sold only on a plan (a starter kit) is taken out, not bought once; one sold both ways is still bought once', () => {

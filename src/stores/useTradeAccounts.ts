@@ -12,7 +12,7 @@ import { historyFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/b2b/applications'
 import type { ApplicationDocument, ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
-import { buyersOn, companiesOn, emailKey, emptyRecords, isCompanyRecords, manages, subCompany, userProblem } from '@/b2b/accounts'
+import { atSamplePrices, buyersOn, companiesOn, emailKey, emptyRecords, isCompanyRecords, manages, subCompany, userProblem } from '@/b2b/accounts'
 import type { CompanyRecords, TradeBuyer } from '@/b2b/accounts'
 import { companyCredit, defaultTerms, isUnpaid, validReceipt } from '@/b2b/invoices'
 import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
@@ -198,7 +198,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   const seededCompanies = (channelId: string) => historyFor(channelId, today())?.tradeCompanies ?? emptyRecords()
   const keptCompanies = keepPerChannel('trade-companies', 1, isCompanyRecords, {
     read: id => liveRecords.value[id]!,
-    take: (id, saved) => { liveRecords.value[id] = saved ?? seededCompanies(id) },
+    take: (id, saved) => { liveRecords.value[id] = saved ? atSamplePrices(saved, seededCompanies(id)) : seededCompanies(id) },
   })
 
   const keptSettings = keepPerChannel('trade-settings', 1, isTradeSettings, {
