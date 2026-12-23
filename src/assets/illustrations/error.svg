@@ -2,6 +2,6 @@
   <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="101" rx="46" ry="3.5"/><ellipse cx="80" cy="101" rx="41.4" ry="3.1"/><ellipse cx="80" cy="101" rx="36.3" ry="2.8"/><ellipse cx="80" cy="101" rx="30.8" ry="2.3"/><ellipse cx="80" cy="101" rx="24.8" ry="1.9"/><ellipse cx="80" cy="101" rx="18.4" ry="1.4"/></g>
   <rect x="40" y="89" width="80" height="11" rx="5.5" fill="var(--il-deep)"/>
   <path d="M73 24a4 4 0 0 1 4-3h6a4 4 0 0 1 4 3L106 89H54Z" fill="var(--il-accent)"/>
-  <path d="M68.6 39H91.4L95.9 54H64.1ZM59.7 68.5H100.3L104.5 82.5H55.5Z" fill="var(--il-tint)"/>
+  <path d="M68.6 39H91.4L95.8 54H64.2ZM60 68.5H100L104.1 82.5H55.9Z" fill="var(--il-tint)"/>
   <path d="M83 21a4 4 0 0 1 4 3L106 89H91Z" fill="var(--il-side)"/>
 </svg>

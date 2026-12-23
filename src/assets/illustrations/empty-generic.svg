@@ -5,7 +5,7 @@
   <path d="M114 55 80 42 88 31 121 43Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
   <path d="M46 55 80 42 114 55 80 69Z" fill="var(--il-deep)" stroke="var(--il-deep)"/>
   <path d="M46 55 80 42 80 69Z" fill="var(--il-shade)" stroke="none"/>
-  <path d="M46 56 80 70V104L46 90Z" fill="var(--il-paper)" stroke="var(--il-paper)"/>
+  <path d="M45.5 55.5 80 70V104.5L45.5 90.5Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/>
   <path d="M114 56 80 70V104l34-14Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
   <path d="M46 55 80 69 69 81 34 66Z" fill="var(--il-paper)" stroke="var(--il-paper)"/>
   <path d="M114 55 80 69 91 81 126 66Z" fill="var(--il-mid)" stroke="var(--il-mid)"/>

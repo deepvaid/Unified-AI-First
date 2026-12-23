@@ -36,7 +36,7 @@ colour, with one warm tint at most. No faces, no text, nothing moves.
 
 A drawing never names a colour. It paints with the component's own set (\`--il-paper\`, \`--il-soft\`,
 \`--il-mid\`, \`--il-accent\`, \`--il-deep\`, \`--il-tint\`, \`--il-line\`, \`--il-edge\`, \`--il-shade\`,
-\`--il-side\`), which resolves to the theme's tokens, so one file is right in light and dark.
+\`--il-side\`, \`--il-shine\`), which resolves to the theme's tokens, so one file is right in light and dark.
 
 ### Which one
 - First-run list: \`empty-*\` for its subject, \`empty-generic\` when none fits.

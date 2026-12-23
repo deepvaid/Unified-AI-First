@@ -36,11 +36,21 @@ const dots = [
   }),
 ].filter((d) => d.y < FOOT)
 
+/** A round patch of the ring a drawing keeps empty, in the same viewBox. */
+export interface ClearPatch {
+  x: number
+  y: number
+  r: number
+}
+
 /** One path per strength of dot. */
-export const haloPaths = LEVELS.map((opacity, level) => ({
-  opacity,
-  d: dots
-    .filter((d) => Math.min(LEVELS.length - 1, Math.floor(d.o / 0.14)) === level)
-    .map((d) => `M${d.x.toFixed(1)} ${d.y.toFixed(1)}h0`)
-    .join(''),
-}))
+export function haloPaths(clear?: ClearPatch) {
+  const kept = clear ? dots.filter((d) => Math.hypot(d.x - clear.x, d.y - clear.y) > clear.r) : dots
+  return LEVELS.map((opacity, level) => ({
+    opacity,
+    d: kept
+      .filter((d) => Math.min(LEVELS.length - 1, Math.floor(d.o / 0.14)) === level)
+      .map((d) => `M${d.x.toFixed(1)} ${d.y.toFixed(1)}h0`)
+      .join(''),
+  }))
+}

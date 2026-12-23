@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { haloPaths } from '@/assets/illustrations/halo'
+import { haloPaths, type ClearPatch } from '@/assets/illustrations/halo'
 import noResults from '@/assets/illustrations/no-results.svg?raw'
 import notFound from '@/assets/illustrations/not-found.svg?raw'
 import noAccess from '@/assets/illustrations/no-access.svg?raw'
@@ -60,14 +60,22 @@ const registry: Record<IllustrationName, string> = {
   'error': error,
 }
 
+/** Where a dot of the ring would read as dirt: under the pin's tip, behind the tag's string, in the key's ring. */
+const CLEAR: Partial<Record<IllustrationName, ClearPatch>> = {
+  'not-found': { x: 129, y: 68, r: 20 },
+  'empty-products': { x: 128, y: 57, r: 7 },
+  'no-access': { x: 117, y: 72, r: 12 },
+}
+
 const markup = computed(() => registry[props.name] ?? '')
+const halo = computed(() => haloPaths(CLEAR[props.name]))
 </script>
 
 <template>
   <span v-if="markup" class="mp-illustration" :class="`mp-illustration--${size}`" aria-hidden="true">
-    <!-- The ring of dots every drawing sits in: Da Vinci's mark, drawn once here for the whole set. -->
+    <!-- The ring of dots every drawing sits in: Da Vinci's mark, drawn here for the whole set. -->
     <svg class="mp-illustration__halo" viewBox="0 0 160 120" fill="none">
-      <path v-for="path in haloPaths" :key="path.opacity" :d="path.d" :opacity="path.opacity" />
+      <path v-for="path in halo" :key="path.opacity" :d="path.d" :opacity="path.opacity" />
     </svg>
     <span class="mp-illustration__drawing" v-html="markup" />
   </span>
@@ -78,6 +86,7 @@ const markup = computed(() => registry[props.name] ?? '')
    same file is right in both themes. */
 .mp-illustration {
   --il-paper: var(--surface-overlay);
+  --il-shine: var(--surface-overlay);
   --il-edge: var(--border-default);
   --il-line: color-mix(in srgb, var(--on-surface-muted) 26%, var(--surface-overlay));
   --il-soft: color-mix(in srgb, var(--accent-default) 16%, var(--surface-overlay));
@@ -97,6 +106,7 @@ const markup = computed(() => registry[props.name] ?? '')
    step is as bright, so the lit side is eased and the shaded side mixed down to the page. */
 .v-theme--maropostDark .mp-illustration {
   --il-paper: color-mix(in srgb, var(--accent-default) 6%, color-mix(in srgb, var(--on-surface) 10%, var(--surface-overlay)));
+  --il-shine: color-mix(in srgb, var(--on-surface) 64%, var(--il-soft));
   --il-edge: color-mix(in srgb, var(--on-surface) 18%, var(--surface-overlay));
   --il-line: color-mix(in srgb, var(--on-surface-muted) 48%, var(--surface-overlay));
   --il-accent: color-mix(in srgb, var(--accent-default) 86%, var(--surface-canvas));

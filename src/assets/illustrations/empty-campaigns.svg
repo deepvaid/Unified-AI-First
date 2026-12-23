@@ -7,6 +7,6 @@
   <path d="M132 24 76 73 79 97Z" fill="var(--il-deep)" stroke="var(--il-deep)"/>
   <path d="M132 24 79 97 90 82Z" fill="var(--il-deep)" stroke="var(--il-deep)"/>
   <path d="M132 24 44 58 76 73Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
-  <path d="M132 24 88 79 116 92Z" fill="var(--il-accent)" stroke="var(--il-accent)"/>
-  <path d="M132 24 79 97 88 79Z" fill="var(--il-shade)" stroke="none"/></g>
+  <path d="M132 24 79 97 88 79Z" fill="var(--il-shade)" stroke="none"/>
+  <path d="M132 24 88 79 116 92Z" fill="var(--il-accent)" stroke="var(--il-accent)"/></g>
 </svg>
