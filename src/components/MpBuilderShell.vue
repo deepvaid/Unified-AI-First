@@ -11,7 +11,8 @@ export type BuilderPersistenceMode = 'explicit' | 'autosave' | 'live'
  * app's rounded content frame edge-to-edge (`.mp-frame-fill`); pass `standalone`
  * to contain it in the parent instead (Storybook, embedded previews).
  *
- * At 768px and below there is no room for the panels beside the canvas, so a builder
+ * Under 960px (a tablet held upright) the two panels share one column, left over right, so the
+ * canvas keeps its room. Under 744px there is no room for the panels beside the canvas, so a builder
  * with panels shows a notice with the way back in place of its body and centre cluster.
  *
  * Leave-guard rule of thumb: views with `explicit`/`live` persistence should
@@ -167,7 +168,7 @@ const chipLabel = () => {
       />
     </div>
 
-    <div class="mp-builder__body flex-grow-1 overflow-hidden">
+    <div class="mp-builder__body flex-grow-1 overflow-hidden" :class="{ 'mp-builder__body--paired': $slots.left && $slots.right }">
       <aside v-if="$slots.left" class="mp-builder__left">
         <slot name="left" />
       </aside>
@@ -280,6 +281,45 @@ const chipLabel = () => {
   .mp-builder__left { width: calc(var(--mp-builder-left-w, 220px) - 20px); }
   .mp-builder__right { width: calc(var(--mp-builder-right-w, 300px) - 40px); }
 }
+/* A tablet held upright: both panels in one column, each with its own scroll. */
+@media (min-width: 744px) and (max-width: 959px) {
+  .mp-builder__body--paired {
+    display: grid;
+    grid-template-columns: max(var(--mp-builder-left-w) - var(--mp-space-20), var(--mp-builder-right-w) - var(--mp-space-40)) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .mp-builder__body--paired > .mp-builder__left,
+  .mp-builder__body--paired > .mp-builder__right {
+    grid-column: 1;
+    width: auto;
+    border-inline: 0;
+    border-right: 1px solid rgba(var(--v-theme-on-surface), 0.10);
+  }
+  .mp-builder__body--paired > .mp-builder__right {
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.10);
+  }
+  .mp-builder__body--paired > .mp-builder__canvas {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+/* A tablet: the head band takes a second line when its clusters leave the title less than its floor,
+   where one line cut the title or ran the centre cluster over it. */
+@media (max-width: 1199px) {
+  .mp-builder__top {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: var(--mp-space-8);
+    height: auto;
+    min-height: var(--mp-layout-appbarHeight);
+    padding-block: var(--mp-space-8);
+  }
+  .mp-builder__start {
+    flex: 1 1 var(--mp-component-pageHeader-titleMinWidth);
+  }
+  .mp-builder__end {
+    margin-inline-start: auto;
+  }
+}
 /* Under a tablet held upright (an iPad mini is 744 wide). */
 @media (max-width: 743px) {
   .mp-builder--wide .mp-builder__body,
@@ -291,18 +331,11 @@ const chipLabel = () => {
     min-height: 0;
     overflow-y: auto;
   }
-}
-@media (max-width: 768px) {
-  /* The head band wraps: the actions cluster takes a full second line instead
-     of clipping off the right edge (EmailContentEditor at 375). */
+  /* A phone: the actions cluster takes a full line instead of clipping off the right edge
+     (EmailContentEditor at 375). */
   .mp-builder__top {
-    display: flex;
-    align-items: center;
     gap: var(--mp-space-12);
-    height: auto;
-    min-height: var(--mp-layout-appbarHeight);
-    flex-wrap: wrap;
-    padding-bottom: var(--mp-space-8);
+    padding-top: 0;
   }
   .mp-builder__start {
     flex: 1 1 0;

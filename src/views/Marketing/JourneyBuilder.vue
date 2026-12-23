@@ -182,6 +182,8 @@ const panelEl = ref<HTMLElement | null>(null)
 const panelHeading = ref<HTMLElement | null>(null)
 async function openPanel(id: string) {
   selectedNodeId.value = id
+  // On a tablet the steps panel lies over the canvas: it gives way to the step just added.
+  if (isNarrow.value) paletteOpen.value = false
   await nextTick()
   panelHeading.value?.focus({ preventScroll: true })
 }
@@ -719,13 +721,14 @@ watch(canvasEl, (el, old) => {
 })
 
 // Drag-to-pan on empty canvas: 3px threshold so node clicks stay clicks.
+// For a mouse: a finger scrolls the canvas itself, from a step as well as from between them.
 const isPanning = ref(false)
 let panPointer: number | null = null
 let panStart = { x: 0, y: 0, left: 0, top: 0 }
 
 function onCanvasPointerDown(e: PointerEvent) {
   const el = canvasEl.value
-  if (e.button !== 0 || !el) return
+  if (e.button !== 0 || e.pointerType === 'touch' || !el) return
   if ((e.target as HTMLElement).closest('.flow-node, button, a, input, .v-chip')) return
   panPointer = e.pointerId
   panStart = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop }
@@ -831,7 +834,7 @@ onBeforeUnmount(() => {
       <v-text-field v-else v-model="nameInput" hide-details autofocus
         class="jb-name-field" aria-label="Journey name"
         @blur="rename" @keyup.enter="rename"></v-text-field>
-      <MpStatusChip :status="journeyStatus" type="general" size="sm" />
+      <MpStatusChip :status="journeyStatus" type="general" size="sm" class="flex-shrink-0" />
     </template>
 
     <template #actions>
@@ -1193,6 +1196,7 @@ onBeforeUnmount(() => {
 .jb-name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .jb-name__pencil { opacity: 0; color: var(--on-surface-muted); transition: opacity var(--dur-fast) var(--ease); }
 .jb-name:hover .jb-name__pencil, .jb-name:focus-visible .jb-name__pencil { opacity: 1; }
+@media (hover: none) { .jb-name__pencil { opacity: 1; } }
 .jb-name-field { width: 320px; }
 .jb-contact-search { width: 260px; }
 .jb-actions__divider { height: var(--mp-space-24); }
@@ -1286,7 +1290,7 @@ onBeforeUnmount(() => {
    clearly a grid yet sits behind the connectors; it scrolls with the content. */
 .jb-canvas__scroll {
   position: absolute; inset: 0; overflow: auto;
-  cursor: grab; touch-action: none;
+  cursor: grab;
   background-color: rgb(var(--v-theme-background));
   background-image: radial-gradient(circle at center, rgba(var(--v-theme-on-surface), 0.18) 1.5px, transparent 1.6px);
   /* The global reset sets background-repeat: no-repeat on every element — restore tiling. */

@@ -285,6 +285,7 @@ const endsRun = computed(() => {
 .flow-node-wrap:hover .flow-node__tools,
 .flow-node--selected .flow-node__tools,
 .flow-node-wrap:focus-within .flow-node__tools { opacity: 1; }
+@media (hover: none) { .flow-node__tools { opacity: 1; } }
 
 /* ── Connectors ─────────────────────────────────────────────────────────── */
 .flow-connector { width: 2px; height: var(--mp-space-24); background: var(--border-strong); opacity: 0.7; flex-shrink: 0; }

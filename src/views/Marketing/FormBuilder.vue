@@ -281,7 +281,7 @@ onMounted(() => {
       selectedThankId.value = thankYouBlocks.value[0]?.id ?? null
     }
   }
-  baseline = snapshot.value
+  markClean()
 })
 
 // ─── Dirty tracking + unsaved-changes guard ───────────────────────────
@@ -289,9 +289,9 @@ const snapshot = computed(() => JSON.stringify([
   formName.value, formType.value, selectedListIds.value, domains.value, display.value,
   design.value, optional.value, mainFormBlocks.value, thankYouBlocks.value,
 ]))
-let baseline = ''
-function markClean() { baseline = snapshot.value }
-const dirty = computed(() => snapshot.value !== baseline)
+const baseline = ref('')
+function markClean() { baseline.value = snapshot.value }
+const dirty = computed(() => snapshot.value !== baseline.value)
 
 const {
   confirmLeave,
@@ -402,6 +402,7 @@ function publishForm() {
                            these checkboxes belong to compact list rows, not to the form's
                            own field rhythm. -->
                       <v-checkbox
+                        :id="`fb-list-${list.id}`"
                         :model-value="selectedListIds.includes(list.id)"
                         :aria-label="list.name"
                         density="compact"
@@ -409,7 +410,7 @@ function publishForm() {
                         @update:model-value="(v) => { if (v) selectedListIds.push(list.id); else selectedListIds = selectedListIds.filter(id => id !== list.id) }"
                       />
                     </template>
-                    <v-list-item-title class="text-body-2">{{ list.name }}</v-list-item-title>
+                    <v-list-item-title tag="label" :for="`fb-list-${list.id}`" class="d-block text-body-2 py-2 cursor-pointer">{{ list.name }}</v-list-item-title>
                     <template #append>
                       <span class="text-caption text-medium-emphasis num">{{ list.count.toLocaleString() }}</span>
                     </template>
@@ -703,7 +704,7 @@ function publishForm() {
 
       <!-- STEP 4: Content -->
       <div v-else-if="step === 4" class="d-flex flex-column h-100 overflow-hidden">
-        <div class="d-flex flex-grow-1 overflow-hidden">
+        <div class="fb-panels flex-grow-1 overflow-hidden">
           <!-- palette -->
           <aside class="fb-palette pa-3">
             <div class="mp-meta-label text-medium-emphasis mb-2 px-1">Blocks</div>
@@ -952,6 +953,7 @@ function publishForm() {
 /* Device preview (Style & Review) — device chrome uses theme-adaptive
    surfaces so the mock survives dark mode. */
 .fb-device {
+  max-width: 100%;
   background: rgba(var(--v-theme-on-surface), 0.08);
   border: 1px solid var(--mp-border-subtle);
   border-radius: 12px;
@@ -975,6 +977,7 @@ function publishForm() {
    accents are preview artifacts and stay hardcoded on purpose. */
 .fb-form {
   z-index: 2;
+  max-width: 100%;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
   overflow: hidden;
   color: #fff;
@@ -1010,6 +1013,7 @@ function publishForm() {
 .fb-preview-stage { background: rgba(var(--v-theme-on-surface), 0.02); border-radius: 12px; }
 
 /* Content step — block editor */
+.fb-panels { display: flex; min-height: 0; }
 .fb-palette {
   width: 200px;
   flex-shrink: 0;
@@ -1029,6 +1033,7 @@ function publishForm() {
 .fb-palette__item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .fb-palette__add { opacity: 0; transition: opacity 100ms ease; }
 .fb-palette__item:hover .fb-palette__add { opacity: 0.6; }
+@media (hover: none) { .fb-palette__add { opacity: 0.6; } }
 
 .fb-canvas { overflow-y: auto; background: rgb(var(--v-theme-background)); }
 .fb-doc {
@@ -1052,7 +1057,14 @@ function publishForm() {
   position: absolute; top: -14px; right: 8px; display: none;
   background: rgb(var(--v-theme-surface)); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 1px;
 }
-.fb-doc-block:hover .fb-doc-block__controls, .fb-doc-block--selected .fb-doc-block__controls { display: flex; }
+.fb-doc-block--selected .fb-doc-block__controls { display: flex; }
+/* Only where there is a pointer: a tap would bring them up under the finger and press one (Delete). */
+@media (hover: hover) { .fb-doc-block:hover .fb-doc-block__controls { display: flex; } }
+/* A finger needs bigger buttons, and there they would cover the block's first line: they take a row of their own. */
+@media (hover: none) {
+  .fb-doc-block--selected .fb-doc-block__controls { position: static; width: fit-content; margin: 0 0 var(--mp-space-8) auto; }
+  .fb-doc-block__controls :deep(.v-btn) { width: var(--mp-component-control-height); height: var(--mp-component-control-height); }
+}
 .fb-doc-block__lock { position: absolute; top: 8px; right: 8px; color: var(--on-surface-muted); }
 .fb-doc__title { font-size: 1.5rem; font-weight: 700; line-height: 1.3; color: rgb(var(--v-theme-on-surface)); }
 .fb-doc__paragraph { font-size: 0.95rem; line-height: 1.6; color: rgb(var(--v-theme-on-surface-variant)); }
@@ -1073,5 +1085,21 @@ function publishForm() {
   .fb__panel { width: 260px; }
   .fb-settings { width: 260px; }
   .fb-palette { width: 160px; }
+}
+/* A tablet held upright: Blocks over settings in one column, as MpBuilderShell's own panels go. */
+@media (min-width: 744px) and (max-width: 959px) {
+  .fb-panels {
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / var(--mp-layout-sectionRailWidth) minmax(0, 1fr);
+  }
+  .fb-palette,
+  .fb-settings {
+    grid-column: 1;
+    width: auto;
+    border-left: 0;
+    border-right: 1px solid var(--border-subtle);
+  }
+  .fb-settings { border-top: 1px solid var(--border-subtle); }
+  .fb-canvas { grid-area: 1 / 2 / span 2; }
 }
 </style>

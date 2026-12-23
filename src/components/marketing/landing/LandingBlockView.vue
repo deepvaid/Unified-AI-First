@@ -20,6 +20,8 @@ const emit = defineEmits<{
   select: []
   duplicate: []
   remove: []
+  /** One place up (-1) or down (1) the page. */
+  move: [dir: -1 | 1]
 }>()
 
 const typeLabel = computed(() => props.palette.find(p => p.type === props.block.type)?.label ?? props.block.type)
@@ -45,6 +47,12 @@ function onGripDragStart(e: DragEvent) {
     <div v-if="editable" class="lbv__controls">
       <button type="button" class="lbv__ctrl" draggable="true" aria-label="Drag to reorder" @dragstart="onGripDragStart" @click.stop>
         <v-icon size="16">grip-vertical</v-icon>
+      </button>
+      <button type="button" class="lbv__ctrl" aria-label="Move up" @click.stop="emit('move', -1)">
+        <v-icon size="16">chevron-up</v-icon>
+      </button>
+      <button type="button" class="lbv__ctrl" aria-label="Move down" @click.stop="emit('move', 1)">
+        <v-icon size="16">chevron-down</v-icon>
       </button>
       <button type="button" class="lbv__ctrl" aria-label="Duplicate block" @click.stop="emit('duplicate')">
         <v-icon size="16">copy-plus</v-icon>
@@ -183,10 +191,15 @@ function onGripDragStart(e: DragEvent) {
   padding: 2px;
   z-index: 1;
 }
-.lbv--editable:hover .lbv__controls,
-.lbv--selected .lbv__controls,
-.lbv--editable:focus-within .lbv__controls {
+.lbv--selected .lbv__controls {
   display: flex;
+}
+/* Only where there is a pointer: a tap would bring them up under the finger and press one (Delete). */
+@media (hover: hover) {
+  .lbv--editable:hover .lbv__controls,
+  .lbv--editable:focus-within .lbv__controls {
+    display: flex;
+  }
 }
 .lbv__ctrl {
   display: flex;
@@ -210,6 +223,20 @@ function onGripDragStart(e: DragEvent) {
 }
 .lbv__ctrl[draggable='true'] {
   cursor: grab;
+}
+/* A finger needs bigger buttons, and there they would cover the block's first line: they take a row of
+   their own. The grip drags with a mouse only; Move up and Move down do its work. */
+@media (hover: none) {
+  .lbv--selected .lbv__controls {
+    position: static;
+    width: fit-content;
+    margin: 0 0 var(--mp-space-8) auto;
+  }
+  .lbv__ctrl {
+    width: var(--mp-component-control-height);
+    height: var(--mp-component-control-height);
+  }
+  .lbv__ctrl[draggable='true'] { display: none; }
 }
 
 /* title */

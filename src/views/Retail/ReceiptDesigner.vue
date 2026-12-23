@@ -699,7 +699,16 @@ function confirmAssign() {
   font-weight: 600;
 }
 
-.rd-lineage,
+/* Gives way before the name does. */
+.rd-lineage {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--mp-fontSize-13);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
+}
+
 .rd-usage {
   display: inline-flex;
   align-items: center;
@@ -727,12 +736,31 @@ function confirmAssign() {
 .rd-row--hidden :deep(.mp-list-row__title) { color: var(--on-surface-muted); }
 
 .rd-canvas {
+  container-type: inline-size;
   display: flex;
-  justify-content: center;
   align-items: flex-start;
   min-height: 100%;
   padding: var(--mp-space-40) var(--mp-space-24);
   background: var(--surface-secondary);
+}
+
+/* Centred by its margins, so a receipt wider than the canvas scrolls from its first column. */
+.rd-canvas > * { margin-inline: auto; }
+
+/* A narrow canvas (a tablet) shows the whole width of the receipt in smaller type: a line is its
+   columns, 0.61em each in a monospace face, and 2.4em of paper either side. */
+.rd-canvas > .receipt-paper {
+  flex-shrink: 0;
+  font-size: clamp(
+    var(--mp-fontSize-10),
+    calc(100cqi / (var(--receipt-columns) * 0.61 + 2.4)),
+    calc(var(--mp-fontSize-12) * var(--receipt-scale))
+  );
+}
+
+/* The paper's own edge is margin enough there. */
+@media (max-width: 1199px) {
+  .rd-canvas { padding: var(--mp-space-24) var(--mp-space-8); }
 }
 
 .rd-chips {
