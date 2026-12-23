@@ -107,7 +107,6 @@ const comparisonOptions: Array<{ title: string; value: DashboardComparisonMode }
   { title: 'No comparison', value: 'none' },
   { title: 'Previous period', value: 'previous_period' },
   { title: 'Previous year', value: 'previous_year' },
-  { title: 'Custom comparison', value: 'custom' },
 ]
 
 const defaultDashboardFilters: DashboardFilterState = {
