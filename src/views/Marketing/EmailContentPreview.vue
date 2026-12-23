@@ -6,6 +6,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import EmailContentBlock from '@/components/marketing/EmailContentBlock.vue'
 
 /**
  * Content preview. Rebuilt from UAT `/contents/:id/preview`;
@@ -28,10 +29,6 @@ const DEVICE_ITEMS = [
   { value: 'desktop', icon: 'monitor', label: 'Preview at desktop width', tooltip: 'Desktop width' },
   { value: 'mobile', icon: 'smartphone', label: 'Preview at mobile width', tooltip: 'Mobile width' },
 ]
-
-/** A merge tag, shown unresolved as it would appear before a send. Held here
- *  rather than inline because Vue's template parser reads `{{` as interpolation. */
-const MERGE_TAG = '{{ first_name }}'
 
 function formatDate(iso: string) {
   const t = Date.parse(iso)
@@ -102,16 +99,8 @@ function createCampaign() {
       <div class="ecp-stage flex-grow-1">
         <article class="ecp-email" :class="`ecp-email--${device}`" :aria-label="`${item.name} preview`">
           <header class="ecp-email__band" />
-          <h2 class="ecp-email__headline">{{ item.name }}</h2>
-          <p class="ecp-email__body">
-            This is a read-only preview of the email body. Open the editor to change its content,
-            layout or styling.
-          </p>
-          <p class="ecp-email__body">
-            Hi {{ MERGE_TAG }}, here is what is new this month — hand-picked for you, with
-            free delivery on everything until the end of the week.
-          </p>
-          <span class="ecp-email__cta">Shop the collection</span>
+          <EmailContentBlock v-for="block in item.blocks" :key="block.id" :block="block" />
+          <p v-if="!item.blocks.length" class="text-body-2 text-medium-emphasis mb-0">This email is empty. Open the editor to add to it.</p>
           <footer class="ecp-email__footer">
             You are receiving this because you subscribed. Unsubscribe at any time.
           </footer>
@@ -160,31 +149,6 @@ function createCampaign() {
   height: var(--mp-space-48);
   border-radius: var(--mp-radius-8);
   background: rgb(var(--v-theme-primary));
-}
-
-.ecp-email__headline {
-  margin: 0;
-  font-size: var(--mp-fontSize-24);
-  font-weight: var(--mp-fontWeight-semibold);
-  line-height: var(--mp-lineHeight-snug);
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.ecp-email__body {
-  margin: 0;
-  font-size: var(--mp-fontSize-14);
-  line-height: var(--mp-lineHeight-normal);
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.ecp-email__cta {
-  align-self: flex-start;
-  padding: var(--mp-space-10) var(--mp-space-20);
-  border-radius: var(--mp-component-button-radius);
-  background: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-primary));
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-medium);
 }
 
 .ecp-email__footer {

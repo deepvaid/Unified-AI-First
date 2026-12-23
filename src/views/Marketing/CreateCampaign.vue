@@ -442,6 +442,9 @@ onMounted(() => {
       }
     }
   } else {
+    // "Create a campaign" on a content's preview page.
+    const asked = contentStore.getItem(Number(route.query.contentId))
+    if (asked) contentId.value = asked.id
     captureFormSnapshot()
   }
 })
@@ -628,7 +631,7 @@ const scheduleSummary = computed(() => {
             </div>
 
             <v-card v-if="selectedContent && previewRendered" variant="flat" border rounded="lg" class="cc-preview pa-6">
-              <CampaignEmailPreview :content-name="selectedContent.name" :show-preview-link="showPreviewLink" />
+              <CampaignEmailPreview :content-name="selectedContent.name" :blocks="selectedContent.blocks" :show-preview-link="showPreviewLink" />
             </v-card>
 
             <MpFormSection title="Spam check" description="Identify deliverability issues that could impact campaign performance. Optional, but recommended before sending." />
@@ -811,7 +814,7 @@ const scheduleSummary = computed(() => {
                 <dd>{{ spamScore !== null ? `Score ${spamScore} — all clear` : 'Not run' }}</dd>
               </dl>
               <v-card v-if="selectedContent" variant="flat" border rounded="lg" class="cc-preview pa-6">
-                <CampaignEmailPreview :content-name="selectedContent.name" :show-preview-link="showPreviewLink" />
+                <CampaignEmailPreview :content-name="selectedContent.name" :blocks="selectedContent.blocks" :show-preview-link="showPreviewLink" />
               </v-card>
             </div>
             <v-divider />
@@ -841,7 +844,7 @@ const scheduleSummary = computed(() => {
     </template>
   </MpWizardShell>
 
-  <CampaignContentEditor v-model="editorOpen" :content-name="selectedContent?.name ?? 'Untitled content'" />
+  <CampaignContentEditor v-model="editorOpen" :content-name="selectedContent?.name ?? 'Untitled content'" :blocks="selectedContent?.blocks" />
 
   <MpConfirmDialog
     v-model="confirmFinalize"
