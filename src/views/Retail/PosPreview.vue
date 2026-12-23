@@ -459,7 +459,7 @@ function addSelectedToCart() {
 /* ── Scan / search from the default sale screen ─────────────────── */
 // Retail feedback: a register session almost always starts by adding a product,
 // so the scan field lives on the sale home (smart grid) — not behind Browse.
-const scanFieldRef = ref<{ focus: (options?: FocusOptions) => void } | null>(null)
+const scanFieldRef = ref<{ focus: (options?: FocusOptions) => void; select: () => void } | null>(null)
 
 function focusScanField() {
   nextTick(() => {
@@ -495,6 +495,8 @@ function onScanSubmit() {
   const groups = catalogGroups.value
   if (groups.length === 0) {
     announce(`No product for “${query}”`)
+    // Selected, so the next scan replaces it.
+    scanFieldRef.value?.select?.()
     return
   }
   if (groups.length === 1) {

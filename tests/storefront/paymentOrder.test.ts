@@ -35,6 +35,7 @@ test('the order set in the checkout builder is the one the Payments page lists a
   assert.deepEqual(shopper(state, order), order)
   assert.equal(offer(state, order).defaultMethodId, 'cod', 'the first one is the one picked to start with')
   assert.equal(offer(state, order).acceptedMarks[0], 'Cash on delivery')
+  assert.ok(!storefrontOffer(state, ATLAS, money(9995, 'USD'), { off: ['cod'] }).acceptedMarks.includes('Cash on delivery'), 'a method the builder hides is not shown as a way to pay')
   assert.deepEqual(offer(state, order).express.map((m) => m.id), ['apple_pay', 'google_pay'])
   assert.deepEqual(offer(state, ['google_pay', 'apple_pay']).express.map((m) => m.id), ['apple_pay', 'google_pay'], 'the express buttons have an order of their own')
 })

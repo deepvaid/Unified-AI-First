@@ -91,6 +91,8 @@ export interface StorefrontOfferOptions {
   cardsVia?: 'maropay' | 'existing'
   /** The order of method ids the checkout builder published (`payment.order`), over the store's own; empty: none. */
   order?: readonly string[]
+  /** The methods the checkout builder hides: their marks are not shown as ways to pay. */
+  off?: readonly string[]
   /** How the store writes an amount, for the instalment captions. Absent: Maropay's own "$94.19". */
   format?: (amount: Money) => string
   /**
@@ -267,7 +269,7 @@ export function storefrontOffer(state: MaropayAccountState, channelId: string, a
     monthly: { labels: labelsOf(MONTHLY_IDS), amount: fraction(amount, 12) },
     // A manual method's mark is its kind ("Bank deposit"), whatever the merchant calls it at checkout.
     // A trade buyer's bank transfer is no provider of the store's, so its mark is the name checkout gives it.
-    acceptedMarks: [...new Set(methods.flatMap((m) =>
+    acceptedMarks: [...new Set(methods.filter((m) => !options.off?.includes(m.id)).flatMap((m) =>
       m.id === 'card'
         ? (m.providerId === 'maropay' ? [MAROPAY_SHOPPER_LABEL, ...CARD_BRANDS] : CARD_BRANDS)
         : [isManualKind(m.providerId) && !m.tradeOnly ? providerLabel(m.providerId) : m.label]))],

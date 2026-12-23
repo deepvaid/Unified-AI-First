@@ -454,7 +454,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           </MpSectionHeader>
           <TradePaymentDrawer v-model="selectedInvoice" />
           <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
-            {{ invoiceStanding(invoice, invoiceDay(Date.now())) }}
+            {{ invoiceStanding(invoice, invoiceDay(Date.now()), order.paymentStatus === 'Refunded') }}
             <template #actions>
               <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : isUnpaid(invoice) ? 'Record payment' : 'View invoice' }}</v-btn>
             </template>

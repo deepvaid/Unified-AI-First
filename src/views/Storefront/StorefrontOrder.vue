@@ -186,7 +186,7 @@ async function signedIn(): Promise<void> {
         <div>
           <h1 id="sf-ord-title" class="sf-ord__title" tabindex="-1">Order {{ order.orderNumber }}</h1>
           <p v-if="!personal && order.companyId">Placed by {{ order.customer.name }} · {{ tradeAccounts.companyById(order.companyId)?.name }}</p>
-          <p v-if="invoice">{{ invoice.number }} · {{ invoiceStanding(invoice, invoiceDay(Date.now())) }}</p>
+          <p v-if="invoice">{{ invoice.number }} · {{ invoiceStanding(invoice, invoiceDay(Date.now()), order.paymentStatus === 'Refunded') }}</p>
           <p class="sf-muted sf-ord__placed">Placed {{ placed }} · {{ sums.count }} {{ sums.count === 1 ? 'item' : 'items' }}<template v-if="order.poNumber"> · PO number {{ order.poNumber }}</template></p>
         </div>
         <div class="sf-ord__head-side">

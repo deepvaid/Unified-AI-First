@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
@@ -34,6 +35,7 @@ const router = useRouter()
 const trade = useTradeAccountsStore()
 const salesChannels = useSalesChannelsStore()
 const contacts = useContactsStore()
+const commerce = useCommerceStore()
 const extras = useProductExtrasStore()
 const demoStores = useDemoStores()
 
@@ -265,7 +267,7 @@ const history = computed(() => {
           </MpSectionHeader>
           <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
             :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (bill.voidedOn ? '' : ' · Due ' + invoiceDate(bill.due))">
-            <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()))" /></template>
+            <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()), commerce.getOrderById(bill.orderId)?.paymentStatus === 'Refunded')" /></template>
             <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : isUnpaid(bill) ? 'Record payment' : 'View invoice' }}</v-btn></template>
           </MpListRow>
           <MpEmptyState v-if="!bills.length" title="No invoices for this location" icon="receipt" />

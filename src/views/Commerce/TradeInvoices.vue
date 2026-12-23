@@ -32,9 +32,9 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const rows = computed(() => trade.invoices.map(i => ({
   ...i, id: i.channelId + ':' + i.orderId, company: trade.companyById(i.companyId)?.name,
   store: channels.channels.find(c => c.id === i.channelId)?.name, po: commerce.getOrderById(i.orderId)?.poNumber,
-  status: invoiceStatus(i, localDateKey(Date.now())),
+  status: invoiceStatus(i, localDateKey(Date.now()), commerce.getOrderById(i.orderId)?.paymentStatus === 'Refunded'),
 })).sort((a,b) => b.issued.localeCompare(a.issued) || b.orderId - a.orderId))
-const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid', 'Voided'].map(key => ({
+const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid', 'Refunded', 'Voided'].map(key => ({
   key, label: key, count: rows.value.filter(i => key === 'All' || i.status === key).length,
 })))
 const filtered = computed(() => rows.value.filter(i => (active.value === 'All' || i.status === active.value)

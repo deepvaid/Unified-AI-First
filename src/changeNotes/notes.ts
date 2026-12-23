@@ -23,6 +23,35 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'orders-and-subscriptions-agree',
+    date: '2026-12-23',
+    title: 'Orders and subscriptions say the same thing everywhere',
+    body: 'After a product swap, the store, its chat and the admin name what the next delivery sends, and you are warned before charging for something out of stock. Items counts every unit, a fulfillment names every warehouse it was picked from, and a manual payment method goes live only when you save it.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'store-themes-say-where-they-stand',
+    date: '2026-12-23',
+    title: 'A store tells you where its theme stands',
+    body: 'The overview shows when the theme was last published and whether changes are waiting. The announcement bar’s settings say when a campaign’s message is showing instead, and the checkout builder’s preview scrolls to a part as you switch it on.',
+    area: 'Themes',
+  },
+  {
+    id: 'email-content-has-a-name',
+    date: '2026-12-23',
+    title: 'Email content has a name, and archived content stays out of the way',
+    body: 'Name an email in its editor; the list shows how many campaigns use it. The Journeys list shows each journey’s real trigger, and messages no longer cover the buttons at the foot of a page or panel.',
+    area: 'Platform',
+  },
+  {
+    id: 'register-keeps-its-place',
+    date: '2026-12-23',
+    title: 'The register keeps its place',
+    body: 'It is ready to scan after a sale is parked or resumed, and signs each sale by someone who works at that store. Inventory › Movements notes when more was sold than was in stock.',
+    area: 'Commerce',
+  },
+  {
     id: 'menu-by-keyboard',
     date: '2026-12-23',
     title: 'The side menu works by keyboard, and pages open at their top',
