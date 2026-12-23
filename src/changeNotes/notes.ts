@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'marketplaces-match-their-orders',
+    date: '2026-12-23',
+    title: 'A marketplace’s returns, cancellations and tracking match its orders',
+    body: 'Revenue counts what was kept, every tab can be searched and opens its orders, and the open tab survives a refresh. What you choose in Marketplace Maximizer survives one too, and prices below zero can’t be sent. A rejected listing links to the product with what to fix, and Products can be filtered by marketplace.',
+    area: 'Commerce',
+    to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' } },
+  },
+  {
     id: 'cards-follow-the-dates',
     date: '2026-12-22',
     title: 'Dashboard cards follow the dates you pick',
