@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpTagChip from '@/components/MpTagChip.vue'
 import {
@@ -16,12 +17,16 @@ import {
 } from '@/stores/useTickets'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useContactsStore } from '@/stores/useContacts'
+import { contactChoice, contactChoices, type TicketContact } from '@/service/contacts'
+import { isEmailAddress } from '@/service/model'
 import { formatOrderDate, money, productsLabel } from '@/service/orderSummary'
 import { useToast } from '@/composables/useToast'
 
 const store = useTicketsStore()
 const settings = useServiceSettingsStore()
 const commerce = useCommerceStore()
+const contacts = useContactsStore()
 const inboxOptions = computed(() => settings.inboxes.map(inbox => ({ title: inbox.name, value: inbox.id })))
 const route = useRoute()
 const router = useRouter()
@@ -31,7 +36,7 @@ const links = useServiceLinks()
 
 const form = reactive({
   inboxId: '',
-  contact: '',
+  contact: null as TicketContact | null,
   orderId: null as number | null,
   type: '',
   channel: null as TicketChannel | null,
@@ -48,14 +53,15 @@ function attachFile() {
   attachments.value.push(`attachment-${attachSeq++}.pdf`)
 }
 
-// Spam senders are never offered as contacts.
+// Everyone in Contacts, found by typing: the list shows the first matches. The field's text is the chosen
+// contact's own while nothing else is typed, and that is not a search.
+const contactSearch = ref('')
 const contactOptions = computed(() =>
-  [...new Set(store.tickets.filter(t => t.folder !== 'spam').map(t => `${t.customer} - ${t.customerEmail}`))],
-)
+  contactChoices(contactSearch.value === form.contact?.title ? '' : contactSearch.value ?? '', store.tickets, contacts.contacts))
 
 // The order the ticket is about: one of the chosen contact's Commerce orders.
 // Optional, and only offered once there is a contact to look orders up for.
-const contactEmail = computed(() => form.contact.split(' - ')[1] ?? '')
+const contactEmail = computed(() => form.contact?.email ?? '')
 const contactOrders = computed(() => (contactEmail.value ? commerce.ordersForCustomer(contactEmail.value) : []))
 const orderOptions = computed(() => contactOrders.value.map(order => ({
   value: order.id,
@@ -78,12 +84,12 @@ function cancel() {
 }
 
 function create() {
-  if (!canCreate.value) return
-  const [customer = '', customerEmail = ''] = form.contact.split(' - ')
+  if (!canCreate.value || !form.contact) return
   const id = store.createTicket({
     inboxId: form.inboxId,
-    customer,
-    customerEmail,
+    customer: form.contact.name,
+    customerEmail: form.contact.email,
+    customerPhone: form.contact.phone,
     type: form.type,
     channel: form.channel ?? '',
     status: form.status,
@@ -92,6 +98,7 @@ function create() {
     tags: form.tags,
     subject: form.subject.trim(),
     description: form.description.trim(),
+    attachments: attachments.value,
   })
   const order = contactOrders.value.find(o => o.id === form.orderId)
   if (order) store.linkOrder(id, order)
@@ -99,8 +106,30 @@ function create() {
   router.push(links.tickets(accountId.value, { selected: String(id) }))
 }
 
+// Add new contact, without leaving the ticket: what is filled in stays, and the new contact is chosen.
+const contactDialog = ref(false)
+const contactForm = reactive({ name: '', email: '', phone: '' })
+const contactTried = ref(false)
+const contactError = computed(() => {
+  const email = contactForm.email.trim()
+  if (!contactTried.value) return ''
+  if (!email && !contactForm.phone.trim()) return 'Enter an email address or a phone number.'
+  return email && !isEmailAddress(email) ? 'Enter an email address like name@example.com.' : ''
+})
 function addNewContact() {
-  router.push(links.contactCreate(accountId.value))
+  Object.assign(contactForm, { name: '', email: '', phone: '' })
+  contactTried.value = false
+  contactDialog.value = true
+}
+function saveContact() {
+  contactTried.value = true
+  if (contactError.value) return
+  const [firstName = '', ...rest] = contactForm.name.trim().split(/\s+/)
+  form.contact = contactChoice(contacts.addContact({
+    firstName, lastName: rest.join(' '), email: contactForm.email.trim(), phone: contactForm.phone.trim(),
+  }))
+  contactDialog.value = false
+  toast.success('Contact created')
 }
 </script>
 
@@ -121,11 +150,21 @@ function addNewContact() {
     <v-card flat border rounded="lg" class="mt-4 mp-card-inset" style="max-width: 960px;">
       <MpFormGrid :cols="2">
         <v-select v-model="form.inboxId" :items="inboxOptions" label="Inbox *"></v-select>
-        <v-select v-model="form.contact" :items="contactOptions" label="Contacts *"></v-select>
+        <v-autocomplete
+          v-model="form.contact"
+          v-model:search="contactSearch"
+          :items="contactOptions"
+          item-value="title"
+          return-object
+          no-filter
+          clearable
+          label="Contacts *"
+          placeholder="Search by name, email or phone"
+        ></v-autocomplete>
         <!-- Keyed by the contact: Vuetify's autocomplete keeps its typed text when
              the model is cleared from outside, so a new contact gets a fresh field. -->
         <v-autocomplete
-          :key="form.contact"
+          :key="form.contact?.title"
           v-model="form.orderId"
           :items="orderOptions"
           label="Order"
@@ -173,5 +212,18 @@ function addNewContact() {
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canCreate" @click="create">Create</v-btn>
       </div>
     </v-card>
+
+    <MpDialog v-model="contactDialog" title="New contact" subtitle="Saved in Contacts and chosen for this ticket." size="sm">
+      <MpFormGrid>
+        <v-text-field v-model="contactForm.name" label="Name"></v-text-field>
+        <v-text-field v-model="contactForm.email" label="Email" type="email" hint="Email or phone number is required"
+          persistent-hint :error-messages="contactError"></v-text-field>
+        <v-text-field v-model="contactForm.phone" label="Phone number" type="tel" hint="Include the country code"></v-text-field>
+      </MpFormGrid>
+      <template #footer>
+        <v-btn variant="text" class="text-none" @click="contactDialog = false">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" @click="saveContact">Save contact</v-btn>
+      </template>
+    </MpDialog>
   </div>
 </template>
