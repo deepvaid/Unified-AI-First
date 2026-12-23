@@ -1847,6 +1847,7 @@
   --mp-text-label-fontSize: var(--mp-fontSize-13);
   --mp-text-label-fontWeight: var(--mp-fontWeight-medium);
   --mp-component-control-height: 40px;
+  --mp-component-control-touchTarget: 44px;
   --mp-component-button-typography-fontSize: var(--mp-fontSize-14);
   --mp-component-button-typography-fontWeight: var(--mp-fontWeight-semibold);
   --mp-component-button-typography-letterSpacing: 0;
