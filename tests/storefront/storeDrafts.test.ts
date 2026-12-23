@@ -416,6 +416,23 @@ test('Restore names the checkout, launch steps, business accounts and saved addr
   assert.ok(!later.demoStores.restorePreview(NF)!.lines.includes(TRADE))
 })
 
+test('only the sample trade buyer has the sample address book: a business approved here starts with the address it applied with', async () => {
+  await startApp()
+  const home = { line1: '88 Depot Road', city: 'Dayton', region: 'OH', postalCode: '45402', country: 'United States' }
+  const billing = { ...home, line1: '9 Ledger Lane' }
+  const books = useAddressBookStore()
+  for (const id of ['torqline-demo', 'vitaheal-demo', SHOP]) {
+    const owner = { email: 'dana@cedarfleet.example.com', kind: 'trade' as const, name: 'Dana Cole', company: 'Cedar Fleet Services', home, billing }
+    assert.deepEqual(books.deliveryBook(id, owner, ['United States']), [{ id: 'addr-1', name: 'Dana Cole', company: 'Cedar Fleet Services', isDefault: true, ...home }])
+    assert.deepEqual(books.billingAddresses(id, owner, ['United States']), [{ id: 'bill-1', name: 'Dana Cole', company: 'Cedar Fleet Services', isDefault: true, ...billing }])
+  }
+  const sizeFor = (id: string, email: string) => books.deliveryBook(id, { email, kind: 'trade', name: 'Buyer', company: 'Shop', home }, ['United States']).length
+  assert.deepEqual([
+    sizeFor('torqline-demo', 'nina.kowalski@example.com'), sizeFor(SHOP, 'Nina.Kowalski@example.com'),
+    sizeFor('vitaheal-demo', 'hannah.whitfield@example.com'), sizeFor('hallonvik-demo', 'clara.holm@example.com'),
+  ], [240, 120, 120, 120])
+})
+
 test('payment methods reordered outside the builder: shoppers get it at once, the draft too unless it holds an order of its own', async () => {
   const app = await startApp()
   makeShop(app)

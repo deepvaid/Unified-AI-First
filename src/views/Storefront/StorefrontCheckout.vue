@@ -324,7 +324,7 @@ const optionsShown = computed<DeliveryOption[]>(() => settings.value.options.ord
 // The store's sample account: its approved trade buyer where it takes business accounts, else its sample shopper.
 const addressBooks = useAddressBookStore()
 const tradeAccounts = useTradeAccountsStore()
-const sampleTradeApp = computed(() => tradeAccounts.applicationsFor(channelId.value).find((a) => tradeAccounts.buyerFor(channelId.value, a.applicant.email)))
+const sampleTradeApp = computed(() => tradeAccounts.sampleBuyerFor(channelId.value))
 /** Who "Sign in" signs in: the store's approved trade buyer, else its sample shopper. */
 const sampleAccount = computed(() => {
   const app = sampleTradeApp.value

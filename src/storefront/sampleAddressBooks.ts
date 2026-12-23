@@ -7,6 +7,9 @@
 // sequence started from the account's email. Pure: `npm run test:storefront` runs it.
 
 import type { SavedAddress } from './addressBook.ts'
+import { HALLONVIK_TRADE_BUYER_EMAIL } from './hallonvikDemo.ts'
+import { TORQLINE_TRADE_BUYER_EMAIL } from './torqlineDemo.ts'
+import { VITAHEAL_TRADE_BUYER_EMAIL } from './vitahealDemo.ts'
 
 export interface OwnerAddress {
   line1: string
@@ -29,6 +32,12 @@ export interface AddressBookOwner {
   home: OwnerAddress
   /** A business account's billing address when it is not the business address. */
   billing?: OwnerAddress
+}
+
+/** The trade buyer each demo store is seeded with: the account a link or "Sign in" at checkout signs in. */
+const SAMPLE_TRADE_BUYERS = [VITAHEAL_TRADE_BUYER_EMAIL, TORQLINE_TRADE_BUYER_EMAIL, HALLONVIK_TRADE_BUYER_EMAIL]
+export function isSampleTradeBuyer(email: string): boolean {
+  return SAMPLE_TRADE_BUYERS.includes(email.toLowerCase())
 }
 
 /** How many delivery addresses a sample trade buyer and a sample shopper keep. */
@@ -145,4 +154,10 @@ export function sampleBillingAddresses(owner: AddressBookOwner, countries: reado
     { id: 'bill-2', name: owner.name, company, line1: `PO Box ${1000 + (seedOf(owner.email) % 9000)}`, city: main.city, region: main.region, postalCode: main.postalCode, country: main.country },
     { id: 'bill-3', name: 'Accounts', company: `${company} (${abroad.country})`, line1: `${abroad.street} 405`, city: abroad.city, region: abroad.region, postalCode: abroad.postalCode, country: abroad.country },
   ]
+}
+
+/** What any other business buyer starts with: the address from their application, to deliver to and to bill. */
+export function applicationAddressBook(owner: AddressBookOwner): { delivery: SavedAddress[]; billing: SavedAddress[] } {
+  const own = { name: owner.name, ...(owner.company ? { company: owner.company } : {}), isDefault: true }
+  return { delivery: [{ id: 'addr-1', ...own, ...owner.home }], billing: [{ id: 'bill-1', ...own, ...(owner.billing ?? owner.home) }] }
 }
