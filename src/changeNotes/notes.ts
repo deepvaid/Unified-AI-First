@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'handheld-stocktakes',
+    date: '2026-12-22',
+    title: 'Count stock on a handheld scanner',
+    body: 'On a phone-sized screen, a stocktake opens ready for the next scan. The product just scanned shows large, with plus, minus and a quantity to type, and one tap lists what is left. Every product now has a barcode, and a scan matches a barcode or a SKU on any screen. The desktop count page looks the same.',
+    area: 'Commerce',
+    to: { name: 'Inventory', query: { view: 'stocktakes' } },
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',

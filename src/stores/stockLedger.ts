@@ -4,6 +4,7 @@ import { browserStorage, keepInBrowser } from './demoKeep'
 import { totalStock } from '@/storefront/catalog'
 import { slotAt } from '@/storefront/demoStorage'
 import { locations } from '@/commerce/stockLocations'
+import { demoBarcode } from '@/commerce/barcode'
 import { canPost, overlappingCounts, snapshot, stockStatus, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
 import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/stocktake'
 
@@ -67,9 +68,9 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
 
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
-    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0) {
+    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0, barcode = demoBarcode(sku)) {
       const inventory = totalUnits(stockByLocation)
-      rows.push({ id, name, sku, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory) })
+      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory) })
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
@@ -78,7 +79,8 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           if (!v.manageInventory) continue
           const split = Object.fromEntries(Object.entries(v.stock).map(([name, n]) => [locationKey(name), n]))
           const label = v.title && variants.length > 1 ? p.name + ' · ' + v.title : p.name
-          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split)
+          const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
+          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, 0, gtin)
         }
       } else {
         const i = Math.abs(p.id - 1000)
@@ -96,6 +98,8 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     return rows
   })
   const inventoryById = computed(() => new Map(inventory.value.map(row => [row.id, row])))
+  // A count saved before products had barcodes can be scanned too.
+  for (const line of ledger.value.counts.flatMap(c => c.lines)) line.barcode ??= inventoryById.value.get(line.id)?.barcode
   function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string) {
     for (const [location, after] of Object.entries(balances)) {
       const before = row.stockByLocation[location] ?? 0
