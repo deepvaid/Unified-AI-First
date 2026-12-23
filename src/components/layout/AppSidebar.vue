@@ -101,7 +101,8 @@ const panelId = (group: NavGroup) => `nav-panel-${keyOf(group).toLowerCase().rep
 const moduleRow = (group: NavGroup) => document.querySelector<HTMLElement>(`#app-sidebar [aria-controls="${panelId(group)}"]`)
 
 async function enterPanel(group: NavGroup) {
-  if (effectiveRail.value) {
+  if (props.temporary) await openInDrawer(group)
+  else if (effectiveRail.value) {
     // Not beside one the mouse rests on.
     railOpen.value = {}
     setRailOpen(group, true)
@@ -150,9 +151,25 @@ function onPanelKeydown(event: KeyboardEvent, group: NavGroup) {
     return
   }
   event.stopPropagation()
-  // A Tab goes on from the module: the browser takes it there, but never out of the drawer on a phone.
-  if (event.key === 'Tab') onDrawerKeydown(event)
-  else event.preventDefault()
+  // A Tab goes on from the module: the browser takes it there.
+  if (event.key !== 'Tab') event.preventDefault()
+}
+
+/** In the drawer a module's pages are part of the list, so Tab walks through them like any other row. */
+function onDrawerPagesKeydown(event: KeyboardEvent, group: NavGroup) {
+  if (event.key !== 'Tab') onPanelKeydown(event, group)
+}
+
+// ─── Touch ───────────────────────────────────────────────────
+// A tap has no hover. On the icons it opens the module's panel, or closes it if it was open before the tap
+// (some browsers send a hover first, which opens it on the way).
+let tap: { open: boolean } | null = null
+function onRailPointerDown(event: PointerEvent, group: NavGroup) {
+  tap = event.pointerType === 'mouse' ? null : { open: railOpen.value[keyOf(group)] ?? false }
+}
+function onRailClick(event: MouseEvent, group: NavGroup) {
+  if (!event.detail) void enterPanel(group)
+  else if (tap) setRailOpen(group, !tap.open)
 }
 
 /** An item chosen with the keyboard or a screen reader, not a mouse: the focus goes back to the module. */
@@ -288,6 +305,12 @@ function railFlatItems(group: NavGroup) {
   return group.items.filter((item): item is NavItem => !('isSubGroup' in item))
 }
 
+/** A module's pages as the drawer lists them: its sub-groups in order, then the pages in none. */
+function drawerSections(group: NavGroup): { title?: string; items: NavItem[] }[] {
+  const flat = railFlatItems(group)
+  return [...railSubGroups(group), ...(flat.length ? [{ items: flat }] : [])]
+}
+
 const CASCADE_SUBGROUPS = new Set<string>()
 
 function isCascadeSubGroup(sub: NavSubGroup): boolean {
@@ -363,7 +386,7 @@ const activeNavGroupTitle = computed(() => {
 })
 
 function isModuleActive(group: NavGroup): boolean {
-  if (!effectiveRail.value && flyoutOpen.value) {
+  if (!effectiveRail.value && !props.temporary && flyoutOpen.value) {
     return flyoutGroupTitle.value === keyOf(group)
   }
   return activeNavGroupTitle.value === keyOf(group)
@@ -430,8 +453,12 @@ const { onKeydown: onDrawerKeydown } = useFocusTrap(drawerEl, () => mobileNavOpe
     else mobileNavOpen.value = false
   },
 })
-// Closing the drawer (scrim, Escape, hamburger) must not strand a flyout that was opened from it.
-watch(mobileNavOpen, (open) => { if (!open) closeFlyout() })
+// The drawer opens on the module of the page it is over, with its pages showing.
+watch(mobileNavOpen, (open) => {
+  closeFlyout()
+  const current = open && navGroups.value.find((group) => keyOf(group) === activeNavGroupTitle.value)
+  if (current && current.items.length && !isAppsGroup(current)) void openInDrawer(current)
+})
 
 onMounted(() => {
   drawerEl.value = document.getElementById('app-sidebar')
@@ -454,6 +481,10 @@ function updateFlyoutTop(row: HTMLElement | null) {
 
 function openFlyout(group: NavGroup, row: HTMLElement | null) {
   updateFlyoutTop(row)
+  openedGroup(group)
+}
+
+function openedGroup(group: NavGroup) {
   flyoutOpen.value = true
   flyoutGroupTitle.value = keyOf(group)
   openedByClick.value = true
@@ -481,10 +512,27 @@ function onParentClick(group: NavGroup, event: MouseEvent | KeyboardEvent) {
     return
   }
 
-  openFlyout(group, event.currentTarget as HTMLElement | null)
+  if (props.temporary) void openInDrawer(group)
+  else openFlyout(group, event.currentTarget as HTMLElement | null)
 }
 
-function onParentHover(group: NavGroup, event: MouseEvent) {
+/** Another module's pages may close above this one: its row stays in sight, with as many of its pages as fit. */
+async function openInDrawer(group: NavGroup) {
+  openedGroup(group)
+  await nextTick()
+  document.getElementById(panelId(group))?.scrollIntoView({ block: 'nearest' })
+  moduleRow(group)?.scrollIntoView({ block: 'nearest' })
+}
+
+/** A page chosen in the drawer. The page it is already on needs no navigation, which is what closes the drawer. */
+function onDrawerPageClick(item: NavItem) {
+  activateNavItem(item)
+  mobileNavOpen.value = false
+}
+
+function onParentHover(group: NavGroup, event: PointerEvent) {
+  // A tap is no hover: it would move the open panel here just before the click that then closes it.
+  if (props.temporary || event.pointerType !== 'mouse') return
   hoveredParentId.value = keyOf(group)
   if (sidebarMode.value !== 'expanded') return
   if (!flyoutOpen.value || !openedByClick.value) return
@@ -709,7 +757,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             :prepend-icon="group.icon"
             :title="group.title"
             role="button"
-            aria-haspopup="menu"
+            :aria-haspopup="props.temporary ? undefined : 'menu'"
             :aria-expanded="flyoutOpen && flyoutGroupTitle === keyOf(group)"
             :aria-controls="panelId(group)"
             rounded="lg"
@@ -718,7 +766,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             class="mb-1 sidebar-text sidebar-parent-row__label"
             @click.prevent="onParentClick(group, $event)"
             @keydown.capture="onModuleKeydown($event, group)"
-            @mouseenter="onParentHover(group, $event)"
+            @pointerenter="onParentHover(group, $event)"
           >
             <template #append>
               <v-icon
@@ -734,6 +782,33 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               </v-tooltip>
             </template>
           </v-list-item>
+
+          <!-- In the drawer (phones, small tablets) the pages open under their module: there is no room beside it. -->
+          <div
+            v-if="props.temporary && flyoutOpen && flyoutGroupTitle === keyOf(group)"
+            :id="panelId(group)"
+            class="sidebar-pages"
+            role="group"
+            :aria-label="`${group.title} pages`"
+            @keydown="onDrawerPagesKeydown($event, group)"
+          >
+            <template v-for="(section, idx) in drawerSections(group)" :key="section.title ?? idx">
+              <div v-if="section.title" class="rail-flyout-subhead">{{ section.title }}</div>
+              <div v-else-if="idx > 0" class="rail-flyout-divider" />
+              <button
+                v-for="item in section.items"
+                :key="item.title"
+                type="button"
+                class="rail-flyout-item"
+                :class="{ 'rail-flyout-item--active': routeMatches(item.route) }"
+                :aria-current="routeMatches(item.route) ? 'page' : undefined"
+                @click="onDrawerPageClick(item)"
+              ><span>{{ item.title }}</span>
+                <span v-if="item.badge" class="rail-flyout-item__badge">{{ item.badge }}</span>
+                <Crown v-if="isLocked(group) || isItemLocked(item)" :size="12" :stroke-width="1.75" role="img" aria-label="Upgrade to unlock" />
+              </button>
+            </template>
+          </div>
         </div>
 
         <v-menu
@@ -765,7 +840,8 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               class="sidebar-text mb-1"
               :class="{ 'rail-icon-hovered': railOpenGroup === keyOf(group) }"
               @keydown.capture="onModuleKeydown($event, group)"
-              @click="!$event.detail && enterPanel(group)"
+              @pointerdown="onRailPointerDown($event, group)"
+              @click="onRailClick($event, group)"
             />
           </template>
 
@@ -899,7 +975,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 
   <Teleport to="body">
     <div
-      v-if="!effectiveRail && flyoutOpen && flyoutGroup"
+      v-if="!effectiveRail && !props.temporary && flyoutOpen && flyoutGroup"
       :id="panelId(flyoutGroup)"
       class="sidebar-expanded-flyout"
       role="menu"
@@ -1477,6 +1553,33 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 
 .mp-sidebar :deep(.v-list-item:hover > .v-list-item__overlay) {
   opacity: 0 !important;
+}
+
+/* The drawer (phones, small tablets): rows sized for a finger, a module's pages under it. */
+.mp-sidebar.v-navigation-drawer--temporary :deep(.v-list .v-list-item),
+.sidebar-pages .rail-flyout-item {
+  min-height: var(--mp-component-control-touchTarget);
+}
+
+/* Always there: a finger has no hover to bring it up. */
+.mp-sidebar.v-navigation-drawer--temporary :deep(.sidebar-parent-row__chevron) {
+  opacity: 1 !important;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.mp-sidebar.v-navigation-drawer--temporary :deep([aria-expanded="true"] .sidebar-parent-row__chevron) {
+  transform: rotate(90deg);
+}
+
+/* An open module is a heading over its pages, not one highlighted block with them. */
+.mp-sidebar.v-navigation-drawer--temporary :deep(.sidebar-parent--flyout-open) {
+  background: transparent !important;
+}
+
+.sidebar-pages {
+  /* The pages' text lines up with the module's name: past its inset, icon and gap. */
+  --sidebar-pages-indent: calc(var(--mp-space-16) + var(--mp-fontSize-20) + var(--mp-space-16) - var(--mp-component-listItem-paddingInline));
+  padding: 0 var(--mp-space-8) var(--mp-space-8) calc(var(--mp-space-8) + var(--sidebar-pages-indent));
 }
 
 /* Expanded-mode click flyout panel (teleported). A column from under the app bar (which is drawn

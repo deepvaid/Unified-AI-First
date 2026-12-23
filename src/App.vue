@@ -211,6 +211,17 @@ const copilotVisible = computed({
     copilot.isOpen = value
   },
 })
+// Nobody sees it on a page that has no drawer, so it is closed there: left open, it came up by itself on
+// the next page. (A hand-off from Da Vinci's own page opens it again on the way out.)
+watch(copilotAvailable, (available) => {
+  if (!available) copilot.close()
+}, { immediate: true })
+// `?source=davinci` brings the conversation back after a reload. Closed by hand, it stays closed.
+watch(() => copilot.isOpen, (open) => {
+  if (open || !copilotAvailable.value || route.query.source !== 'davinci') return
+  const { source: _source, ...query } = route.query
+  void router.replace({ query, hash: route.hash })
+})
 // Opening the drawer puts the keyboard in its message box. It goes `inert` when it closes, which drops
 // focus to <body>, so what had focus when it opened (or the button of the menu that was in) gets it back.
 const copilotBot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
@@ -290,12 +301,16 @@ const copilotDrawerWidth = computed(() => {
          copilot was helping with closed the copilot. -->
     <!-- disable-route-watcher: below 960px Vuetify closed the overlay on EVERY navigation — including
          Da Vinci's own hand-offs (open the drawer, then push a route) — and the reply that was
-         still being worked out went with it. The copilot store alone decides when it is open. -->
+         still being worked out went with it. The copilot store alone decides when it is open.
+         disable-resize-watcher and touchless for the same reason: Vuetify opened the drawer when a window
+         or a turned tablet grew past 960px, and at a swipe from the right edge. -->
     <v-navigation-drawer
       v-model="copilotVisible"
       location="right"
       mobile-breakpoint="md"
       disable-route-watcher
+      disable-resize-watcher
+      touchless
       :width="copilotDrawerWidth + 12"
       :aria-hidden="copilotVisible ? undefined : 'true'"
       :inert="!copilotVisible"
