@@ -68,7 +68,7 @@ async function verify(): Promise<void> {
       </v-avatar>
     </template>
 
-    <MpFormField label="6-digit code from your authenticator app" :hint="`Prototype code: ${STEP_UP_CODE}`" :error="error ?? undefined">
+    <MpFormField label="6-digit code from your authenticator app" :hint="`Sample code: ${STEP_UP_CODE}`" :error="error ?? undefined">
       <v-otp-input v-model="code" length="6" type="number" :disabled="verifying || locked" autofocus @finish="verify" />
     </MpFormField>
 

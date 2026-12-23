@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
+import { downloadCsv } from '@/utils/exportCsv'
+import { useProductImportsStore } from '@/stores/useProductImports'
+import type { ProductImport } from '@/stores/useProductImports'
 
 /**
  * Import logs — every product import run and its per-job outcome.
@@ -21,20 +23,7 @@ const accountId = computed(() => {
 })
 const listRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
 
-interface ImportLog {
-  id: number
-  fileReference: string
-  status: 'Completed' | 'Partial' | 'Failed'
-  totalJobs: number
-  completedJobs: number
-  createdAt: string
-}
-
-const logs = ref<ImportLog[]>([
-  { id: 3, fileReference: 'catalog_refresh_furniture.csv', status: 'Completed', totalJobs: 4, completedJobs: 4, createdAt: 'Aug 12, 2026 at 09:14 AM' },
-  { id: 2, fileReference: 'product_sample1.csv', status: 'Completed', totalJobs: 2, completedJobs: 2, createdAt: 'May 18, 2026 at 04:43 AM' },
-  { id: 1, fileReference: 'product_export_2026-05-07.csv', status: 'Partial', totalJobs: 2, completedJobs: 1, createdAt: 'May 07, 2026 at 06:29 AM' },
-])
+const imports = useProductImportsStore()
 
 const headers = [
   { title: 'ID', key: 'id', sortable: true, width: 72 },
@@ -46,27 +35,13 @@ const headers = [
   { title: 'Error report', key: 'report', sortable: false, align: 'end' as const },
 ]
 
-function downloadReport(log: ImportLog) {
-  const lines = [
-    'row,field,problem',
-    ...(log.status === 'Partial' ? ['14,price,"Not a number: \'\'"', '27,sku,"Duplicate SKU in file"'] : []),
-  ]
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `import-${log.id}-errors.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+function downloadReport(log: ProductImport) {
+  downloadCsv(`import-${log.id}-errors`, log.problems, [{ title: 'row', value: 'row' }, { title: 'problem', value: 'problem' }])
   toast.success('Error report downloaded')
 }
 
-const newImportActions: SplitButtonItem[] = [
-  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 150 MB' },
-  { key: 'ftp', icon: 'server', title: 'Import over FTP', subtitle: 'Needs an SFTP connection' },
-]
-function newImport(source: 'csv' | 'ftp') {
-  router.push({ name: source === 'csv' ? 'ProductImportCsv' : 'ProductImportFtp', params: { accountId: accountId.value } })
+function newImport() {
+  router.push({ name: 'ProductImportCsv', params: { accountId: accountId.value } })
 }
 </script>
 
@@ -79,20 +54,14 @@ function newImport(source: 'csv' | 'ftp') {
       :back-to="listRoute"
     >
       <template #actions>
-        <MpSplitButton
-          label="New import"
-          icon="plus"
-          emphasis="prominent"
-          :items="newImportActions"
-          @select="(key) => newImport(key as 'csv' | 'ftp')"
-        />
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="newImport">New import</v-btn>
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <v-data-table
         :headers="headers"
-        :items="logs"
+        :items="imports.runs"
         :items-per-page="10"
         hover
         density="comfortable"
@@ -127,11 +96,11 @@ function newImport(source: 'csv' | 'ftp') {
           <MpEmptyState
             icon="history"
             title="No imports yet"
-            description="Runs appear here as soon as you import products from a file or over FTP."
+            description="Runs appear here as soon as you import products from a file."
             action-label="New import"
             action-icon="plus"
             class="py-10"
-            @action="newImport('csv')"
+            @action="newImport"
           />
         </template>
       </v-data-table>

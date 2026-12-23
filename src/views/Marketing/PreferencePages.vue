@@ -133,7 +133,7 @@ function savePage() {
     toast.success('Preference page updated')
   } else {
     store.addPreferencePage(payload)
-    toast.success('Preference page created — its content opens in the page editor in production')
+    toast.success('Preference page created')
   }
   formOpen.value = false
 }
@@ -245,21 +245,13 @@ const toast = useToast()
 
       <v-select v-model="pageType" :items="PAGE_TYPES" label="Page Type *" />
 
-      <div class="d-flex align-center ga-2">
-        <v-select
-          v-model="redirect"
-          :items="REDIRECT_OPTIONS"
-          label="Redirect *"
-          hint="The page where the user is redirected after successfully submitting the form."
-          persistent-hint
-          class="flex-grow-1"
-        />
-        <v-tooltip text="Preview redirect page" location="bottom">
-          <template #activator="{ props: tooltip }">
-            <v-btn v-bind="tooltip" icon="eye" variant="text" aria-label="Preview redirect page" @click="toast.info('Production previews the redirect target here')" />
-          </template>
-        </v-tooltip>
-      </div>
+      <v-select
+        v-model="redirect"
+        :items="REDIRECT_OPTIONS"
+        label="Redirect *"
+        hint="The page where the user is redirected after successfully submitting the form."
+        persistent-hint
+      />
 
       <MpFormField label="Select Editor *">
         <template #default="{ labelId }">
@@ -291,8 +283,7 @@ const toast = useToast()
       <div class="pref-preview">
         <h3 class="pref-preview__title">Email Preferences</h3>
         <p class="pref-preview__copy">
-          This is a sandbox rendering of the hosted “{{ previewPage?.pageType }}” page built with
-          the {{ previewPage ? editorLabel(previewPage.editorType) : '' }} editor.
+          A sample of the “{{ previewPage?.pageType }}” page contacts see.
         </p>
         <template v-if="previewPage?.pageType === 'Manage Subscriptions'">
           <v-checkbox density="compact" hide-details label="Weekly newsletter" :model-value="true" readonly />

@@ -16,6 +16,7 @@ import { formatAgo } from '@/composables/useRelativeTime'
 import { localDateKey } from '@/utils/localDate'
 import { useToast } from '@/composables/useToast'
 import { inControlCell } from '@/utils/rowClick'
+import { downloadCsv } from '@/utils/exportCsv'
 
 const store = useRetailStore()
 const commerce = useCommerceStore()
@@ -59,6 +60,19 @@ const rows = computed(() => {
   return list
 })
 
+const lastLogin = (a: StaffMember) => (a.lastLoginAt ? formatAgo(a.lastLoginAt) : 'Never')
+
+function exportStaff() {
+  downloadCsv('staff', rows.value, [
+    { title: 'Name', value: 'name' },
+    { title: 'Role', value: (a) => STAFF_ROLE_LABELS[a.role] },
+    { title: 'Locations', value: (a) => a.locationIds.map(store.locationName).join('; ') },
+    { title: 'PIN set', value: (a) => (a.pinSet ? 'Yes' : 'No') },
+    { title: 'Last login', value: 'lastLoginAt' },
+    { title: 'Active', value: (a) => (a.active ? 'Yes' : 'No') },
+  ])
+}
+
 const ROLE_COLOR: Record<StaffRole, string> = {
   staff: 'default',
   senior_staff: 'primary',
@@ -69,11 +83,11 @@ const ROLE_COLOR: Record<StaffRole, string> = {
 /* ── Detail / edit drawer ──────────────────────────────────────── */
 const editDrawer = ref(false)
 const selectedStaff = ref<StaffMember | null>(null)
-const editForm = ref({ name: '', role: 'staff' as StaffRole, locationIds: [] as string[], pinReset: false })
+const editForm = ref({ name: '', role: 'staff' as StaffRole, locationIds: [] as string[] })
 
 function openEdit(item: StaffMember) {
   selectedStaff.value = item
-  editForm.value = { name: item.name, role: item.role, locationIds: [...item.locationIds], pinReset: false }
+  editForm.value = { name: item.name, role: item.role, locationIds: [...item.locationIds] }
   editSubmitted.value = false
   editDrawer.value = true
 }
@@ -84,7 +98,9 @@ const editNameValid = computed(() => editForm.value.name.trim().length > 0)
 function saveStaffMember() {
   editSubmitted.value = true
   if (!editNameValid.value) return
-  showToast('Staff member saved — mock only')
+  const { name, role, locationIds } = editForm.value
+  store.updateStaff(selectedStaff.value!.id, { name: name.trim(), role, locationIds })
+  showToast(`${name.trim()} saved`)
   editDrawer.value = false
 }
 
@@ -99,9 +115,36 @@ watch(addDrawer, (open) => { if (open) addSubmitted.value = false })
 function saveNewStaffMember() {
   addSubmitted.value = true
   if (!addNameValid.value) return
-  showToast('Staff member added — mock only')
+  store.addStaff({ ...addForm.value, name: addForm.value.name.trim() })
+  showToast(`${addForm.value.name.trim()} added`)
   addDrawer.value = false
   addForm.value = { name: '', role: 'staff', locationIds: [] }
+}
+
+/* ── Access ────────────────────────────────────────────────────── */
+function toggleActive(item: StaffMember) {
+  store.toggleStaffActive(item.id)
+  showToast(`${item.name} ${item.active ? 'activated' : 'deactivated'}`)
+}
+
+function resetPin(item: StaffMember) {
+  store.resetPin(item.id)
+  showToast(`${item.name} chooses a new PIN at the next sign-in`)
+}
+
+function people(count: number) {
+  return `${count} staff member${count === 1 ? '' : 's'}`
+}
+function bulkDeactivate() {
+  const chosen = store.staffList.filter((a) => a.active && selectedRows.value.includes(a.id))
+  for (const a of chosen) store.toggleStaffActive(a.id)
+  showToast(`${people(chosen.length)} deactivated`)
+  selectedRows.value = []
+}
+function bulkResetPins() {
+  for (const id of selectedRows.value) store.resetPin(id)
+  showToast(`PIN reset for ${people(selectedRows.value.length)}`)
+  selectedRows.value = []
 }
 
 const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v, title: t }))
@@ -125,7 +168,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
     <v-card flat border rounded="lg" class="retail-widget-card d-flex flex-column">
       <MpDataTableToolbar v-model:search="search" search-placeholder="Search staff…">
         <template #actions>
-          <v-btn variant="outlined" class="text-none" prepend-icon="download" @click="showToast('Export — mock only')">
+          <v-btn variant="outlined" class="text-none" prepend-icon="download" @click="exportStaff">
             Export
           </v-btn>
         </template>
@@ -201,7 +244,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         </template>
 
         <template #item.lastLoginAt="{ item }">
-          <span class="text-body-2 text-medium-emphasis">{{ formatAgo(item.lastLoginAt) }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ lastLogin(item) }}</span>
         </template>
 
         <template #item.active="{ item }">
@@ -212,7 +255,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
             hide-details
             density="compact"
             @click.stop
-            @change="showToast(`${item.name} ${item.active ? 'deactivated' : 'activated'} — mock only`)"
+            @update:model-value="toggleActive(item)"
           />
         </template>
 
@@ -231,14 +274,11 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
 
     <!-- Floating bulk bar -->
     <MpFloatingBulkBar :count="selectedRows.length" @clear="selectedRows = []">
-      <v-btn variant="tonal" class="text-none" prepend-icon="power" color="warning" @click="showToast('Deactivated — mock only')">
+      <v-btn variant="tonal" class="text-none" prepend-icon="power" color="warning" @click="bulkDeactivate">
         Deactivate
       </v-btn>
-      <v-btn variant="tonal" class="text-none" prepend-icon="key-round" @click="showToast('PIN reset sent — mock only')">
+      <v-btn variant="tonal" class="text-none" prepend-icon="key-round" @click="bulkResetPins">
         Reset PINs
-      </v-btn>
-      <v-btn variant="tonal" class="text-none" prepend-icon="map-pin" @click="showToast('Assign location — mock only')">
-        Assign location
       </v-btn>
     </MpFloatingBulkBar>
 
@@ -276,19 +316,17 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
           <div class="flex-grow-1">
             <div class="text-body-2 font-weight-medium">POS PIN</div>
             <div class="text-caption text-medium-emphasis">
-              {{ selectedStaff?.pinSet ? 'PIN is set. Reset to generate a new one.' : 'No PIN set. This person cannot sign in to POS.' }}
+              {{ selectedStaff?.pinSet ? 'PIN is set. After a reset they choose a new one at the next sign-in.' : 'No PIN set. They choose one at the next sign-in.' }}
             </div>
           </div>
-          <v-btn size="small" variant="tonal" class="text-none" @click="showToast('PIN reset link sent — mock only')">
-            {{ selectedStaff?.pinSet ? 'Reset PIN' : 'Set PIN' }}
-          </v-btn>
+          <v-btn v-if="selectedStaff?.pinSet" size="small" variant="tonal" class="text-none" @click="resetPin(selectedStaff)">Reset PIN</v-btn>
         </div>
 
         <!-- Activity preview -->
         <MpFormSection title="Recent activity" />
         <div class="d-flex flex-column ga-1">
           <div class="text-body-2 text-medium-emphasis">
-            Last login: {{ selectedStaff ? formatAgo(selectedStaff.lastLoginAt) : '—' }}
+            Last login: {{ selectedStaff ? lastLogin(selectedStaff) : '—' }}
           </div>
           <div class="text-body-2 text-medium-emphasis">
             Transactions today: {{ commerce.posOrders.filter((o) => o.pos?.staffId === selectedStaff?.id && o.date === todayKey).length }}
@@ -327,7 +365,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         />
         <div class="d-flex align-center ga-2">
           <v-icon size="16" color="info">info</v-icon>
-          <span class="text-body-2 text-medium-emphasis">A PIN setup link will be sent to the staff member's email.</span>
+          <span class="text-body-2 text-medium-emphasis">They choose a PIN the first time they sign in at a register.</span>
         </div>
       </MpFormGrid>
       <template #footer>

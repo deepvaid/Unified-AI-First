@@ -245,12 +245,12 @@ The Smart Collections page with a search query where that has a collection (reco
 - Search Preview panel: a merchandising rule reads its name with "Query: … · Rule type: Promote (<strength>) · Boosted by: <field: values>"; what live prints after "Boosted by:" was not seen.
 - Search Preview panel: on a pinned product "Algorithmic factors are bypassed due to manual pinning" takes the place of the four scores; the Figma's "Merchandising Multiplier" is not in the wording and not drawn.
 - Search Preview: the three suggested actions of the no-results state are plain text (the wording gives no links).
-- Synonyms: the rows are sample data built from each store's own category, collections and brand; uploading a file adds none.
+- Synonyms: the rows are sample data built from each store's own category, collections and brand; Upload reads a CSV of queries and what they lead to, and adds a synonym per row.
 - Synonyms: the buttons read "Upload" and "Add New" (the Figma's), and the table heads "Status" and "Actions" are the Figma's too.
 - Synonyms: add and edit are a drawer ("Add Synonym" / "Edit Synonym", "Cancel", "Save"); the Figma edits in a table row. Its fields are labelled "Type", "Queries" and "Leads To" with the wording's prompts as placeholders; "Leads To" shows for a one-way synonym only.
 - Synonyms: a row's edit and delete are a row menu ("Edit", "Delete"); Delete removes the row without a prompt (the wording gives none).
 - Synonyms: the bulk control is a strip over the table while rows are ticked: the count and one switch that reads "Enable", or "Mixed" when the ticked rows differ. The Figma's bulk delete, "Filters", the synonym groups quota chip, the "Applied For" languages and "Products" columns are not in the wording (or are multimarket) and not drawn.
-- Synonyms: the upload dialog's file is chosen with a "Choose file" button that stands for the file picker (no file is read); "Download Sample CSV File" downloads a two-row sample; "Upload Synonyms" is disabled until a type and a file are chosen.
+- Synonyms: the upload dialog has no "Synonym Type": an empty "Leads to" makes the row two-way. "Download sample file" downloads a two-row sample; "Add synonyms" is disabled until a file with synonyms is chosen.
 
 ### Deviations: Search › Default Merchandising and Collection Campaigns
 

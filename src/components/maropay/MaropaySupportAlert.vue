@@ -34,10 +34,6 @@ async function copyReferences(): Promise<void> {
     toast.info(text.value, { title: 'Copy these references' })
   }
 }
-
-function contactSupport(): void {
-  toast.info('A support request with these references would open here — nothing is sent from the prototype.')
-}
 </script>
 
 <template>
@@ -48,7 +44,6 @@ function contactSupport(): void {
     </dl>
     <template #actions>
       <v-btn size="small" variant="outlined" class="text-none" prepend-icon="copy" @click="copyReferences">Copy references</v-btn>
-      <v-btn size="small" variant="text" class="text-none" @click="contactSupport">Contact support</v-btn>
     </template>
   </MpAlert>
 
@@ -59,7 +54,6 @@ function contactSupport(): void {
     </dl>
     <div class="maropay-support__actions">
       <v-btn size="small" variant="outlined" class="text-none" prepend-icon="copy" @click="copyReferences">Copy references</v-btn>
-      <v-btn size="small" variant="text" class="text-none" @click="contactSupport">Contact support</v-btn>
     </div>
   </v-card>
 </template>

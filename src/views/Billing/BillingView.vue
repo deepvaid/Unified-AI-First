@@ -10,6 +10,9 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpDialog from '@/components/MpDialog.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import {
   usePlgStore,
@@ -25,6 +28,7 @@ import {
   type AddOnKey,
 } from '@/stores/usePlg'
 import { TRIAL_CLOUDS, paidClouds, renewals, termOf } from '@/plg/plan'
+import { cardFrom, cardProblems } from '@/plg/card'
 import { formatMoney } from '@/plg/currency'
 import { useToast } from '@/composables/useToast'
 import { useContactsStore } from '@/stores/useContacts'
@@ -42,7 +46,7 @@ const accountId = computed(() => {
   return id ?? '2000290'
 })
 
-type BillingTab = 'overview' | 'usage' | 'company' | 'transactions' | 'documents' | 'delete'
+type BillingTab = 'overview' | 'usage' | 'company' | 'transactions' | 'documents' | 'cancel'
 
 const tabs: { key: BillingTab; label: string }[] = [
   { key: 'overview',     label: 'Overview' },
@@ -50,7 +54,7 @@ const tabs: { key: BillingTab; label: string }[] = [
   { key: 'company',      label: 'Company Info' },
   { key: 'transactions', label: 'Transactions' },
   { key: 'documents',    label: 'Documents' },
-  { key: 'delete',       label: 'Delete Account' },
+  { key: 'cancel',       label: 'Cancel Subscription' },
 ]
 
 // MpFilterTabs models a string; the section keys are the BillingTab union.
@@ -137,12 +141,31 @@ function daysSince(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
 }
 
-function updatePayment() {
-  notify('Updating the payment method is not available yet.')
+// ─── Card on file ────────────────────────────────────────────────────────────
+
+const cardDialogOpen = ref(false)
+const cardForm = ref({ number: '', expiry: '' })
+const cardSubmitted = ref(false)
+const cardErrors = computed(() => cardProblems(cardForm.value.number, cardForm.value.expiry))
+const cardMessages = (error: string | null) => (cardSubmitted.value && error ? [error] : [])
+
+function openCardDialog() {
+  cardForm.value = { number: '', expiry: '' }
+  cardSubmitted.value = false
+  cardDialogOpen.value = true
+}
+
+function saveCard() {
+  cardSubmitted.value = true
+  if (cardErrors.value.number || cardErrors.value.expiry) return
+  plg.updateCard(cardFrom(cardForm.value.number, cardForm.value.expiry))
+  cardDialogOpen.value = false
+  toast.success(`Card ending in ${plg.active.card!.last4} is now your payment method`)
 }
 
 function resumeSubscription() {
-  notify('Resuming your subscription is not available yet.')
+  plg.resumeSubscription()
+  toast.success('Your subscription is active again')
 }
 
 const statusStrip = computed(() => {
@@ -154,7 +177,7 @@ const statusStrip = computed(() => {
       icon: 'circle-alert',
       text: `Your last payment failed. Update your payment method within ${daysLeft} days to keep access.`,
       actionLabel: 'Update payment',
-      action: updatePayment,
+      action: openCardDialog,
     }
   }
   if (s.status === 'cancelled_pending' && !openClouds.value.length) {
@@ -360,9 +383,7 @@ function confirmPurchase() {
   addonDrawerOpen.value = false
 }
 
-function talkToSales() {
-  notify('Our team will reach out.')
-}
+const salesOpen = ref(false)
 
 // ─── Overview: cancel flow ────────────────────────────────────────────────────
 
@@ -492,7 +513,7 @@ const usageRows = computed(() => {
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
           <h2 class="mp-section-title">Products &amp; Add-ons</h2>
-          <v-btn variant="text" size="small" color="primary" append-icon="external-link">See all features</v-btn>
+          <v-btn variant="text" size="small" color="primary" @click="goToPlans">See all features</v-btn>
         </div>
         <div class="d-flex flex-column">
           <MpListRow v-for="p in products" :key="p.name" variant="divided">
@@ -522,7 +543,7 @@ const usageRows = computed(() => {
             <template #trailing>
               <MpStatusChip v-if="a.owned" status="Active" size="sm" />
               <v-btn v-else-if="a.monthly !== null" variant="text" size="small" color="primary" prepend-icon="plus" @click="openAddonDrawer(a)">Add</v-btn>
-              <v-btn v-else variant="outlined" size="small" color="primary" @click="talkToSales">Talk to sales</v-btn>
+              <v-btn v-else variant="outlined" size="small" color="primary" @click="salesOpen = true">Talk to sales</v-btn>
             </template>
           </MpListRow>
         </div>
@@ -544,7 +565,7 @@ const usageRows = computed(() => {
             <div class="billing-row__name">No payment method yet</div>
             <div class="billing-row__meta">You add a card when you choose a plan.</div>
           </div>
-          <v-btn v-if="plg.active.card" variant="outlined" size="small" color="primary" @click="notify('Changing the card is not available yet.')">Change Card</v-btn>
+          <v-btn v-if="plg.active.card" variant="outlined" size="small" color="primary" @click="openCardDialog">Change Card</v-btn>
         </div>
       </v-card>
     </section>
@@ -574,7 +595,6 @@ const usageRows = computed(() => {
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
           <h2 class="mp-section-title">Company Information</h2>
-          <v-btn variant="outlined" size="small" color="primary" @click="notify('Editing billing details is not available yet.')">Edit</v-btn>
         </div>
         <dl class="mp-label-value company-info">
           <div v-for="c in company" :key="c.label">
@@ -604,7 +624,6 @@ const usageRows = computed(() => {
               <th>Description</th>
               <th class="text-right">Amount</th>
               <th>Status</th>
-              <th><span class="d-sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -613,12 +632,6 @@ const usageRows = computed(() => {
               <td>{{ inv.desc }}</td>
               <td class="text-right tabular x-strong">{{ inv.amt }}</td>
               <td><MpStatusChip status="Paid" type="payment" size="sm" /></td>
-              <td class="text-right">
-                <v-btn icon variant="text" size="small" aria-label="Download invoice">
-                  <v-icon>download</v-icon>
-                  <v-tooltip activator="parent" location="top">Download invoice</v-tooltip>
-                </v-btn>
-              </td>
             </tr>
           </tbody>
         </v-table>
@@ -644,31 +657,21 @@ const usageRows = computed(() => {
             </template>
             <span class="billing-row__name">{{ d.name }}</span>
             <span class="billing-row__meta">{{ d.meta }}</span>
-            <template #trailing>
-              <v-btn icon variant="text" size="small" :aria-label="`Download ${d.name}`">
-                <v-icon>download</v-icon>
-                <v-tooltip activator="parent" location="top">Download</v-tooltip>
-              </v-btn>
-            </template>
           </MpListRow>
         </div>
       </v-card>
     </section>
 
-    <!-- Delete Account -->
+    <!-- Cancel subscription -->
     <section v-else id="billing-section" class="d-flex flex-column gap-5">
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
-          <h2 class="mp-section-title text-error">Cancel or delete account</h2>
+          <h2 class="mp-section-title text-error">Cancel subscription</h2>
         </div>
         <p class="danger-card__copy">
-          Cancelling stops billing at the end of your current cycle and downgrades you to read-only
-          access. Deleting permanently removes your account, data, and integrations — this cannot be undone.
+          Cancelling stops billing at the end of your current cycle and downgrades you to read-only access.
         </p>
-        <div class="d-flex flex-wrap ga-2">
-          <v-btn variant="outlined" color="error" @click="openCancelDrawer">Cancel subscription</v-btn>
-          <v-btn variant="flat" color="error" @click="notify('Deleting the account is not available yet.')">Delete account</v-btn>
-        </div>
+        <v-btn variant="outlined" color="error" @click="openCancelDrawer">Cancel subscription</v-btn>
       </v-card>
     </section>
 
@@ -714,6 +717,28 @@ const usageRows = computed(() => {
         <v-btn variant="flat" color="error" @click="confirmCancel">Cancel subscription</v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpDialog v-model="cardDialogOpen" title="Change card" size="sm">
+      <MpFormGrid>
+        <v-text-field
+          v-model="cardForm.number"
+          label="Card number *"
+          placeholder="5555 5555 5555 4444"
+          hint="This is a demo: use a sample number, not your own card."
+          persistent-hint
+          inputmode="numeric"
+          autocomplete="off"
+          :error-messages="cardMessages(cardErrors.number)"
+        />
+        <v-text-field v-model="cardForm.expiry" label="Expiry *" placeholder="MM/YY" autocomplete="off" :error-messages="cardMessages(cardErrors.expiry)" />
+      </MpFormGrid>
+      <template #footer>
+        <v-btn variant="text" @click="cardDialogOpen = false">Cancel</v-btn>
+        <v-btn variant="flat" color="primary" @click="saveCard">Save card</v-btn>
+      </template>
+    </MpDialog>
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
 
     <MpConfirmDialog
       v-model="downgradeDialogOpen"

@@ -621,7 +621,6 @@ function publishForm() {
                           </MpFormField>
                           <template v-else>
                             <v-text-field v-model="design.backgroundImage" label="Image URL" placeholder="https://" />
-                            <v-btn variant="tonal" block prepend-icon="upload" class="text-none">Upload image</v-btn>
                           </template>
                         </MpFormGrid>
                       </v-expansion-panel-text>
@@ -783,7 +782,6 @@ function publishForm() {
                 </template>
                 <template v-else-if="selectedBlock.type === 'image' || selectedBlock.type === 'video'">
                   <v-text-field v-model="selectedBlock.alt" label="Alt text / caption" />
-                  <v-btn variant="tonal" block prepend-icon="upload" class="text-none">Upload media</v-btn>
                 </template>
                 <template v-else-if="selectedBlock.type === 'spacer'">
                   <v-slider v-model="selectedBlock.height" label="Height" :min="8" :max="96" :step="4" thumb-label />

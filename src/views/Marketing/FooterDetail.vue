@@ -12,8 +12,8 @@ import { useToast } from '@/composables/useToast'
 
 // UAT parity: /accounts/:id/footers/:id — the footer detail: a settings card
 // (name + preference-page mappings) beside a device-framed preview, with
-// desktop/mobile/full-width toggles and EXIT. The content editor the pencils
-// open in production is a cross-origin builder (GAPS.md).
+// desktop/mobile/full-width toggles and EXIT. The live app's content
+// editor is a cross-origin builder (GAPS.md), so the content is only shown here.
 
 const route = useRoute()
 const router = useRouter()
@@ -54,10 +54,6 @@ function confirmRename() {
   store.updateFooter(footer.value.id, { name: renameValue.value.trim() })
   toast.success('Footer renamed')
   renameOpen.value = false
-}
-
-function editContent() {
-  toast.info('The footer content editor is a production builder — out of sandbox scope (see GAPS.md)')
 }
 </script>
 
@@ -104,9 +100,6 @@ function editContent() {
 
         <v-col cols="12" md="8">
           <v-card variant="flat" border rounded="lg" class="preview-card">
-            <div class="d-flex justify-end">
-              <v-btn icon="pencil" variant="text" size="small" aria-label="Edit footer content" @click="editContent" />
-            </div>
             <div class="preview-frame" :class="`preview-frame--${device}`">
               <FooterRender :footer="footer" />
             </div>

@@ -835,6 +835,23 @@ export const usePlgStore = defineStore('plg', () => {
     s.cancelAt = s.mode === 'trial' ? s.trialEndsAt : (renewals(s).pop() ?? isoIn(30))
   }
 
+  /** Takes the cancellation back. */
+  function resumeSubscription() {
+    const s = ensureActiveState()
+    if (s.status !== 'cancelled_pending') return
+    s.status = s.mode === 'trial' ? 'trialing' : 'active'
+    s.cancelAt = undefined
+  }
+
+  /** A new card on file, which also settles a failed payment. */
+  function updateCard(card: PlgCard) {
+    const s = ensureActiveState()
+    s.card = card
+    if (s.status !== 'grace') return
+    s.status = 'active'
+    s.gracePaymentFailedAt = undefined
+  }
+
   function applyDemoPreset(preset: PlgDemoPreset) {
     const id = accounts.activeId
     const base: PlgAccountState = {
@@ -928,6 +945,8 @@ export const usePlgStore = defineStore('plg', () => {
     createTrialAccount,
     activatePaidPlan,
     changeTier,
+    resumeSubscription,
+    updateCard,
     purchaseAddOn,
     cancelSubscription,
     applyDemoPreset,

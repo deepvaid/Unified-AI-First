@@ -684,7 +684,7 @@ watch(() => [maropay.state, maropay.actingRole], enter)
                 :accept="requirementSpec.accept"
                 prepend-icon=""
                 prepend-inner-icon="id-card"
-                :hint="`${requirementSpec.hint} Only the file name is kept in this prototype.`"
+                :hint="`${requirementSpec.hint} Only the file name is kept.`"
                 persistent-hint
               />
               <v-file-input

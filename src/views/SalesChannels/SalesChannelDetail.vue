@@ -1228,9 +1228,6 @@ function locationRoleText(locationId: string) {
               <div class="retail-widget-header__title">Business information</div>
               <div class="retail-widget-header__sub">Legal, contact, and channel details</div>
             </div>
-            <v-btn v-if="!isDemoStore" size="small" variant="text" prepend-icon="pencil" class="text-none" @click="showNotice('Editing business information is not available yet.')">
-              Edit
-            </v-btn>
           </div>
           <div class="retail-widget-body">
             <dl class="mp-label-value sc-business-grid">
@@ -1239,18 +1236,6 @@ function locationRoleText(locationId: string) {
                 <dd>{{ field.value }}</dd>
               </div>
             </dl>
-            <div v-if="isWebStore && !isDemoStore" class="sc-favicon-row">
-              <div class="sc-favicon-row__thumb">
-                <v-icon size="20">image</v-icon>
-              </div>
-              <div class="min-width-0">
-                <strong>Favicon</strong>
-                <span>100 x 100 px, square · Not uploaded yet</span>
-              </div>
-              <v-btn variant="outlined" size="small" prepend-icon="upload" class="text-none" @click="showNotice('Favicon upload is not available yet.')">
-                Upload
-              </v-btn>
-            </div>
           </div>
         </v-card>
 
@@ -1729,54 +1714,11 @@ function locationRoleText(locationId: string) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.sc-favicon-row,
 .sc-cross-sell-banner,
 .sc-assistant-card {
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-section);
   background: var(--surface-primary);
-}
-
-.sc-favicon-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mp-space-14);
-  margin-top: var(--mp-space-20);
-  padding: var(--mp-space-12);
-  border-style: dashed;
-  background: color-mix(in oklch, var(--text-primary) 2%, var(--surface-primary));
-}
-
-.sc-favicon-row__thumb {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--mp-space-48);
-  height: var(--mp-space-48);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-section);
-  background: var(--surface-secondary);
-  color: var(--muted);
-}
-
-.sc-favicon-row strong,
-.sc-favicon-row span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sc-favicon-row strong {
-  color: var(--text-primary);
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-bold);
-}
-
-.sc-favicon-row span {
-  color: var(--muted);
-  font-size: var(--mp-fontSize-12);
 }
 
 .sc-cross-sell-banner {
@@ -1990,7 +1932,6 @@ function locationRoleText(locationId: string) {
   }
 
   .sc-cross-sell-banner,
-  .sc-favicon-row,
   .sc-feature-row {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -2001,7 +1942,6 @@ function locationRoleText(locationId: string) {
 
   .sc-assistant-card > .v-btn,
   .sc-cross-sell-banner > .v-btn,
-  .sc-favicon-row > .v-btn,
   .sc-feature-row__actions {
     grid-column: 1 / -1;
     justify-content: flex-end;

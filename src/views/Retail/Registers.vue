@@ -14,11 +14,12 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useRetailStore } from '@/stores/useRetail'
-import type { Register, RegisterStatus } from '@/stores/useRetail'
+import type { DeviceType, Register, RegisterStatus } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { useToast } from '@/composables/useToast'
 import { inControlCell } from '@/utils/rowClick'
+import { downloadCsv } from '@/utils/exportCsv'
 
 const store = useRetailStore()
 const commerce = useCommerceStore()
@@ -74,6 +75,20 @@ const STATUS_CHIP_STATUS: Record<RegisterStatus, string> = {
 }
 const statusOf = (r: Register) => (r.deactivated ? 'Deactivated' : STATUS_CHIP_STATUS[r.status])
 
+function exportRegisters() {
+  downloadCsv('registers', rows.value, [
+    { title: 'Name', value: 'name' },
+    { title: 'Location', value: (r) => store.locationName(r.locationId) },
+    { title: 'Device', value: 'deviceModel' },
+    { title: 'App version', value: 'appVersion' },
+    { title: 'Status', value: statusOf },
+    { title: 'Last seen', value: 'lastSeenAt' },
+    { title: 'Pending txns', value: 'pendingOfflineTxns' },
+    { title: 'Terminal', value: 'pairedTerminal' },
+    { title: 'Printer', value: 'pairedPrinter' },
+  ])
+}
+
 /* ── Detail drawer ─────────────────────────────────────────────── */
 const detailDrawer = ref(false)
 const selectedRegister = ref<Register | null>(null)
@@ -85,7 +100,7 @@ function openDetail(item: Register) {
 
 /* ── Pair register drawer ──────────────────────────────────────── */
 const pairDrawer = ref(false)
-const pairForm = ref({ name: '', location: '', deviceType: 'iPad', terminal: '', printer: '' })
+const pairForm = ref({ name: '', location: '', deviceType: 'iPad' as DeviceType, terminal: '', printer: '' })
 
 const pairSubmitted = ref(false)
 const pairNameValid = computed(() => pairForm.value.name.trim().length > 0)
@@ -95,7 +110,15 @@ watch(pairDrawer, (open) => { if (open) pairSubmitted.value = false })
 function savePair() {
   pairSubmitted.value = true
   if (!pairNameValid.value || !pairLocationValid.value) return
-  showToast('Register paired — mock only')
+  const { name, location, deviceType, terminal, printer } = pairForm.value
+  store.pairRegister({
+    name: name.trim(),
+    locationId: location,
+    deviceType,
+    pairedTerminal: TERMINALS.find((one) => one === terminal),
+    pairedPrinter: PRINTERS.find((one) => one === printer),
+  })
+  showToast(`${name.trim()} is paired`)
   pairDrawer.value = false
   pairForm.value = { name: '', location: '', deviceType: 'iPad', terminal: '', printer: '' }
 }
@@ -147,9 +170,9 @@ function bulkDeactivate() {
   showToast(`${count} register${count === 1 ? '' : 's'} deactivated`)
 }
 
-const DEVICE_TYPES = ['iPad', 'iPhone', 'Android Tablet', 'Android Phone']
-const TERMINALS = ['Stripe S700', 'Stripe M2', 'Tap to Pay', 'None']
-const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
+const DEVICE_TYPES: DeviceType[] = ['iPad', 'iPhone', 'Android Tablet', 'Android Phone']
+const TERMINALS = ['Stripe S700', 'Stripe M2', 'Tap to Pay']
+const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III']
 </script>
 
 <template>
@@ -213,7 +236,7 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
     <v-card flat border rounded="lg" class="retail-widget-card d-flex flex-column">
       <MpDataTableToolbar v-model:search="search" search-placeholder="Search registers…">
         <template #actions>
-          <v-btn v-if="selectedRows.length === 0" variant="outlined" class="text-none" prepend-icon="download" @click="showToast('Export registers — mock only')">
+          <v-btn v-if="selectedRows.length === 0" variant="outlined" class="text-none" prepend-icon="download" @click="exportRegisters">
             Export
           </v-btn>
         </template>
@@ -364,14 +387,28 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
             <v-list-item title="Payment terminal">
               <template #append>
                 <span v-if="selectedRegister.pairedTerminal" class="text-body-2 font-weight-medium">{{ selectedRegister.pairedTerminal }}</span>
-                <v-btn v-else size="x-small" variant="tonal" class="text-none" @click="showToast('Pair terminal — mock only')">Pair</v-btn>
+                <v-btn v-else size="x-small" variant="tonal" class="text-none" aria-label="Pair a payment terminal">
+                  Pair
+                  <v-menu activator="parent">
+                    <v-list role="menu">
+                      <MpMenuItem v-for="terminal in TERMINALS" :key="terminal" :title="terminal" @click="selectedRegister.pairedTerminal = terminal" />
+                    </v-list>
+                  </v-menu>
+                </v-btn>
               </template>
             </v-list-item>
             <v-divider />
             <v-list-item title="Receipt printer">
               <template #append>
                 <span v-if="selectedRegister.pairedPrinter" class="text-body-2 font-weight-medium">{{ selectedRegister.pairedPrinter }}</span>
-                <v-btn v-else size="x-small" variant="tonal" class="text-none" @click="showToast('Pair printer — mock only')">Pair</v-btn>
+                <v-btn v-else size="x-small" variant="tonal" class="text-none" aria-label="Pair a receipt printer">
+                  Pair
+                  <v-menu activator="parent">
+                    <v-list role="menu">
+                      <MpMenuItem v-for="printer in PRINTERS" :key="printer" :title="printer" @click="selectedRegister.pairedPrinter = printer" />
+                    </v-list>
+                  </v-menu>
+                </v-btn>
               </template>
             </v-list-item>
           </v-list>
@@ -398,7 +435,7 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
           <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="resync([selectedRegister])">
             Force resync
           </v-btn>
-          <v-btn variant="outlined" class="text-none" prepend-icon="printer" @click="showToast('Test receipt printed — mock only')">
+          <v-btn v-if="selectedRegister.pairedPrinter" variant="outlined" class="text-none" prepend-icon="printer" @click="showToast(`Test receipt sent to ${selectedRegister.pairedPrinter}`)">
             Print test receipt
           </v-btn>
         </div>
@@ -440,12 +477,12 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
         <v-select
           v-model="pairForm.terminal"
           label="Payment terminal (optional)"
-          :items="TERMINALS"
+          :items="['None', ...TERMINALS]"
         />
         <v-select
           v-model="pairForm.printer"
           label="Receipt printer (optional)"
-          :items="PRINTERS"
+          :items="['None', ...PRINTERS]"
         />
       </MpFormGrid>
 

@@ -86,7 +86,7 @@ defineExpose({ focus: () => (step.value === 'email' ? emailField.value : codeFie
     <form v-else class="sf-signin__form" novalidate @submit.prevent="signIn">
       <p class="sf-muted">
         We sent a 6-digit code to <strong>{{ typedEmail.trim() }}</strong>.
-        {{ storefront.demo.value ? 'This is a demo store, so any 6 digits work.' : 'In this prototype any 6 digits work.' }}
+        {{ storefront.demo.value ? 'This is a demo store, so any 6 digits work.' : 'Nothing is sent, so any 6 digits work.' }}
       </p>
       <div class="sf-field">
         <label for="sf-acct-code">Code</label>

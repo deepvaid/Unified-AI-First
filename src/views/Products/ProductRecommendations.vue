@@ -8,6 +8,7 @@ import {
   type FeedInput, type FeedType,
 } from '@/stores/useProductExtras'
 import { useToast } from '@/composables/useToast'
+import { downloadCsv } from '@/utils/exportCsv'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -174,6 +175,13 @@ function openImport() {
   importDelimiter.value = 'Comma'
   importStep.value = 1
   importDialog.value = true
+}
+
+function downloadExample() {
+  downloadCsv('catalog-example', [{ itemId: 'SKU-1001', name: 'Sample helmet', price: '64.99', storeUrl: 'https://www.example.com/products/sample-helmet', imageUrl: 'https://www.example.com/images/sample-helmet.jpg' }], [
+    { title: 'Item ID', value: 'itemId' }, { title: 'Name', value: 'name' }, { title: 'Price', value: 'price' },
+    { title: 'Store URL', value: 'storeUrl' }, { title: 'Image URL', value: 'imageUrl' },
+  ])
 }
 
 function continueImport() {
@@ -686,7 +694,7 @@ function restore(template: FeedTemplate) {
           prepend-icon=""
           prepend-inner-icon="paperclip"
         />
-        <v-btn variant="text" size="small" prepend-icon="download" class="text-none align-self-start">
+        <v-btn variant="text" size="small" prepend-icon="download" class="text-none align-self-start" @click="downloadExample">
           Download example file
         </v-btn>
 

@@ -58,10 +58,10 @@ const campaignRows = computed(() => {
           <div v-if="row.openRate" class="dashboard-campaign-list__meta">{{ row.openRate }}</div>
         </div>
       </div>
-      <button type="button" class="dashboard-campaign-list__link">
+      <router-link class="dashboard-campaign-list__link" :to="{ name: 'EmailCampaigns' }">
         View all campaigns
         <v-icon size="16">arrow-right</v-icon>
-      </button>
+      </router-link>
     </div>
 
     <v-table v-else density="compact" class="dashboard-table-widget__table">
@@ -210,6 +210,7 @@ const campaignRows = computed(() => {
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-semibold);
   text-align: left;
+  text-decoration: none;
   transition: opacity 120ms ease;
 }
 

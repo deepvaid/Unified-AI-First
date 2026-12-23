@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
@@ -354,10 +355,7 @@ function continueToCheckout() {
   router.push({ name: 'Checkout', params: { accountId: accountId.value }, query })
 }
 
-// ── Prototype toast (Talk to sales / ticket / enterprise CTAs) ────────────
-function talkToSales() {
-  toast.info('Our team will reach out.')
-}
+const salesOpen = ref(false)
 </script>
 
 <template>
@@ -549,7 +547,7 @@ function talkToSales() {
                   size="small"
                   color="primary"
                   class="text-none"
-                  @click="talkToSales"
+                  @click="salesOpen = true"
                 >
                   Talk to sales
                 </v-btn>
@@ -735,10 +733,11 @@ function talkToSales() {
         <div class="text-body-2 text-medium-emphasis">Have questions about our plans? Our team is here to help.</div>
       </div>
       <div class="d-flex ga-2 flex-shrink-0">
-        <v-btn color="primary" variant="flat" class="text-none" @click="talkToSales">Talk to sales</v-btn>
-        <v-btn variant="outlined" class="text-none" @click="toast.info('Raising a ticket from here is not available yet.')">Raise a ticket</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" @click="salesOpen = true">Talk to sales</v-btn>
       </div>
     </v-card>
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
   </div>
 </template>
 

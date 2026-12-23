@@ -375,21 +375,17 @@ function noteLine(line: string): string {
     .replace('{triggerId}', String(38479310348576 + journeyId.value))
 }
 
-// Mock side effects for the drawer's action buttons (production: Send Test).
-function runFieldAction(f: ConfigField) {
-  if (f.key === 'sendTest') {
-    const emails = String(draftConfig.value.testEmails ?? '').split(',').map(s => s.trim()).filter(Boolean)
-    const lists = (draftConfig.value.testLists as string[] | undefined) ?? []
-    if (!emails.length && !lists.length) {
-      toast.error('Enter at least one email address or pick a list to send a test.')
-      return
-    }
-    const to = [emails.length ? `${emails.length} address${emails.length === 1 ? '' : 'es'}` : '', lists.length ? `${lists.length} list${lists.length === 1 ? '' : 's'}` : '']
-      .filter(Boolean).join(' and ')
-    toast.success(`Test email sent to ${to}`)
+// The drawer's one action button.
+function sendTest() {
+  const emails = String(draftConfig.value.testEmails ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  const lists = (draftConfig.value.testLists as string[] | undefined) ?? []
+  if (!emails.length && !lists.length) {
+    toast.error('Enter at least one email address or pick a list to send a test.')
     return
   }
-  toast.info(`${f.label} is not available yet`)
+  const to = [emails.length ? `${emails.length} address${emails.length === 1 ? '' : 'es'}` : '', lists.length ? `${lists.length} list${lists.length === 1 ? '' : 's'}` : '']
+    .filter(Boolean).join(' and ')
+  toast.success(`Test email sent to ${to}`)
 }
 
 /** Puts what the panel holds in the flow. A step with a required field left empty is not configured. */
@@ -1056,7 +1052,7 @@ onBeforeUnmount(() => {
                     </ul>
                   </div>
                   <div v-else-if="f.type === 'action'">
-                    <v-btn variant="tonal" class="text-none" prepend-icon="send" @click="runFieldAction(f)">{{ f.label }}</v-btn>
+                    <v-btn variant="tonal" class="text-none" prepend-icon="send" @click="sendTest">{{ f.label }}</v-btn>
                   </div>
                   <router-link v-else-if="f.type === 'link'" :to="{ name: f.to ?? 'Journeys', params: { accountId } }"
                     class="text-body-2 font-weight-medium text-primary jb-panel__link">

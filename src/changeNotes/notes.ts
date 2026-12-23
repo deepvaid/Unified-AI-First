@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'buttons-do-what-they-say',
+    date: '2026-12-23',
+    title: 'API keys, DNS, product import, registers and staff now work',
+    body: 'Make or revoke an API key, add a webhook, verify a domain, import products from a CSV, pair a register, change staff, and change the card on Billing. Buttons that led nowhere are gone, and no merchant or shopper screen calls itself a prototype any more.',
+    area: 'Platform',
+    to: { name: 'SettingsConnections' },
+  },
+  {
     id: 'refunds-report',
     date: '2026-12-23',
     title: 'A Refunds report: how much, why and by whom',

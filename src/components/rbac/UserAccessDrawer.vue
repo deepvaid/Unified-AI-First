@@ -251,7 +251,7 @@ function askRemove() {
         <MpFormSection title="Danger zone" />
         <template v-if="isOwner">
           <p class="text-body-2 text-medium-emphasis">
-            The account owner can’t be deactivated, removed, or demoted. Ownership transfer is out of scope for this prototype.
+            The account owner can’t be deactivated, removed, or demoted.
           </p>
         </template>
         <template v-else>
