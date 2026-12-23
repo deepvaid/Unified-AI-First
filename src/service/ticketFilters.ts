@@ -6,6 +6,21 @@
  */
 import type { Ticket, TicketFilters } from '../stores/useTickets.ts'
 
+export const emptyTicketFilters = (): TicketFilters => ({
+  status: [],
+  priority: [],
+  channel: [],
+  type: [],
+  group: [],
+  agent: '',
+  contact: '',
+  tags: [],
+  createdWithin: '',
+  createdFrom: '',
+  createdTo: '',
+  readStatus: '',
+})
+
 /** Every inbox gets these; custom (saved) views follow them. */
 export const BUILT_IN_VIEWS = ['All Tickets', 'My Tickets', 'High Priority Tickets'] as const
 export type BuiltInView = (typeof BUILT_IN_VIEWS)[number]
@@ -162,4 +177,47 @@ export function moveView<T extends ViewKey>(views: readonly T[], inboxId: string
   reordered.splice(to, 0, moved!)
   let next = 0
   return views.map(v => (v.inboxId === inboxId ? reordered[next++]! : v))
+}
+
+// ── Saved views: a tag or type they look for is deleted ─────────────────────
+// An empty list means "any", so a view that looked for one tag would show every
+// ticket once that tag is gone. Such a view is deleted with it.
+
+type ViewFilters = { name: string; filters: TicketFilters }
+const FILTER_OF = { type: 'type', tag: 'tags' } as const
+
+/** The views that look for this tag or type: `only` it, or it `among` others. */
+export function viewsLookingFor<T extends ViewFilters>(views: readonly T[], kind: 'type' | 'tag', name: string): { only: T[]; among: T[] } {
+  const hits = views.filter(v => v.filters[FILTER_OF[kind]].includes(name))
+  const single = (v: T) => v.filters[FILTER_OF[kind]].every(value => value === name)
+  return { only: hits.filter(single), among: hits.filter(v => !single(v)) }
+}
+
+/** The views left once the tag or type is deleted. */
+export function viewsWithout<T extends ViewFilters>(views: readonly T[], kind: 'type' | 'tag', name: string): T[] {
+  const { only } = viewsLookingFor(views, kind, name)
+  const key = FILTER_OF[kind]
+  return views.filter(v => !only.includes(v))
+    .map(v => ({ ...v, filters: { ...v.filters, [key]: v.filters[key].filter(value => value !== name) } }))
+}
+
+/** “A”, “B” and “C” */
+function named(views: readonly { name: string }[]): string {
+  const names = views.map(v => `“${v.name}”`)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join('')
+}
+
+/** Views that go, for a delete dialog: `The saved view “High Value Orders” is deleted too`. */
+export function viewsDeletedText(views: readonly { name: string }[], why = ''): string[] {
+  if (!views.length) return []
+  return [`The saved view${views.length > 1 ? 's' : ''} ${named(views)} ${views.length > 1 ? 'are' : 'is'} deleted too${why}`]
+}
+
+/** What deleting this tag or type does to the saved views, for its delete dialog. */
+export function viewConsequences(views: readonly ViewFilters[], kind: 'type' | 'tag', name: string): string[] {
+  const { only, among } = viewsLookingFor(views, kind, name)
+  return [
+    ...viewsDeletedText(only, `, as ${only.length > 1 ? 'they look' : 'it looks'} for no other ${kind}`),
+    ...(among.length ? [`The saved view${among.length > 1 ? 's' : ''} ${named(among)} stop${among.length > 1 ? '' : 's'} looking for this ${kind}`] : []),
+  ]
 }

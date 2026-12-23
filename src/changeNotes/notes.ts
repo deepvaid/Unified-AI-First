@@ -23,6 +23,35 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'cart-stops-at-stock',
+    date: '2026-12-22',
+    title: 'A shopper can’t buy more than is in stock',
+    body: 'Product pages, quick add, the cart, Quick order, Order again and the store chat stop at what is in stock and say so (“Only 5 in stock”), unless the product allows backorders. A quantity over 99 is no longer cut without a word.',
+    area: 'Storefront',
+  },
+  {
+    id: 'checkout-is-yours',
+    date: '2026-12-22',
+    title: 'Checkout belongs to whoever is signed in, and keeps what they typed',
+    body: 'A shopper who signed in on the account page was checked out as the sample shopper. They now see their own email, and a refresh or a look at the cart keeps what they typed. A US address needs a state and a real ZIP code. Express buttons step aside where the store requires terms or delivery instructions, and those instructions show on the merchant’s order and its fulfillment.',
+    area: 'Storefront',
+  },
+  {
+    id: 'service-remembers',
+    date: '2026-12-22',
+    title: 'Service remembers your work',
+    body: 'Tickets, replies, notes, saved views and Service settings are still there after a refresh, and a half-written reply waits on its ticket until you send or discard it. An internal note is kept apart from the reply. New ticket finds anyone in Contacts or adds a new one on the spot, closing several tickets can be undone, and Settings › Service › Inboxes can restore the sample data.',
+    area: 'Platform',
+    to: { name: 'Tickets' },
+  },
+  {
+    id: 'opens-without-site-storage',
+    date: '2026-12-22',
+    title: 'The app opens when a browser blocks site storage',
+    body: 'Someone whose browser blocks cookies and site data, or has run out of room for them, saw a blank page at every address. The app opens for them now; it just can’t remember their choices, such as dark mode, on the next visit.',
+    area: 'Platform',
+  },
+  {
     id: 'handheld-stocktakes',
     date: '2026-12-22',
     title: 'Count stock on a handheld scanner',

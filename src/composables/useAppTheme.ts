@@ -74,6 +74,7 @@ import {
   mp_color_light_accent_purple_selectedBackground,
   mp_color_light_accent_purple_subtleBackground,
 } from '@/design-tokens/generated/tokens'
+import { readStored, writeStored } from '@/utils/browserStorage'
 
 export type AccentKey = 'cyan' | 'blue' | 'gray' | 'purple'
 export type ThemeMode = 'light' | 'dark'
@@ -207,33 +208,33 @@ function normalizeMode(stored: string | null): ThemeMode {
 
 /** Read the stored accent, falling back to 'cyan' if it isn't a known key (e.g. a removed preset). */
 function readStoredAccent(): AccentKey {
-  const stored = localStorage.getItem(LS_ACCENT)
+  const stored = readStored(LS_ACCENT)
   return stored && stored in ACCENT_DEFS ? (stored as AccentKey) : 'cyan'
 }
 
 function migrateLegacyThemeMode() {
   if (typeof window === 'undefined') return
 
-  const current = window.localStorage.getItem(LS_MODE)
-  const legacy = window.localStorage.getItem(LS_LEGACY_MODE)
+  const current = readStored(LS_MODE)
+  const legacy = readStored(LS_LEGACY_MODE)
 
   if (!current && legacy) {
-    window.localStorage.setItem(LS_MODE, normalizeMode(legacy))
+    writeStored(LS_MODE, normalizeMode(legacy))
   }
 
   if (legacy) {
-    window.localStorage.removeItem(LS_LEGACY_MODE)
+    writeStored(LS_LEGACY_MODE, null)
   }
 
-  const stored = window.localStorage.getItem(LS_MODE)
+  const stored = readStored(LS_MODE)
   if (stored && stored !== 'light' && stored !== 'dark') {
-    window.localStorage.setItem(LS_MODE, 'light')
+    writeStored(LS_MODE, 'light')
   }
 }
 
 // ─── Reactive state ───────────────────────────────────────────────────────────
 const accent = ref<AccentKey>(readStoredAccent())
-const mode = ref<ThemeMode>(normalizeMode(localStorage.getItem(LS_MODE)))
+const mode = ref<ThemeMode>(normalizeMode(readStored(LS_MODE)))
 
 /** Current accent hex color — reactive, for use in charts and dynamic JS. */
 const accentHex = computed(() => ACCENT_DEFS[accent.value][mode.value].default)
@@ -244,12 +245,12 @@ function applyAccent(key: AccentKey) {
   } else {
     document.documentElement.dataset.accent = key
   }
-  localStorage.setItem(LS_ACCENT, key)
+  writeStored(LS_ACCENT, key)
 }
 
 function applyMode(m: ThemeMode) {
   document.documentElement.dataset.theme = m === 'dark' ? 'dark' : 'light'
-  localStorage.setItem(LS_MODE, m)
+  writeStored(LS_MODE, m)
 }
 
 /** Sidebar theme is derived from the active account (see App.vue), not persisted. */
@@ -264,12 +265,12 @@ export function applySidebarTheme(theme: SidebarTheme) {
 // over the stored preference without persisting — for stakeholder share links.
 
 function readStoredShell(): ShellVariant {
-  const stored = localStorage.getItem(LS_SHELL)
+  const stored = readStored(LS_SHELL)
   return stored === 'classic' || stored === 'rail' ? stored : 'studio'
 }
 
 function readStoredFrame(): FramePref {
-  const stored = localStorage.getItem(LS_FRAME)
+  const stored = readStored(LS_FRAME)
   return stored === 'on' || stored === 'off' ? stored : 'auto'
 }
 
@@ -296,14 +297,14 @@ export function setShell(v: ShellVariant) {
   shell.value = v
   // A deliberate choice beats a share-link override for the rest of the tab.
   shellOverride.value = null
-  localStorage.setItem(LS_SHELL, v)
+  writeStored(LS_SHELL, v)
   applyShellAttrs()
 }
 
 export function setFrame(v: FramePref) {
   frame.value = v
   frameOverride.value = null
-  localStorage.setItem(LS_FRAME, v)
+  writeStored(LS_FRAME, v)
   applyShellAttrs()
 }
 
@@ -345,11 +346,11 @@ export function useAppTheme() {
 export function initAppTheme() {
   migrateLegacyThemeMode()
   const storedAccent = readStoredAccent()
-  const storedMode = normalizeMode(localStorage.getItem(LS_MODE))
+  const storedMode = normalizeMode(readStored(LS_MODE))
   applyAccent(storedAccent)
   applyMode(storedMode)
   applyShellAttrs()
   // Pre-mount default; App.vue applies the active account's sidebar theme before first paint.
   applySidebarTheme('gray')
-  localStorage.removeItem('app-dark-sidebar')
+  writeStored('app-dark-sidebar', null)
 }

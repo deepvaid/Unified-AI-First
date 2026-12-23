@@ -52,10 +52,19 @@ const channelId = computed(() => storefront.channel.value.id)
 const email = computed(() => shopper.emailFor(channelId.value))
 const formatMoney = storefront.formatExact
 
-function signOut(): void {
+// Signing in or out swaps the page under the keyboard: it goes to the new page's heading, or to the form's first field.
+const title = ref<HTMLElement | null>(null)
+const signInForm = ref<InstanceType<typeof StorefrontSignIn> | null>(null)
+async function onSignedIn(): Promise<void> {
+  await nextTick()
+  title.value?.focus()
+}
+async function signOut(): Promise<void> {
   shopper.signOut(channelId.value)
   message.value = ''
   open.value = null
+  await nextTick()
+  signInForm.value?.focus()
 }
 
 // ── Subscriptions ────────────────────────────────────────────────────
@@ -169,7 +178,7 @@ watch(mine, (list) => {
   <div class="sf-acct" :class="{ 'sf-acct--sections': storefront.sectionsDrawing.value }">
     <!-- ── Sign in ──────────────────────────────────────────────── -->
     <template v-if="!email">
-      <StorefrontSignIn />
+      <StorefrontSignIn ref="signInForm" @signed-in="onSignedIn" />
       <p v-if="storefront.trade.settings.value.enabled" class="sf-acct__trade-apply">
         Buying for a business?
         <StorefrontAnchor href="/trade/apply">Apply for a business account</StorefrontAnchor>
@@ -179,7 +188,7 @@ watch(mine, (list) => {
     <!-- ── Signed in ────────────────────────────────────────────── -->
     <section v-else aria-labelledby="sf-acct-title">
       <div class="sf-acct__head">
-        <h1 id="sf-acct-title" class="sf-page-title">{{ withOrders ? 'Your account' : 'Your subscriptions' }}</h1>
+        <h1 id="sf-acct-title" ref="title" class="sf-page-title" tabindex="-1">{{ withOrders ? 'Your account' : 'Your subscriptions' }}</h1>
         <p class="sf-acct__who sf-muted">
           Signed in as {{ email }} ·
           <button type="button" class="sf-acct__link" @click="signOut">Sign out</button>
@@ -310,6 +319,11 @@ watch(mine, (list) => {
 .sf-page-title {
   font-weight: var(--sf-heading-weight, 700);
   text-transform: var(--sf-heading-case, none);
+}
+
+/* The heading takes focus only after signing in; no ring for that. */
+.sf-page-title:focus {
+  outline: none;
 }
 
 .sf-acct__link {

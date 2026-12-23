@@ -100,9 +100,14 @@ function unitPrice(line: OrderLineItem) {
 async function orderAgain(): Promise<void> {
   if (!order.value || !personal.value) return
   const { lines, unavailable } = reorderLines(order.value, storefrontProducts(commerce.products, channelId.value))
-  for (const line of lines) cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
-  cart.noteUnavailable(channelId.value, unavailable)
-  const count = lines.reduce((n, line) => n + line.qty, 0)
+  const fewer: string[] = []
+  let count = 0
+  for (const line of lines) {
+    const added = cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
+    count += added.qty
+    if (added.why) fewer.push(`${line.product.name}${line.variant ? ` (${line.variant.title})` : ''}: ${added.why}`)
+  }
+  cart.noteUnavailable(channelId.value, unavailable, fewer)
   if (count) storefront.announce(`Added ${count} ${count === 1 ? 'item' : 'items'} to your cart.`)
   await router.push(storefront.link('/cart-page'))
 }
