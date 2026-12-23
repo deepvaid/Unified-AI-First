@@ -18,6 +18,7 @@ import type { MaropayAccountState, MaropayProvider, MethodCategory, PayButtonLab
 import { CARD_FAMILY, PROVIDER_SPECS, activeConnections, cardGateway, connectionOfferedMethods, isManualKind, lineupFor, methodFacts, providerLabel, storeProvidersFor } from './providers.ts'
 import type { MethodFacts, ProviderConnection, StoreProviderSetup } from './providers.ts'
 import { checkoutMethods } from './readiness.ts'
+import { inOrder } from '../storefront/checkoutSettings.ts'
 
 /** Cards are offered to shoppers under the store's checkout brand when Maropay takes them (F2). */
 export const MAROPAY_SHOPPER_LABEL = 'Maropay'
@@ -88,6 +89,8 @@ export interface StorefrontOfferOptions {
   asIfLive?: boolean
   /** With `asIfLive`: who takes cards in the preview — Maropay (the Activate dialog's default) or the store's existing gateway. */
   cardsVia?: 'maropay' | 'existing'
+  /** The order of method ids the checkout builder published (`payment.order`), over the store's own; empty: none. */
+  order?: readonly string[]
   /** How the store writes an amount, for the instalment captions. Absent: Maropay's own "$94.19". */
   format?: (amount: Money) => string
   /**
@@ -221,17 +224,19 @@ function caption(m: ShopperMethodBase, amount: Money, format: (amount: Money) =>
   return m.delayed ? 'Pay from your bank account. The bank confirms in a few business days.' : 'Pay from your bank account'
 }
 
-/** Maropay's ready methods as the merchant arranged them: the saved order first, then the rest in catalogue order. */
-export function orderedCheckoutMethods(state: MaropayAccountState, binding: StoreBinding): PaymentMethodCatalogEntry[] {
-  const order = binding.methodOrder
-  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
-  return [...checkoutMethods(state, binding)].sort((a, b) => rank(a.id) - rank(b.id))
+/**
+ * Maropay's ready methods as the merchant arranged them: the checkout builder's order first (`order`,
+ * see StorefrontOfferOptions), then the one saved here, then the rest in catalogue order.
+ */
+export function orderedCheckoutMethods(state: MaropayAccountState, binding: StoreBinding, order: readonly string[]): PaymentMethodCatalogEntry[] {
+  const ready = checkoutMethods(state, binding)
+  return inOrder(ready.map((m) => m.id), [...order, ...binding.methodOrder]).map((id) => ready.find((m) => m.id === id)!)
 }
 
 /** `amount` drives the instalment figures: the product price on a product page, the cart total at checkout. */
 export function storefrontOffer(state: MaropayAccountState, channelId: string, amount: Money, options: StorefrontOfferOptions = {}): StorefrontOffer {
   const binding = bindingOf(state, channelId)
-  const methods = resolveShopperMethods(state, channelId, options).map((m) => {
+  const own = resolveShopperMethods(state, channelId, options).map((m) => {
     const format = options.format ?? formatMoney
     const credit = options.tradeCredit
     if (m.id !== 'on_account' || !credit) return { ...m, caption: caption(m, amount, format) }
@@ -243,6 +248,7 @@ export function storefrontOffer(state: MaropayAccountState, channelId: string, a
         + '. Use another payment method or ask the store to raise your limit.' : available + ' available credit'
     return { ...m, disabled, caption: company + ' · ' + note }
   })
+  const methods = inOrder(own.map((m) => m.id), options.order ?? []).map((id) => own.find((m) => m.id === id)!)
   const cardsVia = methods.find((m) => m.id === 'card')?.providerId ?? null
   const checkout = binding?.checkout ?? defaultCheckoutSettings()
   const preferred = binding?.defaultMethodId ?? null
@@ -255,7 +261,8 @@ export function storefrontOffer(state: MaropayAccountState, channelId: string, a
     providers,
     methods,
     defaultMethodId: methods.some((m) => m.id === preferred) ? preferred : methods[0]?.id ?? null,
-    express: checkout.expressWallets ? methods.filter((m) => EXPRESS_IDS.includes(m.id)) : [],
+    // The express buttons have an order of their own in the builder.
+    express: checkout.expressWallets ? own.filter((m) => EXPRESS_IDS.includes(m.id)) : [],
     payIn4: { labels: labelsOf(PAY_IN_4_IDS), amount: fraction(amount, 4) },
     monthly: { labels: labelsOf(MONTHLY_IDS), amount: fraction(amount, 12) },
     // A manual method's mark is its kind ("Bank deposit"), whatever the merchant calls it at checkout.

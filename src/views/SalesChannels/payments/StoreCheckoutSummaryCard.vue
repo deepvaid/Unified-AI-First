@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { money } from '@/maropay/money'
 import { payButtonText, storefrontOffer } from '@/maropay/storefront'
+import { shownMethods } from '@/storefront/checkoutSettings'
 
 // Maropay's checkout settings for this store, as two tiles — capture and the
 // checkout options live on Maropay's own page for the store, where the checklist
@@ -13,10 +15,12 @@ const props = defineProps<{ channelId: string }>()
 
 const route = useRoute()
 const maropay = useMaropayStore()
+const checkoutSettings = useCheckoutSettingsStore()
 
 const binding = computed(() => maropay.bindingFor(props.channelId))
 const sample = computed(() => money(4999, maropay.account?.currency ?? 'USD'))
-const offer = computed(() => storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true }))
+const payment = computed(() => checkoutSettings.published(props.channelId).payment)
+const offer = computed(() => storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true, order: payment.value.order }))
 
 const capture = computed(() => (binding.value?.captureMode === 'manual'
   ? { value: 'Manual', caption: 'Authorised at checkout, captured from the order within 7 days' }
@@ -25,7 +29,8 @@ const capture = computed(() => (binding.value?.captureMode === 'manual'
 const options = computed(() => {
   const b = binding.value
   if (!b) return { value: '', caption: '' }
-  const first = offer.value.methods.find((m) => m.id === offer.value.defaultMethodId) ?? offer.value.methods[0]
+  const shown = shownMethods(offer.value.methods, payment.value)
+  const first = shown.find((m) => m.id === offer.value.defaultMethodId) ?? shown[0]
   const parts = [first ? `Pay button reads “${payButtonText(first, b.checkout.payButtonLabel, sample.value)}”` : null, first ? `${first.label} shown first` : null]
   return { value: `Express buttons ${b.checkout.expressWallets ? 'on' : 'off'}`, caption: parts.filter(Boolean).join(' · ') }
 })

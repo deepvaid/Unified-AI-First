@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -19,14 +19,16 @@ import MaropayDemoPanel from '@/components/maropay/MaropayDemoPanel.vue'
 import MaropayMethodMark from '@/components/maropay/MaropayMethodMark.vue'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { markForProvider } from '@/maropay/methodMarks'
 import { HISTORY_KIND_ICONS, PROVIDER_LABELS, STORE_ACTIVATION_LABELS } from '@/maropay/model'
-import { activeConnections, cardGateway, connectionOfferedMethods, lineupFor, providerLabel } from '@/maropay/providers'
+import { activeConnections, cardGateway, connectionOfferedMethods, providerLabel } from '@/maropay/providers'
 import type { CaptureMode, MethodStatus, PaymentMethodCatalogEntry } from '@/maropay/model'
 import { formatDay, joinList, storePaymentsTarget, taskTarget } from '@/maropay/readiness'
 import type { ActivationCheckItem } from '@/maropay/readiness'
+import { checkoutLineup } from '@/storefront/paymentOrder'
 import { inStock, productHandle, storefrontProducts } from '@/views/Storefront/storefrontCatalog'
 import StoreActivationImpactCard from './store/StoreActivationImpactCard.vue'
 import StoreCheckoutOptionsCard from './store/StoreCheckoutOptionsCard.vue'
@@ -67,6 +69,9 @@ function param(name: string): string {
 
 const accountId = computed(() => param('accountId') || '2000290')
 const channelId = computed(() => param('channelId'))
+// The order of payment methods can be the checkout builder's.
+const checkoutSettings = useCheckoutSettingsStore()
+watch(channelId, (id) => { if (id) checkoutSettings.attach(id) }, { immediate: true })
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 const storeName = computed(() => channel.value?.name ?? 'this store')
 const overviewRoute = computed(() => ({ name: 'MaropayOverview', params: { accountId: accountId.value } }))
@@ -243,7 +248,7 @@ const providersRoute = computed(() => ({ name: 'StorePayments', params: { accoun
 // In the store's checkout lineup order, so this list and the store editor's never disagree.
 const otherProviders = computed(() => {
   const setup = maropay.storeProvidersFor(channelId.value)
-  const order = lineupFor(setup, { maropay: false })
+  const order = checkoutLineup(maropay.state, channelId.value, checkoutSettings.published(channelId.value).payment.order)
   return [...activeConnections(setup)].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map((c) => ({
     kind: c.kind,
     name: providerLabel(c.kind),

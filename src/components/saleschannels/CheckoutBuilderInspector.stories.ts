@@ -50,6 +50,7 @@ builder's preview follows it; shoppers get it after a Publish.
     label: 'Background',
     express: EXPRESS,
     payment: PAYMENT,
+    ownPaymentOrder: PAYMENT.map((m) => m.id),
     paymentsTo: '/',
     threeSteps: false,
     pricedDelivery: true,
