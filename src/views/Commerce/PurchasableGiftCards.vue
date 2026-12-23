@@ -20,6 +20,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { BRANDS as CATALOGUE_BRANDS } from '@/business/catalogue'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const search = ref('')
@@ -302,7 +303,7 @@ function notify(text: string) { toast.success(text) }
         title="Gift card products"
         search-placeholder="Search gift card products…"
         :active-filters="activeFilterEntries"
-        :total-count="filteredProducts.length"
+        :total-count="matchingCount(filteredProducts, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >

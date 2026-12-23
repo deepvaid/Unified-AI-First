@@ -17,6 +17,7 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/content_feeds — feed list whose one row action is
 // Edit; Single feeds edit one URL, Merge feeds edit key → URL pairs. UAT's
@@ -177,7 +178,7 @@ function openPreview(target: string) {
         v-model:search="search"
         title="Feeds"
         search-placeholder="Search feeds"
-        :total-count="visibleFeeds.length"
+        :total-count="matchingCount(visibleFeeds, headers, search)"
         :active-filters="activeFilterEntries"
         @remove-filter="removeFilter"
         @clear-filters="selectedFolderId = null"

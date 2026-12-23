@@ -11,6 +11,7 @@ import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { catalogFor } from '@/storefront/catalog'
 import { sellsParts } from '@/storefront/fitment'
 import { partNumberSearch, partNumberTarget, searchStore, type SearchRules } from '@/storefront/search'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import SearchPreviewPanel from './SearchPreviewPanel.vue'
 
 /**
@@ -78,6 +79,9 @@ function open(row: RankedProduct<MerchProduct>) {
 <template>
   <div class="d-flex flex-column gap-5">
     <MpPageHeader title="Search preview" :subtitle="`What shoppers find when they search ${store.activeStore.domain}, and why each product ranks where it does`" />
+
+    <!-- With products of its own the preview is the shop's own order; without, it ranks with the rules too. -->
+    <MerchNotUsedNote v-if="!store.ownData" what="merchandising rules">This preview ranks with them, so shoppers can see a different order.</MerchNotUsedNote>
 
     <v-card flat border rounded="lg" class="mp-card-inset">
       <v-text-field
@@ -155,8 +159,8 @@ function open(row: RankedProduct<MerchProduct>) {
             Add <router-link class="mp-link" :to="links.to('MerchandisingChannelSynonyms')">synonyms</router-link>
             or <router-link class="mp-link" :to="links.to('MerchandisingChannelRedirects')">redirects</router-link> for this query
           </li>
-          <!-- A store with its own products: its shop does not read merchandising rules yet. -->
-          <li v-if="!store.ownData">
+          <!-- Not where the shop doesn't read merchandising rules yet. -->
+          <li v-if="!store.ownShop">
             Create a <router-link class="mp-link" :to="links.to('MerchandisingChannelSearchDefaults', {}, { tab: 'rules' })">search merchandising rule</router-link>
             to surface related products
           </li>

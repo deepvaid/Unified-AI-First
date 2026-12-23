@@ -25,6 +25,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useToast } from '@/composables/useToast'
 import { calendarDay } from '@/utils/displayDate'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { inControlCell } from '@/utils/rowClick'
 
 const router = useRouter()
 const route = useRoute()
@@ -314,7 +315,7 @@ function openContact(contactId: number | string) {
 
 function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
   const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) return
+  if (inControlCell(event) || target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) return
 
   const item = payload.item as { id?: number | string }
   if (item.id) openContact(item.id)

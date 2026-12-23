@@ -18,6 +18,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { inControlCell } from '@/utils/rowClick'
 
 /**
  * Commerce › B2B › Business Applications: the businesses that applied for a business
@@ -230,7 +231,7 @@ function confirmReject(): void {
         :sort-by="[{ key: 'submittedAt', order: 'desc' }]"
         fixed-header
         class="flex-grow-1"
-        @click:row="(_: Event, row: { item: Row }) => router.push(detailRoute(row.item))"
+        @click:row="(e: Event, row: { item: Row }) => { if (!inControlCell(e)) router.push(detailRoute(row.item)) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">

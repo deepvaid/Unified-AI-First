@@ -15,6 +15,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useDisplay } from 'vuetify'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
@@ -163,7 +164,8 @@ const snapshot = ref('')
 function load() {
   const p = product.value
   if (!p) {
-    router.replace(listRoute.value)
+    // Nothing to edit, so nothing to lose on leaving.
+    snapshot.value = JSON.stringify(form.value)
     return
   }
   const detail = p.detail ? JSON.parse(JSON.stringify(p.detail)) as ProductDetail : emptyDetail()
@@ -222,6 +224,7 @@ const address = computed(() => {
   const at = { id: productId.value, name: form.value.name.trim() }
   return { ...at, handle: ownHandle(form.value.seo.urlHandle, at) }
 })
+const productUrl = computed(() => `/products/${productHandle(address.value)}`)
 // Without a handle of its own, its address follows its name.
 watch(() => form.value.name, (name, before) => {
   const id = productId.value
@@ -446,6 +449,7 @@ async function save() {
     hiddenFromStorefront: form.value.hiddenFromStorefront,
     detail: partFacts({
       ...form.value.detail,
+      url: productUrl.value,
       // Variants are edited in the wizard: as they are by now, so an order placed meanwhile keeps what it took from stock.
       variantsList: p.detail?.variantsList ?? form.value.detail.variantsList,
       collection: form.value.collections[0] ?? '',
@@ -567,7 +571,18 @@ function openVariantsWizard() {
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column ga-5">
+  <div v-if="!product" class="pa-10">
+    <MpErrorState
+      icon="package-x"
+      title="Product not found"
+      description="This product may have been deleted, or the link is incorrect."
+      action-label="Back to Products"
+      action-icon="arrow-left"
+      :heading-level="1"
+      @action="router.push(listRoute)"
+    />
+  </div>
+  <div v-else class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="Commerce · Products"
       :title="form.name || 'Product details'"
@@ -624,7 +639,7 @@ function openVariantsWizard() {
             />
             <v-text-field v-model="form.sku" label="SKU" />
             <v-text-field v-model="form.detail.subtitle" label="Subtitle" />
-            <v-text-field v-model="form.detail.url" label="Product URL" placeholder="https://…" />
+            <v-text-field :model-value="productUrl" label="Product URL" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
             <!-- The field action sits in the label row, not on a row of its own. -->
             <div class="mp-form-grid__full ped-field-action">
               <v-textarea v-model="form.detail.description" label="Description" rows="5" />

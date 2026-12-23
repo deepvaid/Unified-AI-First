@@ -16,6 +16,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const router = useRouter()
@@ -161,7 +162,7 @@ function confirmDelete() {
         v-model:search="search"
         title="Journeys"
         search-placeholder="Search journeys..."
-        :total-count="filteredJourneys.length"
+        :total-count="matchingCount(filteredJourneys, visibleHeaders, search)"
       />
 
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />

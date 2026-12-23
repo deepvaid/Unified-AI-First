@@ -10,6 +10,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -60,7 +61,7 @@ function newRule(): Rule {
 // ── New, or editing a segment the list opened (/segments/:segmentId/edit) ──────
 const editingId = route.name === 'EditSegment' ? Number(route.params.segmentId) : null
 const editing = editingId === null ? undefined : contacts.segments.find(s => s.id === editingId)
-if (editingId !== null && !editing) router.replace(backTo.value)
+const notFound = editingId !== null && !editing
 
 const name = ref(editing?.name ?? '')
 const nameTouched = ref(false)
@@ -343,7 +344,18 @@ function save() {
 </script>
 
 <template>
-  <div class="mp-frame-fill d-flex flex-column">
+  <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
+    <MpErrorState
+      icon="users"
+      title="Segment not found"
+      description="This segment may have been deleted, or the link is incorrect."
+      action-label="Back to Segments"
+      action-icon="arrow-left"
+      :heading-level="1"
+      @action="router.push(backTo)"
+    />
+  </div>
+  <div v-else class="mp-frame-fill d-flex flex-column">
     <div class="px-8 pt-6 pb-4 bg-surface page-head">
       <MpPageHeader
         :title="editing ? 'Edit segment' : 'New segment'"

@@ -13,6 +13,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingCount } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -101,7 +102,7 @@ function exportCsv() {
         v-model:search="search"
         title="Order Analytics"
         :active-filters="activeFilterEntries"
-        :total-count="filteredOrders.length"
+        :total-count="matchingCount(filteredOrders, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />
