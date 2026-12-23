@@ -17,7 +17,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -97,9 +97,11 @@ const filteredPromotions = computed(() => {
   return rows
 })
 
-function selectAll() {
-  selected.value = filteredPromotions.value.map(p => p.id)
-}
+/** The rows the search leaves: what is counted, exported and added by Select all. */
+const shownPromotions = computed(() => matchingRows(filteredPromotions.value, visibleHeaders.value, search.value))
+
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownPromotions.value))
 
 // ── Create / edit navigation (full-page composer) ─────────────────
 function openNewPromotion() {
@@ -166,7 +168,7 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ──────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredPromotions.value.filter(p => selected.value.includes(p.id)) : filteredPromotions.value
+  const rows = selected.value.length ? filteredPromotions.value.filter(p => selected.value.includes(p.id)) : shownPromotions.value
   downloadCsv('Promotions_Export', rows, [
     { title: 'Name', value: 'title' },
     { title: 'Code / Automatic', value: (p) => p.mechanism === 'Code' ? (p.code ?? '') : 'Automatic' },
@@ -236,7 +238,7 @@ onMounted(() => {
         v-model:search="search"
         title="All Promotions"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredPromotions, visibleHeaders, search)"
+        :total-count="shownPromotions.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -360,9 +362,9 @@ onMounted(() => {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredPromotions.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" class="text-none" prepend-icon="download" rounded="lg" @click="exportCsv">Export</v-btn>
       <v-btn size="small" variant="flat" color="warning" class="text-none" prepend-icon="pause" rounded="lg" @click="bulkDeactivate">Deactivate</v-btn>

@@ -31,7 +31,7 @@ import { isUnpaid } from '@/b2b/invoices'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { cancelConsequences } from './cancelOrder'
 import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const retail = useRetailStore()
@@ -191,8 +191,8 @@ const filteredOrders = computed(() => {
 
   return orders
 })
-/** Worked out once per search: the list holds tens of thousands of orders. */
-const shownCount = computed(() => matchingCount(filteredOrders.value, visibleHeaders.value, search.value))
+/** The rows the search leaves: what is counted, exported and added by Select all. Worked out once per search: the list holds tens of thousands of orders. */
+const shownOrders = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
 
 /** The chip a subscription order carries in the order cell; none on a one-time order. */
 const ORDER_KIND_CHIPS: Partial<Record<OrderKind, string>> = {
@@ -260,9 +260,8 @@ function clearAllFilters() {
   filters.value = { fulfillment: null, payment: null, channel: null, orderType: null }
 }
 
-function selectAll() {
-  selected.value = filteredOrders.value.map((o) => o.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownOrders.value))
 
 // ─── Row / bulk actions ───────────────────────────────────────────────────────
 const trade = useTradeAccountsStore()
@@ -347,9 +346,9 @@ function printInvoice(order: Order) {
   notify(`Invoice for ${order.orderNumber} sent to printer`)
 }
 
-// Export the currently visible (tab + filter) rows
+// Export the currently visible (tab + filter + search) rows
 function exportOrders() {
-  downloadCsv('sales-orders', filteredOrders.value, [
+  downloadCsv('sales-orders', shownOrders.value, [
     { title: 'Order', value: 'orderNumber' },
     { title: 'Date', value: 'date' },
     { title: 'Customer', value: (o) => o.customer.name },
@@ -362,7 +361,7 @@ function exportOrders() {
     { title: 'Sales Channel', value: 'salesChannel' },
     { title: 'Tags', value: (o) => o.tags.join('; ') },
   ])
-  notify(`Exported ${filteredOrders.value.length} orders`)
+  notify(`Exported ${ordersText(shownOrders.value.length)}`)
 }
 </script>
 
@@ -395,7 +394,7 @@ function exportOrders() {
         v-model:hidden-columns="hiddenColumns"
         :headers="headers"
         :active-filters="activeFilterEntries"
-        :total-count="shownCount"
+        :total-count="shownOrders.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -667,9 +666,9 @@ function exportOrders() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredOrders.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" prepend-icon="package-check" class="text-none" rounded="lg" @click="askFulfillBulk">Mark Fulfilled</v-btn>
       <v-btn size="small" variant="flat" color="surface" prepend-icon="ban" class="text-none text-error" rounded="lg" @click="askCancelBulk">Cancel Orders</v-btn>

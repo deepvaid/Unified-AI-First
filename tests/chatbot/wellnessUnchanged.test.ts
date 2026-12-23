@@ -33,6 +33,8 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // "Can I cancel it?" is about it, and a question that found nothing keeps waiting for another email
 // (state only); an email that has no order is not signed in. One sentence reads differently: an order
 // number that is not found now says another email can be given (chat 3.1).
+// Regenerated on 2026-12-23: a shown order carries its status as the account page says it, so the 16 turns that show
+// one have a new fingerprint. No turn's words changed.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

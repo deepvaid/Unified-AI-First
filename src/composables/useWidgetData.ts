@@ -37,6 +37,7 @@ import { splitWhole } from '@/utils/splitWhole'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { addDays, canCompare, comparedWith, daysAgo, figureChange, getDateWindow, groupDays, groupValues, profitLine, shortDate, startOfDay, type DateWindow } from '@/stores/dashboards/period'
 import { IN_STORE, SOURCES } from '@/business/attribution'
+import { amountRefunded } from '@/commerce/orderRules'
 import { goalWindow } from '@/profit/goals'
 import { BUSINESS } from '@/business/profile'
 import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
@@ -374,6 +375,8 @@ export function useWidgetData(
     type Sale = (typeof commerce.orders)[number]
     const completed = (sales: Sale[]) => sales.filter((sale) => sale.status === 'Completed')
     const taken = (sales: Sale[]) => sales.reduce((sum, sale) => sum + parseFloat(sale.total), 0)
+    /** What the shop kept of completed register sales: a part refund comes off, as on Retail home. */
+    const kept = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + parseFloat(sale.total) - amountRefunded(sale), 0)
     const itemsIn = (sales: Sale[]) => sales.reduce((sum, sale) => sum + sale.lineItems.reduce((n, line) => n + line.qty, 0), 0)
     const costOf = new Map(STORE_PRODUCTS.map((product) => [product.sku, product.cost]))
     /** What the shop made on the completed sales: what each line sold for, less what it cost. */
@@ -868,7 +871,7 @@ export function useWidgetData(
         return { kind: 'activity', items: liveActivity() }
       case 'retail_revenue': {
         const sales = retailSales()
-        return retailKpi(taken(sales.current), taken(sales.previous), 'currency', 'Retail revenue from POS')
+        return retailKpi(kept(sales.current), kept(sales.previous), 'currency', 'Retail revenue from POS')
       }
       case 'retail_sale_count': {
         const sales = retailSales()
@@ -895,7 +898,7 @@ export function useWidgetData(
       }
       case 'retail_avg_sale_value': {
         const sales = retailSales()
-        const average = (list: Sale[]) => (completed(list).length ? taken(completed(list)) / completed(list).length : 0)
+        const average = (list: Sale[]) => (completed(list).length ? kept(list) / completed(list).length : 0)
         return retailKpi(average(sales.current), average(sales.previous), 'currency', 'Average basket value')
       }
       case 'retail_avg_items_per_sale': {
@@ -915,7 +918,7 @@ export function useWidgetData(
         // The stores that sell, in the period on screen (it added up every sale on record).
         const inPeriod = completed(sliceRecordsByWindow(commerce.posOrders, orderDate, dateWindow).current)
         const rows = retail.locationList
-          .map((loc) => ({ label: loc.name, value: taken(inPeriod.filter((o) => o.pos?.locationId === loc.id)) }))
+          .map((loc) => ({ label: loc.name, value: kept(inPeriod.filter((o) => o.pos?.locationId === loc.id)) }))
           .filter((row) => row.value > 0)
           .sort((a, b) => b.value - a.value)
         return buildSeriesData(rows.map((r) => r.label), rows.map((r) => Math.round(r.value)), 'currency', 'Revenue')
@@ -952,7 +955,7 @@ export function useWidgetData(
               staff: a.name,
               role: STAFF_ROLE_LABELS[a.role],
               transactions: sales.length,
-              revenue: sales.reduce((s, o) => s + parseFloat(o.total), 0),
+              revenue: kept(sales),
             }
           })
           .filter((r) => r.transactions > 0)

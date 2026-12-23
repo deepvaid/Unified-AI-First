@@ -20,7 +20,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { BRANDS as CATALOGUE_BRANDS } from '@/business/catalogue'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const search = ref('')
@@ -193,9 +193,11 @@ const filteredProducts = computed(() =>
   ),
 )
 
-function selectAll() {
-  selected.value = filteredProducts.value.map(p => p.id)
-}
+/** The rows the search leaves: what is counted, exported and added by Select all. */
+const shownProducts = computed(() => matchingRows(filteredProducts.value, visibleHeaders.value, search.value))
+
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownProducts.value))
 
 // ── Row / bulk actions ────────────────────────────────────────────
 function duplicate(product: PurchasableGiftCard) {
@@ -248,7 +250,7 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredProducts.value.filter(p => selected.value.includes(p.id)) : filteredProducts.value
+  const rows = selected.value.length ? filteredProducts.value.filter(p => selected.value.includes(p.id)) : shownProducts.value
   downloadCsv('Purchasable_Gift_Cards_Export', rows, [
     { title: 'Name', value: 'name' },
     { title: 'URL', value: 'slug' },
@@ -303,7 +305,7 @@ function notify(text: string) { toast.success(text) }
         title="Gift card products"
         search-placeholder="Search gift card products…"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredProducts, visibleHeaders, search)"
+        :total-count="shownProducts.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -407,9 +409,9 @@ function notify(text: string) { toast.success(text) }
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredProducts.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" class="text-none" prepend-icon="download" rounded="lg" @click="exportCsv">Export</v-btn>
       <v-btn size="small" variant="flat" color="success" class="text-none" prepend-icon="eye" rounded="lg" @click="bulkSetStatus('Active')">Publish</v-btn>

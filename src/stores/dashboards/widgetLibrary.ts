@@ -211,7 +211,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-retail-revenue',
     title: 'Retail revenue',
-    description: 'Gross POS revenue for the selected period',
+    description: 'POS revenue for the selected period, after refunds',
     category: 'retail',
     type: 'kpi',
     icon: 'dollar-sign',

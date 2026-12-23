@@ -187,7 +187,7 @@ const orderRows = computed(() => found(
     customer: order.customer.name,
     total: order.total,
     status: order.status,
-    fulfillmentStatus: order.fulfillmentStatus,
+    fulfillmentStatus: commerce.shownFulfillmentOf(order).status,
   })),
   search.orders,
   (order) => [order.orderNumber, order.marketplaceOrderId, order.customer],

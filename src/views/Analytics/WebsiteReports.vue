@@ -10,7 +10,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { websiteReports } = storeToRefs(store)
@@ -60,15 +60,18 @@ const filteredReports = computed(() =>
   websiteReports.value.filter(r => filterCategory.value.length === 0 || filterCategory.value.includes(r.category))
 )
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredReports.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('website-reports', filteredReports.value, [
+  downloadCsv('website-reports', shownRows.value, [
     { title: 'Page Path', value: 'path' },
     { title: 'Category', value: 'category' },
     { title: 'Pageviews', value: 'views' },
     { title: 'Unique Visitors', value: 'visitors' },
     { title: 'Avg. Time on Page', value: 'avgTime' },
   ])
-  toast.success(`Exported ${filteredReports.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -90,7 +93,7 @@ function exportCsv() {
         v-model:search="search"
         title="Page Analytics · Last 30 days"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredReports, visibleHeaders, search)"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />
