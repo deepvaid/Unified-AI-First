@@ -61,6 +61,17 @@ test('a step marked done is kept under the store’s own key and read back after
   assert.deepEqual(second.launch.confirmed(store.id), ['shipping', 'taxes'])
 })
 
+test('a mark can be taken back, and stays back after a reload', () => {
+  const app = startApp()
+  app.launch.load('test-garage')
+  app.launch.unconfirm('test-garage', 'shipping')
+  assert.equal(memory.get(KEY), '["taxes"]')
+  app.launch.unconfirm('test-garage', 'taxes')
+  assert.equal(memory.has(KEY), false)
+  app.launch.confirm('test-garage', 'shipping')
+  app.launch.confirm('test-garage', 'taxes')
+})
+
 test('restoring the store, or deleting it, forgets what was marked', () => {
   const app = startApp()
   app.launch.load('test-garage')

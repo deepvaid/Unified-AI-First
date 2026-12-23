@@ -6,9 +6,11 @@ import {
   FULFILLMENT_STEPS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
 } from '@/commerce/fulfillment'
 import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
+import { packedLine } from '@/subscriptions/orders'
 import { lineImage, placeLine, variantLine } from './orderLines'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -87,6 +89,7 @@ function takeStep(): void {
     if (store.shipFulfillment(id)) toast.success(`Shipped with ${item.value.parcel?.carrier}. The customer can now follow tracking ${item.value.parcel?.trackingNumber}.`)
   } else if (store.deliverFulfillment(id)) {
     toast.success('Delivered. The order is complete.')
+    void keepFocusOnPage()
   }
 }
 
@@ -224,8 +227,8 @@ async function copyTracking(): Promise<void> {
                     </div>
                   </div>
                 </td>
-                <td class="text-end text-no-wrap fd-num">{{ money(li.price) }}</td>
-                <td class="text-end fd-num">{{ li.qty }}</td>
+                <td class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
+                <td class="text-end fd-num">{{ packedLine(li).qty }}</td>
                 <td class="text-no-wrap">{{ item.location }}</td>
                 <td class="text-end text-no-wrap font-weight-medium fd-num">{{ lineAmount(li) }}</td>
               </tr>
@@ -248,6 +251,14 @@ async function copyTracking(): Promise<void> {
             <div>
               <dt>Shipping charged</dt>
               <dd class="fd-num">{{ money(order.shipping) }}</dd>
+            </div>
+            <div v-if="order.poNumber">
+              <dt>PO number</dt>
+              <dd>{{ order.poNumber }}</dd>
+            </div>
+            <div v-if="order.notes">
+              <dt>Notes</dt>
+              <dd class="text-pre-line">{{ order.notes }}</dd>
             </div>
           </dl>
 

@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import Plg3dsDialog from '@/components/plg/Plg3dsDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
+import { cartNotes } from '@/plg/plan'
 import { activePromo, promoSaving, validateCoupon } from '@/plg/promo'
-import { formatMoney } from '@/plg/currency'
+import { formatMoney, resolveCurrency } from '@/plg/currency'
 import {
   usePlgStore,
   PLAN_CATALOG,
   ADD_ON_CATALOG,
-  ANNUAL_DISCOUNT,
+  addOnPrice,
   planPrice,
   type PlgCloud,
   type PlanTier,
@@ -37,9 +38,9 @@ const plansRoute = computed(() => {
 })
 
 // The Plans page hands over the display currency; amounts stay in USD underneath.
+const currencyCode = computed(() => (Array.isArray(route.query.currency) ? route.query.currency[0] : route.query.currency))
 function money(n: number) {
-  const code = route.query.currency
-  return formatMoney(n, Array.isArray(code) ? code[0] : code)
+  return formatMoney(n, currencyCode.value)
 }
 
 // ── Parse + validate the Plans → Checkout query contract ──────────────────
@@ -86,9 +87,7 @@ const cloudLineItems = computed(() =>
 const addOnLineItems = computed(() =>
   addOns.value.map((key) => {
     const def = ADD_ON_CATALOG.find(a => a.key === key)!
-    const monthly = def.monthly ?? 0
-    const price = cycleParam.value === 'annual' ? Math.round(monthly * 12 * (1 - ANNUAL_DISCOUNT)) : monthly
-    return { key, label: def.name, price }
+    return { key, label: def.name, price: addOnPrice(def.monthly ?? 0, cycleParam.value) }
   }),
 )
 
@@ -102,40 +101,54 @@ const total = computed(
 // The real page hides the field behind an "Apply coupon" link and answers a
 // wrong code with a bare "Invalid coupon code" — kept as-is here so the mock
 // is honest about the paste step. A `coupon` query param is the automatic
-// path: Chargebee opens with the code already applied.
+// path: Chargebee opens with the code already applied. A code typed here goes
+// into the address too, so a refresh keeps the price the customer was shown.
 const promo = activePromo()
 
 function resolveCoupon(code: string) {
   return promo ? validateCoupon(promo, code, cycleParam.value, cloudLineItems.value) : null
 }
 
-const queryCoupon = Array.isArray(route.query.coupon) ? route.query.coupon[0] : route.query.coupon
-const appliedCoupon = ref(resolveCoupon(queryCoupon ?? ''))
+const appliedCoupon = computed(() => {
+  const code = Array.isArray(route.query.coupon) ? route.query.coupon[0] : route.query.coupon
+  return resolveCoupon(code ?? '')
+})
 const couponOpen = ref(false)
 const couponInput = ref('')
 const couponInvalid = ref(false)
+
+// Apply and Remove each take the place of the other, so the keyboard moves on to the one now shown.
+const couponButton = ref<HTMLButtonElement | null>(null)
+async function setCoupon(code: string | undefined) {
+  await router.replace({ query: { ...route.query, coupon: code } })
+  await nextTick()
+  couponButton.value?.focus()
+}
 
 function applyCoupon() {
   const coupon = resolveCoupon(couponInput.value)
   couponInvalid.value = !coupon
   if (!coupon) return
-  appliedCoupon.value = coupon
   couponOpen.value = false
   couponInput.value = ''
+  void setCoupon(coupon.code)
 }
 
 const discount = computed(() =>
   promo && appliedCoupon.value ? promoSaving(promo, cloudLineItems.value, cycleParam.value) : 0,
 )
 const totalDue = computed(() => total.value - discount.value)
+/** For a paying customer: what this order changes, and what it leaves alone. */
+const changeNotes = computed(() => cartNotes(plg.active, selections.value, cycleParam.value))
 
 // ── Mock payment fields (display only — nothing is submitted anywhere) ────
-const cardholderName = ref('Alex Merchant')
+const owner = accountsStore.activeAccount.owner
+const cardholderName = ref(owner?.name ?? 'Alex Merchant')
 const cardNumber = ref('4242 4242 4242 4242')
 const expiry = ref('12/28')
 const cvv = ref('•••')
 const country = ref('United States')
-const billingEmail = ref('billing@company.com')
+const billingEmail = ref(owner?.email ?? 'billing@company.com')
 
 // ── 3DS confirmation + provisioning ────────────────────────────────────────
 const dialogOpen = ref(false)
@@ -173,7 +186,18 @@ async function onApproved() {
     await new Promise(resolve => setTimeout(resolve, 700))
     provisioningDone.value = i + 1
   }
-  plg.activatePaidPlan({ selections: selections.value, cycle: cycleParam.value, addOns: addOns.value })
+  plg.activatePaidPlan({
+    selections: selections.value,
+    cycle: cycleParam.value,
+    addOns: addOns.value,
+    payment: {
+      description: [...cloudLineItems.value, ...addOnLineItems.value].map((item) => item.label).join(', '),
+      amount: totalDue.value,
+      currency: resolveCurrency(currencyCode.value).code,
+      card: { last4: cardNumber.value.replace(/\D/g, '').slice(-4), expiry: expiry.value },
+      billingEmail: billingEmail.value.trim(),
+    },
+  })
   // Hand the fresh plan to Da Vinci guided setup — the plan derives from the
   // purchased clouds, so there is no goal question on this path.
   const setup = useDaVinciSetupStore()
@@ -276,7 +300,7 @@ async function onApproved() {
             <span class="summary-line__label">
               <span>{{ appliedCoupon.code }}</span>
               <span class="text-caption text-medium-emphasis">{{ appliedCoupon.description }}</span>
-              <button type="button" class="mp-link plg-checkout__link" @click="appliedCoupon = null">Remove coupon</button>
+              <button ref="couponButton" type="button" class="mp-link plg-checkout__link" @click="setCoupon(undefined)">Remove coupon</button>
             </span>
             <span class="num">−{{ money(discount) }}</span>
           </div>
@@ -292,7 +316,7 @@ async function onApproved() {
             />
             <v-btn type="submit" variant="outlined" color="primary" class="text-none">Apply</v-btn>
           </form>
-          <button v-else type="button" class="mp-link plg-checkout__link" @click="couponOpen = true">Apply coupon</button>
+          <button v-else ref="couponButton" type="button" class="mp-link plg-checkout__link" @click="couponOpen = true">Apply coupon</button>
 
           <v-divider class="my-3" />
 
@@ -304,6 +328,7 @@ async function onApproved() {
           <div class="text-caption text-medium-emphasis mt-2">
             {{ cycleParam === 'annual' ? 'Billed annually until cancelled.' : 'Billed monthly until cancelled.' }}
           </div>
+          <div v-for="note in changeNotes" :key="note" class="text-caption text-medium-emphasis mt-2">{{ note }}</div>
 
           <RouterLink :to="plansRoute" class="plg-checkout__back mt-4 d-inline-flex align-center text-body-2">
             &larr; Back to plans

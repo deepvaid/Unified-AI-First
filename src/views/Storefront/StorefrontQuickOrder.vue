@@ -5,6 +5,7 @@ import { findQuickOrderRows, minOrderAmount, minOrderShortfall, quickOrderRows }
 import type { QuickOrderRow } from '@/b2b/ordering'
 import { parseDecimal, sum, zero } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
+import { quantityProblem, roomFor, unitsToSell } from '@/storefront/cart'
 import { describeVariant } from '@/storefront/variants'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product } from '@/stores/useCommerce'
@@ -61,12 +62,18 @@ function nameOf(row: QuickOrderRow<Product>): string {
 }
 
 // ── Quantities ───────────────────────────────────────────────────────
-// By row key. A row left empty, or at 0, is not ordered.
+// By row key. A row left empty, or at 0, is not ordered. One that cannot be ordered as
+// typed (more than is in stock or than the cart takes, or no whole number) says why,
+// counts for nothing, and holds Add to cart until it is put right.
 
 const quantities = ref<Record<string, number | ''>>({})
+const problems = computed(() => Object.fromEntries(rows.value.filter((row) => row.inStock).map((row) => {
+  const variantId = row.variant?.id
+  const item = { productId: row.product.id, ...(variantId === undefined ? {} : { variantId }) }
+  return [row.key, quantityProblem(quantities.value[row.key], roomFor(cart.linesFor(channelId.value), item, unitsToSell(row.product, variantId)))]
+})))
 function qtyOf(row: QuickOrderRow<Product>): number {
-  const typed = Number(quantities.value[row.key])
-  return row.inStock && Number.isFinite(typed) && typed > 0 ? Math.min(MAX_QTY, Math.floor(typed)) : 0
+  return row.inStock && !problems.value[row.key] ? Number(quantities.value[row.key] ?? 0) : 0
 }
 const lineTotal = (row: QuickOrderRow<Product>): Money => {
   const unit = asMoney(row.price)
@@ -107,6 +114,13 @@ const nothing = ref(false)
 const nothingLine = ref<HTMLElement | null>(null)
 
 async function addAll(): Promise<void> {
+  const wrong = rows.value.findIndex((row) => problems.value[row.key])
+  if (wrong >= 0) {
+    // The search may have hidden the row.
+    if (!shown.value.includes(rows.value[wrong]!)) find.value = ''
+    await nextTick()
+    return void document.getElementById(`sf-qo-qty-${rows.value[wrong]!.key}`)?.focus()
+  }
   if (!ordered.value.length) {
     nothing.value = true
     await nextTick()
@@ -165,6 +179,7 @@ async function addAll(): Promise<void> {
                 </td>
                 <td>
                   <input
+                    :id="`sf-qo-qty-${row.key}`"
                     v-model.number="quantities[row.key]"
                     class="sf-input sf-qo__qty"
                     type="number"
@@ -175,9 +190,12 @@ async function addAll(): Promise<void> {
                     placeholder="0"
                     :disabled="!row.inStock"
                     :aria-label="`Quantity of ${nameOf(row)}`"
+                    :aria-invalid="!!problems[row.key]"
+                    :aria-describedby="problems[row.key] ? `sf-qo-why-${row.key}` : undefined"
                     @input="nothing = false"
                   >
                   <span v-if="!row.inStock" class="sf-qo__out">Out of stock</span>
+                  <span v-else-if="problems[row.key]" :id="`sf-qo-why-${row.key}`" class="sf-field__error sf-qo__why" role="status">{{ problems[row.key] }}</span>
                 </td>
                 <td class="sf-qo__num sf-qo__line">{{ qtyOf(row) ? formatMoney(lineTotal(row)) : '—' }}</td>
               </tr>
@@ -380,6 +398,12 @@ async function addAll(): Promise<void> {
   margin-top: 4px;
   color: var(--sf-muted, #5f5f5f);
   font-size: 13px;
+}
+
+.sf-qo__why {
+  display: block;
+  max-width: 180px;
+  margin-top: 4px;
 }
 
 .sf-qo__foot {

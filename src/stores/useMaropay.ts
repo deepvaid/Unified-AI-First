@@ -91,6 +91,7 @@ import { isManualKind, storeProvidersFor as providersOf } from '@/maropay/provid
 import type { ManualMethodSettings, OwnProviderKind, ProviderKind } from '@/maropay/providers'
 import { storefrontOffer } from '@/maropay/storefront'
 import { storesWithOwnCatalogue } from '@/storefront/catalog'
+import { canApplyTheme } from '@/storefront/demoStores'
 import type { StorefrontOfferOptions } from '@/maropay/storefront'
 import type { BankAccountInput, OnboardingPatch } from '@/maropay/onboarding'
 import { deriveRequirements, rulesForState } from '@/maropay/requirements'
@@ -202,17 +203,21 @@ export const useMaropayStore = defineStore('maropay', () => {
     }
   }
 
-  function ensureCheckoutOrder(session: CheckoutSession, payment: Payment): void {
+  /** Puts a session's order in Commerce: as it is placed (`placing`), or again after a reload. */
+  function ensureCheckoutOrder(session: CheckoutSession, payment: Payment, placing = false): void {
     if (!session.order) return
     const bill = session.invoice
     if (bill && validInvoice(bill) && bill.channelId === session.channelId && bill.companyId === session.companyId && bill.orderId === session.order.id) {
       trade.reconcileInvoice(bill)
     }
-    commerce.createCheckoutOrder({
-      ...session.order,
+    // A store with products of its own is its own channel on the order; the rest sell the shared "Online Store" catalogue.
+    const ownChannel = storesWithOwnCatalogue(commerce.products).includes(session.channelId) || canApplyTheme(salesChannels.getChannel(state.value.accountId, session.channelId))
+    const { placed, ...sold } = session.order
+    const order = commerce.createCheckoutOrder({
+      ...sold,
+      ...(placing ? { placing: true as const } : {}),
       channelId: session.channelId,
-      // A store with products of its own is its own channel on the order; the rest sell the shared "Online Store" catalogue.
-      ...(storesWithOwnCatalogue(commerce.products).includes(session.channelId) ? { salesChannel: channelName(session.channelId) } : {}),
+      ...(placed ?? (ownChannel ? { salesChannel: channelName(session.channelId) } : {})),
       currency: payment.amount.currency,
       payment: orderSummary(payment),
       ...(session.renewalOf ? { renewalOf: session.renewalOf } : {}),
@@ -225,6 +230,7 @@ export const useMaropayStore = defineStore('maropay', () => {
         { text: paymentLine(payment), date: session.order.date },
       ],
     })
+    if (placing) session.order.placed = { salesChannel: order.salesChannel, shipsFrom: order.fulfilledFromLocation }
   }
 
   function syncOrder(p: Payment, timelineText?: string): void {
@@ -690,7 +696,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function applyCheckoutStep(step: CheckoutStep, hadFirstPayment: boolean): void {
     if (step.createdOrder && step.payment) {
-      ensureCheckoutOrder(step.session, step.payment)
+      ensureCheckoutOrder(step.session, step.payment, true)
       // A line bought on a plan starts a subscription. Once, here: not when orders are rebuilt on a reload.
       if (!step.session.renewalOf) useSubscriptionsStore().startFromCheckout(step.session, step.payment)
       // An order placed with a campaign's code counts on that campaign.
@@ -746,6 +752,8 @@ export const useMaropayStore = defineStore('maropay', () => {
         return fail('stale_state', 'Could not save this order. Check browser storage and try again.')
       }
       applyCheckoutStep(step, hadFirst)
+      // Again, with where the order was placed and ships from.
+      persist()
       return result
     }
     return run(e => adapter.confirmCheckoutSession(state.value, sessionId, e), step => applyCheckoutStep(step, hadFirst))

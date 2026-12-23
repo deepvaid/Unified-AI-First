@@ -624,22 +624,14 @@ function save() {
                          unnamed div and an untabbable icon, so neither is
                          reachable by keyboard. -->
                     <div class="d-flex align-center ga-1 flex-shrink-0">
+                      <!-- One button for both, so the keyboard keeps its place when it turns from one into the other. -->
                       <v-btn
-                        v-if="!crit.confirmed"
-                        icon="check"
+                        :icon="crit.confirmed ? 'pencil' : 'check'"
                         variant="text"
                         size="small"
-                        :disabled="!isComplete(crit)"
-                        :aria-label="`Confirm criterion ${ci + 1}`"
-                        @click="crit.confirmed = true"
-                      />
-                      <v-btn
-                        v-else
-                        icon="pencil"
-                        variant="text"
-                        size="small"
-                        :aria-label="`Edit criterion ${ci + 1}`"
-                        @click="crit.confirmed = false"
+                        :disabled="!crit.confirmed && !isComplete(crit)"
+                        :aria-label="`${crit.confirmed ? 'Edit' : 'Confirm'} criterion ${ci + 1}`"
+                        @click="crit.confirmed = !crit.confirmed"
                       />
                       <v-btn
                         icon="trash-2"

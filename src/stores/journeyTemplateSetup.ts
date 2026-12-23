@@ -61,7 +61,7 @@ export const prerequisiteCopy: Record<PrerequisiteKind, {
     success: 'You have connected your store to trigger the journey.',
     error: 'Please connect your store to use this journey.',
     tooltip: 'If you have already connected your store, make sure it is active.',
-    action: { label: 'Connect a store', path: '/accounts/:accountId/app_store' },
+    action: { label: 'Connect a store', path: '/accounts/:accountId/sales_channels' },
   },
   segment: {
     success: 'You have a segment to trigger this journey.',

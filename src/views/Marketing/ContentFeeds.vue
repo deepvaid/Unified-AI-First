@@ -14,7 +14,9 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 
 // UAT parity: /accounts/:id/content_feeds — feed list whose one row action is
 // Edit; Single feeds edit one URL, Merge feeds edit key → URL pairs. UAT's
@@ -79,6 +81,9 @@ const sources = ref<ContentFeedSource[]>([{ key: '', url: '' }])
 const folderId = ref<string | null>(null)
 const updateDay = ref('Everyday')
 const updateHour = ref('12:00 AM')
+
+const { dirty: drawerDirty, confirmDiscard, requestClose, discard } = useDrawerGuard(drawer, () =>
+  [feedType.value, name.value, url.value, sources.value, folderId.value, updateDay.value, updateHour.value])
 
 const drawerTitle = computed(() => {
   if (editingId.value === null) return 'New Feed'
@@ -226,7 +231,7 @@ function openPreview(target: string) {
     </v-card>
 
     <!-- Create / edit drawer -->
-    <MpDrawerWrapper v-model="drawer" :title="drawerTitle" size="md" guarded>
+    <MpDrawerWrapper v-model="drawer" :title="drawerTitle" size="md" :guarded="drawerDirty" @close="requestClose">
       <MpFormGrid :cols="2">
         <MpFormField v-if="editingId === null" label="Feed type" class="mp-form-grid__full">
           <template #default="{ labelId }">
@@ -316,12 +321,21 @@ function openPreview(target: string) {
       </MpFormGrid>
 
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="saveFeed">
           {{ editingId !== null ? 'Save Changes' : 'Create Feed' }}
         </v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard unsaved changes?"
+      message="This feed has changes that are not saved. Closing now discards them."
+      confirm-label="Discard changes"
+      @confirm="discard"
+    />
 
     <!-- Feed URL preview (mock — production fetches the live feed) -->
     <MpDialog v-model="previewOpen" title="Feed Preview" size="sm">

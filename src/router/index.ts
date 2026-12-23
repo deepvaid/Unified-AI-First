@@ -4,11 +4,13 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { currentRoutes } from '@/current/routes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
+import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDemoTourStore } from '@/stores/useDemoTour'
 import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
+import { readStored, writeStored } from '@/utils/browserStorage'
 import { scrollBehavior } from './scroll'
 
 declare module 'vue-router' {
@@ -601,6 +603,8 @@ router.beforeEach((to) => {
   // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
   if (to.meta.currentApp) return true
   const accounts = useAccountsStore()
+  // The plan decides what the account subscribes to, so its store has to be there before the gate asks.
+  usePlgStore()
 
   // Keep the active account in sync with the account in the URL, so every
   // subscription gate (sidebar locks, chatbot capabilities, billing, settings)
@@ -638,8 +642,9 @@ router.afterEach((to, from) => {
 router.onError((error, to) => {
   if (!/dynamically imported module|Importing a module script failed/i.test(String((error as Error)?.message))) return
   const key = 'mp.reloadedFor'
-  if (sessionStorage.getItem(key) === to.fullPath) return
-  sessionStorage.setItem(key, to.fullPath)
+  if (readStored(key, 'sessionStorage') === to.fullPath) return
+  // Without a note of the address the reload could repeat for ever.
+  if (!writeStored(key, to.fullPath, 'sessionStorage')) return
   window.location.assign(to.fullPath)
 })
 

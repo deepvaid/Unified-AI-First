@@ -6231,7 +6231,8 @@
         "intervalUnit": "month",
         "unitsPerDelivery": 3,
         "freeShipping": true,
-        "minOrders": 3
+        "minOrders": 3,
+        "discountPct": 30
       },
       "price": "83.97",
       "currency": "USD",
@@ -6298,7 +6299,8 @@
         "intervalCount": 1,
         "intervalUnit": "month",
         "unitsPerDelivery": 1,
-        "freeShipping": true
+        "freeShipping": true,
+        "discountPct": 20
       },
       "price": "22.39",
       "currency": "USD",
@@ -6353,7 +6355,8 @@
         "intervalCount": 1,
         "intervalUnit": "month",
         "unitsPerDelivery": 1,
-        "freeShipping": true
+        "freeShipping": true,
+        "discountPct": 20
       },
       "price": "31.19",
       "currency": "USD",
@@ -6421,7 +6424,8 @@
         "intervalUnit": "month",
         "unitsPerDelivery": 3,
         "freeShipping": true,
-        "minOrders": 3
+        "minOrders": 3,
+        "discountPct": 30
       },
       "price": "136.47",
       "currency": "USD",
@@ -6482,7 +6486,8 @@
         "intervalCount": 1,
         "intervalUnit": "month",
         "unitsPerDelivery": 1,
-        "freeShipping": true
+        "freeShipping": true,
+        "discountPct": 20
       },
       "price": "32.79",
       "currency": "USD",
@@ -6549,7 +6554,8 @@
         "intervalUnit": "month",
         "unitsPerDelivery": 3,
         "freeShipping": true,
-        "minOrders": 3
+        "minOrders": 3,
+        "discountPct": 30
       },
       "price": "58.77",
       "currency": "USD",
@@ -6615,7 +6621,8 @@
         "intervalCount": 1,
         "intervalUnit": "month",
         "unitsPerDelivery": 1,
-        "freeShipping": true
+        "freeShipping": true,
+        "discountPct": 20
       },
       "price": "31.99",
       "currency": "USD",
@@ -6685,7 +6692,8 @@
           "qty": 3,
           "price": "83.97"
         },
-        "minOrders": 3
+        "minOrders": 3,
+        "discountPct": 30
       },
       "price": "69.99",
       "currency": "USD",
@@ -6742,7 +6750,8 @@
           "qty": 3,
           "price": "81.87"
         },
-        "minOrders": 3
+        "minOrders": 3,
+        "discountPct": 30
       },
       "price": "86.07",
       "currency": "USD",

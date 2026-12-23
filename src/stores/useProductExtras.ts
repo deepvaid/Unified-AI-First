@@ -738,6 +738,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     reservations, reservableVariants, addReservation, updateReservation, deleteReservation,
     taxCategories, addTaxCategory, updateTaxCategory, deleteTaxCategory,
     collections, addCollection, updateCollection, deleteCollection, deleteCollections, setCollectionsStatus,
+    priceListsFor,
     attachDemo,
     reseedDemo,
     toHandle,

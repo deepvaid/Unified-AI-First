@@ -347,3 +347,11 @@ test('Flavor and Dietary read the specification rows: one flavor, a list of diet
   // A store whose products have no such rows shows neither group.
   assert.deepEqual(facetGroups(STORE, emptyFilters()).map((g) => g.key).filter((key) => key === 'flavor' || key === 'dietary'), [])
 })
+
+test('a product saved without a brand adds none to the Brand filter', () => {
+  const none = { ...byId(3014), id: 3999, vendor: '—', detail: { ...byId(3014).detail, brand: '' } }
+  const other = { ...byId(3014), id: 3998, vendor: 'Field & Co', detail: { ...byId(3014).detail, brand: 'Field & Co' } }
+  const brands = facetGroups([...STORE, other, none], filters()).find((g) => g.key === 'brand')!
+  assert.deepEqual(brands.values.map((v) => v.label), ['Northfold', 'Field & Co'])
+  assert.equal(facetGroups([...STORE, none], filters()).some((g) => g.key === 'brand'), false)
+})

@@ -24,6 +24,11 @@ export const useStoreLaunchStore = defineStore('storeLaunch', () => {
     return confirmedBy.value[channelId] ?? []
   }
 
+  /** How many steps are marked done, whether or not the store's page has been opened. Reads only. */
+  function markedCount(channelId: string): number {
+    return (confirmedBy.value[channelId] ?? slotOf(channelId).load() ?? []).length
+  }
+
   /** Marks a manual step done. False for a step the store reads by itself. */
   function confirm(channelId: string, step: LaunchStepId): boolean {
     if (!MANUAL_LAUNCH_STEPS.includes(step)) return false
@@ -35,11 +40,19 @@ export const useStoreLaunchStore = defineStore('storeLaunch', () => {
     return true
   }
 
+  /** Takes a mark back: the step is still to do. */
+  function unconfirm(channelId: string, step: LaunchStepId): void {
+    const left = confirmed(channelId).filter((id) => id !== step)
+    confirmedBy.value[channelId] = left
+    if (left.length) slotOf(channelId).save(left)
+    else slotOf(channelId).clear()
+  }
+
   /** The store was restored or deleted: nothing is marked done any more. */
   function forget(channelId: string): void {
     delete confirmedBy.value[channelId]
     slotOf(channelId).clear()
   }
 
-  return { load, confirmed, confirm, forget }
+  return { load, confirmed, markedCount, confirm, unconfirm, forget }
 })

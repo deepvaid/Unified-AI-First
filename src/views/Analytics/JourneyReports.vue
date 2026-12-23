@@ -2,12 +2,10 @@
 import { ref, computed } from 'vue'
 import { journeySends, journeyTotals, type JourneySendRow } from '@/marketing/journeyReport'
 import { useCampaignsStore } from '@/stores/useCampaigns'
-import { dateRangeLabel, type DateRangeValue } from '@/stores/useAnalytics'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
@@ -27,7 +25,6 @@ const filterStatusQuickFilter = {
   label: 'Status',
   options: (['Active', 'Paused', 'Draft']).map((v) => ({ label: v, value: v })),
 }
-const dateRange = ref<DateRangeValue>({ preset: 'This year' })
 
 const expanded = ref<string[]>([])
 
@@ -73,8 +70,7 @@ function clearAllFilters() {
   filterStatus.value = []
 }
 
-// Journeys are ongoing entities rather than dated events, so the range acts as a
-// labelled reporting-window control (annotates the header) instead of filtering rows.
+// A journey's figures are its totals since it started, with no dates, so there is no range to choose.
 const filteredJourneys = computed(() =>
   store.journeys
     .filter(j => filterStatus.value.length === 0 || filterStatus.value.includes(j.status))
@@ -108,7 +104,6 @@ function exportCsv() {
       :subtitle="`${store.journeys.length} journeys`"
     >
       <template #actions>
-        <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
     </MpPageHeader>
@@ -118,7 +113,7 @@ function exportCsv() {
         v-model:quick-filter-value="filterStatus"
         :quick-filter="filterStatusQuickFilter"
         v-model:search="search"
-        :title="`All Journeys · ${dateRangeLabel(dateRange)}`"
+        title="All Journeys · All time"
         :active-filters="activeFilterEntries"
         :total-count="filteredJourneys.length"
         @remove-filter="removeFilter"

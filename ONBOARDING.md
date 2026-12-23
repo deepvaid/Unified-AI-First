@@ -10,7 +10,7 @@ A **Vue 3 + Vuetify 3 playground** that mirrors the Maropost Commerce + Marketin
 
 It was built for UX prototyping and stakeholder review, so two things follow:
 
-- **There is no backend.** Every screen reads mock data from Pinia stores in `src/stores/`. Nothing persists beyond `localStorage`.
+- **There is no backend.** Every screen reads mock data from Pinia stores in `src/stores/`. Nothing persists beyond `localStorage`; the campaigns and journeys you make or change, for example, are kept there per account (`src/marketing/storage.ts`).
 - **Breadth over depth.** 252 views exist so flows can be walked end to end. Not all of them are equally finished, and some are demo-only (see [Known gaps](#8-known-gaps-and-rough-edges)).
 
 The part that is meant to be durable is the **design system**: the tokens, the `Mp*` components, and the conventions that hold them together. That's the handover.

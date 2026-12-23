@@ -8,7 +8,7 @@ import type { Order, OrderLineItem } from '../stores/useCommerce.ts'
 
 export type OrderFacts = Pick<
   Order,
-  'orderNumber' | 'date' | 'status' | 'fulfillmentStatus' | 'paymentStatus' | 'total' | 'courier' | 'trackingNumber' | 'lineItems'
+  'orderNumber' | 'date' | 'status' | 'fulfillmentStatus' | 'paymentStatus' | 'shipping' | 'total' | 'courier' | 'trackingNumber' | 'lineItems'
 >
 
 export const money = (value: string | number) =>
@@ -43,11 +43,19 @@ export function productsLabel(order: Pick<Order, 'lineItems'>): string {
  * composer isn't rich text yet). Written for the customer, not for the agent.
  */
 export function orderSummaryText(order: OrderFacts): string {
+  const total = Number(order.total)
+  const shipping = Number(order.shipping)
+  // What the total holds beyond the lines and shipping: tax at a register, or a discount on the whole order.
+  // A voided or refunded sale's total is zero or negative and says nothing about either.
+  const rest = total > 0 && order.lineItems.length ? Math.round((total - shipping - order.lineItems.reduce((sum, item) => sum + lineTotal(item), 0)) * 100) / 100 : 0
   const lines = [
     `Order ${order.orderNumber} — placed ${formatOrderDate(order.date)}`,
     // What each line cost the customer, after its discount, so the lines add up to the total.
     ...order.lineItems.map(item =>
       `• ${item.product} × ${item.qty} — ${money(lineTotal(item))}${item.discountPct ? ` (${+item.discountPct.toFixed(1)}% off)` : ''}`),
+    ...(shipping > 0 ? [`Shipping ${money(shipping)}`] : []),
+    ...(rest < 0 ? [`Discount −${money(-rest)}`] : []),
+    ...(rest > 0 ? [`Tax ${money(rest)}`] : []),
     // A refunded register sale carries its total as a minus.
     `Total ${money(Math.abs(Number(order.total)))} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
   ]

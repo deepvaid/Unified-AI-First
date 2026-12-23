@@ -4,7 +4,7 @@ import { toCsv } from '../../src/utils/exportCsv.ts'
 import { VITAHEAL_PLANS, VITAHEAL_STARTER_KIT_ID, VITAHEAL_UNWIND_REFILL_ID, vitahealProducts, vitahealSubscriptions } from '../../src/storefront/vitahealDemo.ts'
 import { cancel, contractFromLine, pause, skipDate } from '../../src/subscriptions/contracts.ts'
 import type { SubscriptionContract } from '../../src/subscriptions/contracts.ts'
-import { ORDER_KINDS, UPCOMING_ORDER_COLUMNS, orderKind, upcomingOrders } from '../../src/subscriptions/orders.ts'
+import { ORDER_KINDS, UPCOMING_ORDER_COLUMNS, orderKind, packedLine, upcomingOrders } from '../../src/subscriptions/orders.ts'
 import { linePlan, planForProduct, renewalStep } from '../../src/subscriptions/plans.ts'
 import type { SubscriptionPlan } from '../../src/subscriptions/plans.ts'
 
@@ -79,4 +79,10 @@ test('the seeded store’s next 30 days come out as a CSV a merchant can plan st
   const csv = toCsv(rows, UPCOMING_ORDER_COLUMNS)
   assert.equal(csv.split('\n')[0], 'Product,SKU,Orders,Units,First order')
   assert.equal(csv.split('\n').length, rows.length + 1)
+})
+
+test('the warehouse packs units, not deliveries: two of a 3-month supply is six', () => {
+  assert.deepEqual(packedLine({ qty: 2, price: '83.97', plan: linePlan(THREE_MONTH) }), { qty: 6, unitPrice: 27.99 })
+  assert.deepEqual(packedLine({ qty: 2, price: '31.99', plan: linePlan(MONTHLY) }), { qty: 2, unitPrice: 31.99 })
+  assert.deepEqual(packedLine({ qty: 3, price: '39.99' }), { qty: 3, unitPrice: 39.99 })
 })
