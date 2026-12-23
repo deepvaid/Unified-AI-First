@@ -89,8 +89,8 @@ Flowbite floating-notch label, see DESIGN_AUDIT.md "Field rework"):
   height.
 - \`density="compact"\` (sm) is for genuinely dense chrome — table-cell editors, tight
   side panels; forms use the default md.
-- **Hints:** a transient \`hint\` shows on focus — use it for input-format guidance ("YYYY-MM-DD").
-  Anything the user needs *before* focusing (consequences, defaults, scope) is \`persistent-hint\`.
+- **Hints** always show: \`persistent-hint\` is a theme default on the text fields and selects. A hint
+  shown only on focus went away on mouse down and moved the button below from under the pointer.
 - **Counters** (\`counter="60"\`) only turn red when a validation rule actually invalidates the
   field — Vuetify's counter doesn't self-invalidate, so always pair it with a max-length rule.
 - **Prefix/suffix** (\`prefix="$"\`, \`suffix="cm"\`) render muted — they're chrome, not content.
@@ -1019,16 +1019,15 @@ export const ErrorState: Story = {
 }
 
 /**
- * Transient vs persistent helper text. A transient `hint` shows on focus — input-format
- * guidance. Anything the user needs before focusing (consequences, defaults, scope) is
- * `persistent-hint`.
+ * Helper text under a field: `hint`, for the format to type or what the value does. It always
+ * shows, so the form does not move when the field is left.
  */
 export const HelperText: Story = {
   name: 'Helper Text',
   render: () => ({
     template: `
       <div>
-        <h3 class="text-subtitle-1 font-weight-bold mb-4">Helper text — transient vs persistent</h3>
+        <h3 class="text-subtitle-1 font-weight-bold mb-4">Helper text</h3>
         <v-row>
           <v-col cols="12" sm="6" md="4">
             <v-text-field
@@ -1036,16 +1035,13 @@ export const HelperText: Story = {
               placeholder="2026-09-15"
               hint="YYYY-MM-DD"
             />
-            <div class="text-caption text-medium-emphasis mt-2">Transient — focus the field to see the format hint.</div>
           </v-col>
           <v-col cols="12" sm="6" md="4">
             <v-text-field
               label="Reply-to address"
               placeholder="support@atlas.com"
               hint="Replies from contacts land here, not in the sending inbox."
-              persistent-hint
             />
-            <div class="text-caption text-medium-emphasis mt-2">Persistent — a consequence the user needs before focusing.</div>
           </v-col>
         </v-row>
       </div>

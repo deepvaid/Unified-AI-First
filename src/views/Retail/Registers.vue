@@ -17,6 +17,7 @@ import { useRetailStore } from '@/stores/useRetail'
 import type { Register, RegisterStatus } from '@/stores/useRetail'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { useToast } from '@/composables/useToast'
+import { inControlCell } from '@/utils/rowClick'
 
 const store = useRetailStore()
 const toast = useToast()
@@ -209,7 +210,7 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
         density="comfortable"
         :items-per-page="25"
         class="retail-clickable-rows"
-        @click:row="(_e: Event, { item }: { item: Register }) => openDetail(item)"
+        @click:row="(e: Event, { item }: { item: Register }) => { if (!inControlCell(e)) openDetail(item) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">

@@ -11,7 +11,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useResponsiveTableHeaders, type ResponsiveHeader } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
-import { inboxReplyState, type Inbox, type SupportEmail } from '@/service/model'
+import { inboxReplyState, isEmailAddress, type Inbox, type SupportEmail } from '@/service/model'
 
 const props = defineProps<{ inbox: Inbox }>()
 // Rows act immediately, so this tab never holds unsaved edits.
@@ -72,11 +72,10 @@ function performRemove() {
 // ── Add ─────────────────────────────────────────────────────────────────────
 const addOpen = ref(false)
 const form = reactive({ name: '', address: '' })
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const addressError = computed(() => {
   const address = form.address.trim().toLowerCase()
   if (!address) return ''
-  if (!EMAIL_PATTERN.test(address)) return 'Enter an email address like support@yourstore.com.'
+  if (!isEmailAddress(address)) return 'Enter an email address like support@yourstore.com.'
   const taken = settings.supportEmails.find(e => e.address === address)
   if (!taken) return ''
   return taken.inboxId === props.inbox.id ? 'This inbox already has this address.' : `Already used by ${settings.inboxName(taken.inboxId)}.`
