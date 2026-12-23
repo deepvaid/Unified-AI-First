@@ -134,6 +134,10 @@ test('the LAYERS20 order sums to what was charged, its discount to the cent', ()
   const plain = orderSums(order({ total: '68.00', lineItems: [{ price: '34.00', qty: 2, coupon: null, discountPct: 0 }] }))
   assert.equal(plain.discount, null)
   assert.equal(plain.count, 2)
+  // Money given back shows as its own line; a full refund is the whole total.
+  assert.equal(plain.refunded, null)
+  assert.equal(usd(orderSums(order({ paymentStatus: 'Partially Refunded', refunded: '10.00' })).refunded!), '$10.00')
+  assert.equal(usd(orderSums(order({ paymentStatus: 'Refunded' })).refunded!), '$78.40')
 })
 
 test('an order\'s day reads the store\'s way', () => {

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { CONNECTED_APPS } from '@/navigation/apps'
 import { buildNavGroups } from '@/navigation/appMenu'
 import type { NavGroup, NavItem, NavSubGroup, SidebarMenu } from '@/navigation/appMenu'
 import { usePlgStore } from '@/stores/usePlg'
@@ -11,6 +12,7 @@ import { Crown } from 'lucide-vue-next'
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { writeStored } from '@/utils/browserStorage'
 import { mp_layout_sidebarWidth, mp_layout_sidebarRailWidth } from '@/design-tokens/generated/tokens'
 
 // P4-7. VNavigationDrawer takes numeric widths, so the shell can't read a CSS
@@ -161,32 +163,12 @@ const expandedCascadeItems = computed<NavItem[]>(() => {
     .find((s) => s.title === expandedHoveredCascade.value)
   return sub?.items ?? []
 })
-const installedApps = computed<InstalledAppItem[]>(() => [
-  {
-    title: 'Shopify',
-    icon: 'shopping-bag',
-    status: 'Active',
-    route: `/accounts/${resolvedAccountId.value}/app_store?app=shopify`,
-  },
-  {
-    title: 'Salesforce',
-    icon: 'cloud',
-    status: 'Active',
-    route: `/accounts/${resolvedAccountId.value}/app_store?app=salesforce`,
-  },
-  {
-    title: 'Facebook Ads',
-    icon: 'megaphone',
-    status: 'Active',
-    route: `/accounts/${resolvedAccountId.value}/app_store?app=facebook-ads`,
-  },
-  {
-    title: 'Twilio',
-    icon: 'message-square',
-    status: 'Active',
-    route: `/accounts/${resolvedAccountId.value}/app_store?app=twilio`,
-  },
-])
+const installedApps = computed<InstalledAppItem[]>(() => CONNECTED_APPS.map((app) => ({
+  title: app.name,
+  icon: app.icon,
+  status: 'Active',
+  route: `/accounts/${resolvedAccountId.value}/app_store?app=${app.id}`,
+})))
 
 watch(() => props.modelValue, (nextValue) => {
   localDrawer.value = nextValue
@@ -349,7 +331,7 @@ function toggleSidebarRail() {
   // Persist only deliberate choices — auto-collapse (narrow viewport,
   // rail-shell routes) arrives via the `rail` prop and is never stored. A given menu belongs to
   // another app, which keeps its own state: it must not change this app's stored choice.
-  if (!props.menu) localStorage.setItem('app-sidebar-rail', localRail.value ? 'rail' : 'expanded')
+  if (!props.menu) writeStored('app-sidebar-rail', localRail.value ? 'rail' : 'expanded')
 }
 
 // "[" toggles the sidebar (ignored while typing or when the drawer is a

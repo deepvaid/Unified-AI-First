@@ -5,7 +5,7 @@ import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, toDecimal, zero } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
-import { MAX_QTY, useStorefrontCartStore, wholeQty } from '@/stores/useStorefrontCart'
+import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { audienceOf } from '@/storefront/audience'
 import { isAvailable } from '@/storefront/catalog'
@@ -32,6 +32,7 @@ import StorefrontSizeGuide from '../StorefrontSizeGuide.vue'
 import StorefrontVariantPicker from '../StorefrontVariantPicker.vue'
 import { chromeSettings, flag } from '../sections/sectionSettings'
 import { STOREFRONT } from '../storefrontContext'
+import { useQuantityBox } from '../storefrontQuantity'
 import { plansOfferedTo } from '../storefrontTrade'
 import StorefrontProductGallery from './StorefrontProductGallery.vue'
 import StorefrontProductPrice from './StorefrontProductPrice.vue'
@@ -296,14 +297,6 @@ function forgetAdded(): void {
   window.clearTimeout(addedTimer)
 }
 
-/** How many, with the section's `quantity` (else one). */
-const qty = ref(1)
-// What the box shows is what the cart will hold: a typed 2.5 becomes 2 there too.
-watch(qty, (value) => {
-  const whole = wholeQty(value)
-  if (whole !== value) qty.value = whole
-})
-
 const addLabel = computed(() => {
   if (soldOut.value) return 'Sold out'
   if (justAdded.value) return 'Added to cart'
@@ -338,6 +331,9 @@ function ready(): boolean {
 /** The variant to put on a line: only for a product that has a choice to make. */
 const chosenVariant = computed(() => (options.value.length ? variant.value : undefined))
 
+/** How many, with the section's `quantity` (else one). */
+const { qty, limit } = useQuantityBox(() => ({ product: props.product, variant: chosenVariant.value, plan: plan.value }))
+
 function addToCart(): void {
   if (planOnly.value || !ready()) return
   const chosen = chosenVariant.value
@@ -346,14 +342,19 @@ function addToCart(): void {
   // On a plan the line's price is one delivery's, to the cent (585,90 kr), as the classic page adds it,
   // and it keeps what later deliveries send and cost (a starter kit, then refills), worked out now.
   const onPlan = plan.value && option.value ? { plan: linePlan(plan.value, renewals.value[option.value.id]), price: toDecimal(option.value.price) } : {}
-  cart.add(channelId.value, props.product, qty.value, { variant: chosen, vehicle, ...onPlan })
+  const put = cart.add(channelId.value, props.product, qty.value, { variant: chosen, vehicle, ...onPlan })
+  limit.value = put.why
+  if (!put.qty) {
+    forgetAdded()
+    return storefront.announce(put.why)
+  }
   // "Bag · 3-month supply".
   const line = [chosen ? describeVariant(chosen, options.value) : '', plan.value ? option.value!.name : ''].filter(Boolean).join(' · ')
   added.value = { line }
   justAdded.value = true
   window.clearTimeout(addedTimer)
   addedTimer = window.setTimeout(() => { justAdded.value = false }, 2000)
-  storefront.announce(line ? `Added to your cart · ${line}` : 'Added to your cart')
+  storefront.announce([line ? `Added to your cart · ${line}` : 'Added to your cart', put.why].filter(Boolean).join('. '))
 }
 
 // ── The wishlist (a store that has one) ─────────────────────────────────────
@@ -578,8 +579,8 @@ onBeforeUnmount(() => {
             <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || soldOut" @click="qty--">
               <v-icon size="16" aria-hidden="true">minus</v-icon>
             </button>
-            <input v-model.number="qty" type="number" inputmode="numeric" min="1" :max="MAX_QTY" aria-label="Quantity" :disabled="soldOut">
-            <button type="button" aria-label="Increase quantity" :disabled="qty >= MAX_QTY || soldOut" @click="qty++">
+            <input v-model.number="qty" type="number" inputmode="numeric" min="1" aria-label="Quantity" :aria-describedby="limit ? 'sf-pm-limit' : undefined" :disabled="soldOut">
+            <button type="button" aria-label="Increase quantity" :disabled="soldOut" @click="qty++">
               <v-icon size="16" aria-hidden="true">plus</v-icon>
             </button>
           </div>
@@ -611,6 +612,7 @@ onBeforeUnmount(() => {
             <v-icon size="20" aria-hidden="true">heart</v-icon>
           </button>
         </div>
+        <p v-if="limit" id="sf-pm-limit" class="sf-field__error">{{ limit }}</p>
         <!-- Buy now buys once: hidden while a plan is chosen, whose consent is in the checkout's form. -->
         <button v-if="!soldOut && !plan && pricesShown" type="button" class="sf-button sf-button--secondary sf-button--block" @click="buyNow">
           Buy now

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, type OrderLineItem } from '@/stores/useCommerce'
 import {
-  FULFILLMENT_STEPS, STEP_LABELS, canFulfill, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
+  FULFILLMENT_STEPS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
 } from '@/commerce/fulfillment'
 import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
 import { lineImage, placeLine, variantLine } from './orderLines'
@@ -37,7 +37,9 @@ const orderRoute = computed(() => ({ name: 'OrderDetail', params: { accountId: a
 
 const number = computed(() => (item.value ? fulfillmentNumber(item.value.id) : ''))
 /** A cancelled or refunded order is not sent, whatever its fulfillment says. */
-const stopped = computed(() => !!order.value && !canFulfill(order.value.status))
+const stopped = computed(() => !!order.value && !canSend(order.value))
+/** "cancelled", or "refunded" once all its money is back, whatever its own status. */
+const stoppedAs = computed(() => (order.value?.status === 'Cancelled' ? 'cancelled' : 'refunded'))
 const step = computed<FulfillmentStep | null>(() => (item.value && !stopped.value ? nextStep(item.value.status) : null))
 
 const STEP_ICONS: Record<FulfillmentStep, string> = { pack: 'package', carrier: 'tag', ship: 'truck', deliver: 'package-check' }
@@ -166,7 +168,7 @@ async function copyTracking(): Promise<void> {
       </template>
     </MpPageHeader>
 
-    <MpAlert v-if="stopped" tone="warning" :title="`This order is ${order.status.toLowerCase()}`">
+    <MpAlert v-if="stopped" tone="warning" :title="`This order is ${stoppedAs}`">
       Nothing more is sent for it. If the parcel has already left, arrange the return with the customer.
     </MpAlert>
 
@@ -248,6 +250,14 @@ async function copyTracking(): Promise<void> {
             <div>
               <dt>Shipping charged</dt>
               <dd class="fd-num">{{ money(order.shipping) }}</dd>
+            </div>
+            <div v-if="order.poNumber">
+              <dt>PO number</dt>
+              <dd>{{ order.poNumber }}</dd>
+            </div>
+            <div v-if="order.notes">
+              <dt>Notes</dt>
+              <dd class="text-pre-line">{{ order.notes }}</dd>
             </div>
           </dl>
 
