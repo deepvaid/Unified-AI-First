@@ -374,10 +374,8 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
             />
             <v-text-field v-model="fromEmail" label="From email *" type="email" />
             <v-text-field v-model="replyTo" label="Reply to *" type="email" />
-          </MpFormGrid>
 
-          <MpFormSection title="Contacts" description="Choose who receives this campaign — at least one list or segment." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Contacts" description="Choose who receives this campaign — at least one list or segment." />
             <v-select v-model="brand" class="mp-form-grid__full" label="Brand" :items="BRAND_OPTIONS" />
             <v-select v-model="audienceListIds" :items="listItems" :label="`Select lists (${audienceListIds.length})`" multiple chips closable-chips />
             <v-select v-model="audienceSegmentIds" :items="segmentItems" :label="`Select segments (${audienceSegmentIds.length})`" multiple chips closable-chips />
@@ -390,18 +388,14 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
             <v-alert v-else type="success" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2" icon="user-check">
               {{ sentence(reachText(reach)) }} across {{ reach.sources }} source{{ reach.sources === 1 ? '' : 's' }}.
             </v-alert>
-          </MpFormGrid>
 
-          <MpFormSection title="Suppress contacts" description="Contacts in these sources will not receive any split group." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Suppress contacts" description="Contacts in these sources will not receive any split group." />
             <v-select v-model="suppressListIds" :items="listItems" :label="`Suppress lists (${suppressListIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressSecureListIds" :items="secureListItems" :label="`Suppress secure lists (${suppressSecureListIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressSegmentIds" :items="segmentItems" :label="`Suppress segments (${suppressSegmentIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressJourneyIds" :items="journeyItems" :label="`Suppress journeys (${suppressJourneyIds.length})`" multiple chips closable-chips />
-          </MpFormGrid>
 
-          <MpFormSection title="Delivery details" />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Delivery details" />
             <v-combobox v-model="tag" label="Campaign tags" :items="tagOptions" clearable />
             <v-select v-model="language" label="Language" :items="LANGUAGES" />
             <v-text-field v-model="address" class="mp-form-grid__full" label="Address" />
@@ -500,15 +494,16 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
               <div class="mp-form-grid__full">
                 <v-btn variant="outlined" class="text-none" prepend-icon="send" :disabled="!canSendTest" @click="sendTest">Send test</v-btn>
               </div>
-            </MpFormGrid>
 
-            <MpFormSection title="Pre-send calculation" />
-            <v-switch
-              v-model="preSendCalc"
-              label="Pre-send calculation"
-              hint="Starts calculating the audience 3 hours ahead of the send time so large campaigns are not delayed."
-              persistent-hint
-            />
+              <MpFormSection title="Pre-send calculation" />
+              <v-switch
+                v-model="preSendCalc"
+                class="mp-form-grid__full"
+                label="Pre-send calculation"
+                hint="Starts calculating the audience 3 hours ahead of the send time so large campaigns are not delayed."
+                persistent-hint
+              />
+            </MpFormGrid>
           </MpWizardStepCard>
         </template>
     </div>

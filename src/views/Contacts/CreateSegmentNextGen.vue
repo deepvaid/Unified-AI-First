@@ -368,8 +368,8 @@ function save() {
       <div class="sg-body mx-auto d-flex flex-column ga-6">
         <!-- Segment details -->
         <v-card flat border rounded="lg" class="mp-card-inset">
-          <MpFormSection title="Segment details" :heading-level="2" />
           <MpFormGrid :cols="1">
+            <MpFormSection title="Segment details" :heading-level="2" />
             <v-text-field
               v-model="name"
               label="Segment name *"

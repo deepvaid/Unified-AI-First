@@ -565,10 +565,8 @@ const scheduleSummary = computed(() => {
             <v-alert v-else type="success" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2" icon="user-check">
               {{ sentence(reachText(reach)) }} across {{ reach.sources }} source{{ reach.sources === 1 ? '' : 's' }}.
             </v-alert>
-          </MpFormGrid>
 
-          <MpFormSection title="Sender" description="What recipients see in the From line. Selecting a list fills these from that list's saved profile — edit them any time." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Sender" description="What recipients see in the From line. Selecting a list fills these from that list's saved profile — edit them any time." />
             <v-alert
               v-if="autofilledFrom"
               type="info"
@@ -586,10 +584,8 @@ const scheduleSummary = computed(() => {
             <v-text-field v-model="replyTo" label="Reply to *" type="email" />
             <v-select v-model="language" label="Language *" :items="LANGUAGES" />
             <v-text-field v-model="address" class="mp-form-grid__full" label="Address *" />
-          </MpFormGrid>
 
-          <MpFormSection title="Suppress contacts" description="Contacts in these sources will not receive the campaign, even if they are in the audience above." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Suppress contacts" description="Contacts in these sources will not receive the campaign, even if they are in the audience above." />
             <v-select v-model="suppressListIds" :items="listItems" :label="`Suppress list (${suppressListIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressJourneyIds" :items="journeyItems" :label="`Suppress journey (${suppressJourneyIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressSegmentIds" :items="segmentItems" :label="`Suppress segment (${suppressSegmentIds.length})`" multiple chips closable-chips />
@@ -729,10 +725,8 @@ const scheduleSummary = computed(() => {
                 </template>
               </MpFormField>
             </template>
-          </MpFormGrid>
 
-          <MpFormSection title="Send test email" description="Send a test to yourself or teammates first — up to 10 addresses, or lists totalling 20 contacts." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Send test email" description="Send a test to yourself or teammates first — up to 10 addresses, or lists totalling 20 contacts." />
             <v-text-field v-model="testSubject" class="mp-form-grid__full" label="Test subject *" />
             <v-combobox
               v-model="testEmails"
