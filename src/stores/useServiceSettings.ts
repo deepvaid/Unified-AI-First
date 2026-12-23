@@ -146,7 +146,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   const replyTemplates = ref<ReplyTemplate[]>([
     {
       id: 'tpl-request-received', name: 'Request received', kind: 'reply', inboxId: null, attachments: [], updatedAt: SEED_DATE,
-      body: '<p>Hi {{CONTACT_FIRST_NAME}},</p><p>Thanks for getting in touch. We’ve received your request “{{TICKET_SUBJECT}}” ({{TICKET_NUMBER}}) and will get back to you soon.</p><p>Best regards,<br>The support team</p>',
+      body: '<p>Hi {{CONTACT_FIRST_NAME}},</p><p>Thanks for getting in touch. We’ve received your request “{{TICKET_SUBJECT}}” ({{TICKET_NUMBER}}) and will get back to you soon.</p>',
     },
     {
       id: 'tpl-refund-issued', name: 'Refund issued', kind: 'reply', inboxId: 'orders', attachments: [], updatedAt: SEED_DATE,

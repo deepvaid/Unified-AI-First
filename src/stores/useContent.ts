@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useDataJourneysStore } from '@/stores/useDataJourneys'
+import { usesContent } from '@/marketing/campaignRules'
 import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
 import { isContentItem, isEmailBlocks } from '@/marketing/storage'
 
@@ -46,7 +48,7 @@ export interface ContentItem {
   updatedAt: string
   folderId: string | null
   archived: boolean
-  /** How many live campaigns point at this body — the source never surfaces this. */
+  /** The sample's campaigns that point at this body; the ones in the campaigns store are counted by `usedBy`. */
   usedByCampaigns: number
   /** What the email says, block by block. */
   blocks: EmailBlock[]
@@ -300,6 +302,16 @@ export const useContentStore = defineStore('content', () => {
     return items.value.find(i => i.id === id)
   }
 
+  /** How many campaigns send this content: the sample's own and every one in Email Campaigns. */
+  function usedBy(item: ContentItem): number {
+    return item.usedByCampaigns + useCampaignsStore().campaigns.filter(c => c.config && usesContent(c.config, [item.id])).length
+  }
+
+  /** What a content field offers: all but the archived ones, except those it already holds. */
+  function choices(chosen: (number | null)[]): { title: string; value: number }[] {
+    return items.value.filter(i => !i.archived || chosen.includes(i.id)).map(i => ({ title: i.name, value: i.id }))
+  }
+
   function editorSlugFor(item: ContentItem): string {
     return EDITOR_SLUGS[item.editorType]
   }
@@ -323,6 +335,22 @@ export const useContentStore = defineStore('content', () => {
     if (!item) return
     item.blocks = blocks.map(block => ({ ...block, items: [...block.items] }))
     item.updatedAt = new Date().toISOString()
+  }
+
+  /** A journey's step holds its content by name, so it follows, unless another content has that name too. */
+  function rename(id: number, name: string) {
+    const item = getItem(id)
+    const to = name.trim()
+    if (!item || !to || to === item.name) return
+    const from = item.name
+    item.name = to
+    if (items.value.some(i => i.name === from)) return
+    const flows = [...Object.values(useCampaignsStore().journeyFlows), ...Object.values(useDataJourneysStore().flows)]
+    for (const step of flows.flat()) {
+      if (step.config.content !== from) continue
+      step.config.content = to
+      if (step.subtitle === from) step.subtitle = to
+    }
   }
 
   function moveToFolder(ids: number[], folderId: string | null) {
@@ -363,7 +391,7 @@ export const useContentStore = defineStore('content', () => {
 
   return {
     items, templates, library, activeItems, archivedItems,
-    getItem, editorSlugFor, createContent, saveBlocks, moveToFolder, cloneContent,
+    getItem, usedBy, choices, editorSlugFor, createContent, saveBlocks, rename, moveToFolder, cloneContent,
     setArchived, removeContent, reassignFolder, removeTemplate,
   }
 })

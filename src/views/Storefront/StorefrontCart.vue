@@ -6,7 +6,8 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { MAX_QTY, stockProblems } from '@/storefront/cart'
 import { lineDetailText, lineImage, lineProductQuery, lineVariantText, withQuery } from '@/storefront/shopperOrders'
 import { lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
-import { deliverySummary, recurringCharges, renewsAsLine } from '@/subscriptions/plans'
+import { deliveryText } from '@/subscriptions/contracts'
+import { recurringCharges, renewsAsLine } from '@/subscriptions/plans'
 import type { CartLine } from '@/stores/useStorefrontCart'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontDiscountCode from './StorefrontDiscountCode.vue'
@@ -219,8 +220,8 @@ function checkout(express?: string): void {
             <div class="sf-cart__item">
               <StorefrontAnchor :href="hrefOf(line)" class="sf-cart__name">{{ line.name }}</StorefrontAnchor>
               <StorefrontLineText v-if="detailOf(line)" :text="detailOf(line)" :unbroken="storefront.sellsParts.value" class="sf-cart__variant" :class="{ 'sf-cart__variant--part': storefront.sellsParts.value }" />
-              <span v-if="line.plan" class="sf-cart__plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
-              <span v-if="line.plan?.renewsAs" class="sf-cart__plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
+              <span v-if="line.plan" class="sf-cart__plan">{{ line.plan.name }} · {{ deliveryText({ qty: line.qty, plan: line.plan }) }}</span>
+              <span v-if="line.plan?.renewsAs" class="sf-cart__plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney, line.qty) }}</span>
               <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? (line.plan.renewsAs ? 'first delivery' : 'per delivery') : 'each' }}</span>
               <span v-if="limitOf(line, index)" :id="`sf-cart-limit-${index}`" class="sf-field__error">{{ limitOf(line, index) }}</span>
             </div>

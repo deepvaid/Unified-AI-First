@@ -293,7 +293,7 @@ function statusIcon(status: string): string {
             <v-list-item
               v-for="txn in recentTransactions"
               :key="txn.id"
-              @click="go('/transactions')"
+              :to="{ name: 'OrderDetail', params: { accountId, orderId: String(txn.id) } }"
             >
               <template #prepend>
                 <div class="retail-row-icon" :class="{ 'retail-row-icon--success': txn.status === 'Completed', 'retail-row-icon--warning': txn.paymentStatus === 'Refunded' || txn.paymentStatus === 'Partially Refunded' }">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
@@ -34,6 +35,7 @@ const router = useRouter()
 const trade = useTradeAccountsStore()
 const salesChannels = useSalesChannelsStore()
 const contacts = useContactsStore()
+const commerce = useCommerceStore()
 const extras = useProductExtrasStore()
 const demoStores = useDemoStores()
 
@@ -77,6 +79,7 @@ const candidates = computed(() => root.value ? trade.members(root.value, true).m
 const shops = computed(() => trade.companies.filter(c => c.parentId && c.parentId === company.value?.id))
 const credit = computed(() => company.value && trade.creditFor(company.value))
 const bills = computed(() => company.value ? trade.invoicesFor(company.value).slice().reverse() : [])
+const statusOf = (bill: Invoice) => invoiceStatus(bill, localDateKey(Date.now()), commerce.getOrderById(bill.orderId)?.paymentStatus === 'Refunded')
 const selected = ref<Invoice>()
 const removing = ref<TradeBuyer>()
 const editor = ref<'Add user' | 'Add sub-company' | 'Edit credit and payment terms' | 'Appoint admin' | ''>('')
@@ -264,8 +267,8 @@ const history = computed(() => {
             <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
           </MpSectionHeader>
           <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
-            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (bill.voidedOn ? '' : ' · Due ' + invoiceDate(bill.due))">
-            <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()))" /></template>
+            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (['Refunded', 'Voided'].includes(statusOf(bill)) ? '' : ' · Due ' + invoiceDate(bill.due))">
+            <template #trailing><MpStatusChip type="invoice" :status="statusOf(bill)" /></template>
             <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : isUnpaid(bill) ? 'Record payment' : 'View invoice' }}</v-btn></template>
           </MpListRow>
           <MpEmptyState v-if="!bills.length" title="No invoices for this location" icon="receipt" />

@@ -135,11 +135,12 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
-const sentCampaigns = store.campaigns.filter(hasResults)
+const withResults = store.campaigns.filter(hasResults)
+const sentCount = computed(() => store.campaigns.filter(c => c.status === 'Sent').length)
 // The average of the sent campaigns' own open rates, as the table below shows them and as the
 // dashboards and Da Vinci state it (src/marketing/campaignRates.ts). It used to be squeezed into a
 // 24–32% band, which put the card below every row of the table.
-const avgOpenRate = averageRate(sentCampaigns.map(c => c.metrics), openRate)
+const avgOpenRate = averageRate(withResults.map(c => c.metrics), openRate)
 // The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
 // its sends and revenue are in the totals too.
 const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
@@ -175,10 +176,10 @@ const openCreator = () => {
         <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(revenuePerCampaign)} per campaign`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Sent" :value="sentCampaigns.length" :sub-stat="sentSubStat" />
+        <MpKpiCard label="Sent" :value="sentCount" :sub-stat="sentSubStat" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${sentCampaigns.length} sent campaigns`" />
+        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${withResults.length} campaigns with results`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
         <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${sendsPerCampaign.toLocaleString()} per campaign`" />

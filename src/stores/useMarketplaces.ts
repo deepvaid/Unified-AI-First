@@ -113,6 +113,9 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
   function retry(channel: MarketplaceChannel, productIndexes: readonly number[]): void {
     if (!productIndexes.length) return
     const at = new Date().toISOString()
+    // The feed works rejections out from the listings that are rejected now: those of these listings are kept as they were.
+    const rejected = activity(channel, Date.parse(at)).filter((entry) => productIndexes.some((index) => entry.id === `failure:${index}`))
+    if (rejected.length) events.value = { ...events.value, [channel.id]: [...rejected, ...(events.value[channel.id] ?? [])] }
     retried.value = { ...retried.value, [channel.id]: { ...retried.value[channel.id], ...Object.fromEntries(productIndexes.map((index) => [index, at])) } }
     const count = productIndexes.length
     addEvent(channel.id, { at, kind: 'products', text: `Sent ${count} ${count === 1 ? 'listing' : 'listings'} to ${marketplaceOf(channel).label} again` })

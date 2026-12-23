@@ -36,7 +36,8 @@ function notify(text: string) { toast.success(text) }
 // Payment Status | Order Status | Total | Created At | Actions. The live page's Sales Channel and
 // Product QTY sit under the order number and the total: as columns they pushed Actions out of view at 1280.
 const headers = [
-  { title: 'ID', key: 'id', sortable: true, width: 90 },
+  // Searched and sorted as it is shown: FF-0001.
+  { title: 'ID', key: 'id', value: (f: Record<string, unknown>) => fulfillmentNumber(Number(f.id)), sortable: true, width: 90 },
   { title: 'Order', key: 'orderNumber', sortable: true },
   { title: 'Customer', key: 'customer' },
   { title: 'Location', key: 'location', hideBelow: 'lg' as const },
@@ -193,7 +194,7 @@ function exportFulfillments() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Fulfillment"
-      :subtitle="`${awaiting} order${awaiting === 1 ? '' : 's'} awaiting fulfillment`"
+      :subtitle="`${awaiting} fulfillment${awaiting === 1 ? '' : 's'} still to ship`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportFulfillments">Export</v-btn>

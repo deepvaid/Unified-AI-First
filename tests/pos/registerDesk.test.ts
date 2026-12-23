@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkAgain, emptyDesk, emptySale, isDesks, type CartLine, type OpenSale, type SaleLookup } from '../../src/views/Retail/pos/registerDesk.ts'
+import { checkAgain, shortUnits, emptyDesk, emptySale, isDesks, type CartLine, type OpenSale, type SaleLookup } from '../../src/views/Retail/pos/registerDesk.ts'
 
 const line = (over: Partial<CartLine>): CartLine => ({ id: 'L1', sku: 'CAP-001-NVY', name: 'Cap', variant: 'Navy', originalPrice: 35, price: 35, qty: 1, note: '', discount: null, ...over })
 const sale = (lines: CartLine[], over: Partial<OpenSale> = {}): OpenSale => ({ ...emptySale(), lines, ...over })
@@ -33,6 +33,15 @@ test('stock is counted over all the lines of an item, and a shortage is said', (
   assert.equal(now.lines.length, 2, 'the cashier decides what to take off')
 })
 
+test('a shortage there was when the sale was parked is no change; a larger one is', () => {
+  const parked = sale([line({ qty: 2 })])
+  const short = shortUnits(parked.lines, () => 1)
+  assert.deepEqual(short, { 'CAP-001-NVY': 1 })
+  assert.deepEqual(shortUnits([line({ sku: 'CUSTOM-AB12' }), line({ sku: 'TEE' })], (sku) => (sku === 'TEE' ? 5 : 0)), {})
+  assert.deepEqual(checkAgain(parked, look({ onHand: () => 1 }), short).changes, [])
+  assert.deepEqual(checkAgain(parked, look({ onHand: () => 0 }), short).changes, ['Cap: 2 on the sale, 0 in stock here.'])
+})
+
 test('a coupon that ran out while the sale was parked comes off, and is said', () => {
   const { sale: now, changes } = checkAgain(sale([line({})], { coupon: back15 }), look({ coupon: () => ({ ok: false, reason: 'Expired 21 Dec 2026' }) }))
   assert.equal(now.coupon, null)
@@ -46,7 +55,7 @@ test('what the browser kept is checked before it is used', () => {
   assert.ok(isDesks({}))
   const broken: ((d: Record<string, any>) => void)[] = [
     (d) => { d.open = null }, (d) => { d.open.lines[0].qty = 0 }, (d) => { d.open.lines[0].price = '35' }, (d) => { d.open.lines[0].discount = { kind: 'half' } },
-    (d) => { d.open.payments[0].type = 'split' }, (d) => { d.parked[0].at = 'yesterday' }, (d) => { delete d.parked[0].sale }, (d) => { d.parked = {} },
+    (d) => { d.open.payments[0].type = 'split' }, (d) => { d.parked[0].at = 'yesterday' }, (d) => { d.parked[0].short = { CAP: 'one' } }, (d) => { delete d.parked[0].sale }, (d) => { d.parked = {} },
   ]
   for (const breakIt of broken) {
     const copy = JSON.parse(JSON.stringify(good))

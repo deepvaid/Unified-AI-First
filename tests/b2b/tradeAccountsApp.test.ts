@@ -155,6 +155,18 @@ for (const channel of [VH, 'torqline-demo', 'hallonvik-demo']) {
   })
 }
 
+test('the sample account stays the seeded buyer after another business is approved, until it is revoked', (t) => {
+  t.after(() => disposePinia(getActivePinia()!))
+  const { trade } = startApp()
+  const sent = trade.submitVerified(VH, form(), '000123')
+  assert.ok(sent.ok)
+  assert.ok(trade.approve(sent.application.id, { group: 'Wholesale' }))
+  assert.equal(trade.sampleBuyerFor(VH)?.applicant.email, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.ok(trade.revoke(trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id))
+  assert.equal(trade.sampleBuyerFor(VH)?.id, sent.application.id)
+  assert.equal(trade.sampleBuyerFor(NF), undefined)
+})
+
 test('review replay isolates decisions, contacts and session from the company and persisted queue', async t => {
   t.after(() => disposePinia(getActivePinia()!))
   const shop = startApp()

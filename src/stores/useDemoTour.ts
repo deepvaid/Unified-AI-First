@@ -88,7 +88,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       if (say) note.value = `You are signed in as ${mine.company.name}, an approved business account.`
       return
     }
-    const seeded = trade.applicationsFor(channelId()).find((app) => trade.buyerFor(channelId(), app.applicant.email))
+    const seeded = trade.sampleBuyerFor(channelId())
     if (!seeded) return
     shopper.signIn(channelId(), seeded.applicant.email)
     note.value = `You are signed in as ${businessName(seeded)}, an approved business account.`

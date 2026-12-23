@@ -10,7 +10,6 @@ import { useDemoTourStore } from '@/stores/useDemoTour'
 import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
-import { readStored, writeStored } from '@/utils/browserStorage'
 import { notePane, scrollBehavior } from './scroll'
 import { countPages } from './pageKey'
 
@@ -653,19 +652,6 @@ router.afterEach((to, from) => {
   }
   // Someone who has been inside the application does not need Da Vinci's "New here?" tip.
   if (!to.meta.fullPage) markDashboardTipSeen()
-})
-
-// A page left open while a new version went live asks for a screen whose file no
-// longer exists, and the click does nothing. Load the wanted page afresh instead,
-// which brings the new version with it. Once per address, so a screen that is
-// really broken cannot reload for ever.
-router.onError((error, to) => {
-  if (!/dynamically imported module|Importing a module script failed/i.test(String((error as Error)?.message))) return
-  const key = 'mp.reloadedFor'
-  if (readStored(key, 'sessionStorage') === to.fullPath) return
-  // Without a note of the address the reload could repeat for ever.
-  if (!writeStored(key, to.fullPath, 'sessionStorage')) return
-  window.location.assign(to.fullPath)
 })
 
 export default router

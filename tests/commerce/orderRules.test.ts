@@ -98,3 +98,15 @@ test('kept edits add up, go back on the timeline once and in order, and are chec
   assert.equal(isOrderEditsMap({ 'acc:1': edits }), true)
   for (const bad of [null, [], { a: 1 }, { a: { entries: 'x' } }, { a: { entries: [], tags: [1] } }, { a: { entries: [], shippingAddress: { name: 'x' } } }]) assert.equal(isOrderEditsMap(bad), false)
 })
+
+test('a line kept on an order is dated the day it was where the merchant is', () => {
+  const zone = process.env.TZ
+  const dayIn = (tz: string, at: string) => {
+    process.env.TZ = tz
+    return withEntries([], [{ kind: 'event', text: 'Packed', at }])[0]!.date
+  }
+  assert.equal(dayIn('America/New_York', '2026-12-25T01:30:00.000Z'), '2026-12-24')
+  assert.equal(dayIn('Asia/Kolkata', '2026-12-23T19:00:00.000Z'), '2026-12-24')
+  if (zone === undefined) delete process.env.TZ
+  else process.env.TZ = zone
+})

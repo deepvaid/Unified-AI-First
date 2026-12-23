@@ -32,7 +32,8 @@ import { useStoreContentStore } from '@/stores/useStoreContent'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
-import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
+import { deliveryText } from '@/subscriptions/contracts'
+import { minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
 import StorefrontCheckoutLogo from './StorefrontCheckoutLogo.vue'
@@ -324,7 +325,7 @@ const optionsShown = computed<DeliveryOption[]>(() => settings.value.options.ord
 // The store's sample account: its approved trade buyer where it takes business accounts, else its sample shopper.
 const addressBooks = useAddressBookStore()
 const tradeAccounts = useTradeAccountsStore()
-const sampleTradeApp = computed(() => tradeAccounts.applicationsFor(channelId.value).find((a) => tradeAccounts.buyerFor(channelId.value, a.applicant.email)))
+const sampleTradeApp = computed(() => tradeAccounts.sampleBuyerFor(channelId.value))
 /** Who "Sign in" signs in: the store's approved trade buyer, else its sample shopper. */
 const sampleAccount = computed(() => {
   const app = sampleTradeApp.value
@@ -706,7 +707,9 @@ async function pay(chosen: ShopperMethod): Promise<void> {
   if (shortfall.value || outOfStock.value.length) return
   busy.value = true
   await delay(700)
-  if (chosen.disabled || !options.value.some(m => m.id === chosen.id && !m.disabled && m.label === chosen.label)) {
+  // An express button has a list of its own: it can show while its method is hidden from the payment list.
+  const offered = viaExpress.value ? expressMethods.value : options.value
+  if (chosen.disabled || !offered.some(m => m.id === chosen.id && !m.disabled && m.label === chosen.label)) {
     busy.value = false
     problem.value = 'Review your payment options and try again.'
     return refocusPay()
@@ -836,6 +839,7 @@ onBeforeUnmount(() => {
 // named, scrolled to, and in three steps its step opened. A click on a part picks its layer
 // in the builder. Only messages from the builder itself (this app, the parent page) count.
 let lit: HTMLElement | null = null
+let asked: { part: string | null; label: string } = { part: null, label: '' }
 function partElement(part: string): HTMLElement | null {
   const find = (id: string) => document.querySelector<HTMLElement>(`[data-co-part="${CSS.escape(id)}"]`)
   return find(part) ?? (part.includes(':') ? find(part.split(':')[0]!) : null)
@@ -858,9 +862,15 @@ async function pickOut(part: string | null, label: string): Promise<void> {
 function onBuilderMessage(event: MessageEvent): void {
   if (event.origin !== window.location.origin || event.source !== window.parent) return
   const data = event.data as { type?: string; part?: string | null; label?: string } | null
-  if (data?.type === 'checkout-builder:select') void pickOut(data.part ?? null, data.label ?? '')
+  if (data?.type !== 'checkout-builder:select') return
+  asked = { part: data.part ?? null, label: data.label ?? '' }
+  void pickOut(asked.part, asked.label)
 }
+// The merchant switched the picked part on: it is on the page only now.
+watch(settings, () => { if (preview.value && asked.part && !lit?.isConnected) void pickOut(asked.part, asked.label) }, { deep: true, flush: 'post' })
 function onPreviewClick(event: MouseEvent): void {
+  // A link to another page would take the preview away from the checkout.
+  if ((event.target as Element | null)?.closest('a[href]:not([target="_blank"], [href^="#"])')) event.preventDefault()
   const el = (event.target as Element | null)?.closest<HTMLElement>('[data-co-part]')
   if (el?.dataset.coPart) window.parent.postMessage({ type: 'checkout-builder:pick', part: el.dataset.coPart }, window.location.origin)
 }
@@ -1279,8 +1289,8 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <span class="sf-co__line-name">
                 {{ line.product }}<span class="sr-only">, quantity {{ line.qty }}</span>
                 <StorefrontLineText v-if="variantText(line)" :text="variantText(line)" :unbroken="storefront.sellsParts.value" class="sf-co__line-plan" :class="{ 'sf-co__line-part': storefront.sellsParts.value }" />
-                <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
-                <span v-if="line.plan?.renewsAs" class="sf-co__line-plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
+                <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliveryText({ qty: line.qty, plan: line.plan }) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-co__line-plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney, line.qty) }}</span>
               </span>
               <span>{{ formatMoney(lineTotal(line, currency)) }}</span>
             </li>

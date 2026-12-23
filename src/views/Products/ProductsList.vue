@@ -204,7 +204,7 @@ const headers = [
   { title: 'SKU', key: 'sku', sortable: true, hideBelow: 'md' as const },
   { title: 'Stock', key: 'status', sortable: true, hideBelow: 'lg' as const },
   { title: 'Price', key: 'price', align: 'end' as const, sortable: true },
-  { title: 'Categories', key: 'collections', sortable: false, hideBelow: 'lg' as const },
+  { title: 'Collections', key: 'collections', sortable: false, hideBelow: 'lg' as const },
   { title: 'Status', key: 'publishStatus', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
@@ -374,7 +374,7 @@ function runExport() {
     { title: 'SKU', value: 'sku' },
     { title: 'Stock', value: 'status' },
     { title: 'Price', value: (p) => `$${p.price}` },
-    { title: 'Categories', value: (p) => p.collections.join(' | ') },
+    { title: 'Collections', value: (p) => p.collections.join(' | ') },
     { title: 'Status', value: 'publishStatus' },
   ])
   exportDialog.value = false

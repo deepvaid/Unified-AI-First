@@ -18,10 +18,11 @@ import { useContentStore } from '@/stores/useContent'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import type { CatalogItem, FlowNode } from '@/stores/journeyFlowData'
-import { catalogByKind, dataNodeCatalog, makeNode, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
+import { catalogByKind, dataNodeCatalog, fieldError, makeNode, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
 import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, removeNode, type FlowSegment } from '@/composables/useFlowTree'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
+import { addressError } from '@/service/drafts'
 
 // Rebuilt from the production journey builder (/journeys/:id/journey-builder,
 // crawled 2026-09-02 — docs/rebuild/journey-builder/). Production is a free-form
@@ -41,7 +42,7 @@ const listRoute = computed(() => ({ name: isData.value ? 'DataJourneys' : 'Journ
 const store = useCampaignsStore()
 const dataStore = useDataJourneysStore()
 const contentStore = useContentStore()
-const contentNames = computed(() => contentStore.items.map(c => c.name))
+const contentNames = computed(() => contentStore.activeItems.map(c => c.name))
 const contactsStore = useContactsStore()
 const cdpStore = useCdpEntitiesStore()
 /** A field's choices: the account's own segments or lists, or the ones the step comes with. */
@@ -176,8 +177,24 @@ const segments = computed(() => buildSegments(nodes.value))
 const canvasEmpty = computed(() => nodes.value.length === 0)
 
 // ── Node interactions ────────────────────────────────────────────────────────
+// A step that is opened takes the focus to its panel, and gets it back on the canvas when the panel closes.
+const panelEl = ref<HTMLElement | null>(null)
+const panelHeading = ref<HTMLElement | null>(null)
+async function openPanel(id: string) {
+  selectedNodeId.value = id
+  await nextTick()
+  panelHeading.value?.focus({ preventScroll: true })
+}
+async function closePanel(focusId = selectedNodeId.value) {
+  selectedNodeId.value = null
+  await nextTick()
+  canvasEl.value?.querySelector<HTMLElement>(`[data-node-id="${focusId}"] .flow-node__open`)?.focus({ preventScroll: true })
+}
+const stepBefore = (id: string) => nodes.value.find(n => n.children.includes(id))?.id
+
 function selectNode(id: string) {
-  if (id !== selectedNodeId.value) leaveStep(() => { selectedNodeId.value = id })
+  if (id === selectedNodeId.value) void openPanel(id)
+  else leaveStep(() => openPanel(id))
 }
 
 function lastMainNodeId(): string {
@@ -193,7 +210,7 @@ function lastMainNodeId(): string {
 
 function addNodeAfter(afterId: string, item: CatalogItem, childIndex = 0) {
   const newNode = insertNodeAfter(nodes.value, afterId, item, childIndex)
-  selectedNodeId.value = newNode.id
+  void openPanel(newNode.id)
 }
 
 // Palette click = production's double-click-to-add. A trigger becomes (or
@@ -206,11 +223,11 @@ function addFromPalette(item: CatalogItem) {
       root.kind = item.kind; root.title = item.title; root.subtitle = item.subtitle
       root.icon = item.icon; root.config = {}; root.configured = item.fields.length === 0
       if (selectedNodeId.value === root.id) openStep()
-      selectedNodeId.value = root.id
+      void openPanel(root.id)
     } else {
       const created = createNodeFromCatalog(item)
       nodes.value.push(created)
-      selectedNodeId.value = created.id
+      void openPanel(created.id)
     }
     return
   }
@@ -231,7 +248,7 @@ function duplicateNode(id: string) {
   copy.subtitle = src.subtitle
   copy.config = { ...src.config }
   copy.configured = src.configured
-  selectedNodeId.value = copy.id
+  void openPanel(copy.id)
 }
 
 // Production's "Flip Yes/No": the two branch targets swap; labels stay put.
@@ -266,8 +283,9 @@ function confirmDelete() {
 }
 
 function performDelete(id: string) {
+  const before = stepBefore(id)
   const removed = removeNode(nodes.value, id)
-  if (selectedNodeId.value && removed.includes(selectedNodeId.value)) selectedNodeId.value = null
+  if (selectedNodeId.value && removed.includes(selectedNodeId.value)) void closePanel(before)
 }
 
 // ── Detach ────────────────────────────────────────────────────────────────────
@@ -281,8 +299,9 @@ const canDetach = computed(() => {
 function detachSelected() {
   if (!selectedNode.value || !canDetach.value) return
   if (stepDirty.value) commitStep()
+  const before = stepBefore(selectedNode.value.id)
   detachNode(nodes.value, selectedNode.value.id)
-  selectedNodeId.value = null
+  void closePanel(before)
 }
 function purgeDetached(id: string) {
   const idx = nodes.value.findIndex(n => n.id === id)
@@ -297,17 +316,13 @@ const selectedFields = computed(() => selectedItem.value?.fields ?? [])
 /** Read-only field kinds never write config. */
 const isStaticField = (f: ConfigField) => f.type === 'note' || f.type === 'link' || f.type === 'action'
 
-// A field is required when its label carries the system's trailing ' *'. Apply is blocked while any
-// required field in the open step is empty, and the empty ones say so.
-const isRequiredField = (f: ConfigField) => f.label.trim().endsWith('*')
+// Apply is blocked while a field of the open step is wrong (a required one is empty, an address isn't
+// one), and the wrong ones say so.
 const applyAttempted = ref(false)
-const missingFields = computed(() => selectedFields.value.filter((f) => {
-  if (isStaticField(f) || !isRequiredField(f)) return false
-  const v = draftConfig.value[f.key]
-  return v == null || v === '' || (Array.isArray(v) && v.length === 0)
-}))
-const fieldInvalid = (f: ConfigField) => applyAttempted.value && missingFields.value.some((m) => m.key === f.key)
-const fieldErrors = (f: ConfigField) => (fieldInvalid(f) ? [`${f.label.replace(/\s*\*$/, '')} is required`] : [])
+const errorOf = (f: ConfigField) => (isStaticField(f) ? '' : fieldError(f, draftConfig.value[f.key]))
+const wrongFields = computed(() => selectedFields.value.filter(errorOf))
+const fieldInvalid = (f: ConfigField) => applyAttempted.value && !!errorOf(f)
+const fieldErrors = (f: ConfigField) => (fieldInvalid(f) ? [errorOf(f)] : [])
 
 // Adjacent fields sharing a `section` render under one sub-heading — this is
 // how production's tabbed drawers (Send Email / Send Test Email, Message /
@@ -393,12 +408,17 @@ function sendTest() {
     toast.error('Enter at least one email address or pick a list to send a test.')
     return
   }
+  const wrong = addressError(emails.join(','))
+  if (wrong) {
+    toast.error(wrong, { title: 'Test email not sent' })
+    return
+  }
   const to = [emails.length ? `${emails.length} address${emails.length === 1 ? '' : 'es'}` : '', lists.length ? `${lists.length} list${lists.length === 1 ? '' : 's'}` : '']
     .filter(Boolean).join(' and ')
   toast.success(`Test email sent to ${to}`)
 }
 
-/** Puts what the panel holds in the flow. A step with a required field left empty is not configured. */
+/** Puts what the panel holds in the flow. A step with a wrong field is not configured. */
 function commitStep() {
   const n = selectedNode.value
   if (n) {
@@ -415,19 +435,23 @@ function commitStep() {
       n.config.splitPercentage = pct
       n.branchLabels = [`${pct}%`, `${100 - pct}%`]
     }
-    n.configured = missingFields.value.length === 0
+    n.configured = wrongFields.value.length === 0
   }
 }
 
 function saveNode() {
   applyAttempted.value = true
-  if (missingFields.value.length) return
+  if (wrongFields.value.length) {
+    // The first one can be scrolled out of the panel's view.
+    void nextTick(() => panelEl.value?.querySelector<HTMLElement>('.v-input--error input, .v-input--error textarea')?.focus())
+    return
+  }
   commitStep()
   // Apply closes the panel; the toolbar Save persists the whole flow.
   toast.success('Step applied')
-  selectedNodeId.value = null
+  void closePanel()
 }
-function cancelPanel() { leaveStep(() => { selectedNodeId.value = null; showStepMore.value = false }) }
+function cancelPanel() { leaveStep(() => { void closePanel(); showStepMore.value = false }) }
 
 watch(selectedNodeId, () => { showStepMore.value = false })
 
@@ -456,7 +480,7 @@ function applyOpenStep() {
   if (!stepDirty.value) return
   commitStep()
   openStep()
-  // A required field left empty says so.
+  // A wrong field says so.
   applyAttempted.value = true
 }
 
@@ -494,8 +518,10 @@ function saveJourney() {
   applyOpenStep()
   if (refuseIncomplete()) return
   persistFlow()
-  if (!isData.value && journeyStatus.value === 'Draft') setStatus('Active')
-  toast.success('Journey saved')
+  if (!isData.value && journeyStatus.value === 'Draft') {
+    setStatus('Active')
+    toast.success('Contacts can enter it now.', { title: 'Journey saved and live' })
+  } else toast.success('Journey saved')
   void nextTick(() => { issuesOpen.value = false })
 }
 
@@ -984,7 +1010,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Node details panel (production: 800px right drawer "Node details") -->
-      <aside v-if="selectedNode" class="jb-panel border-l bg-surface d-flex flex-column" aria-label="Node details">
+      <aside v-if="selectedNode" ref="panelEl" class="jb-panel border-l bg-surface d-flex flex-column" aria-label="Node details">
           <div class="pa-4 border-b d-flex align-center justify-space-between flex-shrink-0">
             <div class="d-flex align-center gap-3 jb-panel__head">
               <span class="jb-panel__tile flex-shrink-0" :style="tileStyle(selectedNode.category)">
@@ -994,7 +1020,7 @@ onBeforeUnmount(() => {
                 <div class="jb-panel__eyebrow" :style="{ color: tileStyle(selectedNode.category).color }">
                   {{ categoryLabel[selectedNode.category] }}
                 </div>
-                <h2 class="mp-section-title text-truncate">{{ selectedNode.title }}</h2>
+                <h2 ref="panelHeading" tabindex="-1" class="mp-section-title jb-panel__title text-truncate">{{ selectedNode.title }}</h2>
               </div>
             </div>
             <v-btn icon="x" variant="text" size="small" aria-label="Close node details" @click="cancelPanel"></v-btn>
@@ -1291,6 +1317,8 @@ onBeforeUnmount(() => {
    which would leave the panel stuck invisible at 0%. Instant + elevated is safe. */
 .jb-panel { width: var(--mp-component-builder-panelWidth); flex-shrink: 0; overflow: hidden; box-shadow: var(--mp-shadow-lg); }
 .jb-panel__head { min-width: 0; }
+.jb-panel__title { margin-top: var(--mp-space-2); }
+.jb-panel__title:focus-visible { outline: 2px solid var(--focus-ring); border-radius: var(--mp-radius-4); }
 .jb-panel__tile {
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; border-radius: var(--mp-radius-10);

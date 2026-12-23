@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
+import { paidWithLine, shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
 import type { ShopperOrder } from '../../src/storefront/orderStatus.ts'
 
 // An order as checkout places it: Processing, not ready, paid.
@@ -80,4 +80,17 @@ test('a fully refunded order is refunded; a partial refund leaves the order wher
   assert.equal(status({ status: 'Refunded', paymentStatus: 'Refunded' }).key, 'refunded')
   assert.equal(status({ status: 'Completed', fulfillmentStatus: 'Shipped', paymentStatus: 'Refunded' }).label, 'Refunded')
   assert.equal(status({ status: 'Completed', fulfillmentStatus: 'Shipped', paymentStatus: 'Partially Refunded' }).key, 'delivered')
+})
+
+test('the payment line says paid only of an order that is; one paid outside the store says how to pay', () => {
+  const line = (over: Partial<ShopperOrder>) => paidWithLine({ ...placed, paymentMethod: 'Direct bank transfer', paymentProvider: 'bank_deposit', ...over })
+  assert.equal(line({ paymentStatus: 'Pending' }), 'Pay by Direct bank transfer')
+  assert.equal(line({ paymentStatus: 'Pending', paymentProvider: 'cod' }), 'Pay by Direct bank transfer')
+  for (const paymentStatus of ['Paid', 'Partially Refunded', 'Refunded']) assert.equal(line({ paymentStatus }), 'Paid with Direct bank transfer')
+  assert.equal(line({ paymentStatus: 'Pending', status: 'Cancelled' }), '')
+  assert.equal(line({ paymentStatus: 'Refunded', status: 'Cancelled' }), 'Paid with Direct bank transfer')
+  // A bank debit on its way reads as on the receipt; a card that was never charged says nothing.
+  assert.equal(line({ paymentStatus: 'Pending', paymentProvider: 'stripe' }), 'Paid with Direct bank transfer')
+  assert.equal(line({ paymentStatus: 'Voided', paymentProvider: 'stripe' }), '')
+  assert.equal(line({ paymentMethod: '—' }), '')
 })

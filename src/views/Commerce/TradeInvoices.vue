@@ -26,15 +26,17 @@ const search = ref('')
 const headers = [
   { title: 'Invoice', key: 'number' }, { title: 'Company', key: 'company' }, { title: 'Order', key: 'orderId', hideBelow: 'md' as const },
   { title: 'PO number', key: 'po', hideBelow: 'lg' as const }, { title: 'Issued', key: 'issued', hideBelow: 'lg' as const }, { title: 'Due', key: 'due', hideBelow: 'md' as const },
-  { title: 'Amount', key: 'amount.amount' }, { title: 'Status', key: 'status' }, { title: '', key: 'actions', sortable: false },
+  { title: 'Amount', key: 'amount.amount' }, { title: 'Status', key: 'status', hideBelow: 'sm' as const }, { title: '', key: 'actions', sortable: false },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const rows = computed(() => trade.invoices.map(i => ({
   ...i, id: i.channelId + ':' + i.orderId, company: trade.companyById(i.companyId)?.name,
   store: channels.channels.find(c => c.id === i.channelId)?.name, po: commerce.getOrderById(i.orderId)?.poNumber,
-  status: invoiceStatus(i, localDateKey(Date.now())),
+  status: invoiceStatus(i, localDateKey(Date.now()), commerce.getOrderById(i.orderId)?.paymentStatus === 'Refunded'),
 })).sort((a,b) => b.issued.localeCompare(a.issued) || b.orderId - a.orderId))
-const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid', 'Voided'].map(key => ({
+// Nothing is owed on these, so they name no due date where it stands beside the status.
+const hasDueDate = (status: string) => !['Refunded', 'Voided'].includes(status)
+const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid', 'Refunded', 'Voided'].map(key => ({
   key, label: key, count: rows.value.filter(i => key === 'All' || i.status === key).length,
 })))
 const filtered = computed(() => rows.value.filter(i => (active.value === 'All' || i.status === active.value)
@@ -50,7 +52,13 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
       <MpDataTableToolbar v-model:search="search" title="Invoices" :total-count="filtered.length"
         search-placeholder="Search invoice, company, order or PO" />
       <v-data-table :headers="visibleHeaders" :items="filtered" density="comfortable" :items-per-page="15">
-        <template #item.number="{ item }"><v-btn variant="text" color="primary" @click="selected = item">{{ item.number }}</v-btn></template>
+        <template #item.number="{ item }">
+          <v-btn variant="text" color="primary" @click="selected = item">{{ item.number }}</v-btn>
+          <div v-if="!isVisible('status')" class="pb-2">
+            <MpStatusChip :status="item.status" type="invoice" />
+            <span v-if="hasDueDate(item.status)" class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
+          </div>
+        </template>
         <template #item.company="{ item }">
           <RouterLink class="mp-link" :to="{ name: 'CompanyDetail', params: { accountId, id: item.companyId } }">{{ item.company }}</RouterLink>
           <span class="d-block text-caption">{{ item.store }}</span>
@@ -66,7 +74,7 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
         <template #item.amount.amount="{ item }">{{ formatMoney(item.amount) }}</template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="invoice" />
-          <span v-if="!isVisible('due')" class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
+          <span v-if="!isVisible('due') && hasDueDate(item.status)" class="d-block text-caption text-no-wrap">Due {{ invoiceDate(item.due) }}</span>
         </template>
         <template #item.actions="{ item }">
           <v-btn variant="text" @click="selected = item">{{ item.receipt ? 'View payment' : isUnpaid(item) ? 'Record payment' : 'View invoice' }}</v-btn>

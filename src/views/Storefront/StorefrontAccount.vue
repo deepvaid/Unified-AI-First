@@ -136,7 +136,7 @@ const orders = computed(() => companyView.value
   : ordersOfShopper(commerce.orders, channelId.value, email.value))
 function invoiceText(order: Order) {
   const invoice = tradeAccounts.invoiceFor(channelId.value, order.id)
-  return invoice ? invoice.number + ' · ' + invoiceStanding(invoice, today()) : ''
+  return invoice ? invoice.number + ' · ' + invoiceStanding(invoice, today(), order.paymentStatus === 'Refunded') : ''
 }
 /** Lines a card shows before it says how many more there are. */
 const SHOWN_LINES = 3

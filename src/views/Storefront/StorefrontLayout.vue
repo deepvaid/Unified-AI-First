@@ -100,10 +100,10 @@ const { settings: checkoutSettings } = useCheckoutSettings(channelId)
 const tradeAccounts = useTradeAccountsStore()
 function offerFor(amount: Money) {
   const company = trade.buyer.value?.company
-  const offer = storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
-    tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name, order: checkoutSettings.value.payment.order })
   // The checkout builder says which express buttons show, on every page that has them.
-  return { ...offer, express: shownExpress(offer.express, checkoutSettings.value) }
+  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
+    tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name, order: checkoutSettings.value.payment.order, off: checkoutSettings.value.payment.off,
+    shownExpress: (methods) => shownExpress(methods, checkoutSettings.value) })
 }
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.

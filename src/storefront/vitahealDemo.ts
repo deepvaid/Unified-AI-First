@@ -83,6 +83,7 @@ import { money, toDecimal } from '../maropay/money.ts'
 import { linePlan, nextChargeDate, planForProduct, pricePerDelivery, renewalStep } from '../subscriptions/plans.ts'
 import type { PurchaseOptionSetting, SubscriptionPlan } from '../subscriptions/plans.ts'
 import { recordFailure, renewalLine } from '../subscriptions/contracts.ts'
+import { packedLine } from '../subscriptions/orders.ts'
 import type { ContractEvent, ContractOrder, ContractStatus, FailureReason, SubscriptionContract } from '../subscriptions/contracts.ts'
 import { approve, reject, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
@@ -1551,7 +1552,7 @@ export function vitahealSubscriptionOrders(today: string): Order[] {
         orderNumber: order.number,
         customer: { name: contract.customer.name, email: contract.customer.email, avatar: `${first[0] ?? ''}${last[0] ?? ''}` },
         city: `${address.city}, ${address.region}`,
-        itemCount: line.qty,
+        itemCount: packedLine(lineItem).qty,
         subtotal: total,
         shipping: '0.00',
         total,

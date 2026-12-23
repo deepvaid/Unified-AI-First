@@ -5,7 +5,7 @@
  * Pure module — relative `.ts` imports only (see money.ts).
  */
 import { toDecimal } from './money.ts'
-import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, localDateKey } from './model.ts'
+import { PAYMENT_STATUS_LABELS, localDateKey, takenBy } from './model.ts'
 import type { Dispute, Payment, PaymentStatus } from './model.ts'
 import { paymentBreakdown } from './readiness.ts'
 
@@ -49,7 +49,7 @@ export function transactionCsvRow(payment: Payment, storeName: string, dispute: 
     Order: payment.orderNumber ?? '',
     Store: storeName,
     Customer: payment.customer.name,
-    Provider: PROVIDER_LABELS[payment.provider],
+    Provider: takenBy(payment),
     Method: payment.methodLabel,
     Currency: payment.amount.currency,
     Amount: toDecimal(payment.amount),
