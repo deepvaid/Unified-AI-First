@@ -33,6 +33,7 @@ const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useToast } = await import('@/composables/useToast')
 const { templateById } = await import('@/stores/journeyFlowData')
 const { emailCampaignGaps } = await import('@/marketing/campaignRules')
+const { newBlock, startingBlocks } = await import('@/marketing/emailBlocks')
 
 type Input = Parameters<ReturnType<typeof useCampaignsStore>['createCampaign']>[0]
 const input = (over: Partial<Input> = {}): Input => ({
@@ -309,6 +310,45 @@ test('the number of something deleted is never given out again', async () => {
   }
   none(open())
   none(app)
+})
+
+test('what is written in an email content is there after a refresh, and in its copy', async () => {
+  memory.clear()
+  const app = open()
+  const content = app.content.createContent('Winter email', 'Drag & Drop')
+  const written = [{ ...newBlock('title', []), text: 'Snow is here' }, { ...newBlock('list', []), id: 'b2', items: ['Gloves', 'Lights'] }]
+  app.content.saveBlocks(content.id, written)
+  written[0]!.text = 'Typed after saving'
+  app.content.saveBlocks(9001, [{ ...newBlock('title', []), text: 'Our winter sale' }])
+  const copy = app.content.cloneContent(content.id)!
+  app.content.saveBlocks(copy.id, [])
+  await nextTick()
+
+  const again = open()
+  const texts = (id: number) => again.content.getItem(id)!.blocks.map((b) => b.text || b.items.join('+'))
+  assert.deepEqual(texts(content.id), ['Snow is here', 'Gloves+Lights'])
+  assert.deepEqual([texts(9001), texts(copy.id)], [['Our winter sale'], []])
+  assert.ok(again.content.getItem(9001)!.updatedAt >= app.content.getItem(9001)!.createdAt)
+  // One that was never written in says its own name, not another's text.
+  assert.equal(again.content.getItem(200)!.blocks[0]!.text, again.content.getItem(200)!.name)
+})
+
+test('an email content kept before its text was, or with text that cannot be read, still opens', () => {
+  const row = { id: 10_004, name: 'Kept earlier', editorType: 'WYSIWYG', createdAt: '2026-12-23T09:00:00.000Z', updatedAt: '2026-12-23T09:00:00.000Z', folderId: null, archived: false, usedByCampaigns: 0 }
+  memory.clear()
+  memory.set('mp.contents.v1:2000290', JSON.stringify({ rows: [row, { ...row, id: 10_005, blocks: [{ id: 'b1', type: 'title' }] }], removed: [] }))
+  const app = open()
+  for (const id of [10_004, 10_005]) assert.ok(app.content.getItem(id)!.blocks.length > 0, String(id))
+  // A sample goes back to its own text.
+  memory.set('mp.contents.v1:2000290', JSON.stringify({ rows: [{ id: 9001, blocks: null }], removed: [] }))
+  const sample = open().content.getItem(9001)!
+  assert.equal(sample.blocks[0]!.text, sample.name)
+})
+
+test('a new block has an id no other block has', () => {
+  const blocks = startingBlocks()
+  const block = newBlock('image', blocks)
+  assert.equal(new Set([...blocks, block].map((b) => b.id)).size, blocks.length + 1)
 })
 
 test('a scheduled campaign whose content is deleted goes back to a draft', async () => {

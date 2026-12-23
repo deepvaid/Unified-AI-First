@@ -13,6 +13,7 @@
 import type { AbSplitGroup, Campaign, CampaignDraftInput, CampaignMetrics, CampaignOptimizations, CampaignRecurringSchedule, Journey } from '../stores/useCampaigns'
 import type { DataJourney } from '../stores/useDataJourneys'
 import type { ContentItem } from '../stores/useContent'
+import { EMAIL_BLOCK_TYPES, type EmailBlock } from './emailBlocks.ts'
 import type { FlowNode, JourneySettings } from '../stores/journeyFlowData'
 import type { Folder } from '../stores/useFolders'
 import type { SmsCampaign } from '../stores/useSms'
@@ -93,9 +94,18 @@ export const isSmsCampaign = shape<SmsCampaign>({
   scheduleDate: optional(orNull(text)), scheduleTime: optional(orNull(text)), sentAt: optional(text),
 })
 
+const isEmailBlock = shape<EmailBlock>({
+  id: text, type: oneOf(...EMAIL_BLOCK_TYPES), text, items: listOf(text), alt: text, label: text, url: text,
+  height: number, align: oneOf('left', 'center', 'right'),
+})
+
+/** What a content says, when it can be read. */
+export const isEmailBlocks = listOf(isEmailBlock) as (value: unknown) => value is EmailBlock[]
+
+/** Its text is not checked here: one kept without it, or with one that can't be read, starts afresh (useContent). */
 export const isContentItem = shape<ContentItem>({
   id: number, name: text, editorType: oneOf('Drag & Drop', 'WYSIWYG', 'HTML Code Editor', 'Pull from URL'),
-  createdAt: text, updatedAt: text, folderId: orNull(text), archived: flag, usedByCampaigns: number,
+  createdAt: text, updatedAt: text, folderId: orNull(text), archived: flag, usedByCampaigns: number, blocks: () => true,
 })
 
 export const isFolder = shape<Folder>({
