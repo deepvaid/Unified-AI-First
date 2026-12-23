@@ -5,6 +5,7 @@ import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
 import { formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
 import { orderTotal } from '@/commerce/registerSales'
 import { calendarDay } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
@@ -47,7 +48,7 @@ const contactOrders = computed(() => {
       date: calendarDay(o.date),
       total: formatMoneyParts(orderTotal(o), o.currency).formatted,
       items: o.itemCount,
-      status: o.status,
+      status: orderStatusOf(o),
       paymentStatus: o.paymentStatus,
       fulfillmentStatus: o.fulfillmentStatus,
     }))

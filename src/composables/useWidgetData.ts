@@ -37,7 +37,7 @@ import { splitWhole } from '@/utils/splitWhole'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { addDays, canCompare, comparedWith, daysAgo, figureChange, getDateWindow, groupDays, groupValues, profitLine, shortDate, startOfDay, type DateWindow } from '@/stores/dashboards/period'
 import { IN_STORE, SOURCES } from '@/business/attribution'
-import { amountRefunded } from '@/commerce/orderRules'
+import { amountRefunded, orderStatusOf } from '@/commerce/orderRules'
 import { goalWindow } from '@/profit/goals'
 import { BUSINESS } from '@/business/profile'
 import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
@@ -536,7 +536,7 @@ export function useWidgetData(
             customer: order.customer.name,
             // With the thousands separator, as Sales Orders writes it: this read "$1180.00".
             total: formatCurrencyCents(Number(order.total)),
-            status: order.status ?? 'Unknown',
+            status: orderStatusOf(order),
           }))
         return buildTableData(
           [
@@ -1354,7 +1354,7 @@ export function useWidgetData(
           .map((order) => ({
             order: order.orderNumber,
             customer: order.customer.name,
-            status: order.status ?? 'Unknown',
+            status: orderStatusOf(order),
             total: formatNumber(parseFloat(order.total), 'currency'),
           }))
         const sentCampaigns = [...campaigns.campaigns]
@@ -1622,7 +1622,7 @@ export function useWidgetData(
         const now = Date.now()
         const hoursAgo = (h: number) => new Date(now - h * 60 * 60 * 1000).toISOString()
         const items: DashboardAttentionItem[] = []
-        const onHold = commerce.orders.filter((order) => order.status === 'On Hold')
+        const onHold = commerce.orders.filter((order) => orderStatusOf(order) === 'On Hold')
         if (onHold.length) {
           items.push({
             id: 'att-on-hold', severity: 'critical', icon: 'credit-card', dataSource: 'commerce', routeName: 'SalesOrders', actionLabel: 'Review',

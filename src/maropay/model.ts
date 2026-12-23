@@ -9,9 +9,9 @@
  * Pure module — relative `.ts` imports only (see money.ts), so node:test can
  * load it. No enums or namespaces (erasableSyntaxOnly).
  */
-import { money, zero } from './money.ts'
+import { formatMoney, money, zero } from './money.ts'
 import type { Money, RateCard } from './money.ts'
-import { DEFAULT_PROVIDERS_SINCE, PROVIDER_SPECS, cardGateway, isOwnProviderKind } from './providers.ts'
+import { DEFAULT_PROVIDERS_SINCE, PROVIDER_SPECS, cardGateway, isManualKind, isOwnProviderKind } from './providers.ts'
 import type { ManualMethodSettings, ProviderConnection, ProviderKind, ProviderMethod, StoreProviderSetup } from './providers.ts'
 import type { LinePlan } from '../subscriptions/plans.ts'
 
@@ -1395,6 +1395,15 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   failed: 'Failed',
   voided: 'Cancelled',
   disputed: 'Disputed',
+}
+
+/** What a page says once a refund went in. Money that arrived outside the store is only recorded here: the merchant sends it back. */
+export function refundMessage({ amount, provider, status }: Pick<Refund, 'amount' | 'provider' | 'status'>): string {
+  if (isManualKind(provider)) return `Refund of ${formatMoney(amount)} recorded. Send the money to the shopper yourself.`
+  const via = provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[provider]}`
+  return status === 'pending'
+    ? `Refund of ${formatMoney(amount)} started${via}. It can take a few days to complete.`
+    : `Refunded ${formatMoney(amount)}${via}.`
 }
 
 // ── Access model (plan §2) ────────────────────────────────────────────────

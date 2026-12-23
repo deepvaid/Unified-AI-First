@@ -21,7 +21,7 @@ import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { formatMoney, isPositive } from '@/maropay/money'
-import { PROVIDER_LABELS } from '@/maropay/model'
+import { PROVIDER_LABELS, refundMessage } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
 import { deliverySummary, intervalLabel } from '@/subscriptions/plans'
@@ -30,7 +30,7 @@ import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
-import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
+import { amountRefunded, leftToRefund, orderStatusOf, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
 import { useRetailStore } from '@/stores/useRetail'
@@ -114,8 +114,7 @@ function recordManual(outcome: 'received' | 'not_received') {
 }
 
 function onMaropayRefunded({ refund }: RefundResult) {
-  const via = refund.provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[refund.provider]}`
-  notify(refund.status === 'pending' ? `Refund of ${formatMoney(refund.amount)} started${via}` : `Refunded ${formatMoney(refund.amount)}${via}`)
+  notify(refundMessage(refund))
 }
 
 // Refund dialog (orders Maropay doesn't track)
@@ -321,7 +320,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       </template>
       <template #tabs>
         <div class="d-flex align-center gap-2 flex-wrap mt-1">
-          <MpStatusChip :status="order.status" type="order" size="sm" variant="flat" />
+          <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
           <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ order.salesChannel }}</span>
@@ -549,7 +548,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <div class="d-flex flex-column gap-3">
             <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">Order</span>
-              <MpStatusChip :status="order.status" type="order" size="sm" variant="flat" />
+              <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
             </div>
             <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">Payment</span>

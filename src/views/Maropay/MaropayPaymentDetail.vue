@@ -21,7 +21,8 @@ import { useToast } from '@/composables/useToast'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markFor, methodCaption } from '@/maropay/methodMarks'
 import { formatMoney, isPositive, negate } from '@/maropay/money'
-import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS } from '@/maropay/model'
+import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, refundMessage } from '@/maropay/model'
+import { isManualKind } from '@/maropay/providers'
 import type { Refund } from '@/maropay/model'
 import { formatDay } from '@/maropay/readiness'
 import type { FailurePlan, RefundResult } from '@/services/maropay/mockAdapter'
@@ -50,6 +51,8 @@ const payment = computed(() => maropay.paymentById(paymentId.value) ?? null)
 const canView = computed(() => (payment.value ? maropay.can('view_transactions', payment.value.channelId) : false))
 const storeName = computed(() => (payment.value ? maropay.channelName(payment.value.channelId) : ''))
 const ours = computed(() => payment.value?.provider === 'maropay')
+/** Money that arrived outside the store, so it goes back outside it too. */
+const byHand = computed(() => !!payment.value && isManualKind(payment.value.provider))
 const providerName = computed(() => (payment.value ? PROVIDER_LABELS[payment.value.provider] : ''))
 const breakdown = computed(() => (payment.value ? maropay.breakdownFor(payment.value.id) : null))
 const dispute = computed(() => (payment.value?.disputeId ? maropay.disputeById(payment.value.disputeId) ?? null : null))
@@ -90,10 +93,7 @@ function cancelAuthorisation(): void {
 }
 
 function onRefunded({ refund }: RefundResult): void {
-  const via = refund.provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[refund.provider]}`
-  toast.success(refund.status === 'pending'
-    ? `Refund of ${formatMoney(refund.amount)} started${via}. It can take a few days to complete.`
-    : `Refunded ${formatMoney(refund.amount)}${via}.`)
+  toast.success(refundMessage(refund))
 }
 
 // ── Money ──────────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ function setRefundOutcome(value: string | null): void {
               <dt>Taken by</dt>
               <dd class="maropay-payment__stack">
                 {{ ours ? 'Maropay' : payment.legacy ? `${providerName}, before Maropay` : providerName }}
-                <span v-if="!ours" class="maropay-payment__sub">Refunds go back through {{ providerName }}; it isn’t part of your Maropay balance or payouts.</span>
+                <span v-if="!ours" class="maropay-payment__sub">{{ byHand ? 'Paid outside the store, so you send refunds yourself' : `Refunds go back through ${providerName}` }}; it isn’t part of your Maropay balance or payouts.</span>
               </dd>
             </div>
             <div><dt>Captured</dt><dd>{{ payment.capturedAt ? formatDay(payment.capturedAt) : 'Not captured' }}</dd></div>
@@ -271,7 +271,7 @@ function setRefundOutcome(value: string | null): void {
             v-for="refund in refundRows"
             :key="refund.id"
             variant="divided"
-            :subtitle="[formatDay(refund.at), refund.provider === 'maropay' ? 'Via Maropay' : `Through ${PROVIDER_LABELS[refund.provider]}`, refund.reason, refund.failureReason].filter(Boolean).join(' · ')"
+            :subtitle="[formatDay(refund.at), refund.provider === 'maropay' ? 'Via Maropay' : byHand ? 'By hand' : `Through ${PROVIDER_LABELS[refund.provider]}`, refund.reason, refund.failureReason].filter(Boolean).join(' · ')"
           >
             <template #title><MaropayMoney :amount="refund.amount" /> refunded</template>
             <template #trailing>

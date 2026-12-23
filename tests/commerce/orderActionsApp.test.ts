@@ -30,6 +30,7 @@ const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { shopperOrderStatus } = await import('@/storefront/orderStatus')
+const { orderStatusOf } = await import('@/commerce/orderRules')
 
 const KEY = 'mp.commerce.orders.v1'
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
@@ -180,6 +181,30 @@ test('a refunded order is not packed or shipped, and a delivered one refunded la
   const again = openTab()
   again.createCheckoutOrder({ ...checkoutOrder(20005), payment: { ...checkoutOrder(20005).payment, paymentStatus: 'Refunded', refunded: '52.00' } as never })
   assert.deepEqual([live(again, 20005).status, live(again, 20005).fulfillmentStatus, live(again, 20005).trackingNumber], ['Completed', 'Shipped', 'TRACK-5'])
+})
+
+test('an order refunded in full reads Refunded, in the queue too, and one not sent yet can still be cancelled', () => {
+  memory.clear()
+  const commerce = openTab()
+  const summary = (id: number, paymentStatus: 'Paid' | 'Refunded') => ({ provider: 'stripe' as const, paymentId: `pay_${id}`, paymentStatus, ...(paymentStatus === 'Refunded' ? { refunded: '52.00' } : {}) })
+  const reads = (id: number) => [orderStatusOf(live(commerce, id)), commerce.fulfillmentById(id)!.orderStatus]
+  // Through the store's payment provider: one delivered, one still in the warehouse.
+  for (const id of [20007, 20008]) commerce.createCheckoutOrder(checkoutOrder(id))
+  commerce.markShipped([20007], 'TRACK-7')
+  commerce.deliverFulfillment(20007)
+  for (const id of [20007, 20008]) commerce.applyPaymentSummary(id, summary(id, 'Refunded'))
+  assert.deepEqual([reads(20007), reads(20008)], [['Refunded', 'Refunded'], ['Refunded', 'Refunded']])
+  assert.equal(commerce.shownFulfillmentOf(live(commerce, 20007)).status, 'Delivered', 'it still says how far it got')
+  // The shopper's bank sent the refund back: the order is where it was.
+  commerce.applyPaymentSummary(20007, summary(20007, 'Paid'))
+  assert.deepEqual(reads(20007), ['Completed', 'Completed'])
+  assert.equal(commerce.cancelOrder(20008), true)
+  assert.deepEqual(reads(20008), ['Cancelled', 'Cancelled'])
+  // By hand, on an order no provider tracks.
+  const queued = seeded(commerce, (o) => o.paymentStatus === 'Paid' && o.status === 'Processing' && commerce.fulfillments.some((f) => f.orderId === o.id))
+  assert.equal(commerce.refundOrder(queued.id, queued.total, '').ok, true)
+  assert.deepEqual([orderStatusOf(queued), commerce.fulfillments.find((f) => f.orderId === queued.id)!.orderStatus], ['Refunded', 'Refunded'])
+  assert.equal(commerce.isToSend(queued), false)
 })
 
 test('Mark shipped and Mark fulfilled return only what they changed', () => {

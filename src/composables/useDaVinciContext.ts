@@ -66,9 +66,7 @@ export function useDaVinciContext() {
       `Revenue: last 7 days ${money(total(last7))} across ${count(last7.length)} orders (prior 7 days ${money(total(prior7))}); last 30 days ${money(total(last30))} across ${count(last30.length)} orders`,
     )
 
-    const awaitingFulfilment = commerce.orders.filter((order) =>
-      ['Not Ready', 'Ready For Fulfillment', 'Unapproved'].includes(order.fulfillmentStatus),
-    ).length
+    const awaitingFulfilment = commerce.orders.filter(commerce.isToSend).length
     const paymentIssues = commerce.orders.filter((order) =>
       ['Pending', 'Requires Action', 'Not Paid'].includes(order.paymentStatus),
     ).length

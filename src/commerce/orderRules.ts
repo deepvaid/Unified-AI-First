@@ -29,6 +29,14 @@ const cents = (amount: string | number): number => Math.round(Number(amount) * 1
 /** Whether an order has left the warehouse, by the status it shows. */
 export const hasLeft = (fulfillmentStatus: string): boolean => /^(shipped|delivered|fulfilled)$/i.test(fulfillmentStatus)
 
+/**
+ * What an order's status reads as, on every page, filter and report: Refunded once all its money is
+ * back. The order itself keeps where it had got to (`status`), so one refunded before it shipped can
+ * still be cancelled, which puts its stock back, and a refund the bank returns leaves it as it was.
+ */
+export const orderStatusOf = (order: Pick<OrderFacts, 'status' | 'paymentStatus'>): string =>
+  order.paymentStatus === 'Refunded' && order.status !== 'Cancelled' ? 'Refunded' : order.status
+
 // ── Refunds ──────────────────────────────────────────────────────────────────
 
 /** What has been given back on an order: all of it once its payment is Refunded. */
@@ -85,6 +93,9 @@ export function fulfillState(order: Pick<OrderFacts, 'status' | 'fulfillmentStat
   if (order.fulfillmentStatus === 'Return Requested') return no('Return requested')
   return yes
 }
+
+/** Whether an order is waiting to be sent, as the Not Fulfilled tab and Da Vinci count them. A sale parked at a register is not. */
+export const stillToSend = (order: OrderFacts): boolean => !order.pos && fulfillState(order).allowed
 
 // ── Several orders at once ───────────────────────────────────────────────────
 

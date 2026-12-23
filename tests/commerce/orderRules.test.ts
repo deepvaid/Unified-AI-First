@@ -2,7 +2,7 @@
 // store order (src/commerce/orderEdits.ts) and where its page's stages stand.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, refundState, skippedText, splitByState } from '../../src/commerce/orderRules.ts'
+import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundState, skippedText, splitByState, stillToSend } from '../../src/commerce/orderRules.ts'
 import type { OrderFacts } from '../../src/commerce/orderRules.ts'
 import { isOrderEditsMap, withEdit, withEntries } from '../../src/commerce/orderEdits.ts'
 import { canSend, orderStagePosition } from '../../src/commerce/fulfillment.ts'
@@ -38,6 +38,18 @@ test('refunds add up to the cent, and stop at the total', () => {
   assert.deepEqual([amountRefunded(all), leftToRefund(all), refundState(all).reason], [1040, 0, 'Already refunded'])
   assert.equal(refundState(order({ paymentStatus: 'Voided' })).reason, 'Nothing to refund — payment voided')
   assert.equal(refundState(order({ total: '0.00' })).allowed, false)
+})
+
+test('an order reads Refunded once all its money is back, wherever it had got to, unless it was cancelled', () => {
+  for (const status of ['Processing', 'Completed', 'On Hold', 'Refunded']) assert.equal(orderStatusOf(order({ status, paymentStatus: 'Refunded' })), 'Refunded')
+  assert.equal(orderStatusOf(order({ status: 'Cancelled', paymentStatus: 'Refunded' })), 'Cancelled')
+  assert.equal(orderStatusOf(order({ status: 'Completed', paymentStatus: 'Partially Refunded' })), 'Completed')
+})
+
+test('an order still to be sent is not a return, not refunded or cancelled, and not a sale parked at a register', () => {
+  assert.deepEqual(['Not Ready', 'Picked', 'Label Created', 'Unapproved'].map((fulfillmentStatus) => stillToSend(order({ fulfillmentStatus }))), [true, true, true, true])
+  assert.deepEqual(['Shipped', 'Delivered', 'Return Requested', 'Cancelled'].map((fulfillmentStatus) => stillToSend(order({ fulfillmentStatus }))), [false, false, false, false])
+  assert.deepEqual([order({ status: 'Cancelled' }), order({ paymentStatus: 'Refunded' }), order({ status: 'On Hold', pos: {} })].map(stillToSend), [false, false, false])
 })
 
 test('only an order still to be sent can be marked fulfilled, or take another step', () => {
