@@ -48,7 +48,10 @@ function onAction(card: DvCardDescriptor, action: string) {
       />
       <DvSegmentCard
         v-else-if="card.type === 'segment'"
-        v-bind="card.props"
+        :name="card.props.name"
+        :rules="card.props.rules"
+        :estimated-size="card.props.estimatedSize"
+        :saved-segment-id="card.props.savedSegmentId"
         @save="onAction(card, 'save')"
         @open="onAction(card, 'open')"
       />

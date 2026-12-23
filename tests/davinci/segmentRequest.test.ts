@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerSegmentRequest, segmentSpecFor, windowDays, type ExistingSegment, type SegmentKind } from '../../src/davinci/segmentRequest.ts'
+import { answerSegmentRequest as answerFor, segmentSpecFor as specFor, windowDays, type ExistingSegment, type SegmentKind } from '../../src/davinci/segmentRequest.ts'
+import { isCriterionComplete, standardFieldType, summarizeCriterion } from '../../src/segments/model.ts'
+import { seedSegments } from '../../src/segments/seeds.ts'
+
+const AUDIENCE = 45_231
+const TODAY = new Date(2026, 11, 23)
+const segmentSpecFor = (text: string) => specFor(text, TODAY).spec!
+const answerSegmentRequest = (text: string, existing: ExistingSegment[]) => answerFor(text, existing, AUDIENCE, TODAY)
 
 // The demo account's segments (src/stores/useContacts.ts) — the counts Da Vinci must agree with.
 const SEGMENTS: ExistingSegment[] = [
@@ -32,7 +39,6 @@ test('a request maps to the segment it describes — never a canned one', () => 
     ["Create a segment of customers who haven't purchased in 90 days", 'lapsed', 'Lapsed buyers · 90 days'],
     ["Build a segment of people who haven't ordered in 60 days", 'lapsed', 'Lapsed buyers · 60 days'],
     ['Build a segment of lapsed customers', 'lapsed', 'Lapsed buyers · 90 days'],
-    ['Make an audience of at-risk customers', 'lapsed', 'Lapsed buyers · 90 days'],
     ["Create a segment of subscribers who haven't opened an email in 45 days", 'unengaged', 'Inactive subscribers · 45 days'],
     ['Build a segment of inactive subscribers', 'unengaged', 'Inactive subscribers · 120 days'],
     ['Create a segment of customers who abandoned their cart', 'cart', 'Cart abandoners · 7 days'],
@@ -43,8 +49,8 @@ test('a request maps to the segment it describes — never a canned one', () => 
     ['Create a segment of my loyal customers', 'vip', 'VIP customers'],
     ['Create a segment of people who spent over $500', 'high-value', 'High-value customers'],
     ['Build a segment of my best customers', 'high-value', 'High-value customers'],
-    ['Create a segment of engaged subscribers', 'engaged', 'Engaged subscribers · 30 days'],
-    ['Create a segment', 'high-intent', 'High-intent shoppers'],
+    ['Create a segment of engaged subscribers', 'engaged', 'Engaged subscribers'],
+    ['Create a segment of subscribers engaged in the last 60 days', 'engaged', 'Engaged subscribers · 60 days'],
   ]
   for (const [text, kind, name] of table) {
     const spec = segmentSpecFor(text)
@@ -53,16 +59,70 @@ test('a request maps to the segment it describes — never a canned one', () => 
   }
 })
 
-test('the rules say what was asked for', () => {
-  assert.deepEqual(segmentSpecFor("customers who haven't purchased in 90 days").rules, [
-    'Has placed at least 1 order',
-    'No order in the last 90 days',
-    'Subscribed to email',
-  ])
-  assert.equal(segmentSpecFor('people who spent more than $1,200').rules[0], 'Lifetime spend over $1,200')
-  assert.equal(segmentSpecFor('new subscribers this month').rules[0], 'Joined in the last 30 days')
+test('the rules on the card are the ones the segment is saved with', () => {
+  const lapsed = segmentSpecFor("customers who haven't purchased in 90 days")
+  assert.deepEqual(lapsed.rules, ['Placed Orders · at least once · at any time', 'Placed Orders · not at all · in the past 90 days'])
+  assert.equal(segmentSpecFor('people who spent more than $1,200').rules[0], 'Lifetime Value · greater than $1,200')
+  assert.equal(segmentSpecFor('new subscribers this month').rules[0], 'created_at in the past 30 days')
   // The spoken name leaves the window out — "Lapsed buyers", not "Lapsed buyers dot 90 days".
   assert.equal(segmentSpecFor('lapsed customers').spokenName, 'Lapsed buyers')
+  for (const spec of [lapsed, segmentSpecFor('customers who abandoned their cart'), segmentSpecFor('VIP customers')]) {
+    const criteria = spec.model.rules.flatMap((rule) => rule.criteria)
+    assert.deepEqual(criteria.map((c) => summarizeCriterion(c, standardFieldType(c.field))), spec.rules)
+    assert.ok(criteria.every((c) => isCriterionComplete(c, standardFieldType(c.field))), 'it opens for editing, ready to save')
+  }
+})
+
+test('a condition of its own is drafted as said: not as shoppers with no purchase yet', () => {
+  const table: Array<[string, string, string[]]> = [
+    ['Build a segment of people who bought twice in the last 60 days', 'Ordered twice · 60 days', ['Placed Orders · equal to 2 times · in the past 60 days']],
+    ['Create a segment of customers who spent over $500 in the last 30 days', 'Ordered over $500 · 30 days', ['Placed Orders · at least once · in the past 30 days · monetary value greater than $500']],
+    ['Create a segment of customers who spent less than $50', 'Lifetime value under $50', ['Lifetime Value · less than $50']],
+    ['Create a segment of customers with more than 5 orders', 'Ordered over 5 times', ['Placed Orders · greater than 5 times · at any time']],
+    ['Create a segment of customers with a gmail address', 'gmail.com addresses', ['domain name equals “gmail.com”']],
+    ['Create a segment of people who clicked an SMS in the last 14 days', 'Clicked SMS · 14 days', ['Clicked SMS · at least once · in the past 14 days']],
+    ['Create a segment of people who signed up in the last 2 weeks', 'New signups · 14 days', ['created_at in the past 14 days']],
+    ['Make an audience of at-risk customers', 'At Risk contacts', ['RFM Group is At Risk']],
+    ['Build a segment of people who opened 3 emails and ordered twice in the last 30 days', 'Opened email 3 times + Ordered twice · 30 days', ['Opened Emails · equal to 3 times · in the past 30 days', 'Placed Orders · equal to 2 times · in the past 30 days']],
+  ]
+  for (const [text, name, rules] of table) {
+    const answer = answerSegmentRequest(text, seedSegments())
+    assert.equal(answer.spec?.name, name, text)
+    assert.deepEqual(answer.spec?.rules, rules, text)
+    assert.deepEqual(answer.unused, [], text)
+    assert.equal(answer.existing, null, `${text}: the account has no such segment`)
+    assert.ok(answer.size >= 10 && answer.size < AUDIENCE, text)
+  }
+})
+
+test('what it cannot read is named, and with nothing read there is no draft', () => {
+  const nothing: Array<[string, string[]]> = [
+    ['Create a segment of customers in Texas', ['Texas']],
+    ['Create a segment of customers in Canada', ['Canada']],
+    ['Create a segment of people with birthdays this month', ['birthdays this month']],
+    ['Create a segment', []],
+    ['Hey Da Vinci, can you build me an audience please?', []],
+  ]
+  for (const [text, unused] of nothing) {
+    const answer = answerSegmentRequest(text, seedSegments())
+    assert.equal(answer.spec, null, text)
+    assert.equal(answer.existing, null, text)
+    assert.deepEqual(answer.unused, unused, text)
+  }
+  const unwind = answerSegmentRequest('Create a segment of customers who bought Unwind', seedSegments())
+  assert.deepEqual(unwind.spec?.rules, ['Placed Orders · at least once · at any time'])
+  assert.equal(unwind.spec?.name, 'Ordered at least once')
+  assert.deepEqual(unwind.unused, ['Unwind'])
+  // Half a match is not the segment the account has.
+  assert.equal(answerSegmentRequest('Create a segment of repeat buyers in Texas', seedSegments()).existing, null)
+})
+
+test('the same rules are the same segment, whatever it is called', () => {
+  const { spec } = answerSegmentRequest('people who bought twice in the last 60 days', [])
+  const saved = { id: 20, name: 'My regulars', description: '', count: 777, nextGen: spec!.model }
+  const again = answerSegmentRequest('Build a segment of shoppers who ordered twice in the last 60 days', [saved, ...seedSegments()])
+  assert.equal(again.existing?.name, 'My regulars')
+  assert.equal(again.size, 777)
 })
 
 test('a segment the account already has is shown with its real count, not drafted again', () => {

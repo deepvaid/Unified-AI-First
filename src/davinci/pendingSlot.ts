@@ -7,7 +7,8 @@
 
 import type { JourneyGoal } from '../composables/useJourneyGenerator.ts'
 import { isAffirmation, isDecline } from './phrases.ts'
-import { isQuestion, type DvIntentKind } from './promptRouting.ts'
+import { classifyIntent, isQuestion, type DvIntentKind } from './promptRouting.ts'
+import { segmentSpecFor } from './segmentRequest.ts'
 
 export interface PendingSlot {
   intent: DvIntentKind
@@ -81,6 +82,15 @@ function answersEngine(text: string): boolean {
   return isBareEnginePhrase(t.replace(FOLLOW_UP_LEAD, '').replace(FOLLOW_UP_TAIL, ''))
 }
 
+const OTHER_JOB = /^(?:show|open|take|go|plot|run|send)\b|\b(?:journeys?|automations?|campaigns?|tours?)\b/i
+const NAMES_PEOPLE = /^(?:customers|people|subscribers|contacts|shoppers|buyers|anyone|everyone|those)\b/i
+
+/** "Who should be in it?": people, or a condition a segment can test. */
+function answersSegment(t: string): boolean {
+  if (isQuestion(t) || OTHER_JOB.test(t) || /^(?:campaign|product|revenue|engine)$/.test(classifyIntent(t))) return false
+  return NAMES_PEOPLE.test(t) || segmentSpecFor(t).spec !== null
+}
+
 /**
  * Does `text` answer the open clarification? `unrelated` releases the slot so the
  * message routes like any other; `decline` gets an acknowledgement, not a new offer.
@@ -88,12 +98,13 @@ function answersEngine(text: string): boolean {
 export function slotVerdict(slot: PendingSlot, text: string): SlotVerdict {
   const t = text.trim()
   if (!t || ASKS_FOR_WIDGET.test(t)) return 'unrelated'
-  if (slot.intent === 'journey' || slot.intent === 'engine') {
+  if (slot.intent === 'journey' || slot.intent === 'engine' || slot.intent === 'segment') {
     if (isDecline(t)) return 'decline'
   }
   if (slot.intent === 'journey' && slot.slot === 'open') return isAffirmation(t) ? 'answer' : 'unrelated'
   // "How many carts were abandoned?" contains a goal word but asks something else.
   if (slot.intent === 'journey' && slot.slot === 'goal') return !isQuestion(t) && detectJourneyGoal(t) ? 'answer' : 'unrelated'
+  if (slot.intent === 'segment') return answersSegment(t) ? 'answer' : 'unrelated'
   if (slot.intent === 'engine') return answersEngine(t) ? 'answer' : 'unrelated'
   return 'unrelated'
 }
