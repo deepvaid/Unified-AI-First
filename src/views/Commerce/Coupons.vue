@@ -77,6 +77,10 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
+const filtering = computed(() =>
+  Boolean(search.value) || activeTab.value !== 'all' || activeFilterEntries.value.length > 0,
+)
+
 function removeFilter(key: string) {
   if (key === 'method') {
     methodFilter.value = []
@@ -351,12 +355,12 @@ onMounted(() => {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            :emphasis="filtering ? 'default' : 'prominent'"
             illustration="empty-products"
             icon="tag"
-            :title="search || activeFilterEntries.length ? 'No promotions match your filters' : 'No promotions yet'"
-            :description="search || activeFilterEntries.length ? 'Try a different search term or clear filters.' : 'Create discount codes and automatic promotions to drive sales.'"
-            :action-label="!search && !activeFilterEntries.length ? 'New Promotion' : undefined"
+            :title="filtering ? 'No promotions match' : 'No promotions yet'"
+            :description="filtering ? 'Try another status, search or filter.' : 'Create discount codes and automatic promotions to drive sales.'"
+            :action-label="!filtering ? 'New Promotion' : undefined"
             action-icon="plus"
             @action="openNewPromotion"
           />

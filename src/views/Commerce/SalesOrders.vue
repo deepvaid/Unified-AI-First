@@ -651,10 +651,10 @@ function exportOrders() {
         </template>
         <template #no-data>
           <MpEmptyState
-            v-if="search || activeFilterEntries.length"
+            v-if="search || activeFilterEntries.length || activeTab !== 'all'"
             icon="search"
-            title="No orders match your search"
-            description="Adjust your search or filters to see more."
+            title="No orders match"
+            description="Try another status, search or filter to see more."
           />
           <MpEmptyState
             v-else

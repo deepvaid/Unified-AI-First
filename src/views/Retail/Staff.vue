@@ -42,6 +42,11 @@ const tabs = computed(() => [
 
 /* ── Table ─────────────────────────────────────────────────────── */
 const search = ref('')
+const filtering = computed(() => Boolean(search.value) || activeTab.value !== 'all')
+function clearFilters() {
+  search.value = ''
+  activeTab.value = 'all'
+}
 const selectedRows = ref<string[]>([])
 
 const tableHeaders = [
@@ -261,14 +266,14 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
+            :emphasis="filtering ? 'default' : 'prominent'"
             illustration="empty-contacts"
             icon="users"
-            :title="search ? 'No staff match your search' : 'No staff'"
-            :description="search ? 'Try a different search term.' : 'Add your first staff member to enable POS access.'"
-            :action-label="search ? 'Clear search' : undefined"
+            :title="filtering ? 'No staff match' : 'No staff'"
+            :description="filtering ? 'Try another status or search.' : 'Add your first staff member to enable POS access.'"
+            :action-label="filtering ? 'Clear filters' : undefined"
             action-icon="x"
-            @action="search = ''"
+            @action="clearFilters"
           />
         </template>
       </v-data-table>

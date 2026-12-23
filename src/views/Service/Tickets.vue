@@ -714,8 +714,7 @@ function newContact() {
               <MpEmptyState
                 v-else
                 class="ma-auto"
-                emphasis="prominent"
-                illustration="empty-messages"
+                icon="ticket"
                 title="Select a ticket to view its details"
                 description="Pick a conversation from the list to read the thread, reply, and update its properties."
               />

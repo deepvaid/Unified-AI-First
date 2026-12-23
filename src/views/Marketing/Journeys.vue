@@ -49,6 +49,7 @@ function openCreateWizard() {
 }
 const search = ref('')
 const activeTab = ref('all')
+const filtering = computed(() => Boolean(search.value) || activeTab.value !== 'all')
 const { loading } = useInitialLoad()
 
 // Mirror the real Maropost journeys table structure
@@ -259,12 +260,12 @@ function confirmDelete() {
         <!-- Empty state -->
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
+            :emphasis="filtering ? 'default' : 'prominent'"
             illustration="empty-campaigns"
             icon="git-branch"
-            :title="search ? 'No journeys match your search' : 'No journeys yet'"
-            :description="search ? 'Try adjusting your search terms.' : 'Create your first automation journey to engage customers at the right moment.'"
-            :action-label="!search ? 'New Journey' : undefined"
+            :title="filtering ? 'No journeys match' : 'No journeys yet'"
+            :description="filtering ? 'Try another status or search.' : 'Create your first automation journey to engage customers at the right moment.'"
+            :action-label="!filtering ? 'New Journey' : undefined"
             action-icon="plus"
             @action="openCreateWizard()"
           />

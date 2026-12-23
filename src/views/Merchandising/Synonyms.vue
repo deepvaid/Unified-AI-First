@@ -68,6 +68,8 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
+const filtering = computed(() => Boolean(search.value) || activeFilterEntries.value.length > 0)
+
 function removeFilter(key: string) {
   if (key === 'status') filterStatus.value = []
   if (key === 'type') filterType.value = 'all'
@@ -422,12 +424,12 @@ function doDelete() {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
+            :emphasis="filtering ? 'default' : 'prominent'"
             illustration="empty-generic"
             icon="repeat"
-            :title="search ? 'No synonyms match your search' : 'No synonyms yet'"
-            :description="search ? 'Try a different keyword or clear filters.' : 'Add your first synonym to improve search recall.'"
-            :action-label="!search ? 'Add new' : undefined"
+            :title="filtering ? 'No synonyms match' : 'No synonyms yet'"
+            :description="filtering ? 'Try a different keyword or clear filters.' : 'Add your first synonym to improve search recall.'"
+            :action-label="!filtering ? 'Add new' : undefined"
             action-icon="plus"
             @action="openCreate"
           />

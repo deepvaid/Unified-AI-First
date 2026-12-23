@@ -48,6 +48,11 @@ const tabs = computed(() => [
 
 /* ── Table ─────────────────────────────────────────────────────── */
 const search = ref('')
+const filtering = computed(() => Boolean(search.value) || activeTab.value !== 'all')
+function clearFilters() {
+  search.value = ''
+  activeTab.value = 'all'
+}
 const selectedRows = ref<string[]>([])
 
 const tableHeaders = [
@@ -333,14 +338,14 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III']
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
+            :emphasis="filtering ? 'default' : 'prominent'"
             illustration="empty-payments"
             icon="tablet-smartphone"
-            :title="search ? 'No registers match your search' : 'No registers'"
-            :description="search ? 'Try a different search term.' : 'Pair a device to get started.'"
-            :action-label="search ? 'Clear search' : undefined"
+            :title="filtering ? 'No registers match' : 'No registers'"
+            :description="filtering ? 'Try another status or search.' : 'Pair a device to get started.'"
+            :action-label="filtering ? 'Clear filters' : undefined"
             action-icon="x"
-            @action="search = ''"
+            @action="clearFilters"
           />
         </template>
       </v-data-table>
