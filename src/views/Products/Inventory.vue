@@ -438,7 +438,7 @@ function exportInventory() {
           <span v-else>{{ item.reference || '—' }}</span>
         </template>
         <template #no-data><MpEmptyState icon="history" :title="search ? 'No matching movements' : 'No movements yet'"
-          :description="search ? 'Try another SKU, location or reason.' : 'Adjustments, transfers and posted differences appear here.'" /></template>
+          :description="search ? 'Try another SKU, location or reason.' : 'Web orders, register sales, adjustments, transfers and posted differences appear here.'" /></template>
       </v-data-table>
     </v-card>
     <v-card v-else-if="view === 'imports'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">

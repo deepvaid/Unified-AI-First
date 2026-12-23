@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'web-orders-lower-stock',
+    date: '2026-12-22',
+    title: 'A web order lowers stock',
+    body: 'An order placed in a store takes its units from stock at once, and Inventory › Movements lists it by order number. Cancel it before it ships and the units go back. A refund on its own does not change stock, as the goods may not have come back.',
+    area: 'Commerce',
+    to: { name: 'Inventory' },
+  },
+  {
     id: 'plans-open-what-was-paid-for',
     date: '2026-12-22',
     title: 'A cloud you buy opens at once, and Billing is your own',

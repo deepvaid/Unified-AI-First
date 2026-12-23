@@ -625,6 +625,30 @@ checkout, launch steps marked done, changed saved addresses and self-service set
 has something to reset. Create sales channel's
 summary of a Hallonvik copy (`startSummary`) says its prices are for approved trade buyers only.
 
+## Stock
+
+An order placed at a store's checkout takes its units from stock as it is placed, and shows in
+Inventory's **Movements** as "Web order" with the order's number. The rules are in
+[webOrderStock.ts](../../src/commerce/webOrderStock.ts); the ledger
+([stockLedger.ts](../../src/stores/stockLedger.ts), `mp.commerce.inventory.v1`) moves the units and
+remembers, under `webOrders`, what each order took and where.
+
+- **Once.** Only placing the order takes units. Rebuilding it on a reload, in another tab or after a
+  change of theme takes none; nor do the sample orders, or orders placed before 22 December 2026.
+- **Paid or not.** An order on account or by bank transfer takes its units too: it goes straight to
+  Fulfillment as picked, and can be shipped before the money is in. A declined card places no order.
+- **From where.** The location the order ships from; when it has too few, the rest comes from the
+  location with the most. An order for the shared catalogue ships from where its first product is kept.
+- **Subscriptions.** The first order and each renewal take a whole delivery (three refill bags),
+  hidden refills included, and a cart counts a 3-month supply as three units.
+- **Kits.** One made with New kit takes its parts, and its count is how many the parts still make.
+  The Unwind Starter Kit has a count of its own (60 boxes), so a box leaves and its parts stay.
+- **Cancelling** an order that has not shipped puts back what it took ("Web order cancelled"). A
+  **refund** changes no stock: the goods may not have come back.
+- **Apply** and **Restore** replace the products, so the stock is as that theme seeds it. A demo that
+  has sold a size out is put right by "Restore original store", or by a recount in Inventory.
+- A draft order marked as paid takes nothing: neither it nor its order is kept after a reload.
+
 ## Restore
 
 `useDemoStores().restore(channelId)` puts the store back as it started: it clears the `installed`
@@ -640,7 +664,8 @@ record, reseeds every part, then puts back what only a restore touches (`restore
 - the store's campaign announcement emails removed.
 
 The cart is emptied and the vehicle forgotten. Retail orders stay, even when a shopper has
-also placed a trade order. B2B companies, users, terms, orders and invoices return to their
+also placed a trade order. Stock is as seeded again; an order from before the
+restore keeps nothing of it, so cancelling one puts no units on top ([Stock](#stock)). B2B companies, users, terms, orders and invoices return to their
 starting state. The payment journal keeps other stores and the shared order counter. A
 store-specific reset event also clears converted trade drafts in open tabs. Every store-specific key is gone
 afterwards, apart from the shared emails key, which keeps the other stores' emails. On Vitaheal

@@ -444,7 +444,13 @@ async function save() {
     publishStatus: form.value.publishStatus,
     purchaseOption: form.value.purchaseOption,
     hiddenFromStorefront: form.value.hiddenFromStorefront,
-    detail: partFacts({ ...form.value.detail, collection: form.value.collections[0] ?? '', seo: { ...form.value.seo } }),
+    detail: partFacts({
+      ...form.value.detail,
+      // Variants are edited in the wizard: as they are by now, so an order placed meanwhile keeps what it took from stock.
+      variantsList: p.detail?.variantsList ?? form.value.detail.variantsList,
+      collection: form.value.collections[0] ?? '',
+      seo: { ...form.value.seo },
+    }),
     components: p.components,
     collections: [...form.value.collections],
     channelIds: productStores.channelIds(form.value.detail.salesChannels),

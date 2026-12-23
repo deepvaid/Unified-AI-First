@@ -10,6 +10,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
 import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, ShownFulfillment } from '@/commerce/fulfillment'
@@ -608,6 +609,8 @@ export interface OrderPaymentSummary {
 
 /** An order placed through Maropay checkout. Maropay keeps the snapshot and rebuilds it after reloads. */
 export interface CheckoutOrderInput {
+  /** The shopper is placing it now, so it takes its units from stock. Absent: it is rebuilt after a reload. */
+  placing?: true
   id: number
   orderNumber: string
   date: string
@@ -1110,6 +1113,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (!channel) return
     keptProducts.clear(channelId)
     setChannelProducts(channelId, seededProducts(channel))
+    // The stock is as seeded too, so cancelling an order from before puts nothing on top of it.
+    webOrderStock.forget((_, soldOn) => soldOn === channelId)
     keptProducts.attach(channelId)
     keptProducts.adopt(channelId)
     attached.add(channelId)
@@ -1291,7 +1296,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const stock = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, ...stock } = stockLedger(products, priceLists)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
       ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
@@ -1707,7 +1712,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   const cancelStateOf = (order: Order): ActionState => cancelState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
   const fulfillStateOf = (order: Order): ActionState => fulfillState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
 
-  /** Cancels an order that has not shipped. An unpaid invoice for it is voided, which frees the company's credit. False when it cannot be cancelled. */
+  /** Cancels an order that has not shipped: the units a store order took go back into stock. An unpaid invoice for it is voided, which frees the company's credit. False when it cannot be cancelled. */
   function cancelOrder(id: number): boolean {
     const order = getOrderById(id)
     if (!order || !cancelStateOf(order).allowed) return false
@@ -1718,6 +1723,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     showCancelled(order)
     syncQueue(order)
     keepEdit(order, { cancelled: true }, logOrderEvent(order, 'Order cancelled'))
+    const savedAs = fulfillmentByOrder.value.get(id)?.savedAs
+    if (savedAs) webOrderStock.putBack(savedAs, order.orderNumber, useRbacStore().currentUser?.name ?? 'Merchant')
     const invoice = trade.invoiceFor(order.channelId, id)
     if (invoice && isUnpaid(invoice)) {
       void useMaropayStore().voidInvoice(invoice).then((voided) => {
@@ -1814,8 +1821,9 @@ export const useCommerceStore = defineStore('commerce', () => {
   /**
    * Where a store's own product is stocked, by one of its SKUs (within the line's
    * product when it names one, since a SKU can repeat across stores): an order for
-   * it ships from there. Products of the shared catalogue have no answer, and
-   * their orders keep a location picked by order number, as before.
+   * it ships from there. Products of the shared catalogue have no answer: an order
+   * placed now ships from where the stock ledger has them, and one from before that
+   * keeps the location picked by order number.
    */
   function stockedAt(line: { sku: string; productId?: number } | undefined): string | undefined {
     if (!line) return undefined
@@ -1837,6 +1845,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     const nameParts = input.customer.name.trim().split(/\s+/)
     const subscribed = input.lineItems.filter((li): li is typeof li & { plan: LinePlan } => !!li.plan)
     const discounted = input.lineItems.find((li) => li.coupon && li.discountPct)
+    // A line bought with a campaign's code keeps the code and what it took off.
+    const lineItems = input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 }))
     const order: Order = {
       id: input.id,
       orderNumber: input.orderNumber,
@@ -1858,8 +1868,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: null,
       courier: null,
       date: input.date,
-      // A line bought with a campaign's code keeps the code and what it took off.
-      lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
+      lineItems,
       notes: input.notes ?? null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
       ...(input.trade && input.companyId ? { companyId: input.companyId } : {}),
@@ -1875,7 +1884,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       billingAddress: input.customer.billingAddress ? { name: input.customer.name, ...input.customer.billingAddress } : { ...address },
       fulfillmentStage: 'Picked',
       // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
-      fulfilledFromLocation: input.shipsFrom ?? shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
+      fulfilledFromLocation: input.shipsFrom ?? shipsFrom(input.currency, stockedAt(lineItems[0]) ?? (input.placing && lineItems[0] ? webOrderStock.stockedIn(lineItems[0]) : undefined), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
       timeline: [
         ...input.timeline,
         ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),
@@ -1893,6 +1902,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     checkoutOrderIds.add(order.id)
     // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
     const savedAs = `${useAccountsStore().activeId}:${order.id}`
+    if (input.placing) webOrderStock.take(savedAs, order)
     const progress = progressByOrder.value[savedAs] ?? startProgress(order.fulfilledFromLocation, input.date)
     // It goes by the order's own number (order #20001 is fulfillment FF-20001), which no seeded fulfillment has.
     const queueId = Number(input.orderNumber.replace(/\D/g, '')) || order.id
@@ -2165,6 +2175,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const others = <T>(kept: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(kept).filter(([key]) => !key.startsWith(`${accountId}:`)))
     progressByOrder.value = others(progressByOrder.value)
     editsByOrder.value = others(editsByOrder.value)
+    webOrderStock.forget((key) => key.startsWith(`${accountId}:`))
   }
 
   keepInBrowser(progressSlot, () => progressByOrder.value, (saved) => {
