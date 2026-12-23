@@ -43,7 +43,7 @@ A drawing never names a colour. It paints with the component's own set (\`--il-p
 - Not set up yet: \`start-here\`, or \`connect\` when an account or a store has to be linked.
 - A record or page that does not exist: \`not-found\`. A page that failed to load: \`error\`.
 - Not in the plan, or not for this person: \`no-access\`.
-- \`no-results\` for a gallery that fills the page. A table with no matches keeps its icon.
+- A search or a filter with no matches keeps its icon. \`no-results\` is for a whole page about a search; no page shows it today.
 
 ### Usage
 \`\`\`html

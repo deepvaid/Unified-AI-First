@@ -287,8 +287,7 @@ function doDeleteTemplate() {
 
         <MpEmptyState
           v-else
-          emphasis="prominent"
-          illustration="no-results"
+          icon="search-x"
           title="No templates match your filters"
           description="Try a different search term, or clear the category filters."
           action-label="Clear filters"

@@ -34,7 +34,14 @@ const accountId = computed(() => String(route.params.accountId))
 const listPath = computed(() => `/accounts/${accountId.value}/contents`)
 
 // The source's archive is shared across five record types, selected by a filter.
-const TYPE_OPTIONS = ['Content', 'Dynamic Content', 'Campaign Tag', 'Contact List', 'Segment']
+const TYPE_NOUNS: Record<string, string> = {
+  'Content': 'content',
+  'Dynamic Content': 'dynamic content',
+  'Campaign Tag': 'campaign tags',
+  'Contact List': 'contact lists',
+  'Segment': 'segments',
+}
+const TYPE_OPTIONS = Object.keys(TYPE_NOUNS)
 // Deep links pre-select the record type (e.g. Dynamic Content's VIEW ARCHIVES
 // arrives as ?filter=dynamic_contents — the source's own query shape).
 const recordType = ref(route.query.filter === 'dynamic_contents' ? 'Dynamic Content' : 'Content')
@@ -169,13 +176,13 @@ function previewContent(item: ContentItem) {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
+            :emphasis="search || archivedItems.length ? 'default' : 'prominent'"
             illustration="empty-generic"
             :icon="search ? 'search-x' : 'archive'"
-            :title="search ? 'No archived records match your search' : 'You have no archived items'"
+            :title="search ? 'No archived records match your search' : archivedItems.length ? `No archived ${TYPE_NOUNS[recordType]}` : 'You have no archived items'"
             :description="search
               ? 'Try a different search term.'
-              : `Archive outdated ${recordType.toLowerCase()} to keep your working lists tidy. Nothing is deleted — you can restore it whenever you need it.`"
+              : `Archive outdated ${TYPE_NOUNS[recordType]} to keep your working lists tidy. Nothing is deleted — you can restore it whenever you need it.`"
             :action-label="search ? 'Clear search' : undefined"
             class="py-10"
             @action="search = ''"

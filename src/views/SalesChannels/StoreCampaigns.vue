@@ -375,6 +375,15 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            v-if="search.trim()"
+            icon="search-x"
+            title="No campaigns match your search"
+            description="Try a different search term."
+            action-label="Clear search"
+            @action="search = ''"
+          />
+          <MpEmptyState
+            v-else
             emphasis="prominent"
             illustration="empty-campaigns"
             title="No campaigns yet"

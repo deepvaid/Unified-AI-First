@@ -301,8 +301,7 @@ function doDelete() {
         <div class="lpt-gallery flex-grow-1 overflow-y-auto pa-6">
           <MpEmptyState
             v-if="!filteredTemplates.length"
-            emphasis="prominent"
-            illustration="no-results"
+            icon="search-x"
             :title="facetFilter.length ? 'No templates match your categories' : 'No templates match your search'"
             :description="facetFilter.length
               ? 'Categories widen the results rather than narrowing them, so clearing one usually helps. You can also start from a blank page.'

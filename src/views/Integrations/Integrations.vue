@@ -57,8 +57,7 @@ const filteredApps = computed(() => {
 
     <v-card v-else variant="flat" border rounded="lg">
       <MpEmptyState
-        emphasis="prominent"
-        illustration="no-results"
+        icon="search-x"
         title="No integrations match your search"
         :description="`Nothing in the directory matches “${search}”.`"
         action-label="Clear search"
