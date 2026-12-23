@@ -23,6 +23,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
 import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
+import { regionRequired } from '@/storefront/addressRules'
 import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { formatMoney } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
@@ -297,8 +298,8 @@ const history = computed(() => {
           <v-text-field v-model="form.name" label="Sub-company name *" :error-messages="missing.name" />
           <v-text-field v-model="address.line1" label="Street address *" :error-messages="missing.line1" />
           <v-text-field v-model="address.city" label="City *" :error-messages="missing.city" />
-          <v-text-field v-model="address.region" label="State or province" />
-          <v-text-field v-model="address.postalCode" label="Postal code" />
+          <v-text-field v-model="address.region" :label="regionRequired(address.country) ? 'State or province *' : 'State or province'" :error-messages="missing.region" />
+          <v-text-field v-model="address.postalCode" label="Postal code *" :error-messages="missing.postalCode" />
           <v-text-field v-model="address.country" label="Country *" :error-messages="missing.country" />
           <v-text-field v-model="form.taxId" label="Tax ID" />
           <p>The sub-company starts with the parent’s group and terms. Set a separate credit limit on its page.</p>

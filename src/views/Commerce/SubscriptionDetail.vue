@@ -6,6 +6,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
+import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
 import { lineVariantText } from '@/storefront/shopperOrders'
@@ -305,13 +306,7 @@ const addressTried = ref(false)
 const addressErrors = computed(() => {
   if (!addressTried.value) return {}
   const a = addressForm.value
-  const required = (value: string, message: string) => (value.trim() ? undefined : message)
-  return {
-    line1: required(a.line1, 'Enter the street address.'),
-    city: required(a.city, 'Enter the city.'),
-    postalCode: required(a.postalCode, 'Enter the postal code.'),
-    country: required(a.country, 'Enter the country.'),
-  }
+  return { ...addressProblems(a), ...(a.country.trim() ? {} : { country: 'Enter a country.' }) }
 })
 
 function openAddress(): void {
@@ -323,7 +318,7 @@ function openAddress(): void {
 
 function saveAddress(): void {
   addressTried.value = true
-  if (!contract.value || Object.values(addressErrors.value).some(Boolean)) return
+  if (!contract.value || Object.keys(addressErrors.value).length) return
   // An unchanged address changes nothing: the drawer just closes.
   const changed = subscriptions.setAddress(contract.value.id, { ...addressForm.value }, 'merchant')
   addressDrawer.value = false
@@ -590,7 +585,7 @@ function confirmCancel(): void {
       <MpFormGrid :cols="2">
         <v-text-field v-model="addressForm.line1" label="Street address *" placeholder="418 Maple Avenue" class="mp-form-grid__full" :error-messages="addressErrors.line1" />
         <v-text-field v-model="addressForm.city" label="City *" placeholder="Minneapolis" :error-messages="addressErrors.city" />
-        <v-text-field v-model="addressForm.region" label="State or region" placeholder="MN" />
+        <v-text-field v-model="addressForm.region" :label="regionRequired(addressForm.country) ? 'State or region *' : 'State or region'" placeholder="MN" :error-messages="addressErrors.region" />
         <v-text-field v-model="addressForm.postalCode" label="Postal code *" placeholder="55401" :error-messages="addressErrors.postalCode" />
         <v-text-field v-model="addressForm.country" label="Country *" placeholder="United States" :error-messages="addressErrors.country" />
       </MpFormGrid>

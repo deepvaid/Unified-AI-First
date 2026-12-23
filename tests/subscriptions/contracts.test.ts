@@ -440,6 +440,10 @@ test('quantity and delivery address change from the next delivery; nonsense chan
   assert.equal(moved.history[0]!.text, 'Delivery address changed to 75 Beacon Street, Boston')
   assert.equal(setAddress(kit(), { ...ADDRESS, line1: ' ' }, TODAY, 'customer').history.length, 1)
   assert.equal(setAddress(kit(), { ...ADDRESS }, TODAY, 'customer').history.length, 1)
+  // The checkout's own rule: a US address needs its state and a real ZIP code.
+  for (const wrong of [{ region: ' ' }, { postalCode: 'abc' }, { country: ' ' }]) {
+    assert.equal(setAddress(kit(), { line1: '75 Beacon Street', city: 'Boston', region: 'MA', postalCode: '02108', country: 'United States', ...wrong }, TODAY, 'merchant').history.length, 1)
+  }
 })
 
 test('one of the coming deliveries can be skipped by its date; the dates around it stay', () => {

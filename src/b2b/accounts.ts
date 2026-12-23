@@ -4,6 +4,7 @@ import { companiesOf, companyBuyers } from './companies.ts'
 import type { Company } from './companies.ts'
 import { termsLabels, validInvoice } from './invoices.ts'
 import type { Invoice, TradeTerms } from './invoices.ts'
+import { addressProblems } from '../storefront/addressRules.ts'
 
 export interface AddedUser {
   id: string
@@ -70,17 +71,19 @@ export function subCompany(parent: Company, id: string, name: string, address: T
   if (parent.parentId || id === parent.id || Object.keys(subCompanyProblems(name, address)).length) return
   return {
     id, parentId: parent.id, channelId: parent.channelId, name: name.trim(), legalName: name.trim(), tradingName: '',
-    type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(), address: { ...address },
+    type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(),
+    address: {
+      line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: address.country.trim(),
+    },
     customerGroup: parent.customerGroup, createdAt,
   }
 }
 
-/** What a sub-company still needs, by field; empty when it can be saved. */
-export function subCompanyProblems(name: string, address: TradeAddress): Partial<Record<'name' | 'line1' | 'city' | 'country', string>> {
+/** What a sub-company still needs, by field: a name, and an address the checkout would take. Empty when it can be saved. */
+export function subCompanyProblems(name: string, address: TradeAddress): Partial<Record<'name' | keyof TradeAddress, string>> {
   return {
     ...(name.trim() ? {} : { name: 'Enter a name.' }),
-    ...(address.line1.trim() ? {} : { line1: 'Enter a street address.' }),
-    ...(address.city.trim() ? {} : { city: 'Enter a city.' }),
+    ...addressProblems(address),
     ...(address.country.trim() ? {} : { country: 'Enter a country.' }),
   }
 }

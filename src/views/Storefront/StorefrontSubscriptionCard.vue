@@ -14,6 +14,7 @@ import { localDateKey } from '@/maropay/model'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { MAX_QTY } from '@/stores/useStorefrontCart'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import { placedOn } from '@/storefront/shopperOrders'
 import { cancelOpensOn, chargeAmount, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, sendsText, shopperStatusLabel, upcomingCharges } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, SubscriptionContract } from '@/subscriptions/contracts'
@@ -128,7 +129,9 @@ const reason = ref('')
 const pauseCount = ref(1)
 const qty = ref(1)
 const address = ref<ContractAddress>({ line1: '', city: '', region: '', postalCode: '', country: '' })
-const addressError = ref('')
+/** Set once Save address was pressed: each field then says what is wrong with it. */
+const addressTried = ref(false)
+const addressErrors = computed(() => (addressTried.value ? addressProblems(address.value) : {}))
 
 function ask(question: SubscriptionQuestion): void {
   emit('update:asking', question)
@@ -160,7 +163,7 @@ watch(() => props.asking, async (question, was) => {
   pauseCount.value = 1
   qty.value = c.value.qty
   address.value = { ...(c.value.customer.address ?? { line1: '', city: '', region: '', postalCode: '', country: storefront.checkout.value.countries[0] ?? '' }) }
-  addressError.value = ''
+  addressTried.value = false
   // Not for a card that is drawn with its question open.
   if (was === undefined) return
   await nextTick()
@@ -239,8 +242,9 @@ const countries = computed(() => {
 
 function changeAddress(): void {
   const a = address.value
-  if (![a.line1, a.city, a.postalCode, a.country].every((part) => part.trim())) {
-    addressError.value = `Fill in the street address, city, ${postcodeLabel.value === 'Postcode' ? 'postcode' : postcodeLabel.value} and country.`
+  addressTried.value = true
+  if (Object.keys(addressErrors.value).length) {
+    void nextTick(() => card.value?.querySelector<HTMLElement>('.sf-sub__ask [aria-invalid="true"]')?.focus())
     return
   }
   if (!subscriptions.setAddress(c.value.id, a, 'customer')) {
@@ -398,22 +402,26 @@ function cancel(): void {
     <form v-else-if="asking?.action === 'address'" v-bind="askBlock" class="sf-sub__ask" novalidate @submit.prevent="changeAddress">
       <p>Where should your deliveries go from your next one, on {{ dayLabel(c.nextChargeOn!) }}?</p>
       <div class="sf-sub__fields">
-        <label class="sf-field sf-sub__full">
-          Street address
-          <input v-model="address.line1" class="sf-input" autocomplete="address-line1" :aria-invalid="!!addressError && !address.line1.trim()">
-        </label>
-        <label class="sf-field">
-          City
-          <input v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!addressError && !address.city.trim()">
-        </label>
-        <label v-if="regionLabel" class="sf-field">
-          {{ regionLabel }}
-          <input v-model="address.region" class="sf-input" autocomplete="address-level1">
-        </label>
-        <label class="sf-field">
-          {{ postcodeLabel }}
-          <input v-model="address.postalCode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!addressError && !address.postalCode.trim()">
-        </label>
+        <div class="sf-field sf-sub__full">
+          <label :for="`${ids}-line1`">Street address</label>
+          <input :id="`${ids}-line1`" v-model="address.line1" class="sf-input" autocomplete="address-line1" :aria-invalid="!!addressErrors.line1" :aria-describedby="addressErrors.line1 ? `${ids}-line1-err` : undefined">
+          <span v-if="addressErrors.line1" :id="`${ids}-line1-err`" class="sf-field__error">{{ addressErrors.line1 }}</span>
+        </div>
+        <div class="sf-field">
+          <label :for="`${ids}-city`">City</label>
+          <input :id="`${ids}-city`" v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!addressErrors.city" :aria-describedby="addressErrors.city ? `${ids}-city-err` : undefined">
+          <span v-if="addressErrors.city" :id="`${ids}-city-err`" class="sf-field__error">{{ addressErrors.city }}</span>
+        </div>
+        <div v-if="regionLabel || regionRequired(address.country)" class="sf-field">
+          <label :for="`${ids}-region`">{{ regionLabel ?? 'State' }}{{ regionRequired(address.country) ? '' : ' (optional)' }}</label>
+          <input :id="`${ids}-region`" v-model="address.region" class="sf-input" autocomplete="address-level1" :aria-invalid="!!addressErrors.region" :aria-describedby="addressErrors.region ? `${ids}-region-err` : undefined">
+          <span v-if="addressErrors.region" :id="`${ids}-region-err`" class="sf-field__error">{{ addressErrors.region }}</span>
+        </div>
+        <div class="sf-field">
+          <label :for="`${ids}-postalCode`">{{ postcodeLabel }}</label>
+          <input :id="`${ids}-postalCode`" v-model="address.postalCode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!addressErrors.postalCode" :aria-describedby="addressErrors.postalCode ? `${ids}-postalCode-err` : undefined">
+          <span v-if="addressErrors.postalCode" :id="`${ids}-postalCode-err`" class="sf-field__error">{{ addressErrors.postalCode }}</span>
+        </div>
         <label class="sf-field">
           Country
           <select v-model="address.country" class="sf-input" autocomplete="country-name">
@@ -421,7 +429,6 @@ function cancel(): void {
           </select>
         </label>
       </div>
-      <p v-if="addressError" class="sf-field__error" role="alert">{{ addressError }}</p>
       <div class="sf-sub__ask-actions">
         <button type="submit" class="sf-button">Save address</button>
         <button type="button" class="sf-button sf-button--secondary" @click="close">Keep my address</button>
