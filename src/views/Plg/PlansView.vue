@@ -59,8 +59,9 @@ function initialCycle(): BillingCycle {
 }
 const cycle = ref<BillingCycle>(initialCycle())
 // The tab is in the address: a page that is closed to the account opens the plans on its own cloud (?cloud=service).
+// Without one, the first cloud that has a plan in the cart: "Back to plans" from checkout.
 const cloudKey = computed<PlgCloud>({
-  get: () => (PLAN_CATALOG.find(c => c.cloud === queryValue('cloud')) ?? PLAN_CATALOG[0]!).cloud,
+  get: () => (PLAN_CATALOG.find(c => c.cloud === queryValue('cloud')) ?? PLAN_CATALOG.find(c => queryValue(c.cloud)) ?? PLAN_CATALOG[0]!).cloud,
   set: cloud => void router.replace({ query: { ...route.query, cloud } }),
 })
 

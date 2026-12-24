@@ -295,7 +295,6 @@ function isLocked(group: NavGroup) {
 function isItemLocked(item: NavItem): boolean {
   // PLG entitlement locks (e.g. SMS excluded from trials / Build tier).
   if (item.plgLock === 'sms' && !plgStore.entitlements.sms) return true
-  if (!item.external && isClosed(item.route)) return true
   if (!item.requires) return false
   return Array.isArray(item.requires)
     ? !accountsStore.hasAnySubscription(item.requires)

@@ -32,7 +32,7 @@ declare module 'vue-router' {
     requires?: SubscriptionKey
     /** Passes when the account holds ANY of these — for surfaces shared by more than one cloud. */
     requiresAny?: SubscriptionKey[]
-    /** The clouds this page belongs to: closed to a signed-up account whose plan holds none of them (see access.ts). */
+    /** The clouds this page belongs to: closed once the account's trial has ended and its plan holds none of them (see access.ts). */
     clouds?: SubscriptionKey[]
     /** Sales Orders rendered as the retail transactions log (POS-only, retail columns). */
     posMode?: boolean

@@ -90,6 +90,12 @@ test('Marketing and Service pages close when a signed-up trial ends, and open ag
     accounts.switchTo(sample.id)
     assert.deepEqual(pages(accounts), ['marketing', 'service'], sample.name)
   }
+  // Bought early, a cloud closes nothing else before the trial is over.
+  const early = signUp()
+  early.plg.activatePaidPlan({ selections: { commerce: 'essential' }, cycle: 'monthly' })
+  assert.deepEqual(pages(early.accounts), ['marketing', 'service'])
+  early.plg.states[early.id]!.trialEndsAt = new Date(Date.now() - 1000).toISOString()
+  assert.deepEqual(pages(early.accounts), [])
 })
 
 test('a demo state for a trial leaves a demo account as open as it was', () => {

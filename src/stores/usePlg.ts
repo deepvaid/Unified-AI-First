@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
-import { cloudsHeld, endCancelled, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
+import { trialOver, cloudsHeld, endCancelled, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
 
 /**
  * PLG (Product-Led Growth) subscription state — trial lifecycle, per-cloud
@@ -654,6 +654,9 @@ export const usePlgStore = defineStore('plg', () => {
   accounts.followPlans((account) => {
     const state = states.value[account.id]
     return state ? cloudsHeld(state, !!account.owner) : null
+  }, (account) => {
+    const state = states.value[account.id]
+    return !!account.owner && !!state && trialOver(state)
   })
 
   function stateFor(accountId: string): PlgAccountState {

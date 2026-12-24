@@ -1035,6 +1035,8 @@ function onSetupAction(action: string) {
 }
 
 function openProductRoute(routeName: string) {
+  const refused = intents.refusal(routeName)
+  if (refused) return void pushToast(refused)
   endLive()
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId.value, { routeName })
@@ -1045,6 +1047,8 @@ function openProductRoute(routeName: string) {
 }
 
 function reviewDraft(draftId: number) {
+  const refused = intents.refusal('CreateCampaign')
+  if (refused) return void pushToast(refused)
   endLive()
   onboarding.markHandoff()
   trackDaVinciOnboardingEvent('draft_opened', accountId.value, { draftId })
