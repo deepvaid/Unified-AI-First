@@ -14,7 +14,7 @@ import type { DashboardBarListData, DashboardBreakdownData, DashboardGaugeData }
 import { formatCurrency } from '../utils/formatCurrency.ts'
 import { operatingTotal } from './inputs.ts'
 import type { ProfitInputs } from './inputs.ts'
-import { amountOf, bookOf, buildStatement, costShares, netOf, shareOf } from './statement.ts'
+import { amountOf, bookOf, buildStatement, costShares, netOf, shareOf, soldFor } from './statement.ts'
 import type { LineKey, SaleFact, SaleLine } from './statement.ts'
 
 // ── What a sale is, to this view ─────────────────────────────────────────────
@@ -256,7 +256,7 @@ function tallyCategories(scope: readonly OwnerSale[]): Map<string, CategoryTally
       const label = line.category ?? (sale.kind === 'store' ? IN_STORE_RANGE : OTHER_PRODUCTS)
       const row = tally.get(label) ?? { revenue: 0, cost: 0 }
       row.revenue += line.revenue
-      row.cost += line.cost ?? line.revenue * shares[bookOf(sale)]
+      row.cost += line.cost ?? soldFor(line) * shares[bookOf(sale)]
       tally.set(label, row)
     }
   }

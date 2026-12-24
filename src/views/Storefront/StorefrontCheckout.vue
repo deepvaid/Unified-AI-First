@@ -568,9 +568,8 @@ const shipTo = computed(() => (delivery.value === 'pickup'
   ? 'Collect in store'
   : usesBook.value ? (shipToSaved.value ? `${shipToSaved.value.line1}, ${shipToSaved.value.city}` : '') : `${address.address1}, ${address.city}`))
 /**
- * The address goes with the order for a store that keeps it, and always for an approved trade
- * buyer (it is their application's, not a made-up one); "Collect in store" stands in for the
- * street on a pickup. A buyer with an address book sends the address chosen from it, with who
+ * The address typed goes with the order; "Collect in store" stands in for the street on a
+ * pickup. A buyer with an address book sends the address chosen from it, with who
  * receives it, and their own billing address.
  */
 const customer = computed<CheckoutCustomer>(() => ({
@@ -584,8 +583,7 @@ const customer = computed<CheckoutCustomer>(() => ({
           : shipToSaved.value ? { address: fromBook(shipToSaved.value) } : {}),
         ...(billToSaved.value ? { billingAddress: fromBook(billToSaved.value) } : {}),
       }
-    : profile.keepsAddress || buyer.value
-    ? {
+    : {
         address: delivery.value === 'pickup'
           ? { line1: 'Collect in store', city: '', region: '', postalCode: '', country: address.country }
           : {
@@ -595,8 +593,7 @@ const customer = computed<CheckoutCustomer>(() => ({
                 ? { name: `${address.firstName} ${address.lastName}`.trim() + `, ${address.company.trim()}` }
                 : {}),
             },
-      }
-    : {}),
+      }),
 }))
 
 // ── Paying ───────────────────────────────────────────────────────────
@@ -1973,6 +1970,16 @@ button.sf-co__progress-step:focus-visible {
 }
 
 /* The checkout's own look from its builder (checkoutLookVars): headings, secondary buttons and links. */
+.sf-co__step-title,
+.sf-co__summary-title,
+.sf-co__express-title {
+  font-family: var(--sf-heading-font, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.sf-co__num {
+  font-family: var(--sf-body-font, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
 .sf-co__step-title,
 .sf-co__summary-title,
 .sf-co__express-title,

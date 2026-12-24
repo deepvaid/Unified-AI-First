@@ -84,6 +84,16 @@ test('cost of goods uses cost prices, and the average cost share where a product
   assert.equal(cogs.action, 'refine')
 })
 
+test('money given back takes nothing off what the goods cost, with a cost price or without', () => {
+  const before = business()
+  const after = business()
+  // Half of the second order, and a quarter of the third, given back.
+  Object.assign(after[1]!, { returned: 250, lines: [{ ...line(200, 240), sold: 400 }, { ...line(50, null, 'Lock'), sold: 100 }] })
+  Object.assign(after[2]!, { returned: 75, lines: [{ ...line(225, 180), sold: 300 }] })
+  const cogs = (facts: SaleFact[]) => lineOf(buildStatement(facts, facts, none, whole), 'cogs').amount
+  assert.equal(cogs(after), cogs(before))
+})
+
 test('with a cost price on everything, cost of goods is from data', () => {
   const facts = [sale({ lines: [line(100, 60)] })]
   const cogs = lineOf(buildStatement(facts, facts, none, whole), 'cogs')

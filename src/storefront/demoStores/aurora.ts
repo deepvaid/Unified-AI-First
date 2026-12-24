@@ -69,7 +69,7 @@ export const AURORA_BLUEPRINT: DemoStoreBlueprint = {
       sizeCharts: auroraSizeCharts(ctx),
       // Delivery only: the store has no shop to collect from. The order keeps the address
       // typed at checkout, so the shopper's order page and the admin order show it.
-      checkout: { ...checkoutProfile(currency), keepsAddress: true, pickup: false, expressDelivery: false },
+      checkout: { ...checkoutProfile(currency), pickup: false, expressDelivery: false },
     }
   },
   history() {
