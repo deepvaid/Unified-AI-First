@@ -161,14 +161,22 @@ test('who bought in the last days is about as many as the shop’s own orders sa
   const share = (patch: Partial<StoredCriterion>) => criterionShare(placed({ recencyValue: '60', ...patch }))
   assert.ok(Math.abs(share({}) + share({ frequency: 'Nothing' }) - 1) < 1e-9)
   assert.ok(share({ frequency: 'At Least', frequencyValue: '2' }) < share({}))
-  for (const n of ['0', '2', '5']) {
-    const times = (frequency: string) => share({ frequency, frequencyValue: n })
-    assert.ok(Math.abs(times('Equal To') + times('Not Equal To') - 1) < 0.051, `equal to ${n} and not`)
-  }
+  // Counts that say the same, or the opposite, agree.
+  const times = (frequency: string, n: number, to = 0) =>
+    criterionShare(c({ category: 'Purchase Activity', field: 'Placed Orders', frequency, frequencyValue: String(n), frequencyValueTo: String(to) }))
+  const same = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} and ${b}`)
+  for (const n of [0, 1, 2, 5]) same(times('Equal To', n) + times('Not Equal To', n), 1, `equal to ${n} or not`)
+  same(times('Equal To', 0), times('Nothing', 0), 'none')
+  same(times('Between', 0, 2), times('At Most', 2), 'up to 2')
+  same(times('Equal To', 1) + times('At Least', 2), times('At Least Once', 0), 'once, or more often')
+  assert.ok(times('Between', 2, 3) < times('Between', 2, 100))
   assert.ok(share({ frequency: 'Not Equal To', frequencyValue: '5' }) > 0.9)
   // The same days in other words.
   assert.equal(share({ recency: 'Less Than', recencyValue: '30' }), share({ recencyValue: '30' }))
   assert.equal(share({ recency: 'Between', recencyValue: '2026-11-01', recencyValueTo: '2026-11-30' }), share({ recencyValue: '30' }))
+  const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10)
+  assert.equal(share({ recency: 'Between', recencyValue: day(-30), recencyValueTo: day(300) }), share({ recency: 'After', recencyValue: day(-30) }))
+  assert.equal(share({ frequency: 'At Least', frequencyValue: '2', recencyValue: '1000' }), times('At Least', 2))
   assert.equal(share({ recency: 'On', recencyValue: '2026-11-01' }), share({ recency: 'Today' }))
 })
 
@@ -181,5 +189,6 @@ test('small orders have their buyers too, and a higher amount moves the count th
     const real = orders.filter((o) => o.total > amount).length / orders.length
     assert.ok(Math.abs(rule('Greater Than', String(amount)) / all - real) < 0.1, `over $${amount}: the orders say ${real}`)
   }
+  assert.ok(rule('Not Equal To', '5000') > all * 0.9 && rule('At Most', '0') < rule('At Most', '1') + 1e-9)
   assert.ok(rule('Less Than', '25') < rule('Less Than', '50') && rule('Less Than', '50') < rule('Less Than', '500'))
 })

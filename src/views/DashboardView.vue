@@ -292,7 +292,8 @@ function selectGoalPeriod(period: GoalPeriod) {
   dashboardsStore.updateDashboardFilters(accountId.value, activeDashboard.value.id,
     withPresetDates({ ...activeFilters.value, rangePreset: goalPresets[period] }))
 }
-watch(() => activeFilters.value.rangePreset, preset => {
+// With the account: another one can be on the same dates, and its goals come with the period kept for it.
+watch([accountId, () => activeFilters.value.rangePreset], ([, preset]) => {
   const period = (Object.keys(goalPresets) as GoalPeriod[]).find(key => goalPresets[key] === preset)
   if (period) profit.goalPeriod = period
 }, { immediate: true })

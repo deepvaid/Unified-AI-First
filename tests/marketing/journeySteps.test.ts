@@ -6,7 +6,7 @@ import { register } from 'node:module'
 register('../support/appImports.mjs', import.meta.url)
 
 const { catalogByKind, fieldError, makeNode, nameTrigger } = await import('@/stores/journeyFlowData')
-const { addNodeAfter, buildSegments, canMoveStep, swapWithNext } = await import('@/composables/useFlowTree')
+const { addNodeAfter, buildSegments, canMoveStep, flowValidation, swapWithNext } = await import('@/composables/useFlowTree')
 
 /** Trigger, email, SMS, then a yes/no split with two steps under Yes and none under No, then two steps and End. */
 const flow = () => [
@@ -84,6 +84,9 @@ test('a second End is not added at an End, nor just before one', () => {
   // A branch that stops without one still gets it.
   const own = addNodeAfter(nodes, 'yes', catalogByKind['end']!)
   assert.deepEqual(nodes.find((n) => n.id === 'yes')!.children, [own.id])
+  // An End put before steps says they never run.
+  addNodeAfter(nodes, 'start', catalogByKind['end']!)
+  assert.equal(flowValidation(nodes).filter((i) => i.message.includes('never run')).length, 1)
 })
 
 test('a delay is never less than nothing', () => {

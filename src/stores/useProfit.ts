@@ -211,11 +211,13 @@ export const useProfitStore = defineStore('profit', () => {
   const goalPeriodKey = () => `mp_goal_period_v1:${accounts.activeId}`
   const goalPeriod = ref<GoalPeriod>(readGoalPeriod(browserStorage(), goalPeriodKey()))
   /** The period last chosen on the goals: the dashboard shows them for its own dates, which is not a choice. */
+  const chosenPeriods = new Map<string, GoalPeriod>()
   function showKeptGoalPeriod() {
-    goalPeriod.value = readGoalPeriod(browserStorage(), goalPeriodKey())
+    goalPeriod.value = chosenPeriods.get(goalPeriodKey()) ?? readGoalPeriod(browserStorage(), goalPeriodKey())
   }
   function chooseGoalPeriod(period: GoalPeriod) {
     goalPeriod.value = period
+    chosenPeriods.set(goalPeriodKey(), period)
     try {
       browserStorage()?.setItem(goalPeriodKey(), period)
     } catch { /* Kept for this session only. */ }

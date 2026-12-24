@@ -284,6 +284,9 @@ export function flowValidation(nodes: FlowNode[]): FlowIssue[] {
       issues.push({ level: 'warning', nodeId: n.id, message: `"${n.title}" has an empty branch.` })
     }
   }
+  for (const n of nodes) {
+    if (isEnd(n) && n.children.some(Boolean)) issues.push({ level: 'warning', nodeId: n.id, message: `Contacts leave at "${n.title}": the steps after it never run.` })
+  }
   if (nodes.length > 0 && !nodes.some(isEnd)) {
     issues.push({ level: 'warning', message: 'No explicit End step — contacts exit after their last step.' })
   }
