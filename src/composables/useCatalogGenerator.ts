@@ -337,6 +337,9 @@ interface KindMatch {
   word: string
 }
 
+/** Whether a text names a kind of product this drafts ("a men's trail running shoe"). */
+export const namesProductKind = (text: string): boolean => !!detectKind(text)
+
 function detectKind(text: string): KindMatch | undefined {
   const kind = KINDS.find((k) => k.test.test(text))
   if (!kind) return undefined

@@ -73,7 +73,7 @@ export function useDaVinciContext() {
     ).length
     const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length
     lines.push(
-      `Orders needing action: ${count(awaitingFulfilment)} awaiting fulfilment, ${count(paymentIssues)} with payment pending, ${count(returns)} return requests`,
+      `Orders needing action (all listed in Sales Orders): ${count(awaitingFulfilment)} awaiting fulfilment, ${count(paymentIssues)} with payment pending, ${count(returns)} return requests`,
     )
 
     // The same tally of order lines and the same 30 days as the dashboard's "Sales by product name" widget.

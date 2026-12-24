@@ -765,9 +765,10 @@ export function useDaVinciIntents() {
     })
     if (!result.ok) return buildFallback(result.failure)
     const smart = result.reply
-    // The page it names is offered only when the merchant asked where something is: asked for advice or a
-    // figure, the model still tends to name one, and a button nobody asked for is noise.
-    const named = smart.placeId && asksTheWay(trimmed) ? placeById(smart.placeId) : undefined
+    // The page it means is offered when the merchant asked where something is, or when the answer sends them
+    // there by name. Otherwise the model still tends to give one, and a button nobody expects is noise.
+    const meant = smart.placeId ? placeById(smart.placeId) : undefined
+    const named = meant && (asksTheWay(trimmed) || smart.reply.includes(meant.label)) ? meant : undefined
     // The takeaway's button is named after the page it opens, and is there only when the account can open it.
     const at = smart.card?.placeId && !named ? placeById(smart.card.placeId) : undefined
     const opens = at && !placeRef(at).locked ? at : undefined

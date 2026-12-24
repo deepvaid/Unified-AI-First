@@ -14,10 +14,10 @@ import { PROMPTS, PROMPT_NOW, type ExpectedLane, type Prompt } from './promptSet
 const OPEN = new Set<string>([])
 
 /**
- * Requests the rules cannot read: a misspelt key word, a product with no such word. They go to the advisor,
+ * Requests the rules cannot read: a misspelt key word. They go to the advisor,
  * which writes them out as one Da Vinci can answer itself (`request` in src/server/gemini.ts).
  */
-const WRITTEN_OUT = new Set(['catalog-03', 'catalog-06', 'messy-01', 'messy-08', 'messy-09'])
+const WRITTEN_OUT = new Set(['messy-01', 'messy-08', 'messy-09', 'messy-12', 'messy-13', 'messy-14'])
 
 const laneOf = (decision: RouteDecision): ExpectedLane => {
   switch (decision.lane) {

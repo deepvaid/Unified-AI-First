@@ -69,7 +69,7 @@ const WORKED_OUT: [RegExp, (match: RegExpExecArray, now: Date) => RevenuePeriod 
   [/\b(?:christmas|xmas)(?: day)?\b/, (_, now) => oneDay(latest(11, 25, now), now)],
   [/\bnew year(?:'|’)?s eve\b/, (_, now) => oneDay(latest(11, 31, now), now)],
   [/\bnew year(?:'|’)?s(?: day)?\b/, (_, now) => oneDay(latest(0, 1, now), now)],
-  [/\b(?:last|past) 24 hours\b/, (_, now) => preset('today', 'today')],
+  [/\b(?:last|past) 24 hours\b/, () => preset('today', 'today')],
 ]
 /** A time of the year with no dates of its own here. */
 const UNREAD = /\b(?:(?:last|this|next|over|during|since) (?:the )?)?(?:easter|thanksgiving|halloween|valentine(?:'|’)?s(?: day)?|holidays?(?: season)?|summer|winter|spring|autumn|fall)\b/

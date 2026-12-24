@@ -9,6 +9,7 @@
 
 import type { DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
 import type { DashboardDatePreset } from '../stores/dashboards/types.ts'
+import { namesProductKind } from '../composables/useCatalogGenerator.ts'
 import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
 import { matchPlaces } from './places.ts'
@@ -76,6 +77,9 @@ const CAMPAIGN_B = /send .*(?:email|campaign)|email .*(?:blast|campaign)/
 const CAMPAIGN_METRIC = /\bcampaigns?\s+(?:revenue|sales|performance|sends?|opens?|clicks?|results?|stats?|analytics|report|metrics?|roi|conversions?|orders?)\b/g
 const ENGINE = /\brecommendation(?:s)?\s+(?:engine|widget|type)\b|which\s+(?:recommendation|engine)|\bengine\b.*\b(?:use|pick|choose|recommend)\b|shoppers\s+(?:should\s+)?see/
 const PRODUCT = /\b(?:add|create|draft|write)\b.*\b(?:product|item|sku)\b|\bproduct description\b|\b(?:write|draft|create|rewrite|improve)\b.*\bdescriptions? (?:for|of)\b/
+/** "Add a men's trail running shoe": a thing to sell, named by its kind, without the word "product". */
+const ADDS_A_THING = /^(?:please |can you |could you |i want to |i'd like to )?(?:add|create|draft|list|sell) (?:an?|some|new|the|my) /
+const isProductAsk = (t: string): boolean => PRODUCT.test(t) || (ADDS_A_THING.test(t) && !/\b(?:segments?|audiences?|campaigns?|journeys?|automations?|coupons?|discounts?|contacts?|customers?|orders?|users?|pages?|forms?|lists?|tags?|widgets?|charts?|tables?)\b/.test(t) && namesProductKind(t))
 /** A product to ADD, not a text about one: "Add a product called Trail Lamp", and not "Write a product description for…". */
 export const asksForNewProduct = (text: string): boolean => {
   const t = prepare(text)
@@ -168,7 +172,7 @@ export function classifyIntent(text: string): DvIntentKind {
   if (asksToCreate && JOURNEY_GOAL.test(t) && !SEGMENT_MAKE.test(t)) return 'journey'
 
   if (ENGINE.test(t)) return 'engine'
-  if (!isReviewQuestion && !howTo && !asksForAnswer && PRODUCT.test(t) && !NOT_PRODUCT_COPY.test(t)) return 'product'
+  if (!isReviewQuestion && !howTo && !asksForAnswer && isProductAsk(t) && !NOT_PRODUCT_COPY.test(t)) return 'product'
   if (isRevenueStatus(t)) return 'revenue'
   if (!isReviewQuestion && isSegmentCreate(t)) return 'segment'
   return 'fallback'

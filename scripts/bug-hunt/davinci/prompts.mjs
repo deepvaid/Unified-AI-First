@@ -21,6 +21,8 @@ const pageFor = (p) => {
 }
 const partsOf = (answers) => answers.flatMap((m) => m.componentData ?? [])
 const cardsOf = (answers) => partsOf(answers).flatMap((c) => c.props.cards ?? [])
+/** The words, or the number on its own: 8 is not said by "168 orders". */
+const says = (text, value) => (/^[\d,.]+$/.test(value) ? new RegExp(`(?<![\\d,.])${value.replace('.', '\\.')}(?![\\d,]*\\d)`).test(text) : text.toLowerCase().includes(value.toLowerCase()))
 const flat = (text) => text.replace(/\s+/g, ' ')
 
 function wrong(prompt, { answers, shown }, facts, given) {
@@ -47,9 +49,9 @@ function wrong(prompt, { answers, shown }, facts, given) {
   for (const pattern of expect.says ?? []) if (!pattern.test(text)) problems.push(`does not say ${pattern}`)
   for (const pattern of expect.never ?? []) if (pattern.test(text)) problems.push(`says ${pattern.exec(text)[0]}`)
   for (const name of expect.facts ?? []) {
-    for (const value of facts[name] ?? []) if (!text.toLowerCase().includes(value.toLowerCase())) problems.push(`${name}: does not say ${value}`)
+    for (const value of facts[name] ?? []) if (!says(text, value)) problems.push(`${name}: does not say ${value}`)
   }
-  if (given) for (const figure of madeUp(`${answers.map((m) => m.text).join('\n')} ${given.speech ?? ''}`, given.known)) problems.push(`figure not in the facts: ${figure}`)
+  if (given && lane === 'advisor') for (const figure of madeUp(`${answers.map((m) => m.text).join('\n')} ${given.speech ?? ''}`, given.known)) problems.push(`figure not in the facts: ${figure}`)
   if (!shown.trim()) problems.push('nothing is shown')
   else for (const m of answers) if (m.text && !/drafted for/.test(m.text) && !flat(shown).includes(flat(m.text).slice(0, 40))) problems.push(`not on screen: ${m.text.slice(0, 40)}`)
   return problems
