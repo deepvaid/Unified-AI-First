@@ -158,7 +158,6 @@ if (route.query.source === 'davinci' && targetAccountId.value) {
   const campaignSession = onboarding.peek(targetAccountId.value)
   if (setupSession && isStartedSetupStage(setupSession.stage)) {
     setupStore.begin(targetAccountId.value)
-    copilot.beginOnboarding(targetAccountId.value)
     copilot.open()
     if (!copilot.resumeMessage && messages.value.length === 0) {
       copilot.queueResume(setupHandoffFollowText(setupGuide.taskById(setupSession.currentTaskId)))
@@ -399,7 +398,10 @@ function setUiMode(mode: 'text' | 'voice') {
   if (mode === 'voice' && !voice.sttSupported) return
   uiMode.value = mode
   if (mode === 'text') stopVoiceActivity()
-  else resetOrbit()
+  else {
+    resetOrbit()
+    voice.setMuted(false) // asked to talk: voice turned off on the voice page would have left it silent here
+  }
   // The parts of the panel are swapped: the keyboard goes to the one that took their place.
   void nextTick(() => {
     if (!document.activeElement || document.activeElement === document.body) focusFirst()
@@ -410,7 +412,8 @@ function toggleTts() {
   const next = !readAloudOn.value
   ttsEnabled.value = next
   writeStored('davinci-drawer-tts', next ? '1' : '0')
-  if (!next) copilot.setReadAloud(false)
+  if (next) voice.setMuted(false) // the same switch as the voice page's
+  else copilot.setReadAloud(false)
   if (!next && !isVoiceMode.value) voice.cancelSpeech()
 }
 
@@ -603,8 +606,7 @@ function onSetupOnboardingAction(action: string) {
         ? setupHandoffFollowText(setupOnboarding.currentTask.value)
         : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.',
     )
-    copilot.openBeside()
-    void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
+    void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } }).then(() => copilot.openBeside())
     return
   }
   const response = setupOnboarding.handleAction(action)
@@ -634,12 +636,11 @@ function openCampaignDraft(draftId: number) {
   onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
-  copilot.openBeside()
   void router.push({
     name: 'CreateCampaign',
     params: { accountId },
     query: { id: String(draftId), source: 'davinci' },
-  })
+  }).then(() => copilot.openBeside())
 }
 
 function openCampaignPrerequisite(action: string, card: CampaignOnboardingProps) {
@@ -651,8 +652,7 @@ function openCampaignPrerequisite(action: string, card: CampaignOnboardingProps)
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId, { routeName })
   copilot.queueResume('I’m still with you. Complete this step, then I’ll check campaign readiness again.')
-  copilot.openBeside()
-  void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
+  void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } }).then(() => copilot.openBeside())
 }
 
 function onCampaignOnboardingAction(action: string, readiness: CampaignOnboardingProps) {
@@ -921,6 +921,7 @@ function catalogDraftMessage(outcome: CatalogGenSuccess, ctx: CatalogContext, st
     mode: ctx.mode,
     field: ctx.field,
     productId: ctx.productId,
+    product: ctx.product,
     draft: outcome.draft,
     current: outcome.current,
     keys: outcome.keys,
@@ -984,6 +985,7 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
       target: card.target,
       fields,
       keys,
+      product: card.product,
     })
   } finally {
     applyingDraftId.value = null

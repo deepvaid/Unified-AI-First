@@ -10,6 +10,7 @@ import { useCopilotStore } from '@/stores/useCopilot'
 import { useRbacStore } from '@/stores/useRbac'
 import { shortDate } from '@/stores/dashboards/period'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { isoDate } from '@/segments/describedDates'
 
 // The jobs Da Vinci does in the account (src/davinci/jobs/ask.ts reads them from the merchant's words). Each
 // is prepared here: the app looks up what was named, never the advisor, and a card shows exactly what will
@@ -36,7 +37,7 @@ export function useDaVinciJobs() {
   const show = (reply: string, card: JobCardProps, rest: Partial<DvIntentResult> = {}): DvIntentResult => say(reply, { cards: [{ type: 'job', props: card }], ...rest })
 
   /** Asks for the one thing that is missing, and waits for it. */
-  function askFor(slot: 'order' | 'off', said: string, reply: string, quickReplies?: DvIntentResult['quickReplies']): DvIntentResult {
+  function askFor(slot: 'order' | 'off' | 'amount', said: string, reply: string, quickReplies?: DvIntentResult['quickReplies']): DvIntentResult {
     const pending = { intent: 'job' as const, slot, context: { said } }
     copilot.pendingSlot = pending
     return say(reply, { pending, quickReplies })
@@ -64,7 +65,8 @@ export function useDaVinciJobs() {
       const name = order.customer.name.toLowerCase().split(' ')
       return words.every((word) => name.includes(word))
     }
-    return newestFirst(commerce.orders.filter(isThem))
+    const theirs = newestFirst(commerce.orders.filter(isThem))
+    return named.latest ? theirs.slice(0, 1) : theirs
   }
   const latestDay = () => commerce.orders.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
 
@@ -100,7 +102,7 @@ export function useDaVinciJobs() {
   const about = (order: Order) => `Order ${order.orderNumber}`
   const notFound = (named: OrderNamed): string =>
     named.by === 'number' ? `I can’t find an order ${named.number} in this account. Check the number, or give me the customer’s name.`
-      : named.by === 'customer' ? `I can’t find an order from ${named.name}. Check the spelling, or give me the order number.`
+      : named.by === 'customer' ? `I can’t find an order from a customer called ${named.name}. Check the spelling, or give me the order number.`
         : 'There are no orders in this account yet.'
 
   function severalOrders(orders: Order[], reply: string, act: (order: Order) => JobAct): DvIntentResult {
@@ -138,7 +140,12 @@ export function useDaVinciJobs() {
     if (!may('commerce.orders.manage')) return say(`Your role can’t ${verb} orders. Someone who manages orders can do it on the order’s page.`)
     if (!ask.order) return askFor('order', said, `Which order should I ${verb}? Give me its number, or the customer’s name.`)
     const start = refund ? ('refund' as const) : ('cancel' as const)
-    const act = (order: Order): JobAct => ({ kind: 'open-order', orderId: order.id, start, ...(ask.amount ? { amount: ask.amount } : {}) })
+    /** What was asked for of this order: an amount, a share of what is left, its shipping. Null is all of it. */
+    const amountOf = (order: Order): number | null => {
+      if (ask.amount || !ask.part) return ask.amount
+      return ask.part === 'shipping' ? parseFloat(order.shipping) || 0 : Math.round(leftToRefund(order) * ask.part * 100) / 100
+    }
+    const act = (order: Order): JobAct => ({ kind: 'open-order', orderId: order.id, start, ...(amountOf(order) ? { amount: amountOf(order)! } : {}) })
     const orders = ordersNamed(ask.order)
     if (!orders.length) return say(notFound(ask.order))
     const possible = orders.filter((order) => (refund ? refundState(order) : commerce.cancelStateOf(order)).allowed)
@@ -150,12 +157,14 @@ export function useDaVinciJobs() {
       return show(`Order ${order.orderNumber} can’t be ${refund ? 'refunded' : 'cancelled'}: ${why}.`, orderCard(order, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: order.id } }), { about: about(order) })
     }
     const left = leftToRefund(order)
-    if (refund && ask.amount && ask.amount > left) return say(`Order ${order.orderNumber} has ${money(left, order.currency)} left to refund, so ${money(ask.amount, order.currency)} is too much. How much should it be?`)
+    const amount = amountOf(order)
+    if (refund && ask.part === 'shipping' && !amount) return askFor('amount', `refund order ${order.orderNumber}`, `Order ${order.orderNumber} was sent free of charge, so there is no shipping to give back. How much should I refund instead?`)
+    if (refund && amount && amount > left) return askFor('amount', `refund order ${order.orderNumber}`, `Order ${order.orderNumber} has ${money(left, order.currency)} left to refund, so ${money(amount, order.currency)} is too much. How much should it be?`)
     const card = orderCard(order, { label: refund ? 'Review the refund' : 'Review the cancellation', does: 'open', act: act(order) })
-    if (refund) card.rows = [{ label: 'Refund', value: money(ask.amount ?? left, order.currency) }, ...(card.rows ?? [])]
+    if (refund) card.rows = [{ label: 'Refund', value: money(amount ?? left, order.currency) }, ...(card.rows ?? [])]
     return show(
       refund
-        ? `I’ll open order ${order.orderNumber} with a refund of ${money(ask.amount ?? left, order.currency)} filled in. You choose the reason and confirm it there.`
+        ? `I’ll open order ${order.orderNumber} with a refund of ${money(amount ?? left, order.currency)} filled in. You choose the reason and confirm it there.`
         : `I’ll open order ${order.orderNumber} at the cancellation. You check what it does and confirm it there.`,
       card,
       { about: about(order) },
@@ -198,23 +207,27 @@ export function useDaVinciJobs() {
 
   function newCoupon(ask: Extract<JobAsk, { job: 'new-coupon' }>, said: string): DvIntentResult {
     if (!may('commerce.products.edit')) return say('Your role can’t create coupons. Someone who manages the catalog can do it in Promotions.')
-    if (!ask.off) return askFor('off', said, 'How much should it take off? For example 20%, or $10.', ['10%', '20%', '$10'].map((off) => ({ label: `${off} off`, value: `${off} off`, icon: 'badge-percent' })))
+    const noShipping = ask.freeShipping && !ask.off ? 'A coupon here can’t give free shipping. It takes a percentage or an amount off the order. ' : ''
+    if (!ask.off) return askFor('off', said, `${noShipping}How much should it take off? For example 20%, or $10.`, ['10%', '20%', '$10'].map((off) => ({ label: `${off} off`, value: `${off} off`, icon: 'badge-percent' })))
     const { type, value } = ask.off
     if (type === 'Percentage' ? value < 1 || value > 100 : value <= 0) return say(`${value}% is not a discount I can set. Give me a number from 1 to 100.`)
     if (ask.unread) return say(`I can’t tell which day “${ask.unread}” is. Give me a date, such as “until December 31”.`)
     if (ask.ends && ask.ends < ask.starts) return say(`It would end on ${day(ask.ends)}, before it starts on ${day(ask.starts)}. Which dates do you want?`)
     const off = type === 'Percentage' ? `${value}% off` : `${money(value)} off`
-    const code = ask.code ?? freeCode(`SAVE${value}`)
+    const code = ask.code ?? freeCode(`SAVE${String(value).replace('.', '')}`)
+    // What was asked for that a coupon here has no place for: said, or it would look as if it were set.
+    const unused = [...ask.unused, ...(ask.freeShipping ? ['free shipping'] : [])]
+    const leftOut = unused.length ? ` I left out ${unused.map((words) => `“${words}”`).join(' and ')}: a coupon made here works on every order.` : ''
     if (ask.code && taken(ask.code)) return say(`The code ${ask.code} is already in use. Say another code, or leave it out and I’ll choose one.`)
     // Offered where coupons are used at a checkout of the shop's own.
     const channels = ['Online Store']
     const input: PromotionInput = {
       title: `${off}${ask.ends ? ` until ${shortDate(parseLocalDateKey(ask.ends))}` : ''}`,
       method: 'Order', mechanism: 'Code', code, discountType: type, value,
-      salesChannels: channels, startDate: ask.starts, endDate: ask.ends ?? undefined, status: 'Active', limit: null,
+      salesChannels: channels, startDate: ask.starts, endDate: ask.ends ?? undefined, status: 'Active', limit: ask.limit,
     }
     return show(
-      `Here is the coupon: ${off} the whole order with the code ${code}. Check it, then press Create coupon. It is active as soon as you do.`,
+      `Here is the coupon: ${off} the whole order with the code ${code}.${leftOut} Check it, then press Create coupon. It is active ${ask.starts > isoDate(new Date()) ? `from ${day(ask.starts)}` : 'as soon as you do'}.`,
       {
         icon: 'badge-percent',
         title: input.title,
@@ -223,7 +236,7 @@ export function useDaVinciJobs() {
           { label: 'Discount', value: `${off} the order` },
           { label: 'Runs', value: `${day(ask.starts)} to ${ask.ends ? day(ask.ends) : 'no end date'}` },
           { label: 'Works on', value: channels.join(', ') },
-          { label: 'Uses', value: 'No limit' },
+          { label: 'Uses', value: ask.limit ? `${ask.limit.toLocaleString('en-US')} in all` : 'No limit' },
         ],
         button: { label: 'Create coupon', does: 'confirm', act: { kind: 'new-coupon', input } },
         state: 'open',
@@ -254,13 +267,15 @@ export function useDaVinciJobs() {
   function confirm(card: JobCardProps): DaVinciToastInput | null {
     const act = card.button?.act
     if (card.state !== 'open' || act?.kind !== 'new-coupon') return null
+    // The card can be older than the role.
+    if (!may('commerce.products.edit')) return { tone: 'warning', title: 'Your role can’t create coupons', sub: 'Nothing was created.' }
     if (act.input.code && taken(act.input.code)) {
       card.state = 'closed'
       return { tone: 'warning', title: `The code ${act.input.code} is in use by now`, sub: 'Nothing was created. Ask for the coupon again.' }
     }
     const promotion = commerce.createPromotion(act.input)
     card.state = 'done'
-    card.result = `${act.input.code} is active${act.input.endDate ? ` until ${day(act.input.endDate)}` : ''}.`
+    card.result = `${act.input.code} is active${act.input.startDate > isoDate(new Date()) ? ` from ${day(act.input.startDate)}` : ''}${act.input.endDate ? ` until ${day(act.input.endDate)}` : ''}.`
     card.undo = { kind: 'new-coupon', promotionId: promotion.id }
     return null
   }
@@ -277,13 +292,5 @@ export function useDaVinciJobs() {
     return null
   }
 
-  /** The request again, with the answer to the question it was waiting on. */
-  function complete(slot: string, said: string, answer: string): string {
-    const given = answer.trim().replace(/^(?:it(?:'|’)?s |from |for )/i, '')
-    if (slot === 'off') return `${said} ${/^\d+$/.test(given) ? `${given}%` : given}`
-    const which = given.replace(/^(?:order|my|the) /i, '').replace(/\bone\b/i, 'order')
-    return `${said} ${/\d{3,}/.test(which) ? 'order ' : /\b(?:last|latest|newest)\b/i.test(which) ? 'my ' : 'order from '}${which}`
-  }
-
-  return { prepare, complete, open, confirm, undo }
+  return { prepare, open, confirm, undo }
 }

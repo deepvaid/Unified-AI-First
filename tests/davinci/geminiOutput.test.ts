@@ -191,6 +191,20 @@ test('a figure about the store that nobody gave the model is caught; its own fig
   assert.deepEqual(unfoundedFigures('You made $98,400 from 512 orders, with a 62% open rate.', FACTS), ['$98,400', '512 orders', '62% open'])
 })
 
+test('a figure that follows from the facts is not an invented one', () => {
+  const facts = [
+    '- Revenue: last 7 days $123,869 across 741 orders (prior 7 days $125,142); last 30 days $536,717 across 3,068 orders',
+    '- Orders needing action: 168 awaiting fulfilment, 5 with payment pending, 8 return requests',
+    '- Contacts: 54,019 total, 45,250 subscribed',
+    'What is 20% of $500?', // the question counts too
+  ].join('\n')
+  for (const fine of [
+    '181 orders need attention: 168 to ship, 5 with payment pending and 8 returns.', 'That is about $167 an order.', 'You get about 106 orders a day.',
+    '8,769 contacts are not subscribed.', 'Revenue is $1,273 lower than the week before.', '20% of $500 is $100.', 'Ask your last 50 customers for a review.',
+  ]) assert.equal(withoutUnfounded(fine, facts), fine, fine)
+  for (const invented of ['You lost $9,200 on returns.', '412 orders are late.', 'Your best day made $41,000.', 'You have 23,500 contacts in Texas.']) assert.equal(withoutUnfounded(invented, facts), '', invented)
+})
+
 test('the sentence with the invented figure goes, and advice keeps its numbers', () => {
   assert.equal(withoutUnfounded('Revenue is $123,869 this week. Your best day made $41,000. Restock soon.', FACTS), 'Revenue is $123,869 this week. Restock soon.')
   assert.equal(withoutUnfounded('Offer free shipping over $75. It lifts the average order.', FACTS), 'Offer free shipping over $75. It lifts the average order.')

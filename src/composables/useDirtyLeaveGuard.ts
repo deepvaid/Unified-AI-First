@@ -1,4 +1,4 @@
-import { ref, watch, type Ref, type ComputedRef } from 'vue'
+import { onBeforeUnmount, ref, watch, type Ref, type ComputedRef } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { onMounted, onUnmounted } from 'vue'
 import { opensAnotherRecord } from '@/router/pageKey'
@@ -38,7 +38,8 @@ export function useDirtyLeaveGuard(
     answered.forEach((tell) => tell(allowLeave.value))
     answered = []
   }, { flush: 'sync' })
-  onUnmounted(() => {
+  // Before, not after: by then the watcher above has stopped, and whoever waits would never be told.
+  onBeforeUnmount(() => {
     if (confirmLeave.value) confirmLeave.value = false
   })
 

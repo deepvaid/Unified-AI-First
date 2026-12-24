@@ -4,11 +4,18 @@
 // Any "how much did we…" used to be answered with revenue: ad spend, refunds and fees too. And net revenue got the
 // gross figure, beside a dashboard whose Net revenue card says another.
 
+import { MONTH } from '../segments/describedDates.ts'
+
 export type MoneyFigure = 'net' | 'marketing' | 'refunds' | 'fees' | 'shipping' | 'cogs' | 'profit'
+
+/** Each figure as a question names it: how a follow-up about it is asked again (src/davinci/followOn.ts). */
+export const MONEY_WORDS: Record<MoneyFigure, string> = {
+  net: 'net revenue', marketing: 'ad spend', refunds: 'refunds', fees: 'fees', shipping: 'shipping costs', cogs: 'cost of goods', profit: 'profit',
+}
 
 const FIGURES: Array<[MoneyFigure, RegExp]> = [
   ['refunds', /\brefund(?:s|ed)?\b|\bg(?:ive|ave|iven) back\b/],
-  ['marketing', /\b(?:spend|spent|spending|pay|paid|costs?|costing)\b[^.]*\b(?:ads?|adverts?|advertising|marketing|google|meta|facebook)\b|\b(?:ads?|advertising|marketing) (?:spend(?:ing)?|costs?|budget)\b/],
+  ['marketing', /\b(?:spend|spent|spending|pay|paid|costs?|costing)\b[^.]*\b(?:ads?|adverts?|advertising|marketing|google|meta|facebook|instagram|tiktok)\b|\b(?:ads?|advertising|marketing) (?:spend(?:ing)?|costs?|budget)\b/],
   ['fees', /\b(?:payment|gateway|processing|transaction|marketplace|card|selling)? ?fees?\b/],
   ['shipping', /\b(?:spend|spent|spending|pay|paid|costs?|costing)\b[^.]*\b(?:shipping|postage|packaging)\b|\b(?:shipping|postage|packaging) (?:costs?|spend)\b/],
   ['cogs', /\bcosts? of goods\b|\bcogs\b/],
@@ -17,10 +24,18 @@ const FIGURES: Array<[MoneyFigure, RegExp]> = [
 ]
 
 /** Said of one order or one person, or of how it is done, it is no total ("refund order 1042", "refund policy", "refund rate"). */
-const NO_TOTAL = /\b(?:order #?\d+|#\d+|rate|policy|reasons?|rules?|settings?|calculator|per order|report)\b/
+const NO_TOTAL = /\b(?:order #?\d+|#\d+|rate|policy|reasons?|rules?|settings?|calculator|per order|report|average|typical|normal|waiting|pending|approv\w+|good|like (?:mine|ours|me|us))\b|\b(?:last|latest|biggest|largest) refund\b/
+/** "What is contribution profit?": what the word means. "What is our…" and "what is profit this month" ask for the figure. */
+const MEANS = /^(?:and |so )?what(?:'s| is| are| does)(?: an?)? (?:contribution |gross |net |operating )?(?:profits?|revenue|sales|income|cogs|costs? of goods|refunds?|fees?|ad spend)(?: mean| exactly)?\??$/
+/** "Refund Olivia Murphy", "did Sarah pay": one person's, not the shop's. Read with its capitals. */
+const A_PERSON = /\b[Rr]efund(?:ed)?(?: to)? (?!Google|Meta|Amazon|E-?[Bb]ay)\p{Lu}\p{Ll}+|\b(?:did|has|have) (?!Google|Meta|Amazon|E-?[Bb]ay|We\b|Our\b|My\b|The\b)\p{Lu}\p{Ll}+/u
+/** What may follow "on", "for" or "from" in a question about the whole shop: a time, the ads, the shop itself. "Profit on helmets" is one product's. */
+const WHOLE_SHOP = new RegExp(`^(?:the |our |my |all |this |that |last |past |previous |each |every )*(?:${MONTH}|\\d|days?|weeks?|months?|quarters?|years?|weekend|today|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|christmas|new year|black|cyber|bfcm|q[1-4]|two|three|four|six|few|ads?|adverts?|advertising|marketing|google|meta|facebook|instagram|tiktok|shipping|postage|packaging|fees?|refunds?|payments?|cards?|goods|business|shop|store|stores|orders|sales|customers|whole|amazon|e-?bay|online|web|website|in[- ]store|pos|walmart|temu|everything|us|now)`)
 
 export function moneyAsked(text: string): MoneyFigure | null {
   const t = text.toLowerCase().replace(/[’‘]/g, "'")
-  if (NO_TOTAL.test(t)) return null
-  return FIGURES.find(([, words]) => words.test(t))?.[0] ?? null
+  if (NO_TOTAL.test(t) || MEANS.test(t) || A_PERSON.test(text)) return null
+  const figure = FIGURES.find(([, words]) => words.test(t))?.[0] ?? null
+  const about = [...t.matchAll(/\b(?:on|for|from|to) (?=\w)/g)].map((match) => t.slice(match.index + match[0].length))
+  return figure && about.every((words) => WHOLE_SHOP.test(words)) ? figure : null
 }

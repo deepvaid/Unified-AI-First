@@ -368,8 +368,8 @@ const TONE_RE = /\b(playful|fun|cheeky|premium|luxur(?:y|ious)|elevated|refined|
 const PRICE_RE = /\$\s?(\d{1,6}(?:\.\d{1,2})?)|\b(\d{1,6}(?:\.\d{1,2})?)\s?(?:dollars|usd|aud|nzd)\b|\bpriced?\s+(?:(?:at|to|of|is|should be)\s+)?(\d{1,6}(?:\.\d{1,2})?)\b/gi
 /** "No price", "remove the price": said after a price, it takes it off again. */
 const NO_PRICE_RE = /\b(?:remove|delete|drop|clear|without|no|skip) (?:the |a |any )?price\b/gi
-const SIZE_RANGE_RE = /\bsizes?\s+(?:from\s+)?([a-z0-9.]+)\s*(?:-|–|to|through)\s*([a-z0-9.]+)/gi
-const SIZE_LIST_RE = /\bsizes?\s+((?:[a-z0-9.]+\s*(?:,|and|&|\/)\s*)+[a-z0-9.]+)/gi
+const SIZE_RANGE_RE = /\bsizes?\s+(?:from\s+)?([a-z0-9]+(?:\.\d+)?)\s*(?:-|–|to|through)\s*([a-z0-9]+(?:\.\d+)?)/gi
+const SIZE_LIST_RE = /\bsizes?\s+((?:[a-z0-9]+(?:\.\d+)?\s*(?:,|and|&|\/)\s*)+[a-z0-9]+(?:\.\d+)?)/gi
 const SIZE_MENTION_RE = /\bsizes?\b|\bsized\b/i
 const COLOUR_LEAD_RE = /\b(?:colou?rs?|colou?rways?|in)\s+/gi
 const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL']
@@ -421,7 +421,7 @@ function parseName(text: string): string | undefined {
 
 /** One clause of the brief, minus the ask, the name and the trailing details. */
 function cleanClause(clause: string, name: string | undefined): string {
-  let s = clause.replace(/["“”][^"“”]*["“”]/g, ' ')
+  let s = clause.replace(/["“”][^"“”]*["“”]/g, ' ').replace(/[?!]+\s*$/, '')
   s = s.replace(/^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:(?:create|add|draft|make|write|list|set ?up|build|new)\b\s*)?(?:me\s+)?(?:(?:a|an|the|some|my|our)\b\s*)?(?:new\s+)?(?:(?:product\s+)?description\s+(?:for|of)\s+(?:(?:a|an|the|some|my|our)\b\s*)?|product\b\s*:?\s*(?:for\s+)?)?/i, '')
   s = s.replace(/(?:^|\s+)(?:called|named|titled|call it|name it)\b.*$/i, '')
   s = s.replace(/(?:^|\s+)(?:with|in|by|for|priced|at|costing|sizes?|colou?rs?)\b.*$/i, '')
@@ -567,7 +567,7 @@ function parseAreas(prompt: string): Set<CatalogFieldKey> | null {
 
 /** How a change to the draft on screen begins. */
 const CHANGES_RE = /^(?:please\s+)?(?:(?:can|could) you\s+)?(?:make|set|change|add|remove|delete|drop|put|use|give|price|rename|call|name|title|brand|tag|category|it|its|it's|for|with|without|by|in|at|under|more|less|shorter|longer|only|also|and|sizes?|colou?rs?|no|the)\b/i
-const INSTEAD_RE = /^(?:(?:actually|instead|no|now|next|ok(?:ay)?|sorry|rather|i meant?|i want|let's do|then)\b[,.!]?\s+)+/i
+const INSTEAD_RE = /^(?:(?:actually|instead|no|now|next(?: one is)?|ok(?:ay)?|sorry|rather|i meant?|i want|let['’]?s do|(?:what|how) about|then)\b[,.!:]?\s+)+/i
 
 /** "Leather wallet, $45" after a helmet is another product, not a change to the helmet. */
 function namesAnother(previous: string, text: string): boolean {
@@ -575,7 +575,7 @@ function namesAnother(previous: string, text: string): boolean {
   if (CHANGES_RE.test(said)) return false
   const first = cleanClause(said.split(/[,;]|\.(?!\d)/)[0] ?? '', undefined)
   const kind = detectKind(first)
-  if (!kind) return /^(?:an?|some)\s+(?!(?:bit|little|lot|touch|more|less|shorter|longer|different|new|better|higher|lower|cheaper|playful|premium|funnier)\b)/i.test(said)
+  if (!kind) return /^(?:an?|some)\s+(?!(?:bit|little|lot|touch|more|less|shorter|longer|different|new|better|higher|lower|cheaper|playful|premium|funnier)\b)(?!(?:[\w-]+ ){0,2}(?:one|ones|version|colou?rs?|sizes?|options?|variants?|price|tag|photos?|pictures?)\b)/i.test(said)
   const before = detectKind(previous)
   return !before || before.kind.id !== kind.kind.id || singular(before.word) !== singular(kind.word)
 }
@@ -588,7 +588,8 @@ export function mergeBrief(previous: string | undefined, next: string): string {
   const text = next.trim()
   if (!previous) return text
   const fresh = FRESH_NAME_RE.test(text) || (CREATE_VERB_RE.test(text) && detectKind(text) !== undefined) || namesAnother(previous, text)
-  return fresh ? text : `${previous.trim().replace(/[.\s]+$/, '')}. ${text}`
+  // "No, a leather wallet": those first words say it is another product, and are not its name.
+  return fresh ? text.replace(INSTEAD_RE, '') : `${previous.trim().replace(/[.\s]+$/, '')}. ${text}`
 }
 
 // ── Copy helpers ─────────────────────────────────────────────────────────────

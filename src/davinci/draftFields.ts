@@ -18,12 +18,14 @@ export interface DraftFill {
 /**
  * `wrote` is what Da Vinci last put in this form, and `form` what it holds now. For the same product, a field the
  * merchant has changed since keeps their value, unless this draft changes it too. Another product starts clean.
+ * `sameProduct`: the draft came from changing the one before. A new title alone does not make it another
+ * product: "make it for women" changes the title too.
  */
-export function fieldsToFill(draft: CatalogDraft, wrote: CatalogDraft | null, form: CatalogDraft): DraftFill {
+export function fieldsToFill(draft: CatalogDraft, wrote: CatalogDraft | null, form: CatalogDraft, sameProduct = same(draft.title, wrote?.title)): DraftFill {
   if (!wrote) return { set: draft, clear: [] }
   const keys = Object.keys(draft) as CatalogFieldKey[]
   const gone = (Object.keys(wrote) as CatalogFieldKey[]).filter((key) => draft[key] === undefined && wrote[key] !== undefined)
-  if (!same(draft.title, wrote.title)) return { set: draft, clear: gone }
+  if (!sameProduct) return { set: draft, clear: gone }
   const set: CatalogDraft = {}
   for (const key of keys) {
     const byHand = !same(form[key], wrote[key])

@@ -28,6 +28,14 @@ test('a change to the same product keeps what the merchant changed by hand', () 
   assert.deepEqual(fieldsToFill(longer, shoe, form).set.options, longer.options)
 })
 
+test('a change that renames the product is still the same product', () => {
+  const form = { ...shoe, price: '99.00', brand: 'Fernhill' }
+  const womens = { ...shoe, title: "Women's Trail Shoe" }
+  const { set, clear } = fieldsToFill(womens, shoe, form, true)
+  assert.equal(set.title, womens.title)
+  assert.deepEqual([set.price, set.brand, clear], [undefined, undefined, []])
+})
+
 test('a price taken out of the draft leaves the form, but not a price the merchant typed', () => {
   const { price: _price, ...free } = shoe
   assert.deepEqual(fieldsToFill(free, shoe, shoe).clear, ['price'])
