@@ -193,7 +193,7 @@ const statusStrip = computed(() => {
     return {
       tone: 'warning' as const,
       icon: 'triangle-alert',
-      text: new Set(renewals(s)).size > 1
+      text: new Set(renewals(s)).size > 1 || plg.trialClouds.length
         ? `Your subscription is cancelled. Each cloud stays open until the date on its card, the last until ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`
         : `Your subscription is cancelled. You keep full access until ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}.`,
       actionLabel: 'Resume subscription',

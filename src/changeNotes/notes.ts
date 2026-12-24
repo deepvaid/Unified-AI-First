@@ -26,7 +26,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'whole-trial-stays-open',
     date: '2026-12-24',
     title: 'Buying one cloud early no longer ends the rest of a trial',
-    body: 'Buy Marketing during a trial and Commerce and Service stay open, with the trial’s limits, until the trial’s end date. Billing shows which clouds are paid for and which are still on trial. Before, Commerce closed at once.',
+    body: 'Buy Marketing during a trial and Commerce and Service stay open, with the trial’s limits, until the trial’s end date. Billing shows which clouds are paid for and which are still on trial, and the trial countdown stays. Before, Commerce closed at once.',
     area: 'Platform',
     to: { name: 'Billing' },
   },

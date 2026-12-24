@@ -174,8 +174,9 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     }
     // Live: a trial gets the catalog allowance (expiring with the trial); a paid
     // account needs the Da Vinci add-on or a Da Vinci subscription.
-    if (plg.isTrial || commerceOnTrial.value) return plg.isExpired ? trial(TRIAL_CREDITS, true) : trial(trialCreditsUsed.value)
-    if (plg.active.addOns.includes('davinci_tokens') || accounts.hasSubscription('davinci')) return pack(packCreditsUsed.value)
+    const tokens = plg.active.addOns.includes('davinci_tokens')
+    if (plg.isTrial || (commerceOnTrial.value && !tokens)) return plg.isExpired ? trial(TRIAL_CREDITS, true) : trial(trialCreditsUsed.value)
+    if (tokens || accounts.hasSubscription('davinci')) return pack(packCreditsUsed.value)
     return none
   })
 
