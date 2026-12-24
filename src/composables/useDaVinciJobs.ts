@@ -4,6 +4,7 @@ import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { JobAsk, OrderNamed } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps, JobItem, JobStatus } from '@/davinci/jobs/card'
 import { leftToRefund, orderStatusOf, refundState } from '@/commerce/orderRules'
+import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/composables/useDaVinciContext'
 import { useCommerceStore, type Order, type PromotionInput } from '@/stores/useCommerce'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useRbacStore } from '@/stores/useRbac'
@@ -47,7 +48,10 @@ export function useDaVinciJobs() {
   const bare = (number: string) => number.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
   function ordersNamed(named: OrderNamed): Order[] {
-    if (named.by === 'latest') return newestFirst(commerce.orders.filter((order) => order.date >= latestDay())).slice(0, 1)
+    if (named.by === 'latest') {
+      const day = latestDay()
+      return newestFirst(commerce.orders.filter((order) => order.date === day)).slice(0, 1)
+    }
     if (named.by === 'number') {
       const wanted = bare(named.number)
       const exact = commerce.orders.filter((order) => bare(order.orderNumber) === wanted)
@@ -158,6 +162,30 @@ export function useDaVinciJobs() {
     )
   }
 
+  // ── Stock ──
+
+  /** What is running low, the lowest first: the products the workspace facts count (src/composables/useDaVinciContext.ts). */
+  function lowStock(): DvIntentResult {
+    const low = lowOnStock(commerce.products).sort((a, b) => a.inventory - b.inventory)
+    const button: JobCardProps['button'] = { label: 'Open Inventory', does: 'open', act: { kind: 'open-page', routeName: 'Inventory' } }
+    if (!low.length) return say('No product is running low right now.')
+    const named = low.slice(0, SHOWN)
+    const units = (count: number) => `${count} left`
+    const list = named.map((product) => `${product.name} (${units(product.inventory)})`)
+    const more = low.length > named.length ? ` and ${low.length - named.length} more` : ''
+    return show(
+      `${low.length} ${low.length === 1 ? 'product is' : 'products are'} running low. The lowest: ${list.join(', ')}${more}. Inventory counts every size and color on its own.`,
+      {
+        icon: 'package-search',
+        title: 'Running low',
+        subtitle: `${low.length} ${low.length === 1 ? 'product' : 'products'} with under ${LOW_STOCK_THRESHOLD} units`,
+        items: named.map((product) => ({ id: String(product.id), title: product.name, subtitle: `${units(product.inventory)} · ${product.sku}`, statuses: [], act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: String(product.id) } } })),
+        button,
+        state: 'open',
+      },
+    )
+  }
+
   // ── Coupons ────────────────────────────────────────────────────────────────
 
   const taken = (code: string) => commerce.promotions.some((promotion) => promotion.code?.toUpperCase() === code)
@@ -212,10 +240,12 @@ export function useDaVinciJobs() {
       case 'refund-order':
       case 'cancel-order': return undoOrder(ask, said)
       case 'new-coupon': return newCoupon(ask, said)
+      case 'low-stock': return may('commerce.products.view') ? lowStock() : say('Your role can’t see products.')
     }
   }
 
-  function open(act: Extract<JobAct, { kind: 'open-order' }>) {
+  function open(act: Extract<JobAct, { kind: 'open-order' | 'open-page' }>) {
+    if (act.kind === 'open-page') return { name: act.routeName, params: { accountId: accountId(), ...act.params } }
     const query = act.start ? { start: act.start, ...(act.amount ? { amount: String(act.amount) } : {}) } : {}
     return { name: 'OrderDetail', params: { accountId: accountId(), orderId: String(act.orderId) }, query }
   }

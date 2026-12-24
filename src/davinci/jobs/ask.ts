@@ -13,6 +13,7 @@ export type OrderNamed = { by: 'number'; number: string } | { by: 'latest' } | {
 export type JobAsk =
   | { job: 'find-order'; order: OrderNamed }
   | { job: 'refund-order' | 'cancel-order'; order: OrderNamed | null; amount: number | null }
+  | { job: 'low-stock' }
   | { job: 'new-coupon'; off: { type: 'Percentage' | 'Fixed'; value: number } | null; code: string | null; starts: string; ends: string | null; unread: string | null }
 
 export type JobId = JobAsk['job']
@@ -129,6 +130,10 @@ export function offOf(text: string): { type: 'Percentage' | 'Fixed'; value: numb
   return money ? { type: 'Fixed', value: Number((money[1] ?? money[2])!.replace(/,/g, '')) } : null
 }
 
+/** "Which products are running low?", "What's low on stock?": the list itself, not how to order more or a segment about it. */
+const LOW_STOCK = /\b(?:running (?:low|out)|low (?:on|in) stock|low[- ]stock|almost (?:out|sold out)|need(?:s)? (?:restocking|to be restocked))\b/i
+const ASKS_LIST = /^(?:(?:so|and|ok(?:ay)?|hey|hi)\b[, ]*)*(?:what|which|show|list|is|are|any|tell me|give me|how many)\b/i
+
 /** The job a request asks for, or null. */
 export function jobAsked(text: string, now: Date): JobAsk | null {
   const t = plain(text)
@@ -136,6 +141,7 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
     const code = CODE.exec(t)?.[1]
     return { job: 'new-coupon', off: offOf(t), code: code && !/^(?:for|with|that|the|code)$/i.test(code) ? code.toUpperCase() : null, ...runsFor(t, now) }
   }
+  if (LOW_STOCK.test(t) && ASKS_LIST.test(t) && !OTHER_THING.test(t) && !/^(?:how (?:do|can|should)|what (?:should|can|do) (?:i|we))\b|\bof (?:those|these|them)\b/i.test(t)) return { job: 'low-stock' }
   const order = orderNamed(t)
   const undoes = /^(?:please |can you |could you |i (?:want|need) to |i'd like to )*(refund|give (?:back|a refund)|cancel)\b/i.exec(t)
   if (undoes && (order || /\b(?:orders?|sale|it|this|that|this one)\b/i.test(t))) {

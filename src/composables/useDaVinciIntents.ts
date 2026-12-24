@@ -1117,6 +1117,7 @@ export function useDaVinciIntents() {
     const accountId = currentAccountId()
     if (card.type === 'job') {
       const act = action.startsWith('job:') ? (JSON.parse(action.slice('job:'.length)) as JobAct) : null
+      if (act?.kind === 'open-page') return { to: jobs.open(act), line: 'Here it is.' }
       if (act?.kind !== 'open-order') return null
       return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
     }

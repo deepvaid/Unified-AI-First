@@ -8,6 +8,7 @@ export type JobAct =
   | { kind: 'new-coupon'; input: PromotionInput }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
+  | { kind: 'open-page'; routeName: 'Inventory' | 'ProductEdit'; params?: Record<string, string> }
 
 export interface JobRow {
   label: string

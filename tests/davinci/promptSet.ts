@@ -83,7 +83,7 @@ const business = list('business', [
   { say: 'How much did the online store sell this week, without Amazon?', expect: { lane: ['revenue', 'advisor'], never: [/^Revenue is (?:up|down)/i] } },
   { say: 'How many orders did we get today?', expect: { lane: ['revenue', 'advisor'], facts: ['ordersToday'] } },
   advisor('What are my top selling products?', { facts: ['topProducts'] }),
-  advisor('Which products are running low?', { facts: ['lowStock'] }),
+  { say: 'Which products are running low?', expect: { lane: 'job', facts: ['lowStock'] } },
   advisor('What needs my attention today?', { facts: ['toSend', 'returns'] }),
   advisor('How did my last campaign perform?', { facts: ['lastCampaign'] }),
   advisor('How many orders are waiting to be shipped?', { facts: ['toSend'] }),

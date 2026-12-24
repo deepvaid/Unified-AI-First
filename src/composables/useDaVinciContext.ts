@@ -28,7 +28,11 @@ function humanizeRouteName(name: unknown): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
 }
 
-const LOW_STOCK_THRESHOLD = 20 // mirrors useCommerce's stockStatus() chip rule
+export const LOW_STOCK_THRESHOLD = 20 // mirrors useCommerce's stockStatus() chip rule
+
+/** Products with some units left and few of them, all variants together. */
+export const lowOnStock = <P extends { status: string; inventory: number }>(products: readonly P[]): P[] =>
+  products.filter((product) => product.status !== 'Archived' && product.inventory > 0 && product.inventory < LOW_STOCK_THRESHOLD)
 
 const money = (value: number) =>
   value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
@@ -83,7 +87,7 @@ export function useDaVinciContext() {
     }
 
     const activeProducts = commerce.products.filter((product) => product.status !== 'Archived')
-    const lowStock = activeProducts.filter((product) => product.inventory > 0 && product.inventory < LOW_STOCK_THRESHOLD)
+    const lowStock = lowOnStock(commerce.products)
     const outOfStock = activeProducts.filter((product) => product.inventory === 0)
     // A product counts all its variants together here, each SKU for itself on the Inventory page an answer
     // links to: with both counts, and what each one counts, an answer cannot pass one off as the other.

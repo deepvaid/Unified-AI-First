@@ -49,3 +49,8 @@ test('a date to come is the next one, and one that does not exist is none', () =
   ]
   for (const [text, day] of table) assert.equal(dayToCome(text, NOW), day, text)
 })
+
+test('what is running low is listed, and what to do about it is a question', () => {
+  for (const text of ['Which products are running low?', "What's low on stock?", 'show me low stock products', 'Are we running out of anything?', 'What is running low']) assert.deepEqual(asked(text), { job: 'low-stock' }, text)
+  for (const text of ['What should I do about low stock?', 'How do I set a low stock alert?', 'Send an email about products running low', 'Which of those is low on stock?', 'How is my stock?']) assert.equal(asked(text), null, text)
+})

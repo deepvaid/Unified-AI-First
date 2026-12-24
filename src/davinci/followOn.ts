@@ -76,7 +76,7 @@ export function followOn(text: string, about: string | null): string {
   const order = /^Order (\S+)$/.exec(about)?.[1]
   if (order) {
     const ask = jobAsked(text, new Date())
-    return ask && ask.job !== 'new-coupon' && !ask.order ? `${text.replace(/[?!.]+$/, '')} order ${order}` : text
+    return ask && 'order' in ask && !ask.order ? `${text.replace(/[?!.]+$/, '')} order ${order}` : text
   }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
   const ofRevenue = classifyIntent(about) === 'revenue'
