@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'trial-opens-on-the-question',
+    date: '2026-12-25',
+    title: 'A free trial opens with Da Vinci asking what you sell',
+    body: 'After sign-up, Da Vinci asks one question and fills the empty store the trial comes with: the brand, the products and the look, in one conversation. Your company’s name is the first one it offers for the shop. Not selling online? Get started is one click away, and its product step can bring you back to Da Vinci.',
+    area: 'Platform',
+  },
+  {
     id: 'davinci-adds-a-feature',
     date: '2026-12-24',
     title: 'Ask Da Vinci for a booking page, subscriptions or business accounts',

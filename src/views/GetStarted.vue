@@ -190,6 +190,14 @@ function doReset() {
           @click="askSampleProducts"
         >Use sample products</v-btn>
         <v-btn
+          v-if="task.id === 'first-product' && task.state !== 'done' && emptyStore"
+          variant="outlined"
+          size="small"
+          prepend-icon="sparkles"
+          class="text-none"
+          :to="{ name: 'DaVinciStore', params: { accountId, briefId: '' } }"
+        >Set up with Da Vinci</v-btn>
+        <v-btn
           v-if="task.state !== 'done'"
           variant="text"
           size="small"

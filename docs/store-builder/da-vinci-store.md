@@ -27,6 +27,8 @@ Any other idea works the same way: type it in your own words, with or without ph
 
 | From | How |
 |---|---|
+| Sign-up (`/signup`) | A new free trial opens on the question. *Not now* and *Go to Get started* lead to Get started |
+| Get started, while the store is empty | *Add your first product*: **Set up with Da Vinci** |
 | Da Vinci's chat, any surface | "Open a store for my candles". The page starts from that sentence when it says what is sold |
 | Da Vinci's first screen | The starter **Open a new store** |
 | Create sales channel | "Or make a web store with Da Vinci", under the three types |
@@ -35,7 +37,19 @@ Any other idea works the same way: type it in your own words, with or without ph
 
 | The store's own page, once it is open | **Change with Da Vinci**, above the storefront preview |
 
-New trial merchants do not land here yet.
+## On a free trial
+
+An account someone signed up for has one empty store, named after their company. Da Vinci **fills that store** instead
+of adding a second (`useDemoStores().ownStoreOf` says which, `fill` does it): it takes the shop's name and address, keeps
+its id, its Merchandise Cloud connection and any package bought for it, and is closed to shoppers until Launch. The
+company's name is the first name Da Vinci offers for the shop. Get started counts the product and theme steps as done.
+
+- **The plan's stores are all used** (`useStoreMaker().canMake` is false): the page says so in place of the question, with
+  See plans and the store itself. A store filled by hand or with the sample products is never replaced.
+- **Pages, campaigns or search rules in the empty store** are replaced; the question page says so first.
+- **Deleting the brief before Launch** makes the store empty again (`unfill`), under the company's name. It is not deleted.
+- **Ending the trial** (user menu) takes the brief, what the store was made from and the store out of the browser.
+- To show it again: end the trial from the user menu, then open `/signup`. The email is shown on the page: its button is the link.
 
 ## Changing it by talking
 
@@ -69,7 +83,7 @@ sent; the shopper keeps the booking's own link.
 ## How it is put together
 
 - **The brief** (`src/storeMaker/brief.ts`) is the conversation, the brand, the products and, once made, which store it
-  became (`store: { channelId, madeId }`). Kept per account under `mp.store-maker.v1:<accountId>`, five at most.
+  became (`store: { channelId, madeId }`, with `own` when it is the one the account came with). Kept per account under `mp.store-maker.v1:<accountId>`, five at most.
 - **What a store is made from** (`madeStores.ts`) is a copy of the brief's brand, products and photos, kept under
   `mp.store-maker.made.v1:<madeId>`, with an index of versions under `mp.store-maker.made.v1`.
 - **The blueprint** (`blueprint.ts`) turns that copy into the same shape every demo store has (`StoreSnapshot`): theme,

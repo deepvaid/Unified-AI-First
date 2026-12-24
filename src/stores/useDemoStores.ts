@@ -31,7 +31,7 @@ import { localDateKey } from '@/maropay/model'
 import { DEFAULT_SELF_SERVICE } from '@/subscriptions/settings'
 import { checkoutProfile } from '@/storefront/checkoutProfile'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
-import type { DemoStoreBlueprint, BlueprintId, StoreSnapshot } from '@/storefront/demoStores'
+import type { DemoStoreBlueprint, BlueprintId, MadeStoreId, StoreSnapshot } from '@/storefront/demoStores'
 import {
   clearInstalled, currentBlueprintId, historyFor, installedSlot, isSeedStale, readInstalled, snapshotFor, writeInstalled,
 } from '@/storefront/demoStores/install'
@@ -240,6 +240,38 @@ export const useDemoStores = defineStore('demoStores', () => {
       && !useCommerceStore().products.some((product) => product.channelIds?.includes(channel.id)))
   }
 
+  /**
+   * The store Da Vinci fills instead of adding another: the one an account came with when someone signed
+   * up for it, while it is the only one and nothing is sold there. Undefined for every other account.
+   */
+  function ownStoreOf(accountId: string): SalesChannel | undefined {
+    return usePlgStore().signedUp(accountId) && salesChannels.webStoreChannels(accountId).length === 1 ? emptyStoreOf(accountId) : undefined
+  }
+
+  /** The plan's web stores are all used. Only an account someone signed up for is held to its plan. */
+  function storesFull(accountId: string): boolean {
+    const plg = usePlgStore()
+    const limit = plg.entitlements.storeLimit
+    return plg.signedUp(accountId) && limit !== -1 && salesChannels.webStoreChannels(accountId).length >= limit
+  }
+
+  /** Makes an empty store the one Da Vinci keeps under `madeId`: its name, its look and its products, not open to shoppers yet. */
+  function fill(channelId: string, name: string, madeId: MadeStoreId): SalesChannel | undefined {
+    if (!salesChannels.remake(channelId, name, madeId)) return undefined
+    startAgain(channelId)
+    const channel = channelOf(channelId)!
+    markSeeded(channel)
+    return channel
+  }
+
+  /** The way back from `fill`: the store is empty again, under the name it is given. */
+  function unfill(channelId: string, name: string): void {
+    const original = channelOf(channelId)?.webStore?.blueprint?.original
+    if (!salesChannels.remake(channelId, name, null)) return
+    startAgain(channelId)
+    if (isMadeId(original)) forgetMade(original)
+  }
+
   /** Puts sample products on an empty store, with the theme made for them. The rules and engines the merchant made stay. */
   function useSampleProducts(channelId: string): boolean {
     if (!apply(channelId, 'northfold', { ownRules: true })) return false
@@ -276,12 +308,17 @@ export const useDemoStores = defineStore('demoStores', () => {
   function empty(channel: SalesChannel): void {
     const webStore = channel.webStore!
     channel.webStore = { ...webStore, blueprint: { ...webStore.blueprint!, original: null } }
-    clearInstalled(channel.id, browserStorage())
-    reseed(channel.id)
-    restoreHistory(channel.id)
-    useStorefrontCartStore().clear(channel.id)
-    useStorefrontVehicleStore().clearVehicle(channel.id)
-    useStorefrontWishlistStore().clear(channel.id)
+    startAgain(channel.id)
+  }
+
+  /** Every part of the store as what it is made from now has it. Nothing of what was there stays. */
+  function startAgain(channelId: string): void {
+    clearInstalled(channelId, browserStorage())
+    reseed(channelId)
+    restoreHistory(channelId)
+    useStorefrontCartStore().clear(channelId)
+    useStorefrontVehicleStore().clearVehicle(channelId)
+    useStorefrontWishlistStore().clear(channelId)
   }
 
   /** The store's storefront has a wishlist now: the sections drawing, with the header's wishlist tool. */
@@ -455,7 +492,9 @@ export const useDemoStores = defineStore('demoStores', () => {
         const listed = new Set(readCreatedStores(browserStorage()).map((channel) => channel.id))
         // A deleted store empties here too before it leaves the list, or its products would linger until a reload.
         for (const channel of salesChannels.channels) if (salesChannels.isCreatedStore(channel.id) && !listed.has(channel.id)) empty(channel)
-        for (const id of salesChannels.syncCreatedStores().added) attach(id)
+        const { added, remade } = salesChannels.syncCreatedStores()
+        for (const id of added) attach(id)
+        for (const id of remade) reseed(id)
         revision.value++
         return
       }
@@ -469,5 +508,5 @@ export const useDemoStores = defineStore('demoStores', () => {
     })
   }
 
-  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, createTrialStore, emptyStoreOf, hasOwnPages, useSampleProducts, remove, applyPreview, restoreFacts, restorePreview }
+  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, createTrialStore, emptyStoreOf, ownStoreOf, storesFull, fill, unfill, hasOwnWork, hasOwnPages, useSampleProducts, remove, applyPreview, restoreFacts, restorePreview }
 })

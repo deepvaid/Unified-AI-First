@@ -103,8 +103,8 @@ export interface StoreBrief {
   currency: Currency
   /** The set Da Vinci has offered, while it waits for a yes or a no. */
   offer: SetIdea | null
-  /** The store made from this brief: its sales channel, and what it was built from. Null until the catalog is saved. */
-  store: { channelId: string; madeId: MadeStoreId } | null
+  /** The store made from this brief: its sales channel, and what it was built from. Null until the catalog is saved. `own`: the empty one the account came with, which deleting the brief empties again. */
+  store: { channelId: string; madeId: MadeStoreId; own?: true } | null
   /** The picture at the top of the store, on a brief that comes with one. */
   hero?: string
   words: StoreWords

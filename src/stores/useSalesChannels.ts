@@ -4,7 +4,7 @@ import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import { currentBlueprintId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
-import type { BlueprintId, StoreBlueprintRef, StoreSnapshot } from '@/storefront/demoStores/types'
+import type { BlueprintId, MadeStoreId, StoreBlueprintRef, StoreSnapshot } from '@/storefront/demoStores/types'
 import { givenDomain, nextStoreSlot, readCreatedRecord, writeCreatedStores } from '@/storefront/createdStores'
 import type { RetiredStore } from '@/storefront/createdStores'
 import { localDateKey } from '@/maropay/model'
@@ -487,9 +487,10 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
 
   /**
    * Another tab made or deleted a store: the list follows. Returns the ids of the
-   * stores it added, which the caller brings in (useDemoStores().attach), and of those it took out.
+   * stores it added, which the caller brings in (useDemoStores().attach), of those it took out, and
+   * of those made from something else now (`remake`), which the caller seeds again.
    */
-  function syncCreatedStores(): { added: string[]; removed: string[] } {
+  function syncCreatedStores(): { added: string[]; removed: string[]; remade: string[] } {
     const record = readCreatedRecord(browserStorage())
     retired = record.retired
     const saved = new Map(record.stores.map((channel) => [channel.id, channel]))
@@ -498,13 +499,18 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     if (removed.length) channels.value = channels.value.filter((channel) => !removed.includes(channel.id))
     const taken = new Set(channels.value.map((channel) => channel.webStore?.blueprint?.slot).filter((slot) => slot !== undefined))
     const added: string[] = []
-    // Opened or renamed in another tab: this one follows.
+    const remade: string[] = []
+    // Opened, renamed or filled in another tab: this one follows.
     for (const [id, channel] of saved) {
       const mine = channels.value.find((c) => c.id === id)
-      if (!created.has(id) || !mine?.webStore || (mine.name === channel.name && !!mine.webStore.unopened === !!channel.webStore!.unopened)) continue
+      if (!created.has(id) || !mine?.webStore) continue
+      const blueprint = channel.webStore!.blueprint!
+      const other = mine.webStore.blueprint?.original !== blueprint.original
+      if (!other && mine.name === channel.name && !!mine.webStore.unopened === !!channel.webStore!.unopened) continue
+      if (other) remade.push(id)
       created.set(id, channel)
       const { unopened: _closed, ...webStore } = mine.webStore
-      Object.assign(mine, { name: channel.name, status: channel.status, health: channel.health, webStore: { ...webStore, domain: channel.webStore!.domain, published: channel.webStore!.published, ...(channel.webStore!.unopened && { unopened: true }) } })
+      Object.assign(mine, { name: channel.name, status: channel.status, health: channel.health, webStore: { ...webStore, blueprint: { ...blueprint }, domain: channel.webStore!.domain, published: channel.webStore!.published, ...(channel.webStore!.unopened && { unopened: true }) } })
     }
     for (const [id, channel] of saved) {
       if (created.has(id) || channels.value.some((c) => c.id === id) || taken.has(channel.webStore!.blueprint!.slot)) continue
@@ -512,7 +518,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
       channels.value.push(structuredClone(channel))
       added.push(id)
     }
-    return { added, removed }
+    return { added, removed, remade }
   }
 
   const allChannels = computed(() => channels.value)
@@ -552,9 +558,9 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     return offlineStoreChannels(accountId)[0]
   }
 
-  /** The id a new channel called `name` gets. Never the id of a store deleted here: what the app keeps by store id would follow it. */
-  function newChannelId(name: string): string {
-    return makeId(name, new Set([...channels.value.map((channel) => channel.id), ...retired.map((store) => store.id)]))
+  /** The id a new channel called `name` gets; `own` is a channel that is free to have its own again. Never the id of a store deleted here: what the app keeps by store id would follow it. */
+  function newChannelId(name: string, own?: string): string {
+    return makeId(name, new Set([...channels.value.map((channel) => channel.id).filter((id) => id !== own), ...retired.map((store) => store.id)]))
   }
 
   function createChannel(accountId: string, payload: CreateSalesChannelPayload) {
@@ -883,10 +889,23 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
 
   /** Gives a created store another name. One that is not open yet takes the address of its new name too: nobody has the old one. */
   function renameCreated(channelId: string, name: string): boolean {
-    const domain = channelById(channelId)?.webStore?.unopened ? givenDomain(newChannelId(name)) : undefined
+    const domain = channelById(channelId)?.webStore?.unopened ? givenDomain(newChannelId(name, channelId)) : undefined
     return changeCreated(channelId, (record) => {
       record.name = name.trim()
       if (domain) record.webStore = { ...record.webStore!, domain }
+    })
+  }
+
+  /**
+   * A store made here is made from something else now: from what Da Vinci keeps for it, closed to
+   * shoppers until it is opened, or from nothing (null) again. It keeps its id, and what is paid for it.
+   */
+  function remake(channelId: string, name: string, original: MadeStoreId | null): boolean {
+    const domain = givenDomain(newChannelId(name, channelId))
+    return changeCreated(channelId, (record) => {
+      const { unopened: _closed, ...webStore } = record.webStore!
+      record.name = name.trim()
+      record.webStore = { ...webStore, domain, blueprint: { ...webStore.blueprint!, original }, ...(original && { unopened: true }) }
     })
   }
 
@@ -915,6 +934,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     disconnectMerchandising,
     openStore,
     renameCreated,
+    remake,
     attachDemo,
     reseedDemo,
     restoreDemoHistory,

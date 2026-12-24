@@ -75,7 +75,9 @@ const locationOptions = computed(() =>
 /** The plan's web stores are all used. Only an account someone signed up for is held to its plan. */
 const plg = usePlgStore()
 const storeLimit = computed(() => plg.entitlements.storeLimit)
-const storesFull = computed(() => plg.signedUp(accountId.value) && storeLimit.value !== -1 && salesChannels.webStoreChannels(accountId.value).length >= storeLimit.value)
+const storesFull = computed(() => demoStores.storesFull(accountId.value))
+/** Da Vinci can still make one: another, or the empty one the account came with. */
+const daVinciCan = computed(() => !storesFull.value || !!demoStores.ownStoreOf(accountId.value))
 const overStoreLimit = computed(() => selectedType.value === 'web_store' && storesFull.value)
 const canContinueFromType = computed(() => !!selectedType.value && !overStoreLimit.value)
 /** Only a web store has a domain: one typed before another type was chosen is not used. */
@@ -308,8 +310,9 @@ const reviewRows = computed(() => {
         </v-col>
       </v-row>
       <MpListRow
+        v-if="daVinciCan"
         variant="boxed"
-        title="Or make a web store with Da Vinci"
+        :title="storesFull ? 'Or fill your store with Da Vinci' : 'Or make a web store with Da Vinci'"
         subtitle="Say what you sell. Da Vinci draws the brand, sets out your products and builds the store with you."
         :to="{ name: 'DaVinciStore', params: { accountId, briefId: '' } }"
         class="mt-4"

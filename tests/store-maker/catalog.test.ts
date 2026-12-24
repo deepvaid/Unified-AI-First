@@ -63,6 +63,18 @@ test('prices, counts and choices are read however they are said', () => {
   for (const [text, items, asking, kind, expected] of cases) assert.equal(brief(read(text, items, asking, kind).items), expected, text)
 })
 
+test('Da Vinci’s own start takes the merchant’s fuller name, and the rest of it stays', () => {
+  const lamps = read('Table lamps are $120, pendants $95 and night lights $38', one('handmade lamps', 'home'), 'products', 'home')
+  assert.equal(brief(lamps.items), 'Table Lamp 120, Pendant 95, Night Light 38')
+  assert.equal(lamps.added.length, 3, 'all three are said to be in')
+  assert.equal(brief(read('the large mugs are $28', pottery(), 'prices').items), 'Large Mug 28, Bowl, Vase')
+  assert.equal(brief(read('mugs are $28', pottery(), 'prices').items), 'Mug 28, Bowl, Vase')
+  for (const said of ['make mugs $30', 'bump the mug to $30', 'sell the mug at $30', 'set mugs at $30']) assert.equal(brief(read(said, pottery(), 'prices').items), 'Mug 30, Bowl, Vase', said)
+  // Once it is theirs, the name is too.
+  const theirs = read('mugs are $28', pottery(), 'prices').items
+  assert.equal(brief(read('the lovely mug is $30 now', theirs).items).split(',')[0], 'Mug 30')
+})
+
 test('the merchant’s own sign says what the prices are in', () => {
   const currency = (text: string) => read(text, pottery(), 'prices').currency
   assert.equal(currency('mugs $28'), 'USD')
@@ -183,6 +195,7 @@ test('every product has a drawing: whole, in the brand’s colors, and the same 
   assert.ok(productArt({ shape: 'mug', palette: LOOKS[0]!.palette }).startsWith('data:image/svg+xml,'))
   for (const kind of SHOP_KINDS) assert.ok(ART_SHAPES.includes(shapeFor('Something new', kind)))
   assert.equal(shapeFor('Large Soy Candle', 'home'), 'candle')
+  assert.deepEqual([shapeFor('Pendant', 'home'), shapeFor('Gold Pendant', 'jewellery')], ['lamp', 'necklace'])
   assert.deepEqual(['Linen Trousers', 'Linen Scarf', 'Trail Boot', 'Wool Beanie'].map((name) => shapeFor(name, 'clothing')), ['trousers', 'scarf', 'shoe', 'hat'])
 })
 

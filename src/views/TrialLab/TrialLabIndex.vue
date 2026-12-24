@@ -51,7 +51,7 @@ const rows = computed(() => VARIANTS.map((v) => {
 
       <MpAlert tone="success" title="The actual journey lives at /signup" icon="rocket">
         <a href="/signup">/signup</a> asks for an email, country and company, then the email’s link leads to a password and
-        the account opens on Get started (card F). <a href="/signup/minimal">/signup/minimal</a> is the email and password
+        the account opens on Da Vinci’s question, what do you sell? (card F). <a href="/signup/minimal">/signup/minimal</a> is the email and password
         form; there a welcome dialog asks for your name and workspace. The classic one-page form is card E, and the
         one-question-at-a-time orb flow is kept at <a href="/signup-legacy">/signup-legacy</a>. The cards below are the lab
         variants, which keep the About-you, goal and sample-task steps for comparison.
