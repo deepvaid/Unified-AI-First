@@ -1216,18 +1216,6 @@ onMounted(() => {
   // Warm the HTTP cache for the session earcons (decode happens on first playChime).
   void fetch('/davinci/chime-open.wav').catch(() => {})
   void fetch('/davinci/chime-close.wav').catch(() => {})
-  // Seed every pre-baked canned reply line (scripts/bake-lines.mjs) the same way, so
-  // deterministic replies speak instantly too. Missing manifest ⇒ lines just stream.
-  void (async () => {
-    try {
-      const resp = await fetch('/davinci/lines/manifest.json')
-      if (!resp.ok) return
-      const entries = (await resp.json()) as Array<{ text: string; file: string }>
-      for (const entry of entries) void voice.prefetchSpeech(entry.text, `/davinci/lines/${entry.file}`)
-    } catch {
-      /* optional asset — canned lines fall back to streaming synth */
-    }
-  })()
   if (route.query.onboarding === 'setup') {
     // Guided setup arrival — the primary post-signup / post-checkout flow.
     trackDaVinciOnboardingEvent('onboarding_viewed', accountId.value)

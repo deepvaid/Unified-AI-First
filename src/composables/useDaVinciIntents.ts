@@ -179,11 +179,6 @@ export interface DvIntentResult {
   request?: string
 }
 
-// ── Mock data (Maropost-flavored) ────────────────────────────────────────────
-// Data + speech templates live in dvIntentData.ts (imported above) — shared with
-// scripts/bake-lines.mjs so every canned speech line is pre-baked to audio whose
-// text matches the runtime string byte-for-byte (the text is the audio-cache key).
-
 /** What a segment can be made of, for a request that named nothing it can use. */
 const SEGMENT_CHIPS: DvQuickReply[] = [
   { label: 'Bought twice in the last 60 days', value: 'Create a segment of people who bought twice in the last 60 days', icon: 'shopping-bag' },
