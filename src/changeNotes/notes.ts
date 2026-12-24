@@ -26,7 +26,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'payment-fees-stay-after-a-refund',
     date: '2026-12-24',
     title: 'Profit keeps the payment fee of a refunded order',
-    body: 'Payment gateways don’t return their fee when an order is refunded, so the Profit report now keeps it as a cost after a full refund, as it already did after a partial one.',
+    body: 'Payment gateways don’t return their fee when an order is refunded, so the Profit report now keeps it as a cost after a full refund or a cancellation. Money that never went through a gateway, such as a bank transfer, no longer has a card fee.',
     area: 'Commerce',
     to: { name: 'ProfitReport' },
   },

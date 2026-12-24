@@ -312,3 +312,29 @@ test('what refunded goods cost is the same sum in the statement and by category,
   assert.equal(commerce.refundPosOrder(sale.id, { amount: Number(tee.price), units: [1] }).ok, true)
   assert.ok(Math.abs(before - back - cost()) < 0.01, 'brought back, not fit to sell: still spent')
 })
+
+test('a payment fee is counted once a gateway took the money: cancelling and refunding change nothing, and a transfer has none', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const fees = () => profit.statementFor(0).detail.paymentFees.reduce((sum, group) => sum + group.fee, 0)
+  const buy = (id: number, payment: object) => commerce.createCheckoutOrder({
+    id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
+    lineItems: [{ id: 1, product: 'Merino Crewneck', sku: 'NF-TEST', price: '100.00', productId: 3001, qty: 1 }], total: '100.00', shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+    payment: { paymentStatus: 'Paid', paymentId: '', ...payment },
+  } as never)
+  const start = fees()
+  const near = (expected: number, step: string) => assert.ok(Math.abs(fees() - start - expected) < 0.001, `${step}: ${fees() - start}`)
+  buy(990011, { paymentMethod: 'Visa ending 4242', provider: 'stripe' })
+  near(3.2, 'paid by card')
+  assert.equal(commerce.refundOrder(990011, '40.00', 'Goodwill').ok, true)
+  near(3.2, 'refunded in part')
+  assert.equal(commerce.cancelOrder(990011), true)
+  near(3.2, 'cancelled')
+  assert.equal(commerce.refundOrder(990011, '60.00', 'Goodwill').ok, true)
+  near(3.2, 'refunded in full')
+  buy(990012, { paymentMethod: 'Direct bank transfer', provider: 'bank_deposit' })
+  near(3.2, 'a bank transfer')
+  assert.equal(commerce.refundOrder(990012, '100.00', 'Goodwill').ok, true)
+  near(3.2, 'a bank transfer refunded')
+})
