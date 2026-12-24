@@ -5,6 +5,8 @@ import { storeToRefs } from 'pinia'
 import { useContentStore, CONTENT_FACETS, type ContentTemplate } from '@/stores/useContent'
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
+import { libraryEmailBlocks } from '@/marketing/sampleEmails'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -94,7 +96,7 @@ const libraryCards = computed(() =>
 function chooseLibrary(id: string) {
   const t = library.value.find(x => x.id === id)
   if (!t) return
-  const item = store.createContent(t.name, 'Drag & Drop')
+  const item = store.createContent(t.name, 'Drag & Drop', null, libraryEmailBlocks(t.name))
   toast.success(`"${t.name}" copied into your content`)
   router.push({ name: 'EmailContentEditor', params: { accountId: accountId.value, id: String(item.id) } })
 }
@@ -261,16 +263,7 @@ function doDeleteTemplate() {
             @click="chooseLibrary(t.id)"
           >
             <template #media>
-              <div
-                class="ct-thumb"
-                :class="`ct-thumb--${t.layout}`"
-                :style="{ '--ct-accent': `rgb(var(--v-theme-${t.palette}))` }"
-              >
-                <span class="ct-thumb__band" />
-                <span class="ct-thumb__line ct-thumb__line--wide" />
-                <span class="ct-thumb__line" />
-                <span class="ct-thumb__cta" />
-              </div>
+              <EmailThumb :blocks="libraryEmailBlocks(t.name)" class="ct-email" />
             </template>
             <div v-if="t.tags.length" class="d-flex flex-wrap ga-1 mt-2">
               <MpStatusChip
@@ -415,11 +408,17 @@ function doDeleteTemplate() {
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-6);
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1;
   padding: var(--mp-space-12);
   border-radius: var(--mp-radius-8);
   background: rgb(var(--v-theme-surface-variant));
   overflow: hidden;
+}
+
+/* The gallery's picture is the card's own: a square, as wide as the card. */
+.ct-email {
+  height: auto;
+  aspect-ratio: 1;
 }
 
 .ct-thumb--blank {
@@ -429,49 +428,4 @@ function doDeleteTemplate() {
   border: 1px dashed rgb(var(--v-border-color), var(--v-border-opacity));
 }
 
-.ct-thumb__band {
-  display: block;
-  height: 38%;
-  border-radius: var(--mp-radius-4);
-  background: var(--ct-accent);
-}
-
-.ct-thumb__line {
-  display: block;
-  height: var(--mp-space-6);
-  width: 60%;
-  border-radius: var(--mp-radius-4);
-  background: rgb(var(--v-theme-on-surface));
-  opacity: 0.28;
-}
-
-.ct-thumb__line--wide {
-  width: 88%;
-  height: var(--mp-space-8);
-  opacity: 0.6;
-}
-
-.ct-thumb__cta {
-  display: block;
-  margin-top: auto;
-  height: var(--mp-space-12);
-  width: 52%;
-  border-radius: var(--mp-radius-full);
-  background: var(--ct-accent);
-}
-
-/* The four layouts differ in how much of the frame the accent band takes. */
-.ct-thumb--hero .ct-thumb__band { height: 52%; }
-.ct-thumb--minimal .ct-thumb__band { height: 14%; }
-.ct-thumb--split .ct-thumb__band { height: 30%; }
-
-.ct-thumb--grid .ct-thumb__band {
-  height: 42%;
-  background:
-    linear-gradient(var(--ct-accent), var(--ct-accent)) left top / 48% 48% no-repeat,
-    linear-gradient(var(--ct-accent), var(--ct-accent)) right top / 48% 48% no-repeat,
-    linear-gradient(var(--ct-accent), var(--ct-accent)) left bottom / 48% 48% no-repeat,
-    linear-gradient(var(--ct-accent), var(--ct-accent)) right bottom / 48% 48% no-repeat;
-  background-color: transparent;
-}
 </style>
