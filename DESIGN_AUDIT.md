@@ -5764,3 +5764,21 @@ From a product review of the B2B demo. Screens, not design-system components, bu
   Vuetify's is absolute and the drawer is teleported to `body`. It is fixed. `MpDialog`'s always was.
 
 `Molecules/MpDrawerWrapper › On Scrolled Page` guards both (the smoke check runs with Reduce Motion on).
+
+## Da Vinci makes a store, step 1: the question, the brief and the brand — 2026-12-24
+
+The first of seven steps toward "tell Da Vinci what you sell, get a store". A page of its own
+(`/accounts/:id/da-vinci/store`, route `DaVinciStore`), not linked from the app yet: the ways in come with the
+store itself (step 3).
+
+- **New components** (Product › Da Vinci): `DvBrandCard`, `DvBrandBook`, `DvStoreBrief`, `DvStoreComposer`.
+- **New tokens:** `component.brandBoard.*` (the board of a brand: `minHeight` 188, `minHeightCompact` 84,
+  `chipWidth` 132, `chipWidthCompact` 48), `layout.storeMakerThreadWidth` 680, `layout.storeMakerBriefWidth` 320.
+- **Colours that are not tokens, on purpose:** a merchant's brand is data. It reaches the page only as `--bk-*`
+  (`brandVars.ts`), always a fill with the ink that reads on it, and `tests/store-maker` holds every pair at 4.5:1.
+- **Three fonts added to `themeFonts`:** Fredoka, Fraunces and Bricolage Grotesque. The eleven before them had no
+  rounded or characterful face, so every brand came out sober. The theme builder offers them too.
+- **`fontStack` is exported** from `themeSections.ts`, and `hexToHsl` / `hslToHex` from `brandContrast.ts`.
+- **`askModel` split out of `generateReply`** (`src/server/gemini.ts`), shared with `storeBrief.ts`. No change to
+  what `/api/gemini` answers.
+

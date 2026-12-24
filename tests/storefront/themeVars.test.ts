@@ -252,8 +252,8 @@ test('Source Serif 4 is offered, has a serif fallback and a bold heading, and lo
   assert.ok(themeFonts.includes('Source Serif 4'))
   assert.deepEqual(THEME_FONT_META['Source Serif 4'], { fallback: "Georgia, 'Times New Roman', serif", headingWeight: 700 })
   assert.ok(scss.includes('family=Source+Serif+4:wght@400;600;700'), 'regular, semibold and bold are loaded')
-  // The fonts the earlier themes use keep their place in the list.
-  assert.deepEqual(themeFonts.filter((font) => font !== 'Source Serif 4'),
+  // The fonts the earlier themes use keep their place in the list. The other three are for the brands Da Vinci makes.
+  assert.deepEqual(themeFonts.filter((font) => !['Source Serif 4', 'Fredoka', 'Fraunces', 'Bricolage Grotesque'].includes(font)),
     ['Inter', 'Figtree', 'Inconsolata', 'Georgia', 'Space Grotesk', 'DM Sans', 'Instrument Serif', 'Barlow', 'Barlow Condensed', 'system-ui'])
 })
 

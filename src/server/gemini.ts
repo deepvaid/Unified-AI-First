@@ -104,6 +104,7 @@ export type GeminiActionRoute = (typeof GEMINI_ACTION_ROUTES)[number]
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 const UPSTREAM_TIMEOUT_MS = 9_000
+export const DEFAULT_MODEL = 'gemini-3.1-flash-lite'
 
 const SYSTEM_INSTRUCTION = `You are Da Vinci, the AI assistant inside Maropost — a commerce + marketing platform for online merchants (think Shopify meets Mailchimp).
 
@@ -175,13 +176,47 @@ export function parseModelOutput(raw: string): ParsedModelOutput | null {
   }
 }
 
+/** Sends one request to the model and returns its text. Throws GeminiError with an HTTP status. Shared with storeBrief.ts. */
+export async function askModel(apiKey: string, model: string, body: unknown): Promise<string> {
+  let resp: Response
+  try {
+    resp = await fetch(`${API_BASE}/${model}:generateContent`, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      // Under the 10s serverless limit, so the client hears "busy" instead of a dead function.
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    })
+  } catch (err) {
+    if (err instanceof Error && err.name === 'TimeoutError') throw new GeminiError(504, 'Gemini upstream timed out')
+    throw new GeminiError(502, `Gemini upstream unreachable: ${err instanceof Error ? err.message : 'fetch failed'}`)
+  }
+
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => '')
+    // Rate-limited / overloaded is worth retrying in a moment — say so (429), rather than "offline".
+    const busy = resp.status === 429 || resp.status === 503
+    throw new GeminiError(busy ? 429 : 502, `Gemini provider error ${resp.status}: ${detail.slice(0, 300)}`)
+  }
+
+  const data = (await resp.json().catch(() => null)) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+  } | null
+  const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+  if (!raw.trim()) throw new GeminiError(502, 'Gemini returned no content')
+  return raw
+}
+
 /** Generate a smart open-ended reply via Gemini Flash. Throws GeminiError with an HTTP status. */
 export async function generateReply(text: string, opts: GenerateOptions): Promise<GeminiReply> {
   if (!opts.apiKey) throw new GeminiError(503, 'Gemini not configured (missing GEMINI_API_KEY)')
   const clean = (text ?? '').trim().slice(0, 2000)
   if (!clean) throw new GeminiError(400, 'Empty text')
 
-  const model = opts.model || 'gemini-3.1-flash-lite'
+  const model = opts.model || DEFAULT_MODEL
 
   // Trim history to the last 6 turns and map roles to Gemini's ('model' for assistant).
   const history = (opts.history ?? [])
@@ -238,35 +273,7 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
     },
   }
 
-  let resp: Response
-  try {
-    resp = await fetch(`${API_BASE}/${model}:generateContent`, {
-      method: 'POST',
-      headers: {
-        'x-goog-api-key': opts.apiKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      // Under the 10s serverless limit, so the client hears "busy" instead of a dead function.
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    })
-  } catch (err) {
-    if (err instanceof Error && err.name === 'TimeoutError') throw new GeminiError(504, 'Gemini upstream timed out')
-    throw new GeminiError(502, `Gemini upstream unreachable: ${err instanceof Error ? err.message : 'fetch failed'}`)
-  }
-
-  if (!resp.ok) {
-    const detail = await resp.text().catch(() => '')
-    // Rate-limited / overloaded is worth retrying in a moment — say so (429), rather than "offline".
-    const busy = resp.status === 429 || resp.status === 503
-    throw new GeminiError(busy ? 429 : 502, `Gemini provider error ${resp.status}: ${detail.slice(0, 300)}`)
-  }
-
-  const data = (await resp.json().catch(() => null)) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-  } | null
-  const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
-  if (!raw.trim()) throw new GeminiError(502, 'Gemini returned no content')
+  const raw = await askModel(opts.apiKey, model, body)
 
   // responseMimeType is JSON, so the text should parse. A truncated or malformed response is
   // salvaged when a whole reply string is recoverable and REJECTED otherwise — it used to fall

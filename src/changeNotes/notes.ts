@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-makes-a-brand',
+    date: '2026-12-24',
+    title: 'Tell Da Vinci what you sell, and shape a brand together',
+    body: 'A new Da Vinci page asks one question: what do you sell? From a sentence, and photos if there are any, Da Vinci makes a brand: a name, colors, lettering and a voice, kept in “Your brief” beside the conversation. Ask for changes in your own words. This is the first step; the catalog and the store come next.',
+    area: 'Platform',
+    to: { name: 'DaVinciStore' },
+  },
+  {
     id: 'refunds-in-every-profit-figure',
     date: '2026-12-24',
     title: 'The Retail dashboard and the Profit report treat a refund the same way',

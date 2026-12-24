@@ -480,6 +480,13 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/DaVinci/DaVinciExperience.vue'),
     meta: { fullPage: true },
   },
+  // Da Vinci makes a store: the question, then one store being made (samePage: the first message gives it its id).
+  {
+    path: '/accounts/:accountId/da-vinci/store/:briefId?',
+    name: 'DaVinciStore',
+    component: () => import('@/views/DaVinci/DaVinciStoreMaker.vue'),
+    meta: { ...commerceGate, fullPage: true, samePage: true },
+  },
 
   // 9. App Store (formerly Integrations)
   { path: '/accounts/:accountId/app_store', name: 'AppStore', component: () => import('@/views/Integrations/Integrations.vue') },

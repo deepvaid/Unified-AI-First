@@ -10,7 +10,8 @@ const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
 
 function withTs(file) {
   if (existsSync(file) && statSync(file).isFile()) return file
-  for (const candidate of [`${file}.ts`, path.join(file, 'index.ts')]) if (existsSync(candidate)) return candidate
+  // A server module names another as Vercel runs it, by its .js name.
+  for (const candidate of [file.endsWith('.js') ? `${file.slice(0, -3)}.ts` : `${file}.ts`, path.join(file, 'index.ts')]) if (existsSync(candidate)) return candidate
   return null
 }
 

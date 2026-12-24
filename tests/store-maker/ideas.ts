@@ -1,0 +1,23 @@
+/** Twenty ways a merchant might describe a shop, for the tests that run every rule over all of them. */
+export const IDEAS = [
+  'We’re launching Bloom & Fizz, a fizzy energy drink that comes in a tablet. Two flavors and some photos we love.',
+  'Handmade mugs, bowls and vases from my small pottery studio',
+  'I want to sell small-batch hot sauce in three heats',
+  'Natural dog treats for picky eaters',
+  'A coffee roastery called "Slow Kettle"',
+  'Oddfire is a pottery studio in Austin. We make mugs in three glazes.',
+  'I make soy candles for people who wind down at home in the evening',
+  'Minimalist silver rings and necklaces, quiet and premium',
+  'Vintage band t-shirts',
+  'My shop is called Paper Rocket and we sell wooden toys for children under six',
+  'help me open a store',
+  'Skincare for men that takes two minutes',
+  'we sell refurbished retro games and consoles',
+  'Sourdough baking tools: lames, bannetons and proofing baskets',
+  'Bouquets of dried flowers, sent every month',
+  'I repair and sell used bicycles',
+  'Funny print T-shirts from Thailand',
+  'Notebooks and planners for students. Clean and modern look.',
+  'Olive oil from my family’s grove in Crete',
+  'art prints for people with a bare wall, bold and colorful',
+]

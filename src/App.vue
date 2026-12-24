@@ -202,6 +202,7 @@ const copilotAvailable = computed(
   () =>
     route.name !== 'DaVinciExperience'
     && route.name !== 'DaVinciCopilot'
+    && route.name !== 'DaVinciStore'
     && !route.meta?.trialLab
     && !route.meta?.shopper
     && !route.meta?.currentApp,
