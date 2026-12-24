@@ -12,7 +12,7 @@ import { addressProblems, countryName, regionRequired } from '@/storefront/addre
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
 import { lineVariantText } from '@/storefront/shopperOrders'
-import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, deliveryText, failedChargeText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, rescheduleError, sendsText, swappedSinceFailure } from '@/subscriptions/contracts'
+import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, deliveryText, failedChargeText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, rescheduleError, sendsText, statusLabel, swappedSinceFailure } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, ContractEvent } from '@/subscriptions/contracts'
 import { ordinal, planTitle } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -108,7 +108,7 @@ const failure = computed(() => {
   switch (reason) {
     case 'payment': return {
       reason, title: 'The last renewal payment failed',
-      text: `${why}, so the renewal${due} is on hold. ${tries} Retry the payment, or ask the customer to pay again from their account page.`,
+      text: `${why}, so the renewal${due} was not charged or sent. ${tries} Retry the payment, or ask the customer to pay again from their account page.`,
     }
     case 'out_of_stock': return {
       reason, title: 'The last renewal is on hold: out of stock',
@@ -413,7 +413,7 @@ function confirmCancel(): void {
       :back-to="listRoute"
     >
       <template #title-append>
-        <MpStatusChip :status="contract.status" type="subscription" />
+        <MpStatusChip :status="statusLabel(contract)" type="subscription" />
       </template>
       <template #actions>
         <v-btn v-if="can('skip')" variant="outlined" prepend-icon="skip-forward" class="text-none" @click="skip">Skip next delivery</v-btn>
@@ -433,7 +433,7 @@ function confirmCancel(): void {
       </template>
     </MpPageHeader>
 
-    <MpAlert v-if="failure" tone="error" :title="failure.title">
+    <MpAlert v-if="failure" :tone="failure.reason === 'payment' ? 'error' : 'warning'" :title="failure.title">
       {{ failure.text }}
       <template v-if="failure.reason !== 'payment'" #actions>
         <v-btn v-if="can('swap')" size="small" variant="outlined" class="text-none" @click="openSwap">Swap product</v-btn>

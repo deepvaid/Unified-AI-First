@@ -16,7 +16,7 @@ import { MAX_QTY } from '@/stores/useStorefrontCart'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import { placedOn } from '@/storefront/shopperOrders'
-import { cancelOpensOn, chargeAmount, deliveryName, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, sendsText, shopperStatusLabel, swappedSinceFailure, upcomingCharges } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, deliveryName, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, sendsText, statusLabel, swappedSinceFailure, upcomingCharges } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, SubscriptionContract } from '@/subscriptions/contracts'
 import { deliverySummary, minimumText, ordinal, planTitle } from '@/subscriptions/plans'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
@@ -274,7 +274,7 @@ function cancel(): void {
         </h3>
         <p class="sf-muted"><template v-if="c.variantTitle">{{ c.variantTitle }} · </template>{{ c.plan.name }} · {{ deliveryText(c) }}</p>
       </div>
-      <span class="sf-sub__status" :class="`sf-sub__status--${c.status.toLowerCase().replace(' ', '-')}`">{{ shopperStatusLabel(c) }}</span>
+      <span class="sf-sub__status" :class="`sf-sub__status--${c.status.toLowerCase().replace(' ', '-')}`">{{ statusLabel(c) }}</span>
     </div>
 
     <p v-if="alert" class="sf-sub__alert" role="alert">

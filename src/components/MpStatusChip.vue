@@ -75,9 +75,9 @@ const toneMap: Record<string, Record<string, Tone>> = {
     resolved: 'success', closed: 'neutral', 'on hold': 'warning',
     escalated: 'danger', new: 'brand', pending: 'warning',
   },
-  // A shopper's subscription: paused is the shopper's choice, payment failed needs someone.
+  // A shopper's subscription: paused is the shopper's choice, on hold waits on the product, payment failed needs someone.
   subscription: {
-    active: 'success', paused: 'warning', cancelled: 'neutral', 'payment failed': 'danger',
+    active: 'success', paused: 'warning', cancelled: 'neutral', 'on hold': 'warning', 'payment failed': 'danger',
   },
   // A trade account application: pending waits on the merchant, info requested on the applicant.
   invoice: { open: 'brand', overdue: 'danger', paid: 'success', refunded: 'danger', voided: 'neutral' },

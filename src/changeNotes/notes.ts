@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'renewals-on-hold',
+    date: '2026-12-24',
+    title: 'A renewal waiting for stock says On hold',
+    body: 'Subscribers has an On hold tab for renewals waiting on a product that is out of stock or no longer sold. Failed renewals now lists declined payments only. Merchant and shopper read the same status.',
+    area: 'Subscriptions',
+    to: { name: 'Subscribers', query: { tab: 'on-hold' } },
+  },
+  {
+    id: 'refunded-goods-in-profit',
+    date: '2026-12-24',
+    title: 'Profit keeps the cost of refunded goods that did not come back',
+    body: 'When an order is refunded after it shipped, what its goods cost stays in the Profit report unless they went back into stock. Before, a full refund took the cost out as if nothing had been sent.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
     id: 'erfm-inactive-total',
     date: '2026-12-24',
     title: 'The eRFM report shows every total',
@@ -42,7 +58,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'dashboard-keeps-every-move',
     date: '2026-12-24',
     title: 'The dashboard keeps every card you move or resize',
-    body: 'A card you drag or resize stays that way after a refresh, from the first one. Single-figure cards keep one height. Undo stays longer after you remove a card. In the Profit report, refunding part of an order now lowers profit by the full amount given back.',
+    body: 'A card you drag or resize stays that way after a refresh, from the first one. Single-figure cards keep one height. Undo stays longer after you remove a card. In the Profit report, refunding part of an order now lowers profit by the full amount given back, unless the goods go back into stock.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },

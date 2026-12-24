@@ -26,7 +26,7 @@ import { refundMessage, takenBy } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
 import { intervalLabel } from '@/subscriptions/plans'
-import { allowedActions, deliveryText, orderSequence, sendsText } from '@/subscriptions/contracts'
+import { allowedActions, deliveryText, orderSequence, sendsText, statusLabel } from '@/subscriptions/contracts'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
@@ -222,7 +222,7 @@ const orderSubscriptions = computed(() => (order.value?.lineItems.some((li) => l
 function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
   const n = order.value ? orderSequence(contract, order.value.id) : null
   const next = contract.status === 'Active' && contract.nextChargeOn ? calendarDay(contract.nextChargeOn)
-    : contract.status === 'Payment failed' ? 'On hold' : contract.status === 'Paused' ? 'Paused' : 'None'
+    : contract.status === 'Payment failed' || contract.status === 'Paused' ? statusLabel(contract) : 'None'
   const frequency = intervalLabel(contract.plan)
   return [
     { label: 'Plan', value: contract.plan.name },
@@ -569,7 +569,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-card v-for="sub in orderSubscriptions" :key="sub.id" flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader icon="repeat" :title="`Subscription ${sub.number}`">
             <template #actions>
-              <MpStatusChip :status="sub.status" type="subscription" size="sm" />
+              <MpStatusChip :status="statusLabel(sub)" type="subscription" size="sm" />
             </template>
           </MpSectionHeader>
           <dl class="mp-label-value mp-label-value--inline">

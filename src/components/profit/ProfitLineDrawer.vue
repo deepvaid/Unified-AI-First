@@ -119,6 +119,7 @@ function saveTax() {
         <dt>Cost of goods</dt>
         <dd class="num font-weight-bold">{{ dollars(detail.cogs.known + detail.cogs.estimated) }}</dd>
       </dl>
+      <p v-if="Math.round(detail.cogs.refunded)" class="profit-line__note">Includes {{ dollars(detail.cogs.refunded) }} for refunded orders whose goods did not go back into stock.</p>
       <template v-if="detail.cogs.missing.length">
         <MpAlert tone="warning" live="off" title="Some products have no cost price">
           {{ percent(detail.cogs.coverage) }} of what was sold has a cost price behind it. The rest is estimated at
@@ -141,6 +142,7 @@ function saveTax() {
         </v-table>
         <p v-if="detail.cogs.missing.length > 10" class="profit-line__note">And {{ detail.cogs.missing.length - 10 }} more.</p>
       </template>
+      <p v-else-if="detail.cogs.estimated" class="profit-line__note">Every product kept as a sale has a cost price. The estimate is for refunded products without one.</p>
       <p v-else class="profit-line__note">Every product sold in this period has a cost price.</p>
     </template>
 

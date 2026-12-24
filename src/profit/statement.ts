@@ -20,7 +20,7 @@ export interface SaleLine {
   label: string
   /** What the line sold for, after any markdown, less its share of money given back. */
   revenue: number
-  /** What it sold for before that, when money was given back: what its cost is estimated from. */
+  /** What the goods that did not go back into stock sold for, when money was given back: what their cost is estimated from. */
   sold?: number
   /** What the shop paid for the goods on it, or null when the product has no cost price on file. */
   cost: number | null
@@ -45,6 +45,8 @@ export interface SaleFact {
   /** What a partial refund gave back of a sale that was kept, tax out. */
   returned?: number
   lines: SaleLine[]
+  /** A sale refunded in full whose goods left and did not go back into stock: nothing was kept, and what they cost stays spent. */
+  lost?: SaleLine[]
   payment: PaymentKind
   /** A sale paid in more than one way: what each way paid. Absent: `payment` paid it all. */
   payments?: Array<{ kind: PaymentKind; amount: number }>
@@ -84,6 +86,8 @@ export interface StatementDetail {
     coverage: number
     /** The cost share of revenue used for the estimate, 0 to 1. */
     ratio: number
+    /** The part of both that refunded sales leave behind: goods that did not go back into stock. */
+    refunded: number
     /** Products sold without a cost price, biggest first. */
     missing: Array<{ label: string; revenue: number }>
   }
@@ -185,8 +189,17 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
       }
     }
   }
+  let refunded = 0
+  for (const fact of scope) {
+    for (const line of fact.lost ?? []) {
+      const cost = line.cost ?? soldFor(line) * shares[bookOf(fact)]
+      if (line.cost === null) estimated += cost
+      else known += cost
+      refunded += cost
+    }
+  }
   const coverage = productRevenue > 0 ? knownRevenue / productRevenue : 1
-  const allCosted = missingByLabel.size === 0
+  const allCosted = estimated === 0
 
   // Payment fees, by how the sale was paid. A marketplace takes its own payment: see its selling fee.
   const paymentFees = PAYMENT_GROUPS.map((group) => {
@@ -220,7 +233,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
       label: 'Cost of goods',
       amount: minus(known + estimated),
       provenance: allCosted ? 'data' : 'estimated',
-      source: allCosted ? 'Cost prices' : `${Math.round(coverage * 100)}% from cost prices`,
+      source: allCosted ? 'Cost prices' : !missingByLabel.size ? 'Partly estimated' : `${Math.round(coverage * 100)}% from cost prices`,
       action: allCosted ? 'view' : 'refine',
     },
     { key: 'paymentFees', label: 'Payment fees', amount: minus(sum(paymentFees, (group) => group.fee)), provenance: 'data', source: 'Payment gateway', action: 'view' },
@@ -269,6 +282,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
         estimated,
         coverage,
         ratio: shares.online,
+        refunded,
         missing: [...missingByLabel].map(([label, soldFor]) => ({ label, revenue: soldFor })).sort((a, b) => b.revenue - a.revenue),
       },
       paymentFees,

@@ -119,7 +119,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
       <template #item.contribution="{ item }">
         <span class="num font-weight-bold" :class="{ 'text-error': item.contribution < 0 }">{{ money(item.contribution) }}</span>
       </template>
-      <template #item.margin="{ item }"><span class="num">{{ (item.margin * 100).toFixed(1) }}%</span></template>
+      <template #item.margin="{ item }"><span class="num">{{ item.revenue > 0 ? `${(item.margin * 100).toFixed(1)}%` : '—' }}</span></template>
     </v-data-table>
 
     <MpEmptyState

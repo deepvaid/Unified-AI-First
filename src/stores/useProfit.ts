@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
-import { amountRefunded } from '@/commerce/orderRules'
+import { amountRefunded, hasLeft } from '@/commerce/orderRules'
 import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
@@ -79,8 +79,29 @@ export const useProfitStore = defineStore('profit', () => {
     const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
     // Where the shelf price has the tax in it, a line's price does too.
     const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / (totals.total + (totals.surcharge ?? 0)) : 1
-    // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent.
+    // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent,
+    // except for units that went back into stock.
     const share = counts && booked > 0 ? amountRefunded(order) / booked : 0
+    const linesOf = (kept: number) => order.lineItems.map((line, i) => {
+      // A demo store's own product is not in the shop's catalogue; one of the shop's sold in a web store is.
+      const own = line.productId === undefined || catalogueBySku.value.has(line.sku)
+      const back = (order.refunds ?? []).reduce((units, refund) => units + (refund.restocked ? refund.units?.[i] ?? 0 : 0), 0)
+      const gone = Math.max(0, line.qty - back)
+      const sold = line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed
+      const unitCost = own ? costBySku.value.get(line.sku) : undefined
+      return {
+        label: line.product,
+        revenue: sold * kept,
+        ...(kept < 1 || back ? { sold: line.qty ? sold * gone / line.qty : 0 } : {}),
+        cost: unitCost === undefined ? null : unitCost * gone,
+        category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
+        sku: line.sku,
+        qty: line.qty,
+      }
+    })
+    // Refunded in full after the goods left: the money went back, the goods only if they are in stock again.
+    const left = () => kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status)
+    const lost = order.paymentStatus === 'Refunded' && left() ? linesOf(0).filter((line) => line.cost || line.sold) : []
     const tax = charged * (1 - share)
     const source = analytics.orderSources.get(order.id)
     return {
@@ -92,23 +113,8 @@ export const useProfitStore = defineStore('profit', () => {
       counts,
       tax,
       ...(share ? { returned: (booked - charged) * share } : {}),
-      lines: counts
-        ? order.lineItems.map((line) => {
-            // A demo store's own product is not in the shop's catalogue; one of the shop's sold in a web store is.
-            const own = line.productId === undefined || catalogueBySku.value.has(line.sku)
-            const sold = line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed
-            const unitCost = own ? costBySku.value.get(line.sku) : undefined
-            return {
-              label: line.product,
-              revenue: sold * (1 - share),
-              ...(share ? { sold } : {}),
-              cost: unitCost === undefined ? null : unitCost * line.qty,
-              category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
-              sku: line.sku,
-              qty: line.qty,
-            }
-          })
-        : [],
+      lines: counts ? linesOf(1 - share) : [],
+      ...(lost.length ? { lost } : {}),
       payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
