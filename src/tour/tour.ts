@@ -301,9 +301,9 @@ export const SUBSCRIPTIONS_TOUR: Tour = {
     {
       id: 'failed',
       side: 'Admin',
-      title: 'Subscribers and failed renewals',
-      body: 'Every subscriber, across stores. Failed renewals lists the ones whose last renewal was not charged, with the reason and the next retry.',
-      to: { name: 'Subscribers', query: { tab: 'failed' } },
+      title: 'Subscribers and renewals on hold',
+      body: 'Every subscriber, across stores. On hold lists renewals waiting on a product, and Failed renewals the declined payments, with the next retry.',
+      to: { name: 'Subscribers', query: { tab: 'on-hold' } },
     },
     {
       id: 'fix',

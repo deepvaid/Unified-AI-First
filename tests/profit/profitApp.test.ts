@@ -248,3 +248,32 @@ test('money given back comes off profit in full: the goods still cost what they 
   assert.equal(after.revenue, before.revenue - 200)
   assert.equal(cogs(), before.cogs)
 })
+
+test('a full refund keeps the goods’ cost, unless they went back into stock or never left', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const cost = () => profit.statementFor(0).detail.cogs.known
+  const find = (test: (order: (typeof commerce.orders)[number]) => boolean) => commerce.orders.find((o) => o.lineItems.every((l) => l.productId === undefined && l.sku !== '') && test(o))!
+  const recent = new Set(Array.from({ length: 25 }, (_, back) => localDateKey(new Date(Date.now() - back * 86_400_000))))
+  const paid = (o: (typeof commerce.orders)[number]) => o.paymentStatus === 'Paid' && recent.has(o.date.slice(0, 10)) && !o.paymentId
+  const refund = (order: (typeof commerce.orders)[number]) => assert.equal(commerce.refundOrder(order.id, Math.abs(parseFloat(order.total)).toFixed(2), 'Changed mind').ok, true)
+
+  const shipped = find((o) => paid(o) && !o.pos && o.fulfillmentStatus === 'Shipped' && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
+  let before = cost()
+  refund(shipped)
+  assert.ok(Math.abs(cost() - before) < 0.01, 'only the money went back')
+
+  const waiting = find((o) => paid(o) && !o.pos && commerce.isToSend(o) && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
+  before = cost()
+  refund(waiting)
+  assert.ok(before - cost() > 100, 'it never left')
+
+  const till = () => find((o) => paid(o) && !!o.pos && o.lineItems.length > 0)
+  for (const [restockAt, kept] of [['loc-bondi', false], [undefined, true]] as const) {
+    const sale = till()
+    before = cost()
+    assert.equal(commerce.refundPosOrder(sale.id, { units: sale.lineItems.map((l) => l.qty), restockAt }).ok, true)
+    assert.equal(before - cost() < 0.01, kept, restockAt ? 'back on the shelf' : 'brought back, not fit to sell')
+  }
+})

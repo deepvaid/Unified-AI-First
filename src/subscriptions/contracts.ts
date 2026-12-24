@@ -332,11 +332,15 @@ export function renewalLine(contract: SubscriptionContract, products: StockProdu
   return { line, blocked: onHand !== null && onHand < needed ? 'out_of_stock' : null }
 }
 
+/** What a status reads as, to the merchant and the shopper. */
+export type StatusLabel = ContractStatus | 'On hold'
+export const STATUS_LABELS: readonly StatusLabel[] = ['Active', 'Paused', 'Cancelled', 'On hold', 'Payment failed']
+
 /**
- * A status as the shopper reads it on the store: a renewal held because the store
- * cannot send the product is "On hold", since no payment failed. The status itself stays.
+ * A renewal held because the store cannot send the product is "On hold", since no
+ * payment failed. The status itself stays.
  */
-export function shopperStatusLabel(contract: { status: ContractStatus; failure?: Pick<ContractFailure, 'reason'> }): string {
+export function statusLabel(contract: { status: ContractStatus; failure?: Pick<ContractFailure, 'reason'> }): StatusLabel {
   return contract.status === 'Payment failed' && contract.failure && contract.failure.reason !== 'payment' ? 'On hold' : contract.status
 }
 
@@ -366,10 +370,11 @@ export function swappedSinceFailure(contract: Pick<SubscriptionContract, 'status
   return contract.status === 'Payment failed' && !!contract.history[0]?.text.startsWith('Product changed:')
 }
 
-/** The charge date of a renewal that was not charged. One charged early is on hold for a day still to come. */
-export function failedChargeText(contract: Pick<SubscriptionContract, 'nextChargeOn'>, today: string): string {
+/** The charge date of a renewal that was not charged. One charged early has not failed on a day still to come. */
+export function failedChargeText(contract: Pick<SubscriptionContract, 'nextChargeOn' | 'status' | 'failure'>, today: string): string {
   const date = contract.nextChargeOn!
-  return date > today ? `On hold, due ${dayLabel(date)}` : `Failed ${dayLabel(date)}`
+  if (statusLabel(contract) === 'On hold') return `On hold, due ${dayLabel(date)}`
+  return date > today ? `Failed, due ${dayLabel(date)}` : `Failed ${dayLabel(date)}`
 }
 
 // ── Starting one ─────────────────────────────────────────────────────────────
@@ -627,9 +632,9 @@ export function contractsFor(contracts: SubscriptionContract[], channelId: strin
     .sort((a, b) => SHOPPER_ORDER[a.status] - SHOPPER_ORDER[b.status])
 }
 
-export function statusCounts(contracts: Pick<SubscriptionContract, 'status'>[]): Record<ContractStatus, number> {
-  const counts: Record<ContractStatus, number> = { Active: 0, Paused: 0, Cancelled: 0, 'Payment failed': 0 }
-  for (const c of contracts) counts[c.status] += 1
+export function statusCounts(contracts: Pick<SubscriptionContract, 'status' | 'failure'>[]): Record<StatusLabel, number> {
+  const counts: Record<StatusLabel, number> = { Active: 0, Paused: 0, Cancelled: 0, 'On hold': 0, 'Payment failed': 0 }
+  for (const c of contracts) counts[statusLabel(c)] += 1
   return counts
 }
 

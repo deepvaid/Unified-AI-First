@@ -168,9 +168,16 @@ export const PLACE_NOTES: Record<string, Note> = {
 const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
   {
     label: 'Failed renewals', trail: 'Commerce › Subscriptions › Subscribers › Failed renewals',
-    about: 'The subscriptions whose last renewal failed, with the reason for each, so you can fix them.',
+    about: 'The subscriptions whose last renewal payment failed, with when each is tried again, so you can fix them.',
     words: ['failed renewals', 'failed renewal', 'failed payments', 'failed subscriptions', 'renewals that failed'],
     to: (accountId) => ({ name: 'Subscribers', params: { accountId }, query: { tab: 'failed' } }),
+    needs: ['commerce', 'retail'], tour: 'subscriptions',
+  },
+  {
+    label: 'Renewals on hold', trail: 'Commerce › Subscriptions › Subscribers › On hold',
+    about: 'The subscriptions whose renewal waits because its product is out of stock or no longer sold.',
+    words: ['renewals on hold', 'subscriptions on hold', 'held renewals', 'renewals waiting for stock'],
+    to: (accountId) => ({ name: 'Subscribers', params: { accountId }, query: { tab: 'on-hold' } }),
     needs: ['commerce', 'retail'], tour: 'subscriptions',
   },
   {

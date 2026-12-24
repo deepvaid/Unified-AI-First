@@ -8,7 +8,7 @@ import {
 import {
   CANCEL_REASONS, FAILURE_REASON_LABELS, allowedActions, cancel, cancelOpensOn, changePlan, chargeAmount, contractFromLine, contractsFor,
   contractsOfOrder, dayLabel, deliveryName, failedChargeText, failureText, nextContractNumber, orderSequence, ordersPlaced, pause, pauseFor, recordFailure, recordRenewal, renewalLine, reschedule,
-  rescheduleError, resume, setAddress, setQty, shopperStatusLabel, skipDate, skipNext, statusCounts, swapProduct, swappedSinceFailure, upcomingCharges,
+  rescheduleError, resume, setAddress, setQty, statusLabel, skipDate, skipNext, statusCounts, swapProduct, swappedSinceFailure, upcomingCharges,
 } from '../../src/subscriptions/contracts.ts'
 import type { SubscriptionContract } from '../../src/subscriptions/contracts.ts'
 import { linePlan, planForProduct, renewalStep, renewalStepOf } from '../../src/subscriptions/plans.ts'
@@ -125,13 +125,13 @@ test('every failure reason has a short label for the list', () => {
 
 test('the shopper reads a renewal the store cannot send as on hold; a declined card and every other status as they are', () => {
   const due = { ...bought(), nextChargeOn: TODAY }
-  assert.equal(shopperStatusLabel(recordFailure(due, 'out_of_stock', TODAY, 'merchant')), 'On hold')
-  assert.equal(shopperStatusLabel(recordFailure(due, 'product_removed', TODAY, 'merchant')), 'On hold')
-  assert.equal(shopperStatusLabel(recordFailure(due, 'payment', TODAY, 'merchant')), 'Payment failed')
+  assert.equal(statusLabel(recordFailure(due, 'out_of_stock', TODAY, 'merchant')), 'On hold')
+  assert.equal(statusLabel(recordFailure(due, 'product_removed', TODAY, 'merchant')), 'On hold')
+  assert.equal(statusLabel(recordFailure(due, 'payment', TODAY, 'merchant')), 'Payment failed')
   // Saved before reasons existed: a failed payment.
-  assert.equal(shopperStatusLabel({ status: 'Payment failed' }), 'Payment failed')
-  assert.equal(shopperStatusLabel(bought()), 'Active')
-  assert.equal(shopperStatusLabel(pause(bought(), TODAY, 'customer')), 'Paused')
+  assert.equal(statusLabel({ status: 'Payment failed' }), 'Payment failed')
+  assert.equal(statusLabel(bought()), 'Active')
+  assert.equal(statusLabel(pause(bought(), TODAY, 'customer')), 'Paused')
 })
 
 // ── The other actions ────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ test('dates read day first', () => {
 test('the demo store has nine subscribers, with every status to show', () => {
   const seeded = vitahealSubscriptions(TODAY)
   assert.equal(seeded.length, 9)
-  assert.deepEqual(statusCounts(seeded), { Active: 5, Paused: 1, Cancelled: 1, 'Payment failed': 2 })
+  assert.deepEqual(statusCounts(seeded), { Active: 5, Paused: 1, Cancelled: 1, 'On hold': 1, 'Payment failed': 1 })
   assert.equal(new Set(seeded.map((c) => c.number)).size, 9)
   assert.equal(nextContractNumber(seeded), 'S-1010')
   assert.equal(nextContractNumber([]), 'S-1001')
@@ -532,7 +532,10 @@ test('a renewal held for stock, once swapped, says what it sends now; one charge
 
   const early = recordFailure(bought(), 'out_of_stock', TODAY, 'merchant')
   assert.equal(failedChargeText(early, TODAY), 'On hold, due 18 Feb 2027')
-  assert.equal(failedChargeText(early, '2027-02-18'), 'Failed 18 Feb 2027')
+  assert.equal(failedChargeText(early, '2027-02-19'), 'On hold, due 18 Feb 2027', 'waiting for stock is not a failure, whatever the day')
+  const declined = recordFailure(bought(), 'payment', TODAY, 'merchant')
+  assert.equal(failedChargeText(declined, TODAY), 'Failed, due 18 Feb 2027')
+  assert.equal(failedChargeText(declined, '2027-02-18'), 'Failed 18 Feb 2027')
 })
 
 test('a delivery goes by what it sends: the subscription’s product, or the one swapped in', () => {

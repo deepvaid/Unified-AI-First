@@ -8,8 +8,8 @@ import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
 import { formatStorePrice } from '@/storefront/price'
 import { downloadCsv } from '@/utils/exportCsv'
-import { CONTRACT_STATUSES, FAILURE_REASON_LABELS, allowedActions, chargeAmount, dayLabel, deliveryText, failedChargeText, statusCounts } from '@/subscriptions/contracts'
-import type { ContractStatus, SubscriptionContract } from '@/subscriptions/contracts'
+import { FAILURE_REASON_LABELS, STATUS_LABELS, allowedActions, chargeAmount, dayLabel, deliveryText, failedChargeText, statusCounts, statusLabel } from '@/subscriptions/contracts'
+import type { StatusLabel, SubscriptionContract } from '@/subscriptions/contracts'
 import { UPCOMING_DAYS, UPCOMING_ORDER_COLUMNS, upcomingOrders } from '@/subscriptions/orders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -24,8 +24,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  * Commerce › Subscriptions › Subscribers: every subscription shoppers hold, one
  * row each. A checkout line bought on a plan starts one; the shopper manages it
  * on the store's /account page and the merchant here and on its own page. The
- * Failed renewals tab lists the ones whose last renewal was not charged, with why
- * and when it is tried again; the upcoming-orders export is what the next 30 days
+ * On hold tab lists the ones whose renewal waits on its product (out of stock, no longer
+ * sold) and Failed renewals the ones whose payment failed, both with why and when it is tried again; the upcoming-orders export is what the next 30 days
  * will ship, by product. The rules are in src/subscriptions/contracts.ts and orders.ts.
  */
 const route = useRoute()
@@ -45,27 +45,26 @@ function price(contract: SubscriptionContract): string {
 }
 
 // ── Tabs + search ────────────────────────────────────────────────────
-// A subscription whose renewal was not charged keeps the status 'Payment failed' whatever the
-// reason (a declined card, or a product out of stock or no longer sold), so its tab says what it holds.
-const TAB_LABELS: Partial<Record<ContractStatus, string>> = { 'Payment failed': 'Failed renewals' }
+const TAB_LABELS: Partial<Record<StatusLabel, string>> = { 'Payment failed': 'Failed renewals' }
 const activeTab = ref('all')
-// A link can open the failed renewals (?tab=failed), as the guided tour does; switching tabs here leaves
-// the address alone.
+// A link can open the renewals on hold (?tab=on-hold), as the guided tour does, or the failed ones
+// (?tab=failed); switching tabs here leaves the address alone.
 watch(() => route.query.tab, (tab) => {
   if (tab === 'failed') activeTab.value = 'Payment failed'
+  if (tab === 'on-hold') activeTab.value = 'On hold'
 }, { immediate: true })
 const counts = computed(() => statusCounts(subscriptions.contracts))
 const tabs = computed(() => [
   { label: 'All', key: 'all', count: subscriptions.contracts.length },
-  ...CONTRACT_STATUSES.map((status) => ({ label: TAB_LABELS[status] ?? status, key: status, count: counts.value[status] })),
+  ...STATUS_LABELS.map((status) => ({ label: TAB_LABELS[status] ?? status, key: status, count: counts.value[status] })),
 ])
-const failedTab = computed(() => activeTab.value === 'Payment failed')
+const failedTab = computed(() => activeTab.value === 'Payment failed' || activeTab.value === 'On hold')
 
 const search = ref('')
 const rows = computed(() => {
   const q = search.value.trim().toLowerCase()
   return subscriptions.contracts.filter((c) =>
-    (activeTab.value === 'all' || c.status === activeTab.value)
+    (activeTab.value === 'all' || statusLabel(c) === activeTab.value)
     && (!q || [c.customer.name, c.customer.email, c.product, c.plan.name, c.number].some((text) => text.toLowerCase().includes(q))))
 })
 const filtering = computed(() => !!search.value.trim() || activeTab.value !== 'all')
@@ -76,11 +75,11 @@ const headers = [
   { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
   { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Next charge', key: 'nextChargeOn', sortable: true, hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', value: statusLabel, sortable: true, hideBelow: 'sm' as const },
   { title: 'Started', key: 'startedOn', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
-// On Failed renewals: why, how many tries, and the next one, in place of the next charge, status and start.
+// On hold and Failed renewals: why, how many tries, and the next one, in place of the next charge, status and start.
 const failedHeaders = [
   { title: 'Subscriber', key: 'customer', sortable: false },
   { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
@@ -204,7 +203,7 @@ function resume(contract: SubscriptionContract): void {
             <div v-if="failedTab && !isVisible('reason')" class="text-body-2">{{ reasonOf(item) }}</div>
             <div v-if="failedTab && !isVisible('nextRetry')" class="text-caption text-medium-emphasis">Next retry: {{ nextRetry(item) }}</div>
             <div v-if="!failedTab && !isVisible('status')" class="d-flex align-center flex-wrap ga-2 mt-1">
-              <MpStatusChip :status="item.status" type="subscription" size="sm" />
+              <MpStatusChip :status="statusLabel(item)" type="subscription" size="sm" />
               <span v-if="item.status === 'Payment failed'" class="text-caption text-medium-emphasis">{{ reasonOf(item) }}</span>
             </div>
           </div>
@@ -220,9 +219,9 @@ function resume(contract: SubscriptionContract): void {
           <span class="text-body-2 text-no-wrap" :class="{ 'text-medium-emphasis': item.status !== 'Active' }">{{ nextCharge(item) }}</span>
         </template>
         <template #item.status="{ item }">
-          <!-- The chip keeps the stored status; why a renewal failed reads beside it. -->
+          <!-- Why a renewal was not charged reads beside its status. -->
           <div class="d-flex align-center flex-wrap ga-2">
-            <MpStatusChip :status="item.status" type="subscription" size="sm" />
+            <MpStatusChip :status="statusLabel(item)" type="subscription" size="sm" />
             <span v-if="item.status === 'Payment failed'" class="text-caption text-medium-emphasis text-no-wrap">{{ reasonOf(item) }}</span>
           </div>
         </template>
@@ -251,8 +250,10 @@ function resume(contract: SubscriptionContract): void {
           <MpEmptyState
             v-if="failedTab && !search.trim()"
             icon="circle-check"
-            title="No failed renewals"
-            description="Every renewal so far was charged and sent. One that isn’t shows here, with why and when it is tried again."
+            :title="activeTab === 'On hold' ? 'No renewals on hold' : 'No failed renewals'"
+            :description="activeTab === 'On hold'
+              ? 'A renewal waits here when its product is out of stock or no longer sold, with when it is tried again.'
+              : 'A renewal shows here when its payment is declined, with when it is tried again.'"
           />
           <MpEmptyState
             v-else

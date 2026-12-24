@@ -21,7 +21,7 @@ import type { Vehicle } from '@/storefront/fitment'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
 import { orderSums } from '@/storefront/shopperOrders'
 import { cheapestSelection, optionKind, variantFor } from '@/storefront/variants'
-import { cancelOpensOn, chargeAmount, dayLabel, deliveryName, failureText, sendsText, shopperStatusLabel, swappedSinceFailure } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, dayLabel, deliveryName, failureText, sendsText, statusLabel, swappedSinceFailure } from '@/subscriptions/contracts'
 import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
@@ -421,7 +421,7 @@ function canSkip(id: string): boolean {
 /** A card's status as the shopper reads it: a renewal held because the product can't be sent is "On hold". */
 function statusOf(card: AssistantSubscription): string {
   const contract = live(card.id)
-  return contract ? shopperStatusLabel(contract) : shopperStatusLabel(card)
+  return contract ? statusLabel(contract) : statusLabel(card)
 }
 
 async function skip(id: string): Promise<void> {

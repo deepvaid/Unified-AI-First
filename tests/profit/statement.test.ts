@@ -94,6 +94,22 @@ test('money given back takes nothing off what the goods cost, with a cost price 
   assert.equal(cogs(after), cogs(before))
 })
 
+test('a sale refunded in full keeps what its goods cost when they are not back in stock', () => {
+  const facts = business()
+  const before = buildStatement(facts, facts, none, whole)
+  // The fourth is refunded: $500 of goods that cost 300, and a Lock with no cost price that sold for 100.
+  facts[3]!.lost = [{ ...line(0, 300), sold: 500 }, { ...line(0, null, 'Lock'), sold: 100 }]
+  const after = buildStatement(facts, facts, none, whole)
+  const share = before.detail.cogs.ratio
+  assert.equal(after.revenue, before.revenue)
+  assert.equal(after.detail.revenue.orders, before.detail.revenue.orders)
+  assert.ok(Math.abs(after.detail.cogs.refunded - (300 + 100 * share)) < 1e-9)
+  assert.equal(before.contribution - after.contribution, Math.round(300 + 100 * share))
+  assert.equal(before.detail.cogs.refunded, 0)
+  const parts = splitSales(facts, 'channel').map((group) => buildStatement(group.facts, facts, none, part).detail.cogs.refunded)
+  assert.ok(Math.abs(parts.reduce((sum, amount) => sum + amount, 0) - after.detail.cogs.refunded) < 1e-9)
+})
+
 test('with a cost price on everything, cost of goods is from data', () => {
   const facts = [sale({ lines: [line(100, 60)] })]
   const cogs = lineOf(buildStatement(facts, facts, none, whole), 'cogs')

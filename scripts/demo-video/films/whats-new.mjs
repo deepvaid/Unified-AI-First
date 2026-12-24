@@ -356,6 +356,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
     ['Fix one', async () => {
       await said(200)
       await hideCaption()
+      await click(tab('On hold'), 600)
       await click(page.getByRole('link', { name: 'Maya Reyes' }), 0)
       const onHold = page.getByText('The last renewal is on hold: out of stock', { exact: true })
       await onHold.waitFor()

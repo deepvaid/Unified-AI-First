@@ -26,7 +26,7 @@ import { refundMessage, takenBy } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
 import { intervalLabel } from '@/subscriptions/plans'
-import { allowedActions, deliveryText, orderSequence, sendsText } from '@/subscriptions/contracts'
+import { allowedActions, deliveryText, orderSequence, sendsText, statusLabel } from '@/subscriptions/contracts'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
@@ -569,7 +569,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-card v-for="sub in orderSubscriptions" :key="sub.id" flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader icon="repeat" :title="`Subscription ${sub.number}`">
             <template #actions>
-              <MpStatusChip :status="sub.status" type="subscription" size="sm" />
+              <MpStatusChip :status="statusLabel(sub)" type="subscription" size="sm" />
             </template>
           </MpSectionHeader>
           <dl class="mp-label-value mp-label-value--inline">

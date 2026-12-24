@@ -28,6 +28,7 @@ export interface OwnerLine extends SaleLine {
 
 export interface OwnerSale extends SaleFact {
   lines: OwnerLine[]
+  lost?: OwnerLine[]
   /** Whole days back from today: 0 is today. */
   daysAgo: number
   /** Placed by someone who had bought before. */
@@ -251,8 +252,7 @@ function tallyCategories(scope: readonly OwnerSale[]): Map<string, CategoryTally
   const shares = costShares(scope)
   const tally = new Map<string, CategoryTally>()
   for (const sale of scope) {
-    if (!sale.counts) continue
-    for (const line of sale.lines) {
+    for (const line of [...(sale.counts ? sale.lines : []), ...(sale.lost ?? [])]) {
       const label = line.category ?? (sale.kind === 'store' ? IN_STORE_RANGE : OTHER_PRODUCTS)
       const row = tally.get(label) ?? { revenue: 0, cost: 0 }
       row.revenue += line.revenue
