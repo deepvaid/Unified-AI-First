@@ -228,7 +228,7 @@ async function save(status: 'Draft' | 'Active') {
               :items="audienceValueOptions"
               label="Value"
               hide-details
-              clearable
+              :clearable="!!form.audienceValue"
             />
           </div>
         </v-card>

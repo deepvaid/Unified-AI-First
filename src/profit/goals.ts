@@ -18,6 +18,15 @@ export function readGoals(storage: Pick<Storage, 'getItem'> | undefined, key: st
   return { ...DEFAULT_GOALS }
 }
 
+/** The period the goals were last shown for: the year until another is chosen. */
+export function readGoalPeriod(storage: Pick<Storage, 'getItem'> | undefined, key: string): GoalPeriod {
+  try {
+    const kept = storage?.getItem(key)
+    if (kept === 'year' || kept === 'quarter' || kept === 'month') return kept
+  } catch { /* Storage is optional in the prototype. */ }
+  return 'year'
+}
+
 // Calendar arithmetic avoids a lost or extra day when clocks change.
 const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
 

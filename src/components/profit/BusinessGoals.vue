@@ -19,7 +19,7 @@ const periods = [
 ]
 function selectPeriod(value: string | null) {
   if (value !== 'year' && value !== 'quarter' && value !== 'month') return
-  profit.goalPeriod = value
+  profit.chooseGoalPeriod(value)
   emit('period', value)
 }
 const metrics = [

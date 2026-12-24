@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
+import { useRenewalCharge } from '@/composables/useRenewalCharge'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
@@ -32,6 +33,7 @@ const route = useRoute()
 const router = useRouter()
 const subscriptions = useSubscriptionsStore()
 const toast = useToast()
+const renewals = useRenewalCharge()
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -135,10 +137,10 @@ function askRetry(contract: SubscriptionContract): void {
 function retry(): void {
   const contract = pendingRetry.value
   if (!contract) return
-  const result = subscriptions.chargeNow(contract.id, 'merchant')
-  if (!result.ok) return void toast.error(result.message)
-  toast.success(`Charged ${price(subscriptions.contractById(contract.id) ?? contract)} to ${contract.paymentMethod}. Renewal order ${result.order.number} is placed.`, {
-    action: { label: 'View order', onClick: () => void router.push({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(result.order.id) } }) },
+  const order = renewals.charge(contract.id)
+  if (!order) return
+  toast.success(`Charged ${price(subscriptions.contractById(contract.id) ?? contract)} to ${contract.paymentMethod}. Renewal order ${order.number} is placed.`, {
+    action: { label: 'View order', onClick: () => void router.push({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(order.id) } }) },
     durationMs: 10000,
   })
 }
