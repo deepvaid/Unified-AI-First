@@ -346,6 +346,23 @@ test('an email content kept before its text was, or with text that cannot be rea
   assert.equal(sample.blocks[0]!.text, sample.name)
 })
 
+test('the demo stores’ email contents keep their dates when the page is opened again', (t) => {
+  memory.clear()
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 24, 9, 5) })
+  const dates = () => open().content.items.filter((i) => i.id >= 9001 && i.id < 10_000).map((i) => [i.name, i.createdAt, i.updatedAt])
+  const before = dates()
+  assert.equal(before.length, 7)
+  t.mock.timers.setTime(new Date(2026, 11, 24, 23, 40).getTime())
+  assert.deepEqual(dates(), before)
+  assert.ok(before.every(([, created, updated]) => created! < updated! && Date.parse(updated!) < new Date(2026, 11, 24).getTime()))
+})
+
+test('an email started from nothing says what goes where, in no one’s name', () => {
+  const said = startingBlocks().map((b) => b.text || b.label)
+  assert.deepEqual(said, ['Your headline here', 'Write a short, friendly paragraph to introduce this email.', 'Shop now'])
+  assert.deepEqual(startingBlocks({ headline: 'Snow is here', button: 'See the range' }).map((b) => b.text || b.label), ['Snow is here', said[1], 'See the range'])
+})
+
 test('a new block has an id no other block has', () => {
   const blocks = startingBlocks()
   const block = newBlock('image', blocks)

@@ -5,8 +5,9 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useCommerceStore, FULFILLMENT_QUEUE_STATUSES, type FulfillmentQueueItem, type FulfillmentQueueStatus } from '@/stores/useCommerce'
 import { canSend, fulfillmentNumber } from '@/commerce/fulfillment'
-import { fulfillState, skippedText, splitByState } from '@/commerce/orderRules'
+import { fulfillState, hasLeft, skippedText, splitByState } from '@/commerce/orderRules'
 import { downloadCsv } from '@/utils/exportCsv'
+import { calendarDay } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -140,6 +141,12 @@ function deliverItem(item: FulfillmentQueueItem) {
 const shipState = (item: FulfillmentQueueItem) => fulfillState({ status: item.orderStatus, paymentStatus: item.paymentStatus, fulfillmentStatus: item.status })
 const canShip = (item: FulfillmentQueueItem) => shipState(item).allowed
 const awaiting = computed(() => store.fulfillments.filter(canShip).length)
+/** Never sent, and not going to be: the chips count these too, so the page says how many there are. */
+const stopped = computed(() => store.fulfillments.filter((f) => !canShip(f) && !hasLeft(f.status)).length)
+const subtitle = computed(() => [
+  `${awaiting.value} fulfillment${awaiting.value === 1 ? '' : 's'} still to ship`,
+  ...(stopped.value ? [`${stopped.value} stopped because the order was cancelled or refunded`] : []),
+].join(' · '))
 
 // Ship dialog (row + bulk) with optional tracking number
 const shipDialog = ref(false)
@@ -194,7 +201,7 @@ function exportFulfillments() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Fulfillment"
-      :subtitle="`${awaiting} fulfillment${awaiting === 1 ? '' : 's'} still to ship`"
+      :subtitle="subtitle"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportFulfillments">Export</v-btn>
@@ -317,7 +324,7 @@ function exportFulfillments() {
         </template>
 
         <template v-slot:item.createdAt="{ item }">
-          <span class="text-medium-emphasis text-caption text-no-wrap fq-num">{{ item.createdAt }}</span>
+          <span class="text-medium-emphasis text-caption text-no-wrap fq-num">{{ calendarDay(item.createdAt) }}</span>
         </template>
 
         <template v-slot:item.actions="{ item }">
@@ -361,7 +368,7 @@ function exportFulfillments() {
     >
       <div class="text-body-2 text-medium-emphasis">
         The linked order{{ shipIds.length === 1 ? ' is updated to Shipped, and the customer sees' : 's are updated to Shipped, and their customers see' }} it on the order.
-        <template v-if="shipSkipped"> {{ shipSkipped }}</template>
+        <template v-if="shipSkipped">{{ ` ${shipSkipped}` }}</template>
       </div>
       <v-text-field
         v-if="shipNeedsTracking"

@@ -84,6 +84,13 @@ const views = computed<OptionView[]>(() => shown.value.map((option) => {
 /** Notes go under the size group, else the last group shown. */
 const noteOption = computed(() => (shown.value.find((option) => optionKind(option) === 'size') ?? shown.value[shown.value.length - 1])?.name)
 
+/**
+ * A size group's boxes share one width (S, XL, 34, L/XL). A group with a longer name in it
+ * ("Medium", "8 × 10 ft") gives each box its own width, so the name keeps its room at the sides.
+ */
+const SHORT_SIZE = 4
+const sizesShareWidth = (view: OptionView): boolean => view.kind === 'size' && view.values.every((item) => item.value.length <= SHORT_SIZE)
+
 /** The value a note names: the size ("M"), else the last option's ("Sand"). */
 const noteValue = computed(() => {
   if (!variant.value) return ''
@@ -203,7 +210,7 @@ defineExpose({ validate, focus, variant })
 
       <div
         class="sf-vp__values"
-        :class="view.swatches ? 'sf-vp__values--swatches' : view.kind === 'size' ? 'sf-vp__values--sizes' : 'sf-vp__values--plain'"
+        :class="view.swatches ? 'sf-vp__values--swatches' : sizesShareWidth(view) ? 'sf-vp__values--sizes' : 'sf-vp__values--plain'"
       >
         <label
           v-for="item in view.values"
@@ -486,8 +493,11 @@ defineExpose({ validate, focus, variant })
   }
 
   .sf-vp__face {
-    min-width: 0;
     min-height: 48px;
+  }
+
+  .sf-vp__values--sizes .sf-vp__face {
+    min-width: 0;
     padding: 0 6px;
   }
 }

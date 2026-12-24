@@ -3,7 +3,7 @@ export function stockQuantity(n: number, noun: 'SKU' | 'location' | 'unit' | 'co
   return `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`
 }
 
-const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const timestamp = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 export const stockDate = (iso: string) => timestamp.format(new Date(iso))
 
 /** The table, its record count and the list export all use the same search results. */

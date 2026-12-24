@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_GOALS, goalWindow, progressFor, readGoals, validGoals } from '../../src/profit/goals.ts'
+import { DEFAULT_GOALS, goalWindow, progressFor, readGoalPeriod, readGoals, validGoals } from '../../src/profit/goals.ts'
 
 test('annual pacing uses calendar days and includes leap day', () => {
   const today = new Date(2028, 1, 29)
@@ -35,4 +35,12 @@ test('targets reject invalid inputs and tolerate unavailable or corrupt storage'
   assert.deepEqual(readGoals({ getItem: () => '{' }, 'test'), DEFAULT_GOALS)
   assert.deepEqual(readGoals(undefined, 'test'), DEFAULT_GOALS)
   assert.deepEqual(readGoals({ getItem: () => { throw Error() } }, 'test'), DEFAULT_GOALS)
+})
+
+test('the period on screen is read back, and anything else is the year', () => {
+  for (const period of ['year', 'quarter', 'month']) assert.equal(readGoalPeriod({ getItem: () => period }, 'test'), period)
+  assert.equal(readGoalPeriod({ getItem: () => 'week' }, 'test'), 'year')
+  assert.equal(readGoalPeriod({ getItem: () => null }, 'test'), 'year')
+  assert.equal(readGoalPeriod(undefined, 'test'), 'year')
+  assert.equal(readGoalPeriod({ getItem: () => { throw Error() } }, 'test'), 'year')
 })

@@ -814,10 +814,10 @@ onMounted(() => {
         <template v-else-if="step === 2">
           <MpWizardStepCard title="Organise" description="Classify this product so it's easy to find and merchandise.">
             <MpFormGrid :cols="2">
-              <v-select v-model="taxCategory" :items="taxCategoryOptions" label="Tax Category" clearable />
-              <v-select v-model="material" :items="MATERIALS" label="Material" clearable />
-              <v-combobox v-model="brand" :items="BRANDS" label="Brand" clearable />
-              <v-combobox v-model="tag" :items="TAGS" label="Tag" clearable />
+              <v-select v-model="taxCategory" :items="taxCategoryOptions" label="Tax Category" :clearable="!!taxCategory" />
+              <v-select v-model="material" :items="MATERIALS" label="Material" :clearable="!!material" />
+              <v-combobox v-model="brand" :items="BRANDS" label="Brand" :clearable="!!brand" />
+              <v-combobox v-model="tag" :items="TAGS" label="Tag" :clearable="!!tag" />
               <v-select v-model="collections" class="pw-part--collection" :items="collectionOptions" label="Collections" multiple chips closable-chips />
               <div class="pw-field-action">
                 <v-select v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
@@ -841,7 +841,7 @@ onMounted(() => {
               <v-text-field v-model="weight" label="Weight" suffix="kg" type="number" />
               <v-text-field v-model="midCode" label="MID Code" />
               <v-text-field v-model="hsCode" label="HS Code" />
-              <v-select v-model="countryOfOrigin" :items="COUNTRIES" label="Country of Origin" clearable class="mp-form-grid__full" />
+              <v-select v-model="countryOfOrigin" :items="COUNTRIES" label="Country of Origin" :clearable="!!countryOfOrigin" class="mp-form-grid__full" />
             </MpFormGrid>
           </MpWizardStepCard>
 
@@ -965,7 +965,7 @@ onMounted(() => {
           </template>
 
           <!-- Without variants: default variant -->
-          <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant.">
+          <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant. To sell it in sizes or colors, turn on variants at the end of Details.">
             <MpFormGrid :cols="2" class="pw-amounts">
               <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(defaultVariant) }" :readonly="stockLocked(defaultVariant)" />
               <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.costPrice, 'cost') ?? undefined" />

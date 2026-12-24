@@ -31,13 +31,14 @@ export function newBlock(type: EmailBlockType, others: readonly EmailBlock[]): E
   }
 }
 
-/** A headline, a paragraph and a button. */
-export function startingBlocks(
-  headline = 'Welcome to Maropost 🎉',
-  text = 'Thanks for joining. Here’s everything you need to get started with your store.',
-  button = 'Explore your dashboard',
-): EmailBlock[] {
-  const title = { ...newBlock('title', []), text: headline }
-  const paragraph = { ...newBlock('paragraph', [title]), text }
-  return [title, paragraph, { ...newBlock('button', [title, paragraph]), label: button }]
+/** A headline, a paragraph and a button: with the words given, else the ones a new block has. */
+export function startingBlocks(words: { headline?: string; text?: string; button?: string } = {}): EmailBlock[] {
+  const title = newBlock('title', [])
+  const paragraph = newBlock('paragraph', [title])
+  const button = newBlock('button', [title, paragraph])
+  return [
+    { ...title, text: words.headline ?? title.text },
+    { ...paragraph, text: words.text ?? paragraph.text },
+    { ...button, label: words.button ?? button.label },
+  ]
 }

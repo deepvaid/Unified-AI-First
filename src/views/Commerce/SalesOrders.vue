@@ -161,6 +161,9 @@ const paymentDots: Record<string, string> = {
   'Voided': 'var(--text-disabled)',
 }
 
+/** Some of its money is back while the order's own status stays as it was: said beside it, unless the Payment column does. */
+const partlyRefunded = (o: Order) => o.paymentStatus === 'Partially Refunded' && !isVisible('paymentStatus')
+
 // Orders whose total should read as struck-through (money no longer collected)
 const isVoidedTotal = (o: Order) => ['Cancelled', 'Refunded'].includes(orderStatusOf(o))
 
@@ -377,7 +380,7 @@ function exportOrders() {
       :eyebrow="posMode ? 'Retail · Sell' : 'Commerce · Orders'"
       :title="posMode ? 'Transactions' : 'Sales Orders'"
       :subtitle="posMode
-        ? `${baseOrders.length} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
+        ? `${baseOrders.length.toLocaleString('en-US')} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
         : `${store.orders.length.toLocaleString('en-US')} orders on record · Gross sales $${Math.round(store.orders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
     >
       <template #actions>
@@ -483,6 +486,10 @@ function exportOrders() {
             <span v-if="posMode && item.pos && folded('pos.locationId')" class="text-caption text-medium-emphasis">{{ retail.locationName(item.pos.locationId) }}</span>
             <span v-if="folded('total')" class="mp-money text-body-2" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total, item.currency).formatted }}</span>
             <MpStatusChip v-if="folded('status')" :status="orderStatusOf(item)" type="order" size="sm" />
+            <span v-if="folded('status') && partlyRefunded(item)" class="ord-dot-label">
+              <span class="ord-dot" :style="{ background: paymentDots[item.paymentStatus] }" />
+              {{ item.paymentStatus }}
+            </span>
           </div>
         </template>
 
@@ -504,7 +511,7 @@ function exportOrders() {
         <!-- Total — .mp-money with demoted cents; struck through when no longer collected -->
         <template v-slot:item.total="{ item }">
           <span class="mp-money font-weight-semibold text-no-wrap" :class="{ 'mp-strike': isVoidedTotal(item) }">
-            {{ money(item.total, item.currency).symbol }}{{ money(item.total, item.currency).integer }}<span v-if="money(item.total, item.currency).cents !== '00'" class="mp-money__cents">.{{ money(item.total, item.currency).cents }}</span>
+            {{ money(item.total, item.currency).symbol }}{{ money(item.total, item.currency).integer }}<span class="mp-money__cents">.{{ money(item.total, item.currency).cents }}</span>
           </span>
         </template>
 
@@ -526,7 +533,13 @@ function exportOrders() {
 
         <!-- Order Status -->
         <template v-slot:item.status="{ item }">
-          <MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" />
+          <div class="d-flex flex-column align-start ga-1">
+            <MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" />
+            <span v-if="partlyRefunded(item)" class="ord-dot-label">
+              <span class="ord-dot" :style="{ background: paymentDots[item.paymentStatus] }" />
+              {{ item.paymentStatus }}
+            </span>
+          </div>
         </template>
 
         <!-- Sales Channel -->
@@ -631,10 +644,10 @@ function exportOrders() {
                         </td>
                         <td class="ord-num text-medium-emphasis">{{ li.qty }}</td>
                         <td class="ord-num text-medium-emphasis">
-                          <span class="mp-money">{{ money(li.price, item.currency).symbol }}{{ money(li.price, item.currency).integer }}<span v-if="money(li.price, item.currency).cents !== '00'" class="mp-money__cents">.{{ money(li.price, item.currency).cents }}</span></span>
+                          <span class="mp-money">{{ money(li.price, item.currency).symbol }}{{ money(li.price, item.currency).integer }}<span class="mp-money__cents">.{{ money(li.price, item.currency).cents }}</span></span>
                         </td>
                         <td class="ord-num ord-exp__linetotal">
-                          <span class="mp-money">{{ lineTotal(li.qty, li.price, item.currency).symbol }}{{ lineTotal(li.qty, li.price, item.currency).integer }}<span v-if="lineTotal(li.qty, li.price, item.currency).cents !== '00'" class="mp-money__cents">.{{ lineTotal(li.qty, li.price, item.currency).cents }}</span></span>
+                          <span class="mp-money">{{ lineTotal(li.qty, li.price, item.currency).symbol }}{{ lineTotal(li.qty, li.price, item.currency).integer }}<span class="mp-money__cents">.{{ lineTotal(li.qty, li.price, item.currency).cents }}</span></span>
                         </td>
                       </tr>
                     </tbody>
@@ -645,7 +658,7 @@ function exportOrders() {
                     <div v-for="(row, i) in totalRows(item)" :key="i" class="ord-exp__total-line"><span>{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount), item.currency).formatted }}</span></div>
                     <div class="ord-exp__total-line ord-exp__total-line--grand">
                       <span>Order total</span>
-                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(String(orderTotal(item)), item.currency).symbol }}{{ money(String(orderTotal(item)), item.currency).integer }}<span v-if="money(String(orderTotal(item)), item.currency).cents !== '00'" class="mp-money__cents">.{{ money(String(orderTotal(item)), item.currency).cents }}</span></span>
+                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(String(orderTotal(item)), item.currency).symbol }}{{ money(String(orderTotal(item)), item.currency).integer }}<span class="mp-money__cents">.{{ money(String(orderTotal(item)), item.currency).cents }}</span></span>
                     </div>
                   </div>
 

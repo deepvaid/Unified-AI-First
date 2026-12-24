@@ -425,11 +425,11 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                   </div>
                 </td>
                 <td><MpStatusChip :status="shown.lineStatus ?? li.status" type="fulfillment" size="sm" /></td>
-                <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span v-if="money(li.price).cents !== '00'" class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
+                <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
                 <td class="text-center text-medium-emphasis">{{ li.qty }}</td>
                 <td class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
                 <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${+li.discountPct.toFixed(1)}%` : '—' }}</td>
-                <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span v-if="money(lineTotal(li.qty, li.price, li.discountPct)).cents !== '00'" class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
+                <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
               </tr>
             </tbody>
           </v-table>
@@ -437,7 +437,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             <div v-for="(row, i) in totalRows(order)" :key="i" class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div class="d-flex justify-space-between align-baseline pt-3 mt-1 od-total-row">
               <span class="text-body-2 text-medium-emphasis">Net payable</span>
-              <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
+              <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
             <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div v-if="order.pos?.totals.tip" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Tip, paid on top</span><span class="mp-money">{{ money(String(order.pos.totals.tip)).formatted }}</span></div>
@@ -498,7 +498,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Amount</dt>
-              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
+              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
             </div>
             <div v-if="paymentBreakdown && isPositive(paymentBreakdown.refunded)">
               <dt>Refunded</dt>
@@ -547,7 +547,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       <div class="od-sidebar d-flex flex-column gap-4">
         <v-card flat border rounded="lg" class="pa-5">
           <div class="mp-meta-label od-hero-label">Net payable</div>
-          <div class="od-hero-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></div>
+          <div class="od-hero-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></div>
           <v-divider class="my-4" style="opacity: 0.5" />
           <div class="d-flex flex-column gap-3">
             <div class="d-flex align-center justify-space-between">
