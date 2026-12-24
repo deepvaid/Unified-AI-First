@@ -171,7 +171,7 @@ function submitCreate() {
           <router-link class="font-weight-bold text-body-2 text-primary collection-link" :class="{ 'text-break': !isVisible('filterType') }" :to="collectionRoute(item)">{{ item.name }}</router-link>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('filterType')" class="text-caption text-medium-emphasis">{{ COLLECTION_FILTER_LABELS[item.filterType] }}</div>
-          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
+          <div v-if="!isVisible('updatedAt') && item.updatedAt" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.filterType="{ item }">

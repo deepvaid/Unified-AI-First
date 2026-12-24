@@ -47,10 +47,10 @@ const selected = ref<string[]>([])
 
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 140 },
-  { title: 'Type', key: 'type', sortable: false, width: 130, hideBelow: 'sm' as const },
+  { title: 'Type', key: 'type', sortable: false, width: 130, hideBelow: 'md' as const },
   { title: 'Queries', key: 'queries', sortable: false },
-  { title: 'Leads To', key: 'leadsTo', sortable: false, hideBelow: 'sm' as const },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'sm' as const },
+  { title: 'Leads To', key: 'leadsTo', sortable: false, hideBelow: 'md' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
@@ -377,6 +377,7 @@ function doDelete() {
               variant="tonal"
               color="default"
               class="font-weight-medium"
+              :class="{ 'h-auto text-wrap text-break': !isVisible('leadsTo') }"
             >
               {{ q }}
             </v-chip>

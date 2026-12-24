@@ -155,9 +155,9 @@ function onPanelKeydown(event: KeyboardEvent, group: NavGroup) {
   if (event.key !== 'Tab') event.preventDefault()
 }
 
-/** In the drawer a module's pages are part of the list, so Tab walks through them like any other row. */
+/** In the drawer a module's pages are part of the list: Tab walks through them like any other row, and Escape closes the drawer. */
 function onDrawerPagesKeydown(event: KeyboardEvent, group: NavGroup) {
-  if (event.key !== 'Tab') onPanelKeydown(event, group)
+  if (event.key !== 'Tab' && event.key !== 'Escape') onPanelKeydown(event, group)
 }
 
 // ─── Touch ───────────────────────────────────────────────────
@@ -451,11 +451,8 @@ function onFlyoutOutsidePointer(event: PointerEvent) {
 const drawerEl = ref<HTMLElement | null>(null)
 const { onKeydown: onDrawerKeydown } = useFocusTrap(drawerEl, () => mobileNavOpen.value, {
   enabled: () => props.temporary,
-  // Escape peels one layer: an open flyout first, then the drawer.
-  onEscape: () => {
-    if (flyoutOpen.value) closeFlyout()
-    else mobileNavOpen.value = false
-  },
+  // The pages shown under a module are rows of the drawer, not a layer over it: one Escape closes it all.
+  onEscape: () => { mobileNavOpen.value = false },
 })
 // The drawer opens on the module of the page it is over, with its pages showing.
 watch(mobileNavOpen, (open) => {

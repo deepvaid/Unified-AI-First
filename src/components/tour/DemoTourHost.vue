@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useLayout } from 'vuetify'
+import { useDisplay, useLayout } from 'vuetify'
+import { useCopilotStore } from '@/stores/useCopilot'
 import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 import DemoTourCard from './DemoTourCard.vue'
 
@@ -12,15 +13,28 @@ import DemoTourCard from './DemoTourCard.vue'
  * The card sits at the start edge of the page's own area: clear of the admin's sidebar, the
  * store's chat button and the copilot drawer, which are at the sides it is not on. A store's
  * checkout has its form down that edge and nothing at the other, so there it sits at the end.
- * On the Da Vinci page an offered tour is that page's own button, so the card waits.
+ * On the Da Vinci page an offered tour is that page's own button, so the card waits. It also waits
+ * where it would lie on Da Vinci's message box, at the foot of the window: on the full conversation,
+ * and on a phone while Da Vinci is open over the page.
  */
 const tour = useDemoTourStore()
 const nav = useDemoTourNav()
 const route = useRoute()
 const { mainRect } = useLayout()
+const { width } = useDisplay()
+const copilot = useCopilotStore()
 
 const atEnd = computed(() => !!route.meta.minimalChrome)
-const shown = computed(() => !!tour.progress && !(tour.isOffered && route.name === 'DaVinciExperience'))
+// Narrower than an upright tablet, the card and Da Vinci's drawer do not fit side by side.
+const narrow = computed(() => width.value < 744)
+const waits = computed(() => route.name === 'DaVinciCopilot'
+  || (route.name === 'DaVinciExperience' && (tour.isOffered || narrow.value))
+  || (narrow.value && copilot.isOpen))
+const shown = computed(() => !!tour.progress && !waits.value)
+// A tour started from Da Vinci there: its drawer makes way for the first step.
+watch(() => tour.progress, (progress) => {
+  if (progress && narrow.value) copilot.close()
+})
 const mode = computed(() => (tour.progress?.status === 'offered' ? 'offer' : tour.progress?.status === 'finished' ? 'closing' : 'step'))
 const title = computed(() => (mode.value === 'offer' ? `Take the ${tour.tour!.name}` : mode.value === 'closing' ? tour.tour!.closing.title : tour.step!.title))
 const actor = computed(() => {

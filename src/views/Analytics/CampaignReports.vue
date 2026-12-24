@@ -48,7 +48,7 @@ const headers = [
 
 // Name + revenue always show; supporting columns drop out
 // progressively so the table never side-scrolls on a phone.
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
 const activeFilterEntries = computed(() => {
@@ -139,9 +139,9 @@ function exportCsv() {
         @click:row="(_e: unknown, { item }: { item: Campaign }) => router.push(reportLink(item))"
       >
         <template v-slot:item.name="{ item }">
-          <router-link :to="reportLink(item)" class="mp-link" @click.stop>{{ item.name }}</router-link>
-          <!-- A phone has no room for the Status column. -->
-          <div class="d-sm-none mt-1"><MpStatusChip :status="item.status" type="campaign" size="sm" /></div>
+          <router-link :to="reportLink(item)" class="mp-link" :class="{ 'text-break': !isVisible('status') }" @click.stop>{{ item.name }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="campaign" size="sm" /></div>
         </template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />

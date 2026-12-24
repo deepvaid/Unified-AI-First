@@ -25,6 +25,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useToast } from '@/composables/useToast'
 import { calendarDay } from '@/utils/displayDate'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { selectedWith } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 const router = useRouter()
@@ -266,9 +267,8 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenC
 
 const scoreColor = (s: number) => s >= 80 ? 'success' : s >= 50 ? 'warning' : 'error'
 
-function selectAll() {
-  selected.value = filteredContacts.value.map(c => c.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, filteredContacts.value))
 
 // Bulk export selected contacts
 function exportSelected() {
@@ -504,9 +504,9 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredContacts.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn variant="flat" size="small" class="text-none" prepend-icon="share" rounded="lg" color="surface" @click="exportSelected">Export CSV</v-btn>
       <v-btn variant="flat" size="small" class="text-none" prepend-icon="trash-2" rounded="lg" color="error" @click="askDeleteBulk">Delete</v-btn>

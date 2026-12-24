@@ -234,7 +234,7 @@ function deleteRule() {
     <v-card flat border rounded="lg" class="overflow-hidden">
       <v-data-table :headers="visibleHeaders" :items="shownRules" item-value="id" density="comfortable" :items-per-page="-1" hide-default-footer>
         <template #item.name="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !isVisible('scheduled') }">{{ item.name }}</span>
           <!-- What has no room for its own column is said here. -->
           <template v-if="!isVisible('scheduled')">
             <div class="text-caption text-medium-emphasis">{{ activeTab === 'pinning' ? `${item.pinnedProductIds?.length ?? 0} pinned` : collectionsLabel(item.collectionIds) }}</div>

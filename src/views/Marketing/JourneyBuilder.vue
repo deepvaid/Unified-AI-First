@@ -259,7 +259,9 @@ async function moveNode(id: string, dir: -1 | 1) {
   swapWithNext(nodes.value, first)
   // The step's card moves in the page and drops the focus: it goes back to the menu that moved it.
   await nextTick()
-  canvasEl.value?.querySelector<HTMLElement>(`[data-node-id="${id}"] .mp-row-actions__trigger`)?.focus({ preventScroll: true })
+  const step = canvasEl.value?.querySelector<HTMLElement>(`[data-node-id="${id}"]`)
+  step?.querySelector<HTMLElement>('.mp-row-actions__trigger')?.focus({ preventScroll: true })
+  step?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 // Production's "Flip Yes/No": the two branch targets swap; labels stay put.

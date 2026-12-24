@@ -129,7 +129,7 @@ function exportCsv() {
           <router-link :to="orderLink(item)" class="mp-link" @click.stop>{{ item.orderNumber }}</router-link>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('total')">${{ item.total }}</div>
-          <div class="d-sm-none mt-1"><MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" /></div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" /></div>
         </template>
         <template v-slot:item.customerName="{ item }">{{ item.customer.name }}</template>
         <template v-slot:item.total="{ item }">${{ item.total }}</template>

@@ -55,9 +55,9 @@ const filterPage = ref<'all' | EnginePage>('all')
 const headers = [
   { title: 'State', key: 'status', sortable: false, width: 150 },
   { title: 'Engine name', key: 'name', sortable: true },
-  { title: 'Page', key: 'page', sortable: false, width: 130, hideBelow: 'sm' as const },
-  { title: 'Type', key: 'type', sortable: false, width: 240, hideBelow: 'sm' as const },
-  { title: 'Last update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220, hideBelow: 'sm' as const },
+  { title: 'Page', key: 'page', sortable: false, width: 130, hideBelow: 'md' as const },
+  { title: 'Type', key: 'type', sortable: false, width: 240, hideBelow: 'md' as const },
+  { title: 'Last update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
@@ -198,7 +198,7 @@ function onToggle(engine: RecommendationEngine) {
 
         <template #item.name="{ item }">
           <div class="d-flex flex-column">
-            <router-link :to="engineLocation(item.id)" class="mp-link text-body-2">{{ item.name }}</router-link>
+            <router-link :to="engineLocation(item.id)" class="mp-link text-body-2" :class="{ 'text-break': !isVisible('type') }">{{ item.name }}</router-link>
             <span class="text-caption text-medium-emphasis">ID: {{ item.id }}</span>
             <!-- What has no room for its own column is said here. -->
             <span v-if="!isVisible('type')" class="text-caption text-medium-emphasis">{{ ENGINE_PAGE_LABELS[item.page] }} · {{ ENGINE_TYPE_LABELS[item.type] }}</span>

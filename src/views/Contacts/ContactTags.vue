@@ -93,6 +93,9 @@ function confirmDelete() {
         fixed-header
         class="flex-grow-1"
       >
+        <template v-slot:item.name="{ item }">
+          <span class="text-break">{{ item.name }}</span>
+        </template>
         <template v-slot:item.count="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.count.toLocaleString() }}</span>
         </template>

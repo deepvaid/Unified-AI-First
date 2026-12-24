@@ -19,6 +19,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import { useToast } from '@/composables/useToast'
+import { selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const images = useImagesStore()
@@ -125,9 +126,8 @@ const filteredCards = computed(() => {
   )
 })
 
-function selectAll() {
-  selected.value = filteredCards.value.map(c => c.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, filteredCards.value))
 
 // ── Row / bulk actions ───────────────────────────────────────────
 function disableCard(card: CustomGiftCard) {
@@ -207,7 +207,7 @@ const headers = [
   { title: 'Gift card', key: 'code', sortable: true },
   { title: 'Contact', key: 'contact', hideBelow: 'lg' as const },
   { title: 'Recipient', key: 'recipient', sortable: false, hideBelow: 'md' as const },
-  { title: 'Initial balance', key: 'initialValue', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Initial balance', key: 'initialValue', align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Current balance', key: 'balance', hideBelow: 'sm' as const },
   { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Date added', key: 'issued', hideBelow: 'lg' as const },
@@ -348,9 +348,9 @@ function notify(text: string) { toast.success(text) }
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredCards.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" class="text-none" prepend-icon="download" rounded="lg" @click="exportCsv">Export</v-btn>
       <v-btn size="small" variant="flat" color="warning" class="text-none" prepend-icon="ban" rounded="lg" @click="bulkDisable">Disable</v-btn>

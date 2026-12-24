@@ -49,9 +49,9 @@ const shown = computed(() => {
 const headers = [
   { title: 'Active', key: 'enabled', sortable: false, width: 88 },
   { title: 'Campaign', key: 'name', sortable: false },
-  { title: 'Status', key: 'status', sortable: false, width: 130, hideBelow: 'sm' as const },
-  { title: 'Scheduled', key: 'scheduled', sortable: false, hideBelow: 'sm' as const },
-  { title: 'Rules', key: 'rules', sortable: false, align: 'end' as const, width: 96, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', sortable: false, width: 130, hideBelow: 'md' as const },
+  { title: 'Scheduled', key: 'scheduled', sortable: false, hideBelow: 'md' as const },
+  { title: 'Rules', key: 'rules', sortable: false, align: 'end' as const, width: 96, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 64 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
@@ -116,7 +116,7 @@ function confirmDelete() {
           />
         </template>
         <template #item.name="{ item }">
-          <router-link class="mp-link font-weight-medium" :to="links.to('MerchandisingChannelCampaignEdit', { campaignId: item.id })">{{ item.name }}</router-link>
+          <router-link class="mp-link font-weight-medium" :class="{ 'text-break': !isVisible('rules') }" :to="links.to('MerchandisingChannelCampaignEdit', { campaignId: item.id })">{{ item.name }}</router-link>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('scheduled')" class="text-caption text-medium-emphasis">{{ runsLabel(item) }}</div>
           <div v-if="!isVisible('rules')" class="text-caption text-medium-emphasis">{{ item.rules.length }} {{ item.rules.length === 1 ? 'rule' : 'rules' }}</div>

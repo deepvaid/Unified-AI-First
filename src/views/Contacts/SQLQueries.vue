@@ -16,6 +16,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
+import { selectedWith } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -76,9 +77,8 @@ const { loading } = useInitialLoad()
 
 // ── Bulk selection ────────────────────────────────────────────────────────────
 const selected = ref<number[]>([])
-function selectAll() {
-  selected.value = filteredQueries.value.map(q => q.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, filteredQueries.value))
 
 // ── Create / edit ─────────────────────────────────────────────────────────────
 // The source is a centred 670px modal, not a drawer. `size="md"` (640) is the
@@ -371,9 +371,9 @@ function confirmBulkDelete() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredQueries.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn
         size="small"

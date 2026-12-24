@@ -13,6 +13,7 @@ import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
+import { selectedWith } from '@/utils/matchingCount'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -211,6 +212,8 @@ function doDelete() {
 // ── Selection + bulk actions ─────────────────────────────────────────
 // The source removes NEW PAGE from the DOM on selection and offers delete only.
 const selected = ref<number[]>([])
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, items.value))
 const bulkDeleteOpen = ref(false)
 const bulkMoveOpen = ref(false)
 
@@ -326,7 +329,7 @@ function onBulkMove(folderId: string | null) {
         </template>
 
         <template #item.name="{ item }">
-          <RouterLink :to="editorRoute(item)" class="lp-name">{{ item.name }}</RouterLink>
+          <RouterLink :to="editorRoute(item)" class="lp-name" :class="{ 'text-break': !isVisible('status') }">{{ item.name }}</RouterLink>
           <div v-if="item.folderId && !selectedFolderId" class="text-caption text-medium-emphasis">
             {{ folderName(item.folderId) }}
           </div>
@@ -423,9 +426,9 @@ function onBulkMove(folderId: string | null) {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="items.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selected = items.map(p => p.id)"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="text" class="text-none" prepend-icon="folder-input" @click="openBulkMove">
         Move to folder

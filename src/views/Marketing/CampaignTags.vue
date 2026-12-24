@@ -19,10 +19,10 @@ const search = ref('')
 const headers = [
   { title: 'Tag Name', key: 'name', sortable: true },
   { title: 'Created', key: 'createdAt', sortable: true, hideBelow: 'sm' as const },
-  { title: 'Updated', key: 'updatedAt', sortable: true },
+  { title: 'Updated', key: 'updatedAt', sortable: true, nowrap: true },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const shownTags = computed(() => matchingRows(store.tags, headers, search.value))
 
 // ── Create / rename drawer ───────────────────────────────────────────────
@@ -112,7 +112,7 @@ function notify(text: string) { toast.success(text) }
 
       <v-data-table :headers="visibleHeaders" :items="shownTags" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !isVisible('createdAt') }">{{ item.name }}</span>
         </template>
         <template v-slot:item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Tag actions" :itemLabel="item.name">

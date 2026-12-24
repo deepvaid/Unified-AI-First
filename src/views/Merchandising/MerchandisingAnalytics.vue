@@ -198,7 +198,8 @@ const { visibleHeaders: recommendationVisibleHeaders, isVisible: recommendationC
           hide-default-footer
         >
           <template #item.collection="{ item }">
-            <span class="font-weight-medium">{{ item.collection }}</span>
+            <!-- A collection is named by its path: on a phone the line breaks after a slash. -->
+            <span class="font-weight-medium"><template v-for="(part, at) in item.collection.split('/')" :key="at"><template v-if="at">/<wbr></template>{{ part }}</template></span>
             <!-- What has no room for its own column is said here. -->
             <div v-if="!collectionColumnShows('conversion')" class="text-caption text-medium-emphasis">Conversion {{ pct(item.conversion) }}</div>
           </template>
@@ -233,7 +234,7 @@ const { visibleHeaders: recommendationVisibleHeaders, isVisible: recommendationC
           hide-default-footer
         >
           <template #item.engine="{ item }">
-            <span class="font-weight-medium">{{ item.engine }}</span>
+            <span class="font-weight-medium" :class="{ 'text-break': !recommendationColumnShows('impressions') }">{{ item.engine }}</span>
             <!-- What has no room for its own column is said here. -->
             <div v-if="!recommendationColumnShows('impressions')" class="text-caption text-medium-emphasis">{{ num(item.impressions) }} impressions</div>
           </template>

@@ -30,9 +30,9 @@ const search = ref('')
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 180 },
   { title: 'Content source', key: 'name', sortable: true },
-  { title: 'Indexed items', key: 'itemCount', sortable: true, width: 150, hideBelow: 'sm' as const },
-  { title: 'Searchable fields', key: 'searchable', sortable: false, hideBelow: 'sm' as const },
-  { title: 'Last sync', key: 'lastSync', sortable: false, width: 220, hideBelow: 'sm' as const },
+  { title: 'Indexed items', key: 'itemCount', sortable: true, width: 150, hideBelow: 'md' as const },
+  { title: 'Searchable fields', key: 'searchable', sortable: false, hideBelow: 'md' as const },
+  { title: 'Last sync', key: 'lastSync', sortable: false, width: 220, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
@@ -166,7 +166,7 @@ function doRemove() {
           <div class="d-flex align-center ga-3 py-2">
             <v-icon size="20" class="text-medium-emphasis">{{ item.icon }}</v-icon>
             <div class="d-flex flex-column align-start">
-              <button type="button" class="mp-link text-body-2 text-start" @click="openEdit(item.source)">{{ item.name }}</button>
+              <button type="button" class="mp-link text-body-2 text-start" :class="{ 'text-break': !isVisible('itemCount') }" @click="openEdit(item.source)">{{ item.name }}</button>
               <span class="text-caption text-medium-emphasis">{{ item.description }}</span>
               <!-- What has no room for its own column is said here. -->
               <template v-if="!isVisible('itemCount')">

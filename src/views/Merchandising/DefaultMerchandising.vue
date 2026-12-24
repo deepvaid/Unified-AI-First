@@ -183,7 +183,7 @@ function performConfirm() {
         @click:row="(e: MouseEvent, { item }: { item: { id: string } }) => handleRowClick(e, () => openPinning(item.id))"
       >
         <template #item.collection="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.collection }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !pinningColumnShows('count') }">{{ item.collection }}</span>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!pinningColumnShows('count')" class="text-caption text-medium-emphasis">{{ item.count }} {{ item.count === 1 ? 'pinned product' : 'pinned products' }}</div>
         </template>
@@ -226,7 +226,7 @@ function performConfirm() {
           <MpStatusChip :status="item.active ? 'Active' : 'Inactive'" type="general" size="sm" />
         </template>
         <template #item.name="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !ruleColumnShows('collections') }">{{ item.name }}</span>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!ruleColumnShows('collections')" class="text-caption text-medium-emphasis">{{ ruleCollectionsLabel(item) }}</div>
           <div v-if="!ruleColumnShows('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>

@@ -149,8 +149,8 @@ function doDelete() {
       >
         <template #item.label="{ item }">
           <div class="d-flex flex-column py-2">
-            <span class="font-weight-medium text-body-2">{{ item.label }}</span>
-            <span class="text-caption text-medium-emphasis font-italic">{{ item.internalName }}</span>
+            <span class="font-weight-medium text-body-2" :class="{ 'text-break': !isVisible('display') }">{{ item.label }}</span>
+            <span class="text-caption text-medium-emphasis font-italic" :class="{ 'text-break': !isVisible('display') }">{{ item.internalName }}</span>
             <!-- What has no room for its own column is said here. -->
             <span v-if="!isVisible('display')" class="text-caption text-medium-emphasis">{{ FILTER_DISPLAY_LABELS[item.display] }}</span>
             <span v-if="!isVisible('products')" class="text-caption text-medium-emphasis">{{ item.products.toLocaleString() }} {{ item.products === 1 ? 'product' : 'products' }} · {{ item.values === null ? 'Range' : `${item.values.toLocaleString()} ${item.values === 1 ? 'value' : 'values'}` }}</span>

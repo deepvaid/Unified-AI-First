@@ -46,7 +46,7 @@ const headers = [
 
 // Name + revenue always show; supporting columns drop out
 // progressively so the table never side-scrolls on a phone. A send's row draws the same columns.
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
 const COUNT_KEYS = ['sent', 'delivered', 'opens', 'clicks', 'bounces'] as const
@@ -151,9 +151,9 @@ function exportCsv() {
           />
         </template>
         <template v-slot:item.name="{ item }">
-          <span class="font-weight-medium">{{ item.name }}</span>
-          <!-- A phone has no room for the Status column. -->
-          <div class="d-sm-none mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
+          <span class="font-weight-medium" :class="{ 'text-break': !isVisible('status') }">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
         </template>
         <template v-slot:item.activeContacts="{ item }">{{ item.activeContacts.toLocaleString('en-US') }}</template>
         <template v-slot:item.status="{ item }">

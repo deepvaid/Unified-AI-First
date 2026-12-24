@@ -99,7 +99,7 @@ function openChannel(channel: SalesChannel) {
             </v-avatar>
             <div class="min-width-0">
               <!-- The row also opens on click; the link is its keyboard- and AT-operable form. -->
-              <router-link :to="channelLocation(item)" class="mp-link d-block text-body-2 font-weight-bold" :class="{ 'text-truncate': isVisible('status') }" @click.stop>{{ item.name }}</router-link>
+              <router-link :to="channelLocation(item)" class="mp-link d-block text-body-2 font-weight-bold" :class="isVisible('status') ? 'text-truncate' : 'text-break'" @click.stop>{{ item.name }}</router-link>
               <div class="text-caption text-medium-emphasis text-truncate">{{ providerLabel(item) }}</div>
               <!-- What has no room for its own column is said here. -->
               <div v-if="!isVisible('health')" class="text-caption text-medium-emphasis">Sync: {{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(item)].toLowerCase() }}</div>

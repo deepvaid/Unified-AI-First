@@ -35,8 +35,8 @@ const search = ref('')
 
 const headers = [
   { title: 'Queries', key: 'queries', sortable: false },
-  { title: 'Lead to URL', key: 'leadsTo', sortable: false, hideBelow: 'sm' as const },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'sm' as const },
+  { title: 'Lead to URL', key: 'leadsTo', sortable: false, hideBelow: 'md' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
@@ -266,6 +266,7 @@ function submitEdit() {
               variant="tonal"
               color="default"
               class="font-weight-medium"
+              :class="{ 'h-auto text-wrap text-break': !isVisible('leadsTo') }"
             >
               {{ q }}
             </v-chip>

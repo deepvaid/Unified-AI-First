@@ -234,7 +234,7 @@ defineExpose({ create: openCreate })
         </template>
 
         <template #item.name="{ item }">
-          <a class="text-body-2 font-weight-bold text-primary cursor-pointer" @click="openEdit(item)">
+          <a class="text-body-2 font-weight-bold text-primary cursor-pointer" :class="{ 'text-break': !isVisible('terms') }" @click="openEdit(item)">
             {{ item.name }}
           </a>
           <!-- What has no room for its own column is said here. -->
