@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay, useLayout } from 'vuetify'
 import { useCopilotStore } from '@/stores/useCopilot'
@@ -12,7 +12,8 @@ import DemoTourCard from './DemoTourCard.vue'
  *
  * The card sits at the start edge of the page's own area: clear of the admin's sidebar, the
  * store's chat button and the copilot drawer, which are at the sides it is not on. A store's
- * checkout has its form down that edge and nothing at the other, so there it sits at the end.
+ * checkout has its form down that edge and nothing at the other, so there it sits at the end,
+ * still clear of the drawer.
  * On the Da Vinci page an offered tour is that page's own button, so the card waits. It also waits
  * where it would lie on Da Vinci's message box, at the foot of the window: on the full conversation,
  * on the Da Vinci page below desktop, and on a phone while Da Vinci is open over the page.
@@ -21,10 +22,13 @@ const tour = useDemoTourStore()
 const nav = useDemoTourNav()
 const route = useRoute()
 const { mainRect } = useLayout()
+onMounted(() => nav.tidy())
 const { width, mdAndDown } = useDisplay()
 const copilot = useCopilotStore()
 
-const atEnd = computed(() => !!route.meta.minimalChrome)
+/** The plans page has its packages at the start and the order at the end, and checkout its form: there it sits over the order. */
+const ORDER_AT_END = new Set(['Plans', 'Checkout'])
+const atEnd = computed(() => !!route.meta.minimalChrome || ORDER_AT_END.has(String(route.name)))
 // Narrower than an upright tablet, the card and Da Vinci's drawer do not fit side by side.
 const narrow = computed(() => width.value < 744)
 const waits = computed(() => route.name === 'DaVinciCopilot'
@@ -49,7 +53,7 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 </script>
 
 <template>
-  <div v-if="shown" class="demo-tour-host" :class="{ 'demo-tour-host--end': atEnd }" :style="{ '--demo-tour-start': `${mainRect.left}px` }">
+  <div v-if="shown" class="demo-tour-host" :class="{ 'demo-tour-host--end': atEnd }" :style="{ '--demo-tour-start': `${mainRect.left}px`, '--demo-tour-end': `${mainRect.right}px` }">
     <DemoTourCard
       :mode="mode"
       :tour-name="tour.tour!.name"
@@ -63,11 +67,11 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
       :first="tour.progress!.step === 0"
       :last="tour.progress!.step === tour.tour!.steps.length - 1"
       @start="nav.start"
-      @decline="tour.end"
+      @decline="nav.end"
       @back="nav.back"
       @next="nav.next"
       @resize="tour.resize"
-      @end="tour.end"
+      @end="nav.end"
       @explore="nav.explore"
     />
   </div>
@@ -84,7 +88,7 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 }
 
 .demo-tour-host--end {
-  inset-inline: auto var(--mp-space-16);
+  inset-inline: auto calc(var(--demo-tour-end, 0px) + var(--mp-space-16));
 }
 
 @media (max-width: 600px) {

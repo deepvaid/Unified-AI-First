@@ -9,7 +9,12 @@ import MpChecklist, { type ChecklistGroup } from '@/components/MpChecklist.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
 import WelcomeDialog from '@/components/onboarding/WelcomeDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { usePlgLinks } from '@/composables/usePlgLinks'
+import { useToast } from '@/composables/useToast'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useOnboardingStore, type SetupGoal } from '@/stores/useOnboarding'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { canSearch } from '@/storefront/storeSearch'
 import { usePlgStore } from '@/stores/usePlg'
 
 const route = useRoute()
@@ -70,15 +75,36 @@ function unskipTask(id: string) {
   refocusRow(id)
 }
 
+// An empty store can be filled in one go, to see search and the shop work before the merchant's own products are in.
+const demoStores = useDemoStores()
+const toast = useToast()
+const emptyStore = computed(() => (usePlgStore().signedUp(accountId.value) ? demoStores.emptyStoreOf(accountId.value) : undefined))
+/** The sample products come with a theme, so pages and campaigns made first are asked about. */
+const confirmSample = ref(false)
+function askSampleProducts() {
+  if (emptyStore.value && demoStores.hasOwnPages(emptyStore.value.id)) confirmSample.value = true
+  else addSampleProducts()
+}
+function addSampleProducts() {
+  const channel = emptyStore.value
+  if (!channel) return
+  if (!demoStores.useSampleProducts(channel.id)) {
+    toast.error('Your browser has no room to keep the sample products.')
+    return
+  }
+  const searchOn = canSearch(channel, useCommerceStore().products) ? ' Search is on.' : ''
+  toast.success(`20 clothing products and a matching theme are in ${channel.name}.${searchOn}`)
+  refocusRow('first-product')
+}
+
 function taskState(id: string): 'done' | 'skipped' | 'todo' {
   if (store.completed[id]) return 'done'
   if (store.skipped[id]) return 'skipped'
   return 'todo'
 }
 
-function taskRoute(routeName: string) {
-  return { name: routeName, params: { accountId: accountId.value } }
-}
+const links = usePlgLinks()
+const taskLink = (id: string) => links.task(accountId.value, taskById.value[id]!, store.taskTo(taskById.value[id]!))
 
 const tasks = computed(() => store.visiblePhases.flatMap((phase) => phase.tasks))
 const taskById = computed(() => Object.fromEntries(tasks.value.map((task) => [task.id, task])))
@@ -140,7 +166,7 @@ function doReset() {
           : `You've been through every step (${store.doneCount} done, ${store.skippedCount} skipped). Revisit a skipped step anytime.` }}
       </p>
       <div class="d-flex justify-center gap-2">
-        <v-btn color="primary" variant="flat" class="text-none" :to="taskRoute('Dashboard')">Go to dashboard</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" :to="links.dashboard(accountId)">Go to dashboard</v-btn>
         <v-btn variant="text" class="text-none" @click="confirmReset = true">Start over</v-btn>
       </div>
     </v-card>
@@ -149,12 +175,20 @@ function doReset() {
     <MpChecklist v-else ref="checklist" v-model:expanded="expandedId" :groups="groups">
       <template #actions="{ task }">
         <v-btn
+          v-if="taskLink(task.id)"
           color="primary"
           variant="flat"
           size="small"
           class="text-none"
-          :to="taskRoute(taskById[task.id]!.routeName)"
+          :to="taskLink(task.id)"
         >{{ taskById[task.id]!.cta }}</v-btn>
+        <v-btn
+          v-if="task.id === 'first-product' && task.state !== 'done' && emptyStore"
+          variant="outlined"
+          size="small"
+          class="text-none"
+          @click="askSampleProducts"
+        >Use sample products</v-btn>
         <v-btn
           v-if="task.state !== 'done'"
           variant="text"
@@ -185,6 +219,14 @@ function doReset() {
         >Unskip</v-btn>
       </template>
     </MpChecklist>
+
+    <MpConfirmDialog
+      v-model="confirmSample"
+      title="Use sample products?"
+      :message="`They come with a theme, which replaces the pages and campaigns you made on ${emptyStore?.name ?? 'your store'}. Your search rules stay.`"
+      confirm-label="Use sample products"
+      @confirm="addSampleProducts"
+    />
 
     <MpConfirmDialog
       v-model="confirmReset"

@@ -12,24 +12,31 @@ import MerchShell from './MerchShell.vue'
 import SettingsShell from './SettingsShell.vue'
 import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
-import { provideChatbotLinks } from '@/composables/useChatbotLinks'
 import { provideServiceLinks } from '@/composables/useServiceLinks'
 import { pageKey } from '@/router/pageKey'
-import { currentChatbotLinks } from '../kit/chatbotLinks'
 import { CURRENT_SERVICE_LINKS } from '../kit/serviceLinks'
-import { CURRENT_ACCOUNT_ID } from '../paths'
+import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
+import PlgTwoStepGate from '@/components/plg/PlgTwoStepGate.vue'
+import { accountOnArrival, provideTrialAccount } from '../kit/trialAccount'
 import { CURRENT_ACCOUNT } from './currentAccount'
 
 const route = useRoute()
 // The target's Service screens are shown here as they are: their links stay inside the replica.
 provideServiceLinks(CURRENT_SERVICE_LINKS)
-const accountId = ref(CURRENT_ACCOUNT_ID)
+const accountId = ref(accountOnArrival())
 watch(() => route.params.accountId, (id) => {
   if (id) accountId.value = String(id)
 }, { immediate: true })
 provide(CURRENT_ACCOUNT, readonly(accountId))
-provideChatbotLinks(currentChatbotLinks(accountId))
-const menu = computed(() => buildCurrentMenu(accountId.value))
+// An account someone signed up for: its plan, store and setup steps show here too.
+const { account: trialAccount, setup } = provideTrialAccount(accountId)
+const menu = computed(() => {
+  const live = buildCurrentMenu(accountId.value)
+  if (!trialAccount.value) return live
+  // It has one dashboard: the row is a plain link to it.
+  const groups = live.groups.map((group) => (group.id === 'dashboard' ? { ...group, items: [] } : group))
+  return { ...live, groups, progress: live.progress && setup.value ? { ...live.progress, ...setup.value } : undefined }
+})
 
 // The live sidebar opens expanded. Narrow windows rail it and phones overlay it, as in App.vue;
 // the choice is kept for this visit only, so it never changes this app's stored preference.
@@ -86,6 +93,10 @@ onUnmounted(() => {
     @update:rail="rail = $event"
   />
   <CurrentAppBar v-model:dock-open="dockOpen" :account-id="accountId" />
+  <template v-if="trialAccount">
+    <PlgTrialBanner />
+    <PlgTwoStepGate />
+  </template>
   <div class="mp-content-frame" :class="{ 'cur-docked': dockOpen && !smAndDown }">
     <v-container fluid class="mp-main-shell">
       <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>

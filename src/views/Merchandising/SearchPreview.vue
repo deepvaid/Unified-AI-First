@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -7,6 +8,7 @@ import { useMerchLinks } from '@/composables/useMerchLinks'
 import { useMerchSearch } from '@/composables/useMerchSearch'
 import type { RankedProduct } from '@/merchandising/searchPreview'
 import { useMerchandisingStore, type MerchProduct } from '@/stores/useMerchandising'
+import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { sellsParts } from '@/storefront/fitment'
 import { partNumberSearch, partNumberTarget } from '@/storefront/search'
@@ -30,8 +32,9 @@ const store = useMerchandisingStore()
 const themes = useStoreThemesStore()
 const links = useMerchLinks()
 
-// Clearing the field leaves it null.
-const search = ref<string | null>('')
+// A link can bring the search with it (`?q=`). Clearing the field leaves it null.
+const asked = useRoute().query.q
+const search = ref<string | null>(typeof asked === 'string' ? asked : '')
 const query = computed(() => search.value ?? '')
 
 const { catalog, rules, search: searchFor, rowsFor } = useMerchSearch()
@@ -43,6 +46,10 @@ const part = computed(() => (parts.value ? partNumberSearch(query.value, catalog
 const rows = computed(() => rowsFor(query.value))
 const pinnedCount = computed(() => rows.value.filter((row) => row.pinnedTo).length)
 const tried = computed(() => [...new Set(store.searchPinList.map((pin) => pin.query).filter(Boolean))].slice(0, 4))
+
+// The Get started step "Get search working": a search that finds something.
+const onboarding = useOnboardingStore()
+watch(() => !!result.value.query && rows.value.length > 0, (found) => { if (found && onboarding.statusFor('store-search') === 'pending') onboarding.complete('store-search') }, { immediate: true })
 
 const opened = ref<RankedProduct<MerchProduct> | null>(null)
 const panel = ref(false)

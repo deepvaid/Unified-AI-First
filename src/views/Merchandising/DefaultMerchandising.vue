@@ -12,6 +12,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
+import { limitSentence, type MerchLimit } from '@/plg/merchandising'
 import { useMerchandisingStore, type MerchRule } from '@/stores/useMerchandising'
 import MerchPromoCards from './MerchPromoCards.vue'
 import SearchPinning from './SearchPinning.vue'
@@ -56,11 +58,12 @@ const tabs = computed(() => [
 ])
 
 /* ── Add new rule ─────────────────────────────────────────────── */
-const ADD_ITEMS = [
-  { key: 'pinning', title: 'Pinning rule', icon: 'pin' },
-  { key: 'rules', title: 'Merchandising rule', icon: 'sliders-horizontal' },
-  { key: 'promo', title: 'Promo card', icon: 'tags' },
-]
+const addItems = computed(() => ([
+  { key: 'pinning', title: 'Pinning rule', icon: 'pin', limit: inSearch.value ? 'search_pins' : 'collection_pins' },
+  { key: 'rules', title: 'Merchandising rule', icon: 'sliders-horizontal', limit: inSearch.value ? 'search_rules' : 'collection_rules' },
+  { key: 'promo', title: 'Promo card', icon: 'tags', limit: inSearch.value ? 'search_promos' : 'collection_promos' },
+] satisfies { key: TabKey; title: string; icon: string; limit: MerchLimit }[]).map(({ limit, ...item }) =>
+  (store.roomFor(limit) ? item : { ...item, disabled: true, subtitle: limitSentence(limit) })))
 const searchPinning = ref<InstanceType<typeof SearchPinning> | null>(null)
 const searchRules = ref<InstanceType<typeof SearchRules> | null>(null)
 const promoCards = ref<InstanceType<typeof MerchPromoCards> | null>(null)
@@ -156,7 +159,7 @@ function performConfirm() {
       :subtitle="`${countLabel(pinCount, 'pinning rule')} · ${countLabel(ruleCount, 'merchandising rule')} · ${inSearch ? 'search results on' : 'collections on'} ${store.activeStore.domain}`"
     >
       <template #actions>
-        <MpSplitButton label="Add new rule" icon="plus" emphasis="prominent" :items="ADD_ITEMS" @select="add" />
+        <MpSplitButton label="Add new rule" icon="plus" emphasis="prominent" :items="addItems" @select="add" />
       </template>
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Default merchandising sections" />
@@ -165,6 +168,8 @@ function performConfirm() {
 
     <!-- Search's rules and the promo cards bring their own. -->
     <MerchNotUsedNote v-if="!inSearch && activeTab !== 'promo'" :what="activeTab === 'rules' ? 'merchandising rules' : 'collection pins'" />
+
+    <MerchLimitNote v-if="!inSearch && activeTab !== 'promo'" :limit="activeTab === 'rules' ? 'collection_rules' : 'collection_pins'" />
 
     <!-- Search: each tab is that list's own page, without its header -->
     <SearchPinning v-if="inSearch && activeTab === 'pinning'" ref="searchPinning" embedded />

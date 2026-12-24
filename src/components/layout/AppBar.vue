@@ -2,11 +2,10 @@
 import { computed, ref, toRaw, watch, mergeProps } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { orderStatusOf } from '@/commerce/orderRules'
-import { useContactsStore } from '@/stores/useContacts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { routeAccess } from '@/router/access'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { buildNavGroups } from '@/navigation/appMenu'
 import { SEARCH_PAGES, SUGGESTED_PAGES, searchPages, searchRecords } from '@/navigation/appSearch'
 import type { Place } from '@/davinci/places'
@@ -55,12 +54,10 @@ const searchQuery = ref('')
 const currentAccountId = computed(() => accountsStore.activeId)
 const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
 
-// While a Trial Lab session is active the switcher shows only that trial
+// While a Trial Lab session's workspace is open the switcher shows only that
 // workspace — a brand-new user has no other accounts to switch to.
-const accounts = computed(() => {
-  const session = trialLab.session
-  return session ? accountsStore.accounts.filter(a => a.id === session.accountId) : accountsStore.accounts
-})
+const inTrialSession = computed(() => trialLab.session?.accountId === accountsStore.activeId)
+const accounts = computed(() => (inTrialSession.value ? accountsStore.accounts.filter(a => a.id === accountsStore.activeId) : accountsStore.accounts))
 function exitTrialSession(closeUserMenu: () => void) {
   trialLab.endSession({ removeAccount: true })
   closeUserMenu()
@@ -148,7 +145,8 @@ type CreateItem = {
   to: RouteLocationRaw
 }
 
-/** What the account can create: a page that is closed to it is not offered. */
+const { own: ownAccount, products: accountProducts, orders: accountOrders, contacts: accountContacts } = useAccountRecords(currentAccountId)
+/** What the account can create: a page that is closed to it is not offered, nor a dashboard to an account that keeps to its own records. */
 const createItems = computed<CreateItem[]>(() => ([
   {
     key: 'dashboard',
@@ -190,7 +188,7 @@ const createItems = computed<CreateItem[]>(() => ([
     kbd: 'L',
     to: { name: 'CreateList', params: { accountId: currentAccountId.value } },
   },
-] satisfies CreateItem[]).filter((item) => routeAccess(router, accountsStore, item.to).open))
+] satisfies CreateItem[]).filter((item) => (!ownAccount.value || item.key !== 'dashboard') && routeAccess(router, accountsStore, item.to).open))
 
 function runCreateItem(item: CreateItem) {
   createOpen.value = false
@@ -279,13 +277,13 @@ const paletteItems = computed<PaletteItem[]>(() => {
     items.splice(q ? items.length : 1, 0, ...actions)
   }
   items.push(
-    ...recordItems('Products', () => allOf(useCommerceStore().products), (p) => `${p.name} ${p.sku}`, (p) => ({
+    ...recordItems('Products', () => allOf(accountProducts.value), (p) => `${p.name} ${p.sku}`, (p) => ({
       id: `product-${p.id}`, icon: 'package', title: p.name, subtitle: p.sku, run: inAccount('ProductEdit', { productId: String(p.id) }),
     })),
-    ...recordItems('Contacts', () => allOf(useContactsStore().contacts), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
+    ...recordItems('Contacts', () => allOf(accountContacts.value), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
       id: `contact-${c.id}`, icon: 'user', title: `${c.firstName} ${c.lastName}`, subtitle: c.email, run: inAccount('ContactDetail', { id: String(c.id) }),
     })),
-    ...recordItems('Orders', () => allOf(useCommerceStore().orders), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
+    ...recordItems('Orders', () => allOf(accountOrders.value), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
       id: `order-${o.id}`, icon: 'shopping-cart', title: `Order ${o.orderNumber}`, subtitle: `${o.customer.name} · ${orderStatusOf(o)}`, run: inAccount('OrderDetail', { orderId: String(o.id) }),
     })),
   )
@@ -516,12 +514,12 @@ const searchGroups = computed(() => {
                 <MaropayDemoControls class="flex-grow-1" />
               </div>
               </template>
-              <template v-if="trialLab.session">
+              <template v-if="inTrialSession">
                 <div class="um-divider" />
                 <div class="um-subheader">Trial Lab</div>
                 <button type="button" class="um-item" @click="$router.push({ name: 'TrialLabIndex' }); close()">
                   <v-icon class="um-item__icon" size="20">flask-conical</v-icon>
-                  <div class="um-item__body"><div class="um-item__title">Back to Trial Lab</div><div class="um-item__sub">Compare the four onboarding variants</div></div>
+                  <div class="um-item__body"><div class="um-item__title">Back to Trial Lab</div><div class="um-item__sub">Compare the ways into a trial</div></div>
                 </button>
                 <button type="button" class="um-item" @click="exitTrialSession(close)">
                   <v-icon class="um-item__icon" size="20">door-open</v-icon>

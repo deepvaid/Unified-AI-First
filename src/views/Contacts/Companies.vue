@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -50,7 +51,8 @@ interface Row {
   status: string
 }
 
-const allRows = computed<Row[]>(() => trade.companies.map((company) => {
+const { tradeApplications, tradeCompanies } = useAccountRecords(accountId)
+const allRows = computed<Row[]>(() => tradeCompanies.value.map((company) => {
   const buyers = trade.members(company)
   return {
     id: company.id,
@@ -67,7 +69,7 @@ const allRows = computed<Row[]>(() => trade.companies.map((company) => {
   }
 }))
 
-const waitingCount = computed(() => trade.pendingCount)
+const waitingCount = computed(() => tradeApplications.value.filter((app) => app.status === 'Pending').length)
 
 // ── Tabs ─────────────────────────────────────────────────────────────
 const activeTab = ref<string>('all')
@@ -79,7 +81,7 @@ const tabs = computed(() => [
 // ── Search and the store filter ──────────────────────────────────────
 const search = ref('')
 const storeFilter = ref<string[]>([])
-const storeOptions = computed(() => [...new Set(trade.companies.map((company) => company.channelId))].map((id) => ({ label: storeName(id), value: id })))
+const storeOptions = computed(() => [...new Set(tradeCompanies.value.map((company) => company.channelId))].map((id) => ({ label: storeName(id), value: id })))
 // Worth a filter only when more than one store has companies.
 const storeQuickFilter = computed(() =>
   storeOptions.value.length > 1 ? { key: 'store', label: 'Store', icon: 'store', options: storeOptions.value } : undefined)

@@ -546,6 +546,7 @@ const routes: RouteRecordRaw[] = [
   // The orb / one-question-at-a-time signup, kept for comparison. `/signup` is now the real trial journey (trialLabRoutes).
   { path: '/signup-legacy', name: 'SignupLegacy', component: () => import('@/views/Plg/SignupView.vue'), meta: { fullPage: true } },
   { path: '/accounts/:accountId/plans', name: 'Plans', component: () => import('@/views/Plg/PlansView.vue') },
+  { path: '/accounts/:accountId/trial-ended', name: 'TrialEnded', component: () => import('@/views/Plg/TrialEndedView.vue') },
   { path: '/accounts/:accountId/checkout', name: 'Checkout', component: () => import('@/views/Plg/CheckoutView.vue'), meta: { fullPage: true } },
 
   { path: '/accounts/:accountId/design-system', name: 'DesignSystemDemo', component: () => import('@/views/Settings/DesignSystemDemo.vue') },
@@ -629,10 +630,10 @@ router.beforeEach((to, from) => {
  * Keeps the active account in sync with the account in the address, so every
  * subscription gate (sidebar locks, chatbot capabilities, billing, settings)
  * reflects the account you are actually looking at — not a stale switcher choice.
- * The replica keeps the live account in its addresses; no sandbox account applies there.
+ * The replica keeps the live account in its addresses; no sandbox account applies there, but one someone signed up for does.
  */
 function followAccount(to: RouteLocationNormalized) {
-  if (to.meta.currentApp) return
+  if (to.meta.currentApp && !usePlgStore().signedUp(String(to.params.accountId ?? ''))) return
   const accounts = useAccountsStore()
   const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
   if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {

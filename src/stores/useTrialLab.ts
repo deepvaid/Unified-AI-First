@@ -3,6 +3,11 @@ import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { PLAN_CATALOG, usePlgStore, type BillingCycle, type PlanTier, type PlgCloud } from './usePlg'
 import { useAccountsStore } from './useAccounts'
+import { makeRecoveryCodes } from '@/plg/twoStep'
+import { useCommerceStore } from './useCommerce'
+import { useContactsStore } from './useContacts'
+import { useDemoStores } from './useDemoStores'
+import { useSalesChannelsStore } from './useSalesChannels'
 import {
   VARIANTS,
   isTrialVariant,
@@ -137,6 +142,8 @@ export interface TrialRun {
     signedUpAt: string | null
     verifiedAt: string | null
     previewEnteredAt: string | null
+    /** The live flow sets a password after the email's link. The password itself is never kept. */
+    passwordSetAt?: string | null
   }
   /** The single live challenge; resend replaces it and the previous link/code become superseded. */
   challenge: VerificationChallenge | null
@@ -151,6 +158,8 @@ export interface TrialRun {
   security: SecurityState
   /** The real app account this run entered (see useEnterWorkspace), or null while still in the lab. */
   accountId: string | null
+  /** Signed up from the replica of the current app (`/signup?app=current`), so the account opens there. */
+  opensIn?: 'current'
 }
 
 /** The trial-lab run currently impersonating a real app account — drives the AppBar identity and switcher. */
@@ -293,6 +302,7 @@ function readStored(): Runs {
 const STAGE_SEGMENT: Record<TrialStage, string> = {
   signup: 'signup',
   verify: 'verify',
+  password: 'password',
   preparing: 'preparing',
   names: 'names',
   goal: 'goal',
@@ -530,7 +540,8 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     const cfg = config(variant)
     switch (stage) {
       case 'signup': return 'verify'
-      case 'verify': return 'preparing'
+      case 'verify': return cfg.signupForm === 'live' ? 'password' : 'preparing'
+      case 'password': return 'preparing'
       case 'preparing': return cfg.askNamesEarly ? 'names' : 'goal'
       case 'names': return 'goal'
       case 'goal': return 'task'
@@ -668,6 +679,12 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     r.stage = 'preparing'
   }
 
+  /** A password was chosen: only that it was, never what it is. */
+  function setPassword(variant: TrialVariant) {
+    const r = run(variant)
+    if (r) r.account.passwordSetAt = nowIso()
+  }
+
   function startProvisioning(variant: TrialVariant) {
     const ws = activeWorkspace(variant)
     if (!ws || ws.provisioning.status === 'ready' || ws.provisioning.status === 'preparing') return
@@ -791,12 +808,6 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     recordEvent(variant, 'upgrade_step_completed', { step: key })
   }
 
-  function makeRecoveryCodes(): string[] {
-    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
-    const chunk = () => Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')
-    return Array.from({ length: 8 }, () => `${chunk()}-${chunk()}`)
-  }
-
   function enableMfa(variant: TrialVariant) {
     const r = run(variant)
     if (!r || r.security.mfaEnabledAt) return
@@ -832,6 +843,14 @@ export const useTrialLabStore = defineStore('trialLab', () => {
 
   /** Removes everything a trial account left behind in the real stores. */
   function cleanupAccount(accountId: string) {
+    // Its stores first, then what it made outside them. Its number is not given out again, so nothing else can turn up in the next trial.
+    const salesChannels = useSalesChannelsStore()
+    for (const channel of [...salesChannels.channelsForAccount(accountId)]) {
+      if (channel.type === 'marketplace') salesChannels.disconnectMarketplace(channel.id)
+      else useDemoStores().remove(channel.id)
+    }
+    useCommerceStore().forgetAccount(accountId)
+    useContactsStore().forgetAccount(accountId)
     useAccountsStore().removeAccount(accountId)
     usePlgStore().resetAccount(accountId)
     if (typeof window !== 'undefined') {
@@ -854,6 +873,8 @@ export const useTrialLabStore = defineStore('trialLab', () => {
       cleanupAccount(s.accountId)
       const r = run(s.variant)
       if (r) r.accountId = null
+      // The next sign-up starts at the form again, not at the end of this one.
+      if (config(s.variant).signupForm === 'live') runs.value = { ...runs.value, [s.variant]: undefined }
     }
     session.value = null
   }
@@ -880,6 +901,7 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     session,
     linkAccount,
     endSession,
+    cleanupAccount,
     run,
     config,
     activeWorkspace,
@@ -907,6 +929,7 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     changeEmail,
     submitCode,
     consumeLink,
+    setPassword,
     enterPreview,
     startProvisioning,
     retryProvisioning,

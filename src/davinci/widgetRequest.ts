@@ -613,5 +613,7 @@ export function addBlockerMessage(blocker: DashboardWidgetBlocker): string {
       return `${blocker.metricLabel} isn't available on this account, so it can't be added to a dashboard.`
     case 'missing-dashboard':
       return 'There is no dashboard to add this to. Open or create a dashboard first.'
+    case 'starter-dashboard':
+      return 'Your dashboard starts with four figures and does not take more widgets yet.'
   }
 }

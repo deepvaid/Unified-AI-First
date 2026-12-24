@@ -5,6 +5,7 @@ import { vehicleLabel } from '@/storefront/fitment'
 import type { Vehicle } from '@/storefront/fitment'
 import type { ThemeSection } from '@/storefront/themeSections'
 import StorefrontVehicleSelector from '../StorefrontVehicleSelector.vue'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { STOREFRONT } from '../storefrontContext'
 import { flag, text } from './sectionSettings'
 
@@ -33,7 +34,8 @@ const settings = computed(() => props.section.settings)
 const headline = computed(() => text(settings.value, 'headline', 'Find parts that fit'))
 const subheadline = computed(() => text(settings.value, 'subheadline'))
 const image = computed(() => text(settings.value, 'image'))
-const partSearch = computed(() => flag(settings.value, 'partNumberSearch') && storefront.searchable.value)
+const partSearch = computed(() => flag(settings.value, 'partNumberSearch') && storefront.searchable.value
+  && useMerchandisingStore().serves(storefront.channel.value.id, 'language_search'))
 
 async function find(vehicle: Vehicle): Promise<void> {
   storefront.setVehicle(vehicle)

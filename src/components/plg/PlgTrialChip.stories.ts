@@ -23,7 +23,8 @@ const meta = {
 accounts get nothing back). The pill's color and label escalate with urgency — steady primary
 while there's time left, amber "Expiring soon" inside the last 3 days, red "Trial ended" once it
 lapses — and opening it shows the trial progress bar, Da Vinci AI token usage, the plan's trial
-limits, and "Upgrade now" / "Talk to sales" actions (the latter opens \`PlgTalkToSalesDialog\`).
+limits, and "Upgrade now" / "Talk to sales" actions (the latter opens \`PlgTalkToSalesDialog\`). Once
+the trial is over they are "Choose a plan", "See what is kept" (the trial-ended page) and "Talk to sales".
 
 **Use when:** mounted once in \`AppBar\`, alongside the other utility icons — it's the one place
 in the shell that surfaces trial urgency.
@@ -47,7 +48,7 @@ wrap it in your own \`v-if\`; don't duplicate it elsewhere per page.
 - **Don't** gate its visibility yourself — \`v-if="plg.isTrial"\` is already built in.
 
 ### A11y
-- **Provides:** the pill is a real \`<button>\` with \`aria-label="Trial status"\`,
+- **Provides:** the pill is a real \`<button>\` with an \`aria-label\` that says how long is left,
   \`aria-haspopup="menu"\`, and \`aria-expanded\` bound to the popover state; Vuetify's \`v-menu\`
   traps focus, closes on Escape, and restores focus to the pill on close; urgency is conveyed by
   the label text ("Expiring soon", "Trial ended"), not color alone.
@@ -89,7 +90,7 @@ export const Default: Story = presetStory('trial-d3')
 /** Inside the last 3 days — the pill escalates to warning color, "Expiring soon". */
 export const ExpiringSoon: Story = presetStory('trial-d12')
 
-/** Trial over — the pill turns error/red, "Trial ended"; the popover still offers the same actions. */
+/** Trial over — the pill turns error/red, "Trial ended"; the popover offers a plan, and what is kept. */
 export const Expired: Story = presetStory('trial-expired')
 
 /**
@@ -112,7 +113,7 @@ export const OpenPopover: Story = {
   }),
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 300))
-    const trigger = canvasElement.querySelector<HTMLElement>('[aria-label="Trial status"]')
+    const trigger = canvasElement.querySelector<HTMLElement>('[aria-label^="Trial status"]')
     trigger?.click()
   },
 }

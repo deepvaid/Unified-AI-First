@@ -7,6 +7,9 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MerchAddButton from '@/components/merchandising/MerchAddButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
+import { limitSentence } from '@/plg/merchandising'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useMerchandisingStore, type MerchPromoScope, type PromoCard } from '@/stores/useMerchandising'
@@ -23,6 +26,7 @@ const props = defineProps<{ embedded?: boolean; scope?: MerchPromoScope }>()
 const scope = computed<MerchPromoScope>(() =>
   props.scope ?? (route.meta.merchScope === 'collections' ? 'collections' : 'search'),
 )
+const limit = computed(() => (scope.value === 'search' ? 'search_promos' as const : 'collection_promos' as const))
 const scopeLabel = computed(() => (scope.value === 'collections' ? 'Smart collections' : 'Search results'))
 const termsLabel = computed(() => (scope.value === 'collections' ? 'Collections' : 'Search terms'))
 const termsHint = computed(() =>
@@ -57,6 +61,7 @@ function openEdit(card: PromoCard) {
   drawer.value = true
 }
 
+const canAddItem = computed(() => store.promoRoom(scope.value, form.value.cards.length + 1, editingId.value ?? undefined))
 function addItem() {
   const last = form.value.cards[form.value.cards.length - 1]
   form.value.cards.push(newItem((last?.position ?? 0) + 1))
@@ -74,10 +79,16 @@ function save() {
     cards: form.value.cards.map((c) => ({ ...c, label: c.label.trim(), imageUrl: c.imageUrl.trim(), linkUrl: c.linkUrl.trim() })),
   }
   if (editingId.value) {
-    store.savePromoCard(editingId.value, payload)
+    if (!store.savePromoCard(editingId.value, payload)) {
+      toast.error(limitSentence(limit.value))
+      return
+    }
     toast.info('Promo card saved')
   } else {
-    store.createPromoCard({ scope: scope.value, ...payload })
+    if (!store.createPromoCard({ scope: scope.value, ...payload })) {
+      toast.error(limitSentence(limit.value))
+      return
+    }
     toast.info('Promo card created')
   }
   drawer.value = false
@@ -110,13 +121,12 @@ defineExpose({ create: openCreate })
       :subtitle="`Promotional cards injected into ${scopeLabel.toLowerCase()} for ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="openCreate">
-          Create promo card
-        </v-btn>
+        <MerchAddButton :limit="limit" label="Create promo card" @click="openCreate" />
       </template>
     </MpPageHeader>
 
     <MerchNotUsedNote what="promo cards" />
+    <MerchLimitNote :limit="limit" />
 
     <v-card v-if="cards.length === 0" flat border rounded="lg" class="flex-shrink-0 pa-6">
       <MpEmptyState
@@ -269,7 +279,8 @@ defineExpose({ create: openCreate })
         </MpFormGrid>
       </v-card>
       <div>
-        <v-btn variant="tonal" class="text-none" prepend-icon="plus" @click="addItem">Add promo card</v-btn>
+        <v-btn variant="tonal" class="text-none" prepend-icon="plus" :disabled="!canAddItem" @click="addItem">Add promo card</v-btn>
+        <p v-if="!canAddItem" class="text-caption text-medium-emphasis mt-2">{{ limitSentence(limit) }}</p>
       </div>
 
       <template #footerStart>

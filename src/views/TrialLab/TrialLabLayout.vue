@@ -19,9 +19,10 @@ import { useTrialRun } from './useTrialRun'
  */
 const route = useRoute()
 const toast = useToast()
-const { store, variant, family, base, run, workspace, isVerified, inPreview, trialLabel, trialStarted } = useTrialRun()
+const { store, variant, config, family, base, run, workspace, isVerified, inPreview, trialLabel, trialStarted } = useTrialRun()
 
-const showHeader = computed(() => !!run.value?.account.signedUpAt)
+// The live flow has no workspace to name or switch until the app opens: only the wordmark.
+const showHeader = computed(() => !!run.value?.account.signedUpAt && config.value.signupForm !== 'live')
 const fill = computed(() => route.name === 'TrialTask' || route.name === 'TrialUpgrade')
 
 const workspaces = computed(() => (run.value?.workspaces ?? []).map(ws => ({

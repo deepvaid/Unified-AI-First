@@ -7,7 +7,7 @@ import { isTrialVariant, type TrialVariant } from '@/stores/trialLabData'
  *
  * One screen set, three URL families:
  *  - `/trial-lab/:variant`  — the comparison lab (variant in the path).
- *  - `/signup`              — the real journey: classic form (variant E) → verify → prepare → goal → app.
+ *  - `/signup`              — the real journey, as production has it (variant F): form → email → password → app.
  *  - `/signup/minimal`      — the real journey with the minimal form (variant B).
  * Screens navigate by path under `meta.trialBase`; each child declares its
  * `meta.trialStage` so the guard never depends on route names. `fullPage`
@@ -44,7 +44,11 @@ function guardStage(to: RouteLocationNormalized): RouteLocationRaw | true {
   const go = (s: TrialStage) => store.routeFor(variant, s, base)
 
   if (stage === 'signup') {
-    return run?.account.signedUpAt ? store.entryRouteFor(variant, base) : true
+    if (!run?.account.signedUpAt) return true
+    // Signed up already and asked for from the replica: the account opens there. A bare /signup is also
+    // where the email's page sends someone back to their trial, so it changes nothing.
+    if (to.query.app === 'current') run.opensIn = 'current'
+    return store.entryRouteFor(variant, base)
   }
   if (!run?.account.signedUpAt) return go('signup')
   if (stage === 'verify') return true
@@ -53,6 +57,8 @@ function guardStage(to: RouteLocationNormalized): RouteLocationRaw | true {
   const verified = !!run.account.verifiedAt
   const previewing = !!run.account.previewEnteredAt
   if (!verified && (cfg.verifyBeforeEntry || !previewing)) return go('verify')
+  if (stage === 'password') return true
+  if (cfg.signupForm === 'live' && !run.account.passwordSetAt) return go('password')
   if (stage === 'preparing') return true
   if (!store.workspaceReady(variant)) return go('preparing')
   if (stage === 'names' && !cfg.askNamesEarly) return go('goal')
@@ -74,6 +80,7 @@ const VIEWS = {
   TrialSignupView: () => import('./TrialSignupView.vue'),
   TrialVerifyView: () => import('./TrialVerifyView.vue'),
   TrialVerifyLinkView: () => import('./TrialVerifyLinkView.vue'),
+  TrialPasswordView: () => import('./TrialPasswordView.vue'),
   TrialPreparingView: () => import('./TrialPreparingView.vue'),
   TrialNamesView: () => import('./TrialNamesView.vue'),
   TrialGoalView: () => import('./TrialGoalView.vue'),
@@ -116,6 +123,7 @@ function journeyChildren(family: TrialFamily, formName?: string): RouteRecordRaw
   children.push(
     stageRecord('verify', 'verify', 'TrialVerifyView', n('TrialVerify')),
     stageRecord('verify-link/:token', 'link', 'TrialVerifyLinkView', n('TrialVerifyLink')),
+    stageRecord('password', 'password', 'TrialPasswordView', n('TrialPassword')),
     stageRecord('preparing', 'preparing', 'TrialPreparingView', n('TrialPreparing')),
     stageRecord('names', 'names', 'TrialNamesView', n('TrialNames')),
     stageRecord('goal', 'goal', 'TrialGoalView', n('TrialGoal')),
@@ -134,16 +142,16 @@ export const trialLabRoutes: RouteRecordRaw[] = [
     meta: META,
   },
   {
-    path: '/trial-lab/:variant(a|b|c|d|e)',
+    path: '/trial-lab/:variant(a|b|c|d|e|f)',
     component: view('TrialLabLayout'),
     meta: { ...META, trialFamily: 'lab' },
     children: journeyChildren('lab'),
   },
-  // The real journey — the app's own signup. Classic one-page form (variant E).
+  // The real journey — the app's own signup, as production has it (variant F).
   {
     path: '/signup',
     component: view('TrialLabLayout'),
-    meta: { ...META, trialFamily: 'signup', trialBase: '/signup', trialVariant: 'e' },
+    meta: { ...META, trialFamily: 'signup', trialBase: '/signup', trialVariant: 'f' },
     children: journeyChildren('signup', 'Signup'),
   },
   // The real journey with the minimal form (variant B).

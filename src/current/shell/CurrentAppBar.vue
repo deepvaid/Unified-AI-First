@@ -12,6 +12,8 @@ import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
+import PlgTrialChip from '@/components/plg/PlgTrialChip.vue'
+import { useTrialAccount } from '../kit/trialAccount'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
 import { cur } from '../paths'
@@ -19,6 +21,7 @@ import { cur } from '../paths'
 const props = defineProps<{ accountId: string }>()
 const route = useRoute()
 const router = useRouter()
+const { account: trialAccount } = useTrialAccount()
 
 // Live, the field only takes focus: with nothing typed no panel opens. What typing shows was not
 // captured (docs/current-app/gaps.md), so the panel stays closed.
@@ -127,6 +130,7 @@ function askDaVinci() {
     </template>
 
     <template #actions>
+      <PlgTrialChip v-if="trialAccount" />
       <div class="appbar-utilities">
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">

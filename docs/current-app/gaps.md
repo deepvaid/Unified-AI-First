@@ -163,10 +163,23 @@ For LiquidSky, the "Missing components" list is the one to read.
   (which has the frame to itself). Each `page.vue` under `pages/accounts/chatbot/` only imports its
   view from `src/views/Service/Chatbot*.vue`; their links stay in the replica through
   `src/composables/useChatbotLinks.ts` (`kit/chatbotLinks.ts`). "View plans" opens Settings: the
-  replica has no plans page. The chatbots are the target account's, as the screens read them.
+  live accounts have no plans page here (an account someone signed up for has, and it opens that).
+  The chatbots are the target account's, as the screens read them.
   `2000290` opens the same [list and creation drawer](specs/chatbots.md) at `/davinci/chatbots`
   by owner request on 18 Dec. The account-specific addresses remain valid. The menu address
   was observed in UAT; the creation and customization steps come from the target prototype.
+
+- **An account someone signed up for shows here with a plan, a trial and setup steps** (24 Dec 2026, for
+  the product owner's PLG and Merchandising demo). `/current/signup` opens the shared sign-up, and the
+  account it makes opens in the replica. The target app's own screens show what the live captures have
+  none of: the starter dashboard, Subscription plans, the trial-ended page, Account & Billing and Get Started, with the trial's
+  banner and button and the two-step sign-in. The store selection lists the account's own store, and
+  its rail puts a crown on what the package leaves out. `kit/trialAccount.ts` is the one file that reads
+  the target's account, plan and setup stores (`current:check` allows it by name); links stay in the replica
+  through `src/composables/usePlgLinks.ts` (`kit/plgLinks.ts`). Sign-up and checkout are full pages both
+  apps share, as on live, where Identity and Chargebee host them. The live account `2002172` is
+  unchanged. **Everything else such an account opens here (Products, Orders, Contacts, Sales Channels…)
+  is still the live account's sample data.**
 
 - **December review limits.** `2000290` Journeys returned No Product Access on 18 Dec. The
   manual editor follows the Dec 16 reference with local saves. Build with AI stops at settings;
