@@ -8,6 +8,7 @@ import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/c
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
+import type { CampaignBrief } from '@/stores/useDaVinciOnboarding'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } from '@/stores/useCopilot'
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
@@ -19,6 +20,7 @@ import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards
 import { templateById } from '@/stores/journeyFlowData'
 import { templateSetupById } from '@/stores/journeyTemplateSetup'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { isTextCampaign } from '@/davinci/campaignBrief'
 import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
 import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
 import { displayName, matchProductName } from '@/davinci/productMatch'
@@ -63,6 +65,8 @@ export type DvCardDescriptor =
         status?: string
         draftId?: number
         remaining?: string[]
+        /** The brief it was made from: what "Change brief" starts from. */
+        brief?: CampaignBrief
       }
     }
   | {
@@ -229,6 +233,12 @@ export function useDaVinciIntents() {
    */
   function startCampaignDiscovery(audienceHint: string): DvIntentResult {
     if (refusal('CreateCampaign')) return placeAnswer(['marketing/campaigns/email-campaigns'])
+    // The brief is an email's. A text message used to come back as an email campaign without a word.
+    if (isTextCampaign(audienceHint)) {
+      const way = placeAnswer(['marketing/campaigns/sms-campaigns'])
+      const line = 'I can only draft email campaigns so far, so a text message starts on its own page. '
+      return { ...way, reply: line + way.reply, speech: line + (way.speech ?? way.reply) }
+    }
     const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
     const response = campaignOnboarding.requestCampaign(accountId, audienceHint)
 

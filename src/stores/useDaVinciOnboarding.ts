@@ -35,6 +35,10 @@ export interface CampaignBrief {
   audience: CampaignAudienceSelection | null
   /** The occasion the request named ("Black Friday") — leads the draft's name and subject. Optional so sessions persisted before this field read as having none. */
   topic?: string | null
+  /** What else the request said: its subject line, its discount, and when it should go out. */
+  subject?: string | null
+  offer?: string | null
+  sendTime?: string | null
 }
 
 export interface CampaignReadinessItem {
@@ -58,6 +62,10 @@ export interface DaVinciOnboardingSession {
   paused?: boolean
   readiness: CampaignReadinessItem[]
   draftId: number | null
+  /** The brief as it stood when the draft was last written: what the merchant changed in the builder since is theirs. */
+  draftBrief?: CampaignBrief | null
+  /** The conversation the brief is held in: reopening that conversation takes the brief up again. */
+  conversationId?: string | null
   lastRouteName: string | null
   startedAt: string
   updatedAt: string
@@ -78,6 +86,8 @@ function readSession(accountId: string): DaVinciOnboardingSession | null {
     return null
   }
 }
+
+const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 function freshSession(accountId: string, freshAccount = false): DaVinciOnboardingSession {
   const now = new Date().toISOString()
@@ -172,9 +182,29 @@ export const useDaVinciOnboardingStore = defineStore('daVinciOnboarding', () => 
     persist(session)
   }
 
-  function setTopic(topic: string | null) {
+  /** The parts of the brief that are read from the request: the occasion, a subject line, a discount, a send time. */
+  function setDetails(details: Partial<CampaignBrief>) {
     const session = requireSession()
-    session.brief.topic = topic
+    Object.assign(session.brief, details)
+    persist(session)
+  }
+
+  function setConversation(conversationId: string) {
+    const session = requireSession()
+    session.conversationId = conversationId
+    persist(session)
+  }
+
+  /**
+   * Takes up the brief a card stands for: an earlier campaign's in the same conversation, or one reopened from
+   * the history. A card used to act on whichever brief was the latest.
+   */
+  function adopt(accountId: string, brief: CampaignBrief, draftId: number | null = null) {
+    const session = begin(accountId, { restart: true, freshAccount: peek(accountId)?.freshAccount })
+    session.brief = copyOf(brief)
+    session.draftId = draftId
+    session.draftBrief = draftId ? copyOf(brief) : null
+    session.stage = 'readiness'
     persist(session)
   }
 
@@ -201,18 +231,23 @@ export const useDaVinciOnboardingStore = defineStore('daVinciOnboarding', () => 
   function setDraft(draftId: number) {
     const session = requireSession()
     session.draftId = draftId
+    session.draftBrief = copyOf(session.brief)
     session.stage = 'draft'
     persist(session)
   }
 
+  // The next two follow a card that is pressed, and a card outlives its brief (a refresh, New chat): with no
+  // brief open there is nothing to note.
   function setLastRoute(routeName: string | null) {
-    const session = requireSession()
+    const session = activeSession.value
+    if (!session) return
     session.lastRouteName = routeName
     persist(session)
   }
 
-  function markHandoff(routeName = 'CreateCampaign') {
-    const session = requireSession()
+  function markHandoff(draftId: number, routeName = 'CreateCampaign') {
+    const session = activeSession.value
+    if (!session || session.draftId !== draftId) return
     session.stage = 'handoff'
     session.lastRouteName = routeName
     persist(session)
@@ -249,7 +284,9 @@ export const useDaVinciOnboardingStore = defineStore('daVinciOnboarding', () => 
     setInputMode,
     setObjective,
     setAudienceHint,
-    setTopic,
+    setDetails,
+    setConversation,
+    adopt,
     setPaused,
     setAudience,
     setReadiness,

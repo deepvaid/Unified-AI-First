@@ -591,7 +591,7 @@ function openCampaignDraft(draftId: number) {
   if (!accountId) return
   const refused = intents.refusal('CreateCampaign')
   if (refused) return void pushToast(refused)
-  onboarding.markHandoff()
+  onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
   copilot.setWidthMode('panel')
@@ -603,9 +603,9 @@ function openCampaignDraft(draftId: number) {
   })
 }
 
-function openCampaignPrerequisite(action: string) {
+function openCampaignPrerequisite(action: string, card: CampaignOnboardingProps) {
   const accountId = targetAccountId.value
-  const routeName = campaignOnboarding.routeForAction(action)
+  const routeName = campaignOnboarding.routeForAction(action, card.items)
   if (!accountId || !routeName) return
   const refused = intents.refusal(routeName)
   if (refused) return void pushToast(refused)
@@ -616,26 +616,30 @@ function openCampaignPrerequisite(action: string) {
   void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
 }
 
-function onCampaignOnboardingAction(action: string) {
+function onCampaignOnboardingAction(action: string, readiness: CampaignOnboardingProps) {
+  const pressed = { accountId: targetAccountId.value ?? '', brief: readiness.brief, draftId: readiness.draftId }
   if (action === 'continue-draft') {
-    const response = campaignOnboarding.createDraft()
+    const response = campaignOnboarding.createDraft(pressed)
     appendFlowResponse(response)
     const card = response.cards?.find((item) => item.type === 'campaign')
     if (card?.type === 'campaign' && card.props.draftId && targetAccountId.value) {
+      readiness.draftId = card.props.draftId // pressed again, it is this draft, not a second one
       trackDaVinciOnboardingEvent('draft_created', targetAccountId.value, { draftId: card.props.draftId })
     }
     return
   }
   if (action === 'change-brief') {
     if (targetAccountId.value) trackDaVinciOnboardingEvent('brief_corrected', targetAccountId.value)
-    appendFlowResponse(campaignOnboarding.changeBrief())
+    appendFlowResponse(campaignOnboarding.changeBrief(pressed))
     return
   }
-  if (action.startsWith('open-')) openCampaignPrerequisite(action)
+  if (action.startsWith('open-')) openCampaignPrerequisite(action, readiness)
 }
 
 function onIntentCardAction(payload: { card: DvCardDescriptor; action: string }) {
   if (payload.card.type === 'campaign') {
+    const { brief, draftId: ofCard } = payload.card.props
+    const pressed = { accountId: targetAccountId.value ?? '', brief, draftId: ofCard }
     if (payload.action === 'review-draft') {
       if (payload.card.props.draftId) {
         openCampaignDraft(payload.card.props.draftId)
@@ -644,7 +648,7 @@ function onIntentCardAction(payload: { card: DvCardDescriptor; action: string })
       // A campaign card with no draft id can only come from a restored snapshot
       // predating the real-draft flow. Create the draft instead of reporting a
       // success that never happened.
-      const draft = campaignOnboarding.createDraft()
+      const draft = campaignOnboarding.createDraft(pressed)
       const draftId = draft.cards?.find((card) => card.type === 'campaign')?.props.draftId
       if (draftId) openCampaignDraft(draftId)
       else appendFlowResponse(draft)
@@ -652,7 +656,7 @@ function onIntentCardAction(payload: { card: DvCardDescriptor; action: string })
     }
     if (payload.action === 'change-brief') {
       if (targetAccountId.value) trackDaVinciOnboardingEvent('brief_corrected', targetAccountId.value)
-      appendFlowResponse(campaignOnboarding.changeBrief())
+      appendFlowResponse(campaignOnboarding.changeBrief(pressed))
       return
     }
   }
@@ -713,6 +717,16 @@ watch(
     const taskId = setupStore.activeSession?.currentTaskId
     if (!taskId) return
     const response = setupOnboarding.onTaskAutoCompleted(taskId)
+    if (response) appendFlowResponse(response)
+  },
+)
+
+// "Complete this step, then I'll check campaign readiness again": it does, once the step is done.
+watch(
+  () => setupGuide.completed['sending-domain'],
+  () => {
+    if (!surfaceVisible.value || !onboarding.isEngagedFor(targetAccountId.value)) return
+    const response = campaignOnboarding.recheck()
     if (response) appendFlowResponse(response)
   },
 )
@@ -1252,7 +1266,7 @@ function onComposerKeydown(event: KeyboardEvent) {
         <DvCampaignOnboardingCard
           v-if="getCampaignOnboardingProps(orbitMessage)"
           v-bind="getCampaignOnboardingProps(orbitMessage)!"
-          @action="onCampaignOnboardingAction"
+          @action="onCampaignOnboardingAction($event, getCampaignOnboardingProps(orbitMessage)!)"
         />
         <DvSetupOnboardingCard
           v-if="getSetupOnboardingProps(orbitMessage)"
@@ -1375,7 +1389,7 @@ function onComposerKeydown(event: KeyboardEvent) {
             <DvCampaignOnboardingCard
               v-if="getCampaignOnboardingProps(msg)"
               v-bind="getCampaignOnboardingProps(msg)!"
-              @action="onCampaignOnboardingAction"
+              @action="onCampaignOnboardingAction($event, getCampaignOnboardingProps(msg)!)"
             />
             <DvSetupOnboardingCard
               v-if="getSetupOnboardingProps(msg)"

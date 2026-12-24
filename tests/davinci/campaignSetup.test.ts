@@ -87,3 +87,100 @@ test('"my VIPs" names the audience as "my VIP customers" does', () => {
     assert.match(answer.reply, /for VIP Customer Circle/, words)
   }
 })
+
+// ── What was agreed is what is saved ─────────────────────────────────────────
+
+type Answer = NonNullable<ReturnType<App['daVinci']['handleText']>>
+const say = (app: App, text: string): Answer => {
+  const answer = app.daVinci.handleText(text)
+  assert.ok(answer, `${text}: the brief did not answer`)
+  return answer
+}
+const count = (app: App) => app.campaigns.campaigns.length
+
+test('a brief waiting at its check makes a draft on a yes, and on nothing else', () => {
+  for (const text of ['No, do not draft it', 'I am not ready yet', 'Create a coupon for the sale', 'Draft a summer sale campaign for Newsletter Subscribers', 'take me to orders']) {
+    const app = open()
+    app.daVinci.requestCampaign(ACCOUNT, 'Draft a Black Friday campaign for my VIP customers')
+    const before = count(app)
+    app.daVinci.handleText(text)
+    assert.equal(count(app), before, text)
+  }
+  const app = open()
+  app.daVinci.requestCampaign(ACCOUNT, 'Draft a Black Friday campaign for my VIP customers')
+  const next = say(app, 'Draft a summer sale campaign for Newsletter Subscribers')
+  assert.match(next.reply, /a Summer Sale campaign to promote an offer, for Newsletter Subscribers/)
+  assert.equal(draftOf(say(app, 'yes, create it')).audience, 'Newsletter Subscribers')
+})
+
+test('the audience can be changed at the check, to any list or segment of the account', () => {
+  const app = open()
+  app.daVinci.requestCampaign(ACCOUNT, 'Draft a flash sale campaign for my VIP customers')
+  assert.match(say(app, 'send it to newsletter subscribers instead').reply, /^It now goes to Newsletter Subscribers\./)
+  assert.match(say(app, 'Use Repeat Buyers').reply, /^It now goes to Repeat Buyers\./)
+  assert.match(say(app, 'change the audience').reply, /Who should receive it instead/)
+  assert.equal(draftOf((say(app, 'the Black Friday 2025 list'), app.daVinci.createDraft())).audience, 'Black Friday 2025')
+})
+
+test('"fall", "Halloween" and "small" do not pick the whole subscriber list', () => {
+  for (const text of ['Create a fall sale campaign', 'Draft a Halloween campaign', 'Run a small thank-you campaign']) {
+    const app = open()
+    const answer = app.daVinci.requestCampaign(ACCOUNT, text)
+    assert.doesNotMatch(answer.reply, /Master Subscriber List/, text)
+    assert.equal(app.session.activeSession!.brief.audience, null, text)
+  }
+})
+
+test('a changed brief changes the draft that is there, and leaves what the merchant wrote', () => {
+  const app = open()
+  app.daVinci.requestCampaign(ACCOUNT, 'Draft a Black Friday campaign for my VIP customers')
+  const first = draftOf(app.daVinci.createDraft())
+  const id = first.draftId!
+  app.session.complete() // opened in the builder
+  app.campaigns.updateCampaignDraft(id, { ...app.campaigns.getCampaign(id)!.config!, subject: 'My own subject' })
+  app.daVinci.changeBrief({ accountId: ACCOUNT, brief: first.brief, draftId: id })
+  say(app, 'Announce our new store in Austin')
+  say(app, 'Newsletter Subscribers')
+  const before = count(app)
+  const answer = say(app, 'yes')
+  assert.match(answer.reply, /^I changed your draft to the new brief/)
+  assert.equal(count(app), before)
+  const campaign = app.campaigns.getCampaign(id)!
+  assert.deepEqual([campaign.listName, campaign.config!.audienceListIds.length, campaign.config!.subject], ['Newsletter Subscribers', 1, 'My own subject'])
+  assert.doesNotMatch(campaign.name, /Black Friday/)
+})
+
+test('a card acts on the campaign it shows, whatever came after it, and after a refresh', () => {
+  const app = open()
+  const card = app.daVinci.requestCampaign(ACCOUNT, 'Draft a flash sale campaign for my VIP customers').onboardingCard!
+  app.daVinci.requestCampaign(ACCOUNT, 'Draft a Black Friday campaign for everyone')
+  const pressed = { accountId: ACCOUNT, brief: card.brief, draftId: card.draftId }
+  assert.equal(draftOf(app.daVinci.createDraft(pressed)).audience, 'VIP Customer Circle')
+  app.session.reset(ACCOUNT) // New chat
+  assert.equal(draftOf(app.daVinci.createDraft(pressed)).audience, 'VIP Customer Circle')
+  app.session.reset(ACCOUNT)
+  assert.match(app.daVinci.changeBrief(pressed).reply, /What should this campaign achieve instead/)
+})
+
+test('a brief is picked up again after a refresh', () => {
+  const app = open()
+  app.daVinci.requestCampaign(ACCOUNT, 'Draft a clearance campaign for my VIP customers')
+  say(app, 'never mind')
+  const saved = new Map(memory)
+  setActivePinia(createPinia())
+  saved.forEach((value, key) => memory.set(key, value))
+  const later = { campaigns: useCampaignsStore(), session: useDaVinciOnboardingStore(), daVinci: useDaVinciCampaignOnboarding() }
+  assert.match(later.daVinci.pickUp(ACCOUNT).reply, /ready|to review/)
+  assert.equal(draftOf(later.daVinci.createDraft()).audience, 'VIP Customer Circle')
+})
+
+test('the subject line, discount and send time of a request are used or named', () => {
+  const app = open()
+  app.daVinci.requestCampaign(ACCOUNT, 'Draft an email campaign offering 20% off helmets to Newsletter Subscribers, subject "Helmets for less", send on January 5 at 9am')
+  const made = app.daVinci.createDraft()
+  assert.equal(draftOf(made).subject, 'Helmets for less')
+  assert.match(made.reply, /The send time is still yours to set: you asked for January 5 at 9am\./)
+  const plain = open()
+  plain.daVinci.requestCampaign(ACCOUNT, 'Draft a 20% off campaign for Newsletter Subscribers')
+  assert.equal(draftOf(plain.daVinci.createDraft()).subject, '20% off, picked for you')
+})

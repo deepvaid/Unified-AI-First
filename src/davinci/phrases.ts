@@ -14,7 +14,9 @@ function clauses(text: string): string[] {
 }
 
 const EXIT_CLAUSE =
-  /^(?:no|nope|nah|no thanks|no thank you|not now|not right now|(?:maybe )?later|never ?mind|forget (?:it|about it)|cancel(?: (?:it|this|that|the campaign|setup))?|stop(?: (?:it|this|that))?|exit|quit|pause)$/
+  /^(?:no|nope|nah|no thanks|no thank you|not (?:now|yet|today|right now)|(?:maybe )?later|never ?mind|forget (?:it|about it)|cancel(?: (?:it|this|that|the campaign|setup))?|stop(?: (?:it|this|that))?|exit|quit|pause|i(?:'ve| have)? changed my mind|i(?:'m| am) not ready(?: yet)?|(?:please )?(?:don't|do not) (?:draft|create|make|save|do|send|start|continue)(?: (?:it|this|that|anything|the (?:draft|campaign)|a (?:draft|campaign)))?(?: yet)?|i (?:don't|do not) (?:want|need) (?:it|this|that|one|(?:a|the|this) campaign)(?: (?:anymore|any more|now|right now|after all))?)$/
+/** Said along with a no: "no, thanks" is one, "thanks" alone is not. */
+const EXIT_MANNERS = /^(?:thanks?|thank you|thanks anyway|sorry|please)$/
 
 /**
  * The message IS an exit ("never mind", "No thanks, cancel it") — every clause is
@@ -23,7 +25,7 @@ const EXIT_CLAUSE =
  */
 export function isFlowExit(text: string): boolean {
   const parts = clauses(text)
-  return parts.length > 0 && parts.every((part) => EXIT_CLAUSE.test(part))
+  return parts.some((part) => EXIT_CLAUSE.test(part)) && parts.every((part) => EXIT_CLAUSE.test(part) || EXIT_MANNERS.test(part))
 }
 
 const DECLINE_REST =

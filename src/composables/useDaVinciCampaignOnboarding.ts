@@ -8,15 +8,15 @@ import {
   isStartedCampaignStage,
   useDaVinciOnboardingStore,
   type CampaignAudienceSelection,
+  type CampaignBrief,
   type CampaignReadinessItem,
   type DaVinciInputMode,
 } from '@/stores/useDaVinciOnboarding'
-import type { CampaignOnboardingProps } from '@/stores/useCopilot'
+import { useCopilotStore, type CampaignOnboardingProps } from '@/stores/useCopilot'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
-import { campaignCopy, objectiveKey, OBJECTIVE_LABELS, readCampaignRequest } from '@/davinci/campaignBrief'
-import { isFlowExit } from '@/davinci/phrases'
+import { campaignCopy, isTextCampaign, objectiveKey, OBJECTIVE_LABELS, readCampaignDetails, readCampaignRequest } from '@/davinci/campaignBrief'
+import { audienceMeant, audiencesNamed, briefTurn } from '@/davinci/campaignTurn'
 import { isEditable, isWaiting } from '@/marketing/campaignRules'
-import { classifyIntent } from '@/davinci/promptRouting'
 import { usePlgStore } from '@/stores/usePlg'
 import type {
   DvCardDescriptor,
@@ -43,27 +43,19 @@ export const CAMPAIGN_OBJECTIVES: DvQuickReply[] = [
 const SKIP_REPLY: DvQuickReply = { label: 'Skip for now', value: 'Skip for now', icon: 'redo-2' }
 const CONTINUE_REPLY: DvQuickReply = { label: 'Continue campaign', value: 'Continue campaign', icon: 'play' }
 
-/**
- * True when mid-setup text is a question or clearly about something other than
- * this campaign — the wizard pauses and lets the normal assistant answer, rather
- * than swallowing "what's my revenue this week?" as a campaign objective.
- */
-function isOffTopic(text: string): boolean {
-  // The wizard's own verbs are always on-topic ("recheck", "change brief", chip values like "Use VIP Customer Circle").
-  if (/\b(recheck|check again|change|different|restart|brief|use)\b/i.test(text)) return false
-  if (/\?\s*$/.test(text)) return true
-  if (/^(what|how|why|when|where|who|which|can|could|do|does|is|are|show|tell)\b/i.test(text)) return true
-  if (/\b(revenue|sales|ticket|widget|dashboard|order|product description|report)\b/i.test(text)) return true
-  // Another job entirely ("Build a VIP segment", "Create a welcome journey") is not this campaign's goal —
-  // it used to be recorded as one ("Got it — the goal is “Build a VIP segment”"). Goal language alone
-  // ("win back lapsed customers") stays on-topic: it is a fair objective for a campaign.
-  const intent = classifyIntent(text)
-  if (intent === 'segment' || intent === 'engine') return true
-  return intent === 'journey' && /\b(?:journey|automation|drip|flow|series|sequence)\b/i.test(text)
+/** "Continue campaign", "resume my campaign": the way back into a brief that waits. */
+export const RESUMES_CAMPAIGN = /\b(?:continue|resume)\b.*\bcampaign\b|\bcampaign\b.*\b(?:continue|resume)\b/i
+
+/** The brief a pressed card stands for. A card of an older conversation has none. */
+export interface PressedCard {
+  accountId: string
+  brief?: CampaignBrief
+  draftId?: number
 }
 
 export function useDaVinciCampaignOnboarding() {
   const onboarding = useDaVinciOnboardingStore()
+  const copilot = useCopilotStore()
   const setupGuide = useOnboardingStore()
   const campaigns = useCampaignsStore()
   const cdp = useCdpEntitiesStore()
@@ -73,45 +65,22 @@ export function useDaVinciCampaignOnboarding() {
 
   const session = computed(() => onboarding.activeSession)
 
-  function audienceChoices(): CampaignAudienceSelection[] {
-    const lists: CampaignAudienceSelection[] = cdp.lists.slice(0, 4).map((list) => ({
-      kind: 'list',
-      id: list.id,
-      name: list.name,
-      count: list.count,
-    }))
-    const segments: CampaignAudienceSelection[] = contacts.segments.slice(0, 2).map((segment) => ({
-      kind: 'segment',
-      id: segment.id,
-      name: segment.name,
-      count: segment.count,
-    }))
-    return [...lists, ...segments]
+  /** Every list and segment of the account, lists first. */
+  function audiences(): CampaignAudienceSelection[] {
+    return [
+      ...cdp.lists.map((list) => ({ kind: 'list' as const, id: list.id, name: list.name, count: list.count })),
+      ...contacts.segments.map((segment) => ({ kind: 'segment' as const, id: segment.id, name: segment.name, count: segment.count })),
+    ]
   }
 
+  const findAudience = (text: string): CampaignAudienceSelection | null => audienceMeant(text, audiences())
+
   function audienceReplies(): DvQuickReply[] {
-    return audienceChoices().slice(0, 4).map((audience) => ({
+    return audiences().slice(0, 4).map((audience) => ({
       label: audience.name,
       value: `Use ${audience.name}`,
       icon: audience.kind === 'list' ? 'list-checks' : 'users',
     }))
-  }
-
-  function findAudience(text: string): CampaignAudienceSelection | null {
-    const normalized = text.toLowerCase()
-    const choices = audienceChoices()
-    const exact = choices.find((audience) => normalized.includes(audience.name.toLowerCase()))
-    if (exact) return exact
-    if (/\bvips?\b|loyal|best customer/.test(normalized)) {
-      return choices.find((audience) => /vip|loyal/.test(audience.name.toLowerCase())) ?? null
-    }
-    if (/lapsed|inactive|win.?back|reconnect/.test(normalized)) {
-      return choices.find((audience) => /lapsed|win.?back|inactive/.test(audience.name.toLowerCase())) ?? null
-    }
-    if (/all|everyone|subscriber/.test(normalized)) {
-      return choices.find((audience) => /master|subscriber|all/.test(audience.name.toLowerCase())) ?? choices[0] ?? null
-    }
-    return null
   }
 
   function readinessItems(): CampaignReadinessItem[] {
@@ -166,16 +135,18 @@ export function useDaVinciCampaignOnboarding() {
     options: { audienceHint?: string } = {},
   ): CampaignOnboardingResponse {
     // A new brief makes a campaign of its own, whatever became of the one before it.
-    if (onboarding.begin(accountId).draftId) onboarding.begin(accountId, { restart: true })
+    onboarding.begin(accountId, { restart: true, freshAccount: onboarding.peek(accountId)?.freshAccount })
+    onboarding.setConversation(copilot.ensureConversationId())
     onboarding.setInputMode(inputMode)
     onboarding.setStage('objective')
-    onboarding.setAudienceHint(options.audienceHint ?? null)
+    const asked = options.audienceHint ?? ''
+    onboarding.setAudienceHint(asked || null)
     // What the request already says. "Draft a Black Friday campaign for my VIPs" names the occasion, the
     // goal and the audience — asking "what should this campaign achieve?" next ignored all three.
-    const request = readCampaignRequest(options.audienceHint ?? '')
-    onboarding.setTopic(request.topic)
+    const request = readCampaignRequest(asked)
+    onboarding.setDetails({ topic: request.topic, ...readCampaignDetails(asked) })
     if (request.objective) return audiencePrompt(OBJECTIVE_LABELS[request.objective])
-    const named = options.audienceHint ? findAudience(options.audienceHint) : null
+    const named = asked ? findAudience(asked) : null
     return {
       intent: 'campaign',
       reply: named
@@ -184,6 +155,17 @@ export function useDaVinciCampaignOnboarding() {
       speech: 'First, what should this campaign achieve?',
       quickReplies: [...CAMPAIGN_OBJECTIVES, SKIP_REPLY],
     }
+  }
+
+  /** The goal in the merchant's own words, with the occasion, discount or audience those words name. */
+  function takeGoal(text: string): CampaignOnboardingResponse {
+    if (!CAMPAIGN_OBJECTIVES.some((reply) => reply.value.toLowerCase() === text.toLowerCase())) {
+      const said = Object.fromEntries(Object.entries(readCampaignDetails(text)).filter(([, value]) => value))
+      onboarding.setDetails({ topic: readCampaignRequest(text).topic, ...said })
+      const named = audiencesNamed(text, audiences())[0]
+      if (named) onboarding.setAudienceHint(named.name)
+    }
+    return audiencePrompt(text)
   }
 
   /**
@@ -213,7 +195,7 @@ export function useDaVinciCampaignOnboarding() {
       onboarding.setAudienceHint(null)
       const response = readinessResponse(named)
       // Say back what was understood, so the readiness check doesn't arrive out of nowhere.
-      return { ...response, reply: `Got it — ${briefPhrase(objective)}, for ${named.name}. ${response.reply}` }
+      return { ...response, reply: `Got it — ${briefPhrase(objective)}, for ${named.name}.${alsoNamed(hint!, named)} ${response.reply}` }
     }
 
     return {
@@ -222,6 +204,12 @@ export function useDaVinciCampaignOnboarding() {
       speech: 'Who should receive it?',
       quickReplies: [...audienceReplies(), SKIP_REPLY],
     }
+  }
+
+  /** A brief has one audience. A second one the request names is said, not dropped. */
+  function alsoNamed(text: string, chosen: CampaignAudienceSelection): string {
+    const others = audiencesNamed(text, audiences()).filter((audience) => audience.name !== chosen.name).map((audience) => audience.name)
+    return others.length ? ` I start with one audience: add ${others.join(' and ')} in the builder.` : ''
   }
 
   function readinessResponse(audience: CampaignAudienceSelection): CampaignOnboardingResponse {
@@ -252,6 +240,8 @@ export function useDaVinciCampaignOnboarding() {
         step: 3,
         totalSteps: 4,
         items,
+        // The card's own copy: its buttons act on this campaign, whatever is asked for after it.
+        brief: session.value ? { ...session.value.brief } : undefined,
         primaryAction: {
           label: 'Continue with a draft',
           action: 'continue-draft',
@@ -266,6 +256,11 @@ export function useDaVinciCampaignOnboarding() {
     }
   }
 
+  /** The name, subject and preheader a brief's draft is written with. */
+  function copyOf(brief: CampaignBrief) {
+    return campaignCopy(objectiveKey(brief.objective), brief.topic ?? null, isFirstCampaign(), brief)
+  }
+
   function buildDraftInput(): CampaignDraftInput | null {
     const active = session.value
     const audience = active?.brief.audience
@@ -275,7 +270,7 @@ export function useDaVinciCampaignOnboarding() {
       ? cdp.lists.find((list) => list.id === audience.id)
       : cdp.lists[0]
     const first = isFirstCampaign()
-    const copy = campaignCopy(objectiveKey(active.brief.objective), active.brief.topic ?? null, first)
+    const copy = copyOf(active.brief)
 
     return {
       kind: 'email',
@@ -309,7 +304,50 @@ export function useDaVinciCampaignOnboarding() {
     }
   }
 
-  function createDraft(): CampaignOnboardingResponse {
+  /**
+   * Makes the brief of a pressed card the open one. The buttons of an earlier campaign's card used to act on
+   * the newest campaign, and those of a conversation reopened from the history did nothing at all.
+   */
+  function takeUp(pressed: PressedCard) {
+    const { accountId, brief, draftId } = pressed
+    const active = session.value?.accountId === accountId ? session.value : null
+    if (!brief) {
+      if (!active) onboarding.begin(accountId)
+    } else if (!active || JSON.stringify(active.brief) !== JSON.stringify(brief) || (draftId && active.draftId !== draftId)) {
+      onboarding.adopt(accountId, brief, draftId ?? null)
+    }
+    onboarding.setConversation(copilot.ensureConversationId())
+    onboarding.setPaused(false)
+  }
+
+  /**
+   * The new brief, written into the draft that is there. The name, subject and audience Da Vinci wrote change with
+   * it; what the merchant has written over them since stays.
+   */
+  function updateDraft(draftId: number, before: CampaignBrief): void {
+    const kept = campaigns.getCampaign(draftId)?.config
+    const input = buildDraftInput()
+    if (!kept || !input) return
+    const was = copyOf(before)
+    const sameAudience = before.audience?.kind === session.value?.brief.audience?.kind && before.audience?.id === session.value?.brief.audience?.id
+    campaigns.updateCampaignDraft(draftId, {
+      ...kept,
+      name: kept.name === was.name ? input.name : kept.name,
+      subject: kept.subject === was.subject ? input.subject : kept.subject,
+      preheader: kept.preheader === was.preheader ? input.preheader : kept.preheader,
+      ...(sameAudience ? {} : {
+        audienceSummary: input.audienceSummary,
+        audienceNames: undefined,
+        audienceContacts: undefined,
+        audienceListIds: input.audienceListIds,
+        audienceSegmentIds: input.audienceSegmentIds,
+        audienceTableIds: input.audienceTableIds,
+      }),
+    })
+  }
+
+  function createDraft(pressed?: PressedCard): CampaignOnboardingResponse {
+    if (pressed) takeUp(pressed)
     const active = session.value
     if (!active?.brief.audience) {
       onboarding.setStage('audience')
@@ -321,18 +359,24 @@ export function useDaVinciCampaignOnboarding() {
     }
 
     let draftId = active.draftId
-    if (!draftId || campaigns.getCampaign(draftId)?.status !== 'Draft') {
+    let updated = false
+    if (draftId && campaigns.getCampaign(draftId)?.status === 'Draft') {
+      const before = active.draftBrief ?? active.brief
+      updated = JSON.stringify(before) !== JSON.stringify(active.brief)
+      if (updated) updateDraft(draftId, before)
+    } else {
       const input = buildDraftInput()
       if (!input) {
         return { intent: 'campaign', reply: 'I need a campaign objective and audience before creating the draft.' }
       }
       draftId = campaigns.createCampaign(input, false)
-      onboarding.setDraft(draftId)
     }
+    onboarding.setDraft(draftId)
 
     const campaign = campaigns.getCampaign(draftId)
     const readiness = active.readiness.length ? active.readiness : readinessItems()
-    const remaining = ['Email content', 'Send time']
+    const asked = active.brief.sendTime
+    const remaining = ['Email content', asked ? `Send time (you asked for ${asked})` : 'Send time']
     if (readiness.some((item) => item.id === 'domain' && item.status !== 'ready')) remaining.unshift('Sending domain')
 
     const card: DvCardDescriptor = {
@@ -347,13 +391,17 @@ export function useDaVinciCampaignOnboarding() {
         status: 'Draft',
         draftId,
         remaining,
+        brief: { ...active.brief },
       },
     }
+    const time = asked ? ` The send time is still yours to set: you asked for ${asked}.` : ''
 
     return {
       intent: 'campaign',
-      reply: 'Your editable draft is ready. I filled the campaign details and audience we agreed on. Nothing has been sent or scheduled.',
-      speech: 'Your editable draft is ready. Nothing has been sent or scheduled.',
+      reply: updated
+        ? `I changed your draft to the new brief. Nothing has been sent or scheduled.${time}`
+        : `Your editable draft is ready. I filled the campaign details and audience we agreed on. Nothing has been sent or scheduled.${time}`,
+      speech: updated ? 'I changed your draft to the new brief. Nothing has been sent or scheduled.' : `Your editable draft is ready. Nothing has been sent or scheduled.${time}`,
       cards: [card],
     }
   }
@@ -369,7 +417,9 @@ export function useDaVinciCampaignOnboarding() {
     return 'Your draft is open. I filled the details we agreed on. You still control content, timing, and send. Nothing has been sent.'
   }
 
-  function changeBrief(): CampaignOnboardingResponse {
+  function changeBrief(pressed?: PressedCard): CampaignOnboardingResponse {
+    if (pressed) takeUp(pressed)
+    onboarding.setAudienceHint(null)
     onboarding.setStage('objective')
     return {
       intent: 'campaign',
@@ -388,6 +438,22 @@ export function useDaVinciCampaignOnboarding() {
     return notice
   }
 
+  /** Who should receive it, asked again. */
+  function changeAudience(): CampaignOnboardingResponse {
+    onboarding.setStage('audience')
+    return { intent: 'campaign', reply: 'Who should receive it instead?', speech: 'Who should receive it instead?', quickReplies: audienceReplies() }
+  }
+
+  /** Something was set up on another page while the brief waited at its check: the check is made again, unasked. */
+  function recheck(): CampaignOnboardingResponse | null {
+    const active = session.value
+    if (!active || active.paused || active.stage !== 'readiness') return null
+    const items = readinessItems()
+    if (items.every((item, i) => item.status === active.readiness[i]?.status)) return null
+    onboarding.setReadiness(items)
+    return readinessCardResponse(items)
+  }
+
   function pausedResponse(): CampaignOnboardingResponse {
     return {
       intent: 'campaign',
@@ -402,24 +468,21 @@ export function useDaVinciCampaignOnboarding() {
    * resumes (it used to answer "campaign setup is paused" — to the request to run it), and a finished
    * or drafted brief starts over instead of showing the old draft again.
    */
-  function requestCampaign(accountId: string, audienceHint: string): CampaignOnboardingResponse {
-    const active = session.value
-    if (!active || active.accountId !== accountId || active.stage === 'complete') {
-      return start(accountId, 'text', { audienceHint })
+  function requestCampaign(accountId: string, asked: string): CampaignOnboardingResponse {
+    const active = session.value?.accountId === accountId ? session.value : null
+    const request = readCampaignRequest(asked)
+    const namesOne = !!(request.topic || request.objective || findAudience(asked))
+    const waits = active && (active.stage === 'audience' || active.stage === 'readiness')
+    // "Run a campaign", with one waiting for its audience or its check: that one goes on. A request that says
+    // which campaign is another one.
+    if (waits && !namesOne) {
+      if (active.paused) {
+        onboarding.setPaused(false)
+        trackDaVinciOnboardingEvent('onboarding_resumed', accountId, { from: 'request' })
+      }
+      return resume()!
     }
-    if (active.paused) {
-      onboarding.setPaused(false)
-      trackDaVinciOnboardingEvent('onboarding_resumed', accountId, { from: 'request' })
-    }
-    // A finished brief is a different campaign: begin a fresh one.
-    if (active.stage === 'draft' || active.stage === 'handoff') {
-      return start(accountId, 'text', { audienceHint })
-    }
-    // Still on the first question (or before it): ask it again, now knowing the audience.
-    if (!isStartedCampaignStage(active.stage) || active.stage === 'objective') {
-      return start(accountId, active.inputMode ?? 'text', { audienceHint })
-    }
-    return resume() ?? start(accountId, 'text', { audienceHint })
+    return start(accountId, active?.inputMode ?? 'text', { audienceHint: asked })
   }
 
   /** Skip the current question with a sensible default instead of blocking on an answer. */
@@ -436,7 +499,7 @@ export function useDaVinciCampaignOnboarding() {
       }
     }
     if (active.stage === 'audience') {
-      const fallback = audienceChoices()[0]
+      const fallback = audiences()[0]
       if (!fallback) return null
       const response = readinessResponse(fallback)
       return {
@@ -461,73 +524,82 @@ export function useDaVinciCampaignOnboarding() {
 
     // Paused: only an explicit "continue campaign" re-enters the wizard.
     if (active.paused) {
-      if (/\b(continue|resume)\b.*\bcampaign|\bcampaign\b.*\b(continue|resume)\b/i.test(trimmed)) {
-        onboarding.setPaused(false)
-        trackDaVinciOnboardingEvent('onboarding_resumed', active.accountId, { from: 'paused' })
-        return resume()
+      if (!RESUMES_CAMPAIGN.test(trimmed)) return null
+      onboarding.setPaused(false)
+      trackDaVinciOnboardingEvent('onboarding_resumed', active.accountId, { from: 'paused' })
+      return resume()
+    }
+
+    const step = active.stage === 'audience' || active.stage === 'readiness' ? active.stage : 'objective'
+    const turn = briefTurn(trimmed, step)
+    switch (turn.kind) {
+      case 'leave':
+        onboarding.setPaused(true)
+        trackDaVinciOnboardingEvent('onboarding_skipped', active.accountId, { stage: active.stage, kind: 'paused' })
+        return pausedResponse()
+      case 'skip': // a sensible default, rather than blocking on an answer
+        return skipStage()
+      case 'new-campaign':
+        return isTextCampaign(trimmed) ? stepAside() : requestCampaign(active.accountId, trimmed)
+      case 'change-goal':
+        return turn.goal ? takeGoal(turn.goal) : changeBrief()
+      case 'recheck': {
+        const items = readinessItems()
+        onboarding.setReadiness(items)
+        return readinessCardResponse(items)
       }
-      return null
+      case 'create':
+        return createDraft()
+      case 'elsewhere':
+        return stepAside()
     }
 
-    // Explicit exit — only when the message IS an exit ("never mind", "No thanks, cancel it"), so words
-    // like "later" or "stop" inside a campaign brief don't eject the user — and "never mind" is no longer
-    // taken as the campaign's objective.
-    if (isFlowExit(trimmed)) {
-      onboarding.setPaused(true)
-      trackDaVinciOnboardingEvent('onboarding_skipped', active.accountId, { stage: active.stage, kind: 'paused' })
-      return pausedResponse()
+    if (step === 'objective') return takeGoal(trimmed)
+    const audience = findAudience(trimmed)
+    if (audience) {
+      const response = readinessResponse(audience)
+      const said = step === 'readiness' ? `It now goes to ${audience.name}.` : ''
+      const line = `${said}${alsoNamed(trimmed, audience)}`.trim()
+      return line ? { ...response, reply: `${line} ${response.reply}`, speech: `${said} ${response.speech ?? ''}`.trim() } : response
     }
+    if (turn.kind === 'change-audience') return changeAudience()
+    // The check waits for a yes, a change or a new audience. Anything else is not about it.
+    if (step === 'readiness') return stepAside()
+    return {
+      intent: 'campaign',
+      reply: 'I couldn’t match that to an audience in this account. Choose one below, or name another list or segment.',
+      speech: 'I couldn’t match that audience. Please choose one below.',
+      quickReplies: [...audienceReplies(), SKIP_REPLY],
+    }
+  }
 
-    // Skip advances with defaults rather than blocking on an answer.
-    if (/\bskip\b/i.test(trimmed)) {
-      const skipped = skipStage()
-      if (skipped) return skipped
-    }
-
-    // Questions and other-topic asks pause the wizard; the host's normal
-    // assistant answers them (host shows the pause notice once).
-    if (isOffTopic(trimmed)) {
-      onboarding.setPaused(true)
-      pauseNotice = {
-        intent: 'campaign',
-        reply: 'Campaign setup is paused — say “continue campaign” whenever you’re ready.',
-        quickReplies: [CONTINUE_REPLY],
-      }
-      return null
-    }
-
-    if (active.stage === 'objective' || active.stage === 'consent' || active.stage === 'welcome') {
-      return audiencePrompt(trimmed)
-    }
-    if (active.stage === 'audience') {
-      const audience = findAudience(trimmed)
-      if (!audience) {
-        return {
-          intent: 'campaign',
-          reply: 'I couldn’t match that to an audience in this account. Choose one below, or name another list or segment.',
-          speech: 'I couldn’t match that audience. Please choose one below.',
-          quickReplies: [...audienceReplies(), SKIP_REPLY],
-        }
-      }
-      return readinessResponse(audience)
-    }
-    if (active.stage === 'readiness' && /\b(change|different|restart|brief)\b/i.test(trimmed)) {
-      return changeBrief()
-    }
-    if (active.stage === 'readiness' && /\b(done|finished|check|recheck|back)\b/i.test(trimmed)) {
-      const items = readinessItems()
-      onboarding.setReadiness(items)
-      return readinessCardResponse(items)
-    }
-    if (active.stage === 'readiness' && /\b(continue|draft|create|yes|ready|go)\b/i.test(trimmed)) {
-      return createDraft()
+  /** Another job or a question: the brief waits, the normal assistant answers, and the host says once that it waits. */
+  function stepAside(): null {
+    onboarding.setPaused(true)
+    pauseNotice = {
+      intent: 'campaign',
+      reply: 'Campaign setup is paused — say “continue campaign” whenever you’re ready.',
+      quickReplies: [CONTINUE_REPLY],
     }
     return null
   }
 
-  function routeForAction(action: string): string | null {
+  /**
+   * "Continue campaign" with no brief open: after a refresh, or in a conversation reopened from the history.
+   * The saved brief is taken up where it was; with none left, a new one begins.
+   */
+  function pickUp(accountId: string): CampaignOnboardingResponse {
+    const saved = onboarding.peek(accountId)
+    if (!saved || !isStartedCampaignStage(saved.stage)) return start(accountId, 'text')
+    onboarding.begin(accountId)
+    onboarding.setPaused(false)
+    return resume() ?? start(accountId, 'text')
+  }
+
+  /** Where a readiness row's button goes, read from the card it is on. */
+  function routeForAction(action: string, items: CampaignReadinessItem[] = session.value?.readiness ?? []): string | null {
     const itemId = action.replace(/^open-/, '')
-    return session.value?.readiness.find((item) => item.id === itemId)?.routeName ?? null
+    return items.find((item) => item.id === itemId)?.routeName ?? null
   }
 
   function resume(): CampaignOnboardingResponse | null {
@@ -572,7 +644,6 @@ export function useDaVinciCampaignOnboarding() {
 
   return {
     session,
-    audienceChoices,
     audienceReplies,
     readinessItems,
     start,
@@ -582,6 +653,8 @@ export function useDaVinciCampaignOnboarding() {
     createDraft,
     openedText,
     changeBrief,
+    recheck,
+    pickUp,
     routeForAction,
     resume,
   }

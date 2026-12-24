@@ -1065,7 +1065,7 @@ function reviewDraft(draftId: number) {
   const refused = intents.refusal('CreateCampaign')
   if (refused) return void pushToast(refused)
   endLive()
-  onboarding.markHandoff()
+  onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId.value, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
   copilot.setWidthMode('panel')
@@ -1077,29 +1077,33 @@ function reviewDraft(draftId: number) {
   })
 }
 
-function onOnboardingAction(action: string) {
+function onOnboardingAction(action: string, readiness: CampaignOnboardingProps) {
+  const pressed = { accountId: accountId.value, brief: readiness.brief, draftId: readiness.draftId }
   if (action === 'continue-draft') {
-    const response = campaignOnboarding.createDraft()
+    const response = campaignOnboarding.createDraft(pressed)
     appendAndSpeak(response)
     const card = response.cards?.find((item) => item.type === 'campaign')
     if (card?.type === 'campaign' && card.props.draftId) {
+      readiness.draftId = card.props.draftId // pressed again, it is this draft, not a second one
       trackDaVinciOnboardingEvent('draft_created', accountId.value, { draftId: card.props.draftId })
     }
     return
   }
   if (action === 'change-brief') {
     trackDaVinciOnboardingEvent('brief_corrected', accountId.value)
-    appendAndSpeak(campaignOnboarding.changeBrief())
+    appendAndSpeak(campaignOnboarding.changeBrief(pressed))
     return
   }
   if (action.startsWith('open-')) {
-    const routeName = campaignOnboarding.routeForAction(action)
+    const routeName = campaignOnboarding.routeForAction(action, readiness.items)
     if (routeName) openProductRoute(routeName)
   }
 }
 
 function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   if (payload.card.type === 'campaign') {
+    const { brief, draftId: ofCard } = payload.card.props
+    const pressed = { accountId: accountId.value, brief, draftId: ofCard }
     if (payload.action === 'review-draft') {
       if (payload.card.props.draftId) {
         reviewDraft(payload.card.props.draftId)
@@ -1108,7 +1112,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
       // A campaign card with no draft id can only come from a restored snapshot
       // predating the real-draft flow. Create the draft instead of reporting a
       // success that never happened.
-      const draft = campaignOnboarding.createDraft()
+      const draft = campaignOnboarding.createDraft(pressed)
       const draftId = draft.cards?.find((card) => card.type === 'campaign')?.props.draftId
       if (draftId) reviewDraft(draftId)
       else appendAndSpeak(draft)
@@ -1116,7 +1120,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
     }
     if (payload.action === 'change-brief') {
       trackDaVinciOnboardingEvent('brief_corrected', accountId.value)
-      appendAndSpeak(campaignOnboarding.changeBrief())
+      appendAndSpeak(campaignOnboarding.changeBrief(pressed))
       return
     }
   }
@@ -1528,7 +1532,7 @@ onBeforeUnmount(() => {
             v-if="onboardingCardFor(msg)"
             v-bind="onboardingCardFor(msg)!"
             class="dvx__cards"
-            @action="onOnboardingAction"
+            @action="onOnboardingAction($event, onboardingCardFor(msg)!)"
           />
           <DvSetupOnboardingCard
             v-if="setupCardFor(msg)"

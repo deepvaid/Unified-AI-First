@@ -73,8 +73,12 @@ const COMPONENT_TYPES = new Set<string>(
   } satisfies Record<ChatComponent['type'], 1>),
 )
 
-/** Guided-flow cards are live controls over a session that has since moved on — the transcript keeps their words, not their buttons. */
-const SESSION_BOUND = new Set(['campaignOnboarding', 'setupOnboarding'])
+/**
+ * Guided-flow cards are live controls over a session that has since moved on — the transcript keeps their words,
+ * not their buttons. A campaign's readiness card carries its own brief, so its buttons go on working.
+ */
+const isSessionBound = (component: ChatComponent): boolean =>
+  component.type === 'setupOnboarding' || (component.type === 'campaignOnboarding' && !(component.props as { brief?: unknown }).brief)
 
 export function inferIcon(title: string): string {
   for (const entry of ICON_BY_KEYWORD) {
@@ -91,7 +95,7 @@ export function titleFrom(messages: ChatMessage[]): string {
 }
 
 /**
- * What a restored message keeps. Guided-flow cards go (see SESSION_BOUND), and so do the quick-reply chips
+ * What a restored message keeps. Guided-flow cards go (see isSessionBound), and so do the quick-reply chips
  * that are bound to a wizard or an open clarification ("Use VIP…", "Open in journey wizard"): that session is
  * gone by the time the conversation is reopened, so clicked they would be sent as an ordinary prompt and do
  * nothing they promised. Chips that are just prompts to send ("Try one of these:") stay — the message text
@@ -101,7 +105,7 @@ function persistable(message: ChatMessage): ChatMessage {
   const text = message.text.length > MESSAGE_TEXT_MAX ? `${message.text.slice(0, MESSAGE_TEXT_MAX - 1).trimEnd()}…` : message.text
   const kept: ChatComponent[] = []
   for (const component of message.componentData ?? []) {
-    if (SESSION_BOUND.has(component.type)) continue
+    if (isSessionBound(component)) continue
     if (component.type === 'intentCards') {
       const props = component.props as { cards?: unknown[]; quickReplies?: unknown[]; bound?: boolean }
       if (!props.bound) {

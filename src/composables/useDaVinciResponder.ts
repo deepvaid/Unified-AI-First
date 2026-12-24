@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { type GeminiTurn } from '@/services/geminiClient'
-import { useDaVinciCampaignOnboarding, type CampaignOnboardingResponse } from '@/composables/useDaVinciCampaignOnboarding'
+import { RESUMES_CAMPAIGN, useDaVinciCampaignOnboarding, type CampaignOnboardingResponse } from '@/composables/useDaVinciCampaignOnboarding'
 import { useDaVinciContext } from '@/composables/useDaVinciContext'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { INTENT_STEPS, useDaVinciIntents, type DvIntentResult } from '@/composables/useDaVinciIntents'
@@ -112,7 +112,8 @@ export function useDaVinciResponder() {
     const setupResponse = setupStore.isEngagedFor(accountId) ? setupOnboarding.handleText(text) : null
     if (setupResponse) return { kind: 'setup', response: setupResponse }
 
-    const campaignResponse = onboarding.isEngagedFor(accountId) ? campaignOnboarding.handleText(text) : null
+    const engaged = onboarding.isEngagedFor(accountId)
+    const campaignResponse = engaged ? campaignOnboarding.handleText(text) : accountId && RESUMES_CAMPAIGN.test(text) ? campaignOnboarding.pickUp(accountId) : null
     if (campaignResponse) return { kind: 'campaign', response: campaignResponse }
 
     const notices = [setupOnboarding.consumePauseNotice(), campaignOnboarding.consumePauseNotice()].filter(
