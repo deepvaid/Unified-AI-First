@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { productPicture } from '@/utils/productPicture'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useInitialLoad } from '@/composables/useInitialLoad'
@@ -570,8 +571,8 @@ onMounted(() => {
         </template>
         <template #item.name="{ item }">
           <div class="d-flex align-center ga-3 py-2">
-            <v-avatar :size="36" rounded="lg" class="border flex-shrink-0">
-              <v-img v-if="item.imageUrls?.length" :src="item.imageUrls[0]" alt="" cover />
+            <v-avatar :size="40" rounded="lg" class="border flex-shrink-0">
+              <v-img v-if="productPicture(item)" :src="productPicture(item)" alt="" cover />
               <div v-else class="prod-thumb"><v-icon size="16">image</v-icon></div>
             </v-avatar>
             <div>

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { pictureForSku } from '@/utils/productPicture'
 
 /**
  * UAT exposes three editors, not two: the current drag-and-drop builder, the
@@ -60,6 +61,8 @@ export interface LandingPageBlock {
   items: string[]
   ordered: boolean
   // image / video
+  /** The picture an image block shows. None until one is chosen. */
+  src?: string
   alt: string
   caption: string
   aspect: ImageAspect
@@ -209,6 +212,12 @@ function defaultSeo(overrides: Partial<LandingPageSeo> = {}): LandingPageSeo {
   }
 }
 
+/** A page whose background is dark takes light text, in the builder, its preview and the gallery. */
+export function isDarkPage(background: string): boolean {
+  const [r = 255, g = 255, b = 255] = (background.replace('#', '').match(/../g) ?? []).map((part) => parseInt(part, 16))
+  return r * 0.299 + g * 0.587 + b * 0.114 < 110
+}
+
 export function defaultLandingStyle(overrides: Partial<LandingPageStyle> = {}): LandingPageStyle {
   return {
     backgroundColor: '#FFFFFF',
@@ -302,8 +311,6 @@ export interface LandingTemplate {
   id: string
   name: string
   description: string
-  /** Theme colour key driving the abstract preview tint. */
-  accent: 'primary' | 'info' | 'success' | 'warning' | 'error' | 'secondary'
   facets: string[]
   blocks: () => LandingPageBlock[]
   style?: Partial<LandingPageStyle>
@@ -318,11 +325,11 @@ function capturePreset(headline: string, body: string, cta: string): LandingPage
   ]
 }
 
-function promoPreset(headline: string, body: string, cta: string): LandingPageBlock[] {
+function promoPreset(headline: string, body: string, cta: string, src?: string): LandingPageBlock[] {
   return [
     { ...defaultLandingBlock('title'), text: headline, titleSize: 'XL', align: 'center' },
     { ...defaultLandingBlock('paragraph'), text: body, align: 'center' },
-    { ...defaultLandingBlock('image'), alt: 'Promotional hero image' },
+    { ...defaultLandingBlock('image'), alt: 'Promotional hero image', ...(src ? { src, rounded: true } : {}) },
     { ...defaultLandingBlock('button'), label: cta, align: 'center' },
   ]
 }
@@ -346,27 +353,52 @@ function eventPreset(headline: string, body: string, items: string[], cta: strin
 
 /** 17 stock templates; the gallery renders a Blank card ahead of them. */
 export const LANDING_TEMPLATES: LandingTemplate[] = [
-  { id: 'fresh-drop', name: 'Fresh Drop Announcement', description: 'Hero, product shot and one call to action for a launch.', accent: 'primary', facets: ['product-promotion', 'e-commerce', 'fashion'], blocks: () => promoPreset('Something new just dropped', 'Be the first to shop our latest release before it sells out.', 'Shop the drop') },
-  { id: 'newsletter-digest', name: 'Newsletter Digest', description: 'Sign-up form with a preview of the latest issue.', accent: 'info', facets: ['newsletter', 'business-services'], blocks: () => capturePreset('Get our newsletter', 'Product news, tips and offers — straight to your inbox, every other week.', 'Subscribe') },
-  { id: 'webinar-rsvp', name: 'Webinar RSVP', description: 'Event details plus a registration form.', accent: 'secondary', facets: ['events', 'computer-internet', 'business-services'], blocks: () => eventPreset('Join our live webinar', 'Save your seat for a live walkthrough with our product team.', ['Live Q&A with the team', 'Free resource pack for attendees', 'Recording sent afterward'], 'Reserve my seat') },
-  { id: 'midnight-mode', name: 'Midnight Mode Showcase', description: 'High-contrast dark showcase for a single product.', accent: 'secondary', facets: ['dark-mode-optimized', 'product-promotion', 'computer-internet'], blocks: () => promoPreset('Built for the night owls', 'A high-contrast showcase for a product that looks best after dark.', 'See it in action'), style: { backgroundColor: '#121212', accentColor: '#2CC4FF' } },
-  { id: 'boutique-storefront', name: 'Boutique Storefront', description: 'Product grid with a limited-time offer.', accent: 'success', facets: ['e-commerce', 'fashion', 'product-promotion'], blocks: () => promoPreset('This week’s edit', 'Limited-time picks from our boutique collection — while stocks last.', 'Shop the edit') },
-  { id: 'neighborhood-spotlight', name: 'Neighbourhood Spotlight', description: 'Local story with a contact form.', accent: 'success', facets: ['small-business', 'service-promotion'], blocks: () => capturePreset('A local favourite, now online', 'Our story, our neighbourhood, and how to reach us.', 'Get in touch') },
-  { id: 'holiday-wishlist', name: 'Holiday Wishlist', description: 'Gift guide built around curated picks.', accent: 'error', facets: ['christmas', 'e-commerce', 'product-promotion'], blocks: () => listPreset('The holiday gift guide', ['Gifts under $50', 'Best sellers of the season', 'Free gift wrapping'], 'Browse the guide'), style: { accentColor: '#C0392B' } },
-  { id: 'countdown-new-year', name: 'Countdown to New Year', description: 'Sitewide sale with an expiry-driven countdown.', accent: 'warning', facets: ['seasonal-promotion', 'e-commerce', 'product-promotion'], blocks: () => promoPreset('New year, new savings', 'Sitewide savings end at midnight — don’t miss out.', 'Shop the sale'), style: { accentColor: '#F59E0B' } },
-  { id: 'cyber-monday-shop', name: 'Cyber Monday Shop', description: 'One-day doorbuster grid with deal badges.', accent: 'warning', facets: ['cyber-monday', 'e-commerce'], blocks: () => promoPreset('Cyber Monday, one day only', 'Every deal ends at midnight. No codes, no waiting lists.', 'Shop all deals'), style: { accentColor: '#111827' } },
-  { id: 'easter-home-decor', name: 'Easter Home Decor Sale', description: 'Seasonal decor collection with a soft palette.', accent: 'success', facets: ['spring', 'home-garden', 'e-commerce'], blocks: () => promoPreset('Bring spring indoors', 'Fresh pieces for the table, the mantel and the front door.', 'Shop the collection') },
-  { id: 'love-your-mother', name: 'Love Your Mother', description: 'Mother’s Day gifting page with a gift-finder list.', accent: 'error', facets: ['mothers-day', 'fashion', 'beauty-cosmetics'], blocks: () => listPreset('Gifts she’ll actually use', ['Under $40', 'Made locally', 'Gift-wrapped free'], 'Find her gift') },
-  { id: 'fathers-day-photography', name: 'Fathers Day Photography', description: 'Photo-led gifting page for a service business.', accent: 'info', facets: ['fathers-day', 'service-promotion', 'small-business'], blocks: () => promoPreset('A gift he won’t re-gift', 'Book a family session and give him something worth framing.', 'Book a session') },
-  { id: 'brand-awareness-page', name: 'Brand Awareness Page', description: 'Story-first page for a first-touch audience.', accent: 'primary', facets: ['business-services', 'service-promotion'], blocks: () => capturePreset('Why we exist', 'The short version of a long story — and how to follow along.', 'Keep me posted') },
-  { id: 'welcome-new-subscriber', name: 'Welcome New Subscriber', description: 'Post-signup landing page for a welcome journey.', accent: 'primary', facets: ['newsletter', 'e-commerce'], blocks: () => listPreset('Welcome aboard', ['Your 10% code is on its way', 'Pick your interests any time', 'One email a fortnight, no more'], 'Start shopping') },
-  { id: 'cart-recovery', name: 'Cart Recovery Offer', description: 'Abandoned-cart landing page with a single offer.', accent: 'warning', facets: ['e-commerce', 'product-promotion'], blocks: () => promoPreset('Still thinking it over?', 'Your basket is saved. Here’s free shipping to help you decide.', 'Return to my basket') },
-  { id: 'win-back-lapsed', name: 'Win-Back Lapsed Customers', description: 'Re-engagement page with a returning-customer offer.', accent: 'error', facets: ['e-commerce', 'financial-money'], blocks: () => promoPreset('It’s been a while', 'Here’s 15% off your next order — and what you’ve missed.', 'See what’s new') },
-  { id: 'post-purchase-care', name: 'Post-Purchase Care Guide', description: 'Care instructions and a review prompt after delivery.', accent: 'info', facets: ['pets-animal-care', 'home-garden'], blocks: () => eventPreset('Looking after your order', 'A two-minute read that makes it last twice as long.', ['Cleaning and storage', 'What the warranty covers', 'How to reach us'], 'Leave a review') },
+  { id: 'fresh-drop', name: 'Fresh Drop Announcement', description: 'Hero, product shot and one call to action for a launch.', facets: ['product-promotion', 'e-commerce', 'fashion'], blocks: () => promoPreset('Something new just dropped', 'Be the first to shop our latest release before it sells out.', 'Shop the drop', '/storefront/northfold/tile-new-in.jpg') },
+  { id: 'newsletter-digest', name: 'Newsletter Digest', description: 'Sign-up form with a preview of the latest issue.', facets: ['newsletter', 'business-services'], blocks: () => capturePreset('Get our newsletter', 'Product news, tips and offers — straight to your inbox, every other week.', 'Subscribe') },
+  { id: 'webinar-rsvp', name: 'Webinar RSVP', description: 'Event details plus a registration form.', facets: ['events', 'computer-internet', 'business-services'], blocks: () => eventPreset('Join our live webinar', 'Save your seat for a live walkthrough with our product team.', ['Live Q&A with the team', 'Free resource pack for attendees', 'Recording sent afterward'], 'Reserve my seat') },
+  { id: 'midnight-mode', name: 'Midnight Mode Showcase', description: 'High-contrast dark showcase for a single product.', facets: ['dark-mode-optimized', 'product-promotion', 'computer-internet'], blocks: () => promoPreset('Built for the night owls', 'A high-contrast showcase for a product that looks best after dark.', 'See it in action', '/storefront/torqline/hero.jpg'), style: { backgroundColor: '#121212', accentColor: '#2CC4FF' } },
+  { id: 'boutique-storefront', name: 'Boutique Storefront', description: 'Product grid with a limited-time offer.', facets: ['e-commerce', 'fashion', 'product-promotion'], blocks: () => promoPreset('This week’s edit', 'Limited-time picks from our boutique collection — while stocks last.', 'Shop the edit', '/storefront/northfold/tile-knitwear.jpg') },
+  { id: 'neighborhood-spotlight', name: 'Neighbourhood Spotlight', description: 'Local story with a contact form.', facets: ['small-business', 'service-promotion'], blocks: () => capturePreset('A local favourite, now online', 'Our story, our neighbourhood, and how to reach us.', 'Get in touch') },
+  { id: 'holiday-wishlist', name: 'Holiday Wishlist', description: 'Gift guide built around curated picks.', facets: ['christmas', 'e-commerce', 'product-promotion'], blocks: () => listPreset('The holiday gift guide', ['Gifts under $50', 'Best sellers of the season', 'Free gift wrapping'], 'Browse the guide'), style: { accentColor: '#C0392B' } },
+  { id: 'countdown-new-year', name: 'Countdown to New Year', description: 'Sitewide sale with an expiry-driven countdown.', facets: ['seasonal-promotion', 'e-commerce', 'product-promotion'], blocks: () => promoPreset('New year, new savings', 'Sitewide savings end at midnight — don’t miss out.', 'Shop the sale', '/storefront/northfold/tile-sale.jpg'), style: { accentColor: '#F59E0B' } },
+  { id: 'cyber-monday-shop', name: 'Cyber Monday Shop', description: 'One-day doorbuster grid with deal badges.', facets: ['cyber-monday', 'e-commerce'], blocks: () => promoPreset('Cyber Monday, one day only', 'Every deal ends at midnight. No codes, no waiting lists.', 'Shop all deals', '/storefront/aurora/tile-footwear.jpg'), style: { accentColor: '#111827' } },
+  { id: 'easter-home-decor', name: 'Easter Home Decor Sale', description: 'Seasonal decor collection with a soft palette.', facets: ['spring', 'home-garden', 'e-commerce'], blocks: () => promoPreset('Bring spring indoors', 'Fresh pieces for the table, the mantel and the front door.', 'Shop the collection', '/storefront/lumos/room-dining.jpg') },
+  { id: 'love-your-mother', name: 'Love Your Mother', description: 'Mother’s Day gifting page with a gift-finder list.', facets: ['mothers-day', 'fashion', 'beauty-cosmetics'], blocks: () => listPreset('Gifts she’ll actually use', ['Under $40', 'Made locally', 'Gift-wrapped free'], 'Find her gift') },
+  { id: 'fathers-day-photography', name: 'Fathers Day Photography', description: 'Photo-led gifting page for a service business.', facets: ['fathers-day', 'service-promotion', 'small-business'], blocks: () => promoPreset('A gift he won’t re-gift', 'Book a family session and give him something worth framing.', 'Book a session', '/storefront/aurora/story-trail.jpg') },
+  { id: 'brand-awareness-page', name: 'Brand Awareness Page', description: 'Story-first page for a first-touch audience.', facets: ['business-services', 'service-promotion'], blocks: () => capturePreset('Why we exist', 'The short version of a long story — and how to follow along.', 'Keep me posted') },
+  { id: 'welcome-new-subscriber', name: 'Welcome New Subscriber', description: 'Post-signup landing page for a welcome journey.', facets: ['newsletter', 'e-commerce'], blocks: () => listPreset('Welcome aboard', ['Your 10% code is on its way', 'Pick your interests any time', 'One email a fortnight, no more'], 'Start shopping') },
+  { id: 'cart-recovery', name: 'Cart Recovery Offer', description: 'Abandoned-cart landing page with a single offer.', facets: ['e-commerce', 'product-promotion'], blocks: () => promoPreset('Still thinking it over?', 'Your basket is saved. Here’s free shipping to help you decide.', 'Return to my basket', '/storefront/lumos/room-living.jpg') },
+  { id: 'win-back-lapsed', name: 'Win-Back Lapsed Customers', description: 'Re-engagement page with a returning-customer offer.', facets: ['e-commerce', 'financial-money'], blocks: () => promoPreset('It’s been a while', 'Here’s 15% off your next order — and what you’ve missed.', 'See what’s new', '/storefront/northfold/story-studio.jpg') },
+  { id: 'post-purchase-care', name: 'Post-Purchase Care Guide', description: 'Care instructions and a review prompt after delivery.', facets: ['pets-animal-care', 'home-garden'], blocks: () => eventPreset('Looking after your order', 'A two-minute read that makes it last twice as long.', ['Cleaning and storage', 'What the warranty covers', 'How to reach us'], 'Leave a review') },
 ]
 
 export function getLandingTemplate(id: string | null | undefined): LandingTemplate | undefined {
   return id ? LANDING_TEMPLATES.find(t => t.id === id) : undefined
+}
+
+const STORE = '/storefront'
+/** What each sample page says. (Every one of them, the published ones too, used to say "Your headline here".) */
+const withPicture = (blocks: LandingPageBlock[], src: string, alt: string): LandingPageBlock[] => {
+  const at = blocks.findIndex((block) => block.type === 'image')
+  const image = { ...defaultLandingBlock('image'), src, alt, rounded: true }
+  return at < 0 ? [image, ...blocks] : blocks.map((block, i) => (i === at ? image : block))
+}
+const SAMPLE_PAGES: Record<number, () => LandingPageBlock[]> = {
+  1: () => withPicture(capturePreset('Spring rides, 25% off', 'Leave your email and we’ll send the code before the sale opens to everyone else on March 20.', 'Get early access'), pictureForSku('SKU-10003')!, 'Boltline Glide 350 electric scooter'),
+  2: () => eventPreset('Keep your battery healthy for years', 'A 40-minute live session with our head mechanic. Bring your questions.', ['How to charge, and how not to', 'What cold weather does', 'When a battery is worth replacing'], 'Save my seat'),
+  3: () => capturePreset('Black Friday opens here first', 'Sign up and shop the whole range 12 hours before anyone else.', 'Let me in early'),
+  4: () => withPicture(promoPreset('Give $20, get $20', 'Send a friend your link. When they buy their first ride, you both save.', 'Get my link'), pictureForSku('SKU-10007')!, 'Northlane Metro step-through e-bike'),
+  5: () => capturePreset('Something new rolls out in April', 'Lighter, quieter, and it folds in three seconds. Be the first to see it.', 'Tell me when'),
+  6: () => withPicture(listPreset('Gifts for people who ride', ['Under $50: lights, bells and phone mounts', 'Under $100: helmets and panniers', 'The big one: a scooter that folds'], 'Open the gift guide'), pictureForSku('SKU-10012')!, 'Halocap light-up commuter helmet'),
+  7: () => listPreset('You’re one ride from Gold', ['Free tune-up every spring', 'Early access to new arrivals', 'Free delivery on every order'], 'See my rewards'),
+  8: () => capturePreset('Find your nearest store', 'Five stores and growing. Leave your email and we’ll tell you when one opens near you.', 'Keep me posted'),
+  9: () => capturePreset('Buy for your business', 'Fleet pricing from ten units, with one contact and one monthly invoice.', 'Ask for a quote'),
+  10: () => capturePreset('Win a Commuter Max', 'One winner, drawn on New Year’s Day. Enter with your email.', 'Enter the giveaway'),
+  11: () => promoPreset('Trade in your old scooter', 'Any brand, any condition. Get up to $150 off your next one.', 'See what it’s worth'),
+  17: () => promoPreset('Summer clearance', 'Last season’s colors at up to 40% off, while they last.', 'Shop the clearance'),
+  18: () => capturePreset('Sold out? Not for long', 'Tell us what you wanted and we’ll email you the day it’s back.', 'Alert me'),
+  19: () => capturePreset('How was your order?', 'Two questions, one minute. It helps us fix what isn’t right.', 'Send my answers'),
+  20: () => withPicture(promoPreset('Two brands, one commute', 'We teamed up on a bundle: scooter, helmet and rain cover.', 'See the bundle'), `${STORE}/aurora/hero-trail.jpg`, 'A trail above the treeline'),
 }
 
 /** Terse seed helper — the 20 rows below only differ in the fields that matter to the list. */
@@ -388,7 +420,7 @@ function seed(
     id, name, url, editorType, status, publishStatus,
     publishAt, expireAt, updatedAt, createdAt, folderId,
     seo: defaultSeo({ pageTitle: name }),
-    blocks: defaultBlocks(),
+    blocks: SAMPLE_PAGES[id]?.() ?? defaultBlocks(),
     style: defaultLandingStyle(style),
   }
 }

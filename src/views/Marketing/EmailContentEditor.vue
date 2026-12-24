@@ -6,14 +6,19 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpBuilderPreviewDialog from '@/components/MpBuilderPreviewDialog.vue'
+import CampaignEmailPreview from '@/components/marketing/CampaignEmailPreview.vue'
 import EmailContentBlock from '@/components/marketing/EmailContentBlock.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
-import { newBlock, type EmailBlock, type EmailBlockType } from '@/marketing/emailBlocks'
+import LibraryImagePicker from '@/components/marketing/LibraryImagePicker.vue'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { productPicture } from '@/utils/productPicture'
+import { MAX_EMAIL_PRODUCTS, newBlock, type EmailBlock, type EmailBlockType } from '@/marketing/emailBlocks'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,14 +32,42 @@ const backTo = computed(() => ({ name: 'EmailContent', params: { accountId: acco
 const PALETTE: { type: EmailBlockType; label: string; icon: string }[] = [
   { type: 'title', label: 'Title', icon: 'heading' },
   { type: 'paragraph', label: 'Paragraph', icon: 'text' },
-  { type: 'list', label: 'List', icon: 'list' },
   { type: 'image', label: 'Image', icon: 'image' },
+  { type: 'products', label: 'Products', icon: 'shopping-bag' },
   { type: 'button', label: 'Button', icon: 'square-mouse-pointer' },
+  { type: 'list', label: 'List', icon: 'list' },
+  { type: 'social', label: 'Social', icon: 'share-2' },
   { type: 'divider', label: 'Divider', icon: 'minus' },
   { type: 'spacer', label: 'Spacer', icon: 'move-vertical' },
-  { type: 'social', label: 'Social', icon: 'share-2' },
   { type: 'html', label: 'HTML', icon: 'code' },
 ]
+
+const DEVICES = [
+  { value: 'desktop', icon: 'monitor', label: 'Desktop' },
+  { value: 'mobile', icon: 'smartphone', label: 'Phone' },
+]
+const device = ref('desktop')
+
+/** What a products block can show: everything the account has on sale, with its picture to pick it by. */
+const commerce = useCommerceStore()
+const { products: accountProducts } = useAccountRecords(accountId)
+const productItems = computed(() => {
+  const chosen = selected.value?.type === 'products' ? selected.value.items : []
+  const listed = accountProducts.value
+    .filter((p) => (p.publishStatus === 'Published' && !p.hiddenFromStorefront) || chosen.includes(String(p.id)))
+    .map((p) => ({ value: String(p.id), title: p.name, picture: productPicture(p), price: `$${p.price}` }))
+  // One deleted since keeps a name here, so it can be told apart and taken out. The email leaves it out by itself.
+  return [...listed, ...chosen.filter((id) => !listed.some((p) => p.value === id)).map((id) => ({ value: id, title: 'Deleted product', picture: undefined, price: '' }))]
+})
+
+/** Once the row is full, only the products already in it can be pressed. */
+function productRow(product: string | { value: string }) {
+  // Vuetify hands over the bare id for a chip.
+  const id = typeof product === 'string' ? product : product.value
+  const chosen = selected.value?.items ?? []
+  const there = chosen.filter((one) => commerce.products.some((p) => String(p.id) === one))
+  return { disabled: there.length >= MAX_EMAIL_PRODUCTS && !chosen.includes(id) }
+}
 
 const ALIGN_ITEMS = [
   { value: 'left', icon: 'align-left', label: 'Align left' },
@@ -148,6 +181,7 @@ function saveAndClose() {
         :back-to="backTo"
         back-label="Back to Email Content"
         :title="item.name"
+        :left-width="240"
         :dirty="isDirty"
         persistence-mode="explicit"
       >
@@ -167,6 +201,10 @@ function saveAndClose() {
           <span class="d-none d-md-inline text-caption text-medium-emphasis text-truncate">Block editor · {{ blocks.length }} blocks</span>
         </template>
 
+        <template #toolbar-center>
+          <MpSegmentedControl :model-value="device" :items="DEVICES" size="sm" ariaLabel="Screen the email is shown on" @update:model-value="(v) => { if (v) device = v }" />
+        </template>
+
         <template #actions>
           <v-btn variant="text" class="text-none" prepend-icon="eye" @click="previewOpen = true">Preview</v-btn>
           <v-btn variant="outlined" class="text-none" prepend-icon="save" @click="save">Save</v-btn>
@@ -175,23 +213,21 @@ function saveAndClose() {
 
         <template #left>
           <div class="pa-3">
-            <div class="mp-meta-label text-medium-emphasis mb-2 px-1">Blocks</div>
-            <button
-              v-for="p in PALETTE"
-              :key="p.type"
-              type="button"
-              class="ece-palette__item d-flex align-center ga-2"
-              @click="addBlock(p.type)"
-            >
-              <v-icon size="18">{{ p.icon }}</v-icon>
-              <span class="text-body-2">{{ p.label }}</span>
-              <v-icon size="16" class="ece-palette__add ml-auto">plus</v-icon>
-            </button>
+            <h2 class="mp-section-title mb-3">Add a block</h2>
+            <div class="ece-palette">
+              <button v-for="p in PALETTE" :key="p.type" type="button" class="ece-palette__item" @click="addBlock(p.type)">
+                <v-icon size="20">{{ p.icon }}</v-icon>
+                {{ p.label }}
+              </button>
+            </div>
+            <p class="text-caption text-medium-emphasis mt-3 mb-0">A new block goes under the one you have selected.</p>
           </div>
         </template>
 
         <div class="ece-canvas pa-6">
-          <div ref="doc" class="ece-doc mx-auto">
+          <!-- The email is light whatever the app is set to: that is how it is read. -->
+          <div ref="doc" class="ece-doc mp-force-light v-theme--maropostLight mx-auto" :class="`ece-doc--${device}`">
+            <p class="ece-doc__fixed"><v-icon size="16" aria-hidden="true">send</v-icon>MAROPOST STORE</p>
             <div v-if="!blocks.length" class="text-center py-12 px-6">
               <v-icon size="34" color="primary" class="mb-3">mail</v-icon>
               <div class="mp-section-title mb-1">Start with a block</div>
@@ -235,8 +271,9 @@ function saveAndClose() {
                 </v-tooltip>
               </div>
 
-              <EmailContentBlock :block="block" />
+              <EmailContentBlock :block="block" editable />
             </div>
+            <p class="ece-doc__fixed ece-doc__fixed--foot">Your address and an unsubscribe link are added to every email.</p>
           </div>
           <span id="ece-block-hint" class="d-sr-only">Press Enter to edit this block</span>
         </div>
@@ -254,7 +291,29 @@ function saveAndClose() {
                   <v-textarea :model-value="selected ? listText(selected) : ''" @update:model-value="v => selected && setListText(selected, v)" label="Items (one per line)" auto-grow rows="3" />
                 </template>
                 <template v-else-if="selected.type === 'image'">
-                  <v-text-field v-model="selected.alt" label="Alt text" />
+                  <MpFormField label="Picture">
+                    <LibraryImagePicker :key="selected.id" v-model="selected.src" />
+                  </MpFormField>
+                  <v-text-field v-model="selected.alt" label="Alt text" hint="Read aloud, and shown when pictures are off." persistent-hint />
+                </template>
+                <template v-else-if="selected.type === 'products'">
+                  <v-autocomplete
+                    v-model="selected.items"
+                    :items="productItems"
+                    label="Products"
+                    multiple
+                    chips
+                    closable-chips
+                    :hint="`Up to ${MAX_EMAIL_PRODUCTS}, side by side. Names and prices follow your catalog.`"
+                    persistent-hint
+                    :item-props="productRow"
+                  >
+                    <template #item="{ props: row, item: choice }">
+                      <v-list-item v-bind="row" :subtitle="choice.raw.price">
+                        <template #prepend><v-avatar size="32" rounded="lg" class="me-3"><v-img v-if="choice.raw.picture" :src="choice.raw.picture" alt="" cover /></v-avatar></template>
+                      </v-list-item>
+                    </template>
+                  </v-autocomplete>
                 </template>
                 <template v-else-if="selected.type === 'button'">
                   <v-text-field v-model="selected.label" label="Button label" />
@@ -293,13 +352,8 @@ function saveAndClose() {
       </MpBuilderShell>
 
       <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${name.trim() || item.name}`">
-        <div class="ece-doc">
-          <EmailContentBlock
-            v-for="block in blocks"
-            :key="block.id"
-            :block="block"
-            :class="{ 'pa-2': block.type === 'button' || block.type === 'social' }"
-          />
+        <div class="mp-force-light v-theme--maropostLight">
+          <CampaignEmailPreview :blocks="blocks" />
         </div>
       </MpBuilderPreviewDialog>
 
@@ -333,41 +387,64 @@ function saveAndClose() {
 }
 /* Editor chrome (palette, canvas frame, block selection, floating controls) is on
    tokens; the rendered email inside .ece-doc is EmailContentBlock. */
+.ece-palette {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mp-space-8);
+}
 .ece-palette__item {
-  width: 100%;
-  padding: var(--mp-space-8) var(--mp-space-10);
-  border-radius: var(--mp-component-nav-itemRadius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mp-space-6);
+  padding: var(--mp-space-14) var(--mp-space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-input-radius);
+  background: var(--surface-primary);
+  font-size: var(--mp-fontSize-12);
+  font-weight: var(--mp-fontWeight-semibold);
   color: var(--on-surface);
   cursor: pointer;
-  transition: background var(--mp-motion-duration-fast) var(--mp-motion-easing-standard);
 }
 .ece-palette__item:hover {
+  border-color: var(--border-strong);
   background: var(--surface-secondary);
 }
 .ece-palette__item:focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.ece-palette__add {
-  color: var(--on-surface-muted);
-  opacity: 0;
-  transition: opacity var(--mp-motion-duration-fast) var(--mp-motion-easing-standard);
-}
-.ece-palette__item:hover .ece-palette__add,
-.ece-palette__item:focus-visible .ece-palette__add {
-  opacity: 1;
-}
-@media (hover: none) {
-  .ece-palette__add { opacity: 1; }
+  outline-offset: 2px;
 }
 .ece-doc {
   max-width: 600px; /* canonical email width */
   width: 100%;
   background: var(--surface-primary);
+  color: var(--on-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-radius-12);
   padding: var(--mp-space-16);
-  min-height: 400px;
+}
+.ece-doc--mobile {
+  max-width: 375px;
+}
+/* What every email carries whatever its blocks say: the store's name above them, the small print below. */
+.ece-doc__fixed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mp-space-6);
+  margin: 0;
+  padding: var(--mp-space-8) 0 var(--mp-space-20);
+  font-size: var(--mp-fontSize-12);
+  font-weight: var(--mp-fontWeight-bold);
+  letter-spacing: var(--mp-letterSpacing-wide);
+}
+.ece-doc__fixed--foot {
+  margin-top: var(--mp-space-20);
+  padding: var(--mp-space-16) 0 var(--mp-space-4);
+  border-top: 1px solid var(--border-subtle);
+  font-weight: var(--mp-fontWeight-regular);
+  letter-spacing: normal;
+  color: var(--on-surface-muted);
 }
 .ece-block {
   position: relative;
@@ -385,12 +462,12 @@ function saveAndClose() {
 }
 .ece-block--selected {
   border-color: var(--accent-default);
-  background: var(--accent-soft);
 }
 .ece-block__controls {
   position: absolute;
-  top: calc(-1 * var(--mp-space-14));
-  right: var(--mp-space-8);
+  z-index: 1;
+  bottom: calc(100% + var(--mp-space-2));
+  right: 0;
   display: none;
   background: var(--surface-primary);
   border: 1px solid var(--border-subtle);

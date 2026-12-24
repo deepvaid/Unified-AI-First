@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
+import JourneyMiniPreview from '@/components/marketing/JourneyMiniPreview.vue'
 import JourneyTemplateDialog from '@/components/marketing/JourneyTemplateDialog.vue'
 import { journeyTemplates, type JourneyTemplate } from '@/stores/journeyFlowData'
 
@@ -62,7 +63,7 @@ onMounted(() => {
     <div class="px-8 pt-6 pb-4 bg-surface js-head">
       <MpPageHeader
         title="Journey selection"
-        subtitle="Select your journey experience."
+        subtitle="Start from one that works, or build your own."
         :back-to="{ name: 'Journeys', params: { accountId } }"
       >
         <template #actions>
@@ -80,23 +81,29 @@ onMounted(() => {
           <v-col cols="12" sm="6" md="4" lg="3">
             <MpOptionCard
               :title="scratch.name"
-              :description="scratch.description"
-              :icon="scratch.icon"
+              :description="`${scratch.description}.`"
               :heading-level="2"
               class="h-100"
               @click="createFromScratch"
-            />
+            >
+              <template #media>
+                <div class="js-flow js-flow--blank"><v-icon size="32">square-dashed-mouse-pointer</v-icon></div>
+              </template>
+            </MpOptionCard>
           </v-col>
           <v-col v-for="tpl in templates" :key="tpl.id" cols="12" sm="6" md="4" lg="3">
             <MpOptionCard
               :title="tpl.name"
-              :description="tpl.description"
-              :icon="tpl.icon"
+              :description="tpl.description.split('. ')[0]!.replace(/\.$/, '') + '.'"
               :heading-level="2"
               class="h-100"
               aria-haspopup="dialog"
               @click="openTemplate(tpl)"
-            />
+            >
+              <template #media>
+                <div class="js-flow" aria-hidden="true" inert><JourneyMiniPreview :nodes="tpl.nodes" /></div>
+              </template>
+            </MpOptionCard>
           </v-col>
         </v-row>
       </div>
@@ -113,4 +120,21 @@ onMounted(() => {
 <style scoped>
 .js-head { border-bottom: 1px solid var(--border-subtle); }
 .js-body { max-width: var(--mp-layout-contentMaxWidth); }
+
+/* The start of the flow, faded at the foot: the dialog shows the whole of it. */
+.js-flow {
+  height: calc(var(--mp-space-80) * 3);
+  padding: var(--mp-space-16) var(--mp-space-12) 0;
+  overflow: hidden;
+  background: var(--surface-secondary);
+  mask-image: linear-gradient(black 70%, transparent);
+}
+
+.js-flow--blank {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--on-surface-muted);
+  mask-image: none;
+}
 </style>

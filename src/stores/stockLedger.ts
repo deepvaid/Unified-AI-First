@@ -7,6 +7,7 @@ import { lineImage } from '@/storefront/shopperOrders'
 import { locations } from '@/commerce/stockLocations'
 import { demoBarcode } from '@/commerce/barcode'
 import { CATALOGUE } from '@/business/catalogue'
+import { productPicture } from '@/utils/productPicture'
 import { canPost, canSubmit, difference, isGone, isOpen, linesToPost, overlappingCounts, reopen, snapshot, stockStatus, submit, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
 import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/stocktake'
 import { adjustmentRequest, requestProblem } from '@/commerce/stockAdjustment'
@@ -118,7 +119,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       } else {
         const saved = keptStock(p)
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, p.imageUrls?.[0], undefined, p.id)
+        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, productPicture(p), undefined, p.id)
         if (madeFromParts(p)) rows[rows.length - 1]!.fromParts = true
       }
     }

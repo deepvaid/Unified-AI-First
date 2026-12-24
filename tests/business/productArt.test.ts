@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CATALOGUE } from '../../src/business/catalogue.ts'
 import { drawingFor, productArt } from '../../src/business/productArt.ts'
+import { storeArt } from '../../src/business/storeArt.ts'
+import { STORE_PRODUCTS } from '../../src/business/storeSales.ts'
 
 test('every product has a picture, the same one every time, and it is one an <img> can show', () => {
   for (const product of CATALOGUE) {
@@ -32,4 +34,11 @@ test('a product named by its colour is that colour', () => {
   const sand = CATALOGUE.find((p) => p.name.endsWith('Sand'))!
   const black = CATALOGUE.find((p) => p.name.endsWith('Matte Black'))!
   assert.notEqual(productArt(sand), productArt(black))
+})
+
+test('every piece the stores sell has a picture of its own, and an unknown SKU has none', () => {
+  const pictures = STORE_PRODUCTS.map((product) => storeArt(product))
+  assert.equal(new Set(pictures).size, STORE_PRODUCTS.length)
+  for (const url of pictures) assert.doesNotMatch(decodeURIComponent(url!), /undefined|NaN/)
+  assert.equal(storeArt({ sku: 'SKU-10000', name: 'Scooter' }), undefined)
 })
