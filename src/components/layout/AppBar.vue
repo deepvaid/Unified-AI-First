@@ -145,17 +145,18 @@ type CreateItem = {
   title: string
   sub: string
   kbd: string
-  action: () => void
+  to: RouteLocationRaw
 }
 
-const createItems = computed<CreateItem[]>(() => [
+/** What the account can create: a page that is closed to it is not offered. */
+const createItems = computed<CreateItem[]>(() => ([
   {
     key: 'dashboard',
     icon: 'layout-dashboard',
     title: 'Dashboard',
     sub: 'Name it and start adding widgets',
     kbd: 'D',
-    action: () => router.push({ name: 'DashboardsList', params: { accountId: currentAccountId.value }, query: { create: '1' } }),
+    to: { name: 'DashboardsList', params: { accountId: currentAccountId.value }, query: { create: '1' } },
   },
   {
     key: 'campaign',
@@ -163,7 +164,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Email campaign',
     sub: 'One-off or A/B broadcast',
     kbd: 'E',
-    action: () => router.push({ name: 'CreateEmailCampaign', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateEmailCampaign', params: { accountId: currentAccountId.value } },
   },
   {
     key: 'segment',
@@ -171,7 +172,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Segment',
     sub: 'Build from CDP traits',
     kbd: 'S',
-    action: () => router.push({ name: 'CreateSegmentNextGen', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateSegmentNextGen', params: { accountId: currentAccountId.value } },
   },
   {
     key: 'automation',
@@ -179,7 +180,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Automation',
     sub: 'Multi-step journey',
     kbd: 'A',
-    action: () => router.push({ name: 'CreateJourney', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateJourney', params: { accountId: currentAccountId.value } },
   },
   {
     key: 'list',
@@ -187,13 +188,13 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Contact list',
     sub: 'Upload or filter',
     kbd: 'L',
-    action: () => router.push({ name: 'CreateList', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateList', params: { accountId: currentAccountId.value } },
   },
-])
+] satisfies CreateItem[]).filter((item) => routeAccess(router, accountsStore, item.to).open))
 
 function runCreateItem(item: CreateItem) {
   createOpen.value = false
-  item.action()
+  void router.push(item.to)
 }
 
 function handleCreateMenuKeydown(event: KeyboardEvent) {
@@ -273,7 +274,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
       .map((c): PaletteItem => ({
         id: `action-${c.key}`, kind: 'action', sectionLabel: q ? 'Actions' : 'Quick actions', icon: c.icon,
         title: `Create ${c.title.toLowerCase()}`, subtitle: c.sub,
-        run: () => { searchOpen.value = false; c.action() },
+        run: () => { searchOpen.value = false; void router.push(c.to) },
       }))
     items.splice(q ? items.length : 1, 0, ...actions)
   }

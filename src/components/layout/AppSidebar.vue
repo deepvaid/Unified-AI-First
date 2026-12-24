@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { routeAccess } from '@/router/access'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { CONNECTED_APPS } from '@/navigation/apps'
 import { buildNavGroups } from '@/navigation/appMenu'
@@ -280,8 +281,11 @@ function activateNavItem(item: NavItem) {
   goTo(item.route)
 }
 
+/** Closed to the account by the page's own rule (src/router/access.ts). */
+const isClosed = (to: string | undefined) => !!to && routeAccess(router, accountsStore, to).missing.length > 0
+
 function isLocked(group: NavGroup) {
-  if (group.locked) return true
+  if (group.locked || isClosed(group.singleRoute)) return true
   if (!group.requires) return false
   return Array.isArray(group.requires)
     ? !accountsStore.hasAnySubscription(group.requires)

@@ -182,8 +182,10 @@ export const useAccountsStore = defineStore('accounts', () => {
     const clouds = planOf.value(account)
     return clouds ? { ...account, subscriptions: [...clouds, ...account.subscriptions.filter(key => !PLAN_CLOUDS.includes(key))] } : account
   }))
-  function followPlans(reader: (account: Account) => readonly SubscriptionKey[] | null) {
+  const trialEndedFor = shallowRef<(account: Account) => boolean>(() => false)
+  function followPlans(reader: (account: Account) => readonly SubscriptionKey[] | null, trialEnded: (account: Account) => boolean) {
     planOf.value = reader
+    trialEndedFor.value = trialEnded
   }
 
   const activeId = ref<string>(readStoredId(accounts.value, DEFAULT_ACCOUNTS[0]!.id))
@@ -191,6 +193,10 @@ export const useAccountsStore = defineStore('accounts', () => {
   const activeAccount = computed(
     () => accounts.value.find(a => a.id === activeId.value) ?? accounts.value[0] ?? DEFAULT_ACCOUNTS[0]!,
   )
+
+  /** Made by signing up, so what is closed to it can be bought in the app. */
+  const signedUp = computed(() => !!activeAccount.value.owner)
+  const trialEnded = computed(() => trialEndedFor.value(activeAccount.value))
 
   function hasSubscription(key: SubscriptionKey): boolean {
     return activeAccount.value?.subscriptions.includes(key) ?? false
@@ -250,5 +256,5 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
   })
 
-  return { accounts, activeId, activeAccount, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
+  return { accounts, activeId, activeAccount, signedUp, trialEnded, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
 })

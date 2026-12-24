@@ -73,6 +73,31 @@ test('a trial opens three clouds, its end closes them, and buying opens what was
   assert.deepEqual(open(accounts), ['retail'])
 })
 
+test('Marketing and Service pages close when a signed-up trial ends, and open again with what is bought; a sample account keeps them', () => {
+  const pages = (accounts: ReturnType<typeof useAccountsStore>) =>
+    (['marketing', 'service'] as const).filter((cloud) => metaAccess({ clouds: [cloud] }, accounts).open)
+  const { accounts, plg, id } = signUp()
+  assert.deepEqual(pages(accounts), ['marketing', 'service'])
+  plg.states[id]!.trialEndsAt = new Date(Date.now() - 1000).toISOString()
+  assert.deepEqual(pages(accounts), [])
+  assert.deepEqual(metaAccess({ clouds: ['service', 'commerce'] }, accounts), { open: false, missing: ['service', 'commerce'] })
+  plg.activatePaidPlan({ selections: { commerce: 'essential' }, cycle: 'monthly' })
+  assert.deepEqual(pages(accounts), [], 'only what was bought')
+  assert.equal(metaAccess({ clouds: ['service', 'commerce'] }, accounts).open, true, 'chatbots come with either')
+  plg.activatePaidPlan({ selections: { marketing: 'essential' }, cycle: 'monthly' })
+  assert.deepEqual(pages(accounts), ['marketing'])
+  for (const sample of accounts.accounts.filter((account) => !account.owner)) {
+    accounts.switchTo(sample.id)
+    assert.deepEqual(pages(accounts), ['marketing', 'service'], sample.name)
+  }
+  // Bought early, a cloud closes nothing else before the trial is over.
+  const early = signUp()
+  early.plg.activatePaidPlan({ selections: { commerce: 'essential' }, cycle: 'monthly' })
+  assert.deepEqual(pages(early.accounts), ['marketing', 'service'])
+  early.plg.states[early.id]!.trialEndsAt = new Date(Date.now() - 1000).toISOString()
+  assert.deepEqual(pages(early.accounts), [])
+})
+
 test('a demo state for a trial leaves a demo account as open as it was', () => {
   memory.clear()
   const { accounts, plg } = startApp('2000290')

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'ended-trial-closes-marketing-and-service',
+    date: '2026-12-24',
+    title: 'When a trial ends, Marketing and Service close too',
+    body: 'In an account you signed up for, Marketing, Service and Chatbots pages close when the trial ends, as Commerce does, and the menu shows them locked. A closed page opens the plans on its own cloud, and Da Vinci says what it needs. Nothing is deleted, and buying a plan opens its pages again. The sample accounts keep the pages they had.',
+    area: 'Platform',
+    to: { name: 'Plans' },
+  },
+  {
     id: 'sidebar-tooltip-text',
     date: '2026-12-24',
     title: 'The side menu’s arrow says only what it does',

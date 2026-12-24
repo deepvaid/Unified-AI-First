@@ -575,6 +575,8 @@ function pushUserTurn(text: string): string {
 function openCampaignDraft(draftId: number) {
   const accountId = targetAccountId.value
   if (!accountId) return
+  const refused = intents.refusal('CreateCampaign')
+  if (refused) return void pushToast(refused)
   onboarding.markHandoff()
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
@@ -591,6 +593,8 @@ function openCampaignPrerequisite(action: string) {
   const accountId = targetAccountId.value
   const routeName = campaignOnboarding.routeForAction(action)
   if (!accountId || !routeName) return
+  const refused = intents.refusal(routeName)
+  if (refused) return void pushToast(refused)
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId, { routeName })
   copilot.queueResume('I’m still with you. Complete this step, then I’ll check campaign readiness again.')
