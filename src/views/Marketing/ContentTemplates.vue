@@ -359,6 +359,8 @@ function doDeleteTemplate() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="templateSearch || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             :icon="templateSearch || selectedFolderId ? 'search-x' : 'layout-template'"
             :variant="templateSearch || selectedFolderId ? 'stack' : 'launcher'"
             :title="templateSearch || selectedFolderId ? 'No templates match your filters' : 'No saved templates yet'"

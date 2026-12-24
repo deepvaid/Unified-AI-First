@@ -250,6 +250,8 @@ function doDelete() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="wand-sparkles"
             :title="search ? 'No rules match your search' : 'No field transformation rules yet'"
             :description="search ? 'Try a different search term.' : 'Add a rule to normalize, rename, or translate product fields before they enter the search index.'"

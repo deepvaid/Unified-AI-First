@@ -263,6 +263,8 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="channels.length ? 'default' : 'prominent'"
+            illustration="start-here"
             icon="store"
             title="No sales channels found"
             description="Create a Web Store or Offline Store, or connect a marketplace such as Amazon or Walmart, to start selling through Maropost."

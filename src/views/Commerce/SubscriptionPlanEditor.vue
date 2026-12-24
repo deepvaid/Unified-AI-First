@@ -228,6 +228,8 @@ function save(): void {
 <template>
   <MpErrorState
     v-if="missing"
+    emphasis="prominent"
+    illustration="not-found"
     title="Plan not found"
     description="It may have been deleted, or it belongs to a store that was restored to its original data."
     action-label="Back to plans"
@@ -237,7 +239,8 @@ function save(): void {
 
   <MpEmptyState
     v-else-if="!planStores.length && !existing"
-    icon="repeat"
+    emphasis="prominent"
+    illustration="start-here"
     title="No store sells on subscription yet"
     description="Plans are sold by a store that has products of its own. This account has no such store."
     action-label="Back to plans"

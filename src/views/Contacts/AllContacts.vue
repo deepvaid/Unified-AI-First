@@ -484,8 +484,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         <template #no-data>
           <MpEmptyState
             v-if="search || activeFilterEntries.length"
-            emphasis="prominent"
-            illustration="no-results"
+            icon="search"
             title="No matches for that search"
             description="Try adjusting your filters or spelling."
             class="py-10"

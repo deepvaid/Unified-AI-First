@@ -487,7 +487,9 @@ defineExpose({ create, exportReport })
           <template #item.started="{ item }">{{ stockDate(item.started) }}</template>
           <template #item.status="{ item }"><MpStatusChip :status="item.status" size="sm" /></template>
           <template #no-data>
-            <MpEmptyState icon="clipboard-list" :title="search || kinds.length ? 'No matching stocktakes' : 'No stocktakes yet'"
+            <MpEmptyState
+              :emphasis="search || kinds.length ? 'default' : 'prominent'"
+              illustration="empty-products" icon="clipboard-list" :title="search || kinds.length ? 'No matching stocktakes' : 'No stocktakes yet'"
               :description="search || kinds.length ? 'Try another name, location, type or stocktake ID.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'" />
           </template>
         </v-data-table>

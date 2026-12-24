@@ -120,7 +120,8 @@ function urgent(row: Row): boolean {
 
     <v-card v-if="!canView" flat border rounded="lg">
       <MpEmptyState
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="Disputes are for owners and finance"
         description="Store operations users can see payments for their stores, but not disputes."
         :heading-level="2"
@@ -140,6 +141,8 @@ function urgent(row: Row): boolean {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn’t load disputes"
         description="The request timed out before we heard back. Your disputes are safe — try again."
         @action="reload"
@@ -213,7 +216,7 @@ function urgent(row: Row): boolean {
           <MpEmptyState
             v-else
             emphasis="prominent"
-            icon="shield-check"
+            illustration="empty-payments"
             title="No disputes"
             description="If a shopper’s bank disputes a payment, it shows up here with its response deadline."
             :heading-level="2"

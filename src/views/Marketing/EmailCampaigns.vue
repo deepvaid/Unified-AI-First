@@ -324,6 +324,8 @@ const openCreator = () => {
           />
           <MpEmptyState
             v-else
+            emphasis="prominent"
+            illustration="empty-campaigns"
             variant="launcher"
             title="Create your first campaign"
             description="Start from scratch, adapt a template, or let Da Vinci draft it."

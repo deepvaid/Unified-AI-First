@@ -276,6 +276,8 @@ function openLiveStore(): void {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn’t load payments"
         description="The request timed out before we heard back. Your payments are safe — try again."
         @action="reload"
@@ -359,7 +361,7 @@ function openLiveStore(): void {
           <MpEmptyState
             v-else-if="!maropay.account"
             emphasis="prominent"
-            icon="wallet"
+            illustration="start-here"
             title="Maropay isn’t set up yet"
             description="Payments appear here once a store takes payments with Maropay."
             action-label="See how Maropay works"
@@ -370,7 +372,7 @@ function openLiveStore(): void {
           <MpEmptyState
             v-else
             emphasis="prominent"
-            icon="receipt"
+            illustration="empty-payments"
             title="No payments yet"
             :description="hasLiveStore ? 'Payments appear here as soon as a shopper pays. Buy something on your store to see one arrive.' : 'Payments appear here once a store is live on Maropay.'"
             :action-label="hasLiveStore ? 'Open your store' : 'Go to overview'"

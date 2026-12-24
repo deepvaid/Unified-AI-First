@@ -346,7 +346,8 @@ function save() {
 <template>
   <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
     <MpErrorState
-      icon="users"
+      emphasis="prominent"
+      illustration="not-found"
       title="Segment not found"
       description="This segment may have been deleted, or the link is incorrect."
       action-label="Back to Segments"

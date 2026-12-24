@@ -256,6 +256,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             icon="filter"
             :title="search ? 'No segments match your search' : 'No segments yet'"
             :description="search ? 'Try a different search term.' : 'Build dynamic segments to group contacts by behaviour, attributes, or lifecycle stage.'"

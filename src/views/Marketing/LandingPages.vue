@@ -291,6 +291,8 @@ function onBulkMove(folderId: string | null) {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn't load your landing pages"
         description="The request timed out. Your pages are safe — try again."
         action-label="Retry"
@@ -412,8 +414,9 @@ function onBulkMove(folderId: string | null) {
           />
           <MpEmptyState
             v-else
+            emphasis="prominent"
+            illustration="empty-content"
             variant="launcher"
-            icon="layout-template"
             title="No landing pages yet"
             description="A landing page lives on your own domain and captures sign-ups from campaigns, ads and social posts."
             action-label="New page"

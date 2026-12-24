@@ -1,6 +1,18 @@
-<svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M46 70 L60 70 L66 80 L94 80 L100 70 L114 70" />
-  <path d="M46 70 L46 90 L114 90 L114 70" />
-  <path d="M56 70 L60 52 L100 52 L104 70" />
-  <circle cx="80" cy="40" r="3.5" stroke="var(--accent, #0073AB)" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="103" rx="42" ry="3.5"/><ellipse cx="80" cy="103" rx="37.8" ry="3.1"/><ellipse cx="80" cy="103" rx="33.2" ry="2.8"/><ellipse cx="80" cy="103" rx="28.1" ry="2.3"/><ellipse cx="80" cy="103" rx="22.7" ry="1.9"/><ellipse cx="80" cy="103" rx="16.8" ry="1.4"/></g>
+  <g stroke-linejoin="round" stroke-width="2">
+  <path d="M46 55 80 42 72 31 39 43Z" fill="var(--il-mid)" stroke="var(--il-mid)"/>
+  <path d="M114 55 80 42 88 31 121 43Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
+  <path d="M46 55 80 42 114 55 80 69Z" fill="var(--il-deep)" stroke="var(--il-deep)"/>
+  <path d="M46 55 80 42 80 69Z" fill="var(--il-shade)" stroke="none"/>
+  <path d="M45.5 55.5 80 70V104.5L45.5 90.5Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/>
+  <path d="M114 56 80 70V104l34-14Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
+  <path d="M46 55 80 69 69 81 34 66Z" fill="var(--il-paper)" stroke="var(--il-paper)"/>
+  <path d="M114 55 80 69 91 81 126 66Z" fill="var(--il-mid)" stroke="var(--il-mid)"/>
+  </g>
+  <path d="M46 57 80 71V84L69 82 46 72Z" fill="var(--il-shade)"/><path d="M114 57 80 71V84l11-2 23-10Z" fill="var(--il-shade)"/>
+  <path d="M45.5 55.5 80 69 69 81 34 66Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75" stroke-linejoin="round"/>
+  <path d="M114.5 55.5 80 69 91 81 126 66Z" fill="var(--il-mid)"/>
+  <path d="M57 92.5 67 96.5" stroke="var(--il-line)" stroke-width="2.5" stroke-linecap="round"/>
+  <g fill="var(--il-accent)"><circle cx="80" cy="54" r="2.6"/><circle cx="72" cy="44" r="2" opacity="0.9"/><circle cx="87" cy="38" r="2.2" opacity="0.85"/><circle cx="78" cy="28" r="1.6" opacity="0.7"/><circle cx="92" cy="24" r="1.3" opacity="0.55"/><circle cx="70" cy="18" r="1.2" opacity="0.45"/><circle cx="83" cy="12" r="1" opacity="0.35"/></g>
 </svg>

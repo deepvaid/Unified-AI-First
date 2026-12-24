@@ -145,6 +145,8 @@ function openChannel(channel: SalesChannel) {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="connect"
             icon="globe"
             :title="search ? 'No sales channels match your search' : 'No online sales channels'"
             :description="search ? 'Try a different search term.' : 'Create or connect an online sales channel before opening Merchandising.'"

@@ -292,8 +292,7 @@ function confirmDelete() {
 
         <template #no-data>
           <MpEmptyState
-            emphasis="prominent"
-            illustration="no-results"
+            icon="search"
             title="No roles match"
             description="Try a different search or product tab."
             class="py-10"

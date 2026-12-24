@@ -58,7 +58,8 @@ const listLabel = computed(() => {
     <MpEmptyState
       v-else
       class="ticket-page"
-      icon="ticket"
+      emphasis="prominent"
+      illustration="not-found"
       title="Ticket not found"
       description="This ticket doesn't exist or was deleted."
     />
@@ -85,6 +86,11 @@ const listLabel = computed(() => {
   margin: 0 var(--mp-space-32) var(--mp-space-32);
   display: flex;
   flex-direction: column;
+}
+
+/* The state's own full width would add to the gutters and push it off centre. */
+.mp-empty-state.ticket-page {
+  width: auto;
 }
 
 @media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {

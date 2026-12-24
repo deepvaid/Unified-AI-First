@@ -328,14 +328,16 @@ const supportReferences = computed(() => {
     <v-card flat border rounded="lg">
       <MpEmptyState
         v-if="!canView"
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="Disputes are for owners and finance"
         description="Store operations users can see payments for their stores, but not disputes."
         :heading-level="2"
       />
       <MpErrorState
         v-else
-        icon="file-x"
+        emphasis="prominent"
+        illustration="not-found"
         title="We couldn’t find this dispute"
         description="It may belong to another account, or the link is incorrect."
         action-label="Back to disputes"

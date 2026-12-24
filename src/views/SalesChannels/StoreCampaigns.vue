@@ -263,7 +263,8 @@ function confirmDelete() {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -379,7 +380,17 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            icon="megaphone"
+            v-if="search.trim()"
+            icon="search-x"
+            title="No campaigns match your search"
+            description="Try a different search term."
+            action-label="Clear search"
+            @action="search = ''"
+          />
+          <MpEmptyState
+            v-else
+            emphasis="prominent"
+            illustration="empty-campaigns"
             title="No campaigns yet"
             description="A campaign puts a message on the store and gives shoppers a discount code, for the dates you choose."
             action-label="New campaign"

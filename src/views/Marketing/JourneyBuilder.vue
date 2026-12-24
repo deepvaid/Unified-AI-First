@@ -811,7 +811,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="!journey" class="jb-missing d-flex align-center justify-center">
-    <MpEmptyState icon="search-x" :title="`${isData ? 'Data journey' : 'Journey'} not found`"
+    <MpEmptyState
+      emphasis="prominent"
+      illustration="not-found" :title="`${isData ? 'Data journey' : 'Journey'} not found`"
       :description="`This ${entityLabel} doesn't exist or was deleted.`" actionLabel="Back to the list" actionIcon="arrow-left"
       @action="router.push(listRoute)" />
   </div>

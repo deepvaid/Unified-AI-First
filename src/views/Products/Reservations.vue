@@ -240,6 +240,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search || locationFilter.length ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="bookmark"
             :title="search || locationFilter.length ? 'No reservations match your filters' : 'No reservations'"
             :description="search || locationFilter.length ? 'Try a different search term, or switch the location back to All locations.' : 'Reservations hold stock back from available inventory — orders create them automatically, and you can add manual holds.'"

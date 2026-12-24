@@ -127,6 +127,8 @@ function doDelete() {
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || editorFilter.length ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="panel-bottom"
             :title="search || editorFilter.length ? 'No footers match your filters' : 'No footers yet'"
             :description="search || editorFilter.length ? 'Try a different search or clear the editor filter.' : 'Standardize footers across brands with unsubscribe and compliance links.'"

@@ -272,6 +272,8 @@ function doMove(folderId: string | null) {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn't load your content"
         description="The request timed out. Your content is safe — try again."
         action-label="Retry"
@@ -348,6 +350,8 @@ function doMove(folderId: string | null) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-content"
             :icon="hasFilters ? 'search-x' : 'mail'"
             :variant="hasFilters ? 'stack' : 'launcher'"
             :title="hasFilters ? 'No content matches your filters' : 'No email content yet'"

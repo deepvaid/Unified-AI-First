@@ -101,6 +101,8 @@ function doArchive() {
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="shuffle"
             :title="search ? 'No dynamic content matches your search' : 'No dynamic content yet'"
             :description="search ? 'Try a different search term.' : 'Show different email content to different segments from a single block.'"

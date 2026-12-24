@@ -291,6 +291,8 @@ function doDuplicate(form: AcquisitionForm) {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn't load your forms"
         description="The request timed out. Your forms are safe — try again."
         action-label="Retry"
@@ -366,6 +368,8 @@ function doDuplicate(form: AcquisitionForm) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-content"
             :icon="hasFilters ? 'search-x' : 'clipboard-list'"
             :variant="hasFilters ? 'stack' : 'launcher'"
             :title="hasFilters ? 'No forms match your filters' : 'No forms yet'"

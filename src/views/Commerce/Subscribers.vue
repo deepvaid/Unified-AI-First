@@ -256,6 +256,8 @@ function resume(contract: SubscriptionContract): void {
           />
           <MpEmptyState
             v-else
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             :icon="filtering ? 'search-x' : 'repeat'"
             :title="filtering ? 'No subscriptions match' : 'No subscribers yet'"
             :description="filtering

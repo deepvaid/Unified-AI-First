@@ -333,6 +333,8 @@ function exportFulfillments() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-orders"
             icon="truck"
             :title="search || activeFilterEntries.length ? 'No fulfillments match' : 'No fulfillments found'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear the filters.' : 'Fulfillment orders will appear here once customers place orders.'"

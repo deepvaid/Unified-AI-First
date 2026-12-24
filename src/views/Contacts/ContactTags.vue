@@ -109,6 +109,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             icon="tags"
             :title="search ? 'No tags match your search' : 'No tags yet'"
             :description="search ? 'Try a different search term.' : 'Create a tag to group and target contacts.'"

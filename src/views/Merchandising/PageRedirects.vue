@@ -303,6 +303,17 @@ function submitEdit() {
 
         <template #no-data>
           <MpEmptyState
+            v-if="store.redirectList.length"
+            icon="search-x"
+            title="No page redirects match your search"
+            description="Try another query or URL."
+            action-label="Clear search"
+            @action="search = ''"
+          />
+          <MpEmptyState
+            v-else
+            emphasis="prominent"
+            illustration="empty-generic"
             icon="arrow-right"
             title="No page redirects yet"
             description="Send shoppers to landing pages, sale pages, or FAQs when they search for specific terms."

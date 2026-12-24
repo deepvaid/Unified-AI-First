@@ -239,6 +239,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             icon="list"
             :title="search ? 'No fields match your search' : 'No custom fields yet'"
             :description="search ? 'Try a different search term.' : 'Add a custom field to capture more contact data.'"

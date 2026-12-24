@@ -341,7 +341,8 @@ function performDelete() {
           />
           <MpEmptyState
             v-else-if="isReplyTab"
-            icon="message-square-text"
+            emphasis="prominent"
+            illustration="empty-messages"
             :heading-level="3"
             title="No reply templates yet"
             description="Save the answers your team types most, so agents can insert them in one click."

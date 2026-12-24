@@ -330,7 +330,8 @@ function openPayout(payoutId: string): void {
         </template>
         <MpEmptyState
           v-else
-          icon="store"
+          emphasis="prominent"
+          illustration="start-here"
           title="No Maropost web stores yet"
           description="Maropay takes payments for Maropost web stores. Add one when you’re ready to sell online."
           :heading-level="3"

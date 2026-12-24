@@ -310,7 +310,8 @@ function decideMethod(method: StoreMethod, approved: boolean): void {
 
     <v-card v-if="view === 'not_found'" flat border rounded="lg">
       <MpErrorState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="We couldn’t find this store"
         description="It may have been removed, or the link is incorrect."
         action-label="Back to overview"
@@ -342,7 +343,8 @@ function decideMethod(method: StoreMethod, approved: boolean): void {
 
     <v-card v-else-if="view === 'restricted'" flat border rounded="lg">
       <MpEmptyState
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="You don’t have access to this store’s payments"
         description="Store operations users see payments for the stores they’re assigned to."
         :heading-level="2"
@@ -351,7 +353,8 @@ function decideMethod(method: StoreMethod, approved: boolean): void {
 
     <v-card v-else-if="view === 'no_account'" flat border rounded="lg">
       <MpEmptyState
-        icon="wallet"
+        emphasis="prominent"
+        illustration="empty-payments"
         :title="`Take payments on ${storeName} with Maropay`"
         :description="`Maropay is Maropost’s own payments. ${storeName} keeps its current payment setup until you choose to switch.`"
         action-label="See how Maropay works"
@@ -363,7 +366,8 @@ function decideMethod(method: StoreMethod, approved: boolean): void {
 
     <v-card v-else-if="view === 'setup'" flat border rounded="lg">
       <MpEmptyState
-        icon="list-checks"
+        emphasis="prominent"
+        illustration="start-here"
         title="Finish setting up Maropay"
         :description="`Once your business is verified, you can switch ${storeName} to Maropay here. Until then it keeps its current payment setup.`"
         :action-label="maropay.can('edit_onboarding') ? 'Continue setup' : undefined"
@@ -375,7 +379,8 @@ function decideMethod(method: StoreMethod, approved: boolean): void {
 
     <v-card v-else-if="view === 'unlinked'" flat border rounded="lg">
       <MpEmptyState
-        icon="link"
+        emphasis="prominent"
+        illustration="connect"
         :title="`Link ${storeName} to Maropay`"
         :description="canActivate
           ? 'Your business is verified. Linking doesn’t change checkout — you’ll choose methods and run a test before anything switches.'

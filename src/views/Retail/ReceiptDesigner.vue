@@ -344,8 +344,8 @@ function confirmAssign() {
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!draft" @click="saveAndClose">Save &amp; close</v-btn>
     </template>
 
-    <template #left>
-      <div v-if="draft" class="rd-left">
+    <template v-if="draft" #left>
+      <div class="rd-left">
         <p class="mp-meta-label mb-0">On the receipt</p>
         <MpListRow
           v-for="(s, i) in draft.sections"
@@ -412,7 +412,8 @@ function confirmAssign() {
       />
       <MpEmptyState
         v-else
-        icon="receipt-text"
+        emphasis="prominent"
+        illustration="not-found"
         title="This template doesn't exist any more"
         description="It may have been deleted. Go back to Receipts to pick another."
         action-label="Back to Receipts"
@@ -420,8 +421,8 @@ function confirmAssign() {
       />
     </div>
 
-    <template #right>
-      <div v-if="draft" class="rd-right">
+    <template v-if="draft" #right>
+      <div class="rd-right">
         <template v-if="selected">
           <MpFormSection :title="SECTION_META[selected.kind].label" :description="SECTION_META[selected.kind].hint" />
           <MpFormGrid>

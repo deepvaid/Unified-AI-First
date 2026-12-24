@@ -199,7 +199,8 @@ function performConfirm() {
         </template>
         <template #no-data>
           <MpEmptyState
-            icon="pin"
+            emphasis="prominent"
+            illustration="empty-generic"
             title="No pinning rules yet"
             description="Pin products to fixed positions at the top of a collection."
             action-label="Add pinning rule"
@@ -251,7 +252,8 @@ function performConfirm() {
         </template>
         <template #no-data>
           <MpEmptyState
-            icon="sliders-horizontal"
+            emphasis="prominent"
+            illustration="empty-generic"
             title="No merchandising rules yet"
             description="Create rules to control product ranking, boost specific products, or apply business logic."
             action-label="Add merchandising rule"

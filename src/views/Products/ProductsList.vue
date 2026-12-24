@@ -620,6 +620,8 @@ onMounted(() => {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="isFiltering ? 'default' : 'prominent'"
+            illustration="empty-products"
             :icon="isFiltering ? 'search-x' : 'package'"
             :title="isFiltering ? 'No products match your filters' : 'No products yet'"
             :description="isFiltering ? 'Try a different term, or clear the filters to see the whole catalog.' : 'Add your first product or import a catalog to get started.'"

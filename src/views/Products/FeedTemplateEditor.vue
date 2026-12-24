@@ -216,7 +216,8 @@ function stepColumns(delta: number) {
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Feed template not found"
       description="This template may have been deleted, or the link is incorrect."
       action-label="Back to Feed templates"

@@ -108,6 +108,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             icon="shield"
             :title="search ? 'No secure lists match your search' : 'No secure lists yet'"
             :description="search ? 'Try a different search term.' : 'Create a secure list to restrict access to sensitive contacts.'"

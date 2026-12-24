@@ -124,7 +124,8 @@ function saveSeo() {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -210,7 +211,8 @@ function saveSeo() {
           />
           <MpEmptyState
             v-else
-            :icon="copy.icon"
+            emphasis="prominent"
+            illustration="empty-content"
             :title="copy.emptyTitle"
             :description="copy.emptyDescription"
             :action-label="copy.createLabel"

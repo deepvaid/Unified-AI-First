@@ -58,6 +58,7 @@ const filterTypeQuickFilter = computed(() => ({
     .map((o) => ({ label: o.title, value: o.value })),
 }))
 const filterType = ref<string[]>([])
+const filtering = computed(() => Boolean(search.value) || filterType.value.length > 0)
 
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 150 },
@@ -202,10 +203,12 @@ function submitCreate() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="layers"
-            :title="search ? 'No collections match your search' : 'No collections yet'"
-            :description="search ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"
-            :action-label="!search ? 'Create collection' : undefined"
+            :title="filtering ? 'No collections match' : 'No collections yet'"
+            :description="filtering ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"
+            :action-label="!filtering ? 'Create collection' : undefined"
             action-icon="plus"
             @action="openCreate"
           />

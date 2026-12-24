@@ -141,6 +141,8 @@ function confirmDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search || activeTab !== 'all' ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="calendar-range"
             :title="search || activeTab !== 'all' ? 'No campaigns match' : 'No campaigns created yet'"
             :description="search || activeTab !== 'all' ? 'Try another status or name.' : 'A campaign schedules pinning, merchandising rules and promo cards for a sale or a season, and ends on its own.'"

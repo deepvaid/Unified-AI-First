@@ -237,6 +237,8 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-orders"
             icon="shopping-cart"
             :title="search || activeFilterEntries.length ? 'No draft orders match' : 'No draft orders yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear the filters.' : 'Create a manual order for a customer or wholesale buyer.'"

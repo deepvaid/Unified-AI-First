@@ -257,6 +257,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="image"
             :title="search || selectedFolderId ? 'No images match your filters' : 'No images yet'"
             :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Upload images to build your library.'"
@@ -316,6 +318,8 @@ function doDelete() {
         </v-row>
         <MpEmptyState
           v-else
+          :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+          illustration="empty-content"
           icon="image"
           :title="search || selectedFolderId ? 'No images match your filters' : 'No images yet'"
           :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Upload images to build your library.'"

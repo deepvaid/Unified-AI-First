@@ -342,7 +342,8 @@ function publishForm() {
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Form not found"
       description="This form may have been deleted, or the link is incorrect."
       action-label="Back to Forms"

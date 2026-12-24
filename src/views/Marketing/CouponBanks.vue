@@ -151,6 +151,8 @@ function notify(text: string) { toast.success(text) }
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-campaigns"
             icon="ticket-percent"
             :title="search ? 'No coupon banks match your search' : 'No coupon banks yet'"
             :description="search ? 'Try a different search term.' : 'Create a pool of unique coupon codes to assign per recipient at send time.'"

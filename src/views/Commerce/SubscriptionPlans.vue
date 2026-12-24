@@ -432,6 +432,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-orders"
             :icon="filtering ? 'search-x' : 'repeat'"
             :title="filtering ? 'No plans match your filters' : 'No subscription plans'"
             :description="filtering

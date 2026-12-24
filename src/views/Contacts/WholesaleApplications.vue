@@ -299,7 +299,7 @@ function confirmReject(): void {
           <MpEmptyState
             v-if="!allRows.length"
             emphasis="prominent"
-            icon="briefcase-business"
+            illustration="empty-contacts"
             title="No applications yet"
             description="When a business applies for a business account on one of your stores, its application appears here."
           />

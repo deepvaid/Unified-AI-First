@@ -204,6 +204,8 @@ function doDelete() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="list-filter"
             :title="search ? 'No filters match your search' : 'No filters yet'"
             :description="search ? 'Try a different name.' : `Filters appear here once this store's products have categories, brands, colours, sizes or prices.`"

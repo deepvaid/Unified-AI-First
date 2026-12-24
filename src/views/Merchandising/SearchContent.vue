@@ -210,6 +210,8 @@ function doRemove() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="file-text"
             :title="search ? 'No content sources match your search' : 'No content sources yet'"
             :description="search ? 'Try a different word.' : 'Add the store pages, the blog or another source, and search can show them beside products.'"

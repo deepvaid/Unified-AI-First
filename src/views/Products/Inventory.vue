@@ -363,6 +363,8 @@ function exportInventory() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="package"
             :title="search || activeFilterEntries.length ? 'No matching products' : 'No inventory items'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear your filters.' : 'Your product inventory will appear here once products are added to your store.'"
@@ -405,7 +407,9 @@ function exportInventory() {
         </template>
 
         <template v-slot:no-data>
-          <MpEmptyState icon="boxes" :title="search ? 'No matching products' : 'No stock to show'"
+          <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-products" icon="boxes" :title="search ? 'No matching products' : 'No stock to show'"
             :description="search ? 'Try another product name or SKU.' : 'Stock levels appear here once products are stocked at a location.'" />
         </template>
       </v-data-table>

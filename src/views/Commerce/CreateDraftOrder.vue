@@ -289,7 +289,8 @@ onMounted(() => {
 <template>
   <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
     <MpErrorState
-      icon="package-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Draft order not found"
       description="This draft may have been converted, deleted, or the link is incorrect."
       action-label="Back to Draft Orders"

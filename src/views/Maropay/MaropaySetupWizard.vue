@@ -663,7 +663,8 @@ watch(() => [maropay.state, maropay.actingRole], enter)
       <!-- ── Locked ─────────────────────────────────────────── -->
       <v-card v-if="mode === 'locked'" flat border rounded="lg">
         <MpEmptyState
-          icon="lock"
+          emphasis="prominent"
+          illustration="no-access"
           title="Setup is managed by the business owner"
           description="Store operations users can see payments for their stores. The owner and finance team look after Maropay setup."
           :heading-level="2"

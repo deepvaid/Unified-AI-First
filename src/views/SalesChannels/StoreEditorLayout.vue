@@ -46,7 +46,8 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="mp-card-inset" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -82,6 +83,13 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
   min-height: 0;
   overflow-y: auto;
   padding: var(--mp-space-24) var(--mp-layout-shellInsetInline) var(--mp-layout-shellInsetBlock) var(--mp-layout-shellInsetBlock);
+}
+
+/* A list page grows past the pane, which scrolls: held to the pane's height, its card would cut off its
+   own rows and buttons (as in MerchandisingLayout). */
+.store-shell__content > :deep(.h-100:has(.v-table)) {
+  height: auto !important; /* over Vuetify's own !important */
+  min-height: 100%;
 }
 
 @media (max-width: 1024px) {

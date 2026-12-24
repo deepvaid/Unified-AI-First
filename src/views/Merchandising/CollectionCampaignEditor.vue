@@ -182,7 +182,7 @@ function deleteRule() {
 
 <template>
   <v-card v-if="!isNew && !campaign" flat border rounded="lg">
-    <MpEmptyState icon="calendar-x" title="Campaign not found" description="It may have been deleted, or it belongs to another sales channel." action-label="All campaigns" action-icon="arrow-left" :heading-level="1" @action="router.push(listRoute)" />
+    <MpEmptyState emphasis="prominent" illustration="not-found" title="Campaign not found" description="It may have been deleted, or it belongs to another sales channel." action-label="All campaigns" action-icon="arrow-left" :heading-level="1" @action="router.push(listRoute)" />
   </v-card>
 
   <div v-else class="d-flex flex-column gap-5">

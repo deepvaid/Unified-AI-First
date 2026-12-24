@@ -113,6 +113,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="table"
             :title="search ? 'No tables match your search' : 'No relational tables yet'"
             :description="search ? 'Try a different search term.' : 'Create a relational table to store structured data linked to your contacts.'"

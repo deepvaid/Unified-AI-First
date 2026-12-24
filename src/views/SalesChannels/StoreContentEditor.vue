@@ -181,7 +181,8 @@ function confirmDiscard() {
   <div v-if="!channel || !draft" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        :icon="isBlog ? 'rss' : 'file-text'"
+        emphasis="prominent"
+        illustration="not-found"
         :title="`${isBlog ? 'Post' : 'Page'} not found`"
         :description="`This ${isBlog ? 'post' : 'page'} doesn't exist or was deleted.`"
         :action-label="`Back to ${isBlog ? 'blogs' : 'pages'}`"

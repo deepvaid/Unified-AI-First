@@ -102,7 +102,8 @@ function restore(c: Chatbot) { cb.restore(c.id) }
 
       <MpEmptyState
         v-else
-        icon="archive"
+        emphasis="prominent"
+        illustration="empty-generic"
         title="No archived chatbots"
         description="Chatbots you archive from the list will appear here, ready to restore."
       />
