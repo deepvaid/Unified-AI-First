@@ -112,6 +112,7 @@ export const useProfitStore = defineStore('profit', () => {
       location: order.pos ? retail.locationName(order.pos.locationId) : null,
       booked,
       counts,
+      ...(refundedInFull ? { refundedInFull } : {}),
       tax,
       ...(share ? { returned: (booked - charged) * share } : {}),
       lines: counts ? linesOf(1 - share) : [],

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'payment-fees-stay-after-a-refund',
+    date: '2026-12-24',
+    title: 'Profit keeps the payment fee of a refunded order',
+    body: 'Payment gateways don’t return their fee when an order is refunded, so the Profit report now keeps it as a cost after a full refund, as it already did after a partial one.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
     id: 'refunds-in-every-profit-figure',
     date: '2026-12-24',
     title: 'The Retail dashboard and the Profit report treat a refund the same way',

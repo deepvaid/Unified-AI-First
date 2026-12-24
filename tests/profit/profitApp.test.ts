@@ -262,6 +262,8 @@ test('a full refund keeps the goods’ cost, unless they went back into stock or
   const shipped = find((o) => paid(o) && !o.pos && o.fulfillmentStatus === 'Shipped' && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
   let before = cost()
   const sent = () => profit.statementFor(0).detail.shipping.orders
+  const fees = () => profit.statementFor(0).detail.paymentFees.reduce((sum, group) => sum + group.fee, 0)
+  const paidFees = fees()
   const orders = sent()
   refund(shipped)
   assert.ok(Math.abs(cost() - before) < 0.01, 'only the money went back')
@@ -272,6 +274,7 @@ test('a full refund keeps the goods’ cost, unless they went back into stock or
   refund(waiting)
   assert.ok(before - cost() > 100, 'it never left')
   assert.equal(sent(), orders, 'nor was it counted as sent')
+  assert.ok(Math.abs(fees() - paidFees) < 0.01, 'the gateway keeps its fee, sent or not')
 
   const till = () => find((o) => paid(o) && !!o.pos && o.lineItems.length > 0)
   for (const [restockAt, kept] of [['loc-bondi', false], [undefined, true]] as const) {
