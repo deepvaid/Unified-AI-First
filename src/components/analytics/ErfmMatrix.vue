@@ -414,7 +414,6 @@ button.erfm-matrix__cell:hover {
    not the carrier here: the printed +/- sign is. */
 .erfm-matrix__delta--on-cell {
   color: inherit;
-  opacity: 0.72;
 }
 
 /* Narrow containers drop the in-cell delta, then the value — colour still
