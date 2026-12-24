@@ -27,6 +27,8 @@ import VariantGrid from '@/components/products/VariantGrid.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
+import { useStockApproval } from '@/composables/useStockApproval'
+import { madeFromParts } from '@/commerce/webOrderStock'
 import { useMarketplacesStore } from '@/stores/useMarketplaces'
 import { CONNECTOR } from '@/marketplace/catalog'
 import { parseDecimal } from '@/maropay/money'
@@ -43,6 +45,8 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { deliverySummary, discountRange, optionsSummary, planForProduct, pricePerDelivery, renewalRuleFor, roundForDisplay, stepLabel } from '@/subscriptions/plans'
 import type { PurchaseOptionSetting, SubscriptionPlan } from '@/subscriptions/plans'
 import { mp_layout_breakpointCompact } from '@/design-tokens/generated/tokens'
+import { useToast } from '@/composables/useToast'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCatalogCopilot'
 import type { CatalogField } from '@/composables/catalogCopilotConfig'
 import type { ProductSnapshot } from '@/composables/useCatalogGenerator'
@@ -62,12 +66,26 @@ const copilot = useCopilotStore()
 const ctaIconOnly = computed(() => xs.value || copilot.isOpen)
 const route = useRoute()
 const router = useRouter()
+const toast = useToast()
+const salesChannels = useSalesChannelsStore()
 
 const accountId = computed(() => {
   const value = route.params.accountId
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 const listRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
+/** Opened from a marketplace's listings (?marketplace=), the way out leads back to them, with the filter they had. */
+const marketplaceRoute = computed(() => {
+  const { marketplace: channelId, status } = route.query
+  // Another account does not have the channel.
+  if (typeof channelId !== 'string' || !salesChannels.getChannel(accountId.value, channelId)) return null
+  return {
+    name: 'SalesChannelDetail',
+    params: { accountId: accountId.value, channelId },
+    query: { tab: 'products', ...(typeof status === 'string' ? { status } : {}) },
+  }
+})
+const backRoute = computed(() => marketplaceRoute.value ?? listRoute.value)
 
 const productId = computed(() => Number(route.params.productId))
 // Another account's product is not found here, or saving it would move it into this one.
@@ -81,6 +99,8 @@ const taxCategoryOptions = computed(() => extras.taxCategories.map((c) => c.name
 // Stores that sell their own products join the sales channels. A product in one
 // is priced in its currency, offered its collections, and links to its page there.
 const productStores = useProductStores(accountId)
+// Stock is kept under the SKU: changing it needs the same permission as taking stock off.
+const { actor, mayApprove, whoApproves } = useStockApproval()
 const channelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map((s) => s.name)])
 /** The marketplaces that list it, from their own listings. */
 const marketplaces = useMarketplacesStore()
@@ -423,7 +443,7 @@ const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLab
 )
 
 function requestCancel() {
-  router.push(listRoute.value)
+  router.push(backRoute.value)
 }
 
 async function save() {
@@ -443,7 +463,7 @@ async function save() {
   const wasPublished = p.publishStatus === 'Published'
   saving.value = true
   await new Promise((resolve) => setTimeout(resolve, 450))
-  store.updateProductDraft(p.id, {
+  store.saveProductForm(p.id, {
     name: form.value.name.trim(),
     sku: form.value.sku,
     category: p.category,
@@ -473,10 +493,15 @@ async function save() {
     imageUrls: form.value.images.length
       ? [...form.value.images]
       : productStores.placeholdersFor(form.value.detail.salesChannels, form.value.name.trim()),
-  })
+  }, actor.value)
   saving.value = false
   snapshot.value = JSON.stringify(form.value)
   trackSave(p.id, wasPublished)
+  if (marketplaceRoute.value) {
+    toast.success('Product updated')
+    router.push(marketplaceRoute.value)
+    return
+  }
   router.push({ ...listRoute.value, query: { flash: 'product-updated', product: String(p.id) } })
 }
 
@@ -581,7 +606,8 @@ function openVariantsWizard() {
 <template>
   <div v-if="!product" class="pa-10">
     <MpErrorState
-      icon="package-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Product not found"
       description="This product may have been deleted, or the link is incorrect."
       action-label="Back to Products"
@@ -594,7 +620,7 @@ function openVariantsWizard() {
     <MpPageHeader
       eyebrow="Commerce · Products"
       :title="form.name || 'Product details'"
-      :back-to="listRoute"
+      :back-to="backRoute"
     >
       <template #actions>
         <DvCatalogCta
@@ -645,7 +671,7 @@ function openVariantsWizard() {
               label="Title *"
               :error-messages="form.name.trim() ? [] : ['Title is required']"
             />
-            <v-text-field v-model="form.sku" label="SKU" />
+            <v-text-field v-model="form.sku" label="SKU" :class="{ 'mp-field-readonly': !mayApprove }" :readonly="!mayApprove" :hint="mayApprove ? '' : `Stock is kept under the SKU. Ask ${whoApproves} to change it.`" />
             <v-text-field v-model="form.detail.subtitle" label="Subtitle" />
             <v-text-field :model-value="productUrl" label="Product URL" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
             <!-- The field action sits in the label row, not on a row of its own. -->
@@ -702,7 +728,8 @@ function openVariantsWizard() {
             empty-action-label="Add options and variants"
             @empty-action="openVariantsWizard"
           />
-          <v-btn v-if="variantRows.length" variant="outlined" prepend-icon="pencil" class="text-none align-self-start" @click="openVariantsWizard">
+          <!-- That form would give a kit made from its parts stock of its own. -->
+          <v-btn v-if="variantRows.length && product && !madeFromParts(product)" variant="outlined" prepend-icon="pencil" class="text-none align-self-start" @click="openVariantsWizard">
             Edit options and variants
           </v-btn>
         </v-card>
@@ -915,17 +942,17 @@ function openVariantsWizard() {
             <v-text-field v-model="form.detail.weight" label="Weight" suffix="kg" type="number" />
             <v-text-field v-model="form.detail.midCode" label="MID code" />
             <v-text-field v-model="form.detail.hsCode" label="HS code" />
-            <v-select v-model="form.detail.countryOfOrigin" :items="COUNTRIES" label="Country of origin" clearable class="mp-form-grid__full" />
+            <v-select v-model="form.detail.countryOfOrigin" :items="COUNTRIES" label="Country of origin" :clearable="!!form.detail.countryOfOrigin" class="mp-form-grid__full" />
           </MpFormGrid>
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="ped-card">
           <MpFormSection :heading-level="2" title="Organise" />
           <MpFormGrid>
-            <v-select v-model="form.detail.taxCategory" :items="taxCategoryOptions" label="Tax category" clearable />
-            <v-select v-model="form.detail.material" :items="MATERIALS" label="Material" clearable />
-            <v-combobox v-model="form.detail.brand" :items="brandOptions" label="Brand" clearable />
-            <v-combobox v-model="form.detail.tag" :items="['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']" label="Tags" clearable />
+            <v-select v-model="form.detail.taxCategory" :items="taxCategoryOptions" label="Tax category" :clearable="!!form.detail.taxCategory" />
+            <v-select v-model="form.detail.material" :items="MATERIALS" label="Material" :clearable="!!form.detail.material" />
+            <v-combobox v-model="form.detail.brand" :items="brandOptions" label="Brand" :clearable="!!form.detail.brand" />
+            <v-combobox v-model="form.detail.tag" :items="['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']" label="Tags" :clearable="!!form.detail.tag" />
             <v-select v-model="form.collections" :items="collectionOptions" label="Collections" multiple chips closable-chips />
             <div class="ped-field-action">
               <v-select v-model="form.detail.categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />

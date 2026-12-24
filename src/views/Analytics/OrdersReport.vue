@@ -43,7 +43,7 @@ const headers = [
   { title: 'Date', key: 'date', hideBelow: 'md' as const },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const activeFilterEntries = computed(() => {
   const filters: Array<{ key: string; label: string }> = []
@@ -73,7 +73,7 @@ function orderLink(order: Order) {
 }
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredOrders.value, headers, search.value))
 
 function exportCsv() {
   downloadCsv('sales-by-order', shownRows.value, [
@@ -115,8 +115,9 @@ function exportCsv() {
       <v-data-table
         v-else
         :headers="visibleHeaders"
-        :items="filteredOrders"
+        :items="shownRows"
         :search="search"
+        no-filter
         hover
         density="comfortable"
         :items-per-page="15"
@@ -126,6 +127,9 @@ function exportCsv() {
       >
         <template v-slot:item.orderNumber="{ item }">
           <router-link :to="orderLink(item)" class="mp-link" @click.stop>{{ item.orderNumber }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('total')">${{ item.total }}</div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" /></div>
         </template>
         <template v-slot:item.customerName="{ item }">{{ item.customer.name }}</template>
         <template v-slot:item.total="{ item }">${{ item.total }}</template>

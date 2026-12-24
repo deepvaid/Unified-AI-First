@@ -22,7 +22,7 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
 import { hasResults, isEditable, isWaiting } from '@/marketing/campaignRules'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -123,30 +123,36 @@ function onBulkMove(folderId: string | null) {
 const headers = [
   { title: 'Campaign Name', key: 'name', sortable: true },
   { title: 'List', key: 'listName', hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status' },
-  { title: 'Sent Date', key: 'sentDate', hideBelow: 'md' as const },
-  { title: 'Open Rate', key: 'openRate', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Sent Date', key: 'sentDate', nowrap: true, hideBelow: 'md' as const },
+  { title: 'Open Rate', key: 'openRate', align: 'end' as const, nowrap: true, hideBelow: 'md' as const },
   { title: 'Click Rate', key: 'clickRate', align: 'end' as const, hideBelow: 'lg' as const },
-  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true },
+  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false }
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const shownCampaigns = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownCampaigns.value))
 
-const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
-const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
-const sentCampaigns = store.campaigns.filter(hasResults)
+const totalRevenue = computed(() => store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0))
+const totalSent = computed(() => store.campaigns.reduce((a, c) => a + c.metrics.sent, 0))
+const withResults = computed(() => store.campaigns.filter(hasResults))
+const sentCount = computed(() => store.campaigns.filter(c => c.status === 'Sent').length)
 // The average of the sent campaigns' own open rates, as the table below shows them and as the
 // dashboards and Da Vinci state it (src/marketing/campaignRates.ts). It used to be squeezed into a
 // 24–32% band, which put the card below every row of the table.
-const avgOpenRate = averageRate(sentCampaigns.map(c => c.metrics), openRate)
+const avgOpenRate = computed(() => averageRate(withResults.value.map(c => c.metrics), openRate))
 // The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
-// its sends and revenue are in the totals too.
-const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
-const revenuePerCampaign = totalRevenue / delivered
-const sendsPerCampaign = Math.round(totalSent / delivered)
-const scheduledCount = computed(() => store.campaigns.filter(c => c.status === 'Scheduled').length)
-const sentSubStat = computed(() => `Of ${store.campaigns.length} campaigns${scheduledCount.value ? ` · ${scheduledCount.value} scheduled` : ''}`)
+// its sends and revenue are in the totals too, and the Sent card says how many are sending.
+const goneOut = computed(() => store.campaigns.filter(c => c.metrics.sent > 0).length)
+const averageOf = (total: number) => Math.round(total / (goneOut.value || 1))
+const countOf = (status: string) => store.campaigns.filter(c => c.status === status).length
+const sentSubStat = computed(() => [
+  `Of ${store.campaigns.length} campaigns`,
+  countOf('Sending') ? `${countOf('Sending')} sending` : '',
+  countOf('Scheduled') ? `${countOf('Scheduled')} scheduled` : '',
+].filter(Boolean).join(' · '))
 
 const openCreator = () => {
   router.push({ name: 'CreateCampaign', params: { accountId: route.params.accountId } })
@@ -172,16 +178,16 @@ const openCreator = () => {
       <!-- Four equal cards, every figure the same size. Revenue was a 48px figure with small grey cents beside
            three 32px ones, and read as a font fault. Whole dollars: the total always ended ".00". -->
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(revenuePerCampaign)} per campaign`" />
+        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(averageOf(totalRevenue))} across ${goneOut} campaigns`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Sent" :value="sentCampaigns.length" :sub-stat="sentSubStat" />
+        <MpKpiCard label="Sent" :value="sentCount" :sub-stat="sentSubStat" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${sentCampaigns.length} sent campaigns`" />
+        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${withResults.length} campaigns with results`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${sendsPerCampaign.toLocaleString()} per campaign`" />
+        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${averageOf(totalSent).toLocaleString()} across ${goneOut} campaigns`" />
       </v-col>
     </v-row>
 
@@ -191,7 +197,7 @@ const openCreator = () => {
         title="Campaigns"
         search-placeholder="Search campaigns..."
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredCampaigns, visibleHeaders, search)"
+        :total-count="shownCampaigns.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -212,8 +218,9 @@ const openCreator = () => {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredCampaigns"
+        :items="shownCampaigns"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -247,6 +254,9 @@ const openCreator = () => {
             <div>
               <div class="font-weight-medium text-body-2">{{ item.name }}</div>
               <div v-if="item.folderId" class="text-caption text-medium-emphasis">{{ folderName(item.folderId) }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('revenue') && item.metrics.revenue > 0" class="text-caption text-medium-emphasis">{{ formatCurrency(item.metrics.revenue) }} revenue</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="campaign" size="sm" showIcon class="mt-1" />
             </div>
           </div>
         </template>
@@ -317,6 +327,8 @@ const openCreator = () => {
           />
           <MpEmptyState
             v-else
+            emphasis="prominent"
+            illustration="empty-campaigns"
             variant="launcher"
             title="Create your first campaign"
             description="Start from scratch, adapt a template, or let Da Vinci draft it."
@@ -354,9 +366,9 @@ const openCreator = () => {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredCampaigns.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selected = filteredCampaigns.map(c => c.id)"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="text" class="text-none" prepend-icon="folder-input" @click="bulkMoveOpen = true">Move to folder</v-btn>
       <v-btn size="small" variant="text" class="text-none text-error" prepend-icon="trash-2" @click="bulkDeleteOpen = true">Delete</v-btn>

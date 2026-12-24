@@ -447,7 +447,8 @@ function doDelete() {
             />
             <MpEmptyState
               v-else
-              icon="layout-template"
+              emphasis="prominent"
+              illustration="empty-content"
               title="No saved templates yet"
               description="Save any landing page as a template from the editor’s overflow menu and it shows up here for reuse."
               action-label="Browse the library"

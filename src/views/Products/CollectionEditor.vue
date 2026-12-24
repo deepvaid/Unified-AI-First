@@ -237,7 +237,8 @@ async function save() {
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="folder-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Collection not found"
       description="This collection may have been deleted, or the link is incorrect."
       action-label="Back to Collections"

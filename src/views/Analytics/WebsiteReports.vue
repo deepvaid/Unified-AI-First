@@ -61,7 +61,7 @@ const filteredReports = computed(() =>
 )
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredReports.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredReports.value, headers, search.value))
 
 function exportCsv() {
   downloadCsv('website-reports', shownRows.value, [
@@ -99,7 +99,7 @@ function exportCsv() {
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
-      <v-data-table v-else :headers="visibleHeaders" :items="filteredReports" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table v-else :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.views="{ item }">
           <span class="font-weight-medium">{{ item.views.toLocaleString() }}</span>
         </template>

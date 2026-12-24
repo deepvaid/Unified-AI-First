@@ -77,6 +77,10 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
+const filtering = computed(() =>
+  Boolean(search.value) || activeTab.value !== 'all' || activeFilterEntries.value.length > 0,
+)
+
 function removeFilter(key: string) {
   if (key === 'method') {
     methodFilter.value = []
@@ -98,7 +102,7 @@ const filteredPromotions = computed(() => {
 })
 
 /** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownPromotions = computed(() => matchingRows(filteredPromotions.value, visibleHeaders.value, search.value))
+const shownPromotions = computed(() => matchingRows(filteredPromotions.value, headers, search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownPromotions.value))
@@ -185,20 +189,22 @@ function exportCsv() {
 }
 
 // ── Table ────────────────────────────────────────────────────────
+const discountText = (p: Promotion) => (p.discountType === 'Percentage' ? `${p.value}% off` : `$${p.value} off`)
+// A column that shows words of its own gives them as its value, so the search finds what is read.
 const headers = [
-  { title: 'Name', key: 'title', sortable: true, minWidth: '200px' },
-  { title: 'Code / Automatic', key: 'code' },
-  { title: 'Discount Method', key: 'method', hideBelow: 'lg' as const },
-  { title: 'Discount Type', key: 'discount' },
+  { title: 'Name', key: 'title', sortable: true, minWidth: '160px' },
+  { title: 'Code / Automatic', key: 'code', value: (p: Promotion) => (p.mechanism === 'Code' ? p.code : 'Automatic'), hideBelow: 'sm' as const },
+  { title: 'Discount Method', key: 'method', value: (p: Promotion) => `${p.method} discount`, hideBelow: 'lg' as const },
+  { title: 'Discount Type', key: 'discount', value: discountText, sortRaw: (a: Promotion, b: Promotion) => a.value - b.value, hideBelow: 'sm' as const },
   { title: 'Sales Channels', key: 'salesChannels', sortable: false, hideBelow: 'lg' as const },
   { title: 'Usage', key: 'usage', hideBelow: 'md' as const },
-  { title: 'Start Date', key: 'startDate', hideBelow: 'md' as const },
-  { title: 'End Date', key: 'endDate', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Start Date', key: 'startDate', nowrap: true, hideBelow: 'lg' as const },
+  { title: 'End Date', key: 'endDate', nowrap: true, hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -267,8 +273,9 @@ onMounted(() => {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredPromotions"
+        :items="shownPromotions"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -295,8 +302,14 @@ onMounted(() => {
           />
         </template>
         <template v-slot:item.title="{ item }">
-          <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
-          <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate promo-desc">{{ item.description }}</div>
+          <div class="text-body-2 font-weight-medium text-break">{{ item.title }}</div>
+          <div v-if="item.description" class="text-caption text-medium-emphasis promo-desc">{{ item.description }}</div>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('code')" class="text-body-2 text-break">
+            {{ discountText(item) }} ·
+            <span v-if="item.mechanism === 'Code'" class="font-weight-bold font-mono">{{ item.code }}</span><template v-else>Automatic</template>
+          </div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="coupon" size="sm" /></div>
         </template>
 
         <template v-slot:item.code="{ item }">
@@ -309,7 +322,7 @@ onMounted(() => {
         </template>
 
         <template v-slot:item.discount="{ item }">
-          <span class="font-weight-bold">{{ item.discountType === 'Percentage' ? `${item.value}% off` : `$${item.value} off` }}</span>
+          <span class="font-weight-bold">{{ discountText(item) }}</span>
         </template>
 
         <template v-slot:item.salesChannels="{ item }">
@@ -351,10 +364,12 @@ onMounted(() => {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="tag"
-            :title="search || activeFilterEntries.length ? 'No promotions match your filters' : 'No promotions yet'"
-            :description="search || activeFilterEntries.length ? 'Try a different search term or clear filters.' : 'Create discount codes and automatic promotions to drive sales.'"
-            :action-label="!search && !activeFilterEntries.length ? 'New Promotion' : undefined"
+            :title="filtering ? 'No promotions match' : 'No promotions yet'"
+            :description="filtering ? 'Try another status, search or filter.' : 'Create discount codes and automatic promotions to drive sales.'"
+            :action-label="!filtering ? 'New Promotion' : undefined"
             action-icon="plus"
             @action="openNewPromotion"
           />

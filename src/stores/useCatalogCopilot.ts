@@ -150,6 +150,8 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
   const flagOn = computed(() => scenario.value !== 'flag_off')
   const killSwitch = computed(() => scenario.value === 'kill_switch')
   const hasCommerce = computed(() => accounts.hasSubscription('commerce'))
+  /** Another cloud was bought early and Commerce is still on the trial. */
+  const commerceOnTrial = computed(() => plg.trialClouds.includes('commerce'))
   /** Build tier: Da Vinci is excluded, so the CTA isn't offered at all. */
   const isBuild = computed(() => plg.active.mode === 'paid' && plg.active.tiers.commerce === 'build')
   /** Role, not entitlement: only people who can create or edit products may invoke it. */
@@ -172,8 +174,9 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     }
     // Live: a trial gets the catalog allowance (expiring with the trial); a paid
     // account needs the Da Vinci add-on or a Da Vinci subscription.
-    if (plg.isTrial) return plg.isExpired ? trial(TRIAL_CREDITS, true) : trial(trialCreditsUsed.value)
-    if (plg.active.addOns.includes('davinci_tokens') || accounts.hasSubscription('davinci')) return pack(packCreditsUsed.value)
+    const tokens = plg.active.addOns.includes('davinci_tokens')
+    if (plg.isTrial || (commerceOnTrial.value && !tokens)) return plg.isExpired ? trial(TRIAL_CREDITS, true) : trial(trialCreditsUsed.value)
+    if (tokens || accounts.hasSubscription('davinci')) return pack(packCreditsUsed.value)
     return none
   })
 
@@ -233,7 +236,7 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
   const userProperties = computed<CatalogUserProperties>(() => {
     const tier = plg.active.tiers.commerce
     return {
-      mcc_plan: plg.isTrial ? 'trial' : tier === 'essential' ? 'essentials' : tier ?? 'none',
+      mcc_plan: plg.isTrial || commerceOnTrial.value ? 'trial' : tier === 'essential' ? 'essentials' : tier ?? 'none',
       davinci_entitlement: entitlement.value,
       davinci_copilot_pack: wallet.value.kind === 'pack' ? 'starter' : 'none',
       davinci_catalog_flag: flagOn.value ? 'on' : 'off',

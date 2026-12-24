@@ -67,7 +67,7 @@ const childPages = computed<ChildPage[]>(() => [
     title: 'Templates',
     description: 'Reusable email content and dynamic blocks for fast composition.',
     to: `${base.value}/contents`,
-    count: contentStore.items.length,
+    count: contentStore.activeItems.length,
     color: 'cyan',
   },
   {

@@ -111,9 +111,9 @@ defineEmits<{
   background: rgba(var(--mp-rgb-color-dark-textPrimary), 0.08);
 }
 
-/* Below the split breakpoint one line no longer holds the count, the actions and Clear:
+/* On a tablet, held either way, one line no longer holds the count, the actions and Clear:
    the pill becomes a panel whose actions wrap, centred, as wide as they need. */
-@media (max-width: #{$mp-layout-breakpointSplit}) {
+@media (max-width: 1199px) {
   .mp-floating-bulk-bar {
     height: auto;
     width: max-content;

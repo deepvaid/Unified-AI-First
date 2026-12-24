@@ -104,8 +104,11 @@ export function savedCounts(typed: Balances, opened: Balances | undefined, live:
   return Object.fromEntries(Object.entries(typed).map(([at, units]) => [at, live && units === (opened?.[at] ?? 0) ? live[at] ?? 0 : units]))
 }
 
-/** The units web orders took, by `<account>:<order id>`, for a cancellation to put back. */
-export type WebOrderStock = Record<string, { channelId: string | null; taken: TakenUnits[] }>
+/**
+ * The units web orders took, by `<account>:<order id>`, for a cancellation to put back. `settled`: they
+ * were, or the store's stock was counted afresh, so what is left to say is where they were picked.
+ */
+export type WebOrderStock = Record<string, { channelId: string | null; taken: TakenUnits[]; settled?: true }>
 
 export function isWebOrderStock(value: unknown): value is WebOrderStock {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

@@ -29,6 +29,8 @@ const { useProfitStore } = await import('@/stores/useProfit')
 const { amountOf } = await import('@/profit/statement')
 const { SAMPLE_OPERATING, operatingTotal, profitStorageKey } = await import('@/profit/inputs')
 const { BUSINESS, REVENUE_30D, adSpend } = await import('@/business/profile')
+const { CATALOGUE } = await import('@/business/catalogue')
+const { localDateKey } = await import('@/utils/localDate')
 
 function startApp() {
   const previous = getActivePinia()
@@ -198,10 +200,17 @@ test('goals reconcile with reports and edits follow only the active account', as
   assert.equal(profit.viewFor(30, 30).left.amount, profit.statementFor(1).contribution)
   const targets = { revenue: 7_000_000, contribution: 1_600_000 }
   assert.ok(profit.saveGoals(targets))
+  profit.chooseGoalPeriod('month')
+  // The dashboard shows the goals for its own dates: the choice stays.
+  profit.goalPeriod = 'quarter'
   accounts.activeId = 'another-account'
   assert.equal(profit.targets.revenue, 6_000_000)
+  assert.equal(profit.goalPeriod, 'year')
   accounts.activeId = account
   assert.deepEqual(profit.targets, targets)
+  // The period chosen is kept with the account, as its targets are.
+  assert.equal(profit.goalPeriod, 'month')
+  profit.goalPeriod = 'year'
   assert.equal(profit.progress.revenue.actual, annual)
 })
 
@@ -220,4 +229,150 @@ test('a new, copied, renamed or deleted product changes nothing the shop has alr
   assert.deepEqual(past(), before)
   commerce.deleteProduct(1003)
   assert.deepEqual(past(), before)
+})
+
+test('money given back comes off profit in full: the goods still cost what they cost', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  // A shop product with a cost price, and a demo store's own product, which has none here.
+  const buy = (id: number, line: { product: string; sku: string; price: string; productId: number }) => commerce.createCheckoutOrder({
+    id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
+    lineItems: [{ ...line, id: 1, qty: 1 }], total: line.price, shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+    payment: { paymentStatus: 'Paid', paymentMethod: 'Visa ending 4242', provider: 'stripe', paymentId: '' },
+  } as never)
+  const known = commerce.products.find((p) => p.id === 1005)!
+  const cogs = () => amountOf(profit.statementFor(0), 'cogs')!
+  const costed = () => profit.statementFor(0).detail.cogs.known
+  const start = costed()
+  buy(990001, { product: known.name, sku: known.sku!, price: '449.00', productId: known.id })
+  const cost = CATALOGUE[5]!.cost!
+  assert.ok(Math.abs(costed() - start - cost) < 0.01, `a shop product costs its cost price, ${cost}: ${costed() - start}`)
+  buy(990002, { product: 'Merino Crewneck', sku: 'NF-TEST', price: '228.00', productId: 3001 })
+  const before = { cogs: cogs(), revenue: profit.statementFor(0).revenue }
+  for (const id of [990001, 990002]) assert.equal(commerce.refundOrder(id, '100.00', 'Goodwill').ok, true)
+  const after = profit.statementFor(0)
+  assert.equal(after.revenue, before.revenue - 200)
+  assert.equal(cogs(), before.cogs)
+})
+
+test('a full refund keeps the goods’ cost, unless they went back into stock or never left', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const cost = () => profit.statementFor(0).detail.cogs.known
+  const find = (test: (order: (typeof commerce.orders)[number]) => boolean) => commerce.orders.find((o) => o.lineItems.every((l) => l.productId === undefined && l.sku !== '') && test(o))!
+  const recent = new Set(Array.from({ length: 25 }, (_, back) => localDateKey(new Date(Date.now() - back * 86_400_000))))
+  const paid = (o: (typeof commerce.orders)[number]) => o.paymentStatus === 'Paid' && recent.has(o.date.slice(0, 10)) && !o.paymentId
+  const refund = (order: (typeof commerce.orders)[number]) => assert.equal(commerce.refundOrder(order.id, Math.abs(parseFloat(order.total)).toFixed(2), 'Changed mind').ok, true)
+
+  const shipped = find((o) => paid(o) && !o.pos && o.fulfillmentStatus === 'Shipped' && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
+  let before = cost()
+  const sent = () => profit.statementFor(0).detail.shipping.orders
+  const fees = () => profit.statementFor(0).detail.paymentFees.reduce((sum, group) => sum + group.fee, 0)
+  const paidFees = fees()
+  const orders = sent()
+  refund(shipped)
+  assert.ok(Math.abs(cost() - before) < 0.01, 'only the money went back')
+  assert.equal(sent(), orders, 'and what sending it cost stays')
+
+  const waiting = find((o) => paid(o) && !o.pos && commerce.isToSend(o) && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
+  before = cost()
+  refund(waiting)
+  assert.ok(before - cost() > 100, 'it never left')
+  assert.equal(sent(), orders, 'nor was it counted as sent')
+  assert.ok(Math.abs(fees() - paidFees) < 0.01, 'the gateway keeps its fee, sent or not')
+
+  const till = () => find((o) => paid(o) && !!o.pos && o.lineItems.length > 0)
+  for (const [restockAt, kept] of [['loc-bondi', false], [undefined, true]] as const) {
+    const sale = till()
+    before = cost()
+    assert.equal(commerce.refundPosOrder(sale.id, { units: sale.lineItems.map((l) => l.qty), restockAt }).ok, true)
+    assert.equal(before - cost() < 0.01, kept, restockAt ? 'back on the shelf' : 'brought back, not fit to sell')
+  }
+})
+
+test('what refunded goods cost is the same sum in the statement and by category, and a return on its way still counts', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  for (const days of [3, 30]) {
+    const view = profit.viewFor(0, days)
+    const byCategory = view.categories.reduce((sum, row) => sum + row.grossProfit, 0)
+    assert.ok(Math.abs(byCategory - view.grossProfit) <= 1, `${days} days: ${byCategory} and ${view.grossProfit}`)
+  }
+  const refunded = () => profit.statementFor(0).detail.cogs.refunded
+  const waiting = commerce.orders.filter((o) => o.paymentStatus === 'Refunded' && o.fulfillmentStatus === 'Return Requested')
+  assert.ok(waiting.length > 0)
+  let before = refunded()
+  for (const order of waiting) order.refunds = order.refunds!.map((refund) => ({ ...refund, restocked: true }))
+  assert.ok(before - refunded() > 100, 'once back in stock, not any more')
+
+  // Three of one thing at the register, one brought back and put on the shelf.
+  const cost = () => profit.statementFor(0).detail.cogs.known
+  const tee = commerce.posOrders.flatMap((o) => o.lineItems).find((l) => l.sku)!
+  const sale = commerce.addPosOrder({ locationId: 'loc-bondi', registerId: 'reg-bondi-1', staffId: 'assoc-1', total: 3 * Number(tee.price), tender: 'cash', itemCount: 3, lines: [{ sku: tee.sku, name: tee.product, qty: 3, price: Number(tee.price) }] })
+  before = cost()
+  assert.equal(commerce.refundPosOrder(sale.id, { amount: Number(tee.price), units: [1], restockAt: 'loc-bondi' }).ok, true)
+  const back = before - cost()
+  assert.ok(back > 0)
+  assert.equal(commerce.refundPosOrder(sale.id, { amount: Number(tee.price), units: [1] }).ok, true)
+  assert.ok(Math.abs(before - back - cost()) < 0.01, 'brought back, not fit to sell: still spent')
+})
+
+test('a payment fee is counted once a gateway took the money: cancelling and refunding change nothing, and a transfer has none', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const fees = () => profit.statementFor(0).detail.paymentFees.reduce((sum, group) => sum + group.fee, 0)
+  const buy = (id: number, payment: object) => commerce.createCheckoutOrder({
+    id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
+    lineItems: [{ id: 1, product: 'Merino Crewneck', sku: 'NF-TEST', price: '100.00', productId: 3001, qty: 1 }], total: '100.00', shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+    payment: { paymentStatus: 'Paid', paymentId: '', ...payment },
+  } as never)
+  const start = fees()
+  const near = (expected: number, step: string) => assert.ok(Math.abs(fees() - start - expected) < 0.001, `${step}: ${fees() - start}`)
+  buy(990011, { paymentMethod: 'Visa ending 4242', provider: 'stripe' })
+  near(3.2, 'paid by card')
+  assert.equal(commerce.refundOrder(990011, '40.00', 'Goodwill').ok, true)
+  near(3.2, 'refunded in part')
+  assert.equal(commerce.cancelOrder(990011), true)
+  near(3.2, 'cancelled')
+  assert.equal(commerce.refundOrder(990011, '60.00', 'Goodwill').ok, true)
+  near(3.2, 'refunded in full')
+  buy(990012, { paymentMethod: 'Direct bank transfer', provider: 'bank_deposit' })
+  near(3.2, 'a bank transfer')
+  assert.equal(commerce.refundOrder(990012, '100.00', 'Goodwill').ok, true)
+  near(3.2, 'a bank transfer refunded')
+})
+
+test('an order costs shipping when something in it is sent: not for a gift card or a service alone, and pay later has its own fee', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const [gift, tune, lock] = [/Gift Card/, /Tune-Up/, /Lock/].map((name) => commerce.products.find((p) => p.publishStatus !== 'Draft' && name.test(p.name))!)
+  const buy = (id: number, items: { name: string; sku?: string; id: number }[], method = 'Visa ending 4242') => {
+    commerce.createCheckoutOrder({
+      id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
+      lineItems: items.map((p, i) => ({ id: i + 1, product: p.name, sku: p.sku, price: '50.00', productId: p.id, qty: 1 })), total: (50 * items.length).toFixed(2), shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+      payment: { paymentStatus: 'Paid', paymentId: '', paymentMethod: method, provider: 'stripe' },
+    } as never)
+    commerce.markOrderFulfilled(id)
+    assert.match(commerce.shownFulfillmentOf(commerce.getOrderById(id)!).status, /Shipped|Fulfilled|Delivered/)
+  }
+  const sent = () => profit.statementFor(0).detail.shipping.orders
+  const start = sent()
+  buy(990021, [gift!])
+  buy(990022, [gift!, tune!])
+  assert.equal(sent(), start)
+  // A variant or a copy of the gift card, and one sold before its product was deleted.
+  buy(990024, [{ ...gift!, sku: `${gift!.sku}-100` }])
+  buy(990025, [commerce.duplicateProduct(gift!.id)!])
+  commerce.deleteProduct(gift!.id)
+  assert.equal(sent(), start)
+  buy(990023, [tune!, lock!], 'Klarna')
+  assert.equal(sent(), start + 1)
+  const klarna = profit.statementFor(0).detail.paymentFees.find((group) => group.label === 'Klarna')!
+  assert.deepEqual([klarna.payments, klarna.charged, klarna.rate], [1, 100, '5.99% + 30¢'])
+  assert.ok(Math.abs(klarna.fee - 6.29) < 1e-9)
 })

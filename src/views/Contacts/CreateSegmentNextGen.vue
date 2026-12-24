@@ -256,7 +256,7 @@ watch(aiPrompt, () => {
 }, { flush: 'sync' })
 
 function previewWithAi() {
-  if (aiPrompt.value.trim() === '') return
+  if (aiPrompt.value.trim() === '' || aiState.value === 'loading') return
   aiState.value = 'loading'
   aiRule.value = null
   clearTimeout(aiTimer)
@@ -346,7 +346,8 @@ function save() {
 <template>
   <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
     <MpErrorState
-      icon="users"
+      emphasis="prominent"
+      illustration="not-found"
       title="Segment not found"
       description="This segment may have been deleted, or the link is incorrect."
       action-label="Back to Segments"
@@ -368,8 +369,8 @@ function save() {
       <div class="sg-body mx-auto d-flex flex-column ga-6">
         <!-- Segment details -->
         <v-card flat border rounded="lg" class="mp-card-inset">
-          <MpFormSection title="Segment details" :heading-level="2" />
           <MpFormGrid :cols="1">
+            <MpFormSection title="Segment details" :heading-level="2" />
             <v-text-field
               v-model="name"
               label="Segment name *"
@@ -822,7 +823,7 @@ function save() {
         <v-btn
           variant="tonal"
           class="text-none"
-          :disabled="aiPrompt.trim() === '' || aiState === 'loading'"
+          :disabled="aiPrompt.trim() === ''"
           :loading="aiState === 'loading'"
           @click="previewWithAi"
         >

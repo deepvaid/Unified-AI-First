@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { CATALOGUE } from '@/business/catalogue'
-import { amountRefunded } from '@/commerce/orderRules'
+import { CATALOGUE, isSent } from '@/business/catalogue'
+import { amountRefunded, hasLeft, refundedByHand } from '@/commerce/orderRules'
 import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
@@ -14,7 +14,7 @@ import {
   type OperatingCosts,
   type ProfitInputs,
 } from '@/profit/inputs'
-import { goalWindow, progressFor, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
+import { goalWindow, progressFor, readGoalPeriod, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
 import { buildOwnerView, type OwnerPeriod, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
 import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
@@ -46,15 +46,27 @@ export const useProfitStore = defineStore('profit', () => {
   /** The shop's own catalogue as it is now. A product is known by its id, 1000 + its place in CATALOGUE, wherever it stands in the list. */
   const catalogue = computed(() => commerce.products.filter((product) => CATALOGUE[product.id - 1000]))
 
-  /** Each catalogue product's cost and category, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
+  /** Each catalogue product's cost and category, and whether it is sent at all, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
   const catalogueBySku = computed(() => {
-    const facts = new Map<string, { cost?: number; category: string }>(CATALOGUE.map((item, index) => [skuAt(index), item]))
+    const facts = new Map<string, { cost?: number; category: string; sent: boolean }>(CATALOGUE.map((item, index) => [skuAt(index), { ...item, sent: isSent(item) }]))
     for (const { id, sku, category } of catalogue.value) {
-      const fact = { cost: CATALOGUE[id - 1000]!.cost, category }
+      const fact = { cost: CATALOGUE[id - 1000]!.cost, category, sent: isSent(CATALOGUE[id - 1000]!) }
       facts.set(skuAt(id - 1000), fact).set(sku, fact)
     }
     return facts
   })
+
+  const typeById = computed(() => new Map(commerce.products.map((product) => [product.id, product.productType])))
+  /** Whether a line goes in a box: by its product's type, so also for a variant or a copy; by the catalogue once the product is deleted, and for an older order, which knows its SKU alone. */
+  function isBoxed(line: Order['lineItems'][number]): boolean {
+    if (line.productId !== undefined) {
+      const type = typeById.value.get(line.productId)
+      if (type) return type !== 'Digital' && type !== 'Service'
+      const seeded = CATALOGUE[line.productId - 1000]
+      if (seeded) return isSent(seeded)
+    }
+    return catalogueBySku.value.get(line.sku)?.sent !== false
+  }
 
   // What the shop pays for a product, by SKU: the web catalogue (src/business/catalogue.ts, where
   // seven products have none) and the stores' range (src/business/storeSales.ts).
@@ -68,7 +80,8 @@ export const useProfitStore = defineStore('profit', () => {
   // ── Orders as sale facts ───────────────────────────────────────────────────
   const isPaidSource = (source: string | undefined): source is PaidSource => PAID_SOURCES.includes(source as PaidSource)
 
-  function toFact(order: Order, daysAgo: number): OwnerSale {
+  /** `buyer`: what is only known from looking through every order, for the figures that need it. */
+  function toFact(order: Order, daysAgo: number, buyer: Pick<OwnerSale, 'paidSource' | 'returning'> = { paidSource: null, returning: false }): OwnerSale {
     const kind = order.channelType === 'offline_store' ? 'store' : order.channelType === 'marketplace' ? 'marketplace' : 'web'
     const booked = parseFloat(order.total)
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue, and a
@@ -79,10 +92,31 @@ export const useProfitStore = defineStore('profit', () => {
     const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
     // Where the shelf price has the tax in it, a line's price does too.
     const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / (totals.total + (totals.surcharge ?? 0)) : 1
-    // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent.
+    // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent,
+    // except for units that went back into stock.
     const share = counts && booked > 0 ? amountRefunded(order) / booked : 0
+    const linesOf = (kept: number) => order.lineItems.map((line, i) => {
+      // A demo store's own product is not in the shop's catalogue; one of the shop's sold in a web store is.
+      const own = line.productId === undefined || catalogueBySku.value.has(line.sku)
+      const back = (order.refunds ?? []).reduce((units, refund) => units + (refund.restocked ? refund.units?.[i] ?? 0 : 0), 0)
+      const gone = Math.max(0, line.qty - back)
+      const sold = line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed
+      const unitCost = own ? costBySku.value.get(line.sku) : undefined
+      return {
+        label: line.product,
+        revenue: sold * kept,
+        ...(kept < 1 || back ? { sold: line.qty ? sold * gone / line.qty : 0 } : {}),
+        cost: unitCost === undefined ? null : unitCost * gone,
+        category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
+        sku: line.sku,
+        qty: line.qty,
+      }
+    })
+    // Refunded in full after the goods left: the money went back, the goods only if they are in stock again. What sending them cost stays spent.
+    const refundedInFull = order.paymentStatus === 'Refunded'
+    const left = (counts || refundedInFull) && (kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status))
+    const lost = refundedInFull && left ? linesOf(0).filter((line) => line.cost || line.sold) : []
     const tax = charged * (1 - share)
-    const source = analytics.orderSources.get(order.id)
     return {
       id: order.id,
       channel: order.salesChannel,
@@ -90,30 +124,19 @@ export const useProfitStore = defineStore('profit', () => {
       location: order.pos ? retail.locationName(order.pos.locationId) : null,
       booked,
       counts,
+      ...(!counts && ['Paid', 'Partially Refunded', 'Refunded'].includes(order.paymentStatus) ? { paymentTaken: true } : {}),
       tax,
       ...(share ? { returned: (booked - charged) * share } : {}),
-      lines: counts
-        ? order.lineItems.map((line) => {
-            // A demo store's own product (it carries a product id) is not in the shop's catalogue.
-            const own = line.productId === undefined
-            const unitCost = own ? costBySku.value.get(line.sku) : undefined
-            return {
-              label: line.product,
-              revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed * (1 - share),
-              cost: unitCost === undefined ? null : unitCost * line.qty,
-              category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
-              sku: line.sku,
-              qty: line.qty,
-            }
-          })
-        : [],
-      payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
+      lines: counts ? linesOf(1 - share) : [],
+      ...(lost.length ? { lost } : {}),
+      // A bank transfer, a paid invoice or a draft marked as paid never went through a gateway.
+      payment: kind === 'marketplace' ? 'marketplace' : refundedByHand(order) ? 'none' : paymentKindOf(order.paymentMethod),
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
-      shipped: kind !== 'store' && order.fulfillmentStatus === 'Shipped',
-      paidSource: isPaidSource(source) ? source : null,
+      // An order of gift cards or services alone has nothing to send.
+      shipped: kind !== 'store' && left && (!order.lineItems.length || order.lineItems.some(isBoxed)),
+      ...buyer,
       daysAgo,
-      returning: analytics.returningOrderIds.has(order.id),
       refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',
       awaitingDispatch: counts && commerce.isToSend(order),
     }
@@ -124,7 +147,9 @@ export const useProfitStore = defineStore('profit', () => {
     const held: OwnerSale[] = []
     for (const order of commerce.orders) {
       const daysAgo = daysAgoOf(order.date)
-      if (daysAgo >= 0 && daysAgo < BUSINESS.historyDays) held.push(toFact(order, daysAgo))
+      if (daysAgo < 0 || daysAgo >= BUSINESS.historyDays) continue
+      const source = analytics.orderSources.get(order.id)
+      held.push(toFact(order, daysAgo, { paidSource: isPaidSource(source) ? source : null, returning: analytics.returningOrderIds.has(order.id) }))
     }
     return held
   })
@@ -183,10 +208,23 @@ export const useProfitStore = defineStore('profit', () => {
   const today = new Date()
   const goalKey = computed(() => `mp_goals_v1:${accounts.activeId}:${today.getFullYear()}`)
   const targets = ref(readGoals(browserStorage(), goalKey.value))
-  const goalPeriod = ref<GoalPeriod>('year')
+  const goalPeriodKey = () => `mp_goal_period_v1:${accounts.activeId}`
+  const goalPeriod = ref<GoalPeriod>(readGoalPeriod(browserStorage(), goalPeriodKey()))
+  /** The period last chosen on the goals: the dashboard shows them for its own dates, which is not a choice. */
+  const chosenPeriods = new Map<string, GoalPeriod>()
+  function showKeptGoalPeriod() {
+    goalPeriod.value = chosenPeriods.get(goalPeriodKey()) ?? readGoalPeriod(browserStorage(), goalPeriodKey())
+  }
+  function chooseGoalPeriod(period: GoalPeriod) {
+    goalPeriod.value = period
+    chosenPeriods.set(goalPeriodKey(), period)
+    try {
+      browserStorage()?.setItem(goalPeriodKey(), period)
+    } catch { /* Kept for this session only. */ }
+  }
   watch(goalKey, key => {
     targets.value = readGoals(browserStorage(), key)
-    goalPeriod.value = 'year'
+    showKeptGoalPeriod()
   }, { flush: 'sync' })
 
   function saveGoals(next: GoalTargets) {
@@ -281,10 +319,22 @@ export const useProfitStore = defineStore('profit', () => {
     return splitStatements.value[by][window]!
   }
 
+  /**
+   * Net revenue less cost of goods on some of the account's register sales, worked out as the statement does.
+   * `period` is every register sale of the same dates: an item with no cost price is estimated from them.
+   */
+  function grossProfitOn(orders: readonly Order[], period: readonly Order[]): number {
+    const facts = new Map(period.map((order) => [order.id, toFact(order, 0)]))
+    const rows = orders.map((order) => facts.get(order.id) ?? toFact(order, 0))
+    const { revenue, cogs } = buildStatement(rows, [...facts.values()], inputs.value, { whole: false, adSpend: adSpendBetween(0, 0) }).detail
+    return revenue.net - cogs.known - cogs.estimated
+  }
+
   return {
     inputs,
+    grossProfitOn,
     ownerView, viewFor,
-    targets, goalPeriod, calendar, progress, saveGoals, totalsFor,
+    targets, goalPeriod, showKeptGoalPeriod, chooseGoalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,
     groupsFor,
     saveOperating,

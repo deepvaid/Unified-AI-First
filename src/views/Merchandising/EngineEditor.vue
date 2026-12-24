@@ -608,7 +608,8 @@ function performDelete() {
 
   <MpErrorState
     v-if="notFound"
-    icon="sparkles"
+    emphasis="prominent"
+    illustration="not-found"
     title="Engine not found"
     description="This engine may have been deleted, or the link is incorrect."
     action-label="Back to Recommendations"

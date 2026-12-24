@@ -69,6 +69,7 @@ function flatten(nodes: SpecTreeNode[], depth = 0): { node: SpecTreeNode; depth:
             <code>{{ entry.path }}</code>
             <span v-if="entry.note" class="tpl-spec__note">{{ entry.note }}</span>
           </div>
+          <span v-if="!spec.usedBy.length">No product page yet</span>
           <p v-if="spec.usedByCount" class="tpl-spec__note mb-0">
             and {{ spec.usedByCount - spec.usedBy.length }} more views follow this archetype
           </p>

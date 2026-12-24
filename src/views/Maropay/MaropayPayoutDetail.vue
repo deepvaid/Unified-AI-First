@@ -314,14 +314,16 @@ const supportReferences = computed(() => {
     <v-card flat border rounded="lg">
       <MpEmptyState
         v-if="!canView"
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="Payouts are for owners and finance"
         description="Store operations users can see payments for their stores, but not balances or payouts."
         :heading-level="2"
       />
       <MpEmptyState
         v-else-if="isUpcoming"
-        icon="calendar-check"
+        emphasis="prominent"
+        illustration="empty-payments"
         title="No payout is coming up"
         description="Everything in your balance has already been paid out."
         action-label="Back to payouts"
@@ -331,7 +333,8 @@ const supportReferences = computed(() => {
       />
       <MpErrorState
         v-else
-        icon="file-x"
+        emphasis="prominent"
+        illustration="not-found"
         title="We couldn’t find this payout"
         description="It may belong to another account, or the link is incorrect."
         action-label="Back to payouts"

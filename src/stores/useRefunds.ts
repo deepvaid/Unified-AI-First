@@ -36,7 +36,7 @@ export const useRefundsStore = defineStore('refunds', () => {
   const names: Names = { staff: retail.staffName, location: retail.locationName }
 
   const refunds = computed<RefundRow[]>(() => commerce.orders
-    .flatMap((order) => refundsOf(order, names))
+    .flatMap((order) => refundsOf(order, names).reverse())
     .sort((a, b) => b.day.localeCompare(a.day) || b.orderId - a.orderId))
   const sales = computed<SaleRow[]>(() => commerce.orders.flatMap((order) => saleOf(order, names) ?? []))
 

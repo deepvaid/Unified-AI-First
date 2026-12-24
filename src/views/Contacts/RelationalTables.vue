@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useCdpEntitiesStore, type RelationalTable, type RelationalColumn, type RelationalColumnType } from '@/stores/useCdpEntities'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -14,7 +14,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -36,6 +36,7 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownTables = computed(() => matchingRows(store.tables, headers, search.value))
 const { loading } = useInitialLoad()
 
 // Create drawer
@@ -85,15 +86,16 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Tables"
-        :total-count="matchingCount(store.tables, visibleHeaders, search)"
+        :total-count="shownTables.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.tables"
+        :items="shownTables"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"
@@ -111,6 +113,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="table"
             :title="search ? 'No tables match your search' : 'No relational tables yet'"
             :description="search ? 'Try a different search term.' : 'Create a relational table to store structured data linked to your contacts.'"

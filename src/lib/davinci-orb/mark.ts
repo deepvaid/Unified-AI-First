@@ -36,7 +36,7 @@ const SHIMMER_MINR = 1.2
 
 // Reference Glow PRNG — fract(sin(s·127.1+311.7)·43758.5453), seeded by index so
 // the field is deterministic.
-function rng(s: number): number {
+export function rng(s: number): number {
   const x = Math.sin(s * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
 }
@@ -75,7 +75,8 @@ function buildMist(): MistDot[] {
   }
   return dots
 }
-function getMist(): MistDot[] {
+/** The mist and shimmer dots, in the 512-space: loader.ts lights the same ones. */
+export function getMist(): MistDot[] {
   return mistGeom ?? (mistGeom = buildMist())
 }
 
@@ -98,7 +99,7 @@ function buildShimmer(): ShDot[] {
   }
   return arr
 }
-function getShimmer(): ShDot[] {
+export function getShimmer(): ShDot[] {
   return shimmerGeom ?? (shimmerGeom = buildShimmer())
 }
 
@@ -128,7 +129,11 @@ function getMistSprite(w: number, h: number, color: string): HTMLCanvasElement {
 }
 
 // ── shared ticker (one rAF for every live instance) ──────────────────────────
-const instances = new Set<MarkOrb>()
+// loader.ts (MpLoader's ring) runs on it too, so a page has one loop whatever it shows.
+export interface Ticking {
+  render(dt: number): void
+}
+const instances = new Set<Ticking>()
 let rafId = 0
 let lastTs = 0
 let hidden = false
@@ -140,13 +145,15 @@ function frame(ts: number): void {
   if (hidden) return
   for (const inst of instances) inst.render(dt)
 }
-function ensureTicker(): void {
+export function startTicking(inst: Ticking): void {
+  instances.add(inst)
   if (!rafId) {
     lastTs = 0
     rafId = requestAnimationFrame(frame)
   }
 }
-function maybeStop(): void {
+export function stopTicking(inst: Ticking): void {
+  instances.delete(inst)
   if (rafId && instances.size === 0) {
     cancelAnimationFrame(rafId)
     rafId = 0
@@ -204,8 +211,7 @@ class MarkOrb implements MarkOrbHandle {
     if (this.reduced) {
       this.draw(true)
     } else {
-      instances.add(this)
-      ensureTicker()
+      startTicking(this)
     }
   }
 
@@ -288,8 +294,7 @@ class MarkOrb implements MarkOrbHandle {
     this.dead = true
     this.ro?.disconnect()
     this.ro = null
-    instances.delete(this)
-    maybeStop()
+    stopTicking(this)
   }
 }
 

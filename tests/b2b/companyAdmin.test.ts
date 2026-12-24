@@ -78,6 +78,9 @@ test('one invoice per order, due through month end, one payment releases credit'
   assert.equal(companyCredit(terms, [voided], 'USD').available.amount, 1000000)
   invoice.receipt = { method: 'Cheque', date: '2027-01-19' }
   assert.equal(invoiceStatus(invoice, '2027-01-19'), 'Paid')
+  // Its order was refunded in full: the money went back, and nothing is due.
+  assert.equal(invoiceStatus(invoice, '2027-01-19', true), 'Refunded')
+  assert.equal(invoiceStanding(invoice, '2027-01-19', true), 'Refunded')
   assert.equal(companyCredit(terms, [invoice], 'USD').available.amount, 1000000)
   assert.equal(isCompanyRecords({ ...emptyRecords(), invoices: [{ ...invoice, due: 'invalid' }] }), false)
 })

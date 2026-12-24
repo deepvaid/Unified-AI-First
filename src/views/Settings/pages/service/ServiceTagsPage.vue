@@ -232,7 +232,8 @@ function performDelete() {
           />
           <MpEmptyState
             v-else
-            icon="tag"
+            emphasis="prominent"
+            illustration="empty-generic"
             :heading-level="3"
             title="No tags yet"
             description="Create tags like VIP or Refund so agents can spot and group tickets at a glance."

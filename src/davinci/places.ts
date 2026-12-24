@@ -111,7 +111,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Commerce › Orders › Sales Orders': { about: 'Every order from every channel: find one, open it, and see what still needs doing.', words: ['orders', 'sales orders', 'order list', 'my orders', 'all orders'] },
   'Commerce › Orders › Draft Orders': { about: 'Orders you are putting together for a customer, not yet placed.', words: ['draft orders', 'drafts', 'draft order'] },
   'Commerce › Orders › Fulfillment': { about: 'Orders to pack and ship: pick a carrier, add tracking, mark as delivered.', words: ['fulfillment', 'fulfilment', 'fulfillments', 'shipping', 'shipments', 'pack and ship', 'to ship'] },
-  'Commerce › Subscriptions › Subscribers': { about: 'Everyone on a subscription, with their next delivery and any renewal that failed.', words: ['subscribers', 'subscriptions', 'subscription list', 'renewals'], tour: 'subscriptions' },
+  'Commerce › Subscriptions › Subscribers': { about: 'Everyone on a subscription, with their next delivery and any renewal on hold or failed.', words: ['subscribers', 'subscriptions', 'subscription list', 'renewals'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Plans': { label: 'Subscription plans',  about: 'The plans shoppers subscribe on: how often they deliver and what they save.', words: ['subscription plans', 'plans', 'subscription plan', 'subscriptions'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Settings': { label: 'Subscription settings',  about: 'What subscribers may change themselves: skip, pause, quantity, address, cancel.', words: ['subscription settings', 'subscriber settings', 'self-service settings'], tour: 'subscriptions' },
   'Commerce › B2B › Invoices': { label: 'B2B invoices', about: 'See outstanding trade invoices and record payments on account.', words: ['trade invoices', 'company invoices', 'overdue invoices', 'b2b invoices', 'invoice payments'] },
@@ -168,9 +168,16 @@ export const PLACE_NOTES: Record<string, Note> = {
 const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
   {
     label: 'Failed renewals', trail: 'Commerce › Subscriptions › Subscribers › Failed renewals',
-    about: 'The subscriptions whose last renewal failed, with the reason for each, so you can fix them.',
+    about: 'The subscriptions whose last renewal payment failed, with when each is tried again, so you can fix them.',
     words: ['failed renewals', 'failed renewal', 'failed payments', 'failed subscriptions', 'renewals that failed'],
     to: (accountId) => ({ name: 'Subscribers', params: { accountId }, query: { tab: 'failed' } }),
+    needs: ['commerce', 'retail'], tour: 'subscriptions',
+  },
+  {
+    label: 'Renewals on hold', trail: 'Commerce › Subscriptions › Subscribers › On hold',
+    about: 'The subscriptions whose renewal waits because its product is out of stock or no longer sold.',
+    words: ['renewals on hold', 'subscriptions on hold', 'held renewals', 'renewals waiting for stock'],
+    to: (accountId) => ({ name: 'Subscribers', params: { accountId }, query: { tab: 'on-hold' } }),
     needs: ['commerce', 'retail'], tour: 'subscriptions',
   },
   {

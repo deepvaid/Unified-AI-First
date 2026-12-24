@@ -144,19 +144,19 @@ type CreateItem = {
   title: string
   sub: string
   kbd: string
-  action: () => void
+  to: RouteLocationRaw
 }
 
 const { own: ownAccount, products: accountProducts, orders: accountOrders, contacts: accountContacts } = useAccountRecords(currentAccountId)
-const createItems = computed<CreateItem[]>(() => ALL_CREATE_ITEMS.filter((item) => item.key !== 'dashboard' || !ownAccount.value))
-const ALL_CREATE_ITEMS: CreateItem[] = [
+/** What the account can create: a page that is closed to it is not offered, nor a dashboard to an account that keeps to its own records. */
+const createItems = computed<CreateItem[]>(() => ([
   {
     key: 'dashboard',
     icon: 'layout-dashboard',
     title: 'Dashboard',
     sub: 'Name it and start adding widgets',
     kbd: 'D',
-    action: () => router.push({ name: 'DashboardsList', params: { accountId: currentAccountId.value }, query: { create: '1' } }),
+    to: { name: 'DashboardsList', params: { accountId: currentAccountId.value }, query: { create: '1' } },
   },
   {
     key: 'campaign',
@@ -164,7 +164,7 @@ const ALL_CREATE_ITEMS: CreateItem[] = [
     title: 'Email campaign',
     sub: 'One-off or A/B broadcast',
     kbd: 'E',
-    action: () => router.push({ name: 'CreateEmailCampaign', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateEmailCampaign', params: { accountId: currentAccountId.value } },
   },
   {
     key: 'segment',
@@ -172,7 +172,7 @@ const ALL_CREATE_ITEMS: CreateItem[] = [
     title: 'Segment',
     sub: 'Build from CDP traits',
     kbd: 'S',
-    action: () => router.push({ name: 'CreateSegmentNextGen', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateSegmentNextGen', params: { accountId: currentAccountId.value } },
   },
   {
     key: 'automation',
@@ -180,7 +180,7 @@ const ALL_CREATE_ITEMS: CreateItem[] = [
     title: 'Automation',
     sub: 'Multi-step journey',
     kbd: 'A',
-    action: () => router.push({ name: 'CreateJourney', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateJourney', params: { accountId: currentAccountId.value } },
   },
   {
     key: 'list',
@@ -188,13 +188,13 @@ const ALL_CREATE_ITEMS: CreateItem[] = [
     title: 'Contact list',
     sub: 'Upload or filter',
     kbd: 'L',
-    action: () => router.push({ name: 'CreateList', params: { accountId: currentAccountId.value } }),
+    to: { name: 'CreateList', params: { accountId: currentAccountId.value } },
   },
-]
+] satisfies CreateItem[]).filter((item) => (!ownAccount.value || item.key !== 'dashboard') && routeAccess(router, accountsStore, item.to).open))
 
 function runCreateItem(item: CreateItem) {
   createOpen.value = false
-  item.action()
+  void router.push(item.to)
 }
 
 function handleCreateMenuKeydown(event: KeyboardEvent) {
@@ -274,7 +274,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
       .map((c): PaletteItem => ({
         id: `action-${c.key}`, kind: 'action', sectionLabel: q ? 'Actions' : 'Quick actions', icon: c.icon,
         title: `Create ${c.title.toLowerCase()}`, subtitle: c.sub,
-        run: () => { searchOpen.value = false; c.action() },
+        run: () => { searchOpen.value = false; void router.push(c.to) },
       }))
     items.splice(q ? items.length : 1, 0, ...actions)
   }
@@ -694,47 +694,6 @@ const searchGroups = computed(() => {
   font-size: var(--mp-fontSize-12);
 }
 
-
-/* ── Hamburger + mobile search trigger — each hidden above its own breakpoint ── */
-.appbar-hamburger-btn,
-.appbar-mobile-search-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--mp-component-control-height);
-  height: var(--mp-component-control-height);
-  flex-shrink: 0;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-primary);
-  appearance: none;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.appbar-hamburger-btn:hover,
-.appbar-hamburger-btn:focus-visible,
-.appbar-mobile-search-btn:hover,
-.appbar-mobile-search-btn:focus-visible {
-  background: var(--surface-interactive-hover);
-}
-
-/* Same shared ring as the desktop utilities (W-15). */
-.appbar-hamburger-btn:focus-visible,
-.appbar-mobile-search-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-/* The sidebar is a temporary drawer below the split breakpoint (App.vue: smAndDown), so its
-   hamburger has to exist exactly then — not only at phone width, which left 641-959px with a
-   closed drawer nothing could open. */
-@media (max-width: $mp-layout-breakpointSplit - 1px) {
-  .appbar-hamburger-btn {
-    display: inline-flex;
-  }
-}
 
 /* Mobile: collapse the inline search field to an icon-only trigger that opens
    a full-screen search overlay. The Create and utility buttons stay reachable —

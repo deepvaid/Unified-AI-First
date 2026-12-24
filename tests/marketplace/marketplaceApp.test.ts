@@ -55,7 +55,15 @@ test('Amazon and eBay are marketplace channels that own the shop\'s Amazon and e
   assert.equal(app.marketplaces.orders(amazon).length, bySource('Amazon').length)
 })
 
-test('retrying eBay\'s rejected listings clears its sync issue, and it stays clear after a reload', () => {
+/** What a merchant does on the product's page: adds the weight and the country of origin. */
+function addDetails(app: ReturnType<typeof startApp>, productIndexes: readonly number[]) {
+  for (const index of productIndexes) {
+    const product = app.commerce.products.find((p) => p.id === 1000 + index)!
+    product.detail = { ...product.detail, weight: '0.4', countryOfOrigin: 'Vietnam' } as typeof product.detail
+  }
+}
+
+test('retrying eBay\'s rejected listings once they are fixed clears its sync issue, and it stays clear after a reload', () => {
   memory.clear()
   const app = startApp()
   const ebay = app.channels.getChannel(ACCOUNT, EBAY_CHANNEL_ID)!
@@ -64,6 +72,8 @@ test('retrying eBay\'s rejected listings clears its sync issue, and it stays cle
   const failed = app.marketplaces.listings(ebay, Date.now()).filter((listing) => listing.status === 'failed')
   assert.equal(failed.length, 3)
 
+  addDetails(app, failed.map((listing) => listing.productIndex))
+  assert.ok(app.marketplaces.listings(ebay, Date.now()).filter((listing) => listing.status === 'failed').every((listing) => listing.fixed))
   app.marketplaces.retry(ebay, failed.map((listing) => listing.productIndex))
   assert.equal(app.channels.getChannel(ACCOUNT, EBAY_CHANNEL_ID)!.status, 'connected')
   assert.equal(app.channels.getChannel(ACCOUNT, EBAY_CHANNEL_ID)!.health, 'healthy')
@@ -75,6 +85,28 @@ test('retrying eBay\'s rejected listings clears its sync issue, and it stays cle
   assert.equal(reloaded.status, 'connected')
   const settled = again.marketplaces.listings(reloaded, Date.now() + RETRY_SETTLE_MS)
   assert.equal(settled.filter((listing) => listing.status === 'failed').length, 0)
+})
+
+test('a retry with nothing fixed is rejected again: eBay keeps its sync issue, and the feed says so', () => {
+  memory.clear()
+  const app = startApp()
+  const ebay = channelOf(app, EBAY_CHANNEL_ID)
+  const failed = app.marketplaces.listings(ebay, Date.now()).filter((listing) => listing.status === 'failed').map((listing) => listing.productIndex)
+  addDetails(app, failed.slice(0, 1))
+  app.marketplaces.retry(ebay, failed)
+  assert.equal(app.marketplaces.listings(ebay, Date.now()).filter((listing) => listing.status === 'pending').length, 3)
+  // It does not turn Connected while the answers are on their way.
+  assert.equal(app.channels.getChannel(ACCOUNT, EBAY_CHANNEL_ID)!.status, 'sync_issue')
+
+  const later = Date.now() + RETRY_SETTLE_MS
+  for (const from of [app, startApp()]) {
+    const channel = channelOf(from, EBAY_CHANNEL_ID)
+    assert.equal(channel.status, 'sync_issue')
+    assert.deepEqual(from.marketplaces.listings(channel, later).filter((listing) => listing.status === 'failed').map((listing) => listing.productIndex), failed.slice(1))
+    const feed = from.marketplaces.activity(channel, later).filter((entry) => entry.kind === 'failure')
+    assert.equal(feed.filter((entry) => / again: .*still missing/.test(entry.text)).length, 2)
+    assert.equal(new Set(from.marketplaces.activity(channel, later).map((entry) => entry.id)).size, from.marketplaces.activity(channel, later).length)
+  }
 })
 
 test('a marketplace connected here is kept, comes back after a reload, and can be disconnected', () => {
@@ -114,6 +146,21 @@ const channelOf = (app: ReturnType<typeof startApp>, id: string) => {
   assert.ok(isMarketplaceChannel(channel))
   return channel
 }
+
+test('the activity still says why eBay rejected a listing after it is sent again', () => {
+  memory.clear()
+  const app = startApp()
+  const ebay = channelOf(app, EBAY_CHANNEL_ID)
+  const rejections = (from: typeof app) => from.marketplaces.activity(channelOf(from, EBAY_CHANNEL_ID), Date.now()).filter((entry) => entry.kind === 'failure' && entry.text.startsWith('eBay rejected'))
+  const before = rejections(app)
+  assert.equal(before.length, 3)
+  const [first, ...rest] = app.marketplaces.listings(ebay, Date.now()).filter((listing) => listing.status === 'failed').map((listing) => listing.productIndex)
+  app.marketplaces.retry(ebay, [first!])
+  assert.deepEqual(rejections(app), before)
+  app.marketplaces.retry(ebay, rest)
+  assert.deepEqual(rejections(app), before)
+  assert.deepEqual(rejections(startApp()), before, 'after a reload too')
+})
 
 test('everything sold on Amazon and eBay is listed there, at its listed price', () => {
   memory.clear()

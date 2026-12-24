@@ -19,6 +19,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import { useToast } from '@/composables/useToast'
+import { selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const images = useImagesStore()
@@ -125,9 +126,8 @@ const filteredCards = computed(() => {
   )
 })
 
-function selectAll() {
-  selected.value = filteredCards.value.map(c => c.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, filteredCards.value))
 
 // ── Row / bulk actions ───────────────────────────────────────────
 function disableCard(card: CustomGiftCard) {
@@ -165,7 +165,9 @@ function doDelete() {
     selected.value = []
     notify(`${count} gift card${count === 1 ? '' : 's'} deleted`)
   } else if (pendingDelete.value) {
-    store.deleteGiftCards([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deleteGiftCards([id])
+    selected.value = selected.value.filter(s => s !== id)
     notify('Gift card deleted')
   }
   pendingDelete.value = null
@@ -180,7 +182,8 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredCards.value.filter(c => selected.value.includes(c.id)) : filteredCards.value
+  // Every ticked card, also the ones an earlier search ticked and this one hides: the bar counts them all.
+  const rows = selected.value.length ? store.customGiftCards.filter(c => selected.value.includes(c.id)) : filteredCards.value
   downloadCsv('Custom_Gift_Cards_Export', rows, [
     { title: 'Code', value: 'code' },
     { title: 'Contact', value: 'contact' },
@@ -207,13 +210,13 @@ const headers = [
   { title: 'Gift card', key: 'code', sortable: true },
   { title: 'Contact', key: 'contact', hideBelow: 'lg' as const },
   { title: 'Recipient', key: 'recipient', sortable: false, hideBelow: 'md' as const },
-  { title: 'Initial balance', key: 'initialValue', align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Current balance', key: 'balance' },
+  { title: 'Initial balance', key: 'initialValue', align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Current balance', key: 'balance', hideBelow: 'sm' as const },
   { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Date added', key: 'issued', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -282,6 +285,9 @@ function notify(text: string) { toast.success(text) }
               <span class="font-mono font-weight-bold text-body-2">{{ item.code }}</span>
               <div v-if="item.lastUsed" class="text-caption text-medium-emphasis">Last used {{ item.lastUsed }}</div>
               <div v-else class="text-caption text-medium-emphasis">Never used</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('balance')" class="text-caption text-medium-emphasis">{{ money(item.balance) }} of {{ money(item.initialValue) }} left</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="coupon" size="sm" class="mt-1" />
             </div>
           </div>
         </template>
@@ -301,7 +307,8 @@ function notify(text: string) { toast.success(text) }
 
         <template v-slot:item.balance="{ item }">
           <div class="gift-balance">
-            <span class="font-weight-bold text-body-2">{{ money(item.balance) }}</span>
+            <span class="font-weight-bold text-body-2">{{ money(item.balance) }}</span>{{ ' ' }}
+            <span v-if="!isVisible('initialValue')" class="d-inline-block text-caption text-medium-emphasis">of {{ money(item.initialValue) }}</span>
             <v-progress-linear
               :aria-label="`Balance: ${money(item.balance)} of ${money(item.initialValue)}`"
               :model-value="(item.balance / item.initialValue) * 100"
@@ -332,6 +339,8 @@ function notify(text: string) { toast.success(text) }
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-payments"
             icon="gift"
             :title="search || activeFilterEntries.length ? 'No gift cards match your filters' : 'No gift cards issued yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear filters.' : 'Issue store-credit gift cards to reward customers, resolve support cases, or run promotions.'"
@@ -345,9 +354,9 @@ function notify(text: string) { toast.success(text) }
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredCards.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" class="text-none" prepend-icon="download" rounded="lg" @click="exportCsv">Export</v-btn>
       <v-btn size="small" variant="flat" color="warning" class="text-none" prepend-icon="ban" rounded="lg" @click="bulkDisable">Disable</v-btn>

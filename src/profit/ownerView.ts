@@ -14,7 +14,7 @@ import type { DashboardBarListData, DashboardBreakdownData, DashboardGaugeData }
 import { formatCurrency } from '../utils/formatCurrency.ts'
 import { operatingTotal } from './inputs.ts'
 import type { ProfitInputs } from './inputs.ts'
-import { amountOf, bookOf, buildStatement, costShares, netOf, shareOf } from './statement.ts'
+import { amountOf, bookOf, buildStatement, costShares, netOf, shareOf, soldFor } from './statement.ts'
 import type { LineKey, SaleFact, SaleLine } from './statement.ts'
 
 // ── What a sale is, to this view ─────────────────────────────────────────────
@@ -28,6 +28,7 @@ export interface OwnerLine extends SaleLine {
 
 export interface OwnerSale extends SaleFact {
   lines: OwnerLine[]
+  lost?: OwnerLine[]
   /** Whole days back from today: 0 is today. */
   daysAgo: number
   /** Placed by someone who had bought before. */
@@ -251,12 +252,11 @@ function tallyCategories(scope: readonly OwnerSale[]): Map<string, CategoryTally
   const shares = costShares(scope)
   const tally = new Map<string, CategoryTally>()
   for (const sale of scope) {
-    if (!sale.counts) continue
-    for (const line of sale.lines) {
+    for (const line of [...(sale.counts ? sale.lines : []), ...(sale.lost ?? [])]) {
       const label = line.category ?? (sale.kind === 'store' ? IN_STORE_RANGE : OTHER_PRODUCTS)
       const row = tally.get(label) ?? { revenue: 0, cost: 0 }
       row.revenue += line.revenue
-      row.cost += line.cost ?? line.revenue * shares[bookOf(sale)]
+      row.cost += line.cost ?? soldFor(line) * shares[bookOf(sale)]
       tally.set(label, row)
     }
   }
@@ -481,7 +481,7 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
         revenue: row.revenue,
         grossProfit: row.revenue - row.cost,
         margin: marginOf(row),
-        marginChange: before && like && before.revenue > 0 ? (marginOf(like) - marginOf(before)) * 100 : null,
+        marginChange: before && like && before.revenue > 0 && like.revenue > 0 ? (marginOf(like) - marginOf(before)) * 100 : null,
       }
     })
     .sort((a, b) => b.grossProfit - a.grossProfit || a.label.localeCompare(b.label))
@@ -552,9 +552,9 @@ export function categoryBarList(view: OwnerView): DashboardBarListData {
       const fell = row.marginChange !== null && row.marginChange <= -MARGIN_FALL
       return {
         label: row.label,
-        value: delivery ? formatCurrency(row.grossProfit) : `${formatCurrency(row.grossProfit)} · ${percent(row.margin)}`,
+        value: delivery || row.revenue <= 0 ? formatCurrency(row.grossProfit) : `${formatCurrency(row.grossProfit)} · ${percent(row.margin)}`,
         pct: Math.max(0, Math.min(100, (row.grossProfit / top) * 100)),
-        ...(delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts ${view.period.previousMonth ? 'on last month' : 'vs prior period'}` } : {}),
+        ...(row.revenue <= 0 && !delivery ? { meta: 'Refunded; the goods did not go back into stock' } : delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts ${view.period.previousMonth ? 'on last month' : 'vs prior period'}` } : {}),
       }
     }),
   }

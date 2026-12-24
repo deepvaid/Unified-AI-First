@@ -10,7 +10,8 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { shortDate } from '@/utils/displayDate'
-import { matchingCount } from '@/utils/matchingCount'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,9 +28,11 @@ const filtered = computed(() => {
 const headers = [
   { title: 'Transactional Event', key: 'name', sortable: true },
   { title: 'Sends', key: 'sends', align: 'end' as const },
-  { title: 'Updated At', key: 'updatedAt' },
+  { title: 'Updated At', key: 'updatedAt', hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const shownFlows = computed(() => matchingRows(filtered.value, headers, search.value))
 
 function editFlow(id: number) {
   router.push({ name: 'CreateTransactional', params: { accountId: route.params.accountId }, query: { id } })
@@ -63,14 +66,16 @@ function confirmDelete() {
         v-model:search="search"
         title="Flows"
         search-placeholder="Search flows..."
-        :total-count="matchingCount(filtered, headers, search)"
+        :total-count="shownFlows.length"
       />
 
-      <v-data-table v-if="transactionalEmails.length" :headers="headers" :items="filtered" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table v-if="transactionalEmails.length" :headers="visibleHeaders" :items="shownFlows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <div>
             <div class="font-weight-medium text-body-2">{{ item.name }}</div>
             <div class="text-caption text-medium-emphasis">{{ item.subject }}</div>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ shortDate(item.updatedAt) }}</div>
           </div>
         </template>
         <template v-slot:item.sends="{ item }">
@@ -90,6 +95,8 @@ function confirmDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-campaigns"
             icon="mail"
             :title="search ? 'No flows match your search' : 'No transactional flows yet'"
             :description="search ? 'Try a different search term.' : 'Create a triggered flow like an order confirmation or password reset.'"
@@ -102,7 +109,8 @@ function confirmDelete() {
 
       <MpEmptyState
         v-else
-        icon="mail"
+        emphasis="prominent"
+        illustration="empty-campaigns"
         title="No transactional flows yet"
         description="Create a triggered flow like an order confirmation or password reset."
         action-label="New Flow"

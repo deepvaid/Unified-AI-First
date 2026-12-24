@@ -23,7 +23,9 @@ import { useToast } from '@/composables/useToast'
 import { keepArrowFocus } from '@/utils/arrowFocus'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
+import { activeCampaign } from '@/storefront/campaigns'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSizeChartsStore } from '@/stores/useSizeCharts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
@@ -178,12 +180,7 @@ const deviceOptions: { value: Device; icon: string; label: string }[] = [
 const DEVICE_WIDTHS: Record<Device, number> = { desktop: 1080, tablet: 820, mobile: 420 }
 const stageStyle = computed(() => ({ width: `min(${DEVICE_WIDTHS[device.value]}px, 100%)` }))
 
-// Draft has unpublished changes: never published, or edited since last publish.
-const isDirty = computed(() => {
-  const t = theme.value
-  if (!t) return false
-  return !t.publishedAt || t.updatedAt !== t.publishedAt
-})
+const isDirty = computed(() => !!theme.value && themesStore.hasUnpublishedChanges(theme.value))
 
 const {
   confirmLeave,
@@ -395,6 +392,10 @@ function blockSettingNum(key: string, fallback: number): number {
 // ── Unified panel accessors ──────────────────────────────────────────────────
 // One schema field-loop drives both section and block settings — these dispatch
 // to the section or block helpers based on the current selection type.
+/** The running campaign whose message takes the selected announcement bar on the store (StorefrontLayout). */
+const barCampaign = computed(() => (selectedSection.value?.kind === 'announcement-bar'
+  ? activeCampaign(useStoreCampaignsStore().campaigns, channelId.value)
+  : undefined))
 const isBlockSelected = computed(() => selected.value?.type === 'block')
 const panelFields = computed(() => fieldsFor(
   isBlockSelected.value ? (selectedBlockDef.value?.fields ?? []) : (selectedSectionDef.value?.fields ?? []),
@@ -791,6 +792,7 @@ function confirmDiscard() {
 
 // ── Narrow viewport: left panel collapses behind a toolbar toggle ─────────────
 const narrowQuery = window.matchMedia('(max-width: 900px)')
+const settingsOpen = computed(() => !!selectedSection.value && !!(isBlockSelected.value ? selectedBlockDef.value : selectedSectionDef.value))
 const isNarrow = ref(narrowQuery.matches)
 const leftPanelOpen = ref(!narrowQuery.matches)
 
@@ -807,7 +809,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     <!-- A Store Builder store with no theme yet (made blank) is sent to the theme library to choose one. -->
     <MpEmptyState
       v-if="channel?.webStore?.storeBuilderEnabled"
-      icon="palette"
+      emphasis="prominent"
+      illustration="empty-content"
       title="No theme yet"
       description="This store has no theme to edit. Apply one from the theme library first."
       action-label="Choose a theme"
@@ -815,7 +818,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     />
     <MpEmptyState
       v-else
-      icon="paintbrush"
+      emphasis="prominent"
+      illustration="not-found"
       :title="channel ? 'No theme for this channel' : 'Sales channel not found'"
       :description="channel
         ? 'This channel doesn\'t have a store theme yet. Themes are available for channels with Store Builder enabled.'
@@ -873,7 +877,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
         :items="deviceOptions.map(o => ({ value: o.value, icon: o.icon, label: o.label, tooltip: o.label }))"
         @update:model-value="(v) => { if (v) device = v as Device }"
       />
-      <v-divider vertical class="mx-1" style="height:24px;"></v-divider>
+      <v-divider vertical class="mx-1 align-self-center" style="height:24px;"></v-divider>
       <v-tooltip text="Ask Da Vinci to review this theme" location="bottom">
         <template #activator="{ props }">
           <v-btn
@@ -887,7 +891,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
           ></v-btn>
         </template>
       </v-tooltip>
-      <v-divider vertical class="mx-1" style="height:24px;"></v-divider>
+      <v-divider vertical class="mx-1 align-self-center" style="height:24px;"></v-divider>
       <v-btn variant="outlined" size="small" class="text-none" :disabled="!isDirty" @click="discardDialog = true">
         Discard draft
       </v-btn>
@@ -905,7 +909,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     </template>
 
     <!-- Body -->
-    <div class="tb-body d-flex h-100" style="overflow:hidden;">
+    <div class="tb-body h-100" :class="{ 'tb-body--paired': leftPanelOpen && settingsOpen }" style="overflow:hidden;">
       <!-- Left panel: Sections / Theme styles -->
       <!-- Scoped flex styles (not d-flex): the utility's !important would defeat v-show -->
       <aside
@@ -1345,7 +1349,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 
       <!-- Settings panel: section OR block (schema-driven, edits apply live) -->
       <aside
-        v-if="selectedSection && (isBlockSelected ? selectedBlockDef : selectedSectionDef)"
+        v-if="settingsOpen && selectedSection"
         class="tb-panel-right border-l bg-surface d-flex flex-column"
       >
         <div class="pa-4 border-b d-flex align-center justify-space-between flex-shrink-0">
@@ -1452,7 +1456,10 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 
             <p v-if="isBlockSelected && selectedBlockDef?.note" class="text-caption text-medium-emphasis mb-0">{{ selectedBlockDef.note }}</p>
 
-            <MpAlert tone="info" live="off">
+            <MpAlert v-if="barCampaign" tone="info" live="off">
+              While the campaign “{{ barCampaign.name }}” runs, the store shows its message here. Publish the theme, and this text shows once the campaign ends.
+            </MpAlert>
+            <MpAlert v-else tone="info" live="off">
               Changes apply to the preview as you type. Publish the theme to make them live.
             </MpAlert>
           </MpFormGrid>
@@ -1578,7 +1585,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 }
 
 /* <900px: panel overlays the canvas, toggled from the toolbar */
-.tb-body { position: relative; }
+.tb-body { position: relative; display: flex; }
 .tb-panel-left--overlay {
   position: absolute;
   top: 0;
@@ -1640,12 +1647,15 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
   opacity: 0;
   transition: opacity 0.15s;
 }
-.tb-section-row:hover .tb-section-row__actions,
-.tb-section-row:focus-within .tb-section-row__actions,
 .tb-section-row--selected .tb-section-row__actions,
-.tb-block-row:hover .tb-section-row__actions,
-.tb-block-row:focus-within .tb-section-row__actions,
 .tb-block-row--selected .tb-section-row__actions { width: auto; overflow: visible; opacity: 1; }
+/* Only where there is a pointer: a tap would bring them up under the finger and press one (Hide, Remove). */
+@media (hover: hover) {
+  .tb-section-row:hover .tb-section-row__actions,
+  .tb-section-row:focus-within .tb-section-row__actions,
+  .tb-block-row:hover .tb-section-row__actions,
+  .tb-block-row:focus-within .tb-section-row__actions { width: auto; overflow: visible; opacity: 1; }
+}
 
 /* Expand chevron + spacer keep section rows aligned whether or not they nest */
 .tb-section-row__expand { flex-shrink: 0; }
@@ -1717,6 +1727,31 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 
 /* ── Settings panel ──────────────────────────────────────────────── */
 .tb-panel-right { width: 340px; flex-shrink: 0; overflow: hidden; }
+
+/* As MpBuilderShell's own panels go: a little slimmer from 1024px, and on a tablet held upright
+   one column, sections over settings, beside the preview. */
+@media (min-width: 744px) and (max-width: 1024px) {
+  .tb-panel-left,
+  .tb-panel-right { width: calc(var(--mp-layout-sectionRailWidth) + var(--mp-space-40)); }
+  .tb-stage { padding: var(--mp-space-12) !important; }
+}
+@media (min-width: 744px) and (max-width: 959px) {
+  .tb-body {
+    display: grid;
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .tb-body--paired { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .tb-panel-left,
+  .tb-panel-right {
+    position: static;
+    grid-column: 1;
+    border-left: 0;
+    border-right: 1px solid var(--mp-border-subtle);
+    box-shadow: none;
+  }
+  .tb-body--paired .tb-panel-right { border-top: 1px solid var(--mp-border-subtle); }
+  .tb-canvas { grid-area: 1 / 2 / -1; }
+}
 
 /* ── Color swatches (token palette presets) ──────────────────────── */
 .tb-color { display: flex; flex-direction: column; gap: var(--mp-space-10); }

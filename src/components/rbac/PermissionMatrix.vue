@@ -97,6 +97,7 @@ function grantedInProduct(key: ProductKey): number {
       v-model="activeProduct"
       density="compact"
       color="primary"
+      show-arrows
       class="matrix-tabs"
       aria-label="Permission catalog by product"
     >

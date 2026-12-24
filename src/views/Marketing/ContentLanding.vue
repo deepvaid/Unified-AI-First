@@ -27,11 +27,11 @@ const assetsStore = useMarketingAssetsStore()
 const productExtrasStore = useProductExtrasStore()
 
 const primaryActions = computed<PrimaryAction[]>(() => [
-  { label: 'New Email Content', icon: 'plus', to: `${base.value}/contents` },
+  { label: 'New Email Content', icon: 'plus', to: `${base.value}/contents/template` },
 ])
 
 const quickActions = computed<QuickAction[]>(() => [
-  { icon: 'file-text', label: 'New Email Template', description: 'Start a reusable email block', to: `${base.value}/contents`, color: 'blue' },
+  { icon: 'file-text', label: 'New Email Template', description: 'Start a reusable email block', to: `${base.value}/content_templates/select_editor`, color: 'blue' },
   { icon: 'image', label: 'Upload images', description: 'Add to your image library', to: `${base.value}/images`, color: 'cyan' },
   { icon: 'layers', label: 'New Dynamic Rule', description: 'Personalize content blocks', to: `${base.value}/dynamic_contents`, color: 'violet' },
   { icon: 'rss', label: 'Connect a feed', description: 'Stream data into emails', to: `${base.value}/content_feeds`, color: 'green' },
@@ -43,7 +43,7 @@ const childPages = computed<ChildPage[]>(() => [
     title: 'Email Content',
     description: 'Reusable email templates and modular blocks for fast composition.',
     to: `${base.value}/contents`,
-    count: contentStore.items.length,
+    count: contentStore.activeItems.length,
     color: 'blue',
   },
   {
@@ -201,7 +201,7 @@ const setupCard = computed<SetupCardConfig>(() => ({
   items: [
     { label: 'Upload your brand logo', complete: true },
     { label: 'Configure a default footer', complete: true, to: `${base.value}/footers` },
-    { label: 'Create your first email template', complete: false, to: `${base.value}/contents` },
+    { label: 'Create your first email template', complete: false, to: `${base.value}/content_templates/select_editor` },
     { label: 'Add at least 10 product images', complete: false, to: `${base.value}/images` },
   ],
   ctaLabel: 'Open content guide',

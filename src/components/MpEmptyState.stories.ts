@@ -34,11 +34,12 @@ The \`MpEmptyState\` component is used when a container (like a table, list, or 
 - **Do** provide a helpful, action-oriented description explaining *why* it's empty and *what* to do next.
 - **Do** include a primary action button (\`action-label\` and \`@action\`) if the user has permission to create the missing item.
 - **Do** select an appropriate Lucide icon (\`icon\` prop) that semantically relates to the missing content (e.g., \`users\` for missing contacts).
+- **Do** give a list nobody has used yet, or a page that is missing, its drawing (\`emphasis="prominent"\` with an \`illustration\`).
 
 ### 🔴 Don'ts
 - **Don't** leave users dead-ended. Always provide a path forward, even if it's just "Clear filters" or a link to documentation.
 - **Don't** blame the user. Say "No orders found for this search" rather than "You searched wrong."
-- **Don't** use overly large or complex custom illustrations if the standard icon + text format suffices, to maintain consistency.
+- **Don't** use a drawing for a search with no matches in a table, or in a small card or drawer: the icon is enough there.
 
 ### 💡 Best Practices
 - **Context:** If the empty state is caused by active search/filters yielding zero results, the action button should clear those filters.
@@ -71,7 +72,7 @@ The \`MpEmptyState\` component is used when a container (like a table, list, or 
     },
     illustration: {
       control: 'select',
-      options: ['no-results', 'empty-orders', 'empty-contacts', 'empty-campaigns', 'empty-products', 'empty-generic', 'start-here', 'error'],
+      options: ['start-here', 'empty-orders', 'empty-products', 'empty-contacts', 'empty-campaigns', 'empty-content', 'empty-messages', 'empty-payments', 'empty-reports', 'empty-generic', 'connect', 'no-results', 'not-found', 'no-access', 'error'],
       description: "MpIllustration name rendered when `emphasis=\"prominent\"` (or override via the #illustration slot in any variant).",
     },
     icon: { control: 'text', description: 'Lucide icon name rendered bare (size 40, medium-emphasis) above the title in the default variant. Omit to hide.' },

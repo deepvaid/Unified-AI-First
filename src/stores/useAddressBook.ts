@@ -4,7 +4,7 @@ import { browserStorage } from '@/stores/demoKeep'
 import { channelStoragePrefix } from '@/storefront/demoStorage'
 import { isAddressList, withAdded, withUpdated, withUsed } from '@/storefront/addressBook'
 import type { AddressInput, SavedAddress } from '@/storefront/addressBook'
-import { sampleAddressBook, sampleBillingAddresses } from '@/storefront/sampleAddressBooks'
+import { applicationAddressBook, isSampleTradeBuyer, sampleAddressBook, sampleBillingAddresses } from '@/storefront/sampleAddressBooks'
 import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 import { TORQLINE_CHANNEL_ID, TORQLINE_TRADE_BUYER_EMAIL, torqlineTradeAddressBook, torqlineTradeBillingAddresses } from '@/storefront/torqlineDemo'
 import { localDateKey } from '@/utils/localDate'
@@ -13,8 +13,9 @@ import { localDateKey } from '@/utils/localDate'
 // (MCB-12397): its approved trade buyer where the store takes business accounts, else its
 // sample shopper. The checkout decides whose book it is (an AddressBookOwner); every
 // store's sample account has one. A book starts from its seed (Torqline's buyer has
-// its own, every other account one from src/storefront/sampleAddressBooks.ts); an
-// address added, edited or used at checkout is kept in this browser under
+// its own, every other sample account one from src/storefront/sampleAddressBooks.ts), and
+// any other business buyer's from the address on their application; an address added,
+// edited or used at checkout is kept in this browser under
 // `<store prefix>address-book.v1`, per account email, and "Restore original store"
 // forgets it. The rules are pure, in src/storefront/addressBook.ts.
 
@@ -50,7 +51,13 @@ export const useAddressBookStore = defineStore('addressBook', () => {
   const stored = new Map<string, Record<string, SavedAddress[]>>()
 
   function seedOf(channelId: string, owner: AddressBookOwner, countries: readonly string[]): Seed {
-    return OWN_SEEDS[channelId]?.[owner.email.toLowerCase()] ?? {
+    const own = OWN_SEEDS[channelId]?.[owner.email.toLowerCase()]
+    if (own) return own
+    if (owner.kind === 'trade' && !isSampleTradeBuyer(owner.email)) {
+      const { delivery, billing } = applicationAddressBook(owner)
+      return { delivery: () => delivery, billing: () => billing }
+    }
+    return {
       delivery: (today) => sampleAddressBook(owner, countries, today),
       billing: () => sampleBillingAddresses(owner, countries),
     }

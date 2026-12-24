@@ -12,6 +12,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 // Shared list view for store editor Pages and Blogs — the legacy sections are
 // identical tables; `kind` comes from the route meta.
@@ -67,11 +68,12 @@ const filteredEntries = computed(() => {
 // computed: the same component instance serves /pages and /blogs routes
 const headers = computed(() => [
   { title: isBlog.value ? 'Post' : 'Page', key: 'title', sortable: true },
-  { title: 'Status', key: 'status', sortable: true },
-  { title: 'Published', key: 'publishedAt', sortable: true },
-  { title: 'Updated', key: 'updatedAt', sortable: true },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Published', key: 'publishedAt', sortable: true, hideBelow: 'md' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const createRoute = computed(() => ({
   name: isBlog.value ? 'StoreBlogCreate' : 'StorePageCreate',
@@ -122,7 +124,8 @@ function saveSeo() {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -151,7 +154,7 @@ function saveSeo() {
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredEntries"
         item-value="id"
         hover
@@ -166,8 +169,12 @@ function saveSeo() {
               <v-icon size="16">{{ item.imageName ? 'image' : copy.icon }}</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <a class="text-body-2 font-weight-bold text-primary cursor-pointer" @click="openEditor(item)">{{ item.title }}</a>
+              <a class="text-body-2 font-weight-bold text-primary text-break cursor-pointer" @click="openEditor(item)">{{ item.title }}</a>
               <div class="text-caption text-medium-emphasis">{{ item.template }} template{{ item.imageName ? ` · ${item.imageName}` : '' }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('publishedAt') && item.publishedAt" class="text-caption text-medium-emphasis">Published {{ item.publishedAt }}</div>
+              <div v-if="!isVisible('updatedAt') && item.updatedAt !== '—'" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
+              <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
             </div>
           </div>
         </template>
@@ -204,7 +211,8 @@ function saveSeo() {
           />
           <MpEmptyState
             v-else
-            :icon="copy.icon"
+            emphasis="prominent"
+            illustration="empty-content"
             :title="copy.emptyTitle"
             :description="copy.emptyDescription"
             :action-label="copy.createLabel"

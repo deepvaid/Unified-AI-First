@@ -183,7 +183,7 @@ function save() {
               />
 
               <template v-if="slot.kind !== 'expiry'">
-                <div class="d-flex ga-3">
+                <div class="slot-card__expiry">
                   <v-text-field
                     v-model="slot.expiresAtDate"
                     type="date"
@@ -257,7 +257,8 @@ function save() {
 
     <MpEmptyState
       v-else
-      icon="images"
+      emphasis="prominent"
+      illustration="not-found"
       title="Image group not found"
       description="This image group does not exist or has been deleted."
       action-label="Back to Optimize On Open"
@@ -317,6 +318,17 @@ function save() {
   justify-content: center;
   gap: var(--mp-space-6);
   color: var(--text-secondary, rgba(var(--v-theme-on-surface), 0.6));
+}
+
+/* A date and a time side by side while each shows whole, else one under the other. */
+.slot-card__expiry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-12);
+}
+
+.slot-card__expiry > * {
+  flex: 1 1 calc(2 * var(--mp-space-80));
 }
 
 .slot-add {

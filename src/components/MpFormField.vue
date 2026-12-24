@@ -112,9 +112,13 @@ const describedBy = () => (props.error || props.hint ? rawDescriptionId : undefi
 }
 
 /* Preset chips are a control, so they sit on the control ramp rather than
-   inheriting VChipGroup's own 4px/8px margins, which fight the token rhythm. */
-.mp-form-field :deep(.v-chip-group) {
-  padding: 0;
+   inheriting VChipGroup's own 4px/8px margins, which fight the token rhythm.
+   The padding, taken back by the margin, is room for a chip's focus ring: the slide
+   group cuts off what is outside it, at both levels. */
+.mp-form-field :deep(.v-chip-group),
+.mp-form-field :deep(.v-chip-group .v-slide-group__container) {
+  padding: var(--mp-space-4);
+  margin: calc(-1 * var(--mp-space-4));
 }
 
 /* The gap goes on the slide group's content: that is the flex row the chips sit in.

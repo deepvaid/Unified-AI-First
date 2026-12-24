@@ -113,7 +113,8 @@ function createChatbot() {
 
     <v-card v-else-if="view === 'limit'" flat border rounded="lg">
       <MpEmptyState
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         :title="chatbotLimit === 0 ? 'Not included in your plan' : 'You’ve used all the chatbots on your plan'"
         :description="chatbotLimit === 0
           ? `Your current plan doesn’t include a chatbot. Upgrade to add one to ${storeName}.`
@@ -131,7 +132,7 @@ function createChatbot() {
     <v-card v-else flat border rounded="lg">
       <MpEmptyState
         emphasis="prominent"
-        icon="bot-message-square"
+        illustration="empty-messages"
         :title="`Add a chatbot to ${storeName}`"
         description="Answer shoppers’ questions from your own content, help them find products and check on orders — around the clock."
         action-label="Create chatbot"

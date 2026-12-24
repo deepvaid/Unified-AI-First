@@ -1056,7 +1056,11 @@ export const useDashboardsStore = defineStore('dashboards', () => {
       const now = getDashboardsForAccount(accountId).find((entry) => entry.id === dashboardId)
       if (!now || now.widgets.some((widget) => widget.id === widgetId)) return
       const places = new Map(before.map((widget) => [widget.id, widget.layout]))
-      now.widgets = now.widgets.map((widget) => ({ ...widget, layout: places.get(widget.id) ?? widget.layout }))
+      // Back to where they were, at the size they are now: one may have been resized since.
+      now.widgets = now.widgets.map((widget) => {
+        const was = places.get(widget.id)
+        return was ? { ...widget, layout: { ...widget.layout, x: was.x, y: was.y } } : widget
+      })
       now.widgets.splice(index, 0, before[index]!)
       now.updatedAt = nowIso()
       writeState()

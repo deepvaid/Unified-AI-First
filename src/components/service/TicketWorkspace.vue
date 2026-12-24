@@ -25,7 +25,7 @@ import {
   mp_space_48,
 } from '@/design-tokens/generated/tokens'
 import {
-  COMPOSER_MODES, addressError, afterClosing, draftText, hasOpenContent, newDraft, withInserted, withMode, withSignature, type ComposerMode,
+  COMPOSER_MODES, addressError, afterClosing, draftText, hasOpenContent, messageEnd, newDraft, withInserted, withMode, withSignature, type ComposerMode,
 } from '@/service/drafts'
 import { inboxReplyState, isEmailAddress, verifiedEmails, type ReplyTemplate } from '@/service/model'
 import { canManageNote, pinnedNotes } from '@/service/notes'
@@ -259,9 +259,19 @@ watch(() => props.ticketId, (_id, left) => {
 watch(compact, isCompact => {
   if (isCompact && railOpenedByDefault) railOpen.value = null
 })
-function toggleRail(panel: RailPanel) {
+// The panel comes before its buttons on the page, so an opened one takes the focus and a closed one gives it back.
+const railHeading = ref<HTMLElement | null>(null)
+async function toggleRail(panel: RailPanel) {
   railOpenedByDefault = false
   railOpen.value = railOpen.value === panel ? null : panel
+  await nextTick()
+  railHeading.value?.focus()
+}
+async function closeRail() {
+  const button = bodyEl.value?.querySelector<HTMLElement>('.tw-rail [aria-pressed="true"]')
+  railOpen.value = null
+  await nextTick()
+  button?.focus()
 }
 const railButtons: { panel: RailPanel; icon: string; label: string }[] = [
   { panel: 'contact', icon: 'contact', label: 'Customer info' },
@@ -289,13 +299,18 @@ async function openLinkedOrder() {
 }
 
 /** "Insert in reply" on an order, and Insert template: the text goes above the signature, in an open Reply. */
-async function insertIntoReply(text: string, done = 'Order details added to your reply') {
+async function insertIntoReply(text: string) {
   if (draft.value?.mode !== 'Reply' && draft.value?.mode !== 'Forward') openComposer('Reply')
   if (!draft.value) return
   store.drafts[props.ticketId] = withInserted(draft.value, text)
-  toast.success(done)
   await nextTick()
-  messageBox()?.focus()
+  // After what was added, above the sign-off: where the message goes on.
+  writeFrom(messageEnd(draft.value))
+}
+/** From the panel beside the thread: said in a message too, as the eye is on the order. */
+function insertOrder(text: string) {
+  void insertIntoReply(text)
+  toast.success('Order details added to your reply')
 }
 
 function setTags(tags: string[]) {
@@ -436,6 +451,15 @@ onBeforeUnmount(() => store.dropEmptyDraft(props.ticketId))
 
 const inThread = (selector: string) => feedEl.value?.closest('.tw-thread')?.querySelector<HTMLElement>(selector)
 const messageBox = () => inThread('.tw-composer-body textarea') as HTMLTextAreaElement | null | undefined
+/** Puts the cursor there. The place comes before the focus, which scrolls to where the cursor is: in a new box that was its end. A box that has the focus already lets go of it, or it would not scroll. */
+function writeFrom(at: number) {
+  const box = messageBox()
+  if (!box) return
+  for (const scroller of [box, box.closest('.tw-composer__scroll')]) if (scroller) scroller.scrollTop = 0
+  box.blur()
+  box.setSelectionRange(at, at)
+  box.focus()
+}
 
 function setMode(mode: ComposerMode) {
   if (draft.value) store.drafts[props.ticketId] = withMode(draft.value, mode, customerEmail.value)
@@ -449,8 +473,7 @@ async function openComposer(mode: ComposerMode) {
   void scrollFeedToEnd()
   await nextTick()
   // Before the sign-off, where the message goes.
-  messageBox()?.focus()
-  messageBox()?.setSelectionRange(0, 0)
+  writeFrom(0)
 }
 /** Sent or discarded: a reply that waited behind a note (or the other way round) comes back. */
 async function closeComposer() {
@@ -481,7 +504,7 @@ const canSend = computed(() => {
 function insertTemplate(template: ReplyTemplate) {
   if (!draft.value) return
   draft.value.attachments = [...new Set([...draft.value.attachments, ...template.attachments])]
-  void insertIntoReply(filledText(template.body, tagText.value), `“${template.name}” added to your reply`)
+  void insertIntoReply(filledText(template.body, tagText.value))
 }
 async function send(setStatus?: TicketStatus) {
   if (!draft.value || !canSend.value) return
@@ -522,7 +545,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
       <div class="tw-head__title">
         <div class="tw-eyebrow mp-meta-label text-medium-emphasis">{{ eyebrow }}</div>
         <!-- A short title column (compact) gets two lines before the subject is cut. -->
-        <h2 class="mp-section-title" :class="compact ? 'tw-subject--clamp' : 'text-truncate'">{{ ticket.subject }}</h2>
+        <h2 tabindex="-1" class="tw-subject mp-section-title" :class="compact ? 'tw-subject--clamp' : 'text-truncate'">{{ ticket.subject }}</h2>
         <div v-if="due || linkedOrder || ticket.tags.length" class="tw-head__meta d-flex align-center flex-wrap">
           <v-chip v-if="due" size="small" variant="tonal" :color="due.color" prepend-icon="clock">{{ due.text }}</v-chip>
           <!-- The order this ticket is about, one click from its details. -->
@@ -855,11 +878,11 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
         >
           <div class="tw-rail-panel__head d-flex align-center ga-2 border-b">
             <v-icon size="18" class="text-medium-emphasis">{{ activeRail.icon }}</v-icon>
-            <span class="text-body-2 tw-strong text-truncate">{{ activeRail.label }}</span>
+            <span ref="railHeading" tabindex="-1" class="tw-rail-panel__title text-body-2 tw-strong text-truncate">{{ activeRail.label }}</span>
             <v-spacer />
             <v-btn v-if="railOpen === 'contact'" icon="pencil" variant="text" size="small"
               aria-label="Edit contact" @click="openContactEdit"></v-btn>
-            <v-btn icon="x" variant="text" size="small" aria-label="Close panel" @click="railOpen = null"></v-btn>
+            <v-btn icon="x" variant="text" size="small" aria-label="Close panel" @click="closeRail"></v-btn>
           </div>
 
           <!-- The orders panel scrolls its own body and pins its action bar, so it takes the whole panel. -->
@@ -915,7 +938,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
               v-else
               v-model:order-id="orderDetailId"
               :ticket-id="ticket.id"
-              @insert="insertIntoReply"
+              @insert="insertOrder"
             />
           </div>
         </section>
@@ -1022,6 +1045,8 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
 }
 .tw-head__title { min-width: 0; flex: 1 1 auto; }
 .tw-head__title .mp-section-title { margin-top: var(--mp-space-2); }
+.tw-subject:focus-visible,
+.tw-rail-panel__title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--mp-radius-4); }
 
 /* The back control only exists where the list is hidden (below the split breakpoint). */
 .tw-back { display: none; }
@@ -1144,7 +1169,8 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
 .tw-folder-note__icon { color: var(--on-surface-muted); }
 
 /* Composer selects share the toolbar search widths so the chrome sits on one ramp. */
-.tw-composer__mode { max-width: calc(var(--mp-component-toolbar-searchMinWidth) / 2); }
+/* The message type reads whole; the address beside it gives way. */
+.tw-composer__mode { flex: 0 0 calc(var(--mp-component-toolbar-searchMinWidth) / 2); }
 .tw-composer__from { max-width: var(--mp-component-toolbar-searchWidth); }
 
 /* Split button: flat pair, no double radius between the halves. */

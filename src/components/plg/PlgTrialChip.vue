@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { CLOUD_NAMES } from '@/router/access'
+import { listed } from '@/plg/plan'
 import PlgTalkToSalesDialog from './PlgTalkToSalesDialog.vue'
 
 const DAY_MS = 86_400_000
@@ -27,7 +29,7 @@ const statusColor = computed(() => (plg.isExpired ? 'error' : plg.isExpiring ? '
 const statusLabel = computed(() => {
   if (plg.isExpired) return 'Expired'
   if (plg.isExpiring) return 'Expiring soon'
-  return `${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`
+  return plg.daysLeft === 1 ? '1 day left' : `${plg.daysLeft} days left`
 })
 
 const pillLabel = computed(() => (plg.isExpired ? 'Trial ended' : `Trial · ${plg.daysLeft}d`))
@@ -36,8 +38,16 @@ const pillLabel = computed(() => (plg.isExpired ? 'Trial ended' : `Trial · ${pl
 const pillName = computed(() => (plg.isExpired ? 'Trial ended' : `Trial: ${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`))
 
 const headerTitle = computed(() =>
-  plg.isExpired ? 'Your trial has ended — your data is safe.' : 'Free trial',
+  plg.isExpired ? 'Your trial has ended — your data is safe.'
+    : plg.isTrial ? 'Free trial'
+      : `Free trial: ${listed(plg.trialClouds.map((cloud) => CLOUD_NAMES[cloud]))}`,
 )
+
+/** What the trial gives: all of it, or for the clouds still on it when one was bought early. */
+const TRIAL_LIMITS = { marketing: 'SMS not included · 10K email sends', commerce: '1 store · 1K products', service: '1 chatbot' }
+const limitsLabel = computed(() => (plg.isTrial
+  ? 'SMS not included · 1 chatbot · 10K email sends'
+  : plg.trialClouds.map((cloud) => TRIAL_LIMITS[cloud as keyof typeof TRIAL_LIMITS]).join(' · ')))
 
 const elapsedPct = computed(() => {
   const trialEnd = new Date(plg.active.trialEndsAt).getTime()
@@ -48,7 +58,7 @@ const elapsedPct = computed(() => {
   return Math.min(100, Math.max(0, pct))
 })
 
-const tokensUsage = computed(() => plg.active.usage.aiTokens)
+const tokensUsage = computed(() => plg.usage.aiTokens)
 const tokensPct = computed(() => {
   const { used, limit } = tokensUsage.value
   if (limit <= 0) return 0
@@ -69,7 +79,7 @@ function openTalkToSales() {
 </script>
 
 <template>
-  <template v-if="plg.isTrial">
+  <template v-if="plg.isTrial || plg.trialClouds.length">
     <v-menu v-model="menuOpen" location="bottom end" width="320" offset="8" :close-on-content-click="false">
       <template #activator="{ props }">
         <button
@@ -121,7 +131,7 @@ function openTalkToSales() {
 
         <div class="plg-trial-menu__section plg-trial-limits">
           <v-icon size="14" class="flex-shrink-0 mt-1">info</v-icon>
-          <span class="text-caption text-medium-emphasis">SMS not included &middot; 1 chatbot &middot; 10K email sends</span>
+          <span class="text-caption text-medium-emphasis">{{ limitsLabel }}</span>
         </div>
 
         <div class="plg-trial-menu__actions">

@@ -131,7 +131,7 @@ test('a register sale during counting requires recount and void restores only ph
   store.voidPosOrder(sale.id)
   store.voidPosOrder(sale.id)
   assert.equal(store.inventoryById.get(sku)!.stockByLocation[location], 2)
-  assert.equal(store.stockHistory.length, 2)
+  assert.deepEqual(store.stockHistory.map(move => move.reason), ['Register void', 'Sold 1 more than in stock. Recount it.', 'Register sale'])
 })
 
 test('only overlapping open counts at the same location block starting a new stocktake', async () => {

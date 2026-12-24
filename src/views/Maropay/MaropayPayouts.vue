@@ -206,7 +206,8 @@ const subtitle = computed(() => {
 
     <v-card v-if="!canView" flat border rounded="lg">
       <MpEmptyState
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="Payouts are for owners and finance"
         description="Store operations users can see payments for their stores, but not balances or payouts."
         :heading-level="2"
@@ -216,7 +217,7 @@ const subtitle = computed(() => {
     <v-card v-else-if="!maropay.account" flat border rounded="lg">
       <MpEmptyState
         emphasis="prominent"
-        icon="landmark"
+        illustration="start-here"
         title="Maropay isn’t set up yet"
         description="Payouts start once a store takes payments with Maropay."
         action-label="See how Maropay works"
@@ -265,6 +266,8 @@ const subtitle = computed(() => {
 
         <MpErrorState
           v-else-if="loadError"
+          emphasis="prominent"
+          illustration="error"
           title="Couldn’t load payouts"
           description="The request timed out before we heard back. Your payouts are safe — try again."
           @action="reload"
@@ -334,7 +337,7 @@ const subtitle = computed(() => {
             <MpEmptyState
               v-else
               emphasis="prominent"
-              icon="landmark"
+              illustration="empty-payments"
               title="No payouts yet"
               description="Once payments settle, Maropay pays them out to your bank and they appear here."
               :heading-level="2"

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MaropayRatesTable from './MaropayRatesTable.vue'
 import { catalogFor } from '@/maropay/model'
+import { money } from '@/maropay/money'
 import { surfaceFrame } from '@/stories/decorators'
 
 const meta = {
@@ -36,6 +37,9 @@ export const Default: Story = {}
 
 /** Discovery hides methods the account can't use at all. */
 export const HideUnavailable: Story = { args: { hideUnavailable: true } }
+
+/** With an order total, each method also says what it leaves of it. */
+export const WithAnOrder: Story = { args: { hideUnavailable: true, order: money(10000, 'USD') } }
 
 /** A EUR account: iDEAL and SEPA become available, US-only methods don't. */
 export const EuroAccount: Story = { args: { methods: catalogFor('EUR') } }

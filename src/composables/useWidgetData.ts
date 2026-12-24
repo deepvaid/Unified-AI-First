@@ -42,7 +42,6 @@ import { goalWindow } from '@/profit/goals'
 import { BUSINESS } from '@/business/profile'
 import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
-import { STORE_PRODUCTS } from '@/business/storeSales'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
 import { hasResults } from '@/marketing/campaignRules'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
@@ -378,10 +377,6 @@ export function useWidgetData(
     /** What the shop kept of completed register sales: a part refund comes off, as on Retail home. */
     const kept = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + parseFloat(sale.total) - amountRefunded(sale), 0)
     const itemsIn = (sales: Sale[]) => sales.reduce((sum, sale) => sum + sale.lineItems.reduce((n, line) => n + line.qty, 0), 0)
-    const costOf = new Map(STORE_PRODUCTS.map((product) => [product.sku, product.cost]))
-    /** What the shop made on the completed sales: what each line sold for, less what it cost and what was given back. */
-    const profitOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum - amountRefunded(sale) + sale.lineItems.reduce(
-      (lines, line) => lines + line.qty * (parseFloat(line.price) * (1 - line.discountPct / 100) - (costOf.get(line.sku) ?? 0)), 0), 0)
     /** What markdowns at the till took off, and the shelf value they came off. */
     const markdownsOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => {
       sale.lineItems.forEach((line) => {
@@ -518,11 +513,11 @@ export function useWidgetData(
       }
       case 'commerce_revenue_by_channel': {
         // The order's real sales channel inside the dashboard's window — `id % channels.length`
-        // invented an even split and ignored the date range. Amazon / eBay read as "Marketplace".
+        // invented an even split and ignored the date range. Amazon / eBay read as "Marketplace", every web store as "Online Store".
         const channels = ['Online Store', 'Instagram Shop', 'Marketplace', 'POS']
         const totals = new Map<string, number>(channels.map((channel) => [channel, 0]))
         sliceRecordsByWindow(commerce.orders, orderDate, dateWindow).current.forEach((order) => {
-          const channel = channels.includes(order.salesChannel) ? order.salesChannel : 'Marketplace'
+          const channel = order.channelType === 'web_store' ? 'Online Store' : channels.includes(order.salesChannel) ? order.salesChannel : 'Marketplace'
           totals.set(channel, (totals.get(channel) ?? 0) + parseFloat(order.total))
         })
         return buildSeriesData(channels, channels.map((channel) => totals.get(channel) ?? 0), 'currency', 'Revenue')
@@ -885,7 +880,8 @@ export function useWidgetData(
       }
       case 'retail_gross_profit': {
         const sales = retailSales()
-        return retailKpi(profitOn(sales.current), profitOn(sales.previous), 'currency', 'Revenue minus COGS')
+        const all = sliceRecordsByWindow(commerce.posOrders, orderDate, dateWindow)
+        return retailKpi(profit.grossProfitOn(sales.current, all.current), profit.grossProfitOn(sales.previous, all.previous), 'currency', 'Net revenue less cost of goods')
       }
       case 'retail_discounted': {
         const sales = retailSales()
@@ -1194,13 +1190,13 @@ export function useWidgetData(
         const channels = ['Online store', 'POS retail', 'Marketplace', 'Social shop']
         // Bucket by the order's actual sales channel — `id % channels.length`
         // produced a synthetic even split that hid the real mix.
-        const channelIndex = (order: { salesChannel?: string }): number => {
-          if (order.salesChannel === 'Online Store') return 0
+        const channelIndex = (order: { salesChannel?: string; channelType?: string }): number => {
+          if (order.channelType === 'web_store' || order.salesChannel === 'Online Store') return 0
           if (order.salesChannel === 'POS') return 1
           if (order.salesChannel === 'Instagram Shop') return 3
           return 2
         }
-        const tally = (orders: Array<{ salesChannel?: string }>) => {
+        const tally = (orders: Array<{ salesChannel?: string; channelType?: string }>) => {
           const counts = channels.map(() => 0)
           orders.forEach((order) => { counts[channelIndex(order)]! += 1 })
           return counts

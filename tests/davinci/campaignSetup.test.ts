@@ -79,3 +79,11 @@ test('opening the campaign of an older card says where that campaign stands', ()
   send(app, id)
   assert.match(app.daVinci.openedText(id), /already started sending/)
 })
+
+test('"my VIPs" names the audience as "my VIP customers" does', () => {
+  for (const words of ['my VIPs', 'my VIP customers']) {
+    const app = open()
+    const answer = app.daVinci.requestCampaign(ACCOUNT, `Draft a flash sale campaign for ${words}`)
+    assert.match(answer.reply, /for VIP Customer Circle/, words)
+  }
+})

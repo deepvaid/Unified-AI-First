@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useCdpEntitiesStore, type CdpTag } from '@/stores/useCdpEntities'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -13,7 +13,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -28,6 +28,7 @@ const headers = [
 // Only 3 columns, all load-bearing (name, count, actions) — nothing is tiered;
 // the composable is wired so a future column gets priority handling for free.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownTags = computed(() => matchingRows(store.tags, headers, search.value))
 const { loading } = useInitialLoad()
 
 // Create / edit drawer
@@ -76,21 +77,25 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Tags"
-        :total-count="matchingCount(store.tags, visibleHeaders, search)"
+        :total-count="shownTags.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="3" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.tags"
+        :items="shownTags"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"
         fixed-header
         class="flex-grow-1"
       >
+        <template v-slot:item.name="{ item }">
+          <span class="text-break">{{ item.name }}</span>
+        </template>
         <template v-slot:item.count="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.count.toLocaleString() }}</span>
         </template>
@@ -104,6 +109,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             icon="tags"
             :title="search ? 'No tags match your search' : 'No tags yet'"
             :description="search ? 'Try a different search term.' : 'Create a tag to group and target contacts.'"

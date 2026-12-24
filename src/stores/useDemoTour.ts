@@ -6,7 +6,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import { quickOrderRows } from '@/b2b/ordering'
 import { WHOLESALE_GROUP } from '@/b2b/settings'
-import { countListings } from '@/marketplace/listings'
+import { RETRY_SETTLE_MS, countListings } from '@/marketplace/listings'
 import { productHandle } from '@/storefront/handles'
 import {
   backward, currentStep, forward, offered, readTour, resized, started, stepCount, tourFor, writeTour,
@@ -88,7 +88,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       if (say) note.value = `You are signed in as ${mine.company.name}, an approved business account.`
       return
     }
-    const seeded = trade.applicationsFor(channelId()).find((app) => trade.buyerFor(channelId(), app.applicant.email))
+    const seeded = trade.sampleBuyerFor(channelId())
     if (!seeded) return
     shopper.signIn(channelId(), seeded.applicant.email)
     note.value = `You are signed in as ${businessName(seeded)}, an approved business account.`
@@ -133,10 +133,13 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     }
   }
 
-  /** How many listings a marketplace rejects now; null when the channel is not there. */
+  /**
+   * How many listings a marketplace rejects, by the answers a retry is waiting for (one sent again with
+   * nothing fixed comes back rejected); null when the channel is not there.
+   */
   function rejectedOn(channelId: string | undefined): number | null {
     const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
-    return channel?.marketplace ? countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now())).failed : null
+    return channel?.marketplace ? countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now() + RETRY_SETTLE_MS)).failed : null
   }
 
   const SETUPS: Record<TourSetup, (place: TourPlace) => void> = {
@@ -159,7 +162,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       note.value = taxRatePct === null ? 'Sample operating costs and a tax rate are filled in.' : 'Sample operating costs are filled in.'
     },
     noteListingsRetried(place) {
-      if (rejectedOn(place.params?.channelId) === 0) note.value = 'These listings were already retried in this browser, so none is waiting.'
+      if (rejectedOn(place.params?.channelId) === 0) note.value = 'These listings were already fixed in this browser, so none is waiting.'
     },
     noteRenewalFixed(place) {
       const contract = useSubscriptionsStore().contractById(place.params?.subscriptionId ?? '')

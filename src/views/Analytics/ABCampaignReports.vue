@@ -16,7 +16,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/ab_reports — every A/B test with roll-up metrics;
 // rows expand into variant child rows (A, B, final) and the name opens the
@@ -55,6 +55,7 @@ const headers = [
 ]
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownCampaigns = computed(() => matchingRows(filtered.value, headers, search.value))
 
 function variantCell(v: AbReportVariant, report: AbCampaignReport, key: string): string {
   switch (key) {
@@ -117,7 +118,7 @@ function detailLink(campaignId: number) {
         v-model:search="search"
         title="A/B tests"
         search-placeholder="Search A/B tests"
-        :total-count="matchingCount(filtered, visibleHeaders, search)"
+        :total-count="shownCampaigns.length"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="8" />
 
@@ -125,8 +126,9 @@ function detailLink(campaignId: number) {
         v-else
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="filtered"
+        :items="shownCampaigns"
         :search="search"
+        no-filter
         item-value="id"
         show-expand
         hover

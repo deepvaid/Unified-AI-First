@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   PRODUCT_CHANNELS,
   useCommerceStore,
+  type Product,
   type ProductOption,
   type ProductVariant,
   type ProductDetail,
@@ -22,11 +23,14 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
+import ProductShopPreview from '@/components/products/ProductShopPreview.vue'
 import SwatchHexField from '@/components/products/SwatchHexField.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { guessSwatch } from '@/components/products/swatchGuess'
 import { amountProblem, lowestPrice, sellNotes, totalStock, unitsProblem, variantProblem, withPrimaryCollection } from '@/storefront/catalog'
 import { savedCounts } from '@/commerce/webOrderStock'
+import { totalUnits } from '@/commerce/stocktake'
+import { useStockApproval } from '@/composables/useStockApproval'
 import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
 import { buildVariants, newVariantMemory, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
@@ -119,6 +123,9 @@ const handleProblem = computed(() => {
   const other = handleTakenBy(store.products, address.value)
   return other ? `“${other.name}” already has this handle. Choose another.` : null
 })
+/** The snippet says it all until someone wants to change it, so its fields open on request, or when one needs attention. */
+const seoOpen = ref(false)
+watch(handleProblem, (problem) => { if (problem) seoOpen.value = true })
 // Without a handle of its own, its address follows its name.
 watch(title, (name, before) => {
   const id = editingId.value
@@ -329,15 +336,33 @@ function buildDetail(): ProductDetail {
 }
 
 /** What each variant had in stock when the form opened, by its id. */
-let openedStock = new Map<number, Record<string, number>>()
+const openedStock = shallowRef(new Map<number, Record<string, number>>())
+
+// Someone who cannot approve stock changes takes nothing off here either: the variants a product has
+// keep their stock, their SKU and their tracking. A variant they add starts with what they type.
+const { actor, mayApprove, whoApproves } = useStockApproval()
+const stockLocked = (variant: ProductVariant) => !mayApprove.value && openedStock.value.has(variant.id)
+const inStock = (stock: Record<string, number>) => Object.entries(stock).filter(([, units]) => units > 0).map(([at, units]) => `${units} at ${at}`).join(', ') || 'None'
+/** A variant with units in it that this person's changes would drop, once they have tried to save. */
+const droppedVariant = computed(() => {
+  if (mayApprove.value || !submitted.value) return null
+  const left = new Set(activeVariants.value.map(v => v.id))
+  const gone = [...openedStock.value].find(([id, stock]) => !left.has(id) && Object.values(stock).some(units => units > 0))
+  return gone ? `This would remove ${totalUnits(gone[1])} units of stock. Ask ${whoApproves.value} to change the options, or put them back.` : null
+})
 
 /** The variants with their counts as they are saved: one left alone keeps what orders placed meanwhile left of it (savedCounts). */
 function withLiveStock(variants: ProductVariant[]): ProductVariant[] {
   const product = store.products.find(p => p.id === editingId.value)
   if (!product) return variants
   return variants.map((v) => {
-    const live = product.detail ? product.detail.variantsList.find(now => now.id === v.id)?.stock : store.productStock(product)
-    return { ...v, stock: savedCounts(v.stock, openedStock.get(v.id), live) }
+    // A variant added here starts with exactly what was typed.
+    const opened = openedStock.value.get(v.id)
+    if (!opened) return v
+    // The product editor keeps a product with no variants of its own, whose stock is the product's.
+    const live = product.detail?.variantsList.length ? product.detail.variantsList.find(now => now.id === v.id)?.stock : store.productStock(product)
+    // Over the stock there now, so units booked in somewhere else meanwhile stay. A count that is no longer kept cannot be seen, so it is not changed.
+    return { ...v, stock: v.manageInventory ? { ...live, ...savedCounts(v.stock, opened, live) } : { ...opened, ...live } }
   })
 }
 
@@ -354,6 +379,37 @@ function storeCompareAtPrice(): string {
 
 /** What a shopper would trip over if this were published now. Shown on the last step. */
 const sellWarnings = computed(() => sellNotes(activeVariants.value))
+
+// ── Beside the form: what shoppers will see, and what is still missing ──
+const previewPrice = computed(() => {
+  const prices = activeVariants.value.map((v) => Number.parseFloat(v.price)).filter((price) => price > 0)
+  if (!prices.length) return ''
+  const { prefix = '', suffix } = priceAffix.value
+  const lowest = Math.min(...prices)
+  return `${lowest < Math.max(...prices) ? 'From ' : ''}${prefix}${lowest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${suffix ? ` ${suffix}` : ''}`
+})
+/** Without a picture a demo store draws one, which is then what shoppers see. */
+const previewImage = computed(() => images.value[0] ?? productStores.placeholdersFor(salesChannels.value, title.value)[0])
+const previewOptions = computed(() => (hasVariants.value
+  ? options.value.map((option) => ({ name: option.name, values: option.values, swatches: displayOf(option) === 'swatches' ? option.swatches : undefined }))
+  : []))
+const readiness = computed(() => [
+  { label: 'Title', part: 'title', done: titleValid.value, step: 1 },
+  { label: 'Picture', part: 'media', done: images.value.length > 0, step: 1 },
+  { label: 'Description', part: 'description', done: !!description.value.trim(), step: 1 },
+  { label: 'Search description', part: 'seo', done: !!seoMetaDescription.value.trim(), step: 1 },
+  { label: 'Collection', part: 'collection', done: collections.value.length > 0, step: 2 },
+  { label: 'Price', part: 'price', done: !!previewPrice.value, step: 3 },
+])
+const readyCount = computed(() => readiness.value.filter((item) => item.done).length)
+
+/** To the field that fills a missing part, on whichever step it is. */
+async function goToPart(item: { part: string; step: number }) {
+  if (item.part === 'seo') seoOpen.value = true
+  goStep(item.step)
+  await nextTick()
+  document.querySelector<HTMLElement>(`.pw-part--${item.part} :is(input:not([type=file]), textarea, button)`)?.focus()
+}
 
 function formSnapshot() {
   return JSON.stringify({
@@ -404,6 +460,11 @@ function save(publishStatus: PublishStatus) {
     void nextTick(() => document.querySelector<HTMLInputElement>('.pw-amounts .v-input--error input')?.focus())
     return
   }
+  if (droppedVariant.value) {
+    step.value = 3
+    void nextTick(() => document.querySelector('.pw-dropped')?.scrollIntoView({ block: 'center' }))
+    return
+  }
   // A swatch typed as something that is not a colour is never saved over in silence.
   if (badSwatches.value.length) {
     step.value = 3
@@ -413,6 +474,7 @@ function save(publishStatus: PublishStatus) {
   const built = buildDetail()
   const detail = { ...built, variantsList: withLiveStock(built.variantsList) }
   const channelIds = productStores.channelIds(salesChannels.value)
+  const edited = store.products.find(p => p.id === editingId.value)
   const input: ProductDraftInput = {
     name: title.value.trim(),
     sku: sku.value.trim(),
@@ -421,7 +483,9 @@ function save(publishStatus: PublishStatus) {
     price: representativePrice(),
     inventory: totalStock(detail.variantsList),
     variants: activeVariants.value.length,
-    type: 'product',
+    // A kit with stock of its own keeps its parts, which are not edited here.
+    type: edited?.type ?? 'product',
+    components: edited?.components,
     publishStatus,
     detail,
     collections: [...collections.value],
@@ -434,7 +498,8 @@ function save(publishStatus: PublishStatus) {
   }
   allowNextLeave()
   if (isEdit.value && editingId.value !== null) {
-    store.updateProductDraft(editingId.value, withVariantIds(input, editingId.value))
+    const saved = withVariantIds(input, editingId.value)
+    store.saveProductForm(editingId.value, saved, actor.value)
     trackSave(publishStatus, editingId.value)
     router.push({ ...productsRoute.value, query: { flash: 'product-updated', product: String(editingId.value) } })
   } else {
@@ -505,6 +570,7 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
   if (f.collection !== undefined) collections.value = withPrimaryCollection(collections.value, f.collection)
   if (f.seoTitle !== undefined) seoTitle.value = f.seoTitle
   if (f.seoMetaDescription !== undefined) seoMetaDescription.value = f.seoMetaDescription
+  if (f.seoTitle !== undefined || f.seoMetaDescription !== undefined) seoOpen.value = true
   if (f.options?.length) {
     // Options first, regenerate now, then price the rows. The deep options watcher
     // runs after this and keeps every row whose title still matches its values.
@@ -562,6 +628,11 @@ function discardProduct() {
 }
 
 // ── Load for edit ───────────────────────────────────────────────────────
+/** The one variant of a product that has none of its own: its SKU, price and stock are the product's. */
+function productVariant(product: Product) {
+  return makeVariant('Default variant', { sku: product.sku, price: product.price, stock: store.productStock(product) })
+}
+
 onMounted(() => {
   if (isEdit.value) {
     const product = store.products.find(p => p.id === editingId.value)
@@ -606,19 +677,17 @@ onMounted(() => {
           generatedVariants.value = d.variantsList.map((v, i) => makeVariant(v.title, ids.indexOf(v.id) === i ? v : { ...v, id: undefined }))
           regenerateVariants()
         } else {
-          defaultVariant.value = d.variantsList[0] ? makeVariant(d.variantsList[0].title, d.variantsList[0]) : makeVariant('Default variant')
+          defaultVariant.value = d.variantsList[0] ? makeVariant(d.variantsList[0].title, d.variantsList[0]) : productVariant(product)
         }
       } else {
         // Legacy seed product without a stored wizard detail — derive sensible defaults.
         brand.value = BRANDS.includes(product.vendor) ? product.vendor : ''
         categories.value = CATEGORIES.includes(product.category) ? [product.category] : []
-        defaultVariant.value = makeVariant('Default variant', {
-          sku: product.sku,
-          price: product.price,
-          stock: store.productStock(product),
-        })
+        defaultVariant.value = productVariant(product)
       }
-      openedStock = new Map(activeVariants.value.map(v => [v.id, { ...v.stock }]))
+      // Variants switched on with none added yet: the stock is still the product's own.
+      const opened = activeVariants.value.length ? activeVariants.value : [productVariant(product)]
+      openedStock.value = new Map(opened.map(v => [v.id, { ...v.stock }]))
       unlockAll()
     }
   } else {
@@ -637,7 +706,8 @@ onMounted(() => {
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="package-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Product not found"
       description="This product may have been deleted, or the link is incorrect."
       action-label="Back to Products"
@@ -652,7 +722,7 @@ onMounted(() => {
     :current="step"
     :max-step="maxStep"
     :back-to="productsRoute"
-    measure="md"
+    measure="lg"
     :hint="stepHint"
     @select="goStep"
     @back="prevStep"
@@ -661,7 +731,9 @@ onMounted(() => {
       <v-btn variant="text" class="text-none text-medium-emphasis" @click="isDirty ? (confirmCancel = true) : discardProduct()">Cancel</v-btn>
     </template>
 
-    <div class="d-flex flex-column ga-5">
+    <div class="pw">
+    <div class="pw-layout">
+    <div class="d-flex flex-column ga-5 min-width-0">
         <MpAlert
           v-if="daVinciNotice"
           tone="info"
@@ -681,15 +753,15 @@ onMounted(() => {
               <v-text-field
                 v-model="title"
                 label="Product Title *"
+                class="mp-form-grid__full pw-part--title"
                 :error="submitted && !titleValid"
                 :error-messages="submitted && !titleValid ? ['Title is required'] : []"
               />
-              <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" />
               <v-text-field v-model="subtitle" label="Subtitle" />
-              <v-text-field :model-value="url" label="Product URL" placeholder="/products/my-product" prepend-inner-icon="link" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
+              <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" :class="{ 'mp-field-readonly': isEdit && !mayApprove }" :readonly="isEdit && !mayApprove" />
               <!-- The field action sits in the label row, not on a row of its own. -->
               <div class="mp-form-grid__full pw-field-action">
-                <v-textarea v-model="description" label="Description" rows="4" auto-grow />
+                <v-textarea v-model="description" class="pw-part--description" label="Description" rows="4" auto-grow />
                 <DvCatalogCta
                   v-if="catalog.ctaVisible"
                   label="Generate with Da Vinci"
@@ -703,7 +775,7 @@ onMounted(() => {
           </MpWizardStepCard>
 
           <MpWizardStepCard title="Media" description="Add images that show off this product." :heading-level="3">
-            <ProductMediaField v-model="images" />
+            <ProductMediaField v-model="images" class="pw-part--media" />
           </MpWizardStepCard>
 
           <MpWizardStepCard title="Search engine listing" description="How this product appears in search results and shared links." :heading-level="3">
@@ -719,14 +791,14 @@ onMounted(() => {
             </template>
             <div class="d-flex flex-column ga-4">
               <div class="pw-seo">
-                <div class="text-caption text-medium-emphasis">Storefront URL preview</div>
-                <div class="pw-seo__url">/products/{{ title.trim() || address.handle ? productHandle(address) : 'product-handle' }}</div>
+                <div class="pw-seo__url">{{ url || '/products/product-handle' }}</div>
                 <div class="pw-seo__title">{{ seoTitle || title || 'Product title' }}</div>
                 <div class="pw-seo__desc">{{ seoMetaDescription || 'Add a meta description to control this snippet.' }}</div>
               </div>
-              <MpFormGrid :cols="2">
+              <v-btn variant="text" size="small" color="primary" class="text-none align-self-start px-0" :append-icon="seoOpen ? 'chevron-up' : 'chevron-down'" :aria-expanded="seoOpen" aria-controls="pw-seo-fields" @click="seoOpen = !seoOpen">{{ seoOpen ? 'Done' : 'Edit search listing' }}</v-btn>
+              <MpFormGrid v-show="seoOpen" id="pw-seo-fields" :cols="2">
                 <v-text-field v-model="seoTitle" label="SEO title" counter="60" :rules="[seoTitleRule]" class="mp-form-grid__full" />
-                <v-textarea v-model="seoMetaDescription" label="Meta description" rows="3" counter="155" :rules="[seoMetaRule]" class="mp-form-grid__full" />
+                <v-textarea v-model="seoMetaDescription" label="Meta description" rows="3" counter="155" :rules="[seoMetaRule]" class="mp-form-grid__full pw-part--seo" />
                 <v-text-field v-model="seoUrlHandle" label="URL handle" prefix="/products/" :error-messages="handleProblem ?? undefined" class="mp-form-grid__full pw-handle" />
               </MpFormGrid>
             </div>
@@ -746,11 +818,11 @@ onMounted(() => {
         <template v-else-if="step === 2">
           <MpWizardStepCard title="Organise" description="Classify this product so it's easy to find and merchandise.">
             <MpFormGrid :cols="2">
-              <v-select v-model="taxCategory" :items="taxCategoryOptions" label="Tax Category" clearable />
-              <v-select v-model="material" :items="MATERIALS" label="Material" clearable />
-              <v-combobox v-model="brand" :items="BRANDS" label="Brand" clearable />
-              <v-combobox v-model="tag" :items="TAGS" label="Tag" clearable />
-              <v-select v-model="collections" :items="collectionOptions" label="Collections" multiple chips closable-chips />
+              <v-select v-model="taxCategory" :items="taxCategoryOptions" label="Tax Category" :clearable="!!taxCategory" />
+              <v-select v-model="material" :items="MATERIALS" label="Material" :clearable="!!material" />
+              <v-combobox v-model="brand" :items="BRANDS" label="Brand" :clearable="!!brand" />
+              <v-combobox v-model="tag" :items="TAGS" label="Tag" :clearable="!!tag" />
+              <v-select v-model="collections" class="pw-part--collection" :items="collectionOptions" label="Collections" multiple chips closable-chips />
               <div class="pw-field-action">
                 <v-select v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
                 <DvCatalogCta
@@ -773,7 +845,7 @@ onMounted(() => {
               <v-text-field v-model="weight" label="Weight" suffix="kg" type="number" />
               <v-text-field v-model="midCode" label="MID Code" />
               <v-text-field v-model="hsCode" label="HS Code" />
-              <v-select v-model="countryOfOrigin" :items="COUNTRIES" label="Country of Origin" clearable class="mp-form-grid__full" />
+              <v-select v-model="countryOfOrigin" :items="COUNTRIES" label="Country of Origin" :clearable="!!countryOfOrigin" class="mp-form-grid__full" />
             </MpFormGrid>
           </MpWizardStepCard>
 
@@ -801,6 +873,8 @@ onMounted(() => {
 
         <!-- Step 3 — Variants -->
         <template v-else>
+          <MpAlert v-if="droppedVariant" tone="error" class="pw-dropped">{{ droppedVariant }}</MpAlert>
+          <MpAlert v-if="isEdit && !mayApprove" tone="info" live="off">To change stock, save this product and use Adjust stock in Inventory. {{ whoApproves }} can change a SKU or stop tracking.</MpAlert>
           <MpAlert v-if="sellWarnings.length" tone="warning" title="Before you publish">
             {{ sellWarnings.join(' ') }}
           </MpAlert>
@@ -871,12 +945,13 @@ onMounted(() => {
                 <div v-for="variant in generatedVariants" :key="variant.id" class="pw-variant pw-amounts">
                   <MpFormGrid :cols="2">
                     <MpFormSection :title="variant.title" />
-                    <v-text-field v-model="variant.sku" label="SKU" class="mp-form-grid__full" />
+                    <v-text-field v-model="variant.sku" label="SKU" placeholder="Auto-generated if blank" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(variant) }" :readonly="stockLocked(variant)" />
                     <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.costPrice, 'cost') ?? undefined" />
-                    <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
-                    <v-switch v-model="variant.manageInventory" label="Manage Inventory" />
+                    <v-text-field v-model="variant.price" class="pw-part--price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
+                    <v-switch v-model="variant.manageInventory" label="Manage Inventory" :disabled="stockLocked(variant)" />
                     <v-switch v-model="variant.allowBackorder" label="Allow Backorder" />
-                    <template v-if="variant.manageInventory">
+                    <div v-if="stockLocked(variant)" class="mp-form-grid__full text-body-2">In stock: {{ inStock(variant.stock) }}</div>
+                    <template v-else-if="variant.manageInventory">
                       <v-text-field
                         v-for="loc in Object.keys(variant.stock)"
                         :key="loc"
@@ -894,14 +969,15 @@ onMounted(() => {
           </template>
 
           <!-- Without variants: default variant -->
-          <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant.">
+          <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant. To sell it in sizes or colors, turn on variants at the end of Details.">
             <MpFormGrid :cols="2" class="pw-amounts">
-              <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" />
+              <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(defaultVariant) }" :readonly="stockLocked(defaultVariant)" />
               <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.costPrice, 'cost') ?? undefined" />
-              <v-text-field v-model="defaultVariant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.price, 'price') ?? undefined" />
-              <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" />
+              <v-text-field v-model="defaultVariant.price" class="pw-part--price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.price, 'price') ?? undefined" />
+              <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" :disabled="stockLocked(defaultVariant)" />
               <v-switch v-model="defaultVariant.allowBackorder" label="Allow Backorder" />
-              <template v-if="defaultVariant.manageInventory">
+              <div v-if="stockLocked(defaultVariant)" class="mp-form-grid__full text-body-2">In stock: {{ inStock(defaultVariant.stock) }}</div>
+              <template v-else-if="defaultVariant.manageInventory">
                 <v-text-field
                   v-for="loc in Object.keys(defaultVariant.stock)"
                   :key="loc"
@@ -915,6 +991,29 @@ onMounted(() => {
             </MpFormGrid>
           </MpWizardStepCard>
         </template>
+    </div>
+
+    <aside class="pw-aside" aria-label="Product preview">
+      <ProductShopPreview
+        :title="title.trim()"
+        :subtitle="subtitle"
+        :description="description"
+        :image="previewImage"
+        :price="previewPrice"
+        :options="previewOptions"
+        :store-name="pickedStoreNames[0]"
+      />
+      <div class="pw-ready">
+        <v-progress-circular :model-value="(readyCount / readiness.length) * 100" color="success" size="40" width="4" :aria-label="`${readyCount} of ${readiness.length} parts ready`"><v-icon v-if="readyCount === readiness.length" size="16">check</v-icon><span v-else>{{ readyCount }}</span></v-progress-circular>
+        <div class="min-width-0">
+          <h2 class="mp-section-title">{{ readyCount === readiness.length ? 'Ready for shoppers' : 'Still to add' }}</h2>
+          <div v-if="readyCount < readiness.length" class="pw-ready__missing">
+            <v-chip v-for="item in readiness.filter((part) => !part.done)" :key="item.label" size="small" variant="tonal" role="button" :disabled="item.step !== step && !titleValid" :aria-label="`Add the ${item.label.toLowerCase()}, in ${steps[item.step - 1]}`" @click="goToPart(item)">{{ item.label }}</v-chip>
+          </div>
+        </div>
+      </div>
+    </aside>
+    </div>
     </div>
 
     <template #footerStart>
@@ -948,7 +1047,52 @@ onMounted(() => {
   />
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+/* The form and what it makes, side by side once the page itself (not the window) has the room. */
+.pw {
+  container-type: inline-size;
+}
+
+.pw-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mp-space-24);
+  align-items: start;
+}
+
+.pw-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-20);
+  min-width: 0;
+}
+
+@container (min-width: #{$mp-layout-previewSplitWidth}) {
+  .pw-layout {
+    grid-template-columns: minmax(0, 1fr) var(--mp-layout-previewPanelWidth);
+  }
+
+  .pw-aside {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.pw-ready {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mp-space-12);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.pw-ready__missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-6);
+  margin-top: var(--mp-space-8);
+}
+
 .pw-field-action {
   position: relative;
   /* The label-row CTA collapses to its mark by this field's width. */

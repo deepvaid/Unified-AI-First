@@ -76,6 +76,8 @@ test('approved buy now, pay later methods show instalments on the product page',
   setMethodEnabled(state, ATLAS, 'affirm', true, env())
   const offer = storefrontOffer(state, ATLAS, PRICE)
   assert.deepEqual(offer.payIn4.labels, ['Klarna', 'Afterpay'])
+  assert.deepEqual(storefrontOffer(state, ATLAS, PRICE, { off: ['afterpay_clearpay', 'affirm'] }).payIn4.labels, ['Klarna'], 'one the checkout builder hides is not promised')
+  assert.deepEqual(storefrontOffer(state, ATLAS, PRICE, { off: ['affirm'] }).monthly.labels, [])
   assert.deepEqual(offer.payIn4.amount, money(2499, 'USD'), 'rounded up so four payments cover the price')
   assert.deepEqual(offer.monthly, { labels: ['Affirm'], amount: money(833, 'USD') })
   const klarna = offer.methods.find((m) => m.id === 'klarna')!

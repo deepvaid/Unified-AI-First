@@ -85,7 +85,7 @@ Primary jobs, in order of frequency: (1) invite a new teammate with the right ro
 - **Global system roles** — Account Owner (everything; not assignable), Platform Admin (everything except `platform.account.manage`), Read-Only Analyst (dashboards + marketing analytics view; conflicts with admin roles).
 - **MMC system roles** (8, per PRD table) — Admin, Marketing Manager, Audience Manager, Content Manager, Acquisition Manager, Integrations Manager, API User, Campaign Manager.
 - **MSC system roles** — Account Admin, Agent (per PRD table).
-- **MCC system roles** (provisional) — Admin, Store Operations, Stock Counter (counts stock; someone with "Approve stocktakes" posts it).
+- **MCC system roles** (provisional) — Admin, Store Operations, Stock Counter (counts and adds stock; someone with "Approve stocktakes and stock adjustments" approves its counts and any stock it takes off by hand).
 - **Custom roles** — created blank or by duplicating any role; record "Based on {source}" lineage; tier-gated (gap #5).
 
 **Multi-role resolution**: union of permission sets (gap #4). The Manage-access drawer proves the union to the admin via a live "effective permissions" read-only matrix of the *pending* selection. Declared conflicts surface twice: inline on the role option ("Conflicts with X") before selection, and as a blocking warning alert if both end up selected — Save is disabled until resolved.
