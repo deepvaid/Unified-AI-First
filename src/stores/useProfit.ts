@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { CATALOGUE } from '@/business/catalogue'
+import { CATALOGUE, isSent } from '@/business/catalogue'
 import { amountRefunded, hasLeft, refundedByHand } from '@/commerce/orderRules'
 import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
@@ -46,15 +46,27 @@ export const useProfitStore = defineStore('profit', () => {
   /** The shop's own catalogue as it is now. A product is known by its id, 1000 + its place in CATALOGUE, wherever it stands in the list. */
   const catalogue = computed(() => commerce.products.filter((product) => CATALOGUE[product.id - 1000]))
 
-  /** Each catalogue product's cost and category, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
+  /** Each catalogue product's cost and category, and whether it is sent at all, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
   const catalogueBySku = computed(() => {
-    const facts = new Map<string, { cost?: number; category: string }>(CATALOGUE.map((item, index) => [skuAt(index), item]))
+    const facts = new Map<string, { cost?: number; category: string; sent: boolean }>(CATALOGUE.map((item, index) => [skuAt(index), { ...item, sent: isSent(item) }]))
     for (const { id, sku, category } of catalogue.value) {
-      const fact = { cost: CATALOGUE[id - 1000]!.cost, category }
+      const fact = { cost: CATALOGUE[id - 1000]!.cost, category, sent: isSent(CATALOGUE[id - 1000]!) }
       facts.set(skuAt(id - 1000), fact).set(sku, fact)
     }
     return facts
   })
+
+  const typeById = computed(() => new Map(commerce.products.map((product) => [product.id, product.productType])))
+  /** Whether a line goes in a box: by its product's type, so also for a variant or a copy; by the catalogue once the product is deleted, and for an older order, which knows its SKU alone. */
+  function isBoxed(line: Order['lineItems'][number]): boolean {
+    if (line.productId !== undefined) {
+      const type = typeById.value.get(line.productId)
+      if (type) return type !== 'Digital' && type !== 'Service'
+      const seeded = CATALOGUE[line.productId - 1000]
+      if (seeded) return isSent(seeded)
+    }
+    return catalogueBySku.value.get(line.sku)?.sent !== false
+  }
 
   // What the shop pays for a product, by SKU: the web catalogue (src/business/catalogue.ts, where
   // seven products have none) and the stores' range (src/business/storeSales.ts).
@@ -121,7 +133,8 @@ export const useProfitStore = defineStore('profit', () => {
       payment: kind === 'marketplace' ? 'marketplace' : refundedByHand(order) ? 'none' : paymentKindOf(order.paymentMethod),
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
-      shipped: kind !== 'store' && left,
+      // An order of gift cards or services alone has nothing to send.
+      shipped: kind !== 'store' && left && (!order.lineItems.length || order.lineItems.some(isBoxed)),
       ...buyer,
       daysAgo,
       refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',
