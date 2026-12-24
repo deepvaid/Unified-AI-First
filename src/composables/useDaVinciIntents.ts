@@ -1182,7 +1182,7 @@ export function useDaVinciIntents() {
     if (card.type === 'job' && action === 'undo') return jobs.undo(card.props)
     if (card.type === 'segment') {
       const openSegments = () => {
-        void router.push({ name: 'Segments', params: { accountId } })
+        void router.push({ name: 'Segments', params: { accountId } }).then(() => useCopilotStore().makeWay())
       }
       if (action === 'save') {
         // Saving the same card twice — or a segment the account already has — must not add a duplicate.
