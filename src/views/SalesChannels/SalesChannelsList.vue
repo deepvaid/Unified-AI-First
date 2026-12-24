@@ -61,7 +61,10 @@ const tableHeaders = [
   { title: 'Activity', key: 'lastActivityAt', sortable: true, width: 120, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 72 },
 ]
-const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 const filteredChannels = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -174,6 +177,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
     <v-card flat border rounded="lg" class="d-flex flex-column">
       <MpDataTableToolbar
         v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
         title="All sales channels"
         search-placeholder="Search sales channels..."
         :total-count="filteredChannels.length"
@@ -205,7 +209,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
               </RouterLink>
               <div class="sales-channel-description text-caption text-medium-emphasis text-truncate">{{ channelSubtitle(item) }}</div>
               <!-- A dropped Status column folds in here rather than disappearing. -->
-              <MpStatusChip v-if="!isVisible('health')" :status="mergedStatus(item).label" type="general" size="sm" class="mt-1" />
+              <MpStatusChip v-if="folded('health')" :status="mergedStatus(item).label" type="general" size="sm" class="mt-1" />
             </div>
           </div>
         </template>

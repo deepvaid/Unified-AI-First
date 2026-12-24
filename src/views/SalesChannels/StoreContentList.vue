@@ -168,10 +168,10 @@ function saveSeo() {
               <v-icon size="16">{{ item.imageName ? 'image' : copy.icon }}</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <a class="text-body-2 font-weight-bold text-primary cursor-pointer" @click="openEditor(item)">{{ item.title }}</a>
+              <a class="text-body-2 font-weight-bold text-primary text-break cursor-pointer" @click="openEditor(item)">{{ item.title }}</a>
               <div class="text-caption text-medium-emphasis">{{ item.template }} template{{ item.imageName ? ` · ${item.imageName}` : '' }}</div>
               <!-- What has no room for its own column is said here. -->
-              <div v-if="!isVisible('publishedAt')" class="text-caption text-medium-emphasis">{{ item.publishedAt ? `Published ${item.publishedAt}` : 'Not published' }}</div>
+              <div v-if="!isVisible('publishedAt') && item.publishedAt" class="text-caption text-medium-emphasis">Published {{ item.publishedAt }}</div>
               <div v-if="!isVisible('updatedAt') && item.updatedAt !== '—'" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
             </div>
           </div>

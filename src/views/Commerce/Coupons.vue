@@ -185,11 +185,13 @@ function exportCsv() {
 }
 
 // ── Table ────────────────────────────────────────────────────────
+const discountText = (p: Promotion) => (p.discountType === 'Percentage' ? `${p.value}% off` : `$${p.value} off`)
+// A column that shows words of its own gives them as its value, so the search finds what is read.
 const headers = [
   { title: 'Name', key: 'title', sortable: true, minWidth: '160px' },
-  { title: 'Code / Automatic', key: 'code', hideBelow: 'sm' as const },
-  { title: 'Discount Method', key: 'method', hideBelow: 'lg' as const },
-  { title: 'Discount Type', key: 'discount', hideBelow: 'sm' as const },
+  { title: 'Code / Automatic', key: 'code', value: (p: Promotion) => (p.mechanism === 'Code' ? p.code : 'Automatic'), hideBelow: 'sm' as const },
+  { title: 'Discount Method', key: 'method', value: (p: Promotion) => `${p.method} discount`, hideBelow: 'lg' as const },
+  { title: 'Discount Type', key: 'discount', value: discountText, sortRaw: (a: Promotion, b: Promotion) => a.value - b.value, hideBelow: 'sm' as const },
   { title: 'Sales Channels', key: 'salesChannels', sortable: false, hideBelow: 'lg' as const },
   { title: 'Usage', key: 'usage', hideBelow: 'md' as const },
   { title: 'Start Date', key: 'startDate', nowrap: true, hideBelow: 'lg' as const },
@@ -296,11 +298,11 @@ onMounted(() => {
           />
         </template>
         <template v-slot:item.title="{ item }">
-          <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
+          <div class="text-body-2 font-weight-medium text-break">{{ item.title }}</div>
           <div v-if="item.description" class="text-caption text-medium-emphasis promo-desc">{{ item.description }}</div>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('code')" class="text-body-2 text-break">
-            {{ item.discountType === 'Percentage' ? `${item.value}% off` : `$${item.value} off` }} ·
+            {{ discountText(item) }} ·
             <span v-if="item.mechanism === 'Code'" class="font-weight-bold font-mono">{{ item.code }}</span><template v-else>Automatic</template>
           </div>
           <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="coupon" size="sm" /></div>
@@ -316,7 +318,7 @@ onMounted(() => {
         </template>
 
         <template v-slot:item.discount="{ item }">
-          <span class="font-weight-bold">{{ item.discountType === 'Percentage' ? `${item.value}% off` : `$${item.value} off` }}</span>
+          <span class="font-weight-bold">{{ discountText(item) }}</span>
         </template>
 
         <template v-slot:item.salesChannels="{ item }">

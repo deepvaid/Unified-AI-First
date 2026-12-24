@@ -208,7 +208,10 @@ const headers = [
   { title: 'Status', key: 'publishStatus', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
-const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 /** A product of a store with its own currency reads in that currency ("399 kr"); the shared catalogue stays in dollars. */
 function money(item: Product): string {
@@ -480,6 +483,7 @@ onMounted(() => {
     <v-card id="products-table" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
         v-model:quick-filter-value="publishStatusFilter"
         title="All products"
         :quick-filter="publishStatusQuickFilter"
@@ -571,7 +575,7 @@ onMounted(() => {
             <div>
               <RouterLink
                 :to="{ name: 'ProductEdit', params: { accountId, productId: item.id } }"
-                class="prod-link text-body-2 font-weight-medium"
+                class="prod-link text-body-2 font-weight-medium text-break"
               >
                 {{ item.name }}
               </RouterLink>
@@ -579,8 +583,8 @@ onMounted(() => {
               <div v-if="item.variants > 1" class="text-caption text-medium-emphasis">{{ item.variants }} variants</div>
               <div v-else-if="item.type === 'kit'" class="text-caption text-medium-emphasis">Kit</div>
               <!-- What has no room for its own column is said here. -->
-              <div v-if="!isVisible('price')" class="text-body-2">{{ money(item) }}</div>
-              <div v-if="!isVisible('publishStatus')" class="mt-1"><MpStatusChip :status="item.publishStatus" type="general" size="sm" /></div>
+              <div v-if="folded('price')" class="text-body-2">{{ money(item) }}</div>
+              <div v-if="folded('publishStatus')" class="mt-1"><MpStatusChip :status="item.publishStatus" type="general" size="sm" /></div>
             </div>
           </div>
         </template>

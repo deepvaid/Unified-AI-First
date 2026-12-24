@@ -106,7 +106,10 @@ const tableHeaders = [
   { title: 'Status', key: 'status', sortable: true, width: 120, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const, width: 96 },
 ]
-const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)
@@ -195,6 +198,7 @@ function linkLocation() {
       <v-card flat border rounded="lg" class="d-flex flex-column">
         <MpDataTableToolbar
           v-model:search="search"
+          v-model:hidden-columns="hiddenColumns"
           search-placeholder="Search locations..."
           :total-count="filteredLocations.length"
           :headers="tableHeaders"
@@ -214,7 +218,7 @@ function linkLocation() {
               <div class="text-body-2 font-weight-bold">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis" :class="{ 'text-truncate': isVisible('todaysSales') }">{{ item.address }}</div>
               <!-- What has no room for its own column is said here. -->
-              <MpStatusChip v-if="!isVisible('status')" :status="item.status === 'open' ? 'Open' : 'Closed'" type="general" size="sm" class="mt-1" />
+              <MpStatusChip v-if="folded('status')" :status="item.status === 'open' ? 'Open' : 'Closed'" type="general" size="sm" class="mt-1" />
             </div>
           </template>
 

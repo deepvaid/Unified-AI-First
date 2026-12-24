@@ -23,7 +23,7 @@ import { useStockApproval } from '@/composables/useStockApproval'
 import { filterStockRows, stockDate, stockQuantity } from '@/commerce/stockDisplay'
 import { validUnits } from '@/commerce/stocktake'
 import AdjustStockDrawer from '@/components/products/AdjustStockDrawer.vue'
-import Stocktakes from './Stocktakes.vue'
+import Stocktakes, { COUNT_HEADERS } from './Stocktakes.vue'
 
 const { actor, mayApprove, approvers } = useStockApproval()
 const counts = ref<InstanceType<typeof Stocktakes>>()
@@ -78,9 +78,10 @@ const matchingImports = computed(() => filterStockRows(store.inventoryImports, s
 const movementHeaders = [
   { title: 'When', key: 'at', hideBelow: 'sm' as const }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location', hideBelow: 'sm' as const },
   { title: 'Before', key: 'before', hideBelow: 'sm' as const }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
-  { title: 'Reason', key: 'reason', hideBelow: 'sm' as const }, { title: 'Reference', key: 'reference', hideBelow: 'sm' as const }, { title: 'By', key: 'actor', hideBelow: 'sm' as const },
+  { title: 'Reason', key: 'reason', hideBelow: 'sm' as const }, { title: 'Reference', key: 'reference', hideBelow: 'lg' as const }, { title: 'By', key: 'actor', hideBelow: 'lg' as const },
 ]
 const { visibleHeaders: movementVisibleHeaders, isVisible: movementColumnShows } = useResponsiveTableHeaders(movementHeaders)
+const { isVisible: countColumnShows } = useResponsiveTableHeaders(COUNT_HEADERS)
 watch(view, () => { search.value = ''; clearAllFilters() })
 
 // KPI breakdown — computed from live inventory slice
@@ -268,7 +269,7 @@ function exportInventory() {
       </template>
     </MpPageHeader>
 
-    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" />
+    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" :shows="countColumnShows" />
     <v-row v-if="view === 'list' || view === 'locations'" dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
@@ -418,10 +419,10 @@ function exportInventory() {
         <template #item.sku="{ item }">
           {{ item.sku }}
           <!-- What has no room for its own column is said here. -->
-          <div v-if="!movementColumnShows('at')" class="text-caption text-medium-emphasis">
-            <div>{{ item.location }}</div>
-            <div>{{ item.reason }}<template v-if="item.reference"> · <router-link v-if="item.reference.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link><template v-else>{{ item.reference }}</template></template></div>
-            <div>{{ stockDate(item.at) }} · {{ item.actor }}</div>
+          <div v-if="!movementColumnShows('actor')" class="text-caption text-medium-emphasis">
+            <div v-if="!movementColumnShows('location')">{{ item.location }}</div>
+            <div v-if="item.reference || !movementColumnShows('reason')"><template v-if="!movementColumnShows('reason')">{{ item.reason }}<template v-if="item.reference"> · </template></template><template v-if="item.reference"><router-link v-if="item.reference.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link><template v-else>{{ item.reference }}</template></template></div>
+            <div><template v-if="!movementColumnShows('at')">{{ stockDate(item.at) }} · </template>{{ item.actor }}</div>
           </div>
         </template>
         <template #item.change="{ item }"><strong>{{ item.change > 0 ? '+' : '' }}{{ item.change }}</strong></template>

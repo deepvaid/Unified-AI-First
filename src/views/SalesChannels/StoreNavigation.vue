@@ -139,7 +139,7 @@ const deleteMessage = computed(() => {
               <v-icon size="16">list-tree</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <router-link :to="menuLocation(item)" class="mp-link text-body-2 font-weight-bold">{{ item.name }}</router-link>
+              <router-link :to="menuLocation(item)" class="mp-link text-body-2 font-weight-bold" :class="{ 'text-break': !isVisible('items') }">{{ item.name }}</router-link>
               <div class="text-caption text-medium-emphasis font-mono" :class="{ 'text-break': !isVisible('items') }">{{ item.handle }}</div>
               <!-- What has no room for its own column is said here. -->
               <div v-if="!isVisible('items')" class="text-caption text-medium-emphasis">{{ item.items.slice(0, 4).map(menuItem => menuItem.title).join(', ') || 'No items yet' }}{{ item.items.length > 4 ? ` +${item.items.length - 4} more` : '' }}</div>

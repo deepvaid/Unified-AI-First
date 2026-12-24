@@ -307,7 +307,7 @@ function confirmDelete() {
               <v-icon size="16">megaphone</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <button type="button" class="mp-link text-body-2 font-weight-medium sc-name" @click="openEdit(item)">{{ item.name }}</button>
+              <button type="button" class="mp-link text-body-2 font-weight-medium sc-name" :class="{ 'text-break': !shows('status') }" @click="openEdit(item)">{{ item.name }}</button>
               <div v-if="!shows('targets')" class="text-caption text-medium-emphasis">{{ item.targets.length ? item.targets.map(targetLabel).join(', ') : 'Whole store' }}</div>
               <div v-if="!shows('email') && emailOf(item)" class="text-caption text-medium-emphasis">Email: {{ emailOf(item)!.status.toLowerCase() }}</div>
               <div v-if="!shows('offer') && item.offer?.code" class="text-caption text-medium-emphasis">{{ item.offer.discountPct }}% off · Code {{ item.offer.code }}</div>

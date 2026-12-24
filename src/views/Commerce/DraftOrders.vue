@@ -61,8 +61,8 @@ function clearAllFilters() {
   statusFilter.value = []
 }
 
-/** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownDrafts = computed(() => matchingRows(filteredDrafts.value, headers, search.value))
+/** The rows the search leaves: what is counted, exported and added by Select all. The email reads in the Contact column. */
+const shownDrafts = computed(() => matchingRows(filteredDrafts.value, [...headers, { key: 'email' }], search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownDrafts.value))
@@ -204,7 +204,7 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
           <span class="font-weight-bold text-primary">{{ item.draftNumber }}</span>
           <!-- What has no room for its own column is said here. -->
           <template v-if="!isVisible('status')">
-            <div class="text-body-2">{{ item.customer || 'Guest' }}</div>
+            <div class="text-body-2 text-break">{{ item.customer || 'Guest' }}</div>
             <div v-if="item.email" class="text-caption text-medium-emphasis text-break">{{ item.email }}</div>
             <div class="text-body-2">${{ parseFloat(item.total || '0').toFixed(2) }}</div>
             <MpStatusChip :status="item.status" type="general" size="sm" class="mt-1" />
