@@ -394,7 +394,8 @@ function parseName(text: string): string | undefined {
   for (const clause of clauses.slice(1).reverse()) {
     const words = clause.split(/\s+/).filter(Boolean)
     if (words.length < 1 || words.length > 5) continue
-    if (words.every((w) => /^[A-Z0-9&]/.test(w)) && /[a-z]/.test(clause)) return clause
+    // One word at least is a word: "350ml" in "ceramic mug, 350ml, matte black" is a size, not a name.
+    if (words.every((w) => /^[A-Z0-9&]/.test(w)) && words.some((w) => /^[A-Z].*[a-z]/.test(w))) return clause
   }
   return undefined
 }
@@ -402,7 +403,7 @@ function parseName(text: string): string | undefined {
 /** One clause of the brief, minus the ask, the name and the trailing details. */
 function cleanClause(clause: string, name: string | undefined): string {
   let s = clause.replace(/["“”][^"“”]*["“”]/g, ' ')
-  s = s.replace(/^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:(?:create|add|draft|make|write|list|set ?up|build|new)\b\s*)?(?:me\s+)?(?:(?:a|an|the|some|my|our)\b\s*)?(?:new\s+)?(?:product\s+(?:for\s+)?)?/i, '')
+  s = s.replace(/^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:(?:create|add|draft|make|write|list|set ?up|build|new)\b\s*)?(?:me\s+)?(?:(?:a|an|the|some|my|our)\b\s*)?(?:new\s+)?(?:(?:product\s+)?description\s+(?:for|of)\s+(?:(?:a|an|the|some|my|our)\b\s*)?|product\b\s*:?\s*(?:for\s+)?)?/i, '')
   s = s.replace(/(?:^|\s+)(?:called|named|titled|call it|name it)\b.*$/i, '')
   s = s.replace(/(?:^|\s+)(?:with|in|by|for|priced|at|costing|sizes?|colou?rs?)\b.*$/i, '')
   s = s.replace(AUDIENCE_RE, ' ')

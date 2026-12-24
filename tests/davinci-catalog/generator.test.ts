@@ -257,3 +257,14 @@ test('nothing to add says so, and asks for a category by name', () => {
   assert.equal(unknown.ok, false)
   assert.match(unknown.ok ? '' : unknown.message, /^I can’t tell which category fits Oura Ring Gen 3/)
 })
+
+test('a size is not a name, and "description" is not a product', () => {
+  const mug = ok(generateCreateDraft('Create a product: ceramic mug, 350ml, matte black', VOCAB)).draft
+  assert.match(mug.title ?? '', /^Ceramic Mug$/)
+  const candle = ok(generateCreateDraft('Write a product description for my handmade candle', VOCAB)).draft
+  assert.match(candle.title ?? '', /^Handmade Candle$/)
+  const helmet = ok(generateCreateDraft('Write a description for a kids helmet', VOCAB)).draft
+  assert.doesNotMatch(helmet.title ?? '', /description/i)
+  const named = ok(generateCreateDraft('Create a trail shoe, Trail Runner 2 Pro, sizes 8 to 12', VOCAB)).draft
+  assert.equal(named.title, 'Trail Runner 2 Pro')
+})

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyIntent, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
+import { asksForNewProduct, classifyIntent, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
 import { allTours } from '../../src/tour/tour.ts'
 import { ctx, SERVICE_ONLY_METRICS } from './fixtures.ts'
 
@@ -340,7 +340,7 @@ test('what only looks like asking the way is answered as before', () => {
   // A page is asked for but none is named: the advisor answers (and may name a place itself).
   assert.deepEqual(lane('Where do I change who my emails come from?'), { lane: 'gemini' })
   assert.deepEqual(lane('How do I connect Amazon?'), { lane: 'gemini' })
-  assert.deepEqual(lane('Where is my order?'), { lane: 'gemini' })
+  assert.deepEqual(lane('Where is my order?'), { lane: 'navigate', places: ['commerce/orders/sales-orders'] })
   assert.deepEqual(lane('take me to the moon'), { lane: 'gemini' })
 })
 
@@ -369,3 +369,12 @@ test('a tour asked for by its name is that tour', () => {
   assert.deepEqual(lane('How does segmentation work?'), { lane: 'gemini' })
 })
 
+test('only something new to sell is a new product; a text about one is not', () => {
+  for (const text of ['Add a product called Trail Lamp', 'Create a new product', 'I want to add a new item to my store', 'Create a product: linen shirt, $45']) assert.equal(asksForNewProduct(text), true, text)
+  for (const text of ['Write a product description for the Boltline Commuter Max', 'Draft a product description', 'Write a description for the Halocap Kids Helmet', "How's revenue this week?"]) assert.equal(asksForNewProduct(text), false, text)
+})
+
+test('orders are counted with the revenue, unless a state of them is asked for', () => {
+  for (const text of ['How many orders did we get today?', 'number of orders last month']) assert.deepEqual(lane(text), { lane: 'intent', intent: 'revenue' }, text)
+  for (const text of ['How many orders are waiting to be shipped?', 'How many return requests are open?', 'how many orders were cancelled this week']) assert.deepEqual(lane(text), { lane: 'gemini' }, text)
+})

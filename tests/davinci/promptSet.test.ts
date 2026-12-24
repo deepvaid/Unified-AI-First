@@ -11,12 +11,13 @@ import { ctx } from './fixtures.ts'
 import { PROMPTS, PROMPT_NOW, type ExpectedLane, type Prompt } from './promptSet.ts'
 
 /** Requests that are still misread. Fixing one means taking it off this list: the test fails until it is. */
-const OPEN = new Set<string>([
-  'business-09', 'business-10', 'business-11', 'business-14', 'business-15', 'business-17',
-  'create-07', 'create-09', 'create-22', 'create-30', 'catalog-03', 'catalog-06',
-  'way-02', 'way-04', 'way-09', 'way-13', 'way-15', 'way-16', 'way-17', 'way-18', 'way-19', 'way-20',
-  'messy-01', 'messy-08', 'messy-09', 'messy-10',
-])
+const OPEN = new Set<string>([])
+
+/**
+ * Requests the rules cannot read: a misspelt key word, a product with no such word. They go to the advisor,
+ * which writes them out as one Da Vinci can answer itself (`request` in src/server/gemini.ts).
+ */
+const WRITTEN_OUT = new Set(['catalog-03', 'catalog-06', 'messy-01', 'messy-08', 'messy-09'])
 
 const laneOf = (decision: RouteDecision): ExpectedLane => {
   switch (decision.lane) {
@@ -56,7 +57,8 @@ const alone = PROMPTS.filter((prompt) => !prompt.after)
 for (const prompt of alone) {
   test(`${prompt.id}: ${prompt.say.slice(0, 80)}`, () => {
     const wrong = misread(prompt)
-    if (OPEN.has(prompt.id)) assert.ok(wrong, 'read as it should be: take it off the OPEN list')
+    if (WRITTEN_OUT.has(prompt.id)) assert.match(wrong ?? '', /^answered by advisor/)
+    else if (OPEN.has(prompt.id)) assert.ok(wrong, 'read as it should be: take it off the OPEN list')
     else assert.equal(wrong, null)
   })
 }

@@ -12,6 +12,7 @@ import type { DashboardDatePreset } from '../stores/dashboards/types.ts'
 import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
 import { matchPlaces } from './places.ts'
+import { NAMES_DATES } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
@@ -74,7 +75,12 @@ const CAMPAIGN_B = /send .*(?:email|campaign)|email .*(?:blast|campaign)/
 // "campaign revenue", "campaign performance" — here "campaign" is part of a METRIC's name, not the thing to create.
 const CAMPAIGN_METRIC = /\bcampaigns?\s+(?:revenue|sales|performance|sends?|opens?|clicks?|results?|stats?|analytics|report|metrics?|roi|conversions?|orders?)\b/g
 const ENGINE = /\brecommendation(?:s)?\s+(?:engine|widget|type)\b|which\s+(?:recommendation|engine)|\bengine\b.*\b(?:use|pick|choose|recommend)\b|shoppers\s+(?:should\s+)?see/
-const PRODUCT = /\b(?:add|create|draft|write)\b.*\b(?:product|item|sku)\b|\bproduct description\b/
+const PRODUCT = /\b(?:add|create|draft|write)\b.*\b(?:product|item|sku)\b|\bproduct description\b|\b(?:write|draft|create|rewrite|improve)\b.*\bdescriptions? (?:for|of)\b/
+/** A product to ADD, not a text about one: "Add a product called Trail Lamp", and not "Write a product description for…". */
+export const asksForNewProduct = (text: string): boolean => {
+  const t = prepare(text)
+  return classifyIntent(text) === 'product' && !/\bdescriptions?\b/.test(t)
+}
 // "Draft an email announcing our new product" is email copy, not a product description.
 const NOT_PRODUCT_COPY = /\b(?:email|newsletter|campaign|sms|blog|post|announcement)\b/
 /**
@@ -103,6 +109,9 @@ const REVENUE_PERIOD = /\b(?:today|yesterday|so far|to date|this (?:week|month|q
 /** "Revenue in November", "sales since 1 December". */
 const REVENUE_MONTH = new RegExp(`\\b(?:in|during|for|since|on|between|from) (?:the month of )?(?:\\d{1,2}(?:st|nd|rd|th)? )?${MONTH}`)
 const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|my (?:store|shop|business))\b/
+/** "How many orders did we get today?": counted with the revenue. Orders in a state ("waiting to be shipped") are another count. */
+const ORDER_COUNT = /\b(?:how many|number of) (?:new )?(?:orders|sales)\b/
+const ORDER_STATE = /\b(?:wait(?:ing)?|await(?:ing)?|pending|open|unfulfilled|unshipped|ship(?:ped)?|sent|send|deliver(?:ed)?|return(?:s|ed)?|refund(?:s|ed)?|cancel(?:led|ed)?|unpaid|paid|draft|need|by|per|each)\b/
 const ADVICE = /\b(?:increase|improve|boost|grow|raise|drive|lift|double|maximi[sz]e|optimi[sz]e|strateg(?:y|ies)|ideas?|tips?|advice|should|ways? to|how (?:can|do|could|would|should) (?:i|we)|help me|get more|more (?:sales|revenue))\b/
 const CONTENT = /\b(?:draft|write|compose|email|newsletter|post|copy|subject line|campaign|promo|announcement|blog)\b/
 /** Writing requests that merely mention a metric ("Draft a sales email…") are not widget asks. */
@@ -121,14 +130,17 @@ export const DIAGNOSTIC = /\b(?:drop(?:ped|ping)?|fell|fall(?:ing|en)?|declin(?:
 function isRevenueStatus(t: string): boolean {
   if (DIAGNOSTIC.test(t) || ADVICE.test(t)) return false
   if (HOW_MUCH.test(t)) return true
-  return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t))
+  if (ORDER_COUNT.test(t)) return !ORDER_STATE.test(t)
+  return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t))
 }
 
 const SEGMENT_NOUN = /\b(?:segments?|audiences?|cohorts?|group of)\b|\b(?:vip|loyal|best|top) (?:customers?|buyers?|shoppers?|subscribers?)\b/
+/** "Find people who opened an email", "I want a list of customers who bought twice": a segment without the word. */
+const PEOPLE_WHO = /\b(?:people|customers|contacts|subscribers|shoppers|buyers|everyone|anyone) (?:who|that|with)\b/
 const SEGMENT_VERB = /\b(?:build|create|make|set ?up|define|save|start|draft|generate|want|need|find|list|show)\b/
 /** A making verb with a segment as its object, close by — "create a segment of…", "build an audience for…". */
 const SEGMENT_MAKE = /\b(?:build|create|make|set ?up|define|save|draft|generate)\b[^.]{0,30}\b(?:segments?|audiences?|cohorts?)\b/
-const isSegmentCreate = (t: string): boolean => SEGMENT_NOUN.test(t) && SEGMENT_VERB.test(t) && !isQuestion(t)
+const isSegmentCreate = (t: string): boolean => (SEGMENT_NOUN.test(t) || (PEOPLE_WHO.test(t) && !CONTENT.test(t.replace(/\b(?:an? )?e-?mails?\b/g, '')))) && SEGMENT_VERB.test(t) && !isQuestion(t)
 
 export function classifyIntent(text: string): DvIntentKind {
   const t = prepare(text)
@@ -235,7 +247,13 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   if (way === 'hard' && places.length) return { lane: 'navigate', places }
 
   const decision = answerHere(text, ctx)
-  return places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint') ? { lane: 'navigate', places } : decision
+  if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
+  // A chart that can't be drawn, of something that has a page: "Show profit by channel".
+  if (decision.lane === 'widget-hint' && !/\b(?:add|put|pin|create|make|build)\b/.test(prepare(text))) {
+    const page = matchPlaces(text).map((place) => place.id)
+    if (page.length === 1) return { lane: 'navigate', places: page }
+  }
+  return decision
 }
 
 /** The lanes that answer in the conversation itself: a widget draft, a canned intent, or the advisor. */

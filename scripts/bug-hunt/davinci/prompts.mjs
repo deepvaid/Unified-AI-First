@@ -30,7 +30,8 @@ function wrong(prompt, { answers, shown }, facts, given) {
   const lane = laneOf(answers)
   const lanes = [expect.lane].flat()
   if (!lanes.includes('slot') && !lanes.includes('goodbye') && !lanes.includes(lane)) problems.push(`answered by ${lane}, not ${lanes.join(' or ')}`)
-  const places = cardsOf(answers).filter((c) => c.type === 'place').flatMap((c) => c.props.places.map((p) => p.id))
+  // A page is offered by a place card, or by the button of the advisor's takeaway.
+  const places = cardsOf(answers).flatMap((c) => (c.type === 'place' ? c.props.places.map((p) => p.id) : c.props.placeId ?? []))
   if (expect.place) {
     const allowed = [expect.place].flat()
     if (!places.length) problems.push('offers no page')

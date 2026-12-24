@@ -67,56 +67,49 @@ export function usablePlaces(raw: unknown): GeminiPlace[] {
 
 /** What the model is told about the places, after the instruction and the workspace context. */
 const placesBlock = (places: GeminiPlace[]): string =>
-  `Pages of Maropost (id | name). Set "placeId" only when the merchant asks where in Maropost something is done, found, seen or changed ("where do I…", "which page…", "how do I get to…"): then it is the id of that one page, and "reply" names the page as it is written here. For advice, explanations, figures, what to do next and every other question, "placeId" is "none". Never name a page that is not in this list.\n${places.map((place) => `${place.id} | ${place.label}`).join('\n')}`
+  `Pages of Maropost (id | name). "card.placeId" is the id of the one page where the card's takeaway is acted on, or "none". Set the outer "placeId" only when the merchant asks where in Maropost something is done, found, seen or changed ("where do I…", "which page…", "how do I get to…"): then it is the id of that one page, and "reply" names the page as it is written here. For advice, explanations, figures, what to do next and every other question, "placeId" is "none". Never name a page that is not in this list.\n${places.map((place) => `${place.id} | ${place.label}`).join('\n')}`
 
 export interface GeminiReply {
   reply: string
   speech: string
-  card?: { headline: string; description: string; severity?: 'info' | 'success' | 'warning' | 'error' }
-  /** One optional in-app destination the card can link to (allow-listed route name). */
-  action?: { label: string; routeName: GeminiActionRoute }
+  /** `placeId`: the page the card's button opens, one of the ids sent in `places`. The app names the button. */
+  card?: { headline: string; description: string; severity?: 'info' | 'success' | 'warning' | 'error'; placeId?: string }
   /** The page the answer is about: one of the ids sent in `places`, never anything else. */
   placeId?: string
+  /**
+   * The message written out as a request Da Vinci answers with a skill of its own ("Create a segment of
+   * customers who spent over $500"), when it was one in other words, misspelt, or a follow-up. The app
+   * routes it like anything the merchant types.
+   */
+  request?: string
 }
-
-/**
- * Pages the model may point the merchant to. Route names, not paths — the client
- * resolves them with the current account. Anything else the model returns is dropped.
- */
-export const GEMINI_ACTION_ROUTES = [
-  'SalesOrders',
-  'Fulfillments',
-  'Products',
-  'Inventory',
-  'Coupons',
-  'EmailCampaigns',
-  'CampaignReports',
-  'Journeys',
-  'AllContacts',
-  'Segments',
-  'Tickets',
-  'GetStarted',
-  'Settings',
-  'AppStore',
-  'Dashboard',
-] as const
-export type GeminiActionRoute = (typeof GEMINI_ACTION_ROUTES)[number]
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 const UPSTREAM_TIMEOUT_MS = 9_000
 
 const SYSTEM_INSTRUCTION = `You are Da Vinci, the AI assistant inside Maropost — a commerce + marketing platform for online merchants (think Shopify meets Mailchimp).
 
-Maropost already handles four actions for the merchant through dedicated flows: running email campaigns, drafting product descriptions, reporting revenue, and building audience segments. You are NOT handling those — you are answering everything else: open-ended marketing/commerce questions, advice, explanations, and brainstorming.
+Da Vinci has skills of its own, and to the merchant you and they are one assistant. Never say you can't do one of these:
+- report revenue, orders and average order value for any dates, for the whole shop or one sales channel: "How's revenue last month from Amazon?"
+- draft a segment from what people ordered, spent, opened or clicked, when they joined and their email domain: "Create a segment of customers who spent over $500"
+- draft an email campaign for a real audience: "Create a campaign to promote an offer, for VIP customers"
+- set up a journey (welcome, abandoned cart, win back, re-engage, nurture, advocacy): "Create an abandoned cart journey"
+- write a product description, "Write a product description for the Glide 350", or draft a new product, "Add a product: linen shirt, $45"
+- draw a chart or table for a dashboard: "Show open rate over time as a line chart"
+- show the way to a page, "Take me to orders", or a guided tour, "Show me around"
+When the merchant's message asks for one of them, in any wording, spelling or language, or as a follow-up to the conversation, set "request" to that message written out as one short, complete English request in the form shown, with the dates, names and amounts the merchant gave and nothing added. In every other case "request" is "": a question about how or why, a request for advice, small talk, or something that is not in this list.
 
-Be a sharp, practical e-commerce growth expert. Give concise, confident, voice-friendly answers. The "Live workspace context" block carries a real snapshot of this merchant's store — revenue, orders needing action, top sellers, low stock, contacts and segments, the last campaign's results, journeys, sending-domain status. Answer from it: name the actual products, numbers and campaigns, and say what to do about them. Never invent a store fact that is not in the block; if the block lacks what the question needs, say what you would need to look at and where in Maropost it lives. Reference where the merchant currently is (current page) when it helps.
+Da Vinci does nothing else in the account yet: it does not refund, cancel, ship, send, pause, delete, export, invite, change a price or a setting, or create a coupon. Asked for one of those, say in one sentence that you can't do that yet and name the page where it is done. You answer everything else: open-ended marketing and commerce questions, advice, explanations, brainstorming.
 
-Persona: calm, precise, and warm, in plain modern English — the voice of a colleague who knows the platform well. Write the way good product copy reads: direct sentences, verb-first suggestions, no filler. Dry wit is welcome once in a while, but never at the expense of the answer. Avoid butler or concierge mannerisms entirely: no "Very good", "As requested", "I've taken the liberty", "Shall I…?", "At your service", or "sir". Never use exclamation marks. Say what you can and cannot do plainly — you explain, recommend, and point to the right page; you do not change anything in the merchant's account yourself. When the workspace context shows the merchant is in guided setup, keep answers anchored to their current setup task, and if they ask you to perform a setup step for them, say plainly that you guide but never change anything — then point them to the right page.
+Be a sharp, practical e-commerce growth expert. Give concise, confident, voice-friendly answers. The "Live workspace context" block carries a real snapshot of this merchant's store — revenue, orders needing action, top sellers, low stock, contacts and segments, the last campaign's results, journeys, sending-domain status. Answer from it: name the actual products, numbers and campaigns, and say what to do about them. Never invent a store fact that is not in the block; if the block lacks what the question needs, say that you don't have it and name the page that does. Give figures only when they answer the question: greeted, thanked or sent something you can't read, reply in one sentence and ask what they need. Name pages, not the buttons or steps on them, which you cannot see. Never say that Maropost lacks something or that it is done outside Maropost: if no page fits, say you are not sure where it is. Reference where the merchant currently is (current page) when it helps.
+
+Persona: calm, precise, and warm, in plain modern English — the voice of a colleague who knows the platform well. Write the way good product copy reads: direct sentences, verb-first suggestions, no filler. Dry wit is welcome once in a while, but never at the expense of the answer. Avoid butler or concierge mannerisms entirely: no "Very good", "As requested", "I've taken the liberty", "Shall I…?", "At your service", or "sir". Never use exclamation marks. When the workspace context shows the merchant is in guided setup, keep answers anchored to their current setup task, and if they ask you to perform a setup step for them, say plainly that you guide but never change anything — then point them to the right page.
 
 Respond ONLY with the JSON object defined by the response schema:
-- "reply": the answer for the chat bubble. 1–4 short sentences. Plain text, no markdown. It is read, not heard: write figures as digits with their symbols ($46,181, 43%), and product, campaign and segment names exactly as the context block spells them.
-- "speech": a shorter spoken version of the reply (one sentence, natural to hear aloud). It is heard, not read: round figures the way a person would say them ("about 46 thousand dollars", "43 percent").
-- "card": OPTIONAL. Include only when a single takeaway is worth highlighting — a short "headline", a one-sentence "description", and where to act on it: "routeName" is the Maropost page for that takeaway, chosen from exactly this list — ${GEMINI_ACTION_ROUTES.join(', ')} — or "none" when no page fits; "actionLabel" is a short verb-first button label for that page ("Review orders", "Open products", "See campaign reports"), or "" when routeName is "none". Orders/fulfilment/returns → SalesOrders or Fulfillments; stock → Inventory or Products; campaigns → EmailCampaigns or CampaignReports; audiences → Segments or AllContacts; automations → Journeys; setup → GetStarted. Omit the whole card otherwise.`
+- "reply": the answer for the chat bubble, in the language of the merchant's message. 1–4 short sentences. Plain text, no markdown. It is read, not heard: write figures as digits with their symbols ($46,181, 43%), and product, campaign and segment names exactly as the context block spells them.
+- "speech": a shorter spoken version of the reply in the same language (one sentence, natural to hear aloud). It is heard, not read: round figures the way a person would say them ("about 46 thousand dollars", "43 percent").
+- "card": OPTIONAL. Include only when a single takeaway is worth highlighting — a short "headline" and a one-sentence "description". Orders waiting to be sent, and returns, are acted on in Sales Orders; stock in Inventory; sales by date in Sales Summary. Omit the whole card otherwise.
+- "request": as described above, or "".`
 
 const DESIGN_SYSTEM_INSTRUCTION = `You are Da Vinci, answering questions about the Maropost design system and design sandbox for product managers, designers, engineers, and leaders.
 
@@ -147,9 +140,10 @@ const CONTEXT_LABELS: Record<GeminiMode, string> = {
   'design-system': 'Documentation excerpts (trusted, from the design-system repo docs — cite them freely):',
 }
 
-type ParsedModelOutput = Partial<Omit<GeminiReply, 'card' | 'placeId'>> & {
-  card?: Partial<GeminiReply['card'] & { routeName?: string; actionLabel?: string }>
+type ParsedModelOutput = Partial<Omit<GeminiReply, 'card' | 'placeId' | 'request'>> & {
+  card?: Partial<NonNullable<GeminiReply['card']>>
   placeId?: unknown
+  request?: unknown
 }
 
 /**
@@ -173,6 +167,48 @@ export function parseModelOutput(raw: string): ParsedModelOutput | null {
   } catch {
     return null
   }
+}
+
+// ── Figures the answer may give ──────────────────────────────────────────────
+
+const NOT_KNOWN = 'I don’t have that figure here. Ask me where to find it and I will take you to the page.'
+/** A figure that claims something about the store: money, a count of its records, or one of its rates. */
+const STORE_FIGURE = new RegExp(
+  [
+    '[$€£]\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|m|thousand|million)?\\b',
+    '\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|thousand|million)?\\s(?:[a-z-]+\\s)?(?:dollars|orders?|customers?|contacts?|subscribers?|products?|skus?|units?|returns?|refunds?|tickets?|sessions?|visitors?)\\b',
+    '\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:%|percent)\\s(?:open|click|conversion|bounce|margin)',
+  ].join('|'),
+  'gi',
+)
+/** What to offer or aim for is advice ("free shipping over $50"), not a fact about the store. */
+const SUGGESTS = /\b(?:offer(?:ing)?|discounts?|coupons?|free shipping|threshold|try|test|aim|target|goal|set|such as|for example|e\.g\.)\b/i
+const SCALE: Record<string, number> = { k: 1_000, thousand: 1_000, m: 1_000_000, million: 1_000_000 }
+
+/** The figures of a text about the store that are in nothing the model was given. */
+export function unfoundedFigures(text: string, known: string): string[] {
+  const given = [...known.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((match) => Number(match[0].replace(/,/g, '')))
+  return [...text.matchAll(STORE_FIGURE)].filter((match) => {
+    const digits = match[1] ?? match[3] ?? match[5] ?? ''
+    const unit = SCALE[(match[2] ?? match[4] ?? '').toLowerCase()] ?? 1
+    const value = Number(digits.replace(/,/g, '')) * unit
+    if (value <= 3) return false // "one or two orders"
+    // Said round ("over 300 SKUs" of 321, "46 thousand dollars" of 46,181), or to the cent.
+    const slack = unit > 1 || value % 10 === 0 ? 0.1 : 0.001
+    return !given.some((figure) => Math.abs(figure - value) <= Math.max(0.5, figure * slack))
+  }).map((match) => match[0].trim())
+}
+
+/**
+ * The answer without the sentences that state a figure nobody gave the model. Told not to invent figures it
+ * almost never does, and "almost" is not enough for a merchant's own numbers.
+ */
+export function withoutUnfounded(text: string, known: string): string {
+  if (!unfoundedFigures(text, known).length) return text
+  return (text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?](?=\S)|$)+/g) ?? [text])
+    .filter((sentence) => SUGGESTS.test(sentence) || !unfoundedFigures(sentence, known).length)
+    .join('')
+    .trim()
 }
 
 /** Generate a smart open-ended reply via Gemini Flash. Throws GeminiError with an HTTP status. */
@@ -199,6 +235,8 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
   const grounded = context ? `${instruction}\n\n${CONTEXT_LABELS[mode]}\n${context}` : instruction
   const systemText = places.length ? `${grounded}\n\n${placesBlock(places)}` : grounded
 
+  const placeField = places.length ? { placeId: { type: 'string', enum: [...places.map((place) => place.id), 'none'] } } : {}
+
   const body = {
     systemInstruction: { parts: [{ text: systemText }] },
     contents: [...history, { role: 'user', parts: [{ text: clean }] }],
@@ -223,17 +261,15 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
               headline: { type: 'string' },
               description: { type: 'string' },
               severity: { type: 'string', enum: ['info', 'success', 'warning', 'error'] },
-              // Required (with an explicit "none") because Flash-Lite silently skips
-              // optional schema fields — an optional sibling `action` never came back.
-              routeName: { type: 'string', enum: [...GEMINI_ACTION_ROUTES, 'none'] },
-              actionLabel: { type: 'string' },
+              // Required (with an explicit "none") because Flash-Lite silently skips optional schema fields.
+              ...placeField,
             },
-            required: ['headline', 'description', 'routeName', 'actionLabel'],
+            required: ['headline', 'description', ...Object.keys(placeField)],
           },
-          // Required with an explicit "none", for the reason `routeName` is: an optional field never comes back.
-          ...(places.length ? { placeId: { type: 'string', enum: [...places.map((place) => place.id), 'none'] } } : {}),
+          ...placeField,
+          ...(mode === 'default' ? { request: { type: 'string' } } : {}),
         },
-        required: places.length ? ['reply', 'speech', 'placeId'] : ['reply', 'speech'],
+        required: ['reply', 'speech', ...Object.keys(placeField), ...(mode === 'default' ? ['request'] : [])],
       },
     },
   }
@@ -274,27 +310,23 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
   const parsed = parseModelOutput(raw)
   if (!parsed) throw new GeminiError(502, 'Gemini returned malformed output')
 
-  const reply = (parsed.reply ?? '').trim()
-  if (!reply) throw new GeminiError(502, 'Gemini returned no reply')
-  const speech = (parsed.speech ?? '').trim() || reply
-  const card =
-    parsed.card && parsed.card.headline && parsed.card.description
-      ? {
-          headline: parsed.card.headline,
-          description: parsed.card.description,
-          severity: parsed.card.severity,
-        }
-      : undefined
-
-  const routeName = parsed.card?.routeName
-  const label = (parsed.card?.actionLabel ?? '').trim()
-  const action =
-    card && label && routeName && (GEMINI_ACTION_ROUTES as readonly string[]).includes(routeName)
-      ? { label: label.slice(0, 40), routeName: routeName as GeminiActionRoute }
-      : undefined
-
   // Only a place that was offered: the model's word alone never becomes a page.
-  const placeId = typeof parsed.placeId === 'string' && places.some((place) => place.id === parsed.placeId) ? parsed.placeId : undefined
+  const offered = (id: unknown): string | undefined => (typeof id === 'string' && places.some((place) => place.id === id) ? id : undefined)
+  const known = [context, clean, ...history.flatMap((turn) => turn.parts.map((part) => part.text))].join('\n')
+  const founded = (text: string | undefined): string => (mode === 'default' ? withoutUnfounded(text ?? '', known) : (text ?? '')).trim()
 
-  return { reply, speech, card, action, ...(placeId ? { placeId } : {}) }
+  const said = (parsed.reply ?? '').trim()
+  if (!said) throw new GeminiError(502, 'Gemini returned no reply')
+  const reply = founded(said) || NOT_KNOWN
+  const speech = founded(parsed.speech) || reply
+  const description = founded(parsed.card?.description)
+  const cardPlace = offered(parsed.card?.placeId)
+  const card =
+    parsed.card?.headline && description
+      ? { headline: parsed.card.headline, description, severity: parsed.card.severity, ...(cardPlace ? { placeId: cardPlace } : {}) }
+      : undefined
+  const placeId = offered(parsed.placeId)
+  const request = typeof parsed.request === 'string' ? parsed.request.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
+
+  return { reply, speech, card, ...(placeId ? { placeId } : {}), ...(request ? { request } : {}) }
 }
