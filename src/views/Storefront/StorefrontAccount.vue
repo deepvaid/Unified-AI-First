@@ -254,8 +254,10 @@ watch(mine, (list) => {
         </div>
         <p v-if="!orders.length && companyView" class="sf-acct__empty">No company orders match these filters.</p>
         <div v-else-if="!orders.length" class="sf-acct__empty">
-          <p class="sf-acct__empty-title">No orders yet</p>
-          <p class="sf-muted">When you order with {{ email }}, your orders show up here, with where each one is.</p>
+          <!-- A subscriber has ordered here: "no orders" would not be true of them. -->
+          <p class="sf-acct__empty-title">{{ mine.length ? 'No other orders yet' : 'No orders yet' }}</p>
+          <p v-if="mine.length" class="sf-muted">Your {{ mine.length === 1 ? 'subscription is' : 'subscriptions are' }} above. When you order anything else with {{ email }}, it shows up here, with where it is.</p>
+          <p v-else class="sf-muted">When you order with {{ email }}, your orders show up here, with where each one is.</p>
           <StorefrontAnchor href="/collections/all" class="sf-button">Start shopping</StorefrontAnchor>
         </div>
 

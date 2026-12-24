@@ -135,21 +135,24 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const shownCampaigns = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
 const withAllShown = computed(() => selectedWith(selected.value, shownCampaigns.value))
 
-const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
-const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
-const withResults = store.campaigns.filter(hasResults)
+const totalRevenue = computed(() => store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0))
+const totalSent = computed(() => store.campaigns.reduce((a, c) => a + c.metrics.sent, 0))
+const withResults = computed(() => store.campaigns.filter(hasResults))
 const sentCount = computed(() => store.campaigns.filter(c => c.status === 'Sent').length)
 // The average of the sent campaigns' own open rates, as the table below shows them and as the
 // dashboards and Da Vinci state it (src/marketing/campaignRates.ts). It used to be squeezed into a
 // 24–32% band, which put the card below every row of the table.
-const avgOpenRate = averageRate(withResults.map(c => c.metrics), openRate)
+const avgOpenRate = computed(() => averageRate(withResults.value.map(c => c.metrics), openRate))
 // The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
-// its sends and revenue are in the totals too.
-const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
-const revenuePerCampaign = totalRevenue / delivered
-const sendsPerCampaign = Math.round(totalSent / delivered)
-const scheduledCount = computed(() => store.campaigns.filter(c => c.status === 'Scheduled').length)
-const sentSubStat = computed(() => `Of ${store.campaigns.length} campaigns${scheduledCount.value ? ` · ${scheduledCount.value} scheduled` : ''}`)
+// its sends and revenue are in the totals too, and the Sent card says how many are sending.
+const goneOut = computed(() => store.campaigns.filter(c => c.metrics.sent > 0).length)
+const averageOf = (total: number) => Math.round(total / (goneOut.value || 1))
+const countOf = (status: string) => store.campaigns.filter(c => c.status === status).length
+const sentSubStat = computed(() => [
+  `Of ${store.campaigns.length} campaigns`,
+  countOf('Sending') ? `${countOf('Sending')} sending` : '',
+  countOf('Scheduled') ? `${countOf('Scheduled')} scheduled` : '',
+].filter(Boolean).join(' · '))
 
 const openCreator = () => {
   router.push({ name: 'CreateCampaign', params: { accountId: route.params.accountId } })
@@ -175,7 +178,7 @@ const openCreator = () => {
       <!-- Four equal cards, every figure the same size. Revenue was a 48px figure with small grey cents beside
            three 32px ones, and read as a font fault. Whole dollars: the total always ended ".00". -->
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(revenuePerCampaign)} per campaign`" />
+        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(averageOf(totalRevenue))} across ${goneOut} campaigns`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
         <MpKpiCard label="Sent" :value="sentCount" :sub-stat="sentSubStat" />
@@ -184,7 +187,7 @@ const openCreator = () => {
         <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${withResults.length} campaigns with results`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${sendsPerCampaign.toLocaleString()} per campaign`" />
+        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${averageOf(totalSent).toLocaleString()} across ${goneOut} campaigns`" />
       </v-col>
     </v-row>
 

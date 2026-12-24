@@ -927,7 +927,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
         </span>
       </p>
       <p v-if="adminLinks" class="sf-co__demo">
-        <strong>What the merchant sees:</strong>
+        <strong>What the merchant sees:</strong>{{ ' ' }}
         <a :href="adminLinks.order" target="_blank" rel="noopener">the order in Commerce</a>
         <!-- A store shown to prospects links to Maropay only for a payment Maropay took. -->
         <template v-if="!storefront.demo.value || payment?.provider === 'maropay'">

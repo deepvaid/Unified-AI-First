@@ -5,6 +5,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
+import { useRenewalCharge } from '@/composables/useRenewalCharge'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import { localDateKey } from '@/maropay/model'
@@ -42,6 +43,7 @@ const commerce = useCommerceStore()
 const subscriptions = useSubscriptionsStore()
 const demoStores = useDemoStores()
 const toast = useToast()
+const renewals = useRenewalCharge()
 
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
 const contract = computed(() => subscriptions.contractById(String(route.params.subscriptionId)))
@@ -377,9 +379,8 @@ const chargeMessage = computed(() => {
 
 function charge(): void {
   if (!contract.value) return
-  const result = subscriptions.chargeNow(contract.value.id, 'merchant')
-  if (!result.ok) return void toast.error(result.message)
-  const order = result.order
+  const order = renewals.charge(contract.value.id)
+  if (!order) return
   toast.success(`Charged ${price.value} to ${contract.value.paymentMethod}. Renewal order ${order.number} is placed.`, {
     action: { label: 'View order', onClick: () => void router.push({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(order.id) } }) },
     durationMs: 10000,

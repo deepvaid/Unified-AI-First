@@ -1421,13 +1421,13 @@ export const useCommerceStore = defineStore('commerce', () => {
     const timeline: OrderTimelineEvent[] = [
       { id: 1, kind: 'event', text: `Order placed via ${salesChannel}`, date },
     ]
-    if (paymentStatus === 'Paid') timeline.push({ id: 2, kind: 'event', text: `Payment of $${total} captured (${paymentMethods[i % paymentMethods.length]})`, date })
+    if (paymentStatus === 'Paid') timeline.push({ id: 2, kind: 'event', text: `Payment of ${formatMoneyParts(fact.total).formatted} captured (${paymentMethods[i % paymentMethods.length]})`, date })
     if (shipped) timeline.push({ id: 3, kind: 'event', text: `Shipped via ${['UPS', 'FedEx', 'USPS', 'DHL'][i % 4]} — tracking ${trackingNum}`, date })
     if (status === 'Cancelled') timeline.push({ id: 4, kind: 'event', text: 'Order cancelled', date })
     const identity = channelIdentity(salesChannel)
     const refundDay = orderDates[Math.max(0, fact.daysAgo - REFUNDED_AFTER_DAYS)]!
-    const said = status === 'Refunded' ? webRefundSaid(fact.id, salesChannel, identity.channelType === 'marketplace') : null
-    if (said) timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued — ${said.reason}`, date: refundDay })
+    const said = status === 'Refunded' ? webRefundSaid(fact.id, salesChannel, identity.channelType === 'marketplace', shipped || fulfillmentStatus === 'Return Requested') : null
+    if (said) timeline.push({ id: 5, kind: 'event', text: `Refund of ${formatMoneyParts(fact.total).formatted} issued — ${said.reason}`, date: refundDay })
 
     return {
       id: fact.id,
@@ -2489,7 +2489,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfilledFromLocation: WAREHOUSE_LOCATIONS[orderId % WAREHOUSE_LOCATIONS.length]!,
       timeline: [
         { id: 1, kind: 'event', text: `Order placed via Draft Order ${draft.draftNumber}`, date: today },
-        { id: 2, kind: 'event', text: `Payment of $${draft.total} captured (marked as paid)`, date: today },
+        { id: 2, kind: 'event', text: `Payment of ${formatMoneyParts(Number(draft.total)).formatted} captured (marked as paid)`, date: today },
       ],
       ...(store ? { channelType: 'web_store' as const, channelId: store.id } : channelIdentity(draft.salesChannel)),
     }

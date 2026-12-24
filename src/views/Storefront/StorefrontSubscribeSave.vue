@@ -54,7 +54,7 @@ const terms = computed(() => cancelTermsText(props.plans, props.can))
   display: flex;
   flex-direction: column;
   gap: 24px;
-  margin: 0 0 40px;
+  margin: 32px 0 40px;
   padding: 32px;
   border-radius: var(--sf-radius, 8px);
   /* The classic drawing sets no surface: mix one from the theme's own text and background, as the sections drawing does. */

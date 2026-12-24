@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { filterStockRows, stockQuantity, stocktakeImpact } from '../../src/commerce/stockDisplay.ts'
+import { filterStockRows, stockDate, stockQuantity, stocktakeImpact } from '../../src/commerce/stockDisplay.ts'
 
 test('inventory quantities use singular only for one', () => {
   for (const noun of ['SKU', 'location', 'unit', 'count', 'difference', 'stock record'] as const) {
@@ -8,6 +8,10 @@ test('inventory quantities use singular only for one', () => {
     assert.equal(stockQuantity(1, noun), `1 ${noun}`)
     assert.equal(stockQuantity(2, noun), `2 ${noun}s`)
   }
+})
+
+test('a movement is dated as the orders are, whatever the browser’s language', () => {
+  assert.match(stockDate(new Date(2026, 11, 24, 13, 20).toISOString()), /^Dec 24, 2026, 1:20\sPM$/)
 })
 
 test('posting describes affected SKUs, including a zero net change across different items', () => {
