@@ -114,7 +114,8 @@ function save(): void {
 
     <v-card v-if="!stores.length" flat border rounded="lg">
       <MpEmptyState
-        icon="repeat"
+        emphasis="prominent"
+        illustration="start-here"
         title="No store sells subscriptions"
         description="Subscription settings belong to a store whose theme sells on subscription. This account has no such store yet."
       />

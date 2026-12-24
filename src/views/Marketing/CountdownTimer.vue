@@ -13,7 +13,8 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="Not available on this account"
         description="Countdown timers aren't part of your current Marketing setup."
       />

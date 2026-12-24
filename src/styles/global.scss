@@ -188,6 +188,10 @@
 .mp-card-inset {
   padding: var(--mp-component-card-padding);
 }
+/* A card has no gap of its own: a section's heading leaves its fields the space a form does. */
+.mp-card-inset > .mp-form-section + .mp-form-grid {
+  margin-block-start: var(--mp-component-field-groupGap);
+}
 .mp-card-inset--compact {
   padding: var(--mp-component-card-paddingCompact);
 }
@@ -329,6 +333,43 @@ a {
 .v-btn:not(.v-btn--icon) {
   min-height: var(--mp-component-control-height);
   padding-inline: var(--mp-component-button-paddingInline);
+}
+
+/* Under a finger: a small icon button catches a press the height of a control, and its width too where
+   nothing sits beside it. Drawn as before, so no row or toolbar grows. */
+@media (pointer: coarse) {
+  .v-btn--icon:is(.v-btn--size-x-small, .v-btn--size-small)::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, (100% - var(--mp-component-control-height)) / 2);
+    inset-inline: 0;
+  }
+
+  .v-btn--icon:is(.v-btn--size-x-small, .v-btn--size-small):only-child::before {
+    inset-inline: min(0px, (100% - var(--mp-component-control-height)) / 2);
+  }
+
+  .v-chip__close {
+    position: relative;
+  }
+
+  /* The chip clips what leaves it: its whole end is the button. */
+  .v-chip__close::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--mp-space-8));
+  }
+
+  /* A row's link, across the row's height. Its box stays its text's, so what sits under it does not move. */
+  td .mp-link {
+    position: relative;
+  }
+
+  td .mp-link::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--mp-space-10)) 0;
+  }
 }
 
 .v-btn--variant-flat:not(.v-btn--disabled) {
@@ -569,27 +610,27 @@ tr:focus-within .action-btns {
 /* ─── Card dividers (token: color.*.borderDividerMuted) ── */
 .v-card .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-color-light-borderDividerMuted);
+  border-color: var(--mp-color-light-borderDividerMuted);
 }
 
 .v-application.v-theme--maropostDark .v-card .v-divider {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* VDataTable: divider above footer — token: color.light/dark.borderTableFooterDivider */
 .v-data-table > .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-border-table-footer-divider);
+  border-color: var(--mp-border-table-footer-divider);
 }
 
 /* Generic dividers outside cards/overlays — Vuetify defaults to 50% border opacity. */
 .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
   opacity: 1;
-  border-top-color: var(--mp-border-subtle);
+  border-color: var(--mp-border-subtle);
 }
 
 .v-application.v-theme--maropostDark .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 .v-data-table .v-data-table-footer {
@@ -745,6 +786,18 @@ tr:focus-within .action-btns {
     linear-gradient(to left, var(--scroll-shade), transparent);
 }
 
+/* An empty table wider than its card (a phone): the state stays in the part that shows, as wide
+   as that part, while the column headings scroll. */
+.v-table__wrapper:has(.mp-empty-state) {
+  container-type: inline-size;
+}
+
+.v-data-table-rows-no-data .mp-empty-state {
+  position: sticky;
+  left: var(--mp-component-table-cellPaddingInline);
+  max-width: calc(100cqi - 2 * var(--mp-component-table-cellPaddingInline));
+}
+
 /* Dialog/modal scrim — semantic backdrop token */
 .v-overlay__scrim {
   background: var(--scrim-overlay) !important;
@@ -758,22 +811,22 @@ tr:focus-within .action-btns {
 /* Teleported overlays are outside .v-application — use theme class + raw token vars */
 .v-overlay__content .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-color-light-borderDividerMuted);
+  border-color: var(--mp-color-light-borderDividerMuted);
 }
 
 .v-theme--maropostDark .v-overlay__content .v-divider {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* Form drawer (v-navigation-drawer renders inline, not inside .v-overlay__content,
    so it misses the rule above — mute its header/footer/body dividers too) */
 .mp-drawer-wrapper .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-color-light-borderDividerMuted);
+  border-color: var(--mp-color-light-borderDividerMuted);
 }
 
 .mp-drawer-wrapper .v-divider.v-theme--maropostDark {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* Shared closed-state escape for floating right drawers (the copilot dock and

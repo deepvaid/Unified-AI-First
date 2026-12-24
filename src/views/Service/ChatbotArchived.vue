@@ -9,6 +9,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 const route = useRoute()
 const links = useChatbotLinks()
@@ -29,12 +30,13 @@ const archivedCount = computed(() => chatbots.value.filter(c => c.status === 'Ar
 
 const headers = [
   { title: 'Store', key: 'store' },
-  { title: 'Store URL', key: 'storeUrl' },
-  { title: 'Status', key: 'status', sortable: false },
-  { title: 'Conversations', key: 'conversations', align: 'end' as const },
-  { title: 'Archived on', key: 'archivedOn' },
+  { title: 'Store URL', key: 'storeUrl', hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', sortable: false, hideBelow: 'md' as const },
+  { title: 'Conversations', key: 'conversations', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Archived on', key: 'archivedOn', nowrap: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function restore(c: Chatbot) { cb.restore(c.id) }
 </script>
@@ -57,7 +59,7 @@ function restore(c: Chatbot) { cb.restore(c.id) }
 
       <v-data-table
         v-if="archivedCount"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="rows"
         item-value="id"
         hover
@@ -68,6 +70,8 @@ function restore(c: Chatbot) { cb.restore(c.id) }
       >
         <template #item.store="{ item }">
           <span class="font-weight-medium">{{ item.store }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('storeUrl')" class="text-caption text-medium-emphasis">{{ item.storeUrl }}</div>
         </template>
         <template #item.storeUrl="{ item }">
           <span class="text-medium-emphasis">{{ item.storeUrl }}</span>
@@ -98,7 +102,8 @@ function restore(c: Chatbot) { cb.restore(c.id) }
 
       <MpEmptyState
         v-else
-        icon="archive"
+        emphasis="prominent"
+        illustration="empty-generic"
         title="No archived chatbots"
         description="Chatbots you archive from the list will appear here, ready to restore."
       />

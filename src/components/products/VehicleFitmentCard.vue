@@ -13,6 +13,7 @@ import {
   yearsLabel,
 } from '@/storefront/fitmentForm'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
+import { selectedWith } from '@/utils/matchingCount'
 
 /**
  * The "Vehicle fitment" card on a part's page in Products: the vehicles the part
@@ -100,8 +101,9 @@ watch(rows, (list) => {
   selected.value = selected.value.filter((key) => keys.has(key))
 })
 
+const withAllShown = computed(() => selectedWith(selected.value, items.value.map((item) => ({ id: item.key }))))
 function selectAll() {
-  selected.value = items.value.map((item) => item.key)
+  selected.value = withAllShown.value
 }
 
 const head = ref<HTMLElement | null>(null)
@@ -255,7 +257,7 @@ function add(row: FitmentRow) {
     <VehicleFitmentDrawer v-model="adding" :rows="rows" :product-name="productName" :positions="positions" @add="add" />
   </v-card>
 
-  <MpFloatingBulkBar :count="selected.length" :total="items.length" @clear="selected = []" @select-all="selectAll">
+  <MpFloatingBulkBar :count="selected.length" :total="withAllShown.length" @clear="selected = []" @select-all="selectAll">
     <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="trash-2" class="text-none text-error" @click="confirmRemove = true">
       Remove
     </v-btn>

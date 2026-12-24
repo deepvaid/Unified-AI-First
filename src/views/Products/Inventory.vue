@@ -15,24 +15,18 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
-import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
-import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
-import { useRbacStore } from '@/stores/useRbac'
+import { useStockApproval } from '@/composables/useStockApproval'
 import { filterStockRows, stockDate, stockQuantity } from '@/commerce/stockDisplay'
 import { validUnits } from '@/commerce/stocktake'
-import Stocktakes from './Stocktakes.vue'
+import AdjustStockDrawer from '@/components/products/AdjustStockDrawer.vue'
+import Stocktakes, { COUNT_HEADERS } from './Stocktakes.vue'
 
-const rbac = useRbacStore()
-const actor = computed(() => rbac.currentUser?.name ?? 'Merchant')
-const APPROVE = 'commerce.inventory.manage'
-/** Whether this person's own count posts, and who can approve everyone else's. */
-const mayApprove = computed(() => rbac.effectivePermissions(rbac.currentUserId).has(APPROVE))
-const approvers = computed(() => rbac.users.filter(user => user.status === 'active' && rbac.effectivePermissions(user.id).has(APPROVE)).map(user => user.name))
+const { actor, mayApprove, approvers } = useStockApproval()
 const counts = ref<InstanceType<typeof Stocktakes>>()
 const store = useCommerceStore()
 const route = useRoute()
@@ -43,13 +37,14 @@ const { loading } = useInitialLoad()
 const toast = useToast()
 
 type InventoryView = 'list' | 'locations' | 'stocktakes' | 'movements' | 'imports'
-const VIEW_TABS: { label: string; key: InventoryView }[] = [
+const toApprove = computed(() => (mayApprove.value ? store.stocktakes.filter(t => t.status === 'Awaiting approval').length : 0))
+const tabs = computed<{ label: string; key: InventoryView }[]>(() => [
   { label: 'All stock', key: 'list' },
   { label: 'By location', key: 'locations' },
-  { label: 'Stocktakes', key: 'stocktakes' },
+  { label: toApprove.value ? `Stocktakes (${toApprove.value} to approve)` : 'Stocktakes', key: 'stocktakes' },
   { label: 'Movements', key: 'movements' },
   { label: 'Imports', key: 'imports' },
-]
+])
 const view = computed<InventoryView>(() => {
   const v = route.query.view
   return v === 'stocktakes' || v === 'movements' || v === 'locations' || v === 'imports' ? v : 'list'
@@ -83,18 +78,20 @@ const matchingMovements = computed(() => filterStockRows(movements.value, search
 const matchingImports = computed(() => filterStockRows(store.inventoryImports, search.value,
   i => [i.fileName, i.reason, i.user, i.status, i.rowsChanged, stockDate(i.at)]))
 const movementHeaders = [
-  { title: 'When', key: 'at' }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location' },
-  { title: 'Before', key: 'before' }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
-  { title: 'Reason', key: 'reason' }, { title: 'Reference', key: 'reference' }, { title: 'By', key: 'actor' },
+  { title: 'When', key: 'at', hideBelow: 'sm' as const }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location', hideBelow: 'sm' as const },
+  { title: 'Before', key: 'before', hideBelow: 'sm' as const }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
+  { title: 'Reason', key: 'reason', hideBelow: 'sm' as const }, { title: 'Reference', key: 'reference', hideBelow: 'lg' as const }, { title: 'By', key: 'actor', hideBelow: 'lg' as const },
 ]
+const { visibleHeaders: movementVisibleHeaders, isVisible: movementColumnShows } = useResponsiveTableHeaders(movementHeaders)
+const { isVisible: countColumnShows } = useResponsiveTableHeaders(COUNT_HEADERS)
 watch(view, () => { search.value = ''; clearAllFilters() })
 
 // KPI breakdown — computed from live inventory slice
 const kpis = computed(() => [
   { label: 'Units on hand', value: inventory.value.reduce((sum, i) => sum + i.inventory, 0).toLocaleString(), icon: 'library', color: 'primary' },
-  { label: 'In Stock', value: inventory.value.filter(i => i.status === 'In Stock').length, icon: 'circle-check', color: 'success' },
-  { label: 'Low Stock', value: inventory.value.filter(i => i.status === 'Low Stock').length, icon: 'alert-triangle', color: 'warning' },
-  { label: 'Out of Stock', value: inventory.value.filter(i => i.status === 'Out of Stock').length, icon: 'circle-x', color: 'error' },
+  { label: 'SKUs in stock', value: inventory.value.filter(i => i.status === 'In Stock').length, icon: 'circle-check', color: 'success' },
+  { label: 'SKUs low on stock', value: inventory.value.filter(i => i.status === 'Low Stock').length, icon: 'alert-triangle', color: 'warning' },
+  { label: 'SKUs out of stock', value: inventory.value.filter(i => i.status === 'Out of Stock').length, icon: 'circle-x', color: 'error' },
 ])
 
 // Multi-select filters
@@ -161,43 +158,20 @@ const headers = [
   { title: 'Primary location', key: 'locationId', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
-// ── Adjust Stock drawer ─────────────────────────────────────────────
-const adjustDrawer = ref(false)
-const adjustItem = ref<InventoryItem | null>(null)
-const adjustMode = ref<'set' | 'delta'>('set')
-const ADJUST_MODES = [
-  { value: 'set', label: 'Set new count' },
-  { value: 'delta', label: 'Adjust by +/−' },
-]
-const adjustValue = ref(0)
-const adjustReason = ref('Recount')
-const REASONS = ['Recount', 'Received shipment', 'Damaged / shrinkage', 'Customer return', 'Correction']
-
+// ── Adjust stock, transfer stock ────────────────────────────────────
+const adjusting = ref(false)
+const adjustItem = ref('')
 const adjustAt = ref('')
-const current = computed(() => adjustItem.value ? (store.inventoryById.get(adjustItem.value.id)?.stockByLocation[adjustAt.value] ?? 0) : 0)
-function openAt(id: string, location: string) {
-  const item = store.inventoryById.get(id)
-  if (item) openAdjust(item, location)
-}
-function openAdjust(item: InventoryItem, location = item.locationId) {
-  adjustItem.value = item
+function openAdjust(id: string, location: string) {
+  adjustItem.value = id
   adjustAt.value = location
-  adjustMode.value = 'set'
-  adjustValue.value = current.value
-  adjustReason.value = 'Recount'
-  adjustDrawer.value = true
-}
-watch([adjustAt, adjustMode], () => { adjustValue.value = adjustMode.value === 'set' ? current.value : 0 })
-const adjustPreview = computed(() => Number.isSafeInteger(adjustValue.value)
-  ? adjustValue.value + (adjustMode.value === 'delta' ? current.value : 0) : NaN)
-function saveAdjust() {
-  if (!adjustItem.value || !store.adjustStock(adjustItem.value.id, adjustPreview.value, adjustAt.value, actor.value, adjustReason.value, undefined, adjustMode.value === 'set')) return
-  toast.success('Stock adjusted')
-  adjustDrawer.value = false
+  adjusting.value = true
 }
 
+// A transfer takes stock off one location with nobody at the other to say it arrived, so only
+// people who can approve taking stock off are offered it.
 const transferDrawer = ref(false)
 const transferItem = ref<InventoryItem | null>(null)
 const transferFrom = ref('')
@@ -248,11 +222,14 @@ const pivotHeaders = computed(() => [
 const importHeaders = [
   { title: 'File', key: 'fileName' },
   { title: 'Rows imported', key: 'rowsChanged', align: 'end' as const },
-  { title: 'Reason', key: 'reason' },
-  { title: 'User', key: 'user' },
-  { title: 'When', key: 'at' },
-  { title: 'Status', key: 'status' },
+  { title: 'Reason', key: 'reason', hideBelow: 'sm' as const },
+  { title: 'User', key: 'user', hideBelow: 'sm' as const },
+  { title: 'When', key: 'at', hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
 ]
+const { visibleHeaders: importVisibleHeaders, isVisible: importColumnShows } = useResponsiveTableHeaders(importHeaders)
+
+const importStatus = (status: string) => (status === 'completed' ? 'Completed' : status === 'partial' ? 'Partial' : 'Failed')
 
 /** Low/none stock emphasis for a pivot cell. */
 function cellClass(qty: number): string {
@@ -290,11 +267,11 @@ function exportInventory() {
         <v-btn color="primary" variant="flat" prepend-icon="clipboard-list" @click="counts?.create()">New stocktake</v-btn>
       </template>
       <template #tabs>
-        <MpFilterTabs :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
+        <MpFilterTabs :model-value="view" :tabs="tabs" aria-label="Inventory views" @update:model-value="setView" />
       </template>
     </MpPageHeader>
 
-    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" />
+    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" :shows="countColumnShows" />
     <v-row v-if="view === 'list' || view === 'locations'" dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
@@ -351,6 +328,8 @@ function exportInventory() {
             <div>
               <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="stock" size="sm" show-icon class="mt-1" />
             </div>
           </div>
         </template>
@@ -379,13 +358,15 @@ function exportInventory() {
 
         <template v-slot:item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Inventory item actions" :itemLabel="item.name">
-            <MpMenuItem icon="pencil" title="Adjust stock" @click="openAdjust(item)" />
-            <MpMenuItem icon="arrow-left-right" title="Transfer stock" @click="openTransfer(item)" />
+            <MpMenuItem icon="pencil" title="Adjust stock" @click="openAdjust(item.id, item.locationId)" />
+            <MpMenuItem v-if="mayApprove" icon="arrow-left-right" title="Transfer stock" @click="openTransfer(item)" />
           </MpRowActionsMenu>
         </template>
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="package"
             :title="search || activeFilterEntries.length ? 'No matching products' : 'No inventory items'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear your filters.' : 'Your product inventory will appear here once products are added to your store.'"
@@ -420,7 +401,7 @@ function exportInventory() {
         <template v-for="loc in locationOptions" :key="loc.id" v-slot:[`item.${loc.id}`]="{ item }">
           <v-btn variant="text" size="small" class="num" :class="cellClass(Number(item[loc.id] ?? 0))"
             :aria-label="`Adjust ${item.sku} at ${loc.name}, ${item[loc.id]} on hand`"
-            @click="openAt(item.id, loc.id)">{{ item[loc.id] }}</v-btn>
+            @click="openAdjust(item.id, loc.id)">{{ item[loc.id] }}</v-btn>
         </template>
 
         <template v-slot:item.total="{ item }">
@@ -428,7 +409,9 @@ function exportInventory() {
         </template>
 
         <template v-slot:no-data>
-          <MpEmptyState icon="boxes" :title="search ? 'No matching products' : 'No stock to show'"
+          <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-products" icon="boxes" :title="search ? 'No matching products' : 'No stock to show'"
             :description="search ? 'Try another product name or SKU.' : 'Stock levels appear here once products are stocked at a location.'" />
         </template>
       </v-data-table>
@@ -437,8 +420,17 @@ function exportInventory() {
     <!-- Inventory history and count sheet imports. -->
     <v-card v-else-if="view === 'movements'" flat border rounded="lg">
       <MpDataTableToolbar v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="matchingMovements.length" />
-      <v-data-table :headers="movementHeaders" :items="matchingMovements" class="mp-table" density="comfortable">
+      <v-data-table :headers="movementVisibleHeaders" :items="matchingMovements" class="mp-table" density="comfortable">
         <template #item.at="{ item }">{{ stockDate(item.at) }}</template>
+        <template #item.sku="{ item }">
+          {{ item.sku }}
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!movementColumnShows('actor')" class="text-caption text-medium-emphasis">
+            <div v-if="!movementColumnShows('location')">{{ item.location }}</div>
+            <div v-if="item.reference || !movementColumnShows('reason')"><template v-if="!movementColumnShows('reason')">{{ item.reason }}<template v-if="item.reference"> · </template></template><template v-if="item.reference"><router-link v-if="item.reference.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link><template v-else>{{ item.reference }}</template></template></div>
+            <div><template v-if="!movementColumnShows('at')">{{ stockDate(item.at) }} · </template>{{ item.actor }}</div>
+          </div>
+        </template>
         <template #item.change="{ item }"><strong>{{ item.change > 0 ? '+' : '' }}{{ item.change }}</strong></template>
         <template #item.reference="{ item }">
           <router-link v-if="item.reference?.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
@@ -455,17 +447,23 @@ function exportInventory() {
         </template>
       </MpDataTableToolbar>
       <v-data-table
-        :headers="importHeaders"
+        :headers="importVisibleHeaders"
         :items="matchingImports"
         item-value="id"
         density="comfortable"
         class="mp-table"
       >
+        <template v-slot:item.fileName="{ item }">
+          <span :class="{ 'text-break': !importColumnShows('status') }">{{ item.fileName }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!importColumnShows('at')" class="text-caption text-medium-emphasis">{{ item.reason }} · {{ item.user }} · {{ stockDate(item.at) }}</div>
+          <div v-if="!importColumnShows('status')" class="mt-1"><MpStatusChip :status="importStatus(item.status)" type="general" size="sm" /></div>
+        </template>
         <template v-slot:item.at="{ item }">
           <span class="text-body-2 text-medium-emphasis">{{ stockDate(item.at) }}</span>
         </template>
         <template v-slot:item.status="{ item }">
-          <MpStatusChip :status="item.status === 'completed' ? 'Completed' : item.status === 'partial' ? 'Partial' : 'Failed'" type="general" size="sm" />
+          <MpStatusChip :status="importStatus(item.status)" type="general" size="sm" />
         </template>
         <template v-slot:no-data>
           <MpEmptyState icon="upload" :title="search ? 'No matching imports' : 'No imports yet'"
@@ -474,38 +472,7 @@ function exportInventory() {
       </v-data-table>
     </v-card>
 
-    <!-- Adjust Stock drawer -->
-    <MpDrawerWrapper
-      v-model="adjustDrawer"
-      title="Adjust stock"
-      :subtitle="adjustItem?.name"
-    >
-      <MpFormGrid>
-        <v-select v-model="adjustAt" label="Location" :items="locationOptions" item-title="name" item-value="id" />
-        <MpFormField label="Adjustment mode">
-          <MpSegmentedControl v-model="adjustMode" :items="ADJUST_MODES" ariaLabel="Adjustment mode" />
-        </MpFormField>
-        <v-text-field
-          v-model.number="adjustValue"
-          :label="adjustMode === 'set' ? 'New count' : 'Change (e.g. -5 or 20)'"
-          type="number"
-        />
-        <v-select v-model="adjustReason" :items="REASONS" label="Reason" />
-      </MpFormGrid>
-      <!-- Genuine status preview tile — stays tonal; inset from the card token, not a pa-* utility. -->
-      <v-card variant="tonal" color="primary" rounded="lg" class="inventory-adjust-preview d-flex align-center justify-space-between">
-        <div>
-          <div class="text-caption text-medium-emphasis">New on hand</div>
-          <div class="text-h5 font-weight-bold">{{ validUnits(adjustPreview) ? adjustPreview : '—' }}</div>
-        </div>
-        <div class="text-caption text-medium-emphasis">was {{ current }}</div>
-      </v-card>
-
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="adjustDrawer = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" :disabled="!validUnits(adjustPreview) || adjustPreview === current" @click="saveAdjust">Save adjustment</v-btn>
-      </template>
-    </MpDrawerWrapper>
+    <AdjustStockDrawer v-model="adjusting" :item-id="adjustItem" :location="adjustAt" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" />
 
     <!-- Transfer drawer -->
     <MpDrawerWrapper
@@ -541,9 +508,5 @@ function exportInventory() {
 /* Warm soft-surface ink, not the raw warning hue — low-stock counts have to pass on white. */
 .inventory-low {
   color: var(--warn-ink);
-}
-
-.inventory-adjust-preview {
-  padding: var(--mp-component-card-padding);
 }
 </style>

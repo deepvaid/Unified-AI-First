@@ -53,7 +53,8 @@ function close() {
 
     <MpEmptyState
       v-else
-      icon="panel-bottom"
+      emphasis="prominent"
+      illustration="not-found"
       title="Footer not found"
       description="This footer does not exist or has been deleted."
       action-label="Back to Footer Management"

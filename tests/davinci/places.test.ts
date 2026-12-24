@@ -49,6 +49,7 @@ test('a request finds the page it names, by its label or by what people call it'
     ['where are the trade applications', ['commerce/b2b/business-applications']],
     ['where are the business applications', ['commerce/b2b/business-applications']],
     ['take me to failed renewals', ['commerce/subscriptions/subscribers/failed-renewals']],
+    ['show me renewals on hold', ['commerce/subscriptions/subscribers/on-hold']],
     ['where is Amazon', ['commerce/sales-channels/marketplaces']],
     ['go to draft orders', ['commerce/orders/draft-orders']],
     ['open my contacts', ['cdp/all-contacts']],

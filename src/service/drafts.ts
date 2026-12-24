@@ -54,6 +54,9 @@ function aroundSignature({ body, signature }: Pick<TicketDraft, 'body' | 'signat
 /** What the agent typed, without the sign-off. */
 export const draftText = (draft: Pick<TicketDraft, 'body' | 'signature'>): string => (aroundSignature(draft)?.join('') ?? draft.body).trim()
 
+/** Where the message ends and the sign-off starts: the place to go on writing. */
+export const messageEnd = (draft: Pick<TicketDraft, 'body' | 'signature'>): number => (aroundSignature(draft)?.[0] ?? draft.body).length
+
 /** Text put into the message (a template, an order's details): after what is written, above the sign-off. */
 export function withInserted(draft: TicketDraft, text: string): TicketDraft {
   const [before, after] = aroundSignature(draft) ?? [draft.body, '']

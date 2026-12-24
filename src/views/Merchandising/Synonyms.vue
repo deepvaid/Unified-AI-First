@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -25,7 +26,7 @@ import {
   type Synonym,
   type SynonymType,
 } from '@/stores/useMerchandising'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -49,12 +50,13 @@ const selected = ref<string[]>([])
 
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 140 },
-  { title: 'Type', key: 'type', sortable: false, width: 130 },
+  { title: 'Type', key: 'type', sortable: false, width: 130, hideBelow: 'md' as const },
   { title: 'Queries', key: 'queries', sortable: false },
-  { title: 'Leads To', key: 'leadsTo', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
+  { title: 'Leads To', key: 'leadsTo', sortable: false, hideBelow: 'md' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filteredSynonyms = computed(() => {
   let rows = store.synonymList
@@ -62,6 +64,8 @@ const filteredSynonyms = computed(() => {
   if (filterType.value !== 'all') rows = rows.filter((s) => s.type === filterType.value)
   return rows
 })
+const shownSynonyms = computed(() => matchingRows(filteredSynonyms.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownSynonyms.value))
 
 const statusLabels: Record<string, string> = { active: 'Enabled', inactive: 'Disabled' }
 const activeFilterEntries = computed(() => {
@@ -70,6 +74,8 @@ const activeFilterEntries = computed(() => {
   if (filterType.value !== 'all') entries.push({ key: 'type', label: `Type: ${SYNONYM_TYPE_LABELS[filterType.value]}` })
   return entries
 })
+
+const filtering = computed(() => Boolean(search.value) || activeFilterEntries.value.length > 0)
 
 function removeFilter(key: string) {
   if (key === 'status') filterStatus.value = []
@@ -253,7 +259,9 @@ function askDelete(item: Synonym) {
 
 function doDelete() {
   if (pendingDelete.value) {
-    store.deleteSynonyms([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deleteSynonyms([id])
+    selected.value = selected.value.filter(s => s !== id)
     toast.info('Synonym deleted')
   }
   pendingDelete.value = null
@@ -283,7 +291,7 @@ function doDelete() {
         v-model:search="search"
         title="Synonyms"
         search-placeholder="Search synonym…"
-        :total-count="matchingCount(filteredSynonyms, headers, search)"
+        :total-count="shownSynonyms.length"
         :active-filters="activeFilterEntries"
         @remove-filter="removeFilter"
         @clear-filters="clearFilters"
@@ -306,9 +314,10 @@ function doDelete() {
 
       <v-data-table
         v-model="selected"
-        :headers="headers"
-        :items="filteredSynonyms"
+        :headers="visibleHeaders"
+        :items="shownSynonyms"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -335,7 +344,7 @@ function doDelete() {
           />
         </template>
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <v-switch
               class="flex-shrink-0"
               :model-value="item.status === 'active'"
@@ -374,10 +383,14 @@ function doDelete() {
               variant="tonal"
               color="default"
               class="font-weight-medium"
+              :class="{ 'h-auto text-wrap text-break': !isVisible('leadsTo') }"
             >
               {{ q }}
             </v-chip>
           </div>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('leadsTo')" class="text-caption text-medium-emphasis">{{ item.type === 'two_way' ? 'Bidirectional' : `Leads to ${item.leadsTo.join(', ')}` }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.leadsTo="{ item }">
@@ -424,10 +437,12 @@ function doDelete() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="repeat"
-            :title="search ? 'No synonyms match your search' : 'No synonyms yet'"
-            :description="search ? 'Try a different keyword or clear filters.' : 'Add your first synonym to improve search recall.'"
-            :action-label="!search ? 'Add new' : undefined"
+            :title="filtering ? 'No synonyms match' : 'No synonyms yet'"
+            :description="filtering ? 'Try a different keyword or clear filters.' : 'Add your first synonym to improve search recall.'"
+            :action-label="!filtering ? 'Add new' : undefined"
             action-icon="plus"
             @action="openCreate"
           />
@@ -437,9 +452,9 @@ function doDelete() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredSynonyms.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selected = filteredSynonyms.map((s) => s.id)"
+      @select-all="selected = withAllShown"
     >
       <v-btn variant="text" size="small" class="text-none" prepend-icon="circle-check" @click="bulkEnable">Enable</v-btn>
       <v-btn variant="text" size="small" class="text-none" prepend-icon="circle-pause" @click="bulkDisable">Disable</v-btn>

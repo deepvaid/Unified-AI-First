@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canCompare, comparedWith, figureChange, getDateWindow, groupDays, groupValues, isGoodChange, profitLine } from '../../src/stores/dashboards/period.ts'
+import { canCompare, comparedWith, figureChange, getDateWindow, groupDays, groupValues, isGoodChange, profitLine, rangeText } from '../../src/stores/dashboards/period.ts'
 import type { DashboardFilterState } from '../../src/stores/dashboards/types.ts'
 import { splitWhole } from '../../src/utils/splitWhole.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
@@ -52,6 +52,12 @@ test('what a change is measured against, in words', () => {
   assert.equal(words({ rangePreset: 'month_to_date' }).short, 'Nov 1–22')
   assert.equal(words({ comparison: 'previous_year' }).short, 'previous year')
   assert.equal(words({ comparison: 'none' }).short, '')
+})
+
+test('a range is named by its dates, with the year', () => {
+  assert.equal(rangeText(new Date(2026, 10, 9), new Date(2026, 11, 8)), 'Nov 9 – Dec 8, 2026')
+  assert.equal(rangeText(new Date(2026, 11, 8), new Date(2026, 11, 8, 23, 59)), 'Dec 8, 2026')
+  assert.equal(rangeText(new Date(2025, 11, 30), new Date(2026, 0, 5)), 'Dec 30, 2025 – Jan 5, 2026')
 })
 
 test('a rate moves by points, an amount by percent', () => {

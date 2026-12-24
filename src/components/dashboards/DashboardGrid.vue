@@ -5,6 +5,7 @@ import { GridItem, GridLayout } from 'grid-layout-plus'
 import { useDisplay } from 'vuetify'
 import { useChartTheme } from '@/plugins/chartPalette'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { mp_layout_appbarHeight } from '@/design-tokens/generated/tokens'
 import { compactLeft, dropCard, moveCard, readingOrder, settle, type Placed } from '@/stores/dashboards/arrange'
 import type { DashboardFilterState, DashboardWidget } from '@/stores/dashboards/types'
 import { getDefaultPreset, type WidgetSize } from './widgetSizePresets'
@@ -133,7 +134,9 @@ watch(
   layoutFromWidgets,
   (nextLayout) => {
     if (layoutsMatch(layout.value, nextLayout)) return
-    layout.value = nextLayout
+    // Copies: the grid moves and sizes the cards it is given in place, and the saved ones must not follow
+    // it, or a change looks like no change and is never saved.
+    layout.value = nextLayout.map((item) => ({ ...item }))
   },
   { immediate: true, deep: true },
 )
@@ -177,13 +180,26 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
     landing = null
     layout.value = items
   }
-  if (layoutsMatch(next, layoutFromWidgets.value)) return
+  // The grid also tidies the cards when it opens: that is not a change anyone made.
+  if (layoutsMatch(next, layoutFromWidgets.value) || layoutsMatch(next, arranged.value)) return
   emit('updateLayout', next)
 }
 
-/** The keyboard goes back to a card's menu: moving it or taking its neighbour away drops the focus. */
-function focusCard(id: string | undefined) {
-  nextTick(() => root.value?.querySelector<HTMLElement>(`[data-widget-id="${id}"] .mp-row-actions__trigger`)?.focus())
+/**
+ * The keyboard goes back to a card's menu: moving it or taking its neighbour away drops the focus. The
+ * grid slides a card to its place, and one put back comes from the top of the page, so the page scrolls
+ * only once the card is there, and only when its menu is out of sight.
+ */
+async function focusCard(id: string | undefined) {
+  await nextTick()
+  const card = root.value?.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)
+  if (!card) return
+  const menu = card.querySelector<HTMLElement>('.mp-row-actions__trigger')
+  menu?.focus({ preventScroll: true })
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await Promise.allSettled(card.parentElement!.getAnimations().map((slide) => slide.finished))
+  const { top, bottom } = (menu ?? card).getBoundingClientRect()
+  if (top < parseFloat(mp_layout_appbarHeight) || bottom > window.innerHeight) card.scrollIntoView({ block: 'center' })
 }
 defineExpose({ focusCard })
 
@@ -208,11 +224,12 @@ function removeWidget(id: string) {
 </script>
 
 <template>
-  <div ref="root" class="dashboard-grid">
+  <div ref="root" class="dashboard-grid" :class="{ 'dashboard-grid--list': mdAndDown }">
     <p class="d-sr-only" role="status">{{ announcement }}</p>
     <MpEmptyState
       v-if="widgets.length === 0"
-      icon="grid-2x2-plus"
+      emphasis="prominent"
+      illustration="empty-reports"
       title="This dashboard is empty"
       description="Add a manual widget or ask Da Vinci to create one from your account data."
       action-label="Add widget"
@@ -244,6 +261,7 @@ function removeWidget(id: string) {
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
+        :max-h="widgetsById.get(item.i)?.type === 'kpi' ? item.h : undefined"
         @move="onMove"
         drag-allow-from=".dashboard-widget-drag, .mp-widget-card__handle"
         drag-ignore-from="a, button, input, textarea, .v-btn, .v-field"
@@ -351,7 +369,12 @@ function removeWidget(id: string) {
   gap: var(--mp-space-16);
 }
 
-@media (min-width: 640px) {
+/* The columns go by the list's own width: the menu in full, or Da Vinci docked, narrows it and not the window. */
+.dashboard-grid--list {
+  container-type: inline-size;
+}
+
+@container (min-width: 480px) {
   .dashboard-grid__mobile-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -361,10 +384,17 @@ function removeWidget(id: string) {
   }
 }
 
-/* 3-up KPI cells on medium widths (tablet landscape); charts stay full-width. */
-@media (min-width: 960px) {
+/* A tablet held sideways: KPIs four to a row, as a dashboard seeds them, so none is left on a row of its
+   own. Below this a figure in the millions no longer fits a quarter of the row. Two cards sized by their
+   content pair up; a lone one, charts and tables keep the full width. */
+@container (min-width: 840px) {
   .dashboard-grid__mobile-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dashboard-grid__mobile-item--auto.dashboard-grid__mobile-item:has(+ .dashboard-grid__mobile-item--auto),
+  .dashboard-grid__mobile-item--auto + .dashboard-grid__mobile-item--auto {
+    grid-column: span 2;
   }
 }
 

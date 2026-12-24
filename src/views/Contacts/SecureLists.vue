@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useCdpEntitiesStore, type SecureList } from '@/stores/useCdpEntities'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -13,7 +13,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -30,6 +30,7 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownLists = computed(() => matchingRows(store.secureLists, headers, search.value))
 const { loading } = useInitialLoad()
 
 // Create / edit drawer
@@ -78,15 +79,16 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Secure Lists"
-        :total-count="matchingCount(store.secureLists, visibleHeaders, search)"
+        :total-count="shownLists.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="4" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.secureLists"
+        :items="shownLists"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"
@@ -106,6 +108,8 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-contacts"
             icon="shield"
             :title="search ? 'No secure lists match your search' : 'No secure lists yet'"
             :description="search ? 'Try a different search term.' : 'Create a secure list to restrict access to sensitive contacts.'"

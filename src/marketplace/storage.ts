@@ -12,13 +12,15 @@ export const MARKETPLACE_STORAGE_KEY = 'mp.marketplace.v1'
 export interface MarketplaceRecord {
   /** Marketplace channels connected in this browser, oldest first. */
   channels: SalesChannel[]
-  /** By channel id: when each rejected listing was retried, by catalogue index. */
+  /** By channel id: when each rejected listing was sent again and accepted, by catalogue index. */
   retried: Record<string, Record<number, string>>
+  /** The same for a listing sent again without the missing detail: rejected again. */
+  refused: Record<string, Record<number, string>>
   /** By channel id: what the merchant did on its page. */
   events: Record<string, ActivityEntry[]>
 }
 
-export const emptyRecord = (): MarketplaceRecord => ({ channels: [], retried: {}, events: {} })
+export const emptyRecord = (): MarketplaceRecord => ({ channels: [], retried: {}, refused: {}, events: {} })
 
 const isDateString = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value))
 
@@ -80,7 +82,7 @@ export function readMarketplaceRecord(storage: StorageLike | undefined): Marketp
       seen.add(channel.id)
       return true
     })
-    return { channels, retried: readRetried(parsed?.retried), events: readEvents(parsed?.events) }
+    return { channels, retried: readRetried(parsed?.retried), refused: readRetried(parsed?.refused), events: readEvents(parsed?.events) }
   } catch {
     return emptyRecord()
   }

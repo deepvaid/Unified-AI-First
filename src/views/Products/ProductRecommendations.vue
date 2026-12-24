@@ -203,12 +203,12 @@ const feedSearch = ref('')
 
 const feedHeaders = [
   { title: 'Name', key: 'name', sortable: true, minWidth: '240px' },
-  { title: 'Metric', key: 'metric', sortable: true },
+  { title: 'Metric', key: 'metric', sortable: true, hideBelow: 'sm' as const },
   { title: 'Created at', key: 'createdAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Updated at', key: 'updatedAt', sortable: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
-const { visibleHeaders: feedVisibleHeaders } = useResponsiveTableHeaders(feedHeaders)
+const { visibleHeaders: feedVisibleHeaders, isVisible: feedColumnShows } = useResponsiveTableHeaders(feedHeaders)
 
 const filteredFeeds = computed(() => {
   const term = feedSearch.value.trim().toLowerCase()
@@ -458,6 +458,8 @@ function restore(template: FeedTemplate) {
             </template>
             <template #no-data>
               <MpEmptyState
+                :emphasis="catalogSearch || sourceFilter.length ? 'default' : 'prominent'"
+                illustration="empty-products"
                 icon="package"
                 :title="catalogSearch || sourceFilter.length ? 'No products match your filters' : 'No catalog products yet'"
                 :description="catalogSearch || sourceFilter.length ? 'Try a different search term or clear the source filter.' : 'Import a product catalog to power recommendation blocks.'"
@@ -495,6 +497,8 @@ function restore(template: FeedTemplate) {
           >
             <template #item.name="{ item }">
               <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!feedColumnShows('metric')" class="text-caption text-medium-emphasis">{{ item.metric }}{{ isLegacyMetric(item.metric) ? ' (legacy metric)' : '' }}</div>
             </template>
             <template #item.metric="{ item }">
               <div class="d-flex align-center ga-2">
@@ -522,6 +526,8 @@ function restore(template: FeedTemplate) {
             </template>
             <template #no-data>
               <MpEmptyState
+                :emphasis="feedSearch ? 'default' : 'prominent'"
+                illustration="empty-content"
                 icon="list-filter"
                 :title="feedSearch ? 'No feeds match your search' : 'No product feeds yet'"
                 :description="feedSearch ? 'Try a different search term.' : 'A feed picks the products a recommendation block should draw from.'"

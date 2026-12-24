@@ -57,12 +57,12 @@ const searchedRows = computed(() => {
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Journey status', key: 'status', sortable: false, width: 140 },
-  { title: 'Instances', key: 'instances', align: 'end' as const, sortable: false, width: 110 },
+  { title: 'Instances', key: 'instances', align: 'end' as const, sortable: false, width: 110, hideBelow: 'sm' as const },
   { title: 'Updated at', key: 'updatedAt', sortable: true, hideBelow: 'md' as const },
   { title: 'Created at', key: 'createdAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', sortable: false, width: 84, align: 'end' as const },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function formatAt(iso: string): string {
   const d = new Date(iso)
@@ -224,6 +224,15 @@ function confirmBulkDelete() {
             :to="{ name: 'DataJourneyBuilder', params: { accountId, id: String(item.id) } }"
             class="mp-link"
           >{{ item.name }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('instances')" class="text-caption text-medium-emphasis">
+            <RouterLink
+              v-if="store.instanceCount(item.id) > 0"
+              :to="{ name: 'DataJourneyInstances', params: { accountId, id: String(item.id) } }"
+              class="mp-link"
+            >{{ store.instanceCount(item.id) }} {{ store.instanceCount(item.id) === 1 ? 'instance' : 'instances' }}</RouterLink>
+            <template v-else>No instances</template>
+          </div>
         </template>
 
         <template v-slot:item.status="{ item }">
@@ -262,6 +271,16 @@ function confirmBulkDelete() {
 
         <template #no-data>
           <MpEmptyState
+            v-if="!search && (filter === 'all' || filter === 'recent')"
+            emphasis="prominent"
+            illustration="empty-campaigns"
+            title="No data journeys yet"
+            description="Create one to automate imports, exports and sends."
+            actionLabel="New data journey"
+            @action="openNew"
+          />
+          <MpEmptyState
+            v-else
             icon="workflow"
             :title="search ? 'No data journeys match your search' : 'No data journeys match this filter'"
             :description="search ? 'Try a different search term.' : 'Change the filter, or create a new data journey to automate imports, exports and sends.'"

@@ -225,6 +225,7 @@ export function useDaVinciIntents() {
    * every card it returns carries a draftId that opens the real campaign builder.
    */
   function startCampaignDiscovery(audienceHint: string): DvIntentResult {
+    if (refusal('CreateCampaign')) return placeAnswer(['marketing/campaigns/email-campaigns'])
     const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
     const response = campaignOnboarding.requestCampaign(accountId, audienceHint)
 
@@ -596,6 +597,7 @@ export function useDaVinciIntents() {
   }
 
   function buildJourneyDraftIntent(text: string, context: Record<string, string>): DvIntentResult {
+    if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
     const goal = detectJourneyGoal(text) ?? (context.goal as JourneyGoal | undefined) ?? null
     const template = goal ? templateById[goal] : undefined
 
@@ -669,6 +671,7 @@ export function useDaVinciIntents() {
     if (slot.intent === 'segment') return buildSegment(text)
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
+      if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
       const goal = (slot.context.goal as JourneyGoal) ?? 'welcome'
       const templateName = templateById[goal]?.name
       openJourneyWizard(goal)
@@ -869,6 +872,12 @@ export function useDaVinciIntents() {
     return { intent: 'fallback', reply, speech: reply, cards: [{ type: 'tours', props: { tours } }], pending: null }
   }
 
+  /** Why a page of this account does not open, as a toast; null when it does. */
+  function refusal(routeName: string): DaVinciToastInput | null {
+    const access = routeAccess(router, accounts, { name: routeName, params: { accountId: currentAccountId() } })
+    return access.open ? null : { tone: 'warning', title: 'That page is not in this account’s plan', sub: access.missing.length ? `It is part of ${cloudsNamed(access.missing)}.` : undefined }
+  }
+
   /**
    * Where a card's button leads, when it leads to a page: the page and the line Da Vinci says on
    * arrival, or why this account cannot open it. `null` for a button that opens no page.
@@ -885,8 +894,8 @@ export function useDaVinciIntents() {
     }
     if (card.type === 'insight' && card.props.routeName) {
       const to = { name: card.props.routeName, params: { accountId } }
-      const access = routeAccess(router, accounts, to)
-      if (!access.open) return { refused: { tone: 'warning', title: 'That page is not in this account’s plan', sub: access.missing.length ? `It is part of ${cloudsNamed(access.missing)}.` : undefined } }
+      const refused = refusal(card.props.routeName)
+      if (refused) return { refused }
       return { to, line: 'Here it is. I’m still with you if you need anything else.' }
     }
     return null
@@ -994,6 +1003,8 @@ export function useDaVinciIntents() {
       const isProduct = card.props.type === 'product'
       const where = isProduct ? 'the product editor' : 'email content'
       const productId = card.props.productId
+      const refused = refusal(!isProduct ? 'EmailContent' : 'ProductNew')
+      if (refused) return copied ? { ...refused, title: `Copied. ${refused.title}` } : refused
       const open = () => {
         // A draft for a product already in the catalogue opens that product, not a blank new one.
         void router.push(
@@ -1026,6 +1037,7 @@ export function useDaVinciIntents() {
     handle,
     placeAnswer,
     tourAnswer,
+    refusal,
     cardDestination,
     performCardAction,
     answer,

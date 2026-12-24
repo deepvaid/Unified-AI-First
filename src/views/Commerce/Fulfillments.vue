@@ -6,9 +6,11 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useCommerceStore, FULFILLMENT_QUEUE_STATUSES, type FulfillmentQueueItem, type FulfillmentQueueStatus } from '@/stores/useCommerce'
 import { canSend, fulfillmentNumber } from '@/commerce/fulfillment'
-import { fulfillState, skippedText, splitByState } from '@/commerce/orderRules'
+import { fulfillState, hasLeft, skippedText, splitByState } from '@/commerce/orderRules'
 import { downloadCsv } from '@/utils/exportCsv'
+import { calendarDay } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -23,6 +25,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
+const channelLabel = useChannelLabel()
 const route = useRoute()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
@@ -38,14 +41,15 @@ function notify(text: string) { toast.success(text) }
 // Payment Status | Order Status | Total | Created At | Actions. The live page's Sales Channel and
 // Product QTY sit under the order number and the total: as columns they pushed Actions out of view at 1280.
 const headers = [
-  { title: 'ID', key: 'id', sortable: true, width: 90 },
-  { title: 'Order', key: 'orderNumber', sortable: true },
-  { title: 'Customer', key: 'customer' },
+  // Searched and sorted as it is shown: FF-0001.
+  { title: 'ID', key: 'id', value: (f: Record<string, unknown>) => fulfillmentNumber(Number(f.id)), sortable: true, width: 90 },
+  { title: 'Order', key: 'orderNumber', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Customer', key: 'customer', hideBelow: 'sm' as const },
   { title: 'Location', key: 'location', hideBelow: 'lg' as const },
-  { title: 'Fulfillment', key: 'status' },
+  { title: 'Fulfillment', key: 'status', hideBelow: 'sm' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'lg' as const },
   { title: 'Order Status', key: 'orderStatus', hideBelow: 'md' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Created At', key: 'createdAt', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 48 },
 ]
@@ -118,7 +122,7 @@ const filteredFulfillments = computed(() => {
 })
 
 /** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownFulfillments = computed(() => matchingRows(filteredFulfillments.value, visibleHeaders.value, search.value))
+const shownFulfillments = computed(() => matchingRows(filteredFulfillments.value, headers, search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownFulfillments.value))
@@ -141,6 +145,12 @@ function deliverItem(item: FulfillmentQueueItem) {
 const shipState = (item: FulfillmentQueueItem) => fulfillState({ status: item.orderStatus, paymentStatus: item.paymentStatus, fulfillmentStatus: item.status })
 const canShip = (item: FulfillmentQueueItem) => shipState(item).allowed
 const awaiting = computed(() => fulfillments.value.filter(canShip).length)
+/** Never sent, and not going to be: the chips count these too, so the page says how many there are. */
+const stopped = computed(() => fulfillments.value.filter((f) => !canShip(f) && !hasLeft(f.status)).length)
+const subtitle = computed(() => [
+  `${awaiting.value} fulfillment${awaiting.value === 1 ? '' : 's'} still to ship`,
+  ...(stopped.value ? [`${stopped.value} stopped because the order was cancelled or refunded`] : []),
+].join(' · '))
 
 // Ship dialog (row + bulk) with optional tracking number
 const shipDialog = ref(false)
@@ -183,7 +193,7 @@ function exportFulfillments() {
     { title: 'Payment Status', value: 'paymentStatus' },
     { title: 'Product QTY', value: 'productQty' },
     { title: 'Order Status', value: 'orderStatus' },
-    { title: 'Sales Channel', value: 'salesChannel' },
+    { title: 'Sales Channel', value: channelLabel },
     { title: 'Total', value: 'total' },
     { title: 'Created At', value: 'createdAt' },
   ])
@@ -195,7 +205,7 @@ function exportFulfillments() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Fulfillment"
-      :subtitle="`${awaiting} order${awaiting === 1 ? '' : 's'} awaiting fulfillment`"
+      :subtitle="subtitle"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportFulfillments">Export</v-btn>
@@ -253,8 +263,9 @@ function exportFulfillments() {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredFulfillments"
+        :items="shownFulfillments"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -282,6 +293,13 @@ function exportFulfillments() {
         </template>
         <template v-slot:item.id="{ item }">
           <router-link :to="detailRoute(item)" class="mp-link text-body-2 text-no-wrap">{{ fulfillmentNumber(item.id) }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <template v-if="!isVisible('status')">
+            <div class="text-body-2">Order <router-link :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.orderId) } }" class="mp-link">{{ item.orderNumber }}</router-link></div>
+            <div class="text-body-2">{{ item.customer }}</div>
+            <div class="text-body-2 fq-num">{{ total(item) }}</div>
+            <MpStatusChip :status="item.status" type="fulfillment" size="sm" class="mt-1" />
+          </template>
         </template>
 
         <template v-slot:item.orderNumber="{ item }">
@@ -289,7 +307,7 @@ function exportFulfillments() {
             :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.orderId) } }"
             class="text-primary font-weight-bold text-decoration-none"
           >{{ item.orderNumber }}</router-link>
-          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis text-no-wrap">{{ item.salesChannel }}</div>
+          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis">{{ channelLabel(item) }}</div>
         </template>
 
         <template v-slot:item.status="{ item }">
@@ -310,7 +328,7 @@ function exportFulfillments() {
         </template>
 
         <template v-slot:item.createdAt="{ item }">
-          <span class="text-medium-emphasis text-caption text-no-wrap fq-num">{{ item.createdAt }}</span>
+          <span class="text-medium-emphasis text-caption text-no-wrap fq-num">{{ calendarDay(item.createdAt) }}</span>
         </template>
 
         <template v-slot:item.actions="{ item }">
@@ -326,6 +344,8 @@ function exportFulfillments() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-orders"
             icon="truck"
             :title="search || activeFilterEntries.length ? 'No fulfillments match' : 'No fulfillments found'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear the filters.' : 'Fulfillment orders will appear here once customers place orders.'"
@@ -352,7 +372,7 @@ function exportFulfillments() {
     >
       <div class="text-body-2 text-medium-emphasis">
         The linked order{{ shipIds.length === 1 ? ' is updated to Shipped, and the customer sees' : 's are updated to Shipped, and their customers see' }} it on the order.
-        <template v-if="shipSkipped"> {{ shipSkipped }}</template>
+        <template v-if="shipSkipped">{{ ` ${shipSkipped}` }}</template>
       </div>
       <v-text-field
         v-if="shipNeedsTracking"

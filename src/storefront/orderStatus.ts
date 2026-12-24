@@ -5,6 +5,8 @@
 
 import { invoiceDate, isUnpaid } from '../b2b/invoices.ts'
 import type { Invoice } from '../b2b/invoices.ts'
+import { isManualKind } from '../maropay/providers.ts'
+import type { ProviderKind } from '../maropay/providers.ts'
 
 /** The fields these rules read from an order. A commerce `Order` satisfies it. */
 export interface ShopperOrder {
@@ -15,9 +17,25 @@ export interface ShopperOrder {
   /** Pending, Authorised, Paid, Partially Refunded, Refunded, Failed, Voided, Disputed (src/maropay/model.ts). */
   paymentStatus: string
   /** Who takes the payment, when Maropay tracks it: 'cod' is cash on delivery, paid after the order arrives. */
-  paymentProvider?: string
+  paymentProvider?: ProviderKind
+  /** "Visa •••• 4242", "Direct bank transfer". */
+  paymentMethod?: string
   trackingNumber: string | null
   courier: string | null
+}
+
+/**
+ * How an order was paid, or is to be: "Paid with Visa •••• 4242", and "Pay by Direct bank transfer"
+ * while money paid outside the store has not arrived. A bank debit that has not cleared reads as paid,
+ * as on the receipt. Empty when nothing was paid and nothing is expected.
+ */
+export function paidWithLine(order: ShopperOrder): string {
+  if (!order.paymentMethod || order.paymentMethod === '—') return ''
+  const paid = `Paid with ${order.paymentMethod}`
+  if (!/^(pending|failed|voided)$/i.test(order.paymentStatus)) return paid
+  if (/^cancel/i.test(order.status)) return ''
+  if (order.paymentProvider && isManualKind(order.paymentProvider)) return `Pay by ${order.paymentMethod}`
+  return /^pending$/i.test(order.paymentStatus) ? paid : ''
 }
 
 export type ShopperOrderStatusKey = 'preparing' | 'awaiting-payment' | 'payment-problem' | 'shipped' | 'delivered' | 'cancelled' | 'refunded'

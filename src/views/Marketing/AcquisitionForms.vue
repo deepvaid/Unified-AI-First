@@ -119,8 +119,8 @@ const selected = ref<number[]>([])
 const headers = [
   { title: 'Name', key: 'name', sortable: true, minWidth: '240px' },
   { title: 'Form type', key: 'builderType', minWidth: '140px', hideBelow: 'md' as const },
-  { title: 'Status', key: 'enabled', minWidth: '128px' },
-  { title: 'Updated at', key: 'updated', sortable: true, minWidth: '150px' },
+  { title: 'Status', key: 'enabled', minWidth: '128px', hideBelow: 'sm' as const },
+  { title: 'Updated at', key: 'updated', sortable: true, minWidth: '150px', hideBelow: 'sm' as const },
   { title: 'Created at', key: 'createdAt', sortable: true, minWidth: '150px', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
@@ -141,6 +141,17 @@ function editForm(form: AcquisitionForm) {
 function newForm() {
   router.push({ name: 'FormSelection', params: { accountId: accountId.value } })
 }
+
+/** The Live / Paused switch: in its own column, or under the name where there is no room for one. */
+const statusSwitch = (form: AcquisitionForm) => ({
+  modelValue: form.enabled,
+  label: form.enabled ? 'Live' : 'Paused',
+  ariaLabel: `${form.name} — ${form.enabled ? 'live, switch off to pause' : 'paused, switch on to go live'}`,
+  color: 'primary',
+  density: 'compact' as const,
+  hideDetails: true,
+  inset: true,
+})
 
 function toggleEnabled(form: AcquisitionForm) {
   const next = !form.enabled
@@ -280,6 +291,8 @@ function doDuplicate(form: AcquisitionForm) {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn't load your forms"
         description="The request timed out. Your forms are safe — try again."
         action-label="Retry"
@@ -322,6 +335,8 @@ function doDuplicate(form: AcquisitionForm) {
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('builderType')" class="text-caption text-medium-emphasis">{{ item.builderType }}</div>
           <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">Created {{ formatDate(item.createdAt) }}</div>
+          <div v-if="!isVisible('updated')" class="text-caption text-medium-emphasis">Updated {{ formatDate(item.updated) }}</div>
+          <v-switch v-if="!isVisible('enabled')" v-bind="statusSwitch(item)" class="af-status" @update:model-value="toggleEnabled(item)" />
         </template>
 
         <template #item.builderType="{ item }">
@@ -329,17 +344,7 @@ function doDuplicate(form: AcquisitionForm) {
         </template>
 
         <template #item.enabled="{ item }">
-          <v-switch
-            :model-value="item.enabled"
-            :label="item.enabled ? 'Live' : 'Paused'"
-            :aria-label="`${item.name} — ${item.enabled ? 'live, switch off to pause' : 'paused, switch on to go live'}`"
-            color="primary"
-            density="compact"
-            hide-details
-            inset
-            class="af-status"
-            @update:model-value="toggleEnabled(item)"
-          />
+          <v-switch v-bind="statusSwitch(item)" class="af-status" @update:model-value="toggleEnabled(item)" />
         </template>
 
         <template #item.updated="{ item }">
@@ -363,6 +368,8 @@ function doDuplicate(form: AcquisitionForm) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-content"
             :icon="hasFilters ? 'search-x' : 'clipboard-list'"
             :variant="hasFilters ? 'stack' : 'launcher'"
             :title="hasFilters ? 'No forms match your filters' : 'No forms yet'"

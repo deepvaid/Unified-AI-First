@@ -325,7 +325,7 @@ test('the store is a USD web store with free delivery, no Click & collect, and c
   assert.deepEqual(TORQLINE_BLUEPRINT.capabilities, { subscriptions: false, variantPicker: true, sizeGuide: false, vehicleFitment: true })
   assert.deepEqual(TORQLINE_BLUEPRINT.admin.timezone, 'America/New_York')
   assert.deepEqual([TORQLINE_BLUEPRINT.admin.audienceListId, TORQLINE_BLUEPRINT.admin.announcementContentId], [904, 9003])
-  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), keepsAddress: true, pickup: false, expressDelivery: false })
+  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), pickup: false, expressDelivery: false })
   assert.deepEqual(home.sizeCharts, [])
   // Where the pages and the chatbot say the store ships is where the checkout delivers.
   const shipping = home.content.find((e) => e.handle === 'shipping-and-returns')!.body

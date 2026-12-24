@@ -88,3 +88,6 @@ export const isVehicle = (item: CatalogueProduct): boolean => item.category === 
 /** The catalogue indexes of the vehicles, and of everything else, that can be bought. */
 export const VEHICLE_INDEXES: readonly number[] = CATALOGUE.flatMap((item, index) => (isVehicle(item) && item.demand > 0 ? [index] : []))
 export const GEAR_INDEXES: readonly number[] = CATALOGUE.flatMap((item, index) => (!isVehicle(item) && item.demand > 0 ? [index] : []))
+
+/** Something that goes in a box: not a service done in the shop, nor a gift card, which is emailed. */
+export const isSent = (item: CatalogueProduct): boolean => !/Tune-Up|Repair|Gift Card/.test(item.name)

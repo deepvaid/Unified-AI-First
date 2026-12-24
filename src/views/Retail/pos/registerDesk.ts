@@ -38,6 +38,8 @@ export interface ParkedSale {
   at: string
   locationId: string
   sale: OpenSale
+  /** What the store was short of already, by SKU (shortUnits). Absent on one parked before this was kept. */
+  short?: Record<string, number>
 }
 
 export interface RegisterDesk {
@@ -62,11 +64,19 @@ export interface SaleLookup {
   money: (amount: number) => string
 }
 
+/** The units a sale has beyond what the store holds, by SKU: only those it is short of. */
+export function shortUnits(lines: readonly CartLine[], onHand: SaleLookup['onHand']): Record<string, number> {
+  const units: Record<string, number> = {}
+  for (const line of lines) if (!isCustom(line.sku)) units[line.sku] = (units[line.sku] ?? 0) + line.qty
+  return Object.fromEntries(Object.entries(units).map(([sku, qty]) => [sku, qty - Math.max(0, onHand(sku))] as const).filter(([, over]) => over > 0))
+}
+
 /**
  * A parked sale as it stands today: prices follow the list (one the cashier set stays), a coupon that
- * no longer holds comes off, and `changes` says each of these, and any line the store is short of.
+ * no longer holds comes off, and `changes` says each of these, and any line the store is shorter of
+ * than it was when the sale was parked (`shortBefore`).
  */
-export function checkAgain(sale: OpenSale, now: SaleLookup): { sale: OpenSale; changes: string[] } {
+export function checkAgain(sale: OpenSale, now: SaleLookup, shortBefore: Record<string, number> = {}): { sale: OpenSale; changes: string[] } {
   const changes: string[] = []
   const lines = sale.lines.map((line) => {
     if (isCustom(line.sku)) return line
@@ -84,13 +94,10 @@ export function checkAgain(sale: OpenSale, now: SaleLookup): { sale: OpenSale; c
     return { ...line, originalPrice: price, price }
   })
 
-  const units = new Map<string, { name: string; qty: number }>()
-  for (const line of lines) {
-    if (!isCustom(line.sku)) units.set(line.sku, { name: line.name, qty: (units.get(line.sku)?.qty ?? 0) + line.qty })
-  }
-  for (const [sku, { name, qty }] of units) {
+  for (const [sku, over] of Object.entries(shortUnits(lines, now.onHand))) {
+    if (over <= (shortBefore[sku] ?? 0)) continue
     const held = Math.max(0, now.onHand(sku))
-    if (qty > held) changes.push(`${name}: ${qty} on the sale, ${held} in stock here.`)
+    changes.push(`${lines.find((line) => line.sku === sku)!.name}: ${held + over} on the sale, ${held} in stock here.`)
   }
 
   let coupon = sale.coupon
@@ -138,5 +145,6 @@ function isSale(value: unknown): value is OpenSale {
 export function isDesks(value: unknown): value is Record<string, RegisterDesk> {
   return isObject(value) && Object.values(value).every((desk) => isObject(desk) && isText(desk.locationId) && isSale(desk.open)
     && Array.isArray(desk.parked) && desk.parked.every((p: unknown) => isObject(p) && isText(p.id) && isText(p.name)
-      && isText(p.at) && !Number.isNaN(Date.parse(p.at)) && isText(p.locationId) && isSale(p.sale)))
+      && isText(p.at) && !Number.isNaN(Date.parse(p.at)) && isText(p.locationId) && isSale(p.sale)
+      && (p.short === undefined || (isObject(p.short) && Object.values(p.short).every(isAmount)))))
 }

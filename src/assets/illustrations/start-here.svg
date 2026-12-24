@@ -1,7 +1,9 @@
-<svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-  <line x1="80" y1="40" x2="80" y2="96" />
-  <path d="M80 58 L104 58 L112 66 L104 74 L80 74" />
-  <line x1="86" y1="66" x2="98" y2="66" />
-  <path d="M52 96 Q66 90 80 96 T108 96" stroke-dasharray="1 5" />
-  <path d="M80 38 L96 42 L80 48 Z" stroke="var(--accent, #0073AB)" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <circle cx="52" cy="38" r="14" fill="var(--il-tint)"/>
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="104" rx="54" ry="3.5"/><ellipse cx="80" cy="104" rx="48.6" ry="3.1"/><ellipse cx="80" cy="104" rx="42.7" ry="2.8"/><ellipse cx="80" cy="104" rx="36.2" ry="2.3"/><ellipse cx="80" cy="104" rx="29.2" ry="1.9"/><ellipse cx="80" cy="104" rx="21.6" ry="1.4"/></g>
+  <path d="M26 102a3 3 0 0 1-2.7-4.3L42 62q7-12 15 0L78 102Z" fill="var(--il-soft)"/>
+  <path d="M84 102 105 66q8-12 16 0L137 97.5a3 3 0 0 1-2.7 4.5Z" fill="var(--il-mid)"/><path d="M113 60q4.5 0 8 6L137 97.5a3 3 0 0 1-2.7 4.5H116Z" fill="var(--il-shade)"/>
+  <path d="M38 102 68 50q11-17 22 0L122 102Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/><path d="M79 42q6 0 11 8L122 102H92Q100 70 79 42Z" fill="var(--il-shade)" opacity=".7"/>
+  <path d="M79 44V17" stroke="var(--il-deep)" stroke-width="2.8" stroke-linecap="round"/><path d="M80 17.5 101 23a1.5 1.5 0 0 1 0 2.8L80 33Z" fill="var(--il-accent)" stroke="var(--il-accent)" stroke-width="1.5" stroke-linejoin="round"/>
+  <g fill="var(--il-accent)"><circle cx="56" cy="97" r="2.6"/><circle cx="64" cy="93" r="2.4"/><circle cx="73" cy="90" r="2.2"/><circle cx="81" cy="85" r="2"/><circle cx="83" cy="77" r="1.8"/><circle cx="77" cy="71" r="1.6"/><circle cx="74" cy="64" r="1.4"/><circle cx="77" cy="57" r="1.2"/><circle cx="79" cy="51" r="1"/></g>
 </svg>

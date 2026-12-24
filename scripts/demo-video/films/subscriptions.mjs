@@ -169,6 +169,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       await caption('Merchant', 'Noah Patel’s card was declined')
       await pointAt(row('Noah Patel').getByText('Card declined'))
       await pause(2400)
+      await click(tab('On hold'), 0)
       await caption('Merchant', 'Maya Reyes’s refill is out of stock, so nothing was charged')
       await pointAt(row('Maya Reyes').getByText('Out of stock'))
       await pause(3000)

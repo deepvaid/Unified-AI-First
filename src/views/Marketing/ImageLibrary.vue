@@ -15,6 +15,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 // UAT parity: the Image Library lives at /accounts/:id/folders (yes — that is
 // the production route). List/grid views, folder filtering, upload, rename,
@@ -67,10 +68,11 @@ const activeFilterEntries = computed(() => {
 const headers = [
   { title: 'Image', key: 'thumb', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 72 },
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Created At', key: 'date', sortable: true },
-  { title: 'Updated At', key: 'updatedAt', sortable: true },
+  { title: 'Created At', key: 'date', sortable: true, nowrap: true, hideBelow: 'md' as const },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 // ── Selection & bulk bar ──────────────────────────────────────────────────
 const selected = ref<number[]>([])
@@ -202,7 +204,7 @@ function doDelete() {
       <v-data-table
         v-if="view === 'list'"
         v-model="selected"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="visibleImages"
         item-value="id"
         show-select
@@ -233,7 +235,7 @@ function doDelete() {
           <v-img :src="item.url" :alt="item.name" width="48" height="36" cover rounded class="my-1" />
         </template>
         <template v-slot:item.name="{ item }">
-          <button type="button" class="image-name" @click="openPreview(item)">{{ item.name }}</button>
+          <button type="button" class="image-name" :class="{ 'text-break': !isVisible('updatedAt') }" @click="openPreview(item)">{{ item.name }}</button>
           <div v-if="item.folderId" class="text-caption text-medium-emphasis">
             {{ foldersStore.getFolder(item.folderId)?.name }}
           </div>
@@ -255,6 +257,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="image"
             :title="search || selectedFolderId ? 'No images match your filters' : 'No images yet'"
             :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Upload images to build your library.'"
@@ -314,6 +318,8 @@ function doDelete() {
         </v-row>
         <MpEmptyState
           v-else
+          :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+          illustration="empty-content"
           icon="image"
           :title="search || selectedFolderId ? 'No images match your filters' : 'No images yet'"
           :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Upload images to build your library.'"

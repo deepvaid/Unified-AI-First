@@ -200,7 +200,8 @@ function save() {
 
     <MpEmptyState
       v-else
-      icon="shuffle"
+      emphasis="prominent"
+      illustration="not-found"
       title="Dynamic content not found"
       description="This record does not exist or has been archived."
       action-label="Back to Dynamic Content"

@@ -133,8 +133,6 @@ const productsByCategory = computed(() => usedCategories.value.map((category) =>
 
 // ── Send products ─────────────────────────────────────────────────────────────
 const sent = ref(0)
-/** The changes to a connected marketplace are on its channel. */
-const saved = ref(false)
 const sending = computed(() => step.value === 'send' && sent.value < productIndexes.value.length)
 // Each of these takes away the button that was pressed.
 watch([step, () => setup.value.authorized, sending], () => void keepFocusOnPage())
@@ -151,7 +149,6 @@ function startSending() {
     if (!existing.value) return
     marketplaces.changeListings(existing.value, { productIndexes: productIndexes.value, priceRule: priceRule.value, categoryMap: setup.value.categoryMap })
     clearPendingConnection()
-    saved.value = true
   }, 90)
   timers.push(interval)
 }
@@ -206,7 +203,7 @@ function cancel() {
         </div>
         <div class="d-flex align-center ga-4">
           <span v-if="step !== 'authenticating'" class="cresco__signed-in d-none d-sm-inline">Signed in as {{ setup.businessName }}</span>
-          <v-btn v-if="!saved && !locked" variant="text" color="primary" class="text-none" prepend-icon="arrow-left" @click="cancel">
+          <v-btn v-if="step !== 'send' && !locked" variant="text" color="primary" class="text-none" prepend-icon="arrow-left" @click="cancel">
             Cancel and return to Maropost
           </v-btn>
         </div>
@@ -349,6 +346,9 @@ function cancel() {
               <v-radio value="all" :label="`All products that can be sold online (${LISTABLE_INDEXES.length})`" />
               <v-radio value="choose" label="Choose products" />
             </v-radio-group>
+            <v-btn v-if="setup.listMode === 'choose'" variant="text" color="primary" class="text-none mt-2" @click="setup.chosen = setup.chosen.length ? [] : [...LISTABLE_INDEXES]">
+              {{ setup.chosen.length ? 'Clear all' : 'Select all' }}
+            </v-btn>
             <div v-if="setup.listMode === 'choose'" class="cresco__products">
               <div v-for="group in productsByCategory" :key="group.category">
                 <p class="cresco__group">{{ group.category }}</p>

@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { isMarketplaceChannel } from '@/stores/useMarketplaces'
 import StoreEditorSidebar from '@/components/saleschannels/StoreEditorSidebar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MarketplaceChannelDetail from '@/views/SalesChannels/MarketplaceChannelDetail.vue'
+import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
 import { pageKey } from '@/router/pageKey'
 
 // Store editor shell (UAT parity A06b): keeps the global sidebar and adds a
 // per-store section rail — the redesigned answer to legacy's full sidebar swap.
 // Offline/POS channels render without the rail (its sections are web-store concepts).
 // A marketplace channel has a page of its own: no storefront, payments, themes or POS.
+// Beside the rail a table is far narrower than the window, so it chooses its columns by its own width.
+provide(TABLE_FITS_CONTAINER, true)
+
 const route = useRoute()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
@@ -42,7 +46,8 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="mp-card-inset" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -78,6 +83,13 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
   min-height: 0;
   overflow-y: auto;
   padding: var(--mp-space-24) var(--mp-layout-shellInsetInline) var(--mp-layout-shellInsetBlock) var(--mp-layout-shellInsetBlock);
+}
+
+/* A list page grows past the pane, which scrolls: held to the pane's height, its card would cut off its
+   own rows and buttons (as in MerchandisingLayout). */
+.store-shell__content > :deep(.h-100:has(.v-table)) {
+  height: auto !important; /* over Vuetify's own !important */
+  min-height: 100%;
 }
 
 @media (max-width: 1024px) {

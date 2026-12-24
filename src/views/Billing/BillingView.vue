@@ -12,6 +12,11 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpSectionHeader from '@/components/MpSectionHeader.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import BillingPlanRow from '@/components/billing/BillingPlanRow.vue'
+import MaropayMethodMark from '@/components/maropay/MaropayMethodMark.vue'
 import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useAccountsStore } from '@/stores/useAccounts'
@@ -32,12 +37,13 @@ import { TRIAL_CLOUDS, cloudRenewals, listed, packageEnds, paidClouds, renewals,
 import { MERCH_PLAN_NAMES, MERCH_SESSIONS, includes, type MerchTier } from '@/plg/merchandising'
 import { PACKAGE_LINES, PACKAGE_TIERS, packageDef, pausesOn } from '@/plg/merchPlans'
 import { merchandisingChannels } from '@/utils/merchandisingChannels'
-import MpUsageMeter from '@/components/MpUsageMeter.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { cardFrom, cardProblems } from '@/plg/card'
 import { formatMoney } from '@/plg/currency'
 import { useToast } from '@/composables/useToast'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { localDateKey } from '@/utils/localDate'
 import { useContactsStore } from '@/stores/useContacts'
 import { useTicketsStore } from '@/stores/useTickets'
 
@@ -46,6 +52,7 @@ const router = useRouter()
 const accountsStore = useAccountsStore()
 const links = usePlgLinks()
 const plg = usePlgStore()
+const commerce = useCommerceStore()
 const contacts = useContactsStore()
 const tickets = useTicketsStore()
 const toast = useToast()
@@ -73,19 +80,9 @@ const owner = computed(() => accountsStore.activeAccount.owner)
 
 /** The clouds the plan gives, as the route gate has them; a trial's while it runs. */
 const openClouds = computed<readonly PlgCloud[]>(() => {
-  if (!plg.isTrial) return paidClouds(plg.active)
+  if (!plg.isTrial) return [...paidClouds(plg.active), ...plg.trialClouds]
   return plg.isExpired ? [] : TRIAL_CLOUDS
 })
-
-const products = computed(() => [
-  ...PLAN_CATALOG.map(({ cloud, name, icon, plans }) => {
-    const plan = plans.find(p => p.tier === plg.active.tiers[cloud])
-    const active = openClouds.value.includes(cloud)
-    return { name, icon, active, tier: active ? (plan?.name ?? 'Free trial') : 'Not in your plan' }
-  }),
-  { name: 'Da Vinci AI',      tier: 'Add-on',     icon: 'sparkles',      active: accountsStore.hasSubscription('davinci') && plg.entitlements.davinciAi },
-  { name: 'Data Platform',    tier: 'Add-on',     icon: 'database',      active: accountsStore.hasSubscription('analytics') },
-])
 
 const company = computed(() => owner.value
   ? [
@@ -201,14 +198,14 @@ const statusStrip = computed(() => {
     return {
       tone: 'warning' as const,
       icon: 'triangle-alert',
-      text: new Set(cloudRenewals(s)).size > 1
+      text: new Set(cloudRenewals(s)).size > 1 || plg.trialClouds.length
         ? `Your subscription is cancelled. Each cloud stays open until the date on its card, the last until ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`
         : `Your subscription is cancelled. You keep full access until ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}.`,
       actionLabel: 'Resume subscription',
       action: resumeSubscription,
     }
   }
-  // A trial, running or ended, is what the plan banner below says.
+  // A trial, running or ended, is what the first of the three facts below says.
   return null
 })
 
@@ -234,14 +231,37 @@ function addOnCycle(key: AddOnKey): BillingCycle {
   return plg.active.annualAddOns?.includes(key) ? 'annual' : 'monthly'
 }
 
+/** What is charged on the first renewal day. None on a trial, or once a payment failed or the plan is cancelled. */
+const nextBill = computed(() => {
+  const s = plg.active
+  if (plg.isTrial || s.status !== 'active' || !s.renewsAt) return null
+  const day = s.renewsAt.slice(0, 10)
+  const clouds = paidClouds(s)
+  const dueClouds = clouds.filter(cloud => (termOf(s, cloud).renewsAt ?? s.renewsAt)?.slice(0, 10) === day)
+  const packages = Object.values(s.merchandising ?? {})
+  const duePackages = packages.filter(({ renewsAt }) => (renewsAt ?? s.renewsAt)?.slice(0, 10) === day)
+  const amount = dueClouds.reduce((sum, cloud) => sum + planPrice(PLAN_CATALOG.find(c => c.cloud === cloud)!.plans.find(p => p.tier === s.tiers[cloud])!, termOf(s, cloud).cycle), 0)
+    + ADD_ON_CATALOG.filter(a => s.addOns.includes(a.key)).reduce((sum, a) => sum + addOnPrice(a.monthly ?? 0, addOnCycle(a.key)), 0)
+    + duePackages.reduce((sum, { tier, cycle }) => sum + planPrice(packageDef(tier), cycle), 0)
+  if (!amount) return null
+  const days = Math.max(0, Math.ceil((new Date(s.renewsAt).getTime() - Date.now()) / 86_400_000))
+  const when = `${formatDate(s.renewsAt)}, ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}`
+  return {
+    total: formatMoney(amount, s.currency),
+    // Clouds and packages bought on different days renew on different days: then the whole plan is said too.
+    note: dueClouds.length === clouds.length && duePackages.length === packages.length ? when : `${when}. ${bannerMeta.value}`,
+  }
+})
+
 const bannerChipText = computed(() => {
-  if (plg.isTrial) return plg.isExpired ? 'NO PLAN' : 'FREE TRIAL'
-  return totals.value.length ? `${totals.value.map(t => t.cycle).join(' and ').toUpperCase()} BILLING` : 'NO PLAN'
+  if (plg.isTrial) return plg.isExpired ? 'No plan' : 'Free trial'
+  if (!totals.value.length) return 'No plan'
+  return totals.value.length > 1 ? 'Monthly and annual billing' : totals.value[0]!.cycle === 'annual' ? 'Annual billing' : 'Monthly billing'
 })
 
 const bannerHeadline = computed(() => {
   const s = plg.active
-  if (plg.isTrial) return plg.isExpired ? 'Your free trial has ended' : `${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left in your free trial`
+  if (plg.isTrial) return plg.isExpired ? 'Your free trial has ended' : `${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`
   if (s.status === 'grace') return 'Payment failed'
   if (s.status === 'cancelled_pending') return openClouds.value.length ? 'Subscription cancelled' : 'Subscription ended'
   return 'Active subscription'
@@ -258,48 +278,89 @@ const bannerMeta = computed(() => {
   if (s.status === 'active' && s.renewsAt) {
     parts.push(`${new Set(renewals(s)).size > 1 ? 'Next renewal' : 'Renews'} ${formatDate(s.renewsAt)}`)
   }
+  if (plg.trialClouds.length) parts.push(`${plg.trialClouds.length === 1 ? '1 cloud' : `${plg.trialClouds.length} clouds`} on trial until ${formatDate(s.trialEndsAt)}`)
   return parts.join(' · ')
 })
 
 // ─── Overview: current subscriptions ─────────────────────────────────────────
 
-const subscriptionCards = computed(() => {
+const DAYS_COUNTED = 30
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+
+const recentOrders = computed(() => {
+  const from = localDateKey(new Date(Date.now() - (DAYS_COUNTED - 1) * 86_400_000))
+  return commerce.orders.filter(order => order.date >= from).length
+})
+
+/** What a cloud did for the business, and how much of its limit that is. An account someone signed up for has no orders of its own here. */
+function workOf(cloud: PlgCloud): { text: string; percent?: number } | null {
+  const of = (meter: { used: number; limit: number }, what: string) => (meter.limit > 0
+    ? { text: `${compact.format(meter.used)} of ${compact.format(meter.limit)} ${what}`, percent: Math.min(100, (meter.used / meter.limit) * 100) }
+    : null)
+  switch (cloud) {
+    case 'marketing': return of(plg.usage.emailSends, 'emails sent this month')
+    case 'retail':    return of(plg.usage.registers, 'registers in use')
+    case 'service':   return of(plg.usage.chatbots, plg.usage.chatbots.limit === 1 ? 'chatbot live' : 'chatbots live')
+    case 'commerce':  return owner.value ? null : { text: `${compact.format(recentOrders.value)} orders in the last ${DAYS_COUNTED} days` }
+  }
+}
+
+/** Every cloud on one term is said once, over the list. Bought on different days, each says its own. */
+const sharedTerm = computed(() => {
   const s = plg.active
-  const clouds = plg.isTrial ? TRIAL_CLOUDS : paidClouds(s)
+  if (plg.isTrial) return `Free trial since ${formatDate(s.startedAt)}`
+  if (plg.trialClouds.length) return null
+  const terms = new Set(paidClouds(s).map(cloud => termText(cloud)))
+  return terms.size === 1 ? [...terms][0]! : null
+})
+
+function termText(cloud: PlgCloud): string {
+  const { cycle, startedAt, renewsAt } = termOf(plg.active, cloud)
+  const renews = plg.active.status === 'active' && renewsAt ? `, renews ${formatDate(renewsAt)}` : ''
+  return `Billed ${cycle === 'annual' ? 'annually' : 'monthly'} since ${formatDate(startedAt)}${renews}`
+}
+
+const planRows = computed(() => {
+  const s = plg.active
+  const clouds = plg.isTrial ? TRIAL_CLOUDS : [...paidClouds(s), ...plg.trialClouds]
   return clouds.map((cloud) => {
+    const onTrial = plg.isTrial || !s.tiers[cloud]
     const catalog = PLAN_CATALOG.find(c => c.cloud === cloud)!
     const tier = s.tiers[cloud]
     const planDef = tier ? catalog.plans.find(p => p.tier === tier) : undefined
     const term = termOf(s, cloud)
+    const work = workOf(cloud)
 
-    let chipText = 'Active'
-    let chipColor = 'success'
-    if (s.status === 'grace') {
-      chipText = 'Payment failed'
-      chipColor = 'error'
+    // Only what is this cloud's own needs a chip. A trial, or a failed payment, is the headline above.
+    let chipText = ''
+    let chipColor = 'primary'
+    if (!plg.isTrial && onTrial) {
+      chipText = `Trial until ${formatDate(s.trialEndsAt)}`
     } else if (s.status === 'cancelled_pending') {
       chipText = `Ends ${formatDate((plg.isTrial ? undefined : term.renewsAt) ?? s.cancelAt ?? s.trialEndsAt)}`
       chipColor = 'warning'
-    } else if (plg.isTrial) {
-      // The banner above says how long the trial has.
-      chipText = ''
     }
 
     return {
       cloud,
       name: catalog.name,
       icon: catalog.icon,
-      planLabel: plg.isTrial ? (plg.isExpired ? 'Free trial, ended' : 'Free trial') : (planDef?.name ?? 'Free trial'),
-      price: planDef ? priceLabel(planPrice(planDef, term.cycle), term.cycle) : null,
-      startDate: formatDate(term.startedAt),
-      cycleLabel: term.cycle === 'annual' ? 'Annual' : 'Monthly',
-      renews: !plg.isTrial && s.status === 'active' && term.renewsAt ? formatDate(term.renewsAt) : null,
+      detail: [onTrial ? (plg.isExpired ? 'Free trial, ended' : 'Free trial') : (planDef?.name ?? 'Free trial'), work?.text, sharedTerm.value || onTrial ? '' : termText(cloud)].filter(Boolean).join(' · '),
+      percent: work?.percent,
+      price: planDef ? formatMoney(planPrice(planDef, term.cycle), s.currency) : undefined,
+      per: planDef ? (term.cycle === 'annual' ? '/yr' : '/mo') : undefined,
       chipText,
       chipColor,
       canDowngrade: !plg.isTrial && !!tier && tierRank(tier) > 0,
     }
   })
 })
+
+/** What works across the clouds, and comes with the plan. */
+const platform = computed(() => [
+  { name: 'Da Vinci AI',   icon: 'sparkles', active: accountsStore.hasSubscription('davinci') && plg.entitlements.davinciAi },
+  { name: 'Data Platform', icon: 'database', active: accountsStore.hasSubscription('analytics') },
+])
 
 // ─── Overview: Merchandising, a store at a time ──────────────────────────────
 
@@ -318,26 +379,22 @@ const storePackages = computed(() => {
     .map((store) => {
       const plan = merch.planFor(store.id)
       const bought = s.merchandising?.[store.id]
-      const parts = plan === 'trial'
-        ? ['In your free trial']
-        : bought
-          ? [
-              priceLabel(planPrice(packageDef(bought.tier), bought.cycle), bought.cycle),
-              s.status === 'cancelled_pending'
-                ? `Ends ${formatDate(packageEnds(s, store.id) ?? s.cancelAt ?? s.trialEndsAt)}`
-                : `Renews ${formatDate(bought.renewsAt ?? s.renewsAt ?? s.trialEndsAt)}`,
-            ]
-          : [`Included with your store, ${formatMoney(0, s.currency)}`]
+      const [used, allowed] = [merch.sessionsUsed(store.id), MERCH_SESSIONS[plan]]
+      const ending = !!bought && s.status === 'cancelled_pending'
       return {
         id: store.id,
         name: store.name,
-        plan: MERCH_PLAN_NAMES[plan],
-        meta: parts.join(' · '),
-        used: merch.sessionsUsed(store.id),
-        allowed: MERCH_SESSIONS[plan],
-        meter: plan === 'trial' ? 'Sessions in your trial' : 'Sessions this month',
+        detail: [
+          MERCH_PLAN_NAMES[plan],
+          `${compact.format(used)} of ${compact.format(allowed)} sessions ${plan === 'trial' ? 'in your trial' : 'this month'}`,
+          bought ? (ending ? '' : `Renews ${formatDate(bought.renewsAt ?? s.renewsAt ?? s.trialEndsAt)}`) : plan === 'trial' ? '' : 'Included with your store',
+        ].filter(Boolean).join(' · '),
+        percent: allowed > 0 ? Math.min(100, (used / allowed) * 100) : undefined,
+        price: bought ? formatMoney(planPrice(packageDef(bought.tier), bought.cycle), s.currency) : undefined,
+        per: bought ? (bought.cycle === 'annual' ? '/yr' : '/mo') : undefined,
+        chipText: ending ? `Ends ${formatDate(packageEnds(s, store.id) ?? s.cancelAt ?? s.trialEndsAt)}` : '',
         change: bought ? 'Change package' : 'See packages',
-        canDowngrade: !!bought && s.status !== 'cancelled_pending',
+        canDowngrade: !!bought && !ending,
       }
     })
 })
@@ -433,9 +490,26 @@ const addOnRows = computed(() =>
   ADD_ON_CATALOG.map(a => ({
     ...a,
     owned: plg.active.addOns.includes(a.key),
-    priceLabel: a.monthly === null ? 'Custom pricing' : priceLabel(addOnPrice(a.monthly, addOnCycle(a.key)), addOnCycle(a.key)),
+    price: a.monthly === null ? 'Custom pricing' : formatMoney(addOnPrice(a.monthly, addOnCycle(a.key)), plg.active.currency),
+    per: a.monthly === null ? '' : addOnCycle(a.key) === 'annual' ? '/yr' : '/mo',
   })),
 )
+
+const included = computed(() => platform.value.filter(p => p.active).map(p => p.name).join(' and '))
+
+/** Everything the plan does not have yet: clouds first, then add-ons. */
+const offers = computed(() => [
+  ...PLAN_CATALOG.filter(({ cloud }) => !planRows.value.some(row => row.cloud === cloud))
+    .map(({ name, icon, plans }) => ({ name, icon, price: `From ${priceLabel(plans[0]!.monthly, 'monthly')}`, label: 'See plans', act: () => goToPlans() })),
+  ...platform.value.filter(p => !p.active).map(({ name, icon }) => ({ name, icon, price: 'Comes with higher plans', label: 'See plans', act: () => goToPlans() })),
+  ...addOnRows.value.filter(a => !a.owned).map(a => ({
+    name: a.name,
+    icon: a.icon,
+    price: `${a.price}${a.per}`,
+    label: a.monthly === null ? 'Talk to sales' : 'Add',
+    act: () => { if (a.monthly === null) salesOpen.value = true; else openAddonDrawer(a) },
+  })),
+])
 
 const addonDrawerOpen = ref(false)
 const selectedAddon = ref<AddOnDef | null>(null)
@@ -494,7 +568,7 @@ function usageRow(label: string, meter: { used: number; limit: number }) {
 }
 
 const usageRows = computed(() => {
-  const u = plg.active.usage
+  const u = plg.usage
   return [
     usageRow('Emails Sent', u.emailSends),
     usageRow('SMS Sent', u.sms),
@@ -518,6 +592,9 @@ const usageRows = computed(() => {
       subtitle="Manage your subscription, products, usage, and invoices."
       :back-to="links.dashboard(accountId)"
     >
+      <template #actions>
+        <v-btn variant="flat" color="primary" prepend-icon="circle-arrow-up" @click="goToPlans()">Upgrade Plan</v-btn>
+      </template>
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Billing sections" controls-id="billing-section" />
       </template>
@@ -539,129 +616,105 @@ const usageRows = computed(() => {
         </template>
       </MpAlert>
 
-      <div class="plan-banner">
-        <div class="d-flex flex-column">
-          <span class="plan-banner__chip mp-meta-label">{{ bannerChipText }}</span>
-          <div class="plan-banner__price">{{ bannerHeadline }}</div>
-          <div class="plan-banner__meta">{{ bannerMeta }}</div>
+      <!-- What a merchant opens this page for: how much and when, from which card, and the last bill. -->
+      <v-card flat border rounded="lg" class="billing-card billing-facts">
+        <div class="billing-fact">
+          <h2>{{ nextBill ? 'Next bill' : bannerChipText }}</h2>
+          <strong>{{ nextBill?.total ?? bannerHeadline }}</strong>
+          <span>{{ nextBill?.note ?? bannerMeta }}</span>
         </div>
-        <div class="plan-banner__actions">
-          <v-btn variant="flat" color="surface" prepend-icon="circle-arrow-up" @click="goToPlans()">Upgrade Plan</v-btn>
-          <v-btn variant="text" color="on-primary" size="small" @click="openCancelDrawer">Change or cancel plan</v-btn>
+        <div class="billing-fact">
+          <h2>Payment method</h2>
+          <template v-if="plg.active.card">
+            <strong class="billing-fact__card"><MaropayMethodMark mark="card" size="md" decorative /><span class="d-sr-only">Card ending in </span><span aria-hidden="true">••••</span> {{ plg.active.card.last4 }}</strong>
+            <span>Expires {{ plg.active.card.expiry }} <v-btn variant="text" size="small" color="primary" @click="openCardDialog">Change Card</v-btn></span>
+          </template>
+          <template v-else>
+            <strong>No card yet</strong>
+            <span>You add one when you choose a plan.</span>
+          </template>
         </div>
-      </div>
+        <div class="billing-fact">
+          <h2>Last bill</h2>
+          <template v-if="invoices.length">
+            <strong>{{ invoices[0]!.amt }}</strong>
+            <span>Paid {{ invoices[0]!.date }} <v-btn variant="text" size="small" color="primary" @click="activeTab = 'transactions'">All bills</v-btn></span>
+          </template>
+          <template v-else>
+            <strong>None yet</strong>
+            <span>Your payments are listed here.</span>
+          </template>
+        </div>
+      </v-card>
 
       <v-card flat border rounded="lg" class="billing-card">
-        <div class="billing-card__head">
-          <h2 class="mp-section-title">Current Subscriptions</h2>
-        </div>
-        <div class="subscription-grid">
-          <div v-for="card in subscriptionCards" :key="card.cloud" class="subscription-card">
-            <div class="billing-disc">
-              <v-icon size="20">{{ card.icon }}</v-icon>
-            </div>
-            <div class="subscription-card__body">
-              <div class="subscription-card__top">
-                <span class="subscription-card__name">{{ card.name }}</span>
-                <v-chip v-if="card.chipText" :color="card.chipColor" size="small" variant="tonal">{{ card.chipText }}</v-chip>
-              </div>
-              <div class="subscription-card__meta">Plan: {{ card.planLabel }}</div>
-              <div v-if="card.price" class="subscription-card__meta">Price: {{ card.price }}</div>
-              <div class="subscription-card__meta">Start date: {{ card.startDate }}</div>
-              <div v-if="card.price" class="subscription-card__meta">Billing cycle: {{ card.cycleLabel }}</div>
-              <div v-if="card.renews" class="subscription-card__meta">Renews: {{ card.renews }}</div>
-              <div class="subscription-card__actions">
-                <v-btn variant="text" size="small" color="primary" @click="goToPlans(card.cloud)">Change plan</v-btn>
-                <v-btn v-if="card.canDowngrade" variant="text" size="small" @click="openDowngrade(card.cloud)">Downgrade</v-btn>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MpSectionHeader title="In your plan" :description="sharedTerm ?? undefined" :heading-level="2">
+          <template #actions><v-btn variant="text" size="small" @click="openCancelDrawer">Change or cancel plan</v-btn></template>
+        </MpSectionHeader>
+        <BillingPlanRow
+          v-for="row in planRows"
+          :key="row.cloud"
+          :cloud="row.cloud"
+          :name="row.name"
+          :icon="row.icon"
+          :detail="row.detail"
+          :price="row.price"
+          :per="row.per"
+          :chip-text="row.chipText"
+          :chip-color="row.chipColor"
+          :percent="row.percent"
+        >
+          <template #menu>
+            <MpRowActionsMenu ariaLabel="Plan actions" :item-label="row.name">
+              <MpMenuItem title="Change plan" icon="circle-arrow-up" @click="goToPlans(row.cloud)" />
+              <MpMenuItem v-if="row.canDowngrade" title="Downgrade" icon="circle-arrow-down" @click="openDowngrade(row.cloud)" />
+            </MpRowActionsMenu>
+          </template>
+        </BillingPlanRow>
+        <BillingPlanRow v-for="a in addOnRows.filter((row) => row.owned)" :key="a.key" :name="a.name" :icon="a.icon" :detail="a.description" :price="a.price" :per="a.per" />
+        <p v-if="included" class="plan-included"><v-icon size="16">check</v-icon>Also included: {{ included }}</p>
       </v-card>
 
       <v-card v-if="storePackages.length" flat border rounded="lg" class="billing-card">
-        <div class="billing-card__head">
-          <h2 class="mp-section-title">Merchandising</h2>
-          <span class="billing-row__meta">Each store has its own package</span>
-        </div>
-        <div class="d-flex flex-column">
-          <MpListRow v-for="store in storePackages" :key="store.id" variant="divided" class="store-package">
-            <template #lead>
-              <v-icon size="16" color="primary">store</v-icon>
-            </template>
-            <div class="store-package__body">
-              <div class="store-package__name">
-                <span class="billing-row__name">{{ store.name }} · {{ store.plan }}</span>
-                <span class="billing-row__meta">{{ store.meta }}</span>
-              </div>
-              <MpUsageMeter class="store-package__meter" :label="store.meter" :used="store.used" :limit="store.allowed" density="compact" />
-              <div class="store-package__actions">
-              <v-btn variant="text" size="small" color="primary" :aria-label="`${store.change} for ${store.name}`" :to="packagesRoute(store.id)">{{ store.change }}</v-btn>
-              <v-btn v-if="store.canDowngrade" variant="text" size="small" :aria-label="`Downgrade ${store.name}`" @click="openPackageDowngrade(store.id, store.name)">Downgrade</v-btn>
-              </div>
-            </div>
-          </MpListRow>
-        </div>
+        <MpSectionHeader title="Merchandising" description="Each store has its own package" :heading-level="2" />
+        <BillingPlanRow
+          v-for="store in storePackages"
+          :key="store.id"
+          cloud="commerce"
+          icon="store"
+          :name="store.name"
+          :detail="store.detail"
+          :price="store.price"
+          :per="store.per"
+          :chip-text="store.chipText"
+          chip-color="warning"
+          :percent="store.percent"
+        >
+          <template #menu>
+            <MpRowActionsMenu ariaLabel="Package actions" :item-label="store.name">
+              <MpMenuItem :title="store.change" icon="circle-arrow-up" :to="packagesRoute(store.id)" />
+              <MpMenuItem v-if="store.canDowngrade" title="Downgrade" icon="circle-arrow-down" @click="openPackageDowngrade(store.id, store.name)" />
+            </MpRowActionsMenu>
+          </template>
+        </BillingPlanRow>
       </v-card>
 
-      <v-card flat border rounded="lg" class="billing-card">
+      <section v-if="offers.length" aria-labelledby="billing-more">
         <div class="billing-card__head">
-          <h2 class="mp-section-title">Products &amp; Add-ons</h2>
+          <h2 id="billing-more" class="mp-section-title">Add more</h2>
           <v-btn variant="text" size="small" color="primary" @click="goToPlans()">See all features</v-btn>
         </div>
-        <div class="d-flex flex-column">
-          <MpListRow v-for="p in products" :key="p.name" variant="divided">
-            <template #lead>
-              <v-icon size="16" color="primary">{{ p.icon }}</v-icon>
-            </template>
-            <span class="billing-row__name">{{ p.name }}</span>
-            <span class="billing-row__meta">{{ p.tier }}</span>
-            <template #trailing>
-              <MpStatusChip :status="p.active ? 'Active' : 'Available'" size="sm" />
-            </template>
-          </MpListRow>
+        <div class="offer-grid">
+          <v-card v-for="offer in offers" :key="offer.name" flat border rounded="lg" class="offer mp-card-inset">
+            <v-icon size="20" class="offer__icon">{{ offer.icon }}</v-icon>
+            <div class="offer__text">
+              <h3>{{ offer.name }}</h3>
+              <span>{{ offer.price }}</span>
+            </div>
+            <v-btn variant="tonal" size="small" color="primary" :aria-label="`${offer.label}: ${offer.name}`" @click="offer.act">{{ offer.label }}</v-btn>
+          </v-card>
         </div>
-      </v-card>
-
-      <v-card flat border rounded="lg" class="billing-card">
-        <div class="billing-card__head">
-          <h2 class="mp-section-title">Add-ons</h2>
-        </div>
-        <div class="d-flex flex-column">
-          <MpListRow v-for="a in addOnRows" :key="a.key" variant="divided">
-            <template #lead>
-              <v-icon size="16" color="primary">{{ a.icon }}</v-icon>
-            </template>
-            <span class="billing-row__name">{{ a.name }}</span>
-            <span class="billing-row__meta">{{ a.description }} · {{ a.priceLabel }}</span>
-            <template #trailing>
-              <MpStatusChip v-if="a.owned" status="Active" size="sm" />
-              <v-btn v-else-if="a.monthly !== null" variant="text" size="small" color="primary" prepend-icon="plus" @click="openAddonDrawer(a)">Add</v-btn>
-              <v-btn v-else variant="outlined" size="small" color="primary" @click="salesOpen = true">Talk to sales</v-btn>
-            </template>
-          </MpListRow>
-        </div>
-      </v-card>
-
-      <v-card flat border rounded="lg" class="billing-card">
-        <div class="billing-card__head">
-          <h2 class="mp-section-title">Payment Method</h2>
-        </div>
-        <div class="payment-row">
-          <div class="billing-disc">
-            <v-icon size="20">credit-card</v-icon>
-          </div>
-          <div v-if="plg.active.card" class="payment-row__copy">
-            <div class="billing-row__name">Card ending in {{ plg.active.card.last4 }}</div>
-            <div class="billing-row__meta">Expires {{ plg.active.card.expiry }}</div>
-          </div>
-          <div v-else class="payment-row__copy">
-            <div class="billing-row__name">No payment method yet</div>
-            <div class="billing-row__meta">You add a card when you choose a plan.</div>
-          </div>
-          <v-btn v-if="plg.active.card" variant="outlined" size="small" color="primary" @click="openCardDialog">Change Card</v-btn>
-        </div>
-      </v-card>
+      </section>
     </section>
 
     <!-- Usage & Limits -->
@@ -858,30 +911,6 @@ const usageRows = computed(() => {
 </template>
 
 <style scoped lang="scss">
-.store-package__body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-8) var(--mp-space-32);
-}
-
-.store-package__name {
-  display: flex;
-  flex: 1 1 var(--mp-component-toolbar-searchMinWidth);
-  flex-direction: column;
-  min-width: 0;
-}
-
-.store-package__actions {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.store-package__meter {
-  flex: 1 1 var(--mp-component-toolbar-searchMinWidth);
-  min-width: 0;
-}
-
 .billing-card {
   padding: var(--mp-component-card-padding);
 }
@@ -891,7 +920,9 @@ const usageRows = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--mp-space-12);
-  margin-bottom: var(--mp-component-card-gap);
+  /* One height with or without a button, so cards side by side start their rows on one line. */
+  min-height: var(--mp-space-32);
+  margin-bottom: var(--mp-component-card-paddingCompact);
 }
 
 .tabular {
@@ -927,102 +958,104 @@ const usageRows = computed(() => {
   color: var(--accent-on-container);
 }
 
-/* ─── Plan banner ─────────────────────────────────────────── */
-.plan-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--mp-space-16);
-  padding: var(--mp-component-card-padding);
-  border-radius: var(--mp-component-card-radius);
-  background: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgb(var(--v-theme-secondary)) 100%);
-  color: rgb(var(--v-theme-on-primary));
-}
-
-.plan-banner__chip {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  height: var(--mp-component-chip-height-sm);
-  padding-inline: var(--mp-component-chip-paddingInline);
-  border-radius: var(--mp-radius-full);
-  margin-bottom: var(--mp-space-8);
-  background: color-mix(in oklch, rgb(var(--v-theme-on-primary)) 18%, transparent);
-  color: rgb(var(--v-theme-on-primary));
-}
-
-.plan-banner__price {
-  font-size: var(--mp-fontSize-28);
-  font-weight: var(--mp-fontWeight-bold);
-  line-height: 1;
-}
-
-.plan-banner__meta {
-  margin-top: var(--mp-space-6);
-  font-size: var(--mp-fontSize-12);
-  color: color-mix(in oklch, rgb(var(--v-theme-on-primary)) 78%, transparent);
-}
-
-.plan-banner__actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--mp-space-4);
-}
-
-/* ─── Subscriptions ───────────────────────────────────────── */
-.subscription-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--mp-space-12);
-}
-
-/* Tonal tile inside the bordered card: tint separates, no second hairline. */
-.subscription-card,
-.usage-card,
-.payment-row {
+/* A tonal tile inside the bordered card: tint separates, no second hairline. */
+.usage-card {
   padding: var(--mp-space-14) var(--mp-space-16);
   border-radius: var(--mp-radius-12);
   background: var(--surface-secondary);
   color: var(--on-surface);
 }
 
-.subscription-card {
+/* ─── The three facts ─────────────────────────────────────── */
+.billing-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--mp-space-24);
+}
+
+.billing-fact {
   display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-4);
+  min-width: 0;
+}
+
+.billing-fact h2,
+.billing-fact > span {
+  margin: 0;
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-regular);
+  line-height: var(--mp-lineHeight-normal);
+  color: var(--on-surface-muted);
+}
+
+/* One height with or without a button, so the three facts read across on one line. */
+.billing-fact > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: var(--mp-space-28);
+}
+
+.billing-fact strong {
+  font-size: var(--mp-fontSize-24);
+  font-weight: var(--mp-fontWeight-bold);
+  line-height: var(--mp-space-32);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-fact__card {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+}
+
+/* The rows are lines of the bill; this costs nothing extra, so it is a note under them. */
+.plan-included {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+  margin: var(--mp-space-16) 0 0;
+  font-size: var(--mp-fontSize-13);
+  color: var(--on-surface-muted);
+}
+
+.plan-included .v-icon {
+  color: var(--pos);
+}
+
+/* ─── Add more ────────────────────────────────────────────── */
+.offer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--mp-space-16);
+}
+
+.offer {
+  display: flex;
+  align-items: center;
   gap: var(--mp-space-12);
 }
 
-.subscription-card__body {
+.offer__icon {
+  color: var(--accent-default);
+}
+
+.offer__text {
   flex: 1;
   min-width: 0;
 }
 
-.subscription-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mp-space-8);
-  margin-bottom: var(--mp-space-4);
-}
-
-.subscription-card__name {
+.offer__text h3 {
+  margin: 0;
   font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-semibold);
-  color: var(--text-primary);
 }
 
-.subscription-card__meta {
-  font-size: var(--mp-fontSize-12);
+.offer__text span {
+  font-size: var(--mp-fontSize-13);
   color: var(--on-surface-muted);
-  line-height: 1.6;
-}
-
-.subscription-card__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-4);
-  margin-top: var(--mp-space-6);
 }
 
 /* ─── Add-on drawer ───────────────────────────────────────── */
@@ -1082,17 +1115,7 @@ const usageRows = computed(() => {
   grid-template-columns: 1fr;
 }
 
-/* ─── Payment / invoices ──────────────────────────────────── */
-.payment-row {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-16);
-}
-
-.payment-row__copy {
-  flex: 1;
-}
-
+/* ─── Invoices ────────────────────────────────────────────── */
 .invoice-table {
   background: transparent;
 }
@@ -1103,21 +1126,5 @@ const usageRows = computed(() => {
   color: var(--on-surface-muted);
   margin: 0 0 var(--mp-space-16);
   max-width: var(--mp-component-state-measureWide);
-}
-
-@media (max-width: $mp-layout-breakpointCompact) {
-  .plan-banner__actions {
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .payment-row {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .payment-row .v-btn {
-    width: 100%;
-  }
 }
 </style>

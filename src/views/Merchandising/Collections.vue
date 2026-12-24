@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
 import { useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -21,7 +22,7 @@ import {
   type SmartCollection,
 } from '@/stores/useMerchandising'
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const links = useMerchLinks()
 const router = useRouter()
@@ -57,20 +58,23 @@ const filterTypeQuickFilter = computed(() => ({
     .map((o) => ({ label: o.title, value: o.value })),
 }))
 const filterType = ref<string[]>([])
+const filtering = computed(() => Boolean(search.value) || filterType.value.length > 0)
 
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 150 },
   { title: 'Collection', key: 'name', sortable: true },
-  { title: 'Filter Type', key: 'filterType', sortable: false, width: 160 },
-  { title: 'Last Update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220 },
+  { title: 'Filter Type', key: 'filterType', sortable: false, width: 160, hideBelow: 'sm' as const },
+  { title: 'Last Update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filteredCollections = computed(() => {
   let rows = store.collectionList
   if (filterType.value.length) rows = rows.filter((c) => filterType.value.includes(c.filterType))
   return rows
 })
+const shownCollections = computed(() => matchingRows(filteredCollections.value, headers, search.value))
 
 function onToggle(collection: SmartCollection) {
   store.toggleCollectionStatus(collection.id)
@@ -145,13 +149,14 @@ function submitCreate() {
         :quick-filter="filterTypeQuickFilter"
         v-model:search="search"
         search-placeholder="Filter collections…"
-        :total-count="matchingCount(filteredCollections, headers, search)"
+        :total-count="shownCollections.length"
       />
 
       <v-data-table
-        :headers="headers"
-        :items="filteredCollections"
+        :headers="visibleHeaders"
+        :items="shownCollections"
         :search="search"
+        no-filter
         item-value="id"
         hover
         density="comfortable"
@@ -164,7 +169,10 @@ function submitCreate() {
         </template>
 
         <template #item.name="{ item }">
-          <router-link class="font-weight-bold text-body-2 text-primary collection-link" :to="collectionRoute(item)">{{ item.name }}</router-link>
+          <router-link class="font-weight-bold text-body-2 text-primary collection-link" :class="{ 'text-break': !isVisible('filterType') }" :to="collectionRoute(item)">{{ item.name }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('filterType')" class="text-caption text-medium-emphasis">{{ COLLECTION_FILTER_LABELS[item.filterType] }}</div>
+          <div v-if="!isVisible('updatedAt') && item.updatedAt" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.filterType="{ item }">
@@ -195,10 +203,12 @@ function submitCreate() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="layers"
-            :title="search ? 'No collections match your search' : 'No collections yet'"
-            :description="search ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"
-            :action-label="!search ? 'Create collection' : undefined"
+            :title="filtering ? 'No collections match' : 'No collections yet'"
+            :description="filtering ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"
+            :action-label="!filtering ? 'Create collection' : undefined"
             action-icon="plus"
             @action="openCreate"
           />

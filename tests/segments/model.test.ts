@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { webOrderFacts } from '../../src/business/orders.ts'
+import { BUSINESS } from '../../src/business/profile.ts'
 import {
   blankCriterion, countForModel, criterionProblems, criterionShare, describeModel, emptyRules, estimateMatches, isCriterionComplete, modelKey, summarizeCriterion, toBuilderRules, toStoredRules,
   valueKind, type StoredCriterion,
@@ -142,4 +144,51 @@ test('a segment needs a criterion in every rule', () => {
   assert.equal(emptyRules({ includeAllActive: false, rules: [] }), 1)
   assert.equal(emptyRules({ includeAllActive: true, rules: [{ connector: 'AND', criteria: [] }, { connector: 'AND', criteria: [c({})] }] }), 1)
   assert.equal(emptyRules({ includeAllActive: false, rules: [{ connector: 'AND', criteria: [c({})] }] }), 0)
+})
+
+test('who bought in the last days is about as many as the shop’s own orders say', () => {
+  const orders = webOrderFacts()
+  const buyers = (days: number, over = 0) => new Set(orders.filter((o) => o.daysAgo < days && o.total > over).map((o) => o.customer ?? `store ${o.id}`)).size
+  const placed = (patch: Partial<StoredCriterion>) => c({ category: 'Purchase Activity', field: 'Placed Orders', recency: 'In The Past', ...patch })
+  const over = { optionalFilters: ['Monetary Value'], monetaryValue: '250' }
+  const near = (criterion: StoredCriterion, real: number) => {
+    const count = criterionShare(criterion) * BUSINESS.contacts
+    assert.ok(count > real * 0.6 && count < real * 1.6, `${summarizeCriterion(criterion, 'string')}: ${Math.round(count)}, and the orders say ${real}`)
+  }
+  for (const days of [14, 30, 60]) near(placed({ recencyValue: String(days) }), buyers(days))
+  near(placed({ recencyValue: '60', ...over }), buyers(60, 250))
+  // Those who did not buy are the others.
+  const share = (patch: Partial<StoredCriterion>) => criterionShare(placed({ recencyValue: '60', ...patch }))
+  assert.ok(Math.abs(share({}) + share({ frequency: 'Nothing' }) - 1) < 1e-9)
+  assert.ok(share({ frequency: 'At Least', frequencyValue: '2' }) < share({}))
+  // Counts that say the same, or the opposite, agree.
+  const times = (frequency: string, n: number, to = 0) =>
+    criterionShare(c({ category: 'Purchase Activity', field: 'Placed Orders', frequency, frequencyValue: String(n), frequencyValueTo: String(to) }))
+  const same = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} and ${b}`)
+  for (const n of [0, 1, 2, 5]) same(times('Equal To', n) + times('Not Equal To', n), 1, `equal to ${n} or not`)
+  same(times('Equal To', 0), times('Nothing', 0), 'none')
+  same(times('Between', 0, 2), times('At Most', 2), 'up to 2')
+  same(times('Equal To', 1) + times('At Least', 2), times('At Least Once', 0), 'once, or more often')
+  assert.ok(times('Between', 2, 3) < times('Between', 2, 100))
+  assert.ok(share({ frequency: 'Not Equal To', frequencyValue: '5' }) > 0.9)
+  // The same days in other words.
+  assert.equal(share({ recency: 'Less Than', recencyValue: '30' }), share({ recencyValue: '30' }))
+  assert.equal(share({ recency: 'Between', recencyValue: '2026-11-01', recencyValueTo: '2026-11-30' }), share({ recencyValue: '30' }))
+  const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10)
+  assert.equal(share({ recency: 'Between', recencyValue: day(-30), recencyValueTo: day(300) }), share({ recency: 'After', recencyValue: day(-30) }))
+  assert.equal(share({ frequency: 'At Least', frequencyValue: '2', recencyValue: '1000' }), times('At Least', 2))
+  assert.equal(share({ recency: 'On', recencyValue: '2026-11-01' }), share({ recency: 'Today' }))
+})
+
+test('small orders have their buyers too, and a higher amount moves the count the right way', () => {
+  const orders = webOrderFacts()
+  const rule = (monetaryOperator: string, monetaryValue: string) =>
+    criterionShare(c({ category: 'Purchase Activity', field: 'Placed Orders', optionalFilters: ['Monetary Value'], monetaryOperator, monetaryValue }))
+  const all = criterionShare(c({ category: 'Purchase Activity', field: 'Placed Orders' }))
+  for (const amount of [50, 100, 250]) {
+    const real = orders.filter((o) => o.total > amount).length / orders.length
+    assert.ok(Math.abs(rule('Greater Than', String(amount)) / all - real) < 0.1, `over $${amount}: the orders say ${real}`)
+  }
+  assert.ok(rule('Not Equal To', '5000') > all * 0.9 && rule('At Most', '0') < rule('At Most', '1') + 1e-9)
+  assert.ok(rule('Less Than', '25') < rule('Less Than', '50') && rule('Less Than', '50') < rule('Less Than', '500'))
 })

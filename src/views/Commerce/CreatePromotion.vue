@@ -180,7 +180,8 @@ onMounted(() => {
 <template>
   <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
     <MpErrorState
-      icon="tag"
+      emphasis="prominent"
+      illustration="not-found"
       title="Promotion not found"
       description="This promotion may have been removed, or the link is incorrect."
       action-label="Back to Promotions"

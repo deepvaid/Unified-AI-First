@@ -186,7 +186,8 @@ const chipSections = computed(() => report.value
 
     <MpEmptyState
       v-else
-      icon="split"
+      emphasis="prominent"
+      illustration="not-found"
       title="A/B report not found"
       description="This A/B test does not exist or has been removed."
       action-label="Back to A/B Campaign Reports"

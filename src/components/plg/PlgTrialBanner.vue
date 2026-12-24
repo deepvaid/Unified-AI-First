@@ -6,6 +6,8 @@ import { useBannerOffset } from '@/composables/useBannerOffset'
 import { usePlgLinks } from '@/composables/usePlgLinks'
 import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { CLOUD_NAMES } from '@/router/access'
+import { listed } from '@/plg/plan'
 import PlgTalkToSalesDialog from './PlgTalkToSalesDialog.vue'
 
 // Module-scoped so a dismissal survives this component being unmounted and
@@ -25,15 +27,19 @@ const banner = ref<InstanceType<typeof MpBanner> | null>(null)
 useBannerOffset(computed(() => (banner.value?.$el as HTMLElement | undefined) ?? null))
 
 const visible = computed(() =>
-  plg.isTrial && ((plg.isExpiring && !dismissedThisSession.value) || (plg.isExpired && !route.path.endsWith('/trial-ended'))),
+  (plg.isExpiring && !dismissedThisSession.value) || (plg.isExpired && !route.path.endsWith('/trial-ended')),
 )
 
 const icon = computed(() => (plg.isExpired ? 'circle-alert' : 'clock-alert'))
 
+const ends = computed(() => (plg.daysLeft === 1 ? 'in 1 day' : `in ${plg.daysLeft} days`))
 const message = computed(() =>
   plg.isExpired
     ? 'Your free trial has ended. What you made is kept: choose a plan to carry on.'
-    : `Your free trial ends in ${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} — keep your momentum going.`,
+    : plg.isTrial
+      ? `Your free trial ends ${ends.value} — keep your momentum going.`
+      // One cloud was bought early: the ones that close.
+      : `Your free trial of ${listed(plg.trialClouds.map((cloud) => CLOUD_NAMES[cloud]))} ends ${ends.value}. Choose a plan to keep ${plg.trialClouds.length > 1 ? 'them' : 'it'} open.`,
 )
 
 function goToUpgrade() {

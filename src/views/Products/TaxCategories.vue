@@ -185,6 +185,8 @@ function exportCategories() {
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || typeFilter.length ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="receipt"
             :title="search || typeFilter.length ? 'No categories match your filters' : 'No tax categories'"
             :description="search || typeFilter.length ? 'Try a different search term or clear your filters.' : 'Create a tax category to control how products are taxed at checkout.'"

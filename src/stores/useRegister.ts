@@ -24,10 +24,10 @@ export const useRegisterStore = defineStore('register', () => {
 
   const desk = computed(() => desks.value[accounts.activeId]!)
 
-  /** Sets the open sale aside and clears the register. */
-  function park(name: string): ParkedSale {
+  /** Sets the open sale aside and clears the register. `short`: what the store is short of for it (shortUnits). */
+  function park(name: string, short: Record<string, number>): ParkedSale {
     const at = new Date()
-    const parked: ParkedSale = { id: `P${at.getTime().toString(36)}`, name: name.trim(), at: at.toISOString(), locationId: desk.value.locationId, sale: desk.value.open }
+    const parked: ParkedSale = { id: `P${at.getTime().toString(36)}`, name: name.trim(), at: at.toISOString(), locationId: desk.value.locationId, sale: desk.value.open, short }
     desk.value.parked.unshift(parked)
     desk.value.open = emptySale()
     return parked

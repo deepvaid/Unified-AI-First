@@ -44,6 +44,8 @@ const products = computed(() => {
     </div>
     <v-card v-else flat border rounded="lg">
       <MpEmptyState
+        :emphasis="search ? 'default' : 'prominent'"
+        illustration="empty-products"
         icon="package-search"
         :title="search ? 'No products match your search' : 'No products synced yet'"
         :description="search ? 'Try a different name.' : 'Products appear here once this channel\'s catalogue has synced.'"

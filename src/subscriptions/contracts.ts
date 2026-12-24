@@ -206,6 +206,11 @@ export function sendsText(contract: Pick<SubscriptionContract, 'product' | 'vari
   return stepLabel({ ...each, qty: each.qty * contract.qty })
 }
 
+/** A subscription's delivery by name: "Unwind delivery", or "delivery of 2 × Clear Focus" once it sends another product than the one bought. */
+export function deliveryName(contract: Pick<SubscriptionContract, 'product' | 'variantTitle' | 'qty' | 'plan'>): string {
+  return contract.plan.renewsAs ? `delivery of ${sendsText(contract)}` : `${contract.product} delivery`
+}
+
 /** How much comes and how often, the quantity counted in: "6 units every 3 months". One unit of a delivery option is its frequency alone. */
 export function deliveryText(contract: Pick<SubscriptionContract, 'qty' | 'plan'>): string {
   const { byFrequency, ...plan } = contract.plan
@@ -327,11 +332,15 @@ export function renewalLine(contract: SubscriptionContract, products: StockProdu
   return { line, blocked: onHand !== null && onHand < needed ? 'out_of_stock' : null }
 }
 
+/** What a status reads as, to the merchant and the shopper. */
+export type StatusLabel = ContractStatus | 'On hold'
+export const STATUS_LABELS: readonly StatusLabel[] = ['Active', 'Paused', 'Cancelled', 'On hold', 'Payment failed']
+
 /**
- * A status as the shopper reads it on the store: a renewal held because the store
- * cannot send the product is "On hold", since no payment failed. The status itself stays.
+ * A renewal held because the store cannot send the product is "On hold", since no
+ * payment failed. The status itself stays.
  */
-export function shopperStatusLabel(contract: { status: ContractStatus; failure?: Pick<ContractFailure, 'reason'> }): string {
+export function statusLabel(contract: { status: ContractStatus; failure?: Pick<ContractFailure, 'reason'> }): StatusLabel {
   return contract.status === 'Payment failed' && contract.failure && contract.failure.reason !== 'payment' ? 'On hold' : contract.status
 }
 
@@ -354,6 +363,18 @@ export function failureText(failure: Pick<ContractFailure, 'reason' | 'product'>
     case 'out_of_stock': return `${product} is out of stock`
     case 'product_removed': return `${product} is no longer sold`
   }
+}
+
+/** Whether the merchant changed the product after the renewal was held: what failed is not what a retry sends. */
+export function swappedSinceFailure(contract: Pick<SubscriptionContract, 'status' | 'history'>): boolean {
+  return contract.status === 'Payment failed' && !!contract.history[0]?.text.startsWith('Product changed:')
+}
+
+/** The charge date of a renewal that was not charged. One charged early has not failed on a day still to come. */
+export function failedChargeText(contract: Pick<SubscriptionContract, 'nextChargeOn' | 'status' | 'failure'>, today: string): string {
+  const date = contract.nextChargeOn!
+  if (statusLabel(contract) === 'On hold') return `On hold, due ${dayLabel(date)}`
+  return date > today ? `Failed, due ${dayLabel(date)}` : `Failed ${dayLabel(date)}`
 }
 
 // ── Starting one ─────────────────────────────────────────────────────────────
@@ -611,9 +632,9 @@ export function contractsFor(contracts: SubscriptionContract[], channelId: strin
     .sort((a, b) => SHOPPER_ORDER[a.status] - SHOPPER_ORDER[b.status])
 }
 
-export function statusCounts(contracts: Pick<SubscriptionContract, 'status'>[]): Record<ContractStatus, number> {
-  const counts: Record<ContractStatus, number> = { Active: 0, Paused: 0, Cancelled: 0, 'Payment failed': 0 }
-  for (const c of contracts) counts[c.status] += 1
+export function statusCounts(contracts: Pick<SubscriptionContract, 'status' | 'failure'>[]): Record<StatusLabel, number> {
+  const counts: Record<StatusLabel, number> = { Active: 0, Paused: 0, Cancelled: 0, 'On hold': 0, 'Payment failed': 0 }
+  for (const c of contracts) counts[statusLabel(c)] += 1
   return counts
 }
 

@@ -17,11 +17,13 @@ import { useCopilotStore } from '@/stores/useCopilot'
 import { useContentStore } from '@/stores/useContent'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
+import { useCommerceStore } from '@/stores/useCommerce'
 import type { CatalogItem, FlowNode } from '@/stores/journeyFlowData'
-import { catalogByKind, dataNodeCatalog, makeNode, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
-import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, removeNode, type FlowSegment } from '@/composables/useFlowTree'
+import { catalogByKind, dataNodeCatalog, fieldError, isOff, makeNode, nameTrigger, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
+import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, isEnd, removeNode, swapWithNext, type FlowSegment } from '@/composables/useFlowTree'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
+import { addressError } from '@/service/drafts'
 
 // Rebuilt from the production journey builder (/journeys/:id/journey-builder,
 // crawled 2026-09-02 — docs/rebuild/journey-builder/). Production is a free-form
@@ -41,13 +43,15 @@ const listRoute = computed(() => ({ name: isData.value ? 'DataJourneys' : 'Journ
 const store = useCampaignsStore()
 const dataStore = useDataJourneysStore()
 const contentStore = useContentStore()
-const contentNames = computed(() => contentStore.items.map(c => c.name))
+const contentNames = computed(() => contentStore.activeItems.map(c => c.name))
 const contactsStore = useContactsStore()
 const cdpStore = useCdpEntitiesStore()
-/** A field's choices: the account's own segments or lists, or the ones the step comes with. */
+const commerce = useCommerceStore()
+/** A field's choices: the account's own segments, lists or products, or the ones the step comes with. */
 function optionsOf(f: ConfigField): string[] {
   if (f.optionsFrom === 'segments') return contactsStore.segments.map(s => s.name)
   if (f.optionsFrom === 'lists') return cdpStore.lists.filter(l => l.type === 'Normal').map(l => l.name)
+  if (f.optionsFrom === 'products') return [...new Set(commerce.products.map(p => p.name))]
   return f.options ?? []
 }
 const journeyId = computed(() => Number(route.params.id))
@@ -162,9 +166,10 @@ if (typeof window !== 'undefined') {
 }
 
 // Palette search — filters items across sections; matching sections auto-expand.
-const paletteQuery = ref('')
+/** `null` once the field's clear button is used. */
+const paletteQuery = ref<string | null>('')
 const visibleSections = computed(() => {
-  const q = paletteQuery.value.trim().toLowerCase()
+  const q = (paletteQuery.value ?? '').trim().toLowerCase()
   if (!q) return paletteSections.value
   return paletteSections.value
     .map(s => ({ ...s, items: s.items.filter(i => `${i.title} ${i.subtitle}`.toLowerCase().includes(q)) }))
@@ -176,8 +181,26 @@ const segments = computed(() => buildSegments(nodes.value))
 const canvasEmpty = computed(() => nodes.value.length === 0)
 
 // ── Node interactions ────────────────────────────────────────────────────────
+// A step that is opened takes the focus to its panel, and gets it back on the canvas when the panel closes.
+const panelEl = ref<HTMLElement | null>(null)
+const panelHeading = ref<HTMLElement | null>(null)
+async function openPanel(id: string) {
+  selectedNodeId.value = id
+  // On a tablet the steps panel lies over the canvas: it gives way to the step just added.
+  if (isNarrow.value) paletteOpen.value = false
+  await nextTick()
+  panelHeading.value?.focus({ preventScroll: true })
+}
+async function closePanel(focusId = selectedNodeId.value) {
+  selectedNodeId.value = null
+  await nextTick()
+  canvasEl.value?.querySelector<HTMLElement>(`[data-node-id="${focusId}"] .flow-node__open`)?.focus({ preventScroll: true })
+}
+const stepBefore = (id: string) => nodes.value.find(n => n.children.includes(id))?.id
+
 function selectNode(id: string) {
-  if (id !== selectedNodeId.value) leaveStep(() => { selectedNodeId.value = id })
+  if (id === selectedNodeId.value) void openPanel(id)
+  else leaveStep(() => openPanel(id))
 }
 
 function lastMainNodeId(): string {
@@ -193,7 +216,7 @@ function lastMainNodeId(): string {
 
 function addNodeAfter(afterId: string, item: CatalogItem, childIndex = 0) {
   const newNode = insertNodeAfter(nodes.value, afterId, item, childIndex)
-  selectedNodeId.value = newNode.id
+  void openPanel(newNode.id)
 }
 
 // Palette click = production's double-click-to-add. A trigger becomes (or
@@ -206,16 +229,16 @@ function addFromPalette(item: CatalogItem) {
       root.kind = item.kind; root.title = item.title; root.subtitle = item.subtitle
       root.icon = item.icon; root.config = {}; root.configured = item.fields.length === 0
       if (selectedNodeId.value === root.id) openStep()
-      selectedNodeId.value = root.id
+      void openPanel(root.id)
     } else {
       const created = createNodeFromCatalog(item)
       nodes.value.push(created)
-      selectedNodeId.value = created.id
+      void openPanel(created.id)
     }
     return
   }
   if (canvasEmpty.value) {
-    toast.error('Add a trigger first — every journey starts with one.')
+    refuse('Add a trigger first — every journey starts with one.')
     return
   }
   addNodeAfter(selectedNodeId.value ?? lastMainNodeId(), item)
@@ -223,7 +246,7 @@ function addFromPalette(item: CatalogItem) {
 
 function duplicateNode(id: string) {
   const src = nodes.value.find(n => n.id === id)
-  if (!src || src.category === 'trigger' || src.category === 'filter') return
+  if (!src || src.category === 'trigger' || src.category === 'filter' || isEnd(src)) return
   const item = catalogByKind[src.kind]
   if (!item) return
   const copy = insertNodeAfter(nodes.value, id, item)
@@ -231,7 +254,18 @@ function duplicateNode(id: string) {
   copy.subtitle = src.subtitle
   copy.config = { ...src.config }
   copy.configured = src.configured
-  selectedNodeId.value = copy.id
+  void openPanel(copy.id)
+}
+
+async function moveNode(id: string, dir: -1 | 1) {
+  const first = dir === 1 ? id : stepBefore(id)
+  if (!first) return
+  swapWithNext(nodes.value, first)
+  // The step's card moves in the page and drops the focus: it goes back to the menu that moved it.
+  await nextTick()
+  const step = canvasEl.value?.querySelector<HTMLElement>(`[data-node-id="${id}"]`)
+  step?.querySelector<HTMLElement>('.mp-row-actions__trigger')?.focus({ preventScroll: true })
+  step?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 // Production's "Flip Yes/No": the two branch targets swap; labels stay put.
@@ -266,8 +300,9 @@ function confirmDelete() {
 }
 
 function performDelete(id: string) {
+  const before = stepBefore(id)
   const removed = removeNode(nodes.value, id)
-  if (selectedNodeId.value && removed.includes(selectedNodeId.value)) selectedNodeId.value = null
+  if (selectedNodeId.value && removed.includes(selectedNodeId.value)) void closePanel(before)
 }
 
 // ── Detach ────────────────────────────────────────────────────────────────────
@@ -281,8 +316,9 @@ const canDetach = computed(() => {
 function detachSelected() {
   if (!selectedNode.value || !canDetach.value) return
   if (stepDirty.value) commitStep()
+  const before = stepBefore(selectedNode.value.id)
   detachNode(nodes.value, selectedNode.value.id)
-  selectedNodeId.value = null
+  void closePanel(before)
 }
 function purgeDetached(id: string) {
   const idx = nodes.value.findIndex(n => n.id === id)
@@ -297,17 +333,13 @@ const selectedFields = computed(() => selectedItem.value?.fields ?? [])
 /** Read-only field kinds never write config. */
 const isStaticField = (f: ConfigField) => f.type === 'note' || f.type === 'link' || f.type === 'action'
 
-// A field is required when its label carries the system's trailing ' *'. Apply is blocked while any
-// required field in the open step is empty, and the empty ones say so.
-const isRequiredField = (f: ConfigField) => f.label.trim().endsWith('*')
+// Apply is blocked while a field of the open step is wrong (a required one is empty, an address isn't
+// one), and the wrong ones say so.
 const applyAttempted = ref(false)
-const missingFields = computed(() => selectedFields.value.filter((f) => {
-  if (isStaticField(f) || !isRequiredField(f)) return false
-  const v = draftConfig.value[f.key]
-  return v == null || v === '' || (Array.isArray(v) && v.length === 0)
-}))
-const fieldInvalid = (f: ConfigField) => applyAttempted.value && missingFields.value.some((m) => m.key === f.key)
-const fieldErrors = (f: ConfigField) => (fieldInvalid(f) ? [`${f.label.replace(/\s*\*$/, '')} is required`] : [])
+const errorOf = (f: ConfigField) => (isStaticField(f) ? '' : fieldError(f, draftConfig.value[f.key], draftConfig.value))
+const wrongFields = computed(() => selectedFields.value.filter(errorOf))
+const fieldInvalid = (f: ConfigField) => applyAttempted.value && !!errorOf(f)
+const fieldErrors = (f: ConfigField) => (fieldInvalid(f) ? [errorOf(f)] : [])
 
 // Adjacent fields sharing a `section` render under one sub-heading — this is
 // how production's tabbed drawers (Send Email / Send Test Email, Message /
@@ -393,12 +425,17 @@ function sendTest() {
     toast.error('Enter at least one email address or pick a list to send a test.')
     return
   }
+  const wrong = addressError(emails.join(','))
+  if (wrong) {
+    toast.error(wrong, { title: 'Test email not sent' })
+    return
+  }
   const to = [emails.length ? `${emails.length} address${emails.length === 1 ? '' : 'es'}` : '', lists.length ? `${lists.length} list${lists.length === 1 ? '' : 's'}` : '']
     .filter(Boolean).join(' and ')
   toast.success(`Test email sent to ${to}`)
 }
 
-/** Puts what the panel holds in the flow. A step with a required field left empty is not configured. */
+/** Puts what the panel holds in the flow. A step with a wrong field is not configured. */
 function commitStep() {
   const n = selectedNode.value
   if (n) {
@@ -415,19 +452,24 @@ function commitStep() {
       n.config.splitPercentage = pct
       n.branchLabels = [`${pct}%`, `${100 - pct}%`]
     }
-    n.configured = missingFields.value.length === 0
+    n.configured = wrongFields.value.length === 0
+    nameTrigger(n)
   }
 }
 
 function saveNode() {
   applyAttempted.value = true
-  if (missingFields.value.length) return
+  if (wrongFields.value.length) {
+    // The first one can be scrolled out of the panel's view.
+    void nextTick(() => panelEl.value?.querySelector<HTMLElement>('.v-input--error input, .v-input--error textarea')?.focus())
+    return
+  }
   commitStep()
   // Apply closes the panel; the toolbar Save persists the whole flow.
   toast.success('Step applied')
-  selectedNodeId.value = null
+  void closePanel()
 }
-function cancelPanel() { leaveStep(() => { selectedNodeId.value = null; showStepMore.value = false }) }
+function cancelPanel() { leaveStep(() => { void closePanel(); showStepMore.value = false }) }
 
 watch(selectedNodeId, () => { showStepMore.value = false })
 
@@ -451,12 +493,25 @@ const issuesOpen = ref(false)
 
 const isLive = computed(() => journeyStatus.value === (isData.value ? 'Enabled' : 'Active'))
 
+// An error stays until it is closed: this one also goes once what stopped it is put right, or the journey is left.
+let refusal: { toast: string; issue: string | undefined } | null = null
+function refuse(message: string, title?: string) {
+  dropRefusal()
+  refusal = { toast: toast.error(message, { title }), issue: issueErrors.value[0]?.message }
+}
+function dropRefusal() {
+  if (refusal) toast.dismiss(refusal.toast)
+  refusal = null
+}
+watch(issueErrors, errors => { if (!errors.some(i => i.message === refusal?.issue)) dropRefusal() })
+onBeforeUnmount(dropRefusal)
+
 /** A save takes the open step with it. */
 function applyOpenStep() {
   if (!stepDirty.value) return
   commitStep()
   openStep()
-  // A required field left empty says so.
+  // A wrong field says so.
   applyAttempted.value = true
 }
 
@@ -466,7 +521,7 @@ function refuseIncomplete(): boolean {
   issuesOpen.value = true
   const first = issueErrors.value.find(i => i.nodeId)
   if (first?.nodeId) flashNode(first.nodeId)
-  toast.error(issueErrors.value[0]?.message ?? 'Journey is incomplete.', { title: 'Cannot save journey' })
+  refuse(issueErrors.value[0]?.message ?? 'Journey is incomplete.', 'Cannot save journey')
   return true
 }
 
@@ -494,8 +549,10 @@ function saveJourney() {
   applyOpenStep()
   if (refuseIncomplete()) return
   persistFlow()
-  if (!isData.value && journeyStatus.value === 'Draft') setStatus('Active')
-  toast.success('Journey saved')
+  if (!isData.value && journeyStatus.value === 'Draft') {
+    setStatus('Active')
+    toast.success('Contacts can enter it now.', { title: 'Journey saved and live' })
+  } else toast.success('Journey saved')
   void nextTick(() => { issuesOpen.value = false })
 }
 
@@ -693,13 +750,14 @@ watch(canvasEl, (el, old) => {
 })
 
 // Drag-to-pan on empty canvas: 3px threshold so node clicks stay clicks.
+// For a mouse: a finger scrolls the canvas itself, from a step as well as from between them.
 const isPanning = ref(false)
 let panPointer: number | null = null
 let panStart = { x: 0, y: 0, left: 0, top: 0 }
 
 function onCanvasPointerDown(e: PointerEvent) {
   const el = canvasEl.value
-  if (e.button !== 0 || !el) return
+  if (e.button !== 0 || e.pointerType === 'touch' || !el) return
   if ((e.target as HTMLElement).closest('.flow-node, button, a, input, .v-chip')) return
   panPointer = e.pointerId
   panStart = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop }
@@ -771,13 +829,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="!journey" class="jb-missing d-flex align-center justify-center">
-    <MpEmptyState icon="search-x" :title="`${isData ? 'Data journey' : 'Journey'} not found`"
+    <MpEmptyState
+      emphasis="prominent"
+      illustration="not-found" :title="`${isData ? 'Data journey' : 'Journey'} not found`"
       :description="`This ${entityLabel} doesn't exist or was deleted.`" actionLabel="Back to the list" actionIcon="arrow-left"
       @action="router.push(listRoute)" />
   </div>
 
   <MpBuilderShell
     v-else
+    class="jb-shell"
     :back-label="isData ? 'Back to Data Journeys' : 'Exit to Journeys'"
     :title="journeyName"
     :dirty="isDirty"
@@ -805,7 +866,7 @@ onBeforeUnmount(() => {
       <v-text-field v-else v-model="nameInput" hide-details autofocus
         class="jb-name-field" aria-label="Journey name"
         @blur="rename" @keyup.enter="rename"></v-text-field>
-      <MpStatusChip :status="journeyStatus" type="general" size="sm" />
+      <MpStatusChip :status="journeyStatus" type="general" size="sm" class="flex-shrink-0" />
     </template>
 
     <template #actions>
@@ -830,11 +891,12 @@ onBeforeUnmount(() => {
         </template>
       </v-tooltip>
       <v-btn v-if="issues.length" variant="tonal" size="small" rounded="pill" class="text-none" prepend-icon="triangle-alert"
-        :color="issueErrors.length ? 'error' : 'warning'" @click="issuesOpen = true">
-        {{ issues.length }} {{ issues.length === 1 ? 'issue' : 'issues' }}
+        :color="issueErrors.length ? 'error' : 'warning'" :aria-label="`${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`" @click="issuesOpen = true">
+        {{ issues.length }}<span class="jb-action__label ml-1">{{ issues.length === 1 ? 'issue' : 'issues' }}</span>
       </v-btn>
       <v-divider vertical class="mx-1 jb-actions__divider"></v-divider>
-      <!-- Below 1024px the labels hide and the icons carry the buttons; aria-label keeps the name. -->
+      <!-- Below 1024px the labels hide and the icons carry the buttons, so the toolbar keeps to one row
+           whatever the status and the issues say; aria-label keeps the name. -->
       <v-btn variant="outlined" size="small" class="text-none jb-action" prepend-icon="eraser" :disabled="canvasEmpty"
         :aria-label="isData ? 'Clear' : 'Clear canvas'" @click="clearDialog = true">
         <span class="jb-action__label">{{ isData ? 'Clear' : 'Clear canvas' }}</span>
@@ -954,6 +1016,7 @@ onBeforeUnmount(() => {
                 @add="(afterId, item, childIndex) => leaveStep(() => addNodeAfter(afterId, item, childIndex))"
                 @duplicate="(id: string) => leaveStep(() => duplicateNode(id))"
                 @remove="deleteNode"
+                @move="moveNode"
                 @flip="flipYesNo" />
             </div>
           </div>
@@ -984,7 +1047,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Node details panel (production: 800px right drawer "Node details") -->
-      <aside v-if="selectedNode" class="jb-panel border-l bg-surface d-flex flex-column" aria-label="Node details">
+      <aside v-if="selectedNode" ref="panelEl" class="jb-panel border-l bg-surface d-flex flex-column" aria-label="Node details">
           <div class="pa-4 border-b d-flex align-center justify-space-between flex-shrink-0">
             <div class="d-flex align-center gap-3 jb-panel__head">
               <span class="jb-panel__tile flex-shrink-0" :style="tileStyle(selectedNode.category)">
@@ -994,7 +1057,7 @@ onBeforeUnmount(() => {
                 <div class="jb-panel__eyebrow" :style="{ color: tileStyle(selectedNode.category).color }">
                   {{ categoryLabel[selectedNode.category] }}
                 </div>
-                <h2 class="mp-section-title text-truncate">{{ selectedNode.title }}</h2>
+                <h2 ref="panelHeading" tabindex="-1" class="mp-section-title jb-panel__title text-truncate">{{ selectedNode.title }}</h2>
               </div>
             </div>
             <v-btn icon="x" variant="text" size="small" aria-label="Close node details" @click="cancelPanel"></v-btn>
@@ -1036,10 +1099,10 @@ onBeforeUnmount(() => {
                   <v-select v-else-if="f.type === 'content-picker'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="contentNames"
                     prepend-inner-icon="file-text" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-select>
-                  <v-select v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="optionsOf(f)"
-                    multiple chips closable-chips :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
-                    @update:model-value="(v: string[]) => draftConfig[f.key] = v"></v-select>
-                  <v-text-field v-else-if="f.type === 'number'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" type="number"
+                  <v-autocomplete v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="optionsOf(f)"
+                    multiple chips closable-chips :disabled="isOff(f, draftConfig)" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
+                    @update:model-value="(v: string[]) => draftConfig[f.key] = v"></v-autocomplete>
+                  <v-text-field v-else-if="f.type === 'number'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" type="number" :min="f.min"
                     :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-text-field>
                   <v-switch v-else-if="f.type === 'switch'" v-model="draftConfig[f.key]" :label="f.label"
@@ -1167,6 +1230,7 @@ onBeforeUnmount(() => {
 .jb-name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .jb-name__pencil { opacity: 0; color: var(--on-surface-muted); transition: opacity var(--dur-fast) var(--ease); }
 .jb-name:hover .jb-name__pencil, .jb-name:focus-visible .jb-name__pencil { opacity: 1; }
+@media (hover: none) { .jb-name__pencil { opacity: 1; } }
 .jb-name-field { width: 320px; }
 .jb-contact-search { width: 260px; }
 .jb-actions__divider { height: var(--mp-space-24); }
@@ -1208,6 +1272,11 @@ onBeforeUnmount(() => {
   .jb-contact-search { width: 180px; }
   .jb-action__label { display: none; }
   .jb-action :deep(.v-btn__prepend) { margin-inline: 0; }
+}
+/* Too narrow for the name and the actions in one row: always two, so that a chip that comes or
+   grows does not move the canvas. */
+@media (max-width: 800px) {
+  .jb-shell :deep(.mp-builder__end) { flex-basis: 100%; }
 }
 .jb-palette__scroll { scrollbar-width: thin; scrollbar-color: rgba(var(--v-theme-on-surface), 0.2) transparent; }
 .palette-section { margin-bottom: var(--mp-space-6); }
@@ -1260,7 +1329,7 @@ onBeforeUnmount(() => {
    clearly a grid yet sits behind the connectors; it scrolls with the content. */
 .jb-canvas__scroll {
   position: absolute; inset: 0; overflow: auto;
-  cursor: grab; touch-action: none;
+  cursor: grab;
   background-color: rgb(var(--v-theme-background));
   background-image: radial-gradient(circle at center, rgba(var(--v-theme-on-surface), 0.18) 1.5px, transparent 1.6px);
   /* The global reset sets background-repeat: no-repeat on every element — restore tiling. */
@@ -1291,6 +1360,8 @@ onBeforeUnmount(() => {
    which would leave the panel stuck invisible at 0%. Instant + elevated is safe. */
 .jb-panel { width: var(--mp-component-builder-panelWidth); flex-shrink: 0; overflow: hidden; box-shadow: var(--mp-shadow-lg); }
 .jb-panel__head { min-width: 0; }
+.jb-panel__title { margin-top: var(--mp-space-2); }
+.jb-panel__title:focus-visible { outline: 2px solid var(--focus-ring); border-radius: var(--mp-radius-4); }
 .jb-panel__tile {
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; border-radius: var(--mp-radius-10);

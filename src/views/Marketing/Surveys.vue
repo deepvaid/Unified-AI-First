@@ -22,7 +22,8 @@ function viewPlans() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
-        icon="sparkles"
+        emphasis="prominent"
+        illustration="no-access"
         title="Not included in your plan"
         description="Surveys is part of Marketing Cloud. Upgrade your plan to build and send surveys to your audience."
         action-label="View plans"

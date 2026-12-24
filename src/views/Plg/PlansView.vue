@@ -73,21 +73,24 @@ function initialCycle(): BillingCycle {
   return plg.active.mode === 'paid' ? plg.active.cycle : 'annual'
 }
 const cycle = ref<BillingCycle>(initialCycle())
-// The tab asked for, else the first cloud in the order.
-const cloudKey = ref<PlgCloud>((PLAN_CATALOG.find(c => c.cloud === queryValue('tab')) ?? PLAN_CATALOG.find(c => queryValue(c.cloud)) ?? PLAN_CATALOG[0]!).cloud)
+// The tab is in the address: a page that is closed to the account opens the plans on its own cloud (?cloud=service),
+// a store's limits the packages (?tab=merchandising&store=). Without one, the first cloud that has a plan in the cart:
+// "Back to plans" from checkout.
+const asked = computed(() => queryValue('tab') ?? queryValue('cloud'))
+const cloudKey = computed<PlgCloud>(() => (PLAN_CATALOG.find(c => c.cloud === asked.value) ?? PLAN_CATALOG.find(c => queryValue(c.cloud)) ?? PLAN_CATALOG[0]!).cloud)
 
 // Merchandising packages are bought for a store, so they are a tab of their own beside the clouds.
 const MERCH_TAB = 'merchandising'
-const merchTab = ref(queryValue('tab') === MERCH_TAB)
+const merchTab = computed(() => asked.value === MERCH_TAB)
 const tabs = computed(() => PLAN_CATALOG.flatMap(c => [
   { label: c.name, key: c.cloud as string },
   ...(c.cloud === 'commerce' ? [{ label: 'Merchandising', key: MERCH_TAB }] : []),
 ]))
 const activeTab = computed({
   get: () => (merchTab.value ? MERCH_TAB : cloudKey.value),
-  set: (key: string) => {
-    merchTab.value = key === MERCH_TAB
-    if (!merchTab.value) cloudKey.value = key as PlgCloud
+  set: (tab: string) => {
+    const { cloud: _cloud, ...query } = route.query
+    void router.replace({ query: { ...query, tab } })
   },
 })
 const activeCatalog = computed(() => merchTab.value

@@ -22,7 +22,7 @@ const SUBSCRIBERS: DvPlaceRef = {
   id: 'commerce/subscriptions/subscribers',
   label: 'Subscribers',
   trail: 'Commerce › Subscriptions › Subscribers',
-  about: 'Everyone on a subscription, with their next delivery and any renewal that failed.',
+  about: 'Everyone on a subscription, with their next delivery and any renewal on hold or failed.',
   locked: false,
   tour: { id: 'subscriptions', name: 'Subscriptions tour' },
 }

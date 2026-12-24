@@ -35,13 +35,13 @@ const meta = {
 ### Overview
 \`JourneyFlowColumn\` renders one vertical run of the journey builder canvas: node cards with a
 category-tinted header, connectors, hover-revealed add-step (+) menus on every edge, and a
-per-node kebab menu (Configure / Duplicate / Delete). Filter nodes recurse into side-by-side
+per-node kebab menu (Configure / Duplicate / Move up / Move down / Delete). Filter nodes recurse into side-by-side
 branch columns that can rejoin, dead-end, or stay empty (dashed "Add step" target).
 
 Build \`segments\` from a flat \`FlowNode[]\` with \`buildSegments\` (\`useFlowTree.ts\`). The
 optional \`catalog\` prop swaps the add-step palette (marketing vs data journeys). In these
-stories only \`select\` is wired (click a card to move the selection ring); \`add\`, \`duplicate\`
-and \`remove\` are graph edits owned by JourneyBuilder.
+stories only \`select\` is wired (click a card to move the selection ring); \`add\`, \`duplicate\`,
+\`move\` and \`remove\` are graph edits owned by JourneyBuilder.
         `,
       },
     },

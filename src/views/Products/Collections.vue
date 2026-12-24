@@ -53,13 +53,16 @@ const headers = [
   { title: 'Title', key: 'title', sortable: true, minWidth: '260px' },
   { title: 'Handle', key: 'handle', sortable: true, hideBelow: 'lg' as const },
   { title: 'Type', key: 'type', sortable: true, hideBelow: 'md' as const },
-  { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true },
+  { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Store', key: 'store', sortable: false, hideBelow: 'lg' as const },
   { title: 'Updated at', key: 'updatedAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
-const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 const parents = computed(() => Array.from(new Set(store.collections.map((c) => c.parent))))
 
@@ -179,6 +182,7 @@ function doBulkDelete() {
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
         title="All collections"
         search-placeholder="Search title, handle or store"
         :total-count="filtered.length"
@@ -228,10 +232,13 @@ function doBulkDelete() {
         </template>
         <template #item.title="{ item }">
           <div class="py-1">
-            <router-link :to="`${basePath}/${item.id}`" class="mp-link text-body-2">{{ item.title }}</router-link>
+            <router-link :to="`${basePath}/${item.id}`" class="mp-link text-body-2 text-break">{{ item.title }}</router-link>
             <div class="text-caption text-medium-emphasis">
-              {{ item.parent }}<template v-if="!isVisible('store') && storeName(item)"> · {{ storeName(item) }}</template><template v-if="ruleSummary(item)"> · {{ ruleSummary(item) }}</template>
+              {{ item.parent }}<template v-if="folded('store') && storeName(item)"> · {{ storeName(item) }}</template><template v-if="ruleSummary(item)"> · {{ ruleSummary(item) }}</template>
             </div>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="folded('productCount')" class="text-caption text-medium-emphasis">{{ item.productCount }} {{ item.productCount === 1 ? 'product' : 'products' }}</div>
+            <div v-if="folded('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
           </div>
         </template>
         <template #item.handle="{ item }">
@@ -264,6 +271,8 @@ function doBulkDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="folder"
             :title="hasFilters ? 'No collections match your filters' : 'No collections yet'"
             :description="hasFilters ? 'Try a different search term or clear your filters.' : 'Collections group products for storefront merchandising and navigation.'"

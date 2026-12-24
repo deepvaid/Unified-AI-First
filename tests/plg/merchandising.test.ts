@@ -71,6 +71,7 @@ test('a store runs its own package, else the trial while it lasts, else Basic; a
   assert.equal(merchPlanOf(state({ trialEndsAt: '2026-12-23T11:59:00Z' }), true, 'shop', now), 'basic')
   assert.equal(merchPlanOf(state({ mode: 'paid', status: 'active', tiers: { commerce: 'build' } }), true, 'shop', now), 'basic')
   assert.equal(merchPlanOf(state({ mode: 'paid', status: 'active', merchandising: bought }), true, 'shop', now), 'professional')
-  assert.equal(merchPlanOf(state({ mode: 'paid', status: 'active', merchandising: bought }), true, 'second-shop', now), 'basic')
+  assert.equal(merchPlanOf(state({ mode: 'paid', status: 'active', tiers: { commerce: 'build' }, merchandising: bought }), true, 'second-shop', now), 'basic')
+  assert.equal(merchPlanOf(state({ mode: 'paid', status: 'active', tiers: { marketing: 'essential' } }), true, 'shop', now), 'trial', 'another cloud bought early: Commerce is still on trial')
   assert.equal(merchPlanOf(state({}), false, 'shop', now), 'enterprise')
 })
