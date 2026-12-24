@@ -18,6 +18,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { selectedWith } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 /**
@@ -133,6 +134,7 @@ function ageLabel(age: number | null): string {
 
 // ── Approve and reject, one row or the selection ─────────────────────
 const selected = ref<string[]>([])
+const withAllShown = computed(() => selectedWith(selected.value, rows.value))
 // A selection belongs to the tab it was made on.
 watch(activeTab, () => { selected.value = [] })
 
@@ -317,7 +319,7 @@ function confirmReject(): void {
       </v-data-table>
     </v-card>
 
-    <MpFloatingBulkBar :count="selected.length" :total="rows.length" @clear="selected = []" @select-all="selected = rows.map((row) => row.id)">
+    <MpFloatingBulkBar :count="selected.length" :total="withAllShown.length" @clear="selected = []" @select-all="selected = withAllShown">
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="check" class="text-none" @click="approve(selected)">Approve</v-btn>
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="x" class="text-none" @click="askReject(selected)">Reject</v-btn>
     </MpFloatingBulkBar>

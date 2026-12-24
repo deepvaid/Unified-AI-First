@@ -111,6 +111,7 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 const shownEvents = computed(() => matchingRows(filteredEvents.value, headers, search.value))
 
 const exactFmt = new Intl.DateTimeFormat('en-US', {
@@ -236,7 +237,7 @@ function actionMeta(event: AuditEvent) {
               {{ actionMeta(item as AuditEvent).label }}
             </v-chip>
             <!-- On a phone the Details column has no room, so its text folds in under the action. -->
-            <div v-if="!isVisible('summary')" class="audit-summary text-body-2 text-medium-emphasis mt-1">
+            <div v-if="folded('summary')" class="audit-summary text-body-2 text-medium-emphasis mt-1">
               {{ (item as AuditEvent).summary }}
             </div>
           </template>

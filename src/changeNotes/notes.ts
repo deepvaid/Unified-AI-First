@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'columns-search-and-select-all',
+    date: '2026-12-24',
+    title: 'Columns, search and Select all work on every list',
+    body: 'The column menu now works on Products, Collections, Sales channels, Locations, Service inboxes and in-store Transactions. Search finds a sale by its location or staff name, a draft order by email and a promotion by its discount. Select all keeps what an earlier search ticked, and Custom gift cards exports every ticked card. The three reports by order, campaign and journey always show a status.',
+    area: 'Platform',
+    to: { name: 'Products' },
+  },
+  {
     id: 'lists-on-a-phone',
     date: '2026-12-24',
     title: 'Lists show their status on a phone',

@@ -111,6 +111,7 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 const shownUsers = computed(() => matchingRows(filteredUsers.value, headers, search.value))
 const withAllShown = computed(() => selectedWith(selected.value, shownUsers.value.filter(u => u.selectable)))
 
@@ -343,11 +344,11 @@ function bulkDeactivate() {
               </div>
               <div class="user-identity__email">{{ (item as UserRow).email }}</div>
               <!-- Roles and Status fold in here when the table has no room for their columns. -->
-              <div v-if="!isVisible('roleNames') && (item as UserRow).roleNames" class="user-identity__roles">
+              <div v-if="folded('roleNames') && (item as UserRow).roleNames" class="user-identity__roles">
                 {{ (item as UserRow).roleNames }}
               </div>
               <MpStatusChip
-                v-if="!isVisible('status')"
+                v-if="folded('status')"
                 :status="statusLabel((item as UserRow).status)"
                 type="general"
                 size="sm"

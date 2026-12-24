@@ -75,6 +75,12 @@ function onShortcut(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onShortcut))
 onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
 
+// The field's clear button gives null; the query is always text.
+function onType(text: string | null) {
+  query.value = text ?? ''
+  open.value = true
+}
+
 const activeIndex = ref(0)
 
 // Land on the first real result when a query is present (type → Enter goes
@@ -125,7 +131,7 @@ function onSearchKeydown(event: KeyboardEvent) {
              row height can never shift. -->
         <v-text-field
           v-bind="withoutMenuKeys(menuProps)"
-          v-model="query"
+          :model-value="query"
           hide-details
           prepend-inner-icon="search"
           :placeholder="placeholder"
@@ -138,7 +144,7 @@ function onSearchKeydown(event: KeyboardEvent) {
           :aria-expanded="open"
           :aria-activedescendant="open ? `palette-opt-${activeIndex}` : undefined"
           @click:control="open = true"
-          @update:model-value="open = true"
+          @update:model-value="onType"
           @keydown="onSearchKeydown"
         >
           <template #append-inner>
