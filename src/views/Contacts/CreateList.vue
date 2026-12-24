@@ -200,7 +200,7 @@ function save() {
               v-model="brand"
               label="Brand"
               :items="[...LIST_BRANDS]"
-              clearable
+              :clearable="!!brand"
             />
           </MpFormGrid>
         </v-card>

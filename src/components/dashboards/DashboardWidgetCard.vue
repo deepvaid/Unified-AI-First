@@ -7,7 +7,7 @@ import { useStaggeredValue } from '@/composables/useStaggeredValue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useLiveAgo } from '@/composables/useRelativeTime'
 import { DASHBOARD_SOURCE_META, getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
-import { comparedWith, getDateWindow } from '@/stores/dashboards/period'
+import { comparedWith, getDateWindow, rangeText } from '@/stores/dashboards/period'
 import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '@/stores/dashboards/rangeLabels'
 import type { DashboardAttentionItem, DashboardFilterState, DashboardInsightItem, DashboardWidget } from '@/stores/dashboards/types'
 import MpSourceCloudChip from '@/components/MpSourceCloudChip.vue'
@@ -112,13 +112,19 @@ const basisLabel = computed(() => {
   if (props.widget.metricId === 'marketing_top_campaigns') return 'All time · by revenue'
   return TIME_BASIS_LABELS[basis]
 })
+/** The dashboard's dates in words: a custom range by the dates themselves. */
+const rangeLabel = computed(() => {
+  if (filters.value.rangePreset !== 'custom') return DASHBOARD_RANGE_LABELS[filters.value.rangePreset]
+  const { currentStart, currentEnd } = getDateWindow(filters.value)
+  return rangeText(currentStart, currentEnd)
+})
 // The card's line under its title: what it covers, then what a point stands for and what it is
 // compared with, both as the data has them and not as the date menu asked.
 const widgetSubtitle = computed(() => {
   const grain = data.value.kind === 'series' && data.value.grain ? GRAIN_LABELS[data.value.grain] : ''
   const against = 'comparedWith' in data.value && data.value.comparedWith ? `compared to ${data.value.comparedWith}` : ''
   const note = [grain, against].filter(Boolean).join(', ')
-  const covers = props.widget.subtitle || basisLabel.value || (grain ? '' : DASHBOARD_RANGE_LABELS[filters.value.rangePreset])
+  const covers = props.widget.subtitle || basisLabel.value || (grain ? '' : rangeLabel.value)
   if (!covers || !note) return covers || note
   return `${covers} · ${note.charAt(0).toLowerCase()}${note.slice(1)}`
 })
@@ -128,7 +134,7 @@ const kpiBasis = computed(() => {
   const label = basisLabel.value
   // "Yesterday $2,527" under a figure says it is today's.
   if (metricDescriptor.value?.timeBasis === 'today' && data.value.kind === 'kpi' && data.value.delta !== null) return ''
-  const said = label === DASHBOARD_RANGE_LABELS[filters.value.rangePreset] || props.widget.title.toLowerCase().includes(label.toLowerCase())
+  const said = label === rangeLabel.value || props.widget.title.toLowerCase().includes(label.toLowerCase())
   return said ? '' : label
 })
 const isDataEmpty = computed(() => {

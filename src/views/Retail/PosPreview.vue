@@ -1576,7 +1576,8 @@ function askPark() {
   if (!cart.value.length) return
   parkName.value = customerName.value
   parkSheetOpen.value = true
-  nextTick(() => document.getElementById('pos-park-name')?.focus())
+  // The customer's name is only a suggestion: selected, so typing another replaces it.
+  nextTick(() => (document.getElementById('pos-park-name') as HTMLInputElement | null)?.select())
 }
 
 function parkSale() {

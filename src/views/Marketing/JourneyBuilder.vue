@@ -17,9 +17,10 @@ import { useCopilotStore } from '@/stores/useCopilot'
 import { useContentStore } from '@/stores/useContent'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
+import { useCommerceStore } from '@/stores/useCommerce'
 import type { CatalogItem, FlowNode } from '@/stores/journeyFlowData'
-import { catalogByKind, dataNodeCatalog, fieldError, makeNode, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
-import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, removeNode, swapWithNext, type FlowSegment } from '@/composables/useFlowTree'
+import { catalogByKind, dataNodeCatalog, fieldError, isOff, makeNode, nameTrigger, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
+import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, isEnd, removeNode, swapWithNext, type FlowSegment } from '@/composables/useFlowTree'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { addressError } from '@/service/drafts'
@@ -45,10 +46,12 @@ const contentStore = useContentStore()
 const contentNames = computed(() => contentStore.activeItems.map(c => c.name))
 const contactsStore = useContactsStore()
 const cdpStore = useCdpEntitiesStore()
-/** A field's choices: the account's own segments or lists, or the ones the step comes with. */
+const commerce = useCommerceStore()
+/** A field's choices: the account's own segments, lists or products, or the ones the step comes with. */
 function optionsOf(f: ConfigField): string[] {
   if (f.optionsFrom === 'segments') return contactsStore.segments.map(s => s.name)
   if (f.optionsFrom === 'lists') return cdpStore.lists.filter(l => l.type === 'Normal').map(l => l.name)
+  if (f.optionsFrom === 'products') return [...new Set(commerce.products.map(p => p.name))]
   return f.options ?? []
 }
 const journeyId = computed(() => Number(route.params.id))
@@ -163,9 +166,10 @@ if (typeof window !== 'undefined') {
 }
 
 // Palette search — filters items across sections; matching sections auto-expand.
-const paletteQuery = ref('')
+/** `null` once the field's clear button is used. */
+const paletteQuery = ref<string | null>('')
 const visibleSections = computed(() => {
-  const q = paletteQuery.value.trim().toLowerCase()
+  const q = (paletteQuery.value ?? '').trim().toLowerCase()
   if (!q) return paletteSections.value
   return paletteSections.value
     .map(s => ({ ...s, items: s.items.filter(i => `${i.title} ${i.subtitle}`.toLowerCase().includes(q)) }))
@@ -234,7 +238,7 @@ function addFromPalette(item: CatalogItem) {
     return
   }
   if (canvasEmpty.value) {
-    toast.error('Add a trigger first — every journey starts with one.')
+    refuse('Add a trigger first — every journey starts with one.')
     return
   }
   addNodeAfter(selectedNodeId.value ?? lastMainNodeId(), item)
@@ -242,7 +246,7 @@ function addFromPalette(item: CatalogItem) {
 
 function duplicateNode(id: string) {
   const src = nodes.value.find(n => n.id === id)
-  if (!src || src.category === 'trigger' || src.category === 'filter') return
+  if (!src || src.category === 'trigger' || src.category === 'filter' || isEnd(src)) return
   const item = catalogByKind[src.kind]
   if (!item) return
   const copy = insertNodeAfter(nodes.value, id, item)
@@ -332,7 +336,7 @@ const isStaticField = (f: ConfigField) => f.type === 'note' || f.type === 'link'
 // Apply is blocked while a field of the open step is wrong (a required one is empty, an address isn't
 // one), and the wrong ones say so.
 const applyAttempted = ref(false)
-const errorOf = (f: ConfigField) => (isStaticField(f) ? '' : fieldError(f, draftConfig.value[f.key]))
+const errorOf = (f: ConfigField) => (isStaticField(f) ? '' : fieldError(f, draftConfig.value[f.key], draftConfig.value))
 const wrongFields = computed(() => selectedFields.value.filter(errorOf))
 const fieldInvalid = (f: ConfigField) => applyAttempted.value && !!errorOf(f)
 const fieldErrors = (f: ConfigField) => (fieldInvalid(f) ? [errorOf(f)] : [])
@@ -449,6 +453,7 @@ function commitStep() {
       n.branchLabels = [`${pct}%`, `${100 - pct}%`]
     }
     n.configured = wrongFields.value.length === 0
+    nameTrigger(n)
   }
 }
 
@@ -488,6 +493,19 @@ const issuesOpen = ref(false)
 
 const isLive = computed(() => journeyStatus.value === (isData.value ? 'Enabled' : 'Active'))
 
+// An error stays until it is closed: this one also goes once what stopped it is put right, or the journey is left.
+let refusal: { toast: string; issue: string | undefined } | null = null
+function refuse(message: string, title?: string) {
+  dropRefusal()
+  refusal = { toast: toast.error(message, { title }), issue: issueErrors.value[0]?.message }
+}
+function dropRefusal() {
+  if (refusal) toast.dismiss(refusal.toast)
+  refusal = null
+}
+watch(issueErrors, errors => { if (!errors.some(i => i.message === refusal?.issue)) dropRefusal() })
+onBeforeUnmount(dropRefusal)
+
 /** A save takes the open step with it. */
 function applyOpenStep() {
   if (!stepDirty.value) return
@@ -503,7 +521,7 @@ function refuseIncomplete(): boolean {
   issuesOpen.value = true
   const first = issueErrors.value.find(i => i.nodeId)
   if (first?.nodeId) flashNode(first.nodeId)
-  toast.error(issueErrors.value[0]?.message ?? 'Journey is incomplete.', { title: 'Cannot save journey' })
+  refuse(issueErrors.value[0]?.message ?? 'Journey is incomplete.', 'Cannot save journey')
   return true
 }
 
@@ -820,6 +838,7 @@ onBeforeUnmount(() => {
 
   <MpBuilderShell
     v-else
+    class="jb-shell"
     :back-label="isData ? 'Back to Data Journeys' : 'Exit to Journeys'"
     :title="journeyName"
     :dirty="isDirty"
@@ -872,11 +891,12 @@ onBeforeUnmount(() => {
         </template>
       </v-tooltip>
       <v-btn v-if="issues.length" variant="tonal" size="small" rounded="pill" class="text-none" prepend-icon="triangle-alert"
-        :color="issueErrors.length ? 'error' : 'warning'" @click="issuesOpen = true">
-        {{ issues.length }} {{ issues.length === 1 ? 'issue' : 'issues' }}
+        :color="issueErrors.length ? 'error' : 'warning'" :aria-label="`${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`" @click="issuesOpen = true">
+        {{ issues.length }}<span class="jb-action__label ml-1">{{ issues.length === 1 ? 'issue' : 'issues' }}</span>
       </v-btn>
       <v-divider vertical class="mx-1 jb-actions__divider"></v-divider>
-      <!-- Below 1024px the labels hide and the icons carry the buttons; aria-label keeps the name. -->
+      <!-- Below 1024px the labels hide and the icons carry the buttons, so the toolbar keeps to one row
+           whatever the status and the issues say; aria-label keeps the name. -->
       <v-btn variant="outlined" size="small" class="text-none jb-action" prepend-icon="eraser" :disabled="canvasEmpty"
         :aria-label="isData ? 'Clear' : 'Clear canvas'" @click="clearDialog = true">
         <span class="jb-action__label">{{ isData ? 'Clear' : 'Clear canvas' }}</span>
@@ -1079,10 +1099,10 @@ onBeforeUnmount(() => {
                   <v-select v-else-if="f.type === 'content-picker'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="contentNames"
                     prepend-inner-icon="file-text" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-select>
-                  <v-select v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="optionsOf(f)"
-                    multiple chips closable-chips :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
-                    @update:model-value="(v: string[]) => draftConfig[f.key] = v"></v-select>
-                  <v-text-field v-else-if="f.type === 'number'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" type="number"
+                  <v-autocomplete v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="optionsOf(f)"
+                    multiple chips closable-chips :disabled="isOff(f, draftConfig)" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
+                    @update:model-value="(v: string[]) => draftConfig[f.key] = v"></v-autocomplete>
+                  <v-text-field v-else-if="f.type === 'number'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" type="number" :min="f.min"
                     :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-text-field>
                   <v-switch v-else-if="f.type === 'switch'" v-model="draftConfig[f.key]" :label="f.label"
@@ -1252,6 +1272,11 @@ onBeforeUnmount(() => {
   .jb-contact-search { width: 180px; }
   .jb-action__label { display: none; }
   .jb-action :deep(.v-btn__prepend) { margin-inline: 0; }
+}
+/* Too narrow for the name and the actions in one row: always two, so that a chip that comes or
+   grows does not move the canvas. */
+@media (max-width: 800px) {
+  .jb-shell :deep(.mp-builder__end) { flex-basis: 100%; }
 }
 .jb-palette__scroll { scrollbar-width: thin; scrollbar-color: rgba(var(--v-theme-on-surface), 0.2) transparent; }
 .palette-section { margin-bottom: var(--mp-space-6); }
