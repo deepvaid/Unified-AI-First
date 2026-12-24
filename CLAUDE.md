@@ -513,6 +513,7 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run b2b:shots` | The pictures of the B2B walkthrough (`public/b2b-demo.html`), all of them in one run: opens `dist/` (run `npx vite build` first), follows the review as the guided tour replays it and the company with real saves, and writes `public/b2b-demo/<slide key>.jpg`. Fails on a slide with no picture, a page error or a word that left the product (`scripts/b2b-walkthrough-shots.mjs`) |
 | `npm run tokens:watch` | Watch tokens.json and regenerate on save |
 | `npm run demo:sweep` | Opens every page and every demo store's storefront, each with empty browser storage, and lists errors, Vue warnings, dead links, cut-off content and figures that change on a refresh. `-- --build` serves its own copy (no dev server needed); `-- --full` covers light and dark at 375, 768 and 1440; `-- --compare=<report.json>` lists only what is new (`scripts/demo-sweep.mjs`) |
+| `node scripts/bug-hunt/<check>.mjs --base=<address>` | One question asked of every page: `dead-buttons`, `lost-edits`, `unknown-records`, `empty-forms`, `counts` (record count and search), `dates` (New York against Kolkata), `accounts`, `damaged-storage`, `typed-html`, `axe`, `contrast` (`--theme=dark`, `--control`), `speed`, `memory`. They read their pages from a sweep first run with `--out=output/bug-hunt/pages`, and write what to look at to `output/bug-hunt/found/` (`scripts/bug-hunt/lib.mjs`) |
 | `npm run type-check` | Run vue-tsc type checking |
 | `npm run preview` | Preview production build locally |
 
