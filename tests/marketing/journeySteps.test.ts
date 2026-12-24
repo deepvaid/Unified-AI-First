@@ -71,6 +71,21 @@ test('a step added at an End goes in before it, for everything that led there', 
   assert.deepEqual(run(nodes), ['start', 'split', sms.id, split.id, 'end'])
 })
 
+test('a second End is not added at an End, nor just before one', () => {
+  const nodes = [
+    makeNode({ id: 'start', kind: 'new-subscription', children: ['split'] }),
+    makeNode({ id: 'split', kind: 'yes-no', children: ['yes', 'end'] }),
+    makeNode({ id: 'yes', kind: 'send-email' }),
+    makeNode({ id: 'end', kind: 'end' }),
+  ]
+  assert.equal(addNodeAfter(nodes, 'end', catalogByKind['end']!).id, 'end')
+  assert.equal(addNodeAfter(nodes, 'split', catalogByKind['end']!, 1).id, 'end')
+  assert.equal(nodes.length, 4)
+  // A branch that stops without one still gets it.
+  const own = addNodeAfter(nodes, 'yes', catalogByKind['end']!)
+  assert.deepEqual(nodes.find((n) => n.id === 'yes')!.children, [own.id])
+})
+
 test('a delay is never less than nothing', () => {
   for (const field of catalogByKind['delay']!.fields) {
     assert.equal(fieldError(field, '-5'), 'Enter 0 or more.', field.key)

@@ -129,11 +129,14 @@ export function createNodeFromCatalog(item: CatalogItem): FlowNode {
 /**
  * Inserts a new node on the edge leaving `afterId` (for filter parents,
  * the edge of branch `childIndex`), or before `afterId` when that is an End.
- * Returns the new node.
+ * Returns the new node, or the End that is already there when another is asked for.
  */
 export function addNodeAfter(nodes: FlowNode[], afterId: string, item: CatalogItem, childIndex = 0): FlowNode {
   const parent = nodeById(nodes, afterId)
   const newNode = createNodeFromCatalog(item)
+  const next = nodeById(nodes, parent?.children[isFilter(parent) ? childIndex : 0] ?? '')
+  const end = [parent, next].find(n => n && isEnd(n))
+  if (end && isEnd(newNode)) return end
   if (parent && isEnd(parent)) {
     for (const n of nodes) n.children = n.children.map(c => (c === afterId ? newNode.id : c))
     newNode.children = Array.from({ length: item.branchCount ?? 1 }, () => afterId)

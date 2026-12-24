@@ -358,29 +358,47 @@ export function estimateMatches(input: { audience: number; logic: SegmentMatchLo
   return Math.max(25, Math.min(audience, estimate))
 }
 
-/** How many days back an activity criterion looks, 0 when that is not a number of days up to today. */
+/** How many days an activity criterion looks at, 0 when it is most of the shop's time ("before", "more than 90 days ago"). */
 function windowDays(c: StoredCriterion): number {
-  if (c.recency === 'Today') return 1
-  return c.recency === 'In The Past' ? Number(c.recencyValue) : 0
+  const daysFrom = (from: string, to: number) => Math.max(1, Math.round((to - Date.parse(from)) / 86_400_000) + 1)
+  switch (c.recency) {
+    case 'Today':
+    case 'On': return 1
+    case 'In The Past':
+    case 'Less Than': return Number(c.recencyValue)
+    case 'After': return daysFrom(c.recencyValue, Date.now())
+    case 'Between': return daysFrom(c.recencyValue, Date.parse(c.recencyValueTo))
+    default: return 0
+  }
 }
 
 /**
  * About what share of the audience has bought as the criterion says. Orders come in evenly, so the
- * buyers of a window grow with its days, few of them buy twice in one, and one order in five is over
+ * buyers of a window grow with its days, few of them buy twice in one, and one order in six is over
  * $250: the shop's own orders (src/business/orders.ts) have 1 contact in 15 buying in 60 days.
  */
 function buyerShare(c: StoredCriterion): number {
   const days = windowDays(c)
-  let share = 0.45 * (days > 0 ? Math.min(1, days / 400) : 1)
-  const n = Number(c.frequencyValue) + (c.frequency === 'Greater Than' || c.frequency === 'At Most' ? 1 : 0)
-  if (n > 1) share *= Math.pow(1 / n, days > 0 ? 2.7 : 0.7)
+  let buyers = 0.45 * (days > 0 ? Math.min(1, days / 400) : 1)
   const amount = numberIn(c.monetaryValue)
   if (usesAmount(c) && amount > 0) {
-    const over = Math.min(1, 55 / amount)
-    share *= c.monetaryOperator === 'Less Than' || c.monetaryOperator === 'At Most' ? 1 - over : over
+    const over = 1 / (1 + Math.pow(amount / 85, 1.5))
+    buyers *= c.monetaryOperator === 'Less Than' || c.monetaryOperator === 'At Most' ? 1 - over : over
   }
-  // Fewer times than that: everyone else, those who never bought among them.
-  return ['Nothing', 'Less Than', 'At Most'].includes(c.frequency) ? 1 - share : share
+  /** The share that did it so many times or more. */
+  const atLeast = (times: number) => (times < 1 ? 1 : buyers * Math.pow(1 / times, days > 0 ? 2.7 : 0.7))
+  const n = Number(c.frequencyValue)
+  switch (c.frequency) {
+    case 'Nothing': return 1 - atLeast(1)
+    case 'Less Than': return 1 - atLeast(n)
+    case 'At Most': return 1 - atLeast(n + 1)
+    case 'Equal To': return n < 1 ? 1 - atLeast(1) : atLeast(n)
+    case 'Not Equal To': return n < 1 ? atLeast(1) : 1 - atLeast(n)
+    case 'Greater Than': return atLeast(n + 1)
+    case 'At Least':
+    case 'Between': return atLeast(n)
+    default: return atLeast(1)
+  }
 }
 
 /** About what share of the audience one criterion keeps: stricter values keep fewer. */

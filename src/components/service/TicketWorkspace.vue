@@ -451,11 +451,12 @@ onBeforeUnmount(() => store.dropEmptyDraft(props.ticketId))
 
 const inThread = (selector: string) => feedEl.value?.closest('.tw-thread')?.querySelector<HTMLElement>(selector)
 const messageBox = () => inThread('.tw-composer-body textarea') as HTMLTextAreaElement | null | undefined
-/** Puts the cursor there. The place comes before the focus, which scrolls to where the cursor is: in a new box that was its end. */
+/** Puts the cursor there. The place comes before the focus, which scrolls to where the cursor is: in a new box that was its end. A box that has the focus already lets go of it, or it would not scroll. */
 function writeFrom(at: number) {
   const box = messageBox()
   if (!box) return
   for (const scroller of [box, box.closest('.tw-composer__scroll')]) if (scroller) scroller.scrollTop = 0
+  box.blur()
   box.setSelectionRange(at, at)
   box.focus()
 }

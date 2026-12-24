@@ -200,12 +200,15 @@ test('goals reconcile with reports and edits follow only the active account', as
   assert.equal(profit.viewFor(30, 30).left.amount, profit.statementFor(1).contribution)
   const targets = { revenue: 7_000_000, contribution: 1_600_000 }
   assert.ok(profit.saveGoals(targets))
+  profit.chooseGoalPeriod('month')
+  // The dashboard shows the goals for its own dates: the choice stays.
+  profit.goalPeriod = 'quarter'
   accounts.activeId = 'another-account'
   assert.equal(profit.targets.revenue, 6_000_000)
   assert.equal(profit.goalPeriod, 'year')
   accounts.activeId = account
   assert.deepEqual(profit.targets, targets)
-  // The period on screen is kept with the account, as its targets are.
+  // The period chosen is kept with the account, as its targets are.
   assert.equal(profit.goalPeriod, 'month')
   profit.goalPeriod = 'year'
   assert.equal(profit.progress.revenue.actual, annual)

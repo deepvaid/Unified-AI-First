@@ -210,14 +210,19 @@ export const useProfitStore = defineStore('profit', () => {
   const targets = ref(readGoals(browserStorage(), goalKey.value))
   const goalPeriodKey = () => `mp_goal_period_v1:${accounts.activeId}`
   const goalPeriod = ref<GoalPeriod>(readGoalPeriod(browserStorage(), goalPeriodKey()))
-  watch(goalKey, key => {
-    targets.value = readGoals(browserStorage(), key)
+  /** The period last chosen on the goals: the dashboard shows them for its own dates, which is not a choice. */
+  function showKeptGoalPeriod() {
     goalPeriod.value = readGoalPeriod(browserStorage(), goalPeriodKey())
-  }, { flush: 'sync' })
-  watch(goalPeriod, (period) => {
+  }
+  function chooseGoalPeriod(period: GoalPeriod) {
+    goalPeriod.value = period
     try {
       browserStorage()?.setItem(goalPeriodKey(), period)
     } catch { /* Kept for this session only. */ }
+  }
+  watch(goalKey, key => {
+    targets.value = readGoals(browserStorage(), key)
+    showKeptGoalPeriod()
   }, { flush: 'sync' })
 
   function saveGoals(next: GoalTargets) {
@@ -327,7 +332,7 @@ export const useProfitStore = defineStore('profit', () => {
     inputs,
     grossProfitOn,
     ownerView, viewFor,
-    targets, goalPeriod, calendar, progress, saveGoals, totalsFor,
+    targets, goalPeriod, showKeptGoalPeriod, chooseGoalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,
     groupsFor,
     saveOperating,

@@ -161,4 +161,25 @@ test('who bought in the last days is about as many as the shop’s own orders sa
   const share = (patch: Partial<StoredCriterion>) => criterionShare(placed({ recencyValue: '60', ...patch }))
   assert.ok(Math.abs(share({}) + share({ frequency: 'Nothing' }) - 1) < 1e-9)
   assert.ok(share({ frequency: 'At Least', frequencyValue: '2' }) < share({}))
+  for (const n of ['0', '2', '5']) {
+    const times = (frequency: string) => share({ frequency, frequencyValue: n })
+    assert.ok(Math.abs(times('Equal To') + times('Not Equal To') - 1) < 0.051, `equal to ${n} and not`)
+  }
+  assert.ok(share({ frequency: 'Not Equal To', frequencyValue: '5' }) > 0.9)
+  // The same days in other words.
+  assert.equal(share({ recency: 'Less Than', recencyValue: '30' }), share({ recencyValue: '30' }))
+  assert.equal(share({ recency: 'Between', recencyValue: '2026-11-01', recencyValueTo: '2026-11-30' }), share({ recencyValue: '30' }))
+  assert.equal(share({ recency: 'On', recencyValue: '2026-11-01' }), share({ recency: 'Today' }))
+})
+
+test('small orders have their buyers too, and a higher amount moves the count the right way', () => {
+  const orders = webOrderFacts()
+  const rule = (monetaryOperator: string, monetaryValue: string) =>
+    criterionShare(c({ category: 'Purchase Activity', field: 'Placed Orders', optionalFilters: ['Monetary Value'], monetaryOperator, monetaryValue }))
+  const all = criterionShare(c({ category: 'Purchase Activity', field: 'Placed Orders' }))
+  for (const amount of [50, 100, 250]) {
+    const real = orders.filter((o) => o.total > amount).length / orders.length
+    assert.ok(Math.abs(rule('Greater Than', String(amount)) / all - real) < 0.1, `over $${amount}: the orders say ${real}`)
+  }
+  assert.ok(rule('Less Than', '25') < rule('Less Than', '50') && rule('Less Than', '50') < rule('Less Than', '500'))
 })

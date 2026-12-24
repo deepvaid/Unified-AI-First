@@ -45,6 +45,7 @@ import { deliverySummary, discountRange, optionsSummary, planForProduct, pricePe
 import type { PurchaseOptionSetting, SubscriptionPlan } from '@/subscriptions/plans'
 import { mp_layout_breakpointCompact } from '@/design-tokens/generated/tokens'
 import { useToast } from '@/composables/useToast'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCatalogCopilot'
 import type { CatalogField } from '@/composables/catalogCopilotConfig'
 import type { ProductSnapshot } from '@/composables/useCatalogGenerator'
@@ -65,18 +66,23 @@ const ctaIconOnly = computed(() => xs.value || copilot.isOpen)
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const salesChannels = useSalesChannelsStore()
 
 const accountId = computed(() => {
   const value = route.params.accountId
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 const listRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
-/** Opened from a marketplace's listings (?marketplace=), the way out leads back to its rejected ones. */
+/** Opened from a marketplace's listings (?marketplace=), the way out leads back to them, with the filter they had. */
 const marketplaceRoute = computed(() => {
-  const channelId = route.query.marketplace
-  return typeof channelId === 'string'
-    ? { name: 'SalesChannelDetail', params: { accountId: accountId.value, channelId }, query: { tab: 'products', status: 'failed' } }
-    : null
+  const { marketplace: channelId, status } = route.query
+  // Another account does not have the channel.
+  if (typeof channelId !== 'string' || !salesChannels.getChannel(accountId.value, channelId)) return null
+  return {
+    name: 'SalesChannelDetail',
+    params: { accountId: accountId.value, channelId },
+    query: { tab: 'products', ...(typeof status === 'string' ? { status } : {}) },
+  }
 })
 const backRoute = computed(() => marketplaceRoute.value ?? listRoute.value)
 
