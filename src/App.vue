@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
-import { mp_layout_sidebarWidth, mp_layout_sidebarRailWidth } from '@/design-tokens/generated/tokens'
+import { mp_layout_sectionRailWidth, mp_layout_sidebarRailWidth, mp_layout_sidebarWidth } from '@/design-tokens/generated/tokens'
 import AppBar from '@/components/layout/AppBar.vue'
 import MpDaVinciBot from '@/components/MpDaVinciBot.vue'
 import MpToastStack from '@/components/MpToastStack.vue'
@@ -136,6 +136,7 @@ const copilot = useCopilotStore()
 // 64 / 240).
 const SIDEBAR_WIDTH = Number.parseInt(mp_layout_sidebarWidth, 10)
 const RAIL_WIDTH = Number.parseInt(mp_layout_sidebarRailWidth, 10)
+const SECTION_RAIL_WIDTH = Number.parseInt(mp_layout_sectionRailWidth, 10)
 
 const { width, smAndDown } = useDisplay()
 
@@ -211,6 +212,17 @@ const copilotVisible = computed({
     copilot.isOpen = value
   },
 })
+// Nobody sees it on a page that has no drawer, so it is closed there: left open, it came up by itself on
+// the next page. (A hand-off from Da Vinci's own page opens it again on the way out.)
+watch(copilotAvailable, (available) => {
+  if (!available) copilot.close()
+}, { immediate: true })
+// `?source=davinci` brings the conversation back after a reload. Closed by hand, it stays closed.
+watch(() => copilot.isOpen, (open) => {
+  if (open || !copilotAvailable.value || route.query.source !== 'davinci') return
+  const { source: _source, ...query } = route.query
+  void router.replace({ query, hash: route.hash })
+})
 // Opening the drawer puts the keyboard in its message box. It goes `inert` when it closes, which drops
 // focus to <body>, so what had focus when it opened (or the button of the menu that was in) gets it back.
 const copilotBot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
@@ -246,6 +258,14 @@ const copilotDrawerWidth = computed(() => {
   }
   const target = copilot.widthMode === 'wide' ? 720 : 400
   return Math.min(target, Math.max(360, width.value - 32))
+})
+// Docked only while the page beside it stays usable: about 600px, or its own rail and 500px. Below that
+// (a tablet held sideways) it lies over the page, which keeps its layout.
+const copilotDocksFrom = computed(() => {
+  if (copilot.widthMode === 'full') return 'md'
+  const page = inRailShell.value && copilot.widthMode === 'panel' ? SECTION_RAIL_WIDTH + 500 : 600
+  const menu = rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR_WIDTH
+  return menu + copilotDrawerWidth.value + 12 + page
 })
 </script>
 
@@ -285,17 +305,21 @@ const copilotDrawerWidth = computed(() => {
 
     <!-- Da Vinci Copilot Drawer — also on fullPage routes (journey/campaign
          builders dock it beside the canvas instead of covering it). Docked (not a
-         temporary overlay) from 960px up: Vuetify's default `lg` breakpoint made
+         temporary overlay) from copilotDocksFrom up: Vuetify's default `lg` breakpoint made
          every 13" laptop a scrim-and-dismiss overlay, so a click on the page the
          copilot was helping with closed the copilot. -->
-    <!-- disable-route-watcher: below 960px Vuetify closed the overlay on EVERY navigation — including
+    <!-- disable-route-watcher: when it overlays, Vuetify closed the overlay on EVERY navigation — including
          Da Vinci's own hand-offs (open the drawer, then push a route) — and the reply that was
-         still being worked out went with it. The copilot store alone decides when it is open. -->
+         still being worked out went with it. The copilot store alone decides when it is open.
+         disable-resize-watcher and touchless for the same reason: Vuetify opened the drawer when a window
+         or a turned tablet grew past the docking width, and at a swipe from the right edge. -->
     <v-navigation-drawer
       v-model="copilotVisible"
       location="right"
-      mobile-breakpoint="md"
+      :mobile-breakpoint="copilotDocksFrom"
       disable-route-watcher
+      disable-resize-watcher
+      touchless
       :width="copilotDrawerWidth + 12"
       :aria-hidden="copilotVisible ? undefined : 'true'"
       :inert="!copilotVisible"

@@ -14,6 +14,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 /**
  * Archives. Rebuilt from UAT `/archive?filter=contents`;
@@ -42,12 +43,13 @@ const search = ref('')
 const selected = ref<number[]>([])
 
 const headers = [
-  { title: 'Name', key: 'name', sortable: true, minWidth: '260px' },
-  { title: 'Editor type', key: 'editorType', minWidth: '150px' },
-  { title: 'Archived from', key: 'folderId', minWidth: '160px' },
-  { title: 'Updated at', key: 'updatedAt', sortable: true, minWidth: '150px' },
+  { title: 'Name', key: 'name', sortable: true, minWidth: '200px' },
+  { title: 'Editor type', key: 'editorType', minWidth: '150px', hideBelow: 'sm' as const },
+  { title: 'Archived from', key: 'folderId', minWidth: '160px', hideBelow: 'md' as const },
+  { title: 'Updated at', key: 'updatedAt', sortable: true, minWidth: '150px', hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const items = computed(() => {
   if (recordType.value !== 'Content') return []
@@ -119,7 +121,7 @@ function previewContent(item: ContentItem) {
 
       <v-data-table
         v-model="selected"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="items"
         item-value="id"
         show-select
@@ -148,6 +150,8 @@ function previewContent(item: ContentItem) {
 
         <template #item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('editorType')" class="text-caption text-medium-emphasis">{{ item.editorType }} · Updated {{ formatDate(item.updatedAt) }}</div>
         </template>
         <template #item.editorType="{ item }">
           <MpStatusChip :status="item.editorType" type="general" size="sm" variant="tonal" />

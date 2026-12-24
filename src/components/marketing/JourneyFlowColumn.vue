@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CatalogItem, NodeCategory } from '@/stores/journeyFlowData'
 import { nodeCatalog } from '@/stores/journeyFlowData'
-import type { FlowSegment } from '@/composables/useFlowTree'
+import { canMoveStep, type FlowSegment } from '@/composables/useFlowTree'
 import JourneyAddStepMenu from './JourneyAddStepMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -28,6 +28,8 @@ const emit = defineEmits<{
   add: [afterId: string, item: CatalogItem, childIndex: number]
   duplicate: [id: string]
   remove: [id: string]
+  /** One place up (-1) or down (1) its run. */
+  move: [id: string, dir: -1 | 1]
   /** Yes/No filters: swap the two branch targets. */
   flip: [id: string]
 }>()
@@ -67,7 +69,7 @@ const endsRun = computed(() => {
 </script>
 
 <template>
-  <template v-for="seg in segments" :key="seg.node.id">
+  <template v-for="(seg, at) in segments" :key="seg.node.id">
     <!-- Node card -->
     <div class="d-flex flex-column align-center flow-node-wrap">
       <div class="flow-node"
@@ -112,6 +114,10 @@ const endsRun = computed(() => {
             <MpMenuItem icon="copy" title="Duplicate"
               :disabled="seg.node.category === 'trigger' || seg.node.category === 'filter'"
               @click="emit('duplicate', seg.node.id)" />
+            <MpMenuItem icon="arrow-up" title="Move up" :disabled="!canMoveStep(segments, at, -1)"
+              @click="emit('move', seg.node.id, -1)" />
+            <MpMenuItem icon="arrow-down" title="Move down" :disabled="!canMoveStep(segments, at, 1)"
+              @click="emit('move', seg.node.id, 1)" />
             <MpMenuItem v-if="seg.node.kind === 'yes-no'" icon="arrow-left-right" title="Flip Yes/No"
               @click="emit('flip', seg.node.id)" />
             <v-divider class="my-1" />
@@ -150,6 +156,7 @@ const endsRun = computed(() => {
             @add="(afterId, item, childIndex) => emit('add', afterId, item, childIndex)"
             @duplicate="id => emit('duplicate', id)"
             @remove="id => emit('remove', id)"
+            @move="(id, dir) => emit('move', id, dir)"
             @flip="id => emit('flip', id)" />
         </template>
         <template v-else>
@@ -285,6 +292,7 @@ const endsRun = computed(() => {
 .flow-node-wrap:hover .flow-node__tools,
 .flow-node--selected .flow-node__tools,
 .flow-node-wrap:focus-within .flow-node__tools { opacity: 1; }
+@media (hover: none) { .flow-node__tools { opacity: 1; } }
 
 /* ── Connectors ─────────────────────────────────────────────────────────── */
 .flow-connector { width: 2px; height: var(--mp-space-24); background: var(--border-strong); opacity: 0.7; flex-shrink: 0; }
@@ -302,6 +310,7 @@ const endsRun = computed(() => {
   opacity: 0.7; transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .flow-node-wrap:hover .add-btn, .add-btn:hover, .add-btn:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .add-btn::before { content: ''; position: absolute; inset: calc(-1 * var(--mp-space-8)); } }
 .add-btn:hover, .add-btn:focus-visible {
   background: rgb(var(--v-theme-primary)); border-color: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary)); transform: scale(1.12);

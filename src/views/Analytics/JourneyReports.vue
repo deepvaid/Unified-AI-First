@@ -46,7 +46,7 @@ const headers = [
 
 // Name + revenue always show; supporting columns drop out
 // progressively so the table never side-scrolls on a phone. A send's row draws the same columns.
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
 const COUNT_KEYS = ['sent', 'delivered', 'opens', 'clicks', 'bounces'] as const
@@ -83,7 +83,7 @@ const filteredJourneys = computed(() =>
 )
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredJourneys.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredJourneys.value, headers, search.value))
 
 function exportCsv() {
   downloadCsv('journey-reports', shownRows.value, [
@@ -129,8 +129,9 @@ function exportCsv() {
         v-else
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="filteredJourneys"
+        :items="shownRows"
         :search="search"
+        no-filter
         item-value="id"
         show-expand
         hover
@@ -149,7 +150,11 @@ function exportCsv() {
             @click="toggleExpand(internalItem)"
           />
         </template>
-        <template v-slot:item.name="{ item }"><span class="font-weight-medium">{{ item.name }}</span></template>
+        <template v-slot:item.name="{ item }">
+          <span class="font-weight-medium" :class="{ 'text-break': !isVisible('status') }">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
+        </template>
         <template v-slot:item.activeContacts="{ item }">{{ item.activeContacts.toLocaleString('en-US') }}</template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />

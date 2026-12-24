@@ -13,7 +13,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { ACCESS_DENIED_COPY, AUDIT_ACTION_META, type AuditAction, type AuditEvent } from '@/stores/rbacData'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const rbac = useRbacStore()
 const { loading } = useInitialLoad()
@@ -111,6 +111,8 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
+const shownEvents = computed(() => matchingRows(filteredEvents.value, headers, search.value))
 
 const exactFmt = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
@@ -177,7 +179,7 @@ function actionMeta(event: AuditEvent) {
           search-placeholder="Search events, targets, or people"
           :headers="headers"
           :active-filters="activeFilterEntries"
-          :total-count="matchingCount(filteredEvents, visibleHeaders, search)"
+          :total-count="shownEvents.length"
           @remove-filter="removeFilter"
           @clear-filters="clearAllFilters"
         >
@@ -204,8 +206,9 @@ function actionMeta(event: AuditEvent) {
         <v-data-table
           v-else
           :headers="visibleHeaders"
-          :items="filteredEvents"
+          :items="shownEvents"
           :search="search"
+          no-filter
           item-value="id"
           density="comfortable"
           :items-per-page="15"
@@ -234,7 +237,7 @@ function actionMeta(event: AuditEvent) {
               {{ actionMeta(item as AuditEvent).label }}
             </v-chip>
             <!-- On a phone the Details column has no room, so its text folds in under the action. -->
-            <div v-if="!isVisible('summary')" class="audit-summary text-body-2 text-medium-emphasis mt-1">
+            <div v-if="folded('summary')" class="audit-summary text-body-2 text-medium-emphasis mt-1">
               {{ (item as AuditEvent).summary }}
             </div>
           </template>

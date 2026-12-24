@@ -224,6 +224,27 @@ export function removeNode(nodes: FlowNode[], id: string): string[] {
   return removedIds
 }
 
+/** A step that can change places: not the trigger, a split or an End step. */
+const isMovable = (n: FlowNode | undefined): n is FlowNode =>
+  !!n && !isFilter(n) && n.category !== 'trigger' && n.category !== 'end' && n.kind !== 'end-journey'
+
+/** Whether the step at `at` can go one place up (-1) or down (1) its own run, past a step that can move too. */
+export function canMoveStep(run: readonly FlowSegment[], at: number, dir: -1 | 1): boolean {
+  return isMovable(run[at]?.node) && isMovable(run[at + dir]?.node)
+}
+
+/** Swaps a step with the one after it: what led to the first leads to the second, which leads to the first. */
+export function swapWithNext(nodes: FlowNode[], id: string): void {
+  const first = nodeById(nodes, id)
+  const second = nodeById(nodes, first?.children[0] ?? '')
+  if (!isMovable(first) || !isMovable(second)) return
+  for (const n of nodes) {
+    if (n.children.includes(first.id)) n.children = n.children.map(c => (c === first.id ? second.id : c))
+  }
+  first.children = second.children
+  second.children = [first.id]
+}
+
 // ── Validation ───────────────────────────────────────────────────────────────
 
 export function flowValidation(nodes: FlowNode[]): FlowIssue[] {

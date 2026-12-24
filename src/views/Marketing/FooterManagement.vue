@@ -9,7 +9,8 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/footers — footer list with an editor-type filter,
 // a Default chip beside the default footer's name, and a kebab of
@@ -44,11 +45,14 @@ const activeFilterEntries = computed(() =>
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Editor Type', key: 'editorType' },
-  { title: 'Updated At', key: 'updatedAt', sortable: true },
-  { title: 'Created At', key: 'createdAt', sortable: true },
+  { title: 'Editor Type', key: 'editorType', nowrap: true, hideBelow: 'sm' as const },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
+  { title: 'Created At', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders } = useResponsiveTableHeaders(headers)
+// Searched by every column, also the ones a narrow table leaves out.
+const shownFooters = computed(() => matchingRows(filteredFooters.value, headers, search.value))
 
 // ── Row actions ───────────────────────────────────────────────────────────
 function setDefault(footer: FooterItem) {
@@ -98,14 +102,14 @@ function doDelete() {
         title="Footers"
         search-placeholder="Search footers"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredFooters, headers, search)"
+        :total-count="shownFooters.length"
         @remove-filter="editorFilter = []"
         @clear-filters="editorFilter = []"
       />
 
-      <v-data-table :headers="headers" :items="filteredFooters" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownFooters" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
-          <div class="d-flex align-center ga-2">
+          <div class="d-flex align-center flex-wrap ga-2">
             <router-link :to="{ name: 'FooterDetail', params: { accountId, id: item.id } }" class="footer-link">
               {{ item.name }}
             </router-link>

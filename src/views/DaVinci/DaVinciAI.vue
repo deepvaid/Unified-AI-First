@@ -187,7 +187,7 @@ const metrics = computed(() => [
       </v-card>
 
       <v-row>
-        <v-col v-for="f in features" :key="f.title" cols="12" md="4">
+        <v-col v-for="f in features" :key="f.title" cols="12" sm="4">
           <v-card flat border rounded="lg" class="h-100 d-flex flex-column">
             <div class="dv-feature-media d-flex align-center justify-center" :class="`dv-feature-media--${f.tone}`">
               <div class="dv-feature-play">
@@ -255,7 +255,7 @@ const metrics = computed(() => [
     <!-- Dashboard tab -->
     <section v-else-if="activeTab === 'dashboard'">
       <v-row>
-        <v-col v-for="m in metrics" :key="m.label" cols="12" md="4">
+        <v-col v-for="m in metrics" :key="m.label" cols="12" sm="4">
           <MpKpiCard :label="m.label" :value="m.value" :icon="m.icon" :color="m.color" />
         </v-col>
       </v-row>

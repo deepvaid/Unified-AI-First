@@ -107,6 +107,9 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+/** Store and customer group, read under the name where their columns have no room. One turned off by hand stays off. */
+const foldedLine = (row: Row) => (['store', 'group'] as const)
+  .filter((key) => !isVisible(key) && !hiddenColumns.value.includes(key)).map((key) => row[key]).filter(Boolean).join(' · ')
 
 function detailRoute(row: Row) {
   return { name: 'CompanyDetail', params: { accountId: accountId.value, id: row.id } }
@@ -164,7 +167,7 @@ function detailRoute(row: Row) {
               <span v-if="item.company.parentId" class="d-block">Part of {{ trade.companyById(item.company.parentId)?.name }}</span>{{ item.adminName }}<template v-if="item.waiting">. {{ item.waiting }} waiting to join</template>
             </div>
             <!-- Dropped columns fold in here rather than disappearing. -->
-            <div v-if="!isVisible('store')" class="text-caption text-medium-emphasis">{{ item.store }} · {{ item.group }}</div>
+            <div v-if="foldedLine(item)" class="text-caption text-medium-emphasis">{{ foldedLine(item) }}</div>
           </div>
         </template>
         <template #item.taxId="{ item }">

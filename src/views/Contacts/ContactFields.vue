@@ -16,7 +16,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -42,7 +42,7 @@ const typeIcon: Record<string, string> = {
 
 const headers = [
   { title: 'Field Name', key: 'name', sortable: true },
-  { title: 'Data Type', key: 'type' },
+  { title: 'Data Type', key: 'type', hideBelow: 'sm' as const },
   { title: 'Default Value', key: 'defaultValue', hideBelow: 'md' as const },
   { title: 'Edit Profile', key: 'addToEditProfile', align: 'center' as const, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -51,7 +51,8 @@ const headers = [
 // Row identity + its headline count always show; supporting columns drop out
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const shownFields = computed(() => matchingRows(store.fields, headers, search.value))
 const { loading } = useInitialLoad()
 
 // Create / edit drawer
@@ -189,21 +190,28 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="Custom fields"
-        :total-count="matchingCount(store.fields, visibleHeaders, search)"
+        :total-count="shownFields.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.fields"
+        :items="shownFields"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"
         fixed-header
         class="flex-grow-1"
       >
+        <template v-slot:item.name="{ item }">
+          {{ item.name }}
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('type')" class="text-caption text-medium-emphasis">{{ item.type }}</div>
+        </template>
+
         <template v-slot:item.type="{ item }">
           <div class="d-flex align-center gap-2">
             <v-icon size="16" class="text-medium-emphasis">{{ typeIcon[item.type] ?? 'circle-dot' }}</v-icon>

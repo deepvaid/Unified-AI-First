@@ -502,8 +502,8 @@ const usageRows = computed(() => {
               <div v-if="card.price" class="subscription-card__meta">Billing cycle: {{ card.cycleLabel }}</div>
               <div v-if="card.renews" class="subscription-card__meta">Renews: {{ card.renews }}</div>
               <div class="subscription-card__actions">
-                <v-btn variant="text" size="small" color="primary" @click="goToPlans">Change plan</v-btn>
-                <v-btn v-if="card.canDowngrade" variant="text" size="small" @click="openDowngrade(card.cloud)">Downgrade</v-btn>
+                <v-btn variant="text" size="small" color="primary" class="px-0" @click="goToPlans">Change plan</v-btn>
+                <v-btn v-if="card.canDowngrade" variant="text" size="small" class="px-0" @click="openDowngrade(card.cloud)">Downgrade</v-btn>
               </div>
             </div>
           </div>
@@ -891,8 +891,9 @@ const usageRows = computed(() => {
 
 .subscription-card__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--mp-space-4);
+  gap: var(--mp-space-4) var(--mp-space-16);
   margin-top: var(--mp-space-6);
 }
 

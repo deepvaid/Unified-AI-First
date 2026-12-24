@@ -22,7 +22,7 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
 import { hasResults, isEditable, isWaiting } from '@/marketing/campaignRules'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -123,15 +123,17 @@ function onBulkMove(folderId: string | null) {
 const headers = [
   { title: 'Campaign Name', key: 'name', sortable: true },
   { title: 'List', key: 'listName', hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status' },
-  { title: 'Sent Date', key: 'sentDate', hideBelow: 'md' as const },
-  { title: 'Open Rate', key: 'openRate', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Sent Date', key: 'sentDate', nowrap: true, hideBelow: 'md' as const },
+  { title: 'Open Rate', key: 'openRate', align: 'end' as const, nowrap: true, hideBelow: 'md' as const },
   { title: 'Click Rate', key: 'clickRate', align: 'end' as const, hideBelow: 'lg' as const },
-  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true },
+  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false }
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const shownCampaigns = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownCampaigns.value))
 
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
@@ -192,7 +194,7 @@ const openCreator = () => {
         title="Campaigns"
         search-placeholder="Search campaigns..."
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredCampaigns, visibleHeaders, search)"
+        :total-count="shownCampaigns.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -213,8 +215,9 @@ const openCreator = () => {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredCampaigns"
+        :items="shownCampaigns"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -248,6 +251,9 @@ const openCreator = () => {
             <div>
               <div class="font-weight-medium text-body-2">{{ item.name }}</div>
               <div v-if="item.folderId" class="text-caption text-medium-emphasis">{{ folderName(item.folderId) }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('revenue') && item.metrics.revenue > 0" class="text-caption text-medium-emphasis">{{ formatCurrency(item.metrics.revenue) }} revenue</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="campaign" size="sm" showIcon class="mt-1" />
             </div>
           </div>
         </template>
@@ -355,9 +361,9 @@ const openCreator = () => {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredCampaigns.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selected = filteredCampaigns.map(c => c.id)"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="text" class="text-none" prepend-icon="folder-input" @click="bulkMoveOpen = true">Move to folder</v-btn>
       <v-btn size="small" variant="text" class="text-none text-error" prepend-icon="trash-2" @click="bulkDeleteOpen = true">Delete</v-btn>

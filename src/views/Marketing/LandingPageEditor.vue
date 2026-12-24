@@ -363,7 +363,7 @@ function saveAndClose() {
     :dirty="dirty"
     persistence-mode="autosave"
     :left-width="264"
-    wide-only
+    :right-width="320"
   >
     <template #title>
       <!-- The name is an editable field, so the page heading is screen-reader only (W-18). -->
@@ -450,91 +450,94 @@ function saveAndClose() {
       </v-tooltip>
     </template>
 
-      <div class="lpe-body d-flex h-100 overflow-hidden">
-        <!-- left: Blocks / Layers -->
-        <aside class="lpe-left">
-          <div class="lpe-left__tabs" role="tablist" aria-label="Editor panels">
-            <button
-              type="button"
-              role="tab"
-              class="lpe-tab"
-              :class="{ 'lpe-tab--active': leftTab === 'blocks' }"
-              :aria-selected="leftTab === 'blocks'"
-              @click="leftTab = 'blocks'"
-            >Blocks</button>
-            <button
-              type="button"
-              role="tab"
-              class="lpe-tab"
-              :class="{ 'lpe-tab--active': leftTab === 'layers' }"
-              :aria-selected="leftTab === 'layers'"
-              @click="leftTab = 'layers'"
-            >Layers</button>
-          </div>
-          <div class="lpe-left__body pa-3">
-            <LandingBlockPalette v-if="leftTab === 'blocks'" :palette="PALETTE" @add="addBlock" />
-            <LandingLayersPanel
-              v-else
-              :blocks="blocks"
-              :selected-id="selectedId"
-              :palette="PALETTE"
-              @select="selectAndScroll"
-              @duplicate="duplicateBlock"
-              @remove="removeBlock"
-              @move="moveBlock"
-              @reorder="reorderBlocks"
-            />
-          </div>
-        </aside>
-
-        <!-- center: canvas -->
-        <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
-        <div class="lpe-canvas flex-grow-1" @click.self="selectedId = null">
-          <!-- The page is the merchant's own, on its own background: its text stays in the light theme's colours whatever the app is set to. -->
-          <v-theme-provider theme="maropostLight">
-          <div class="lpe-sheet mp-force-light v-theme--maropostLight" :class="`lpe-sheet--${device}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }" @click.self="selectedId = null">
-            <div class="lpe-content" @click.self="selectedId = null">
-              <div v-if="!blocks.length" class="lpe-empty text-center py-16 px-6">
-                <v-icon size="34" color="primary" class="mb-3">layout-template</v-icon>
-                <h2 class="mp-section-title mb-1">Start with a section</h2>
-                <div class="text-body-2 text-medium-emphasis mb-6">Add a ready-made block group, or drag one in from the Blocks palette.</div>
-                <div class="d-flex justify-center ga-3 flex-wrap">
-                  <v-btn variant="tonal" color="primary" prepend-icon="sparkles" class="text-none" @click="insertQuickStart('hero')">Hero</v-btn>
-                  <v-btn variant="tonal" color="primary" prepend-icon="layout-grid" class="text-none" @click="insertQuickStart('feature')">Feature</v-btn>
-                  <v-btn variant="tonal" color="primary" prepend-icon="megaphone" class="text-none" @click="insertQuickStart('cta')">CTA</v-btn>
-                </div>
-              </div>
-              <template v-else>
-                <template v-for="(block, index) in blocks" :key="block.id">
-                  <LandingInsertionPoint :palette="PALETTE" @insert="type => addBlockAt(index, type)" @reorder="id => reorderBlockToIndex(id, index)" />
-                  <div :ref="el => setBlockRef(block.id, el)">
-                    <LandingBlockView
-                      :block="block"
-                      editable
-                      :selected="block.id === selectedId"
-                      :show-structure="showStructure"
-                      :palette="PALETTE"
-                      :class="{ 'lp-flash': flashId === block.id }"
-                      @select="selectedId = block.id"
-                      @duplicate="duplicateBlock(block.id)"
-                      @remove="removeBlock(block.id)"
-                    />
-                  </div>
-                </template>
-                <LandingInsertionPoint :palette="PALETTE" @insert="type => addBlockAt(blocks.length, type)" @reorder="id => reorderBlockToIndex(id, blocks.length)" />
-              </template>
-            </div>
-          </div>
-          </v-theme-provider>
+    <!-- left: Blocks / Layers -->
+    <template #left>
+      <div class="lpe-left">
+        <div class="lpe-left__tabs" role="tablist" aria-label="Editor panels">
+          <button
+            type="button"
+            role="tab"
+            class="lpe-tab"
+            :class="{ 'lpe-tab--active': leftTab === 'blocks' }"
+            :aria-selected="leftTab === 'blocks'"
+            @click="leftTab = 'blocks'"
+          >Blocks</button>
+          <button
+            type="button"
+            role="tab"
+            class="lpe-tab"
+            :class="{ 'lpe-tab--active': leftTab === 'layers' }"
+            :aria-selected="leftTab === 'layers'"
+            @click="leftTab = 'layers'"
+          >Layers</button>
         </div>
+        <div class="lpe-left__body pa-3">
+          <LandingBlockPalette v-if="leftTab === 'blocks'" :palette="PALETTE" @add="addBlock" />
+          <LandingLayersPanel
+            v-else
+            :blocks="blocks"
+            :selected-id="selectedId"
+            :palette="PALETTE"
+            @select="selectAndScroll"
+            @duplicate="duplicateBlock"
+            @remove="removeBlock"
+            @move="moveBlock"
+            @reorder="reorderBlocks"
+          />
+        </div>
+      </div>
+    </template>
 
-        <!-- right: block settings or page style -->
-        <aside class="lpe-right pa-4">
-          <template v-if="selected">
-            <LandingBlockSettings :block="selected" @remove="removeBlock" />
-          </template>
-          <LandingPageStylePanel v-else :style="pageStyle" @update="updatePageStyle" />
-        </aside>
+    <!-- right: block settings or page style -->
+    <template #right>
+      <div class="pa-4">
+        <LandingBlockSettings v-if="selected" :block="selected" @remove="removeBlock" />
+        <LandingPageStylePanel v-else :style="pageStyle" @update="updatePageStyle" />
+      </div>
+    </template>
+
+      <!-- center: canvas -->
+      <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
+      <div class="lpe-canvas" @click.self="selectedId = null">
+        <!-- The page is the merchant's own, on its own background: its text stays in the light theme's colours whatever the app is set to. -->
+        <v-theme-provider theme="maropostLight">
+        <div class="lpe-sheet mp-force-light v-theme--maropostLight" :class="`lpe-sheet--${device}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }" @click.self="selectedId = null">
+          <div class="lpe-content" @click.self="selectedId = null">
+            <div v-if="!blocks.length" class="lpe-empty text-center py-16 px-6">
+              <v-icon size="34" color="primary" class="mb-3">layout-template</v-icon>
+              <h2 class="mp-section-title mb-1">Start with a section</h2>
+              <div class="text-body-2 text-medium-emphasis mb-6">Add a ready-made block group, or drag one in from the Blocks palette.</div>
+              <div class="d-flex justify-center ga-3 flex-wrap">
+                <v-btn variant="tonal" color="primary" prepend-icon="sparkles" class="text-none" @click="insertQuickStart('hero')">Hero</v-btn>
+                <v-btn variant="tonal" color="primary" prepend-icon="layout-grid" class="text-none" @click="insertQuickStart('feature')">Feature</v-btn>
+                <v-btn variant="tonal" color="primary" prepend-icon="megaphone" class="text-none" @click="insertQuickStart('cta')">CTA</v-btn>
+              </div>
+            </div>
+            <template v-else>
+              <template v-for="(block, index) in blocks" :key="block.id">
+                <LandingInsertionPoint :palette="PALETTE" @insert="type => addBlockAt(index, type)" @reorder="id => reorderBlockToIndex(id, index)" />
+                <div :ref="el => setBlockRef(block.id, el)">
+                  <LandingBlockView
+                    :block="block"
+                    editable
+                    :selected="block.id === selectedId"
+                    :show-structure="showStructure"
+                    :first="index === 0"
+                    :last="index === blocks.length - 1"
+                    :palette="PALETTE"
+                    :class="{ 'lp-flash': flashId === block.id }"
+                    @select="selectedId = block.id"
+                    @duplicate="duplicateBlock(block.id)"
+                    @remove="removeBlock(block.id)"
+                    @move="dir => moveBlock(block.id, dir)"
+                  />
+                </div>
+              </template>
+              <LandingInsertionPoint :palette="PALETTE" @insert="type => addBlockAt(blocks.length, type)" @reorder="id => reorderBlockToIndex(id, blocks.length)" />
+            </template>
+          </div>
+        </div>
+        </v-theme-provider>
       </div>
 
       <!-- Page settings drawer -->
@@ -641,17 +644,11 @@ function saveAndClose() {
   border-color: rgba(var(--v-theme-error), 0.5);
 }
 
-/* body layout */
-.lpe-body {
-  min-height: 0;
-}
+/* The tabs stay while the list under them scrolls. */
 .lpe-left {
   display: flex;
   flex-direction: column;
-  width: 264px;
-  flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle);
-  background: rgb(var(--v-theme-surface));
+  height: 100%;
 }
 .lpe-left__tabs {
   display: flex;
@@ -685,18 +682,10 @@ function saveAndClose() {
   overflow-y: auto;
   flex-grow: 1;
 }
-.lpe-right {
-  width: 320px;
-  flex-shrink: 0;
-  border-left: 1px solid var(--border-subtle);
-  background: rgb(var(--v-theme-surface));
-  overflow-y: auto;
-}
 
 /* canvas */
 .lpe-canvas {
-  overflow-y: auto;
-  background: rgb(var(--v-theme-background));
+  min-height: 100%;
   padding: 40px 24px;
   display: flex;
   justify-content: center;
@@ -755,17 +744,13 @@ function saveAndClose() {
   justify-content: center;
 }
 
-@media (max-width: 1024px) {
-  .lpe-left { width: 220px; }
-  .lpe-right { width: 280px; }
-}
 /* The one-line header has no room for the chips beside the name: Page settings has the address,
-   and the Publish / Unpublish button says which it is. */
-@media (min-width: 769px) and (max-width: 1200px) {
-  .lpe-url-chip,
+   and the Publish / Unpublish button says which it is. An address that stops Publish stays: it is the reason. */
+@media (min-width: 744px) and (max-width: 1200px) {
+  .lpe-url-chip:not(.lpe-url-chip--error),
   .lpe-status { display: none; }
 }
-@media (max-width: 768px) {
+@media (max-width: 743px) {
   /* Where the shell's header wraps, a real floor: the name's flex basis is the ~20px an empty plain
      input measures, so beside the two chips the row "fit" at 375 and the name collapsed instead of
      the chips wrapping. */

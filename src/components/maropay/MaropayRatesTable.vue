@@ -45,9 +45,9 @@ const rows = computed(() =>
       <thead>
         <tr>
           <th scope="col">Method</th>
-          <th scope="col">Type</th>
+          <th scope="col" class="d-none d-sm-table-cell">Type</th>
           <th scope="col" class="text-end">Rate</th>
-          <th scope="col">Availability</th>
+          <th scope="col" class="d-none d-sm-table-cell">Availability</th>
         </tr>
       </thead>
       <tbody>
@@ -57,10 +57,16 @@ const rows = computed(() =>
               <MaropayMethodMark :mark="row.mark" size="sm" decorative />
               {{ row.label }}
             </span>
+            <!-- A phone has no room for the Type and Availability columns. -->
+            <div class="d-sm-none pb-2">
+              <div class="maropay-rates__note">{{ row.category }}</div>
+              <MpStatusChip :status="row.status" type="method" size="sm" />
+              <div v-if="row.note" class="maropay-rates__note">{{ row.note }}</div>
+            </div>
           </td>
-          <td class="text-medium-emphasis">{{ row.category }}</td>
+          <td class="d-none d-sm-table-cell text-medium-emphasis">{{ row.category }}</td>
           <td class="text-end maropay-rates__rate">{{ row.rate }}</td>
-          <td>
+          <td class="d-none d-sm-table-cell">
             <div class="d-flex align-center ga-2 flex-wrap">
               <MpStatusChip :status="row.status" type="method" size="sm" />
               <span v-if="row.note" class="maropay-rates__note">{{ row.note }}</span>
@@ -84,6 +90,12 @@ const rows = computed(() =>
   gap: var(--mp-space-8);
   font-weight: var(--mp-fontWeight-medium);
   white-space: nowrap;
+}
+
+@media (max-width: 599.98px) {
+  .maropay-rates__method {
+    white-space: normal;
+  }
 }
 
 .maropay-rates__rate {

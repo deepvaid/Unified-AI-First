@@ -18,6 +18,8 @@ import type { DeviceType, Register, RegisterStatus } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { useToast } from '@/composables/useToast'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 import { downloadCsv } from '@/utils/exportCsv'
 
@@ -51,22 +53,25 @@ const search = ref('')
 const selectedRows = ref<string[]>([])
 
 const tableHeaders = [
-  { title: 'Name',             key: 'name',                sortable: true },
-  { title: 'Location',         key: 'locationId',          sortable: false, width: 160 },
-  { title: 'Device',           key: 'deviceModel',         sortable: false, width: 180 },
-  { title: 'App version',      key: 'appVersion',          sortable: true,  width: 120 },
+  { title: 'Name',             key: 'name',                sortable: true, minWidth: '160px' },
+  { title: 'Location',         key: 'locationId',          sortable: false, width: 160, hideBelow: 'sm' as const },
+  { title: 'Device',           key: 'deviceModel',         sortable: false, width: 180, hideBelow: 'lg' as const },
+  { title: 'App version',      key: 'appVersion',          sortable: true,  width: 120, hideBelow: 'lg' as const },
   { title: 'Status',           key: 'status',              sortable: false, width: 130 },
-  { title: 'Last seen',        key: 'lastSeenAt',          sortable: false, width: 130 },
-  { title: 'Pending txns',     key: 'pendingOfflineTxns',  sortable: true,  align: 'end' as const, width: 120 },
-  { title: 'Terminal',         key: 'pairedTerminal',      sortable: false, width: 150 },
+  { title: 'Last seen',        key: 'lastSeenAt',          sortable: false, width: 130, nowrap: true, hideBelow: 'sm' as const },
+  { title: 'Pending txns',     key: 'pendingOfflineTxns',  sortable: true,  align: 'end' as const, width: 120, hideBelow: 'md' as const },
+  { title: 'Terminal',         key: 'pairedTerminal',      sortable: false, width: 150, hideBelow: 'lg' as const },
   { title: 'Actions',                 key: 'actions', headerProps: { class: 'mp-th-sr' },             sortable: false, width: 56 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders)
 
 const rows = computed(() => {
   let list = store.registerList.filter((r) => store.scopedLocationIds.includes(r.locationId))
   if (activeTab.value !== 'all') list = list.filter((r) => r.status === activeTab.value)
   return list
 })
+// Searched by every column, also the ones a narrow table leaves out.
+const shownRows = computed(() => matchingRows(rows.value, tableHeaders, search.value))
 
 const STATUS_CHIP_STATUS: Record<RegisterStatus, string> = {
   online: 'Online',
@@ -76,7 +81,7 @@ const STATUS_CHIP_STATUS: Record<RegisterStatus, string> = {
 const statusOf = (r: Register) => (r.deactivated ? 'Deactivated' : STATUS_CHIP_STATUS[r.status])
 
 function exportRegisters() {
-  downloadCsv('registers', rows.value, [
+  downloadCsv('registers', shownRows.value, [
     { title: 'Name', value: 'name' },
     { title: 'Location', value: (r) => store.locationName(r.locationId) },
     { title: 'Device', value: 'deviceModel' },
@@ -244,9 +249,10 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III']
 
       <v-data-table
         v-model="selectedRows"
-        :headers="tableHeaders"
-        :items="rows"
+        :headers="visibleHeaders"
+        :items="shownRows"
         :search="search"
+        no-filter
         item-value="id"
         hover
         show-select
@@ -275,7 +281,13 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III']
         <template #item.name="{ item }">
           <div class="d-flex align-center ga-2">
             <div :class="['retail-status-dot', `retail-status-dot--${item.status}`]" />
-            <span class="font-weight-medium">{{ item.name }}</span>
+            <div>
+              <span class="font-weight-medium">{{ item.name }}</span>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('deviceModel')" class="text-caption text-medium-emphasis">{{ item.deviceModel }} · v{{ item.appVersion }}</div>
+              <div v-if="!isVisible('locationId')" class="text-caption text-medium-emphasis">{{ store.locationName(item.locationId) }} · {{ formatAgo(item.lastSeenAt) }}</div>
+              <div v-if="!isVisible('pendingOfflineTxns') && item.pendingOfflineTxns > 0" class="text-caption text-warning">{{ item.pendingOfflineTxns }} pending</div>
+            </div>
           </div>
         </template>
 

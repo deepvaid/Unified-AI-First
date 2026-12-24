@@ -284,7 +284,7 @@ const compareAt = (variant: ProductVariant): string | null =>
   display: none;
 }
 
-@container (max-width: #{$mp-layout-tableColumnsSm}) {
+@container (max-width: #{$mp-layout-breakpointCompact}) {
   .vg__wide {
     display: none;
   }

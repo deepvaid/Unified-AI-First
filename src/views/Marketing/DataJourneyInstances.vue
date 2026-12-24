@@ -5,6 +5,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 const store = useDataJourneysStore()
 const route = useRoute()
@@ -16,10 +17,11 @@ const runs = computed(() => store.instancesOf(journeyId.value))
 const headers = [
   { title: 'Instance', key: 'name', sortable: false },
   { title: 'Status', key: 'status', sortable: false, width: 120 },
-  { title: 'Finished at', key: 'finishedAt', sortable: true },
-  { title: 'Updated at', key: 'updatedAt', sortable: true },
-  { title: 'Created at', key: 'createdAt', sortable: true },
+  { title: 'Finished at', key: 'finishedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
+  { title: 'Updated at', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'lg' as const },
+  { title: 'Created at', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function formatAt(iso: string | null): string {
   if (!iso) return '—'
@@ -40,7 +42,12 @@ function formatAt(iso: string | null): string {
     />
 
     <v-card v-if="journey" flat border rounded="lg" class="mt-4">
-      <v-data-table :headers="headers" :items="runs" :items-per-page="10">
+      <v-data-table :headers="visibleHeaders" :items="runs" :items-per-page="10">
+        <template v-slot:item.name="{ item }">
+          {{ item.name }}
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('finishedAt') && item.finishedAt" class="text-caption text-medium-emphasis">Finished {{ formatAt(item.finishedAt) }}</div>
+        </template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />
         </template>

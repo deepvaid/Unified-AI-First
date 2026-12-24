@@ -195,4 +195,23 @@ function onUpdate(value: unknown) {
 .mp-segmented--sm :deep(.v-btn .v-icon) {
   font-size: var(--mp-fontSize-16);
 }
+
+/* Under a finger the small control takes the md height, its segments the whole of it. */
+@media (pointer: coarse) {
+  .mp-segmented--sm {
+    min-height: var(--mp-component-segmented-height-md);
+  }
+
+  .mp-segmented--sm :deep(.v-btn) {
+    height: var(--mp-component-segmented-itemHeight-md) !important;
+    min-width: var(--mp-component-control-height) !important;
+  }
+
+  .mp-segmented :deep(.v-btn)::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(-1 * var(--mp-component-segmented-padding));
+    inset-inline: 0;
+  }
+}
 </style>

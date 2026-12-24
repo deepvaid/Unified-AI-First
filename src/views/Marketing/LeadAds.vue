@@ -12,6 +12,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 /**
  * Meta Lead Ads → contact-list sync rules. Rebuilt from UAT `/social_leads`;
@@ -44,15 +45,16 @@ const loading = ref(false)
 const loadError = ref(false)
 
 const headers = [
-  { title: 'Lead ad', key: 'name', sortable: true, minWidth: '240px' },
-  { title: 'Facebook page', key: 'page' },
-  { title: 'Lead form', key: 'leadForm' },
-  { title: 'Contact lists', key: 'lists' },
-  { title: 'Status', key: 'status', minWidth: '128px' },
-  { title: 'Created', key: 'createdAt', sortable: true, minWidth: '130px' },
-  { title: 'Updated', key: 'updatedAt', sortable: true, minWidth: '130px' },
+  { title: 'Lead ad', key: 'name', sortable: true, minWidth: '160px', width: '35%' },
+  { title: 'Facebook page', key: 'page', minWidth: '200px', hideBelow: 'md' as const },
+  { title: 'Lead form', key: 'leadForm', minWidth: '150px', hideBelow: 'lg' as const },
+  { title: 'Contact lists', key: 'lists', hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', minWidth: '128px', hideBelow: 'sm' as const },
+  { title: 'Created', key: 'createdAt', sortable: true, minWidth: '130px', hideBelow: 'lg' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, minWidth: '130px', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -106,6 +108,17 @@ function toggleStatus(ad: LeadAd) {
   store.setStatus(ad.id, next)
   toast.success(next === 'Active' ? `"${ad.name}" is now syncing leads` : `"${ad.name}" has stopped syncing leads`)
 }
+
+/** The status switch: in its own column, or under the name where there is no room for one. */
+const statusSwitch = (ad: LeadAd) => ({
+  modelValue: ad.status === 'Active',
+  label: ad.status,
+  ariaLabel: `${ad.name} — ${ad.status === 'Active' ? 'syncing, switch off to pause' : 'paused, switch on to sync'}`,
+  color: 'primary',
+  density: 'compact' as const,
+  hideDetails: true,
+  inset: true,
+})
 
 // ── Delete ──────────────────────────────────────────────────────────
 const confirmDelete = ref(false)
@@ -171,7 +184,7 @@ const deleteMessage = computed(() => {
 
       <v-data-table
         v-else
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filtered"
         :items-per-page="10"
         hover
@@ -181,6 +194,11 @@ const deleteMessage = computed(() => {
       >
         <template #item.name="{ item }">
           <button type="button" class="la-name" @click="editLeadAd(item)">{{ item.name }}</button>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('leadForm')" class="text-caption text-medium-emphasis">Form: {{ store.leadFormById(item.leadFormId)?.name ?? '—' }}</div>
+          <div v-if="!isVisible('page')" class="text-caption text-medium-emphasis">Page: {{ pageLabel(item) }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ formatDate(item.updatedAt) }}</div>
+          <v-switch v-if="!isVisible('status')" v-bind="statusSwitch(item)" class="la-status" @update:model-value="toggleStatus(item)" />
         </template>
 
         <template #item.page="{ item }">
@@ -214,17 +232,7 @@ const deleteMessage = computed(() => {
         </template>
 
         <template #item.status="{ item }">
-          <v-switch
-            :model-value="item.status === 'Active'"
-            :label="item.status"
-            :aria-label="`${item.name} — ${item.status === 'Active' ? 'syncing, switch off to pause' : 'paused, switch on to sync'}`"
-            color="primary"
-            density="compact"
-            hide-details
-            inset
-            class="la-status"
-            @update:model-value="toggleStatus(item)"
-          />
+          <v-switch v-bind="statusSwitch(item)" class="la-status" @update:model-value="toggleStatus(item)" />
         </template>
 
         <template #item.createdAt="{ item }">

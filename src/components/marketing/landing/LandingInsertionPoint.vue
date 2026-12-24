@@ -105,6 +105,19 @@ function pick(type: LandingPageBlockType) {
   opacity: 1;
   transform: scale(1);
 }
+/* No pointer to hover with: the button is always there, and catches more than it draws. */
+@media (hover: none) {
+  .lip__pill {
+    position: relative;
+    opacity: 1;
+    transform: none;
+  }
+  .lip__pill::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--mp-space-8));
+  }
+}
 .lip__pill:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

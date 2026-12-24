@@ -17,6 +17,7 @@ import MaropayStoreMark from '@/components/maropay/MaropayStoreMark.vue'
 import MaropayStoreNag from '@/components/maropay/MaropayStoreNag.vue'
 import MaropaySupportAlert from '@/components/maropay/MaropaySupportAlert.vue'
 import MaropayTaskList from '@/components/maropay/MaropayTaskList.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { toDecimal } from '@/maropay/money'
@@ -176,11 +177,12 @@ const recentPayments = computed(() => {
 const PAYMENT_HEADERS = [
   { title: 'Customer', key: 'customer', sortable: false },
   { title: 'Amount', key: 'amount', align: 'end' as const, sortable: false },
-  { title: 'Paid with', key: 'method', sortable: false },
-  { title: 'Status', key: 'status', sortable: false },
-  { title: 'Store', key: 'store', sortable: false },
-  { title: 'Date', key: 'date', align: 'end' as const, sortable: false },
+  { title: 'Paid with', key: 'method', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Store', key: 'store', sortable: false, hideBelow: 'md' as const },
+  { title: 'Date', key: 'date', align: 'end' as const, sortable: false, hideBelow: 'md' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(PAYMENT_HEADERS)
 const DATE_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 function openStore(): void {
@@ -252,8 +254,8 @@ function openPayout(payoutId: string): void {
 </script>
 
 <template>
-  <!-- ── Discovery: before setup starts ─────────────────────────── -->
   <div v-if="discovering" class="d-flex flex-column gap-5">
+    <!-- ── Discovery: before setup starts ─────────────────────────── -->
     <MpPageHeader
       title="Maropay"
       :emphasis="dismissed ? 'default' : 'prominent'"
@@ -348,8 +350,8 @@ function openPayout(payoutId: string): void {
     </div>
   </div>
 
-  <!-- ── Set up or live ─────────────────────────────────────────── -->
   <div v-else class="d-flex flex-column gap-5">
+    <!-- ── Set up or live ─────────────────────────────────────────── -->
     <MpPageHeader title="Maropay" :subtitle="subtitle">
       <template #actions>
         <!-- hide-details: a toolbar control with no message of its own, kept flush at control height. -->
@@ -522,14 +524,21 @@ function openPayout(payoutId: string): void {
       </MpSectionHeader>
       <v-data-table
         v-if="recentPayments.length"
-        :headers="PAYMENT_HEADERS"
+        :headers="visibleHeaders"
         :items="recentPayments"
         item-value="id"
         hide-default-footer
         class="maropay-overview__payments"
         @click:row="(_: unknown, row: { item: (typeof recentPayments)[number] }) => openPayment(row.item.id)"
       >
-        <template #item.customer="{ item }"><span class="font-weight-medium">{{ item.customer.name }}</span></template>
+        <template #item.customer="{ item }">
+          <span class="font-weight-medium" :class="{ 'text-break': !isVisible('status') }">{{ item.customer.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('method')" class="text-caption text-medium-emphasis">{{ item.methodLabel }}</div>
+          <div v-if="!isVisible('store')" class="text-caption text-medium-emphasis">{{ maropay.channelName(item.channelId) }}</div>
+          <div v-if="!isVisible('date')" class="text-caption text-medium-emphasis">{{ DATE_TIME.format(new Date(item.createdAt)) }}</div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="PAYMENT_STATUS_LABELS[item.status]" type="payment" size="sm" /></div>
+        </template>
         <template #item.amount="{ item }">
           <MaropayMoney :amount="item.amount" :class="{ 'mp-strike': item.status === 'refunded' }" />
         </template>

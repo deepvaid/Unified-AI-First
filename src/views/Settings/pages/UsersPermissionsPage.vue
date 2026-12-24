@@ -18,7 +18,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { formatAgo } from '@/composables/useRelativeTime'
 import { PRODUCT_META, type ProductKey, type UserAccount } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 const rbac = useRbacStore()
@@ -111,6 +111,9 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
+const shownUsers = computed(() => matchingRows(filteredUsers.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownUsers.value.filter(u => u.selectable)))
 
 function roleChips(user: UserAccount) {
   const names = user.roleIds.map(id => rbac.roleById(id)?.name ?? '').filter(Boolean)
@@ -225,7 +228,7 @@ const selectedActive = computed(() => selectedUsers.value.filter(u => u.status =
 const bulkAssignGroups = computed(() => rbac.assignableRoles.filter(g => !g.locked))
 
 function selectAll() {
-  selected.value = filteredUsers.value.filter(u => u.selectable).map(u => u.id)
+  selected.value = withAllShown.value
 }
 
 function bulkAssignRole(roleId: string) {
@@ -275,7 +278,7 @@ function bulkDeactivate() {
         search-placeholder="Search name, email, or role"
         :headers="headers"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredUsers, visibleHeaders, search)"
+        :total-count="shownUsers.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -295,8 +298,9 @@ function bulkDeactivate() {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredUsers"
+        :items="shownUsers"
         :search="search"
+        no-filter
         item-value="id"
         item-selectable="selectable"
         show-select
@@ -340,11 +344,11 @@ function bulkDeactivate() {
               </div>
               <div class="user-identity__email">{{ (item as UserRow).email }}</div>
               <!-- Roles and Status fold in here when the table has no room for their columns. -->
-              <div v-if="!isVisible('roleNames') && (item as UserRow).roleNames" class="user-identity__roles">
+              <div v-if="folded('roleNames') && (item as UserRow).roleNames" class="user-identity__roles">
                 {{ (item as UserRow).roleNames }}
               </div>
               <MpStatusChip
-                v-if="!isVisible('status')"
+                v-if="folded('status')"
                 :status="statusLabel((item as UserRow).status)"
                 type="general"
                 size="sm"
@@ -463,7 +467,7 @@ function bulkDeactivate() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredUsers.filter(u => u.selectable).length"
+      :total="withAllShown.length"
       @clear="selected = []"
       @select-all="selectAll"
     >

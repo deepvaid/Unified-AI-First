@@ -187,8 +187,8 @@ function confirmDiscard() {
     </MpPageHeader>
 
     <v-row class="flex-grow-1" dense>
-      <v-col cols="12" md="8">
-        <v-card variant="flat" border rounded="lg" class="pa-4 mb-4">
+      <v-col cols="12" lg="8">
+        <v-card variant="flat" border rounded="lg" class="mp-card-inset mb-4">
           <MpFormSection title="Menu details" />
           <MpFormGrid>
             <v-text-field
@@ -205,7 +205,7 @@ function confirmDiscard() {
           </MpFormGrid>
         </v-card>
 
-        <v-card variant="flat" border rounded="lg" class="pa-4">
+        <v-card variant="flat" border rounded="lg" class="mp-card-inset">
           <div class="d-flex align-center justify-space-between mb-3">
             <div>
               <div class="text-subtitle-2 font-weight-bold">Menu items</div>
@@ -280,9 +280,9 @@ function confirmDiscard() {
         </v-card>
       </v-col>
 
-      <v-col cols="12" md="4">
+      <v-col cols="12" lg="4">
         <div class="editor-rail">
-          <v-card variant="flat" border rounded="lg" class="pa-4 mb-4">
+          <v-card variant="flat" border rounded="lg" class="mp-card-inset mb-4">
             <MpFormGrid>
               <v-select
                 v-model="draft.status"
@@ -360,7 +360,8 @@ function confirmDiscard() {
   top: var(--mp-space-16);
 }
 
-@media (max-width: 960px) {
+/* The two columns stack until lg: the store rail takes its share of the window. */
+@media (max-width: 1279.98px) {
   .editor-rail {
     position: static;
   }
