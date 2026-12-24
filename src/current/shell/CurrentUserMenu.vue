@@ -4,7 +4,8 @@
 // user-menu rows (_user-menu-rows.scss). Sample identity; the accounts are the live switcher's.
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAppTheme } from '@/composables/useAppTheme'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { cur } from '../paths'
 import { SAMPLE_USER } from '../kit/seed'
 
@@ -149,13 +150,15 @@ function switchTo(id: string) {
           <div class="um-item">
             <v-icon class="um-item__icon" size="20">sun-moon</v-icon>
             <div class="um-item__body"><div class="um-item__title">Theme</div><div class="um-item__sub">Toggle light or dark mode</div></div>
-            <v-switch
-              :model-value="mode === 'dark'"
-              aria-label="Dark mode"
-              hide-details
-              density="compact"
-              class="ml-auto flex-grow-0"
-              @update:model-value="setMode($event ? 'dark' : 'light')"
+            <MpSegmentedControl
+              :model-value="mode"
+              ariaLabel="Theme"
+              class="ml-auto"
+              :items="[
+                { value: 'light', icon: 'sun', label: 'Light theme' },
+                { value: 'dark', icon: 'moon', label: 'Dark theme' },
+              ]"
+              @update:model-value="(v) => { if (v) setMode(v as ThemeMode) }"
             />
           </div>
         </div>
@@ -214,7 +217,8 @@ function switchTo(id: string) {
 }
 
 .cur-user-card {
-  width: var(--mp-component-toolbar-searchWidth);
+  width: var(--mp-component-menu-panelWidth);
+  max-width: 100%;
   max-height: calc(100vh - var(--mp-space-80));
   overflow-y: auto;
   background: var(--surface-primary);
@@ -225,6 +229,7 @@ function switchTo(id: string) {
 }
 
 .cur-user-card--switcher {
+  width: var(--mp-component-toolbar-searchWidth);
   padding-top: var(--mp-space-8);
 }
 

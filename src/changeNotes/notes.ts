@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-theme-control',
+    date: '2026-12-24',
+    title: 'The current app’s theme control has a sun and a moon',
+    body: 'In the current app’s user menu, Theme is now two buttons, a sun for light and a moon for dark, as on the live app and in the rest of this prototype. Before, it was a plain on/off switch.',
+    area: 'Platform',
+  },
+  {
     id: 'dashboard-switch-stays-put',
     date: '2026-12-24',
     title: 'The dashboard switch stays put in the current app',
