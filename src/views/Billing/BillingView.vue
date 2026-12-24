@@ -65,7 +65,7 @@ const owner = computed(() => accountsStore.activeAccount.owner)
 
 /** The clouds the plan gives, as the route gate has them; a trial's while it runs. */
 const openClouds = computed<readonly PlgCloud[]>(() => {
-  if (!plg.isTrial) return paidClouds(plg.active)
+  if (!plg.isTrial) return [...paidClouds(plg.active), ...plg.trialClouds]
   return plg.isExpired ? [] : TRIAL_CLOUDS
 })
 
@@ -193,7 +193,7 @@ const statusStrip = computed(() => {
     return {
       tone: 'warning' as const,
       icon: 'triangle-alert',
-      text: new Set(renewals(s)).size > 1
+      text: new Set(renewals(s)).size > 1 || plg.trialClouds.length
         ? `Your subscription is cancelled. Each cloud stays open until the date on its card, the last until ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`
         : `Your subscription is cancelled. You keep full access until ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}.`,
       actionLabel: 'Resume subscription',
@@ -264,6 +264,7 @@ const bannerMeta = computed(() => {
   if (s.status === 'active' && s.renewsAt) {
     parts.push(`${new Set(renewals(s)).size > 1 ? 'Next renewal' : 'Renews'} ${formatDate(s.renewsAt)}`)
   }
+  if (plg.trialClouds.length) parts.push(`${plg.trialClouds.length === 1 ? '1 cloud' : `${plg.trialClouds.length} clouds`} on trial until ${formatDate(s.trialEndsAt)}`)
   return parts.join(' · ')
 })
 
@@ -271,8 +272,9 @@ const bannerMeta = computed(() => {
 
 const subscriptionCards = computed(() => {
   const s = plg.active
-  const clouds = plg.isTrial ? TRIAL_CLOUDS : paidClouds(s)
+  const clouds = plg.isTrial ? TRIAL_CLOUDS : [...paidClouds(s), ...plg.trialClouds]
   return clouds.map((cloud) => {
+    const onTrial = plg.isTrial || !s.tiers[cloud]
     const catalog = PLAN_CATALOG.find(c => c.cloud === cloud)!
     const tier = s.tiers[cloud]
     const planDef = tier ? catalog.plans.find(p => p.tier === tier) : undefined
@@ -280,7 +282,10 @@ const subscriptionCards = computed(() => {
 
     let chipText = 'Active'
     let chipColor = 'success'
-    if (s.status === 'grace') {
+    if (!plg.isTrial && onTrial) {
+      chipText = `Trial until ${formatDate(s.trialEndsAt)}`
+      chipColor = 'primary'
+    } else if (s.status === 'grace') {
       chipText = 'Payment failed'
       chipColor = 'error'
     } else if (s.status === 'cancelled_pending') {
@@ -295,11 +300,11 @@ const subscriptionCards = computed(() => {
       cloud,
       name: catalog.name,
       icon: catalog.icon,
-      planLabel: plg.isTrial ? 'Free Trial' : (planDef?.name ?? 'Free Trial'),
+      planLabel: onTrial ? 'Free Trial' : (planDef?.name ?? 'Free Trial'),
       price: planDef ? priceLabel(planPrice(planDef, term.cycle), term.cycle) : null,
-      startDate: formatDate(term.startedAt),
+      startDate: !plg.isTrial && onTrial ? null : formatDate(term.startedAt),
       cycleLabel: term.cycle === 'annual' ? 'Annual' : 'Monthly',
-      renews: !plg.isTrial && s.status === 'active' && term.renewsAt ? formatDate(term.renewsAt) : null,
+      renews: !onTrial && s.status === 'active' && term.renewsAt ? formatDate(term.renewsAt) : null,
       chipText,
       chipColor,
       canDowngrade: !plg.isTrial && !!tier && tierRank(tier) > 0,
@@ -425,7 +430,7 @@ function usageRow(label: string, meter: { used: number; limit: number }) {
 }
 
 const usageRows = computed(() => {
-  const u = plg.active.usage
+  const u = plg.usage
   return [
     usageRow('Emails Sent', u.emailSends),
     usageRow('SMS Sent', u.sms),
@@ -498,7 +503,7 @@ const usageRows = computed(() => {
               </div>
               <div class="subscription-card__meta">Plan: {{ card.planLabel }}</div>
               <div v-if="card.price" class="subscription-card__meta">Price: {{ card.price }}</div>
-              <div class="subscription-card__meta">Start date: {{ card.startDate }}</div>
+              <div v-if="card.startDate" class="subscription-card__meta">Start date: {{ card.startDate }}</div>
               <div v-if="card.price" class="subscription-card__meta">Billing cycle: {{ card.cycleLabel }}</div>
               <div v-if="card.renews" class="subscription-card__meta">Renews: {{ card.renews }}</div>
               <div class="subscription-card__actions">

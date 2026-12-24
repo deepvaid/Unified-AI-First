@@ -380,18 +380,19 @@ export const useOnboardingStore = defineStore('onboarding', () => {
 
   /**
    * Clouds the visible plan draws from:
-   * paid → purchased tiers (retail counts as commerce); trial → chosen goal ∩ subscribed;
+   * paid → purchased tiers (retail counts as commerce) and what is still on trial for the goal; trial → chosen goal ∩ subscribed;
    * no goal yet (or "explore") → every subscribed cloud.
    */
   const planClouds = computed<Set<PlgCloud>>(() => {
+    const goalClouds = goal.value ? GOAL_CLOUDS[goal.value] : null
     if (!plg.isTrial) {
-      const tiers = Object.keys(plg.active.tiers) as PlgCloud[]
+      const onTrial = plg.trialClouds.filter((cloud) => !goalClouds || goalClouds.includes(cloud))
+      const tiers = [...(Object.keys(plg.active.tiers) as PlgCloud[]), ...onTrial]
       const clouds = new Set<PlgCloud>()
       for (const tier of tiers) clouds.add(tier === 'retail' ? 'commerce' : tier)
       // Defensive: an account with no tier data falls back to its subscriptions.
       return clouds.size ? clouds : subscribedClouds.value
     }
-    const goalClouds = goal.value ? GOAL_CLOUDS[goal.value] : null
     if (!goalClouds) return subscribedClouds.value
     return new Set(goalClouds.filter((cloud) => subscribedClouds.value.has(cloud)))
   })

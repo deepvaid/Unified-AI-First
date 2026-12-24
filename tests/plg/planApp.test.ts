@@ -23,6 +23,7 @@ const { nextTick } = await import('vue')
 const { createPinia, setActivePinia, disposePinia, getActivePinia } = await import('pinia')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { usePlgStore } = await import('@/stores/usePlg')
+const { useOnboardingStore } = await import('@/stores/useOnboarding')
 const { metaAccess } = await import('@/router/access')
 const { cartNotes, termOf } = await import('@/plg/plan')
 
@@ -96,6 +97,65 @@ test('Marketing and Service pages close when a signed-up trial ends, and open ag
   assert.deepEqual(pages(early.accounts), ['marketing', 'service'])
   early.plg.states[early.id]!.trialEndsAt = new Date(Date.now() - 1000).toISOString()
   assert.deepEqual(pages(early.accounts), [])
+})
+
+test('a cloud bought early ends nothing: the rest of the trial stays open, with its limits, until the day it ends', async () => {
+  const { accounts, plg, id } = signUp()
+  const trial = { ...plg.entitlements }
+  plg.activatePaidPlan({ selections: { marketing: 'build' }, cycle: 'monthly' })
+  assert.deepEqual(open(accounts), ['marketing', 'commerce', 'service'])
+  assert.deepEqual(plg.trialClouds, ['commerce', 'service'])
+  assert.deepEqual([plg.entitlements.storeLimit, plg.entitlements.chatbotLimit, plg.entitlements.davinciAi, plg.entitlements.aiTokenLimit], [trial.storeLimit, trial.chatbotLimit, true, trial.aiTokenLimit])
+  assert.deepEqual([plg.usage.stores.limit, plg.usage.chatbots.limit], [trial.storeLimit, trial.chatbotLimit])
+  plg.activatePaidPlan({ selections: { service: 'professional' }, cycle: 'annual' })
+  assert.deepEqual(plg.trialClouds, ['commerce'])
+  assert.ok(plg.entitlements.chatbotLimit !== trial.chatbotLimit, 'a bought cloud has its own limits')
+  await nextTick()
+  assert.deepEqual(open(startApp(id).accounts), ['marketing', 'commerce', 'service'], 'after a refresh')
+
+  const later = startApp(id)
+  later.plg.states[id]!.trialEndsAt = new Date(Date.now() - 1000).toISOString()
+  assert.deepEqual(open(later.accounts), ['marketing', 'service'])
+  assert.deepEqual([later.plg.trialClouds, later.plg.entitlements.storeLimit, later.plg.usage.stores.limit], [[], 0, 0])
+
+  // A sample account has no trial to keep.
+  const sample = startApp('2000295')
+  sample.plg.activatePaidPlan({ selections: { commerce: 'essential' }, cycle: 'monthly' })
+  assert.deepEqual([open(sample.accounts), sample.plg.trialClouds], [['commerce'], []])
+})
+
+test('an early purchase: no limit stays no limit, and the guide keeps the clouds on trial', () => {
+  const { plg } = signUp()
+  const guide = useOnboardingStore()
+  const tasks = guide.planTasks.length
+  plg.activatePaidPlan({ selections: { marketing: 'enterprise' }, cycle: 'monthly' })
+  assert.deepEqual([plg.entitlements.aiTokenLimit, plg.usage.aiTokens.limit], [-1, -1])
+  assert.deepEqual([plg.entitlements.skuLimit, plg.usage.skus.limit], [1_000, 1_000])
+  assert.equal(guide.planTasks.length, tasks)
+})
+
+test('the end of a trial is announced for the clouds that will close', () => {
+  const { plg, id } = signUp()
+  plg.activatePaidPlan({ selections: { marketing: 'essential' }, cycle: 'monthly' })
+  assert.equal(plg.isExpiring, false)
+  plg.states[id]!.trialEndsAt = new Date(Date.now() + 2 * 86_400_000).toISOString()
+  assert.deepEqual([plg.isExpiring, plg.isExpired], [true, false])
+  plg.activatePaidPlan({ selections: { commerce: 'essential', service: 'essential' }, cycle: 'monthly' })
+  assert.equal(plg.isExpiring, false, 'nothing is left to close')
+})
+
+test('demo states change nothing for a sample account, and give a signed-up one no second trial', () => {
+  memory.clear()
+  const { plg } = startApp('2000290')
+  plg.applyDemoPreset('paid-enterprise')
+  assert.deepEqual([plg.trialClouds, plg.entitlements.aiTokenLimit, plg.entitlements.skuLimit], [[], -1, -1])
+  const own = signUp()
+  for (const preset of ['paid-build', 'grace'] as const) {
+    own.plg.applyDemoPreset(preset)
+    assert.deepEqual(own.plg.trialClouds, [], preset)
+    own.plg.states[own.id]!.tiers = {}
+    assert.deepEqual(open(own.accounts), [], preset)
+  }
 })
 
 test('a demo state for a trial leaves a demo account as open as it was', () => {

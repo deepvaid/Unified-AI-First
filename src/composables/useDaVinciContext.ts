@@ -146,6 +146,7 @@ export function useDaVinciContext() {
         .filter(([, tier]) => tier)
         .map(([cloud, tier]) => `${cloud} ${tier}`)
       if (tiers.length) lines.push(`Plan: paid — ${tiers.join(', ')}`)
+      if (plg.trialClouds.length) lines.push(`Still on the free trial: ${plg.trialClouds.join(', ')} — ${plg.daysLeft} day${plg.daysLeft === 1 ? '' : 's'} left`)
     }
 
     // Guided-setup grounding — lets Gemini anchor open questions to where the
