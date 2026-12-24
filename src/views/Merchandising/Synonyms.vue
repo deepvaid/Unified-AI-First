@@ -249,7 +249,9 @@ function askDelete(item: Synonym) {
 
 function doDelete() {
   if (pendingDelete.value) {
-    store.deleteSynonyms([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deleteSynonyms([id])
+    selected.value = selected.value.filter(s => s !== id)
     toast.info('Synonym deleted')
   }
   pendingDelete.value = null

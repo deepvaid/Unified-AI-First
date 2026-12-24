@@ -15,20 +15,20 @@ import DemoTourCard from './DemoTourCard.vue'
  * checkout has its form down that edge and nothing at the other, so there it sits at the end.
  * On the Da Vinci page an offered tour is that page's own button, so the card waits. It also waits
  * where it would lie on Da Vinci's message box, at the foot of the window: on the full conversation,
- * and on a phone while Da Vinci is open over the page.
+ * on the Da Vinci page below desktop, and on a phone while Da Vinci is open over the page.
  */
 const tour = useDemoTourStore()
 const nav = useDemoTourNav()
 const route = useRoute()
 const { mainRect } = useLayout()
-const { width } = useDisplay()
+const { width, mdAndDown } = useDisplay()
 const copilot = useCopilotStore()
 
 const atEnd = computed(() => !!route.meta.minimalChrome)
 // Narrower than an upright tablet, the card and Da Vinci's drawer do not fit side by side.
 const narrow = computed(() => width.value < 744)
 const waits = computed(() => route.name === 'DaVinciCopilot'
-  || (route.name === 'DaVinciExperience' && (tour.isOffered || narrow.value))
+  || (route.name === 'DaVinciExperience' && (tour.isOffered || mdAndDown.value))
   || (narrow.value && copilot.isOpen))
 const shown = computed(() => !!tour.progress && !waits.value)
 // A tour started from Da Vinci there: its drawer makes way for the first step.

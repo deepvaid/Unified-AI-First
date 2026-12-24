@@ -165,7 +165,9 @@ function doDelete() {
     selected.value = []
     notify(`${count} gift card${count === 1 ? '' : 's'} deleted`)
   } else if (pendingDelete.value) {
-    store.deleteGiftCards([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deleteGiftCards([id])
+    selected.value = selected.value.filter(s => s !== id)
     notify('Gift card deleted')
   }
   pendingDelete.value = null
@@ -180,7 +182,8 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredCards.value.filter(c => selected.value.includes(c.id)) : filteredCards.value
+  // Every ticked card, also the ones an earlier search ticked and this one hides: the bar counts them all.
+  const rows = selected.value.length ? store.customGiftCards.filter(c => selected.value.includes(c.id)) : filteredCards.value
   downloadCsv('Custom_Gift_Cards_Export', rows, [
     { title: 'Code', value: 'code' },
     { title: 'Contact', value: 'contact' },
@@ -304,7 +307,8 @@ function notify(text: string) { toast.success(text) }
 
         <template v-slot:item.balance="{ item }">
           <div class="gift-balance">
-            <span class="font-weight-bold text-body-2">{{ money(item.balance) }}</span>
+            <span class="font-weight-bold text-body-2">{{ money(item.balance) }}</span>{{ ' ' }}
+            <span v-if="!isVisible('initialValue')" class="d-inline-block text-caption text-medium-emphasis">of {{ money(item.initialValue) }}</span>
             <v-progress-linear
               :aria-label="`Balance: ${money(item.balance)} of ${money(item.initialValue)}`"
               :model-value="(item.balance / item.initialValue) * 100"

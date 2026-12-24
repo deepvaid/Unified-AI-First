@@ -303,7 +303,9 @@ function confirmDelete() {
     selected.value = []
     toast.success('Contacts deleted')
   } else if (pendingContact.value) {
-    store.deleteContact(pendingContact.value.id)
+    const { id } = pendingContact.value
+    store.deleteContact(id)
+    selected.value = selected.value.filter(s => s !== id)
     toast.success('Contact deleted')
   }
   pendingContact.value = null
