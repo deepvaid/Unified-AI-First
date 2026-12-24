@@ -42,7 +42,6 @@ import { goalWindow } from '@/profit/goals'
 import { BUSINESS } from '@/business/profile'
 import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
-import { STORE_PRODUCTS } from '@/business/storeSales'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
 import { hasResults } from '@/marketing/campaignRules'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
@@ -378,10 +377,6 @@ export function useWidgetData(
     /** What the shop kept of completed register sales: a part refund comes off, as on Retail home. */
     const kept = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + parseFloat(sale.total) - amountRefunded(sale), 0)
     const itemsIn = (sales: Sale[]) => sales.reduce((sum, sale) => sum + sale.lineItems.reduce((n, line) => n + line.qty, 0), 0)
-    const costOf = new Map(STORE_PRODUCTS.map((product) => [product.sku, product.cost]))
-    /** What the shop made on the completed sales: what each line sold for, less what it cost and what was given back. */
-    const profitOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum - amountRefunded(sale) + sale.lineItems.reduce(
-      (lines, line) => lines + line.qty * (parseFloat(line.price) * (1 - line.discountPct / 100) - (costOf.get(line.sku) ?? 0)), 0), 0)
     /** What markdowns at the till took off, and the shelf value they came off. */
     const markdownsOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => {
       sale.lineItems.forEach((line) => {
@@ -885,7 +880,7 @@ export function useWidgetData(
       }
       case 'retail_gross_profit': {
         const sales = retailSales()
-        return retailKpi(profitOn(sales.current), profitOn(sales.previous), 'currency', 'Revenue minus COGS')
+        return retailKpi(profit.grossProfitOn(sales.current), profit.grossProfitOn(sales.previous), 'currency', 'Net revenue less cost of goods')
       }
       case 'retail_discounted': {
         const sales = retailSales()

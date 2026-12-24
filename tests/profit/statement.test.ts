@@ -132,12 +132,13 @@ test('payment fees follow how each sale was paid; a marketplace charges its sell
 test('shipping is a cost per order sent, an estimate until the merchant gives their own', () => {
   const facts = business()
   const estimate = buildStatement(facts, facts, none, whole)
-  assert.deepEqual(estimate.detail.shipping, { orders: 4, perOrder: BUSINESS.shippingCostPerOrder, estimated: true })
-  assert.equal(lineOf(estimate, 'shipping').amount, -Math.round(4 * BUSINESS.shippingCostPerOrder))
+  // Four kept, and the one refunded after it was sent.
+  assert.deepEqual(estimate.detail.shipping, { orders: 5, perOrder: BUSINESS.shippingCostPerOrder, estimated: true })
+  assert.equal(lineOf(estimate, 'shipping').amount, -Math.round(5 * BUSINESS.shippingCostPerOrder))
   assert.equal(lineOf(estimate, 'shipping').provenance, 'estimated')
 
   const own = buildStatement(facts, facts, { ...none, shippingCostPerOrder: 12.5 }, whole)
-  assert.equal(lineOf(own, 'shipping').amount, -50)
+  assert.equal(lineOf(own, 'shipping').amount, -63)
   assert.deepEqual([lineOf(own, 'shipping').provenance, lineOf(own, 'shipping').source], ['entered', 'Your cost per order'])
 })
 

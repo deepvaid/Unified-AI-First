@@ -261,13 +261,17 @@ test('a full refund keeps the goods’ cost, unless they went back into stock or
 
   const shipped = find((o) => paid(o) && !o.pos && o.fulfillmentStatus === 'Shipped' && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
   let before = cost()
+  const sent = () => profit.statementFor(0).detail.shipping.orders
+  const orders = sent()
   refund(shipped)
   assert.ok(Math.abs(cost() - before) < 0.01, 'only the money went back')
+  assert.equal(sent(), orders, 'and what sending it cost stays')
 
   const waiting = find((o) => paid(o) && !o.pos && commerce.isToSend(o) && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
   before = cost()
   refund(waiting)
   assert.ok(before - cost() > 100, 'it never left')
+  assert.equal(sent(), orders, 'nor was it counted as sent')
 
   const till = () => find((o) => paid(o) && !!o.pos && o.lineItems.length > 0)
   for (const [restockAt, kept] of [['loc-bondi', false], [undefined, true]] as const) {

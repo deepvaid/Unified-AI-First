@@ -25,6 +25,7 @@ const { createPinia, setActivePinia } = await import('pinia')
 const { useWidgetData, getDateWindow } = await import('@/composables/useWidgetData')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useCampaignsStore } = await import('@/stores/useCampaigns')
+const { useProfitStore } = await import('@/stores/useProfit')
 const { useAnalyticsStore } = await import('@/stores/useAnalytics')
 const { averageRate, openRate } = await import('@/marketing/campaignRates')
 const { localDateKey } = await import('@/utils/localDate')
@@ -159,6 +160,19 @@ test('a line has a name for every point', () => {
     }
   }
   assert.equal(read('kpi', 'commerce_revenue', { rangePreset: 'black_friday_cyber_monday' }).sparklineLabels!.length, 4)
+})
+
+test('Retail gross profit is the Profit report\'s figure for in-store sales, and follows its refund rule', () => {
+  const card = () => read('kpi', 'retail_gross_profit').value!
+  const profit = useProfitStore()
+  const report = () => { const { revenue, cogs } = profit.groupsFor(0, 'channel').find((group) => group.label === 'POS')!.statement.detail; return revenue.net - cogs.known - cogs.estimated }
+  near(card(), report())
+  const paid = () => commerce.posOrders.find((order) => order.status === 'Completed' && order.paymentStatus === 'Paid' && order.lineItems.length === 1 && order.date >= localDateKey(new Date(Date.now() - 20 * 86_400_000)))!
+  for (const restockAt of ['loc-bondi', undefined]) {
+    const sale = paid()
+    commerce.refundPosOrder(sale.id, { units: sale.lineItems.map((line) => line.qty), restockAt })
+    near(card(), report(), restockAt ? 'back on the shelf' : 'not fit to sell')
+  }
 })
 
 test('a part refund at the till comes off every card that shows the store\'s sales', () => {

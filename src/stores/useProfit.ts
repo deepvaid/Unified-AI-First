@@ -99,9 +99,10 @@ export const useProfitStore = defineStore('profit', () => {
         qty: line.qty,
       }
     })
-    // Refunded in full after the goods left: the money went back, the goods only if they are in stock again.
-    const left = () => kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status)
-    const lost = order.paymentStatus === 'Refunded' && left() ? linesOf(0).filter((line) => line.cost || line.sold) : []
+    // Refunded in full after the goods left: the money went back, the goods only if they are in stock again. What sending them cost stays spent.
+    const refundedInFull = order.paymentStatus === 'Refunded'
+    const left = (counts || refundedInFull) && (kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status))
+    const lost = refundedInFull && left ? linesOf(0).filter((line) => line.cost || line.sold) : []
     const tax = charged * (1 - share)
     const source = analytics.orderSources.get(order.id)
     return {
@@ -118,7 +119,7 @@ export const useProfitStore = defineStore('profit', () => {
       payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
-      shipped: kind !== 'store' && order.fulfillmentStatus === 'Shipped',
+      shipped: kind !== 'store' && left,
       paidSource: isPaidSource(source) ? source : null,
       daysAgo,
       returning: analytics.returningOrderIds.has(order.id),
@@ -289,8 +290,16 @@ export const useProfitStore = defineStore('profit', () => {
     return splitStatements.value[by][window]!
   }
 
+  /** Net revenue less cost of goods on some of the account's orders, worked out as the statement does. */
+  function grossProfitOn(orders: readonly Order[]): number {
+    const rows = orders.map((order) => toFact(order, 0))
+    const { revenue, cogs } = buildStatement(rows, rows, inputs.value, { whole: false, adSpend: adSpendBetween(0, 0) }).detail
+    return revenue.net - cogs.known - cogs.estimated
+  }
+
   return {
     inputs,
+    grossProfitOn,
     ownerView, viewFor,
     targets, goalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,

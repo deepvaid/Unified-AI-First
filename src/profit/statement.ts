@@ -50,7 +50,7 @@ export interface SaleFact {
   payment: PaymentKind
   /** A sale paid in more than one way: what each way paid. Absent: `payment` paid it all. */
   payments?: Array<{ kind: PaymentKind; amount: number }>
-  /** A web or marketplace order that has left the warehouse: it cost a label and a box. */
+  /** A web or marketplace order that was paid for and has left the warehouse: it cost a label and a box, also when it was refunded since. */
   shipped: boolean
   /** The ad source that brought it, if one did. */
   paidSource: PaidSource | null
@@ -215,7 +215,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
   }).sort((a, b) => b.fee - a.fee)
 
   // Shipping and packaging: a cost per order sent.
-  const sent = kept.filter((fact) => fact.shipped && fact.kind !== 'store').length
+  const sent = scope.filter((fact) => fact.shipped && fact.kind !== 'store').length
   const perOrder = inputs.shippingCostPerOrder ?? BUSINESS.shippingCostPerOrder
 
   // Marketing: each ad source's spend, by the scope's part of the revenue that source brought.
