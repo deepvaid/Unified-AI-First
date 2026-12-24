@@ -85,4 +85,10 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 body:has(.mp-floating-bulk-bar.is-visible) .demo-tour-host {
   inset-block: var(--mp-space-12) auto;
 }
+
+/* The menu open over the page (a phone, an upright tablet) is as tall as the window: the card would lie on
+   its last modules, so it waits until the menu closes. */
+body:has(.mp-sidebar.v-navigation-drawer--temporary.v-navigation-drawer--active) .demo-tour-host {
+  visibility: hidden;
+}
 </style>

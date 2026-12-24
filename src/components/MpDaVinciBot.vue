@@ -346,11 +346,13 @@ function orbitUndo() {
   pushToast({ title: 'Widget removed', sub: added.title })
 }
 
-function orbitOpenDashboard() {
+// Here and below: the page first, then close. Closing takes `source=davinci` off the address (App.vue),
+// which would cancel a navigation still under way.
+async function orbitOpenDashboard() {
   const added = orbitAdded.value
   if (!added) return
+  await router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } })
   emit('close')
-  router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } })
 }
 
 function orbitAddAnother() {
@@ -916,12 +918,12 @@ function onCatalogDiscard(card: CatalogDraftProps) {
   catalog.track('MCC - Da Vinci Catalog - Discarded', { mode: card.mode, had_draft: true })
 }
 
-function onCatalogGateAction(gate: CatalogGateProps, action: CatalogGateAction) {
+async function onCatalogGateAction(gate: CatalogGateProps, action: CatalogGateAction) {
   const accountId = targetAccountId.value
   if (action === 'add-manually') {
     catalog.exit()
+    if (accountId) await router.push({ name: 'ProductNew', params: { accountId } })
     copilot.close()
-    if (accountId) void router.push({ name: 'ProductNew', params: { accountId } })
     return
   }
   catalog.track('MCC - Da Vinci Catalog - Upgrade Clicked', {
@@ -935,8 +937,8 @@ function onCatalogGateAction(gate: CatalogGateProps, action: CatalogGateAction) 
   }
   if (!accountId) return
   catalog.exit()
+  await router.push({ name: action === 'buy-credits' ? 'Billing' : 'Plans', params: { accountId } })
   copilot.close()
-  void router.push({ name: action === 'buy-credits' ? 'Billing' : 'Plans', params: { accountId } })
 }
 
 function onCatalogRetry(notice: CatalogNoticeProps) {

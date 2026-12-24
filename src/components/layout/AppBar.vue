@@ -694,47 +694,6 @@ const searchGroups = computed(() => {
 }
 
 
-/* ── Hamburger + mobile search trigger — each hidden above its own breakpoint ── */
-.appbar-hamburger-btn,
-.appbar-mobile-search-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--mp-component-control-height);
-  height: var(--mp-component-control-height);
-  flex-shrink: 0;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--text-primary);
-  appearance: none;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.appbar-hamburger-btn:hover,
-.appbar-hamburger-btn:focus-visible,
-.appbar-mobile-search-btn:hover,
-.appbar-mobile-search-btn:focus-visible {
-  background: var(--surface-interactive-hover);
-}
-
-/* Same shared ring as the desktop utilities (W-15). */
-.appbar-hamburger-btn:focus-visible,
-.appbar-mobile-search-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-/* The sidebar is a temporary drawer below the split breakpoint (App.vue: smAndDown), so its
-   hamburger has to exist exactly then — not only at phone width, which left 641-959px with a
-   closed drawer nothing could open. */
-@media (max-width: $mp-layout-breakpointSplit - 1px) {
-  .appbar-hamburger-btn {
-    display: inline-flex;
-  }
-}
-
 /* Mobile: collapse the inline search field to an icon-only trigger that opens
    a full-screen search overlay. The Create and utility buttons stay reachable —
    only the min-width squeeze goes away. */

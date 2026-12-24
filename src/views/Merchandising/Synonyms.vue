@@ -22,7 +22,7 @@ import {
   type Synonym,
   type SynonymType,
 } from '@/stores/useMerchandising'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -59,6 +59,8 @@ const filteredSynonyms = computed(() => {
   if (filterType.value !== 'all') rows = rows.filter((s) => s.type === filterType.value)
   return rows
 })
+const shownSynonyms = computed(() => matchingRows(filteredSynonyms.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownSynonyms.value))
 
 const statusLabels: Record<string, string> = { active: 'Enabled', inactive: 'Disabled' }
 const activeFilterEntries = computed(() => {
@@ -281,7 +283,7 @@ function doDelete() {
         v-model:search="search"
         title="Synonyms"
         search-placeholder="Search synonym…"
-        :total-count="matchingCount(filteredSynonyms, headers, search)"
+        :total-count="shownSynonyms.length"
         :active-filters="activeFilterEntries"
         @remove-filter="removeFilter"
         @clear-filters="clearFilters"
@@ -435,9 +437,9 @@ function doDelete() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredSynonyms.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selected = filteredSynonyms.map((s) => s.id)"
+      @select-all="selected = withAllShown"
     >
       <v-btn variant="text" size="small" class="text-none" prepend-icon="circle-check" @click="bulkEnable">Enable</v-btn>
       <v-btn variant="text" size="small" class="text-none" prepend-icon="circle-pause" @click="bulkDisable">Disable</v-btn>

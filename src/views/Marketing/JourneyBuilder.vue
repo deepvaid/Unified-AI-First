@@ -253,9 +253,13 @@ function duplicateNode(id: string) {
   void openPanel(copy.id)
 }
 
-function moveNode(id: string, dir: -1 | 1) {
+async function moveNode(id: string, dir: -1 | 1) {
   const first = dir === 1 ? id : stepBefore(id)
-  if (first) swapWithNext(nodes.value, first)
+  if (!first) return
+  swapWithNext(nodes.value, first)
+  // The step's card moves in the page and drops the focus: it goes back to the menu that moved it.
+  await nextTick()
+  canvasEl.value?.querySelector<HTMLElement>(`[data-node-id="${id}"] .mp-row-actions__trigger`)?.focus({ preventScroll: true })
 }
 
 // Production's "Flip Yes/No": the two branch targets swap; labels stay put.

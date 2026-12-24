@@ -127,10 +127,10 @@ const trendUp = computed(() => props.trendPositive !== false)
   container-type: inline-size;
 }
 
-/* A figure is never broken in two: a long one in a narrow card is set smaller, to its line. A character is
-   about 0.64 of the type size. */
+/* A long figure in a narrow card is set smaller, to its line: a character is about 0.64 of the type size.
+   It never goes under a size that can be read; past that it wraps. */
 .mp-kpi-card__value .mp-kpi-value {
-  font-size: min(var(--mp-text-kpiValue-fontSize), calc(100cqi / (var(--mp-kpi-chars) * 0.64)));
+  font-size: clamp(var(--mp-fontSize-16), calc(100cqi / (var(--mp-kpi-chars) * 0.64)), var(--mp-text-kpiValue-fontSize));
 }
 
 .mp-kpi-card__trend--positive,

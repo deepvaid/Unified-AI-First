@@ -29,6 +29,6 @@ export function matchingCount(rows: object[], headers: Headers, search: string |
 }
 
 /** What Select all leaves ticked: the rows on screen, added to the ones an earlier search ticked. */
-export function selectedWith(selected: number[], rows: { id: number }[]): number[] {
+export function selectedWith<Id extends number | string>(selected: Id[], rows: { id: Id }[]): Id[] {
   return [...new Set([...selected, ...rows.map((row) => row.id)])]
 }

@@ -68,7 +68,7 @@ const shownRows = computed(() => matchingRows(rows.value, tableHeaders, search.v
 const lastLogin = (a: StaffMember) => (a.lastLoginAt ? formatAgo(a.lastLoginAt) : 'Never')
 
 function exportStaff() {
-  downloadCsv('staff', rows.value, [
+  downloadCsv('staff', shownRows.value, [
     { title: 'Name', value: 'name' },
     { title: 'Role', value: (a) => STAFF_ROLE_LABELS[a.role] },
     { title: 'Locations', value: (a) => a.locationIds.map(store.locationName).join('; ') },

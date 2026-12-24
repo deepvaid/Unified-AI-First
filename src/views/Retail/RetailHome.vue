@@ -289,7 +289,7 @@ function statusIcon(status: string): string {
               </v-btn>
             </div>
           </div>
-          <v-list :border="false" density="compact" class="retail-list">
+          <v-list :border="false" density="compact" class="retail-list" role="group" aria-label="Recent transactions">
             <v-list-item
               v-for="txn in recentTransactions"
               :key="txn.id"

@@ -22,7 +22,7 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
 import { hasResults, isEditable, isWaiting } from '@/marketing/campaignRules'
 import { useToast } from '@/composables/useToast'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -133,6 +133,7 @@ const headers = [
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
 const shownCampaigns = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownCampaigns.value))
 
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
@@ -357,9 +358,9 @@ const openCreator = () => {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredCampaigns.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selected = filteredCampaigns.map(c => c.id)"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="text" class="text-none" prepend-icon="folder-input" @click="bulkMoveOpen = true">Move to folder</v-btn>
       <v-btn size="small" variant="text" class="text-none text-error" prepend-icon="trash-2" @click="bulkDeleteOpen = true">Delete</v-btn>

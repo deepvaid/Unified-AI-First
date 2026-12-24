@@ -18,7 +18,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { formatAgo } from '@/composables/useRelativeTime'
 import { PRODUCT_META, type ProductKey, type UserAccount } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
-import { matchingRows } from '@/utils/matchingCount'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 const rbac = useRbacStore()
@@ -112,6 +112,7 @@ const headers = [
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
 const shownUsers = computed(() => matchingRows(filteredUsers.value, headers, search.value))
+const withAllShown = computed(() => selectedWith(selected.value, shownUsers.value.filter(u => u.selectable)))
 
 function roleChips(user: UserAccount) {
   const names = user.roleIds.map(id => rbac.roleById(id)?.name ?? '').filter(Boolean)
@@ -226,7 +227,7 @@ const selectedActive = computed(() => selectedUsers.value.filter(u => u.status =
 const bulkAssignGroups = computed(() => rbac.assignableRoles.filter(g => !g.locked))
 
 function selectAll() {
-  selected.value = filteredUsers.value.filter(u => u.selectable).map(u => u.id)
+  selected.value = withAllShown.value
 }
 
 function bulkAssignRole(roleId: string) {
@@ -465,7 +466,7 @@ function bulkDeactivate() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredUsers.filter(u => u.selectable).length"
+      :total="withAllShown.length"
       @clear="selected = []"
       @select-all="selectAll"
     >

@@ -81,7 +81,7 @@ const STATUS_CHIP_STATUS: Record<RegisterStatus, string> = {
 const statusOf = (r: Register) => (r.deactivated ? 'Deactivated' : STATUS_CHIP_STATUS[r.status])
 
 function exportRegisters() {
-  downloadCsv('registers', rows.value, [
+  downloadCsv('registers', shownRows.value, [
     { title: 'Name', value: 'name' },
     { title: 'Location', value: (r) => store.locationName(r.locationId) },
     { title: 'Device', value: 'deviceModel' },

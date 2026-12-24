@@ -10,6 +10,7 @@ import MpHeader from '@/components/layout/MpHeader.vue'
 import MpSearchBar from '@/components/MpSearchBar.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
@@ -49,6 +50,8 @@ const chatPath = cur('/davinci/chat')
 const assistantOpen = ref(false)
 const assistantHover = ref(false)
 const dockOpen = defineModel<boolean>('dockOpen', { required: true })
+// The menu, where it is a drawer (a phone, an upright tablet).
+const mobileNav = useMobileNav()
 const { smAndDown } = useDisplay()
 // Vuetify reserves the visible panel plus the right gutter on desktop only.
 const dockWidth = Number.parseInt(mp_layout_copilotWidth, 10) + Number.parseInt(mp_space_12, 10)
@@ -77,6 +80,16 @@ function askDaVinci() {
   <MpHeader class="current-bar">
     <template #start>
       <div class="appbar-search-group">
+        <button
+          type="button"
+          class="appbar-hamburger-btn"
+          aria-label="Open navigation menu"
+          aria-controls="app-sidebar"
+          :aria-expanded="mobileNav.mobileNavOpen.value"
+          @click="mobileNav.toggle()"
+        >
+          <v-icon size="20">menu</v-icon>
+        </button>
         <MpSearchBar
           v-model="searchQuery"
           v-model:open="searchOpen"
