@@ -27,15 +27,13 @@ import { useToast } from '@/composables/useToast'
 import { money } from '@/maropay/money'
 import { storefrontOffer } from '@/maropay/storefront'
 import { useMaropayStore } from '@/stores/useMaropay'
+import { useStoreChangesStore } from '@/stores/useStoreChanges'
 import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import type { Brand } from '@/storeMaker/brand'
 import type { CatalogItem } from '@/storeMaker/catalog'
-import { briefTitle, stageState, type BriefPhoto, type StoreBrief } from '@/storeMaker/brief'
+import { briefTitle, hasDraft, stageState, type BriefPhoto, type StoreBrief } from '@/storeMaker/brief'
 import { EXAMPLES, WORKING, answers, buildingSteps, type Answer } from '@/storeMaker/conversation'
 import { MAX_BRIEF_PHOTOS } from '@/storeMaker/storage'
-
-/** Shows the whole store in the frame, before shoppers can see it (StorefrontLayout). */
-const IN_FRAME = { preview: 'davinci' }
 
 const route = useRoute()
 const router = useRouter()
@@ -83,7 +81,9 @@ function tryExample({ text, photos = [] }: (typeof EXAMPLES)[number]) {
 const choices = computed<Answer[]>(() => (brief.value?.asking && !working.value ? answers(brief.value.asking, brief.value) : []))
 function choose(answer: Answer) {
   if (answer.photos) composer.value?.pickPhotos()
-  else if (answer.launch) launchOpen.value = true
+  else if (answer.act === 'launch') launchOpen.value = true
+  else if (answer.act === 'undo') undo()
+  else if (answer.act === 'publish') publish()
   else say(answer.text)
 }
 
@@ -121,16 +121,38 @@ const channel = computed(() => (brief.value ? maker.channelOf(brief.value) : und
 const opened = computed(() => !!channel.value && !channel.value.webStore?.unopened)
 /** From the moment it is being built, the store has the page and the conversation stands at its side. */
 const storeStage = computed(() => !!brief.value?.brand && (!!channel.value || working.value === 'store'))
-const storefront = (name: string, params: Record<string, string> = {}, query: Record<string, string> = {}) =>
-  router.resolve({ name, params: { accountId: accountId.value, channelId: channel.value?.id ?? '', ...params }, query }).href
+const storefront = (name: string, params: Record<string, string> = {}) =>
+  router.resolve({ name, params: { accountId: accountId.value, channelId: channel.value?.id ?? '', ...params } }).href
 /** The page in the frame. The store follows every change by itself; this only moves when a page is asked for. */
 const frameSrc = ref<string>()
-watch(() => channel.value?.id, (id) => { frameSrc.value = id ? storefront('StorefrontHome', {}, IN_FRAME) : undefined }, { immediate: true })
+watch(() => channel.value?.id, (id) => { frameSrc.value = id ? storefront('StorefrontHome') : undefined }, { immediate: true })
 function readPage(handle: string) {
-  frameSrc.value = storefront(handle === 'about' ? 'StorefrontPage' : 'StorefrontPolicy', { handle }, IN_FRAME)
+  frameSrc.value = storefront(handle === 'about' ? 'StorefrontPage' : 'StorefrontPolicy', { handle })
   view.value = 'store'
 }
 const launchOpen = ref(false)
+const draft = computed(() => !!brief.value && hasDraft(brief.value))
+// Undo and Publish answer in the conversation, as they do when they are typed.
+function undo() {
+  if (brief.value) maker.undo(accountId.value, brief.value.id)
+  void keepKeyboard()
+}
+function publish() {
+  if (brief.value) maker.publish(accountId.value, brief.value.id)
+  void keepKeyboard()
+}
+/** The button that was pressed may be gone (nothing left to publish or undo): the keyboard goes on in the message box. */
+async function keepKeyboard() {
+  await nextTick()
+  if (mdAndUp.value && document.activeElement === document.body) composer.value?.focus()
+}
+/** Where the last change was made, for the store to bring into view. */
+const look = ref<{ section: string; at: number } | null>(null)
+watch(() => brief.value?.turns[brief.value.turns.length - 1], (turn, before) => {
+  if (!turn?.at || !brief.value || turn.id === before?.id) return
+  const section = turn.at === 'top' || turn.at === 'bottom' ? turn.at : useStoreChangesStore().sectionId(brief.value, turn.at)
+  look.value = { section, at: (look.value?.at ?? 0) + 1 }
+})
 const payments = computed(() => (channel.value ? storefrontOffer(useMaropayStore().state, channel.value.id, money(10000, brief.value?.currency ?? 'USD')).methods.map((method) => method.label) : []))
 function launch() {
   if (brief.value) maker.launch(accountId.value, brief.value.id)
@@ -197,7 +219,7 @@ const briefOpen = ref(false)
 const briefPanelId = useId()
 const progress = computed(() => {
   if (!brief.value) return ''
-  if (channel.value) return opened.value ? 'Store open' : 'Store ready to open'
+  if (channel.value) return draft.value ? 'Changes to publish' : opened.value ? 'Store open' : 'Store ready to open'
   if (stageState(brief.value, 'catalog') === 'done') return 'Catalog saved'
   if (stageState(brief.value, 'brand') === 'done') return 'Catalog in progress'
   return brief.value.brand ? 'Brand to approve' : 'Brand in progress'
@@ -267,7 +289,7 @@ const progress = computed(() => {
             <span class="dvs__fold-state">{{ progress }}</span>
             <v-icon size="18">{{ briefOpen ? 'chevron-up' : 'chevron-down' }}</v-icon>
           </button>
-          <div v-show="briefOpen" :id="briefPanelId" class="dvs__fold-panel"><DvStoreBrief :brief="brief" hide-title :editable="!working && !opened" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></div>
+          <div v-show="briefOpen" :id="briefPanelId" class="dvs__fold-panel"><DvStoreBrief :brief="brief" hide-title :editable="!working" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></div>
         </div>
 
         <section class="dvs__talk" aria-label="Conversation with Da Vinci">
@@ -289,7 +311,7 @@ const progress = computed(() => {
                   :photos="brief.photos"
                   :brand="brand"
                   :currency="brief.currency"
-                  :editable="turn.id === liveCatalogTurn && !working && !opened"
+                  :editable="turn.id === liveCatalogTurn && !working"
                   @edit="editProduct"
                   @add="editProduct(null)"
                 />
@@ -320,10 +342,15 @@ const progress = computed(() => {
         :steps="buildingSteps(brief)"
         :opened="opened"
         :busy="!!working"
+        :changes="brief.changes.length"
+        :draft="draft"
+        :look="look"
         class="dvs__store"
         @launch="launchOpen = true"
+        @undo="undo"
+        @publish="publish"
       >
-        <template v-if="opened" #actions>
+        <template #open>
           <v-btn color="primary" variant="flat" size="small" append-icon="arrow-up-right" :href="storefront('StorefrontHome')" target="_blank" rel="noopener">Visit the store</v-btn>
         </template>
       </DvStoreFrame>

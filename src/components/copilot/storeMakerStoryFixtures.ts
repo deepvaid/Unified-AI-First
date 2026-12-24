@@ -2,7 +2,7 @@
 // as a real one, so a story can never show a brand the page could not make.
 
 import { brandFor } from '@/storeMaker/brand'
-import type { BriefPhoto, StoreBrief } from '@/storeMaker/brief'
+import { NO_STORE_YET, type BriefPhoto, type StoreBrief } from '@/storeMaker/brief'
 import { describePlainly, describeSet, readCatalog, setItem, startCatalog, suggestSet } from '@/storeMaker/catalog'
 import { readIdea } from '@/storeMaker/idea'
 import { KINDS } from '@/storeMaker/looks'
@@ -12,7 +12,7 @@ export function sampleBrief(idea: string, over: Partial<StoreBrief> = {}): Store
   const { names, buyers } = KINDS[read.kind]
   return {
     id: 'sample', accountId: '2000290', createdAt: '2026-12-24T10:00:00Z', updatedAt: '2026-12-24T10:00:00Z', idea, ...read, wish: '',
-    photos: [], photoColors: [], ideas: { names: [...names], buyers: [...buyers] }, asking: 'name', settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, store: null, done: [], turns: [], ...over,
+    photos: [], photoColors: [], ideas: { names: [...names], buyers: [...buyers] }, asking: 'name', settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, ...NO_STORE_YET, done: [], turns: [], ...over,
   }
 }
 

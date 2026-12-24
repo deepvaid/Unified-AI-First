@@ -545,7 +545,7 @@ const storeSetupSteps = computed(() => {
   return setupSteps({ merchandise: web.merchandiseConnected, theme: original ? demoStoreFor(original).card.name : null, domain: web.domain })
 })
 /** A store Da Vinci made that is not open yet: the conversation it was made in, where Launch is. Null once that was deleted. */
-const makerBrief = computed(() => (channel.value?.webStore?.unopened ? useStoreMakerStore().briefs(accountId.value).find((brief) => brief.store?.channelId === channelId.value) ?? null : null))
+const makerBrief = computed(() => (channel.value?.webStore ? useStoreMakerStore().briefs(accountId.value).find((brief) => brief.store?.channelId === channelId.value) ?? null : null))
 function openMadeStore(): void {
   if (channel.value && salesChannelsStore.openStore(channelId.value)) toast.success(`${channel.value.name} is open`, { action: { label: 'Show store', onClick: viewStore } })
 }
@@ -1057,6 +1057,9 @@ function locationRoleText(locationId: string) {
               </div>
               <!-- A store with no theme yet: the empty state below carries its one action. -->
               <div v-if="!noTheme" class="retail-widget-header__actions">
+                <v-btn v-if="makerBrief && !channel.webStore?.unopened" variant="outlined" size="small" class="text-none" prepend-icon="sparkles" :to="{ name: 'DaVinciStore', params: { accountId, briefId: makerBrief.id } }">
+                  Change with Da Vinci
+                </v-btn>
                 <v-btn variant="outlined" size="small" class="text-none" prepend-icon="external-link" @click="isWebStore ? openPreview() : openPreview('pos')">
                   {{ isWebStore ? 'Preview' : 'Launch POS' }}
                 </v-btn>

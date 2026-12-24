@@ -36,6 +36,8 @@ test('each task is asked with its own shape, and the answer comes back as it is'
   assert.ok(sent[0]!.body.generationConfig.responseSchema.required.includes('buyers'))
   await answerStoreBrief('brand', { name: 'Oddfire' }, { apiKey: 'k' })
   assert.ok(sent[1]!.body.generationConfig.responseSchema.required.includes('headingFont'))
+  await answerStoreBrief('edit', { message: 'shorter headline' }, { apiKey: 'k' })
+  assert.deepEqual(sent[2]!.body.generationConfig.responseSchema.required, ['about', 'edits', 'missing'])
   assert.equal(sent[1]!.body.contents[0]!.parts[0]!.text, '{"name":"Oddfire"}', 'the merchant’s words are the message, never the instruction')
   assert.ok(!sent[1]!.body.systemInstruction.parts[0]!.text.includes('Oddfire'))
 })

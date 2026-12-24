@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { constrain } from '@/stories/decorators'
+import { coreOf } from '@/storeMaker/brief'
 import { sampleBranded, sampleBrief, sampleCataloged, sampleWithSet } from './storeMakerStoryFixtures'
 import DvStoreBrief from './DvStoreBrief.vue'
 
@@ -45,3 +46,13 @@ export const CatalogInProgress: Story = { args: { brief: sampleCataloged('Mugs a
 
 /** The catalog is saved, with a set in it. */
 export const CatalogDone: Story = { args: { brief: { ...sampleWithSet(), done: ['brand', 'catalog'], asking: null } } }
+
+/** The store is open, and a change waits to be published. */
+export const ChangesToPublish: Story = {
+  render: () => {
+    const brief = sampleWithSet()
+    const shown = coreOf(brief)!
+    const live = { ...shown, words: { ...shown.words, 'hero.headline': 'Color, straight from the kiln' } }
+    return { components: { DvStoreBrief }, setup: () => ({ brief: { ...brief, done: ['brand', 'catalog', 'store'], asking: 'change', store: { channelId: 'softkiln', madeId: 'made-10' }, shown, live } }), template: '<DvStoreBrief :brief="brief" />' }
+  },
+}

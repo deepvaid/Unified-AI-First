@@ -3,7 +3,7 @@
 
 import type { Brand } from './brand.ts'
 import { colorName, paletteFromPhotos } from './colors.ts'
-import type { BriefPhoto, CatalogQuestion, Question, StoreBrief } from './brief.ts'
+import { hasDraft, type BriefPhoto, type CatalogQuestion, type Question, type StoreBrief } from './brief.ts'
 import { catalogCount, isMany, listed, priceText, withArticle, withoutPhoto, withoutPrice, type CatalogItem } from './catalog.ts'
 import { FEEL_TEXT, KINDS, type Feel } from './looks.ts'
 import { SAMPLE_IDEA, SAMPLE_PHOTOS, SAMPLE_REPLIES, isSampleIdea } from './sample.ts'
@@ -15,9 +15,10 @@ export interface Answer {
   icon?: string
   /** Opens the photo picker instead of sending. */
   photos?: boolean
-  /** Opens the list to check before the store opens, instead of sending. */
-  launch?: boolean
+  /** Does this instead of sending: opens the list to check before the store opens, publishes the draft, or takes the last change back. */
+  act?: 'launch' | 'publish' | 'undo'
 }
+const UNDO: Answer = { label: 'Undo', text: '', icon: 'undo-2', act: 'undo' }
 
 export const DECIDE = 'Decide for me'
 const ADD_PHOTOS: Answer = { label: 'Add photos', text: '', icon: 'image-plus', photos: true }
@@ -49,7 +50,8 @@ export function ask(question: Question, brief: StoreBrief, first = false): strin
     case 'audience': return `${hello}Who do you picture buying ${brief.product ? known(brief) : 'from you'}?`
     case 'look': return `${hello}How should it feel? If you have photos of your products, add them and I’ll take the colors from there.`
     case 'approve': return 'Are you happy with it, or shall we push it further?'
-    case 'launch': return ''
+    case 'launch':
+    case 'change': return ''
     default: return askCatalog(question, brief)
   }
 }
@@ -145,7 +147,9 @@ function plainAnswers(question: Question, brief: StoreBrief): Answer[] {
     case 'stock': return [{ label: 'Don’t count stock', text: 'Don’t count stock' }]
     case 'photos': return [ADD_PHOTOS, { label: 'Keep the drawings', text: 'Keep the drawings', icon: 'palette' }]
     case 'set': return [{ label: 'Add the set', text: 'Add the set', icon: 'check' }, { label: 'No set', text: 'No set, thanks' }]
-    case 'launch': return [{ label: 'Launch', text: '', icon: 'rocket', launch: true }, { label: 'Change something', text: 'I’d like to change something' }]
+    case 'launch': return [{ label: 'Launch', text: '', icon: 'rocket', act: 'launch' }, ...(brief.changes.length ? [UNDO] : []), { label: 'Change something', text: 'I’d like to change something' }]
+    case 'change': return hasDraft(brief) ? [{ label: 'Publish', text: '', icon: 'upload', act: 'publish' }, UNDO]
+      : [{ label: 'Change the headline', text: 'Change the headline', icon: 'type' }, { label: 'Try another look', text: 'Try another look', icon: 'shuffle' }, { label: 'Add a part to the page', text: 'Add a part to the page', icon: 'plus' }]
     case 'catalog': return [{ label: 'That’s everything', text: 'That’s everything', icon: 'check' }, { label: 'Add another product', text: 'Add another product', icon: 'plus' }]
   }
 }
@@ -202,13 +206,37 @@ export const STORE_GONE = 'The store we made was deleted. Your brand and your pr
 
 /** After a change, while the store is not open. */
 export const STORE_FOLLOWS = 'Your store shows the change.'
+/** After a change to an open store: the first since it was last published, and the ones after. */
+export const DRAFT_FIRST = 'You see it in the store. Shoppers will when you press Publish.'
+export const DRAFT_MORE = 'That’s in your draft too.'
 
-export const storeOpened = (name: string, domain: string): string => `${name} is open, at ${domain}. Well done. You can run it from its page in Maropost: orders, products, the theme and how shoppers pay.`
+export const storeOpened = (name: string, domain: string): string => `${name} is open, at ${domain}. Well done. Orders and payments are on its page in Maropost. Whenever you want something different, tell me here: I show you first, and shoppers see it when you publish.`
 
-/** The store is open: changing it from here is the next step to be built, and until then it is left alone. */
-export const STORE_IS_OPEN = 'Your store is open, so I leave it as shoppers see it. Changing an open store from here is still being built. Until then you can change its products and its theme on the store’s own page.'
+export const published = (count: number): string => (count > 1 ? `Published, ${count === 2 ? 'both' : `all ${count}`} changes. Shoppers see them now.` : 'Published. Shoppers see it now.')
+export const NOTHING_TO_PUBLISH = 'There is nothing new to publish: shoppers see the store as you do.'
+export const undone = (asked: string): string => `Undone: ${asked}.`
+export const undoneAll = (count: number): string => (count === 1 ? 'The change is undone.' : `${count === 2 ? 'Both' : `All ${count}`} changes are undone.`)
+export const NOTHING_TO_UNDO = 'There is nothing to undo.'
+/** How a change is spoken of later: in the merchant's own words, cut short. */
+export const quoted = (text: string): string => `“${text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text.replace(/[.!]+$/, '')}”`
 
-export const CHANGE_WHAT = 'Of course. Tell me what: a color, the lettering, a price, a product, a photo. You can also press a product in your brief.'
+export const ONLY_PRODUCT = 'That would leave nothing to sell. Tell me what to sell instead, and I’ll swap them.'
+export const SAME_CURRENCY = 'The prices stay in the currency the store opened with: orders have been taken in it.'
+export const anotherTheme = (name: string): string => `Your store runs the ${name} theme now, and I only know my way around the one I made. Change it in the theme editor, or restore the original store from its Settings, and we can go on here.`
+export const RESTORED = 'The store was put back as it was when it opened, so I’m working from that again.'
+/** They have to come from real people. */
+export const NO_REVIEWS = 'I don’t write reviews: they should come from people who bought something. When you have some, add them in the theme editor.'
+export const cannot = (what: string | null): string => `${what ? `I can’t add ${what} yet.` : 'I didn’t catch that.'} I can change the colors and lettering, any words on the page, prices and products, and add, move or take out parts: a story, questions with answers, promises, a sign-up.`
+
+/** Asks for the words that go in a place on the page, saying what is there now. */
+export const askWords = (label: string, now: string): string => `What should the ${label} say?${now ? ` It says “${now}” now.` : ''}`
+export const ASK_PART = 'What should it be about? A few words from you are enough. I can also add questions with answers, a row of promises, or a sign-up.'
+export const CHANGE_WHAT = 'Of course. Tell me what: a color, the lettering, a price, a product, the words at the top, or a part to add, move or take out. You can also press a product in your brief.'
+
+/** "Undo", "go back", "put it back": the last change. */
+export const wantsUndo = (text: string): boolean => /^\W*(?:(?:please|ok(?:ay)?|no|actually|hmm+)[\s,.]+)*(?:undo|revert|take (?:that|it) back|put (?:that|it) back(?: (?:how|as) it was)?|go back|change it back|never ?mind(?: that)?|i (?:liked|preferred) (?:it|the (?:old|last|other) one)(?: better| more)?(?: before)?)\b/i.test(text)
+export const wantsUndoAll = (text: string): boolean => /\b(?:undo|discard|revert|drop|forget|throw away)\b.{0,20}\b(?:all|everything|(?:the )?(?:draft|changes))\b/i.test(text)
+export const wantsPublish = (text: string): boolean => /\b(?:publish|make (?:it|them|this) live|go live|put (?:it|them|this) live|show (?:it|them|this) to shoppers)\b/i.test(text)
 
 export const wantsLaunch = (text: string): boolean => /\b(launch|go live|open (?:it|the (?:store|shop)|my (?:store|shop)|up)|publish)\b/i.test(text)
 export const HOW_TO_LAUNCH = 'Press Launch, above the store. You’ll see a short list to check first.'
@@ -231,4 +259,5 @@ export const WORKING = {
   photos: 'Looking at your photos',
   catalog: 'Setting out your products',
   store: 'Building your store',
+  page: 'Working on the page',
 } as const

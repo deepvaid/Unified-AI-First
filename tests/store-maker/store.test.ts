@@ -35,7 +35,7 @@ const { useStoreThemesStore } = await import('@/stores/useStoreThemes')
 const { useStorefrontStore } = await import('@/stores/useStorefront')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { MADE_INDEX_KEY, madeStoreOf } = await import('@/storeMaker/madeStores')
-const { HOW_TO_LAUNCH, NO_ROOM, STORE_GONE, STORE_IS_OPEN } = await import('@/storeMaker/conversation')
+const { HOW_TO_LAUNCH, NO_ROOM, STORE_GONE } = await import('@/storeMaker/conversation')
 const { DEMO_STORES } = await import('@/storefront/demoStores')
 
 const ACCOUNT = '2000290'
@@ -103,7 +103,7 @@ test('until it opens, the store follows the brand, the prices and the name', asy
   assert.equal(store(maker, id).webStore!.unopened, true, 'none of it opened the store')
 })
 
-test('launch opens it, and the conversation leaves an open store alone', async () => {
+test('launch opens it, once', async () => {
   const maker = await open()
   const id = await stocked(maker)
   await maker.say(ACCOUNT, id, 'let’s go live')
@@ -112,12 +112,8 @@ test('launch opens it, and the conversation leaves an open store alone', async (
   assert.equal(maker.launch(ACCOUNT, id), false, 'only once')
   const channel = store(maker, id)
   assert.deepEqual([channel.webStore!.unopened, channel.webStore!.published, channel.status, channel.health], [undefined, true, 'connected', 'healthy'])
-  assert.deepEqual(maker.find(ACCOUNT, id)!.done, ['brand', 'catalog', 'store'])
+  assert.deepEqual([maker.find(ACCOUNT, id)!.done, maker.find(ACCOUNT, id)!.asking], [['brand', 'catalog', 'store'], 'change'])
   assert.match(last(maker, id), /^Oddfire is open, at oddfire\.maropost\.store\./)
-  await maker.say(ACCOUNT, id, 'the mug is $5 now')
-  assert.equal(last(maker, id), STORE_IS_OPEN)
-  assert.equal(sold(channel.id)[0], 'Mug 28.00')
-  assert.equal(maker.saveProduct(ACCOUNT, id, { ...maker.find(ACCOUNT, id)!.catalog[0]!, price: 5 }), false)
 })
 
 test('a reload: the store, its products, its look and whether it is open are all still there', async () => {

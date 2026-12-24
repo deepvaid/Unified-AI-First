@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { brandFor } from '../../src/storeMaker/brand.ts'
-import { briefTitle, nextQuestion, stageState, type StoreBrief } from '../../src/storeMaker/brief.ts'
+import { NO_STORE_YET, briefTitle, nextQuestion, stageState, type StoreBrief } from '../../src/storeMaker/brief.ts'
 import { BRAND_FONTS, mergeBrand, mergeChange, mergeIdea } from '../../src/storeMaker/aiAnswers.ts'
 import { DECIDE, EXAMPLES, answers, approves, ask, leavesIt } from '../../src/storeMaker/conversation.ts'
 import { pairs } from '../../src/storeMaker/colors.ts'
@@ -12,7 +12,7 @@ import { IDEAS } from './ideas.ts'
 function brief(idea: string, over: Partial<StoreBrief> = {}): StoreBrief {
   return {
     id: 'b1', accountId: '1', createdAt: '2026-12-24T10:00:00Z', updatedAt: '2026-12-24T10:00:00Z', idea, ...readIdea(idea),
-    wish: '', photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, store: null, done: [], turns: [], ...over,
+    wish: '', photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, ...NO_STORE_YET, done: [], turns: [], ...over,
   }
 }
 
@@ -50,7 +50,7 @@ test('one question at a time, never one already settled, never one the message a
   assert.equal(nextQuestion(drawn), 'approve')
   assert.equal(nextQuestion({ ...drawn, done: ['brand'] }), 'products', 'then the catalog')
   assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog'] }), 'launch', 'then whether to open the store')
-  assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog', 'store'] }), null)
+  assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog', 'store'] }), 'change', 'and then what to change')
 })
 
 test('the brief panel: done, now, later', () => {

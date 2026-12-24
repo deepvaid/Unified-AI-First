@@ -5809,6 +5809,18 @@ store itself (step 3).
   the theme library and the demo stores themselves are unchanged.
 - **`webStore.unopened`:** a store that has its theme but is not open. The storefront says "opening soon".
 
+## Da Vinci makes a store, step 4: change it by talking — 2026-12-24
+
+- **`DvStoreFrame`:** new props `changes`, `draft`, `look` and events `undo`, `publish`; the slot `actions` is now
+  `open`, shown when an open store has nothing to publish. Its page is known by the frame's name, not by
+  `?preview=davinci`.
+- **The storefront in that frame keeps nothing it writes** (`src/storeMaker/frameSandbox.ts`). An order tried there used
+  to be an ordinary order.
+- **"Warmer" and "cooler"** no longer turn a colour the short way round the wheel: an orange asked to be cooler stopped
+  at pink. The brand's own accent leads when it is what was asked for.
+- **Store data:** `useStorefront` keeps a store's own name and menu words (`chrome.v1`), `useStoreThemes.redraw()` drops a
+  draft that has come back to what is published, `useCommerce.changeStoreProducts()` changes a store's products in place.
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising

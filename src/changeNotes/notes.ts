@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-changes-the-store',
+    date: '2026-12-24',
+    title: 'Change your store by talking to Da Vinci, and publish when you like it',
+    body: 'Tell Da Vinci what should be different in a store it made: the colors, the headline, a part of the page, a product or a price. You see each change in the store beside the conversation while shoppers keep the old one. Undo takes a change back, and Publish shows them all. An order you try beside the conversation is no longer kept. Start from a store’s page with Change with Da Vinci.',
+    area: 'Platform',
+    to: { name: 'DaVinciStore' },
+  },
+  {
     id: 'davinci-opens-a-store',
     date: '2026-12-24',
     title: 'Da Vinci builds the store beside your conversation, and you open it',

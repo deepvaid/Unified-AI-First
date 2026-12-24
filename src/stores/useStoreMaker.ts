@@ -3,12 +3,16 @@ import { defineStore } from 'pinia'
 import { askStoreBrief } from '@/services/storeBriefClient'
 import { makeId } from '@/davinci/conversation'
 import { aboutBrand, brandFor, changeBrand, wantsAnotherLook, type Brand } from '@/storeMaker/brand'
-import { nextQuestion, type BriefPhoto, type Question, type StoreBrief, type Turn } from '@/storeMaker/brief'
-import type { CatalogItem } from '@/storeMaker/catalog'
+import { MAX_CHANGES, NO_STORE_YET, coreOf, hasDraft, nextQuestion, numbered, sameCore, type BriefPhoto, type Question, type StoreBrief, type StoreCore, type Turn } from '@/storeMaker/brief'
+import { readCatalog, type CatalogItem } from '@/storeMaker/catalog'
 import { afterEdit, answerCatalog, beginCatalog, type CatalogHelp } from '@/storeMaker/catalogReplies'
-import { mergeBrand, mergeChange, mergeIdea, line } from '@/storeMaker/aiAnswers'
+import { applyEdit, cleanWords, placeAsked, readEdit, wantsPart, wantsReviews, type EditResult, type StoreEdit } from '@/storeMaker/storeEdits'
+import { mergeBrand, mergeChange, mergeEdits, mergeIdea, line } from '@/storeMaker/aiAnswers'
 import { colorsNamedIn, colorsTogether } from '@/storeMaker/colors'
-import { AGAIN, HOW_TO_LAUNCH, NAME_NOTE, NOT_FOLLOWED, NO_ROOM, STORE_FOLLOWS, STORE_GONE, STORE_IS_OPEN, WORKING, approves, ask, askAfterChange, heard, leavesIt, reasonFor, storeOpened, storeReady, wantsLaunch } from '@/storeMaker/conversation'
+import {
+  AGAIN, ASK_PART, CATALOG_NOT_FOLLOWED, CHANGE_WHAT, DRAFT_FIRST, DRAFT_MORE, HOW_TO_LAUNCH, NAME_NOTE, NOTHING_TO_PUBLISH, NOTHING_TO_UNDO, NOT_FOLLOWED, NO_REVIEWS, NO_ROOM, ONLY_PRODUCT, RESTORED, SAME_CURRENCY, STORE_FOLLOWS, STORE_GONE, WORKING,
+  anotherTheme, approves, ask, askAfterChange, askWords, cannot, heard, leavesIt, notNow, published, quoted, reasonFor, storeOpened, storeReady, undone, undoneAll, wantsLaunch, wantsPublish, wantsUndo, wantsUndoAll,
+} from '@/storeMaker/conversation'
 import { AUDIENCE_MAX, NAME_MAX, cleanName, feelIn, nameIn, readIdea } from '@/storeMaker/idea'
 import { KINDS, looksFor } from '@/storeMaker/looks'
 import { SAMPLE_HERO, isSampleIdea, sampleAnswer } from '@/storeMaker/sample'
@@ -17,6 +21,7 @@ import { MAX_BRIEF_PHOTOS, briefsKey, readBriefs, withBrief, writeBriefs } from 
 import { browserStorage } from './demoKeep'
 import { useDemoStores } from './useDemoStores'
 import { useSalesChannelsStore } from './useSalesChannels'
+import { useStoreChangesStore } from './useStoreChanges'
 
 // The stores a merchant is making with Da Vinci: their briefs, and the conversation that fills
 // them (/accounts/:id/da-vinci/store). The rules and the words are in src/storeMaker/; this
@@ -86,7 +91,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const brief = save(withMessage({
       ...(isSampleIdea(text) && { hero: SAMPLE_HERO }),
       id: makeId('store'), accountId, createdAt: now, updatedAt: now, idea: text, ...readIdea(text), wish: '',
-      photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, store: null, done: [], turns: [],
+      photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, ...NO_STORE_YET, done: [], turns: [],
     }, text, photos))
     void reply(accountId, brief.id)
     return brief.id
@@ -94,8 +99,9 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
 
   /** The merchant's next message. Nothing happens while Da Vinci is still answering the last one. */
   function say(accountId: string, id: string, text: string, photos: readonly BriefPhoto[] = []): Promise<void> {
-    const brief = find(accountId, id)
-    if (!brief || working.value[id] || (!text.trim() && !photos.length)) return Promise.resolve()
+    if (!find(accountId, id) || working.value[id] || (!text.trim() && !photos.length)) return Promise.resolve()
+    checkStore(accountId, id)
+    const brief = find(accountId, id)!
     save(withMessage(brief, text.trim(), photos))
     return reply(accountId, id)
   }
@@ -121,7 +127,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const { [id]: _done, ...others } = working.value
     working.value = others
     // Deleted, or answered in another tab, while this one was being worked out.
-    if (find(accountId, id)?.turns.length === brief.turns.length) save(withStore(brief, answer))
+    if (find(accountId, id)?.turns.length === brief.turns.length) save(settle(brief, answer, quoted(turn.text || 'the photos')))
   }
 
   const doing = (brief: StoreBrief, what: keyof typeof WORKING) => {
@@ -133,8 +139,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const settle = (question: Question, over: Partial<StoreBrief>): StoreBrief => ({ ...brief, ...over, settled: [...new Set([...brief.settled, question])] })
     const again = (question: Question) => withTurn(brief, { by: 'davinci', text: AGAIN[question] ?? ask(question, brief) })
     if (brief.asking === null && !brief.brand) return next(await readFirst(brief), { first: true })
-    if (brief.done.includes('store')) return withTurn(brief, { by: 'davinci', text: STORE_IS_OPEN })
-    if (brief.asking === 'launch' && wantsLaunch(text)) return withTurn(brief, { by: 'davinci', text: HOW_TO_LAUNCH })
+    if (brief.brand && brief.store) return changedStore(brief, brief.brand, turn)
     if (brief.brand && brief.done.includes('brand')) return await answerCatalog(brief, turn, helpFor(brief), aboutBrand(text)) ?? rebranded(brief, brief.brand, text)
 
     switch (brief.asking) {
@@ -248,20 +253,161 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
 
   const helpFor = (brief: StoreBrief): CatalogHelp => ({ ai: (input) => askAi(brief, 'catalog', input), id: makeId, busy: () => doing(brief, 'catalog') })
 
-  // ── The store ──
+  // ── The store, and changing it ──
 
-  /** The answer, with the store it calls for: made when the catalog is done, and made again when something of it changed. */
-  function withStore(before: StoreBrief, after: StoreBrief): StoreBrief {
-    if (!after.done.includes('catalog') || after.done.includes('store')) return after
-    if (after.store && after.brand === before.brand && after.catalog === before.catalog && after.currency === before.currency && before.done.includes('catalog')) return after
-    const built = build(after)
-    if (!built) return withTurn({ ...after, asking: 'catalog', done: after.done.filter((stage) => stage !== 'catalog') }, { by: 'davinci', text: NO_ROOM })
-    if (!after.store) return withTurn(built, { by: 'davinci', text: storeReady(after) })
-    const turns = [...built.turns]
+  const answered = (brief: StoreBrief, text: string, over: Partial<StoreBrief> = {}) => withTurn({ ...brief, wordsFor: null, ...over }, { by: 'davinci', text })
+
+  /**
+   * What the merchant says once there is a store. In order: taking back and publishing, the page
+   * itself (its words and parts), what it sells, how it looks; and for words no rule follows, the
+   * AI says which of these it is.
+   */
+  async function changedStore(brief: StoreBrief, brand: Brand, turn: Turn): Promise<StoreBrief> {
+    const { text } = turn
+    const changes = useStoreChangesStore()
+    const open = !!brief.live
+    const other = changes.runsAnotherTheme(brief)
+    if (other) return answered(brief, anotherTheme(other))
+    // Asked for words, and they would rather not: that is what is dropped, not the last change.
+    if (brief.wordsFor && (notNow(text) || leavesIt(text) || /\b(?:never ?mind|cancel|forget it|leave it|no,? thanks)\b/i.test(text))) return answered(brief, 'Then it stays as it is.')
+    if (wantsUndoAll(text) && brief.changes.length) return takenBack(brief, brief.changes.length)
+    if (wantsUndo(text)) return brief.changes.length ? takenBack(brief, 1) : answered(brief, NOTHING_TO_UNDO)
+    if (open && wantsPublish(text)) return hasDraft(brief) ? putLive(brief) : answered(brief, NOTHING_TO_PUBLISH)
+    if (!open && wantsLaunch(text)) return answered(brief, HOW_TO_LAUNCH)
+
+    const core = coreOf(brief)
+    const view = changes.view(brief)
+    const edit = readEdit(text, core, view)
+    // The words Da Vinci asked for, unless the merchant went on to something else.
+    const priced = /^\W*(?:the|our|my)\b.+\b(?:is|are|costs?)\b\D{0,4}\d/i.test(text)
+    if (brief.wordsFor && !edit && !priced) {
+      const given = brief.wordsFor === 'part' ? readEdit(`add a section about ${text}`, core, view) : cleanWords(text, brief.wordsFor) && { do: 'words' as const, place: brief.wordsFor, text: cleanWords(text, brief.wordsFor) }
+      if (given) return edited(brief, [given])
+    }
+    if (edit) return edited(brief, [edit])
+    if (wantsReviews(text)) return answered(brief, NO_REVIEWS)
+    if (/\bchange (?:something|a few things)\b/i.test(text)) return answered(brief, CHANGE_WHAT)
+    if (wantsPart(text)) return answered(brief, ASK_PART, { wordsFor: 'part' })
+
+    // In the middle of something about the products, a photo, or words the catalog's rules follow.
+    const midway = !brief.done.includes('catalog')
+    const reading = readCatalog(text, brief.catalog, { kind: brief.kind, asking: 'other', id: () => makeId('p') })
+    const products = midway || !!turn.photoIds?.length || /\d/.test(text) || [reading.added, reading.removed, reading.priced, reading.counted, reading.renamed].some((some) => some.length)
+    if (!aboutBrand(text) && products) return sold(brief, turn)
+    if (aboutBrand(text)) return rebranded(brief, brand, text)
+
+    doing(brief, 'page')
+    const place = placeAsked(text, view)
+    const raw = await askAi(brief, 'edit', {
+      message: text, shop: brand.name, sells: brief.product, audience: brand.audience, voice: brand.voice,
+      page: view.parts.map((key) => ({ key, title: view.words[`${key}.title`] ?? view.words[`${key}.headline`], text: view.words[`${key}.text`] ?? view.words[`${key}.line`] })),
+      words: view.words, products: brief.catalog.map((item) => item.name), ...(place && { place: place.place }),
+    })
+    const read = mergeEdits(raw, { view, layout: brief.layout, own: ownWords(brief) })
+    if (read.edits.length) return edited(brief, read.edits)
+    if (read.about === 'brand') return rebranded(brief, brand, text)
+    if (read.about === 'products') return sold(brief, turn)
+    if (place) return answered(brief, askWords(place.label, view.words[place.place] ?? ''), { wordsFor: place.place })
+    if (raw) return answered(brief, wantsReviews(read.missing ?? '') ? NO_REVIEWS : cannot(read.missing))
+    // Without the AI: it may still be about the look ("something for the winter").
+    const look = await anotherBrand(brief, brand, text)
+    return look ? rebranded(brief, brand, text) : answered(brief, cannot(null))
+  }
+
+  /** Everything the merchant has written, for telling their claims from invented ones. */
+  const ownWords = (brief: StoreBrief): string => [brief.idea, brief.wish, ...brief.turns.filter((turn) => turn.by === 'merchant').map((turn) => turn.text)].join(' ')
+
+  /** A message about the products, answered as the catalog's talk is. */
+  async function sold(brief: StoreBrief, turn: Turn): Promise<StoreBrief> {
+    // To the catalog's talk a store that is open is one that is made: there is nothing left to ask.
+    const resting = brief.asking === 'change' || brief.asking === 'launch'
+    const answer = await answerCatalog({ ...brief, asking: resting ? 'launch' : brief.asking }, turn, helpFor(brief), false)
+    if (!answer) return answered(brief, cannot(null))
+    const last = answer.turns[answer.turns.length - 1]!
+    if (last.text === CATALOG_NOT_FOLLOWED) return answered(brief, cannot(null))
+    if (brief.live && answer.currency !== brief.currency) return withTurn({ ...answer, wordsFor: null, currency: brief.currency }, { by: 'davinci', text: SAME_CURRENCY })
+    return { ...answer, wordsFor: null }
+  }
+
+  /** The page changed, one edit after another. What could not be done is said. */
+  function edited(brief: StoreBrief, edits: readonly StoreEdit[]): StoreBrief {
+    const changes = useStoreChangesStore()
+    let next = brief
+    const said: string[] = []
+    let at: string | undefined
+    for (const edit of edits) {
+      const result: EditResult | string = applyEdit(coreOf(next), edit, changes.view(brief, coreOf(next)), changes.payments(brief))
+      if (typeof result === 'string') {
+        said.push(result)
+        continue
+      }
+      next = { ...next, words: result.core.words, layout: result.core.layout, catalog: result.core.catalog }
+      said.push(result.said)
+      at = result.at
+    }
+    return withTurn({ ...next, wordsFor: null }, { by: 'davinci', text: said.join(' '), ...(at && { at }) })
+  }
+
+  /** The last `count` changes taken back. */
+  function takenBack(brief: StoreBrief, count: number): StoreBrief {
+    const back = brief.changes[brief.changes.length - count]!
+    const text = count > 1 ? undoneAll(count) : undone(back.asked)
+    return answered({ ...brief, ...back.before, name: back.before.brand.name, changes: brief.changes.slice(0, -count), asking: brief.live ? 'change' : 'launch', offer: null, done: [...new Set([...brief.done, 'catalog' as const])] }, text)
+  }
+  /** The draft, given to shoppers: they have what the store shows (saved in `settle`). */
+  const putLive = (brief: StoreBrief): StoreBrief => answered({ ...brief, live: brief.shown, changes: [] }, published(brief.changes.length))
+
+  /**
+   * The answer, with the store it calls for: made when the catalog is done, changed when something
+   * it is made from changed, and given to shoppers when that is what was asked.
+   * `asked`: the change in the merchant's words, for "Undone: …".
+   */
+  function settle(before: StoreBrief, answer: StoreBrief, asked: string): StoreBrief {
+    const changes = useStoreChangesStore()
+    const after: StoreBrief = answer.live && answer.asking === 'launch' ? { ...answer, asking: 'change' } : answer
+    if (before.live && after.live !== before.live && after.live === after.shown) {
+      changes.publish(before)
+      return after
+    }
+    // Between two answers about the products: the store waits until each has a price again.
+    if (!after.done.includes('catalog') || !after.brand) return after
+    const core = coreOf(after)
+    if (after.store && after.shown && sameCore(core, after.shown)) return after
+    const next = { ...after, numbers: numbered(after.catalog, after.numbers) }
+    if (!after.store) {
+      const built = build(next)
+      return built ? withTurn({ ...built, shown: core }, { by: 'davinci', text: storeReady(after) }) : full(before, after)
+    }
+    if (!after.catalog.some((item) => item.price !== null)) return withTurn({ ...before, turns: after.turns.slice(0, before.turns.length) }, { by: 'davinci', text: ONLY_PRODUCT })
+    const undoing = after.changes.length < before.changes.length
+    const drawn = redrawn(next, before.shown!, core)
+    if (!drawn) return full(before, after)
+    if (undoing) return drawn
+    const first = !hasDraft(before)
+    const done = { ...drawn, changes: [...after.changes, { id: makeId('c'), asked, before: before.shown! }].slice(-MAX_CHANGES) }
+    const turns = [...done.turns]
     const last = turns[turns.length - 1]!
-    if (last.by !== 'davinci' || turns.length === before.turns.length) return last.by === 'davinci' ? built : withTurn(built, { by: 'davinci', text: STORE_FOLLOWS })
-    turns[turns.length - 1] = { ...last, text: `${last.text} ${STORE_FOLLOWS}` }
-    return { ...built, turns }
+    // Changed by hand, in the product's form: the store shows it, and nobody has to say so.
+    if (last.by !== 'davinci' || turns.length === before.turns.length) return done
+    const at = last.at ?? (JSON.stringify(before.shown!.catalog) !== JSON.stringify(core.catalog) ? 'products' : undefined)
+    turns[turns.length - 1] = { ...last, ...(at && { at }), text: `${last.text} ${!done.live ? STORE_FOLLOWS : first ? DRAFT_FIRST : DRAFT_MORE}` }
+    return { ...done, turns }
+  }
+  const full = (before: StoreBrief, after: StoreBrief): StoreBrief => withTurn({ ...after, ...(before.shown ? { ...before.shown, name: before.name, changes: before.changes } : { asking: 'catalog', done: after.done.filter((stage) => stage !== 'catalog') }) }, { by: 'davinci', text: NO_ROOM })
+
+  /** The store beside the conversation, drawn from `to`. Null when the browser has no room for it. */
+  function redrawn(brief: StoreBrief, from: StoreCore, to: StoreCore): StoreBrief | null {
+    const changes = useStoreChangesStore()
+    const next = { ...brief, shown: to }
+    if (brief.live) changes.draw(next, from, to)
+    // Not open yet: built anew, as a whole. Unless the merchant changed something by hand, which a new one would lose.
+    else if (!changes.touched(brief.store!.channelId) || from.currency !== to.currency) return build(next)
+    else {
+      changes.draw(next, from, to)
+      changes.apply(next, from, to)
+      changes.publishTheme(brief.store!.channelId)
+    }
+    return next
   }
 
   /** Makes the store this brief describes, or makes it again. Null when the browser has no room to keep it. */
@@ -271,7 +417,8 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     // What it is made from first: a store that names something unreadable would be dropped at the next start.
     const kept = saveMade({
       id: madeId, version: (madeStoreOf(madeId)?.version ?? 0) + 1, madeAt: new Date().toISOString(),
-      brand, kind: brief.kind, product: brief.product ?? '', catalog: brief.catalog, currency: brief.currency, photos: brief.photos, ...(brief.hero && { hero: brief.hero }),
+      brand, kind: brief.kind, product: brief.product ?? '', catalog: brief.catalog, currency: brief.currency, photos: brief.photos,
+      words: brief.words, layout: brief.layout, numbers: brief.numbers, ...(brief.hero && { hero: brief.hero }),
     })
     if (!kept) return null
     const channels = useSalesChannelsStore()
@@ -295,7 +442,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const brief = find(accountId, id)
     const channel = brief && channelOf(brief)
     if (!channel || working.value[id] || !useSalesChannelsStore().openStore(channel.id)) return false
-    save(withTurn({ ...brief!, asking: null, done: [...new Set([...brief!.done, 'store' as const])] }, { by: 'davinci', opened: true, text: storeOpened(brief!.brand!.name, channel.webStore!.domain) }))
+    save(withTurn({ ...brief!, asking: 'change', live: brief!.shown, changes: [], done: [...new Set([...brief!.done, 'store' as const])] }, { by: 'davinci', opened: true, text: storeOpened(brief!.brand!.name, channel.webStore!.domain) }))
     return true
   }
 
@@ -305,10 +452,33 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     if (!brief?.store) return
     const channel = channelOf(brief)
     // Opened from its own page in Maropost: the conversation knows it now.
-    if (channel && !channel.webStore?.unopened && !brief.done.includes('store')) save({ ...brief, asking: null, done: [...brief.done, 'store'] })
-    if (channel) return
+    if (channel && !channel.webStore?.unopened && !brief.done.includes('store')) save({ ...brief, asking: 'change', live: brief.shown, changes: [], done: [...brief.done, 'store'] })
+    if (channel) return followStore(accountId, id)
     forgetMade(brief.store.madeId)
-    save(withTurn({ ...brief, store: null, asking: 'catalog', done: ['brand'] }, { by: 'davinci', text: STORE_GONE }))
+    save(withTurn({ ...brief, store: null, shown: null, live: null, changes: [], asking: 'catalog', done: ['brand'] }, { by: 'davinci', text: STORE_GONE }))
+  }
+
+  /** The brief as the store is now: what was changed in Products since, or put back as it started. */
+  function followStore(accountId: string, id: string): void {
+    const brief = find(accountId, id)!
+    const changes = useStoreChangesStore()
+    if (changes.wasRestored(brief)) {
+      const first = changes.coreOfMade(madeStoreOf(brief.store!.madeId)!)
+      save(withTurn({ ...brief, ...first, name: first.brand.name, shown: first, live: first, changes: [], asking: 'change' }, { by: 'davinci', text: RESTORED }))
+      return
+    }
+    const now = changes.catchUp(brief)
+    if (now !== brief) save(now)
+  }
+
+  /** The buttons above the store, and under the last answer: the same as saying it. */
+  function undo(accountId: string, id: string): void {
+    const brief = find(accountId, id)
+    if (brief?.changes.length && !working.value[id]) save(settle(brief, takenBack(brief, 1), ''))
+  }
+  function publish(accountId: string, id: string): void {
+    const brief = find(accountId, id)
+    if (brief && hasDraft(brief) && !working.value[id]) save(settle(brief, putLive(brief), ''))
   }
 
   // ── The merchant's own hand on the catalog ──
@@ -316,24 +486,25 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
   /** Saves a product changed in its form, with any photos added there. Not while Da Vinci is answering: its answer would not know of it. */
   function saveProduct(accountId: string, id: string, item: CatalogItem, photos: readonly BriefPhoto[] = []): boolean {
     const brief = find(accountId, id)
-    if (!brief || working.value[id] || brief.done.includes('store')) return false
+    if (!brief || working.value[id]) return false
     const known = brief.catalog.some((each) => each.id === item.id)
     const mine = { ...item, guess: false }
     const settled = [...new Set([...brief.settled, 'products' as const])]
-    save(withStore(brief, afterEdit({ ...brief, settled, photos: [...brief.photos, ...photos].slice(0, MAX_BRIEF_PHOTOS), catalog: known ? brief.catalog.map((each) => (each.id === item.id ? mine : each)) : [...brief.catalog, mine] }, helpFor(brief))))
+    save(settle(brief, afterEdit({ ...brief, settled, photos: [...brief.photos, ...photos].slice(0, MAX_BRIEF_PHOTOS), catalog: known ? brief.catalog.map((each) => (each.id === item.id ? mine : each)) : [...brief.catalog, mine] }, helpFor(brief)), known ? `your change to the ${item.name.toLowerCase()}` : `the ${item.name.toLowerCase()} you added`))
     return true
   }
 
   /** Takes a product out, and any set it was in. Returns the way back; null while Da Vinci is answering. */
   function removeProduct(accountId: string, id: string, itemId: string): (() => void) | null {
     const brief = find(accountId, id)
-    if (!brief || working.value[id] || brief.done.includes('store')) return null
+    if (!brief || working.value[id]) return null
     const catalog = brief.catalog.filter((item) => item.id !== itemId && !item.parts?.includes(itemId))
+    const name = brief.catalog.find((item) => item.id === itemId)?.name.toLowerCase() ?? 'product'
     // Nothing left to sell: the catalog is open again, and the store stays as it was until there is something.
-    save(catalog.length ? withStore(brief, { ...brief, catalog }) : { ...brief, catalog, asking: 'products', settled: brief.settled.filter((question) => question !== 'products'), done: brief.done.filter((stage) => stage !== 'catalog') })
+    save(catalog.length ? settle(brief, { ...brief, catalog }, `taking out the ${name}`) : { ...brief, catalog, asking: 'products', settled: brief.settled.filter((question) => question !== 'products'), done: brief.done.filter((stage) => stage !== 'catalog') })
     return () => {
       const now = find(accountId, id)
-      if (now && !now.done.includes('store')) save(withStore(now, { ...now, catalog: brief.catalog, asking: brief.asking, settled: brief.settled, done: brief.done }))
+      if (now) save(settle(now, { ...now, catalog: brief.catalog, asking: brief.asking, settled: brief.settled, done: brief.done }, `bringing back the ${name}`))
     }
   }
 
@@ -356,7 +527,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
   }
 
   return {
-    briefs, find, start, say, catchUp, remove, saveProduct, removeProduct, channelOf, launch, suggest, takeSuggestion, working, kept,
+    briefs, find, start, say, catchUp, remove, saveProduct, removeProduct, channelOf, launch, undo, publish, suggest, takeSuggestion, working, kept,
     /** Tests only: replies without the wait. */
     setPace: (ms: number) => { pace = ms },
   }
