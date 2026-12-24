@@ -6,6 +6,9 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import { sampleEmailNamed } from '@/marketing/sampleEmails'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -44,6 +47,8 @@ const store = useCampaignsStore()
 const dataStore = useDataJourneysStore()
 const contentStore = useContentStore()
 const contentNames = computed(() => contentStore.activeItems.map(c => c.name))
+/** The email a step sends, for its card. */
+const emailFor = (name: string) => (name ? contentStore.activeItems.find(c => c.name === name)?.blocks ?? sampleEmailNamed(name) : undefined)
 const contactsStore = useContactsStore()
 const cdpStore = useCdpEntitiesStore()
 const commerce = useCommerceStore()
@@ -134,7 +139,7 @@ interface PaletteSection { key: string; label: string; color: string; items: Cat
 const paletteSections = computed<PaletteSection[]>(() => {
   const catalog = domainCatalog.value
   const sections: PaletteSection[] = [
-    { key: 'triggers', label: 'Triggers', color: categoryColor.trigger, items: catalog.filter(i => i.category === 'trigger') },
+    { key: 'triggers', label: needsTrigger.value ? 'Triggers' : 'Change the trigger', color: categoryColor.trigger, items: catalog.filter(i => i.category === 'trigger') },
     { key: 'actions', label: 'Actions', color: categoryColor.action, items: catalog.filter(i => i.category === 'action') },
   ]
   if (!isData.value) {
@@ -179,6 +184,21 @@ const visibleSections = computed(() => {
 const selectedNode = computed(() => nodes.value.find(n => n.id === selectedNodeId.value))
 const segments = computed(() => buildSegments(nodes.value))
 const canvasEmpty = computed(() => nodes.value.length === 0)
+/** Nothing on the canvas, or the "Choose a trigger" card a new journey starts with. */
+const needsTrigger = computed(() => !nodes.value[0] || (nodes.value[0].category === 'trigger' && !nodes.value[0].configured))
+// A journey has one trigger: once it is chosen, what gets added next is a step.
+watch(needsTrigger, (needed) => { Object.assign(openSections, { triggers: needed, actions: !needed, filters: !needed, delay: !needed }) }, { immediate: true })
+
+/** What the journey has done so far, for one that people have been through. */
+const soFar = computed(() => {
+  const j = isData.value ? undefined : store.journeys.find(one => one.id === journeyId.value)
+  if (!j?.enrolled) return []
+  return [
+    { label: 'In it now', value: Math.max(0, j.enrolled - j.completed).toLocaleString('en-US') },
+    { label: 'Finished', value: j.completed.toLocaleString('en-US') },
+    { label: 'Revenue', value: `$${Math.round(j.revenue).toLocaleString('en-US')}` },
+  ]
+})
 
 // ── Node interactions ────────────────────────────────────────────────────────
 // A step that is opened takes the focus to its panel, and gets it back on the canvas when the panel closes.
@@ -894,13 +914,13 @@ onBeforeUnmount(() => {
         :color="issueErrors.length ? 'error' : 'warning'" :aria-label="`${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`" @click="issuesOpen = true">
         {{ issues.length }}<span class="jb-action__label ml-1">{{ issues.length === 1 ? 'issue' : 'issues' }}</span>
       </v-btn>
+      <!-- Emptying the canvas is rare and can't be taken back, so it is not a button beside Save. -->
+      <MpRowActionsMenu ariaLabel="More journey actions">
+        <MpMenuItem icon="eraser" title="Clear canvas" danger :disabled="canvasEmpty" @click="clearDialog = true" />
+      </MpRowActionsMenu>
       <v-divider vertical class="mx-1 jb-actions__divider"></v-divider>
       <!-- Below 1024px the labels hide and the icons carry the buttons, so the toolbar keeps to one row
            whatever the status and the issues say; aria-label keeps the name. -->
-      <v-btn variant="outlined" size="small" class="text-none jb-action" prepend-icon="eraser" :disabled="canvasEmpty"
-        :aria-label="isData ? 'Clear' : 'Clear canvas'" @click="clearDialog = true">
-        <span class="jb-action__label">{{ isData ? 'Clear' : 'Clear canvas' }}</span>
-      </v-btn>
       <v-btn variant="outlined" size="small" class="text-none jb-action" prepend-icon="save"
         :aria-label="isData ? 'Save' : 'Save as draft'" @click="requestDraft">
         <span class="jb-action__label">{{ isData ? 'Save' : 'Save as draft' }}</span>
@@ -952,6 +972,10 @@ onBeforeUnmount(() => {
         {{ n.title }}
       </v-chip>
     </div>
+
+    <dl v-if="soFar.length" class="jb-sofar border-b bg-surface" aria-label="This journey so far">
+      <div v-for="figure in soFar" :key="figure.label"><dt>{{ figure.label }}</dt><dd>{{ figure.value }}</dd></div>
+    </dl>
 
     <!-- Body -->
     <div class="jb-body d-flex flex-grow-1">
@@ -1012,6 +1036,8 @@ onBeforeUnmount(() => {
             <div class="d-flex flex-column align-center jb-flow">
               <JourneyFlowColumn :segments="segments" :selected-id="selectedNodeId" :catalog="domainCatalog" :flash-id="flashNodeId"
                 :face="nodeFace"
+                :entered="nodes[0]?.contacts"
+                :email-for="emailFor"
                 @select="selectNode"
                 @add="(afterId, item, childIndex) => leaveStep(() => addNodeAfter(afterId, item, childIndex))"
                 @duplicate="(id: string) => leaveStep(() => duplicateNode(id))"
@@ -1253,11 +1279,14 @@ onBeforeUnmount(() => {
   position: absolute; inset: 0; z-index: 4;
   background: rgba(var(--v-theme-on-surface), 0.32);
 }
-/* Palette: quiet grey well with white step rows (Klaviyo / Customer.io pattern) so each
-   step reads as a pick-up-able object and the heading/search stay on the surface. */
+/* Palette: plain rows on the panel, so the steps read as one list and the canvas keeps the attention. */
 .jb-palette { width: var(--mp-layout-sectionRailWidth); flex-shrink: 0; overflow: hidden; }
 .jb-palette__title { font-size: var(--mp-fontSize-14); font-weight: var(--mp-text-sectionTitle-fontWeight); line-height: 1.3; color: rgb(var(--v-theme-on-surface)); }
-.jb-palette__scroll { background: var(--surface-secondary); }
+/* A strip of its own: over the canvas it hid whichever card came under it. */
+.jb-sofar { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: var(--mp-space-4) var(--mp-space-24); margin: 0; padding: var(--mp-space-8) var(--mp-space-20); font-size: var(--mp-fontSize-13); }
+.jb-sofar div { display: flex; gap: var(--mp-space-6); }
+.jb-sofar dt { color: var(--on-surface-muted); }
+.jb-sofar dd { margin: 0; font-weight: var(--mp-fontWeight-semibold); font-variant-numeric: tabular-nums; }
 @media (max-width: 1024px) {
   .jb-palette-toggle { display: inline-flex; }
   .jb-palette {
@@ -1297,7 +1326,7 @@ onBeforeUnmount(() => {
 }
 .palette-chevron { transition: transform var(--dur-base) var(--ease); color: rgba(var(--v-theme-on-surface), 0.5); }
 .palette-chevron--open { transform: rotate(180deg); }
-.palette-section__items { display: flex; flex-direction: column; gap: var(--mp-space-6); padding: var(--mp-space-2) 0 var(--mp-space-8); }
+.palette-section__items { display: flex; flex-direction: column; gap: var(--mp-space-2); padding: var(--mp-space-2) 0 var(--mp-space-8); }
 
 .palette-tile {
   display: inline-flex; align-items: center; justify-content: center;
@@ -1305,17 +1334,12 @@ onBeforeUnmount(() => {
 }
 .palette-item {
   display: flex; align-items: center; gap: var(--mp-space-10); width: 100%;
-  padding: var(--mp-space-8) var(--mp-space-10); cursor: pointer;
-  background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: var(--mp-radius-10); text-align: left;
-  box-shadow: var(--mp-shadow-sm);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  padding: var(--mp-space-6) var(--mp-space-8); cursor: pointer;
+  border-radius: var(--mp-radius-8); text-align: left;
+  transition: background var(--dur-fast) var(--ease);
 }
-.palette-item:hover { border-color: var(--border-strong); box-shadow: var(--mp-shadow-md); transform: translateY(-1px); }
-.palette-item:active { transform: translateY(0); box-shadow: var(--mp-shadow-sm); }
-.palette-item:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .palette-item, .palette-item:hover { transform: none; } }
+.palette-item:hover { background: var(--surface-secondary); }
+.palette-item:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: -2px; }
 .palette-item__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .palette-item__title { font-size: var(--mp-fontSize-13); font-weight: 550; line-height: 1.3; color: rgb(var(--v-theme-on-surface)); }
 .palette-item__sub { font-size: var(--mp-fontSize-11); line-height: 1.3; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

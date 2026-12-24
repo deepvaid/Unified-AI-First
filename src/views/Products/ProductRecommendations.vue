@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pictureForSku } from '@/utils/productPicture'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -109,6 +110,8 @@ const catalogFilterEntries = computed(() =>
 const editDrawer = ref(false)
 const editGuard = ref(false)
 const editingItemId = ref<string | null>(null)
+/** The samples' addresses lead to random stock photos: the shop's own product is drawn in their place. */
+const pictureOf = (item: { itemId: string; imageUrl: string }) => (item.imageUrl.startsWith('https://picsum.photos/') ? pictureForSku(item.itemId) : undefined) ?? item.imageUrl
 const editForm = ref({ name: '', price: '', imageUrl: '', storeUrl: '', categories: [] as string[], description: '' })
 const editSnapshot = ref('')
 
@@ -425,7 +428,7 @@ function restore(template: FeedTemplate) {
             <template #item.name="{ item }">
               <div class="d-flex align-center ga-3 py-2">
                 <v-avatar :size="36" rounded="lg" class="border flex-shrink-0">
-                  <v-img v-if="item.imageUrl" :src="item.imageUrl" cover :alt="''">
+                  <v-img v-if="item.imageUrl" :src="pictureOf(item)" cover :alt="''">
                     <template #error>
                       <div class="rec-thumb-fallback"><v-icon size="16">image</v-icon></div>
                     </template>
