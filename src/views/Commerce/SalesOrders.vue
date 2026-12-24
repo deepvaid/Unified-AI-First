@@ -21,6 +21,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useProductStores } from '@/composables/useProductStores'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
 import type { OrderKind } from '@/subscriptions/orders'
@@ -48,6 +49,7 @@ const accountId = computed(() => route.params.accountId as string)
 const posMode = computed(() => route.name === 'RetailTransactions')
 /** The channels to filter by: the shop's usual ones, then the web stores with products of their own and the marketplaces connected here, by id. */
 const salesChannels = useSalesChannelsStore()
+const channelLabel = useChannelLabel()
 const webStores = useProductStores(accountId).stores
 const channelOptions = computed(() => [
   ...SALES_CHANNELS.map((name) => ({ title: name, value: name })),
@@ -124,7 +126,7 @@ const headers = [
   { title: 'Fulfillment', key: 'fulfillmentStatus', value: (o: Order) => fulfillmentStatusOf(o), hideBelow: 'md' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'md' as const },
   { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
-  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
+  { title: 'Sales Channel', key: 'salesChannel', value: (o: Order) => channelLabel(o), hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
@@ -366,7 +368,7 @@ function exportOrders() {
     { title: 'Fulfillment Status', value: fulfillmentStatusOf },
     { title: 'Payment Status', value: 'paymentStatus' },
     { title: 'Status', value: orderStatusOf },
-    { title: 'Sales Channel', value: 'salesChannel' },
+    { title: 'Sales Channel', value: channelLabel },
     { title: 'Tags', value: (o) => o.tags.join('; ') },
   ])
   notify(`Exported ${ordersText(shownOrders.value.length)}`)
@@ -544,7 +546,7 @@ function exportOrders() {
 
         <!-- Sales Channel -->
         <template v-slot:item.salesChannel="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ item.salesChannel }}</span>
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ channelLabel(item) }}</span>
         </template>
 
         <!-- POS register context -->

@@ -66,7 +66,7 @@ const returns = computed(() => marketplaces.returns(props.channel, slowNow.value
 const cancellations = computed(() => marketplaces.cancellations(props.channel, slowNow.value))
 const activity = computed(() => marketplaces.activity(props.channel, slowNow.value))
 
-// The list's status follows: a sync issue clears once every rejected listing is retried.
+// The list's status follows: a sync issue clears once every rejected listing is fixed and sent again.
 watch(state, () => salesChannels.setMarketplaceState(props.channel.id, channelStatusFor(state.value)))
 
 const money = (amount: number) => formatMoney(amount, marketplace.value.currency)
@@ -342,7 +342,8 @@ function disconnect() {
               <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) }, query: { marketplace: channel.id, ...(statusFilter.length ? { status: statusFilter.join(',') } : {}) } }">{{ item.name }}</RouterLink>
               <div v-else class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
-              <div v-if="item.reason" class="marketplace-detail__reason text-caption">{{ item.reason }}</div>
+              <div v-if="item.fixed" class="marketplace-detail__note text-caption text-medium-emphasis">{{ item.fixed }}</div>
+              <div v-else-if="item.reason" class="marketplace-detail__note marketplace-detail__reason text-caption">{{ item.reason }}</div>
             </div>
           </template>
           <template #item.price="{ item }">{{ money(item.price) }}</template>
@@ -472,8 +473,10 @@ function disconnect() {
 </template>
 
 <style scoped>
-.marketplace-detail__reason {
+.marketplace-detail__note {
   margin-top: var(--mp-space-2);
+}
+.marketplace-detail__reason {
   color: var(--neg-ink);
 }
 </style>

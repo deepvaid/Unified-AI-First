@@ -10,6 +10,7 @@ import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
 import { packedLine } from '@/subscriptions/orders'
 import { lineImage, placeLine, variantLine } from './orderLines'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -29,6 +30,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const channelLabel = useChannelLabel()
 const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -158,7 +160,7 @@ async function copyTracking(): Promise<void> {
     <MpPageHeader
       eyebrow="Commerce · Fulfillment"
       :title="`Fulfillment ${number}`"
-      :subtitle="`Order ${order.orderNumber} · ${order.customer.name} · ${order.salesChannel}`"
+      :subtitle="`Order ${order.orderNumber} · ${order.customer.name} · ${channelLabel(order)}`"
       :back-to="listRoute"
     >
       <template #title-append>

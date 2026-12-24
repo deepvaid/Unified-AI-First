@@ -251,7 +251,7 @@ export const MARKETPLACES_TOUR: Tour = {
       id: 'retry',
       side: 'Admin',
       title: 'Fix it and send again',
-      body: 'Each rejected listing says what to fix in Maropost. Retry sends them to eBay again, and the channel goes back to Connected.',
+      body: 'Open a listing, add what is missing under Attributes and save, then press Retry. eBay rejects it again if nothing changed. With all three fixed, the channel is Connected.',
       to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products', status: 'failed' } },
       setup: 'noteListingsRetried',
       resolve: 'rejectedListings',

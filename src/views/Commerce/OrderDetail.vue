@@ -18,6 +18,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MaropayRefundDrawer from '@/components/maropay/MaropayRefundDrawer.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -47,6 +48,7 @@ import { regionRequired } from '@/storefront/addressRules'
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const channelLabel = useChannelLabel()
 const retail = useRetailStore()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -169,7 +171,7 @@ const infoGrid = computed(() => order.value ? [
   { label: 'Currency', value: order.value.currency },
   { label: 'Payment Method', value: order.value.paymentMethod },
   { label: 'Email', value: order.value.customer.email },
-  { label: 'Sales Channel', value: order.value.salesChannel },
+  { label: 'Sales Channel', value: channelLabel(order.value) },
   // A register sale says where it was rung up; it has no address or phone.
   ...(order.value.pos ? [
     { label: 'Store', value: order.value.pos.locationName ?? retail.locationName(order.value.pos.locationId) },
@@ -327,7 +329,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
-          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ order.salesChannel }}</span>
+          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ channelLabel(order) }}</span>
         </div>
       </template>
     </MpPageHeader>
