@@ -50,6 +50,7 @@ const startNewChat = () => bot.value?.newChat()
 
 <template>
   <div class="davinci-copilot">
+    <h1 class="d-sr-only">Da Vinci</h1>
     <header class="davinci-copilot__topbar">
       <v-btn
         size="small"
@@ -134,7 +135,9 @@ const startNewChat = () => bot.value?.newChat()
    gives its rail. Hiding the rail here is not an option: it is the only history
    surface on this page (MpDaVinciBot is headerless, so its own history trigger
    is not rendered), and F6 keeps a side panel reachable below the breakpoint. */
-@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {
+/* Not in a window with little height (200% zoom, a phone held sideways): above the conversation the history left it
+   one line. There it stays beside it. */
+@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) and (min-height: 600.02px) {
   .davinci-copilot__body {
     flex-direction: column;
   }
@@ -145,6 +148,13 @@ const startNewChat = () => bot.value?.newChat()
     max-height: 35vh;
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
+  }
+}
+
+@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) and (max-height: 600px) {
+  .davinci-copilot__rail {
+    width: 30%;
+    flex-basis: 30%;
   }
 }
 

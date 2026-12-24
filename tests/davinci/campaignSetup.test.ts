@@ -184,3 +184,12 @@ test('the subject line, discount and send time of a request are used or named', 
   plain.daVinci.requestCampaign(ACCOUNT, 'Draft a 20% off campaign for Newsletter Subscribers')
   assert.equal(draftOf(plain.daVinci.createDraft()).subject, '20% off, picked for you')
 })
+
+test('a checkpoint the browser kept only in part is started afresh', () => {
+  for (const kept of ['{"accountId":"2000290","stage":"audience"}', '{"accountId":"2000290","stage":"dancing","brief":{"objective":"","audience":null},"readiness":[]}', '[]', '"x"', '{']) {
+    const app = open()
+    memory.set(`mp.davinci.campaign-onboarding.v1:${ACCOUNT}`, kept)
+    assert.equal(app.session.peek(ACCOUNT), null, kept)
+    assert.match(app.daVinci.requestCampaign(ACCOUNT, 'Run a campaign').reply, /what should this campaign achieve/i, kept)
+  }
+})

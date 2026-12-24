@@ -43,6 +43,9 @@ function load(id: string): HistoryConversation[] {
   }
 }
 
+/** The browser would not keep a conversation (its storage is full or blocked): it is gone with the page, and that is said. */
+const cannotKeep = ref(false)
+
 /** Whose conversations are shown. */
 const accountId = ref('')
 const lists = ref<Record<string, HistoryConversation[]>>({})
@@ -68,7 +71,8 @@ if (typeof window !== 'undefined') {
 /** Writes an account's list within its budget (see `persistList`) and keeps the in-memory list equal to what was kept. */
 function persist(id: string, keepId?: string) {
   const store = storage()
-  lists.value[id] = store ? persistList(store, listOf(id), historyKey(id), keepId) : fitToBudget(listOf(id), HISTORY_LIMITS.bytes, keepId)
+  if (!store) cannotKeep.value = true
+  lists.value[id] = store ? persistList(store, listOf(id), historyKey(id), keepId, undefined, () => { cannotKeep.value = true }) : fitToBudget(listOf(id), HISTORY_LIMITS.bytes, keepId)
 }
 
 /** Newest activity first — the order the list, the search and the groups all read. */
@@ -98,5 +102,5 @@ function clearAll() {
 }
 
 export function useDaVinciHistory() {
-  return { items, groupedItems, formatAgo, subtitleFor, useAccount, save, get, remove, clearAll }
+  return { cannotKeep, items, groupedItems, formatAgo, subtitleFor, useAccount, save, get, remove, clearAll }
 }

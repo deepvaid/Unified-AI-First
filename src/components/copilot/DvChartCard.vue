@@ -152,7 +152,8 @@ function download() {
       </div>
     </div>
 
-    <div class="dv-chart-card__body">
+    <!-- It draws itself after the answer has landed: its axis and legend are not read out as if they were said. -->
+    <div class="dv-chart-card__body" aria-live="off">
       <DashboardChartWidget v-if="hasData" :data="data" widget-type="timeseries" chart-variant="area" />
       <p v-else class="dv-chart-card__empty">Nothing to chart for this period yet.</p>
     </div>

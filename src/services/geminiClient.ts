@@ -32,8 +32,8 @@ export interface AskGeminiOptions {
   places?: { id: string; label: string }[]
 }
 
-/** Why no reply came back: retry-able soon (rate limit, slow answer) vs. simply unreachable. */
-export type GeminiFailure = 'busy' | 'offline'
+/** Why no reply came back: retry-able soon (rate limit, slow answer), unreachable, or the merchant's own connection is down. */
+export type GeminiFailure = 'busy' | 'offline' | 'no-connection'
 export type GeminiResult = { ok: true; reply: GeminiReply } | { ok: false; failure: GeminiFailure }
 
 /** A reply that takes longer than this is abandoned — the merchant should never wait on a dead request. */
@@ -80,7 +80,7 @@ export async function askGeminiResult(
   } catch (err) {
     if (opts.signal?.aborted) throw err // the merchant pressed Stop — not a failure
     if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) return { ok: false, failure: 'busy' }
-    return { ok: false, failure: 'offline' }
+    return { ok: false, failure: typeof navigator !== 'undefined' && navigator.onLine === false ? 'no-connection' : 'offline' }
   } finally {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', relayStop)

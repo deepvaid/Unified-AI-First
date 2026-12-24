@@ -174,11 +174,24 @@ test('a stored list is trusted only where it is well-formed', () => {
     older,
     { id: 'no-messages', title: 'x', createdAt: 1, updatedAt: 1 },
     { ...good, messages: [{ id: 'm', role: 'system', text: 'x' }] },
-    { ...good, messages: [{ id: 'm', role: 'user', text: 'x', componentData: [{ type: 'mystery', props: {} }] }] },
     null,
     good,
   ])
   assert.deepEqual(parseHistory(raw).map((conversation) => conversation.id), ['good', 'older'])
+})
+
+test('a part that cannot be drawn is dropped, and the words it came with stay', () => {
+  const damaged = [
+    { type: 'mystery', props: {} }, { type: 'widgetDraftSet', props: {} }, { type: 'widgetDraftSet', props: { drafts: [null] } }, { type: 'intentCards', props: { cards: [null] } },
+    { type: 'intentCards', props: { cards: [{ type: 'chart' }] } }, { type: 'catalogDraft', props: {} }, { type: 'catalogGate', props: {} }, null, 'x',
+  ]
+  const fine = { type: 'intentCards', props: { cards: [], quickReplies: [{ label: 'a', value: 'a' }] } }
+  const good = record({ id: 'good', updatedAt: NOW })
+  const raw = JSON.stringify([{ ...good, messages: [
+    { id: 'u', role: 'user', text: 'Hello' }, { id: 'a', role: 'assistant', text: 'Hi', componentData: [...damaged, fine] }, { id: 'b', role: 'assistant', text: 'There', componentData: damaged }, { id: 'c', role: 'assistant', text: 'You', componentData: 'x' },
+  ] }])
+  const [{ messages }] = parseHistory(raw) as [HistoryConversation]
+  assert.deepEqual(messages.map((m) => [m.text, m.componentData?.length ?? 0]), [['Hello', 0], ['Hi', 1], ['There', 0], ['You', 0]])
 })
 
 test('a place card and a list of tours come back as they were said', () => {

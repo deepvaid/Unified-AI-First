@@ -127,6 +127,8 @@ export type DvCardDescriptor =
         routeName?: string
         /** The button drafts this product in Products, with Da Vinci beside it. */
         newProduct?: string
+        /** The button asks this again: the advisor could not be reached. */
+        ask?: string
       }
     }
   /** The way to a page: one place, or the two that fit as well as each other. */
@@ -624,7 +626,16 @@ export function useDaVinciIntents() {
    * merchant cannot tell a real answer from the fallback. `busy` (rate-limited / too slow) is worth
    * retrying in a moment; `offline` is not reachable at all.
    */
-  function buildFallback(unavailable?: GeminiFailure): DvIntentResult {
+  function buildFallback(unavailable?: GeminiFailure, asked?: string): DvIntentResult {
+    // The question has left the message box: the card sends it again.
+    const again = asked ? { actionLabel: 'Try again', ask: asked } : {}
+    if (unavailable === 'no-connection') {
+      const reply = 'You’re offline, so I can’t reach the advisor. Figures, segments and drafts still work. Ask again once you’re connected.'
+      return {
+        intent: 'fallback', reply, speech: 'You’re offline, so I can’t answer that one yet.', quickReplies: SUGGESTION_CHIPS, pending: null,
+        cards: [{ type: 'insight', props: { headline: 'You’re offline', description: 'Check your internet connection, then try again.', severity: 'warning', icon: 'wifi-off', ...again } }],
+      }
+    }
     if (unavailable === 'busy') {
       return {
         intent: 'fallback',
@@ -638,6 +649,7 @@ export function useDaVinciIntents() {
               description: 'Too many requests, or the answer took too long. Try again in a moment — the actions below work without it.',
               severity: 'warning',
               icon: 'hourglass',
+              ...again,
             },
           },
         ],
@@ -658,6 +670,7 @@ export function useDaVinciIntents() {
               description: 'Open-ended answers need the Da Vinci connection. Try again in a moment — the actions below work without it.',
               severity: 'warning',
               icon: 'wifi-off',
+              ...again,
             },
           },
         ],
@@ -903,7 +916,7 @@ export function useDaVinciIntents() {
       // The pages it may name when asked where something is done: checked again here before a button is shown.
       places: PLACES.map(({ id, label }) => ({ id, label })),
     })
-    if (!result.ok) return buildFallback(result.failure)
+    if (!result.ok) return buildFallback(result.failure, trimmed)
     const smart = result.reply
     // The page it means is offered when the merchant asked where something is, or when the answer sends them
     // there by name. Otherwise the model still tends to give one, and a button nobody expects is noise.
