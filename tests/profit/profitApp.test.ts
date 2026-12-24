@@ -358,6 +358,11 @@ test('an order costs shipping when something in it is sent: not for a gift card 
   buy(990021, [gift!])
   buy(990022, [gift!, tune!])
   assert.equal(sent(), start)
+  // A variant or a copy of the gift card, and one sold before its product was deleted.
+  buy(990024, [{ ...gift!, sku: `${gift!.sku}-100` }])
+  buy(990025, [commerce.duplicateProduct(gift!.id)!])
+  commerce.deleteProduct(gift!.id)
+  assert.equal(sent(), start)
   buy(990023, [tune!, lock!], 'Klarna')
   assert.equal(sent(), start + 1)
   const klarna = profit.statementFor(0).detail.paymentFees.find((group) => group.label === 'Klarna')!

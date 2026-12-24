@@ -56,6 +56,18 @@ export const useProfitStore = defineStore('profit', () => {
     return facts
   })
 
+  const typeById = computed(() => new Map(commerce.products.map((product) => [product.id, product.productType])))
+  /** Whether a line goes in a box: by its product's type, so also for a variant or a copy; by the catalogue once the product is deleted, and for an older order, which knows its SKU alone. */
+  function isBoxed(line: Order['lineItems'][number]): boolean {
+    if (line.productId !== undefined) {
+      const type = typeById.value.get(line.productId)
+      if (type) return type !== 'Digital' && type !== 'Service'
+      const seeded = CATALOGUE[line.productId - 1000]
+      if (seeded) return isSent(seeded)
+    }
+    return catalogueBySku.value.get(line.sku)?.sent !== false
+  }
+
   // What the shop pays for a product, by SKU: the web catalogue (src/business/catalogue.ts, where
   // seven products have none) and the stores' range (src/business/storeSales.ts).
   const costBySku = computed(() => {
@@ -122,7 +134,7 @@ export const useProfitStore = defineStore('profit', () => {
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
       // An order of gift cards or services alone has nothing to send.
-      shipped: kind !== 'store' && left && !(order.lineItems.length && order.lineItems.every((line) => catalogueBySku.value.get(line.sku)?.sent === false)),
+      shipped: kind !== 'store' && left && (!order.lineItems.length || order.lineItems.some(isBoxed)),
       ...buyer,
       daysAgo,
       refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',

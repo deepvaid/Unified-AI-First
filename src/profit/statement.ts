@@ -158,6 +158,7 @@ const PAYMENT_GROUPS: Array<{ kind: PaymentKind; label: string; rate: string }> 
   { kind: 'klarna', label: 'Klarna', rate: PAYMENT_RATES.klarna.label },
   { kind: 'afterpay', label: 'Afterpay', rate: PAYMENT_RATES.afterpay.label },
   { kind: 'affirm', label: 'Affirm', rate: PAYMENT_RATES.affirm.label },
+  { kind: 'zip', label: 'Zip', rate: PAYMENT_RATES.zip.label },
   { kind: 'none', label: 'Cash, gift cards and transfers', rate: 'No fee' },
 ]
 

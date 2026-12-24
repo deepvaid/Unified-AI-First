@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { METHOD_CATALOG } from '../../src/maropay/model.ts'
+import { PROVIDER_SPECS } from '../../src/maropay/providers.ts'
 import { MARKETPLACE_FEES, MARKETPLACE_FEE_OTHER, PAYMENT_RATES, marketplaceRate, paymentFee, paymentKindOf } from '../../src/profit/rates.ts'
 
 test('the gateway rates are Maropay\'s own', () => {
@@ -10,12 +11,14 @@ test('the gateway rates are Maropay\'s own', () => {
     assert.equal(PAYMENT_RATES[kind].fixed, maropay.fixedMinor / 100)
     assert.equal(PAYMENT_RATES[kind].label, maropay.label)
   }
+  const zip = PROVIDER_SPECS.zip.methods[0]!.rate!
+  assert.deepEqual(PAYMENT_RATES.zip, { percent: zip.percentBps / 10_000, fixed: zip.fixedMinor / 100, label: zip.label })
 })
 
 test('how an order says it was paid decides its fee', () => {
   const kinds: Array<[string, string]> = [
     ['Visa •••• 4242', 'card'], ['Mastercard •••• 8888', 'card'], ['Amex •••• 1234', 'card'], ['Shop Pay', 'card'], ['Apple Pay', 'card'],
-    ['PayPal', 'paypal'], ['Klarna', 'klarna'], ['Afterpay', 'afterpay'], ['Affirm', 'affirm'],
+    ['PayPal', 'paypal'], ['Klarna', 'klarna'], ['Afterpay', 'afterpay'], ['Affirm', 'affirm'], ['Zip', 'zip'], ['Zip Pay', 'zip'],
     ['Card', 'card'], ['Tap to Pay', 'card'], ['Split', 'card'], ['Cash', 'none'], ['Gift card', 'none'],
   ]
   for (const [method, kind] of kinds) assert.equal(paymentKindOf(method), kind, method)
