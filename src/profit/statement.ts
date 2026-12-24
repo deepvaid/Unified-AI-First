@@ -18,11 +18,16 @@ import type { PaymentKind } from './rates.ts'
 export interface SaleLine {
   /** The product's name. */
   label: string
-  /** What the line sold for, after any markdown. */
+  /** What the line sold for, after any markdown, less its share of money given back. */
   revenue: number
+  /** What it sold for before that, when money was given back: what its cost is estimated from. */
+  sold?: number
   /** What the shop paid for the goods on it, or null when the product has no cost price on file. */
   cost: number | null
 }
+
+/** The amount a line's cost share is taken of: the goods cost what they cost, however much was given back later. */
+export const soldFor = (line: SaleLine): number => line.sold ?? line.revenue
 
 export interface SaleFact {
   id: number
@@ -134,7 +139,7 @@ export function costShares(all: readonly SaleFact[]): Record<Book, number> {
     for (const line of fact.lines) {
       if (line.cost === null) continue
       tally[bookOf(fact)].cost += line.cost
-      tally[bookOf(fact)].revenue += line.revenue
+      tally[bookOf(fact)].revenue += soldFor(line)
     }
   }
   const share = (book: Book): number => (tally[book].revenue > 0 ? tally[book].cost / tally[book].revenue : FALLBACK_COST_SHARE)
@@ -172,7 +177,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
     for (const line of fact.lines) {
       productRevenue += line.revenue
       if (line.cost === null) {
-        estimated += line.revenue * shares[bookOf(fact)]
+        estimated += soldFor(line) * shares[bookOf(fact)]
         missingByLabel.set(line.label, (missingByLabel.get(line.label) ?? 0) + line.revenue)
       } else {
         known += line.cost

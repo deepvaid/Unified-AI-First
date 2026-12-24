@@ -38,3 +38,19 @@ test('Undo puts a removed widget back at its place, and the cards that closed up
 
   assert.equal(store.removeWidget(account, id, 'nothing'), undefined)
 })
+
+test('Undo keeps a card the size it was given since, and leaves no card over another', () => {
+  setActivePinia(createPinia())
+  const store = useDashboardsStore()
+  const account = '2000290'
+  const id = `${account}-home`
+  const board = () => store.getDashboardById(account, id)!.widgets
+  const places = () => board().map(({ id: i, layout: { x, y, w, h } }) => ({ i, x, y, w, h }))
+  const putBack = store.removeWidget(account, id, board().find((widget) => widget.title === 'Gross margin')!.id)!
+  const chart = board().find((widget) => widget.title === 'Where each dollar goes')!
+  store.updateLayout(account, id, settle(places().map((card) => (card.i === chart.id ? { ...card, h: card.h + 2 } : card))))
+  putBack()
+  assert.equal(board().find((widget) => widget.id === chart.id)!.layout.h, chart.layout.h + 2)
+  const shown = settle(places())
+  for (const a of shown) for (const b of shown) assert.ok(a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${a.i} over ${b.i}`)
+})

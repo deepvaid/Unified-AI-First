@@ -703,7 +703,7 @@ export interface CheckoutLineItem {
 }
 
 /** Enough of a checkout-created order to rebuild it after reload (Commerce is not persisted). */
-/** Who is buying. The address is the one typed at checkout, for a store whose orders keep it. */
+/** Who is buying. The address is the one typed at checkout. */
 export interface CheckoutAddress {
   line1: string
   city: string

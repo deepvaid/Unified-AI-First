@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'erfm-inactive-total',
+    date: '2026-12-24',
+    title: 'The eRFM report shows every total',
+    body: 'The total of the Inactive row was white on white. It now shows like the others.',
+    area: 'Platform',
+    to: { name: 'ERFMReport' },
+  },
+  {
+    id: 'orders-keep-the-typed-address',
+    date: '2026-12-24',
+    title: 'Orders ship to the address the shopper typed',
+    body: 'An order from any web store now carries the address typed at checkout. Before, only the demo stores’ orders did, and other stores’ orders showed a sample address.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'dashboard-keeps-every-move',
+    date: '2026-12-24',
+    title: 'The dashboard keeps every card you move or resize',
+    body: 'A card you drag or resize stays that way after a refresh, from the first one. Single-figure cards keep one height. Undo stays longer after you remove a card. In the Profit report, refunding part of an order now lowers profit by the full amount given back.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'columns-search-and-select-all',
     date: '2026-12-24',
     title: 'Columns, search and Select all work on every list',

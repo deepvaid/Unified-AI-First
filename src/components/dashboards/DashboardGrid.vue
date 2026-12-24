@@ -134,7 +134,9 @@ watch(
   layoutFromWidgets,
   (nextLayout) => {
     if (layoutsMatch(layout.value, nextLayout)) return
-    layout.value = nextLayout
+    // Copies: the grid moves and sizes the cards it is given in place, and the saved ones must not follow
+    // it, or a change looks like no change and is never saved.
+    layout.value = nextLayout.map((item) => ({ ...item }))
   },
   { immediate: true, deep: true },
 )
@@ -178,7 +180,8 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
     landing = null
     layout.value = items
   }
-  if (layoutsMatch(next, layoutFromWidgets.value)) return
+  // The grid also tidies the cards when it opens: that is not a change anyone made.
+  if (layoutsMatch(next, layoutFromWidgets.value) || layoutsMatch(next, arranged.value)) return
   emit('updateLayout', next)
 }
 
@@ -258,6 +261,7 @@ function removeWidget(id: string) {
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
+        :max-h="widgetsById.get(item.i)?.type === 'kpi' ? item.h : undefined"
         @move="onMove"
         drag-allow-from=".dashboard-widget-drag, .mp-widget-card__handle"
         drag-ignore-from="a, button, input, textarea, .v-btn, .v-field"

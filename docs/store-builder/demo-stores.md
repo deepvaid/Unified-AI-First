@@ -279,7 +279,7 @@ Swedish brand's US store.
 - **Checkout and delivery.** USD has no checkout profile of its own, so the store gets the US one
   ([checkoutProfile.ts](../../src/storefront/checkoutProfile.ts)): Ava Brown, 200 Market Street,
   San Francisco, CA 94105, a State field, and the United States, Canada, Australia, New Zealand and
-  the United Kingdom. The store sets `keepsAddress`, so the order keeps the typed address. Orders
+  the United Kingdom. The order keeps the typed address. Orders
   ship from where the products are stocked (no longer the Stockholm warehouse), and **Pick
   carrier** offers UPS first.
 - **History and copy.** The eight seeded subscribers are Americans with US addresses (Emma Collins

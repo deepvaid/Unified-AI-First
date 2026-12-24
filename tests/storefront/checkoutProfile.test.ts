@@ -8,7 +8,6 @@ test('a store without a currency of its own keeps the usual checkout', () => {
   assert.equal(profile.countries[0], 'United States')
   assert.equal(profile.regionLabel, 'State')
   assert.equal(profile.shopper.city, 'San Francisco')
-  assert.equal(profile.keepsAddress, false)
   assert.deepEqual(checkoutProfile('USD'), profile)
 })
 
@@ -22,13 +21,12 @@ test('a Swedish store delivers to Sweden first, then the Nordics, then the EU', 
 })
 
 test('its sample shopper lives in the store’s home country, at an address with no state', () => {
-  const { shopper, countries, regionLabel, keepsAddress } = checkoutProfile('SEK')
+  const { shopper, countries, regionLabel } = checkoutProfile('SEK')
   assert.equal(shopper.country, countries[0])
   assert.equal(shopper.region, '')
   assert.equal(regionLabel, null)
   assert.match(shopper.postcode, /^\d{3} \d{2}$/)
   assert.match(shopper.email, /@example\.com$/)
-  assert.equal(keepsAddress, true)
 })
 
 test('the Vitaheal (demo) store gets the US checkout', () => {
