@@ -169,6 +169,23 @@ test('a retried listing waits for the marketplace, then goes live; the channel i
   assert.equal(countListings(settled).failed, 0)
 })
 
+test('a listing sent again without the missing detail is rejected again, until the detail is there', () => {
+  const input = { channelId: 'c', marketplace: walmart, connection: connection({ failing: 1 }) }
+  const failed = listingsFor(input, NOW).find((listing) => listing.status === 'failed')!
+  const only = (more: Partial<Parameters<typeof listingsFor>[0]>, at: number) =>
+    listingsFor({ ...input, ...more }, at).find((listing) => listing.productIndex === failed.productIndex)!
+  const sent = { [failed.productIndex]: new Date(NOW).toISOString() }
+
+  assert.equal(only({ refusedAt: sent }, NOW + 1000).status, 'pending')
+  const again = only({ refusedAt: sent }, NOW + RETRY_SETTLE_MS)
+  assert.equal(again.status, 'failed')
+  assert.match(again.reason!, /is still missing\. .* retry\.$/)
+  assert.equal(again.fixed, undefined)
+  // The product has it by now: the listing only has to be sent again, and is then accepted.
+  assert.match(only({ refusedAt: sent, hasDetail: () => true }, NOW + RETRY_SETTLE_MS).fixed!, /is added\. Retry/)
+  assert.equal(only({ refusedAt: sent, retriedAt: { [failed.productIndex]: new Date(NOW + 60_000).toISOString() } }, NOW + 120_000).status, 'live')
+})
+
 // ── After the sale ───────────────────────────────────────────────────────────
 
 const at = (iso: string) => Date.parse(iso)
@@ -353,6 +370,7 @@ test('channels connected here, retries and events survive a reload', () => {
   const record = {
     channels: [walmartChannel],
     retried: { 'marketplace-ebay': { 7: new Date(NOW).toISOString() } },
+    refused: { 'marketplace-ebay': { 8: new Date(NOW).toISOString() } },
     events: { 'marketplace-ebay': [{ id: 'sync:1', at: new Date(NOW).toISOString(), kind: 'sync' as const, text: 'Synced now' }] },
   }
   assert.ok(writeMarketplaceRecord(storage, record))
