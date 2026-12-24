@@ -167,7 +167,8 @@ const DELIVERY_OPTIONS = [
     <div id="receipt-gallery">
       <MpEmptyState
         v-if="tab === 'mine' && !shown.length"
-        icon="receipt-text"
+        emphasis="prominent"
+        illustration="empty-content"
         title="No templates of your own yet"
         description="Customise a ready-made template to make your own. It keeps a note of the one it started from."
         action-label="Browse the library"

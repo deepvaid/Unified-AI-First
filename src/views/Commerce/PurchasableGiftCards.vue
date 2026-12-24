@@ -194,7 +194,7 @@ const filteredProducts = computed(() =>
 )
 
 /** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownProducts = computed(() => matchingRows(filteredProducts.value, visibleHeaders.value, search.value))
+const shownProducts = computed(() => matchingRows(filteredProducts.value, headers, search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownProducts.value))
@@ -277,14 +277,14 @@ const summary = computed(() => {
 // ── Table ────────────────────────────────────────────────────────
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Denominations', key: 'denominations', sortable: false },
+  { title: 'Denominations', key: 'denominations', sortable: false, hideBelow: 'sm' as const },
   { title: 'Sold', key: 'sold', align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Revenue', key: 'revenue', align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Date added', key: 'created', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -326,8 +326,9 @@ function notify(text: string) { toast.success(text) }
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredProducts"
+        :items="shownProducts"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -361,6 +362,9 @@ function notify(text: string) { toast.success(text) }
             <div class="min-width-0">
               <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">/{{ item.slug }} · {{ item.kind }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('denominations')" class="text-caption text-medium-emphasis">{{ item.denominations.map(money).join(', ') }}</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="general" size="sm" class="mt-1" />
             </div>
           </div>
         </template>
@@ -398,6 +402,8 @@ function notify(text: string) { toast.success(text) }
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-payments"
             icon="gift"
             :title="search || activeFilterEntries.length ? 'No products match your filters' : 'No gift card products yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear filters.' : 'Create gift card products so customers can buy and send gift cards from your storefront.'"

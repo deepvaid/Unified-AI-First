@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="105" rx="40" ry="3.5"/><ellipse cx="80" cy="105" rx="36" ry="3.1"/><ellipse cx="80" cy="105" rx="31.6" ry="2.8"/><ellipse cx="80" cy="105" rx="26.8" ry="2.3"/><ellipse cx="80" cy="105" rx="21.6" ry="1.9"/><ellipse cx="80" cy="105" rx="16" ry="1.4"/></g>
+  <path d="M72 26H118a10 10 0 0 1 10 10V60a10 10 0 0 1-10 10h-3l1 10a1.5 1.5 0 0 1-2.6 1.2L103 70H72a10 10 0 0 1-10-10V36a10 10 0 0 1 10-10Z" fill="var(--il-accent)"/>
+  <path d="M76 35H114M76 42H100" stroke="var(--il-mid)" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+  <path d="M42 48H90a10 10 0 0 1 10 10V80a10 10 0 0 1-10 10H60L49.6 101.2A1.5 1.5 0 0 1 47 100l1-10H42A10 10 0 0 1 32 80V58A10 10 0 0 1 42 48Z" fill="var(--il-shade)" transform="translate(1.5 2.5)"/>
+  <path d="M42 48H90a10 10 0 0 1 10 10V80a10 10 0 0 1-10 10H60L49.6 101.2A1.5 1.5 0 0 1 47 100l1-10H42A10 10 0 0 1 32 80V58A10 10 0 0 1 42 48Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/>
+  <g fill="var(--il-accent)"><circle cx="53" cy="69" r="4"/><circle cx="66" cy="69" r="4" opacity="0.65"/><circle cx="79" cy="69" r="4" opacity="0.35"/></g>
+</svg>

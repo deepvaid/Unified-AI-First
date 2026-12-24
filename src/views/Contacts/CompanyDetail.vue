@@ -332,7 +332,8 @@ const history = computed(() => {
   <!-- A link to a company that is not there: a bad id, or its only buyer's approval was reopened. -->
   <div v-else class="pa-10">
     <MpEmptyState
-      icon="building-2"
+      emphasis="prominent"
+      illustration="not-found"
       title="Company not found"
       description="This company may no longer have a buyer, or the link is incorrect."
       action-label="Back to companies"

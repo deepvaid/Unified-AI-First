@@ -80,7 +80,8 @@ const subtitle = computed(() => {
 
     <v-card v-if="!chatbot" flat border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
-        icon="bot-message-square"
+        emphasis="prominent"
+        illustration="not-found"
         title="Chatbot not found"
         description="It may have been removed. Go back to your chatbots to pick another."
         action-label="Back to Chatbots"
@@ -90,7 +91,8 @@ const subtitle = computed(() => {
 
     <v-card v-else-if="!conversations.length" flat border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
-        icon="messages-square"
+        emphasis="prominent"
+        illustration="empty-messages"
         title="No conversations yet"
         description="Conversations appear here once shoppers start chatting with this chatbot on your store."
       />

@@ -32,7 +32,10 @@ const headers: (ResponsiveHeader & { title: string })[] = [
   { title: 'Open tickets', key: 'open', align: 'end', hideBelow: 'sm' },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end', width: 56, headerProps: { class: 'mp-th-sr' } },
 ]
-const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 const rows = computed(() =>
   settings.inboxes.map(inbox => {
@@ -123,6 +126,7 @@ function restoreSampleData() {
     <v-card variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
         search-placeholder="Search inboxes or addresses"
         :headers="headers"
         :total-count="filteredRows.length"
@@ -139,10 +143,10 @@ function restoreSampleData() {
       >
         <template #item.name="{ item }">
           <div class="py-2">
-            <router-link :to="inboxRoute(item.id)" class="mp-link font-weight-medium">{{ item.name }}</router-link>
+            <router-link :to="inboxRoute(item.id)" class="mp-link font-weight-medium" :class="{ 'text-break': !isVisible('open') }">{{ item.name }}</router-link>
             <div v-if="item.description" class="text-caption text-medium-emphasis inbox-description">{{ item.description }}</div>
             <!-- When the Support emails column has no room, the address folds in here. -->
-            <div v-if="!isVisible('emails') && item.defaultAddress" class="text-caption inbox-address">
+            <div v-if="folded('emails') && item.defaultAddress" class="text-caption inbox-address">
               {{ item.defaultAddress }}<span v-if="item.moreEmails" class="text-medium-emphasis"> +{{ item.moreEmails }} more</span>
             </div>
           </div>
@@ -192,7 +196,8 @@ function restoreSampleData() {
           />
           <MpEmptyState
             v-else
-            icon="inbox"
+            emphasis="prominent"
+            illustration="empty-messages"
             title="No inboxes yet"
             description="Create one for each support address customers write to, like support@ or orders@."
             action-label="Create inbox"

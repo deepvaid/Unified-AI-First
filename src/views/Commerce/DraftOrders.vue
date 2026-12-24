@@ -61,8 +61,8 @@ function clearAllFilters() {
   statusFilter.value = []
 }
 
-/** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownDrafts = computed(() => matchingRows(filteredDrafts.value, visibleHeaders.value, search.value))
+/** The rows the search leaves: what is counted, exported and added by Select all. The email reads in the Contact column. */
+const shownDrafts = computed(() => matchingRows(filteredDrafts.value, [...headers, { key: 'email' }], search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownDrafts.value))
@@ -128,16 +128,16 @@ function exportDrafts() {
 // Table — legacy columns: Draft | Contact | Sales Channel | Total | Date Added | Actions
 const headers = [
   { title: 'Draft', key: 'draftNumber', sortable: true },
-  { title: 'Contact', key: 'customer' },
-  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'md' as const },
+  { title: 'Contact', key: 'customer', hideBelow: 'sm' as const },
+  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Items', key: 'items', align: 'center' as const, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const },
-  { title: 'Status', key: 'status' },
-  { title: 'Date Added', key: 'createdAt', hideBelow: 'md' as const },
+  { title: 'Total', key: 'total', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Date Added', key: 'createdAt', nowrap: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 48 },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 </script>
 
 <template>
@@ -171,8 +171,9 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredDrafts"
+        :items="shownDrafts"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -201,6 +202,13 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         </template>
         <template v-slot:item.draftNumber="{ item }">
           <span class="font-weight-bold text-primary">{{ item.draftNumber }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <template v-if="!isVisible('status')">
+            <div class="text-body-2 text-break">{{ item.customer || 'Guest' }}</div>
+            <div v-if="item.email" class="text-caption text-medium-emphasis text-break">{{ item.email }}</div>
+            <div class="text-body-2">${{ parseFloat(item.total || '0').toFixed(2) }}</div>
+            <MpStatusChip :status="item.status" type="general" size="sm" class="mt-1" />
+          </template>
         </template>
         <template v-slot:item.customer="{ item }">
           <div class="py-1">
@@ -229,6 +237,8 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-orders"
             icon="shopping-cart"
             :title="search || activeFilterEntries.length ? 'No draft orders match' : 'No draft orders yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear the filters.' : 'Create a manual order for a customer or wholesale buyer.'"

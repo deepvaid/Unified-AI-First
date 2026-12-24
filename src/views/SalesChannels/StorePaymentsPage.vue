@@ -187,7 +187,8 @@ function confirmRemove(): void {
 
     <v-card v-else-if="view === 'restricted'" flat border rounded="lg">
       <MpEmptyState
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="You don’t have access to this store’s payments"
         description="Store operations users see payments for the stores they’re assigned to."
         :heading-level="2"

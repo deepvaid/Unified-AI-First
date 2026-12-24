@@ -453,7 +453,8 @@ function performDelete() {
 
   <MpErrorState
     v-else
-    icon="list-x"
+    emphasis="prominent"
+    illustration="not-found"
     title="Merchandising rule not found"
     description="This rule may have been deleted, or the link is incorrect."
     action-label="Back to Default Merchandising"
@@ -530,6 +531,10 @@ function performDelete() {
 @media (max-width: 1100px) {
   .rule-layout {
     flex-direction: column;
+  }
+
+  .rule-editor {
+    width: 100%;
   }
 
   .rule-preview {

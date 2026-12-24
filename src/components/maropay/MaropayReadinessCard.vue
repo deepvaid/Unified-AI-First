@@ -152,6 +152,7 @@ const awaitingApproval = computed(() =>
 
 <style scoped lang="scss">
 .maropay-readiness {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--mp-component-card-gap);
@@ -246,7 +247,8 @@ const awaitingApproval = computed(() =>
   color: var(--on-surface-muted);
 }
 
-@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {
+/* The card's width, not the window's: beside a rail it is a phone's on a tablet. */
+@container (max-width: #{$mp-layout-breakpointCompact}) {
   .maropay-readiness__dims {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

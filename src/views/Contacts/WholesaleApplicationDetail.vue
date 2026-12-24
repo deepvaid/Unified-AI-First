@@ -416,7 +416,8 @@ function addNote(): void {
   <!-- A link to an application that is not there: a bad id, or a store that was restored. -->
   <div v-else class="pa-10">
     <MpEmptyState
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Application not found"
       description="This application may have been removed, or the link is incorrect."
       action-label="Back to applications"

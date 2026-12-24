@@ -18,7 +18,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { PRODUCT_META, PRODUCT_ORDER, type ProductKey, type Role } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -69,6 +69,7 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
+const shownRoles = computed(() => matchingRows(filteredRoles.value, headers, search.value))
 
 function baseRoleName(role: Role): string | null {
   return role.baseRoleId ? rbac.roleById(role.baseRoleId)?.name ?? null : null
@@ -207,7 +208,7 @@ function confirmDelete() {
         v-model:hidden-columns="hiddenColumns"
         search-placeholder="Search roles"
         :headers="headers"
-        :total-count="matchingCount(filteredRoles, visibleHeaders, search)"
+        :total-count="shownRoles.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="8" :columns="5" />
@@ -215,8 +216,9 @@ function confirmDelete() {
       <v-data-table
         v-else
         :headers="visibleHeaders"
-        :items="filteredRoles"
+        :items="shownRoles"
         :search="search"
+        no-filter
         item-value="id"
         hover
         density="comfortable"
@@ -290,8 +292,7 @@ function confirmDelete() {
 
         <template #no-data>
           <MpEmptyState
-            emphasis="prominent"
-            illustration="no-results"
+            icon="search"
             title="No roles match"
             description="Try a different search or product tab."
             class="py-10"

@@ -14,6 +14,7 @@ export type TemplateSlug =
   | 'wizard'
   | 'builder'
   | 'states'
+  | 'loader'
 
 /** One node of the component tree, rendered as a nested list in the spec panel. */
 export interface SpecTreeNode {
@@ -440,6 +441,43 @@ export const TEMPLATE_SPECS: TemplateSpec[] = [
     productNotes: [
       'Coverage across the app is lopsided: 127 views ship an empty state and 44 a skeleton, but only 13 ship an error state. Reachable failures need one.',
     ],
+  },
+  {
+    slug: 'loader',
+    routeName: 'TemplateLoader',
+    title: 'Loader',
+    summary: 'Da Vinci’s ring of dots on a page, in a card, in a button and with progress.',
+    icon: 'loader',
+    file: 'src/views/Templates/TemplateLoaderPage.vue',
+    canonical: ['src/components/MpLoader.vue', 'src/lib/davinci-orb/loader.ts'],
+    usedBy: [],
+    tree: [
+      {
+        name: 'div.h-100.d-flex.flex-column.gap-5',
+        children: [
+          { name: 'MpPageHeader → #tabs → MpFilterTabs', note: 'one tab per place; #actions → Replay' },
+          { name: 'Whole page → MpLoader size="lg"', note: 'with a label that names what is loading' },
+          { name: 'In a card → MpLoader (md)', note: 'under the card’s own heading, which is there from the start' },
+          { name: 'In a button → v-btn #loader → MpLoader size="sm" silent', note: 'takes the button’s ink by itself' },
+          { name: 'With progress → MpLoader :value', note: '0–100; lg shows the percentage in the ring' },
+          { name: 'Transition around loader and content', note: 'both in one grid cell, so the place keeps its size' },
+        ],
+      },
+    ],
+    spacing: [
+      { token: '--mp-component-loader-size-sm / md / lg (32 / 80 / 160)', owns: 'the ring; at sm it has fewer, larger dots' },
+      { token: '--mp-component-state-minHeight (240)', owns: 'the least room a card keeps while it waits; a page keeps 320' },
+      { token: '--dur-base out, --dur-entrance in', owns: 'the hand-over: the loader fades, the content rises a beat behind' },
+    ],
+    rules: [
+      { kind: 'do', text: 'Name what is loading in the label. It is shown and announced.' },
+      { kind: 'do', text: 'Announce the end too: one role="status" on the page that changes from loading to loaded, and silent on the loader.' },
+      { kind: 'do', text: 'Pass a value as soon as the work can be counted.' },
+      { kind: 'do', text: 'On a filled surface set --mp-loader-arc to currentColor, so the arc stays visible.' },
+      { kind: 'dont', text: 'Use it where the shape of the content is known: a table keeps MpTableSkeleton.' },
+      { kind: 'dont', text: 'Show two on one screen for the same wait.' },
+    ],
+    productNotes: ['A demo for now: the product’s skeletons and spinners have not been changed.'],
   },
 ]
 

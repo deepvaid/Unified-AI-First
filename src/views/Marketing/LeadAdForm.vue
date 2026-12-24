@@ -152,7 +152,8 @@ const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value
 <template>
   <div v-if="notFound" class="d-flex flex-column ga-5 la-form">
     <MpErrorState
-      icon="megaphone"
+      emphasis="prominent"
+      illustration="not-found"
       title="Lead ad not found"
       description="This lead ad may have been deleted, or the link is incorrect."
       action-label="Back to Lead Ads"
@@ -173,9 +174,9 @@ const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value
          renders four dead dropdowns instead of saying so. -->
     <MpEmptyState
       v-if="!store.metaConnected"
-      icon="plug"
       variant="launcher"
       emphasis="prominent"
+      illustration="connect"
       title="Connect Meta to create a lead ad"
       description="Lead ads sync leads from your Facebook Pages. Connect your Meta account under Apps to choose a Page and a lead form."
       action-label="Go to Apps"

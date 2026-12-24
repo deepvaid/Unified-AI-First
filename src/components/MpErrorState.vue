@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MpEmptyState from './MpEmptyState.vue'
+import type { IllustrationName } from './MpIllustration.vue'
 
 withDefaults(defineProps<{
   icon?: string
@@ -9,12 +10,17 @@ withDefaults(defineProps<{
   actionIcon?: string
   /** Heading level announced to assistive tech (role="heading" + aria-level). */
   headingLevel?: number
+  /** 'prominent' with an `illustration` when the whole page is the error; the default stays the icon. */
+  emphasis?: 'default' | 'prominent'
+  /** Named MpIllustration, shown when `emphasis="prominent"`: `error` for a failure, `not-found` for a missing record. */
+  illustration?: IllustrationName
 }>(), {
   icon: 'alert-triangle',
   title: 'Something went wrong',
   actionLabel: 'Try again',
   actionIcon: 'refresh-cw',
   headingLevel: 2,
+  emphasis: 'default',
 })
 
 defineEmits<{
@@ -36,6 +42,8 @@ defineEmits<{
     :action-label="actionLabel"
     :action-icon="actionIcon"
     :heading-level="headingLevel"
+    :emphasis="emphasis"
+    :illustration="illustration"
     @action="$emit('action')"
   >
     <template v-if="$slots.illustration" #illustration><slot name="illustration" /></template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -14,6 +14,10 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 import { pageKey } from '@/router/pageKey'
 import MerchandisingSidebar from './MerchandisingSidebar.vue'
+import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
+
+// Beside the rail a table is far narrower than the window, so it chooses its columns by its own width.
+provide(TABLE_FITS_CONTAINER, true)
 
 const route = useRoute()
 const router = useRouter()
@@ -78,7 +82,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
   <div v-if="!channel" class="mp-frame-fill merch-shell d-flex align-center justify-center">
     <v-card flat border rounded="lg" max-width="500">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Merchandising channel not found"
         description="This channel may have been removed, is offline, or belongs to another account."
         action-label="All sales channels"
@@ -149,6 +154,13 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
   min-height: 0;
   overflow-y: auto;
   padding: var(--mp-space-24) var(--mp-layout-shellInsetInline) var(--mp-layout-shellInsetBlock);
+}
+
+/* A list page fills the pane and grows past it, so the pane scrolls: held to the pane's height, its
+   cards would shrink and cut off their own rows and buttons. */
+.merch-shell__content > :deep(.h-100:has(.v-table)) {
+  height: auto !important; /* over Vuetify's own !important */
+  min-height: 100%;
 }
 
 /* Wizard child (MpWizardShell standalone) owns its bands and scroll. */

@@ -76,7 +76,7 @@ function formatFor(channelId: string): (amount: Money) => string {
 const headers = [
   { title: 'Plan', key: 'name', sortable: true },
   { title: 'Delivery', key: 'delivery', sortable: false, hideBelow: 'sm' as const },
-  { title: 'Discount', key: 'discountPct', sortable: true, align: 'end' as const },
+  { title: 'Discount', key: 'discountPct', sortable: true, align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Products', key: 'products', sortable: false, hideBelow: 'md' as const },
   { title: 'Active subscribers', key: 'subscribers', sortable: false, align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Store', key: 'store', sortable: false, hideBelow: 'lg' as const },
@@ -383,6 +383,7 @@ function doDelete() {
             <div v-if="item.shopperLabel" class="text-caption text-medium-emphasis">{{ item.shopperLabel }}</div>
             <!-- A dropped Delivery column folds in here rather than disappearing. -->
             <div v-if="!isVisible('delivery')" class="text-caption text-medium-emphasis">{{ deliveryOf(item) }}</div>
+            <div v-if="!isVisible('discountPct')" class="text-caption text-medium-emphasis">Discount {{ discountRange(item) }}</div>
             <div v-if="planFacts(item).length" class="d-flex flex-wrap ga-1 mt-1">
               <template v-for="fact in planFacts(item)" :key="fact.text">
                 <v-tooltip v-if="fact.tip" location="top" :text="fact.tip">
@@ -431,6 +432,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="filtering ? 'default' : 'prominent'"
+            illustration="empty-orders"
             :icon="filtering ? 'search-x' : 'repeat'"
             :title="filtering ? 'No plans match your filters' : 'No subscription plans'"
             :description="filtering

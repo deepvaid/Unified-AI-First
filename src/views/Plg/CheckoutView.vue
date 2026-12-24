@@ -226,7 +226,8 @@ async function onApproved() {
     <div class="plg-checkout__main">
       <MpEmptyState
         v-if="!hasValidSelections"
-        icon="shopping-cart"
+        emphasis="prominent"
+        illustration="empty-orders"
         title="No plan selected"
         description="Choose a plan to continue to checkout."
         action-label="Back to plans"

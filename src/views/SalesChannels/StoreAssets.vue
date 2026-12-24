@@ -91,7 +91,8 @@ function onFilesPicked(event: Event) {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -123,7 +124,8 @@ function onFilesPicked(event: Event) {
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column pa-4">
       <MpEmptyState
         v-if="sortedAssets.length === 0"
-        icon="image"
+        emphasis="prominent"
+        illustration="empty-content"
         title="No assets yet"
         description="Upload images to use in your theme, pages, and blog posts."
         action-label="Upload assets"

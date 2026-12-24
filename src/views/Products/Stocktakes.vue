@@ -1,3 +1,12 @@
+<script lang="ts">
+/** The list's columns. Inventory works out which of them have room: this view has no element of its own to measure. */
+export const COUNT_HEADERS = [
+  { title: 'Stocktake', key: 'id' }, { title: 'Name', key: 'name' }, { title: 'Location', key: 'site', hideBelow: 'md' as const }, { title: 'Scope', key: 'scope', hideBelow: 'md' as const },
+  { title: 'Progress', key: 'done', hideBelow: 'sm' as const }, { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Started by', key: 'owner', hideBelow: 'lg' as const }, { title: 'Started', key: 'started', hideBelow: 'lg' as const },
+]
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
@@ -34,6 +43,8 @@ const props = defineProps<{
   /** This person can post a count. Anyone else submits it to one of `approvers`. */
   mayApprove: boolean
   approvers: string[]
+  /** Whether the list has room for a column. One without it reads under the stocktake's name. */
+  shows: (column: string) => boolean
 }>()
 const store = useCommerceStore()
 const route = useRoute()
@@ -164,12 +175,8 @@ function actionLabel(t: Pick<Stocktake, 'recount'> & { status: string }) {
 const list = computed(() => store.stocktakes.map(t => ({ ...t, site: site(t.location), done: progress(t.lines).done,
   ...(isAdjustment(t) ? { scope: `Take ${unitsOff(t)} off · ${t.note}`, status: adjustmentStatus(t) } : {}) }))
   .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || Number(b.status === 'Awaiting approval') - Number(a.status === 'Awaiting approval')))
-const listHeaders = [
-  { title: 'Stocktake', key: 'id' }, { title: 'Name', key: 'name' }, { title: 'Location', key: 'site' }, { title: 'Scope', key: 'scope' },
-  { title: 'Progress', key: 'done' }, { title: 'Status', key: 'status' }, { title: 'Started by', key: 'owner' }, { title: 'Started', key: 'started' },
-]
 const tableHeaders = computed(() => [
-  ...listHeaders.filter(h => xs.value ? h.key === 'id' : h.key !== 'name'),
+  ...COUNT_HEADERS.filter(h => h.key !== 'name' && props.shows(h.key)),
   { title: '', key: 'actions', sortable: false },
 ])
 /** Closed one-item adjustments soon outnumber the counts. */
@@ -386,7 +393,7 @@ function exportReport() {
   const t = take.value
   if (!t) return downloadCsv('stocktakes', matchingCounts.value.map(row => ({
     ...row, done: isAdjustment(row) ? '' : `${row.done} of ${row.lines.length}`,
-  })), listHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof list.value[number] })))
+  })), COUNT_HEADERS.map(h => ({ title: h.title, value: h.key as keyof typeof list.value[number] })))
   downloadCsv(t.id, t.lines, [
     { title: 'Location', value: () => site(t.location) }, { title: 'SKU', value: 'sku' }, { title: 'Product', value: 'name' },
     { title: 'Counted', value: 'counted' },
@@ -456,15 +463,15 @@ defineExpose({ create, exportReport })
         <v-data-table :items="matchingCounts" :headers="tableHeaders" density="comfortable" class="mp-table">
           <template #item.id="{ item }">
             <div class="py-2">
-              <router-link class="mp-link font-weight-medium" :to="{ query: { view: 'stocktakes', count: item.id } }">{{ item.name || item.id }}</router-link>
+              <router-link class="mp-link font-weight-medium" :class="{ 'text-break': !shows('status') }" :to="{ query: { view: 'stocktakes', count: item.id } }">{{ item.name || item.id }}</router-link>
               <div v-if="item.name" class="text-caption text-medium-emphasis">{{ item.id }}</div>
-              <template v-if="xs">
-                <div class="text-body-2">{{ item.site }} · {{ item.scope }}</div>
-                <div class="d-flex align-center flex-wrap ga-1 mt-1">
-                  <MpStatusChip :status="item.status" size="sm" />
-                  <span v-if="!isAdjustment(item)" class="text-caption">{{ item.done }} / {{ item.lines.length }}</span>
-                </div>
-              </template>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!shows('site')" class="text-body-2">{{ item.site }} · {{ item.scope }}</div>
+              <div v-if="!shows('owner')" class="text-caption text-medium-emphasis">Started by {{ item.owner }}, {{ stockDate(item.started) }}</div>
+              <div v-if="!shows('status')" class="d-flex align-center flex-wrap ga-1 mt-1">
+                <MpStatusChip :status="item.status" size="sm" />
+                <span v-if="!isAdjustment(item)" class="text-caption">{{ item.done }} / {{ item.lines.length }}</span>
+              </div>
             </div>
           </template>
           <template #item.actions="{ item }">
@@ -480,7 +487,9 @@ defineExpose({ create, exportReport })
           <template #item.started="{ item }">{{ stockDate(item.started) }}</template>
           <template #item.status="{ item }"><MpStatusChip :status="item.status" size="sm" /></template>
           <template #no-data>
-            <MpEmptyState icon="clipboard-list" :title="search || kinds.length ? 'No matching stocktakes' : 'No stocktakes yet'"
+            <MpEmptyState
+              :emphasis="search || kinds.length ? 'default' : 'prominent'"
+              illustration="empty-products" icon="clipboard-list" :title="search || kinds.length ? 'No matching stocktakes' : 'No stocktakes yet'"
               :description="search || kinds.length ? 'Try another name, location, type or stocktake ID.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'" />
           </template>
         </v-data-table>

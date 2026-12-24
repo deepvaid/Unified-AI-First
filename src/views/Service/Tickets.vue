@@ -999,6 +999,10 @@ function newContact() {
 .tickets-row:focus-within .tickets-row__check,
 .tickets-row--checked .tickets-row__check,
 .tickets-list--selecting .tickets-row__check { opacity: 1; }
+/* No pointer to hover with: always there, or there is no way to select. */
+@media (hover: none) {
+  .tickets-row__check { opacity: 1; }
+}
 
 .tickets-unread-dot {
   width: var(--mp-space-8);

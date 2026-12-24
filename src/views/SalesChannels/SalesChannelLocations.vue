@@ -103,10 +103,13 @@ const tableHeaders = [
   { title: 'Registers', key: 'registers', sortable: true, width: 150, hideBelow: 'md' as const },
   { title: 'Staff', key: 'staff', sortable: true, width: 150, hideBelow: 'md' as const },
   { title: 'Today', key: 'todaysSales', sortable: true, width: 140, hideBelow: 'sm' as const },
-  { title: 'Status', key: 'status', sortable: true, width: 120 },
+  { title: 'Status', key: 'status', sortable: true, width: 120, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const, width: 96 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(tableHeaders)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)
@@ -165,7 +168,7 @@ function linkLocation() {
       </MpPageHeader>
 
       <v-row>
-        <v-col cols="12" md="4">
+        <v-col cols="12" sm="4">
           <MpKpiCard
             label="Offline Store"
             :value="channel.name"
@@ -174,7 +177,7 @@ function linkLocation() {
             :sub-stat="CHANNEL_STATUS_LABELS[channel.status]"
           />
         </v-col>
-        <v-col cols="12" md="4">
+        <v-col cols="12" sm="4">
           <MpKpiCard
             label="Linked locations"
             :value="locationRows.length"
@@ -182,7 +185,7 @@ function linkLocation() {
             sub-stat="Owned by this Offline Store channel."
           />
         </v-col>
-        <v-col cols="12" md="4">
+        <v-col cols="12" sm="4">
           <MpKpiCard
             label="Online registers"
             :value="`${locationRows.reduce((sum, location) => sum + location.onlineRegisters, 0)} / ${locationRows.reduce((sum, location) => sum + location.registers, 0)}`"
@@ -195,6 +198,7 @@ function linkLocation() {
       <v-card flat border rounded="lg" class="d-flex flex-column">
         <MpDataTableToolbar
           v-model:search="search"
+          v-model:hidden-columns="hiddenColumns"
           search-placeholder="Search locations..."
           :total-count="filteredLocations.length"
           :headers="tableHeaders"
@@ -212,7 +216,9 @@ function linkLocation() {
           <template #item.name="{ item }">
             <div class="min-width-0">
               <div class="text-body-2 font-weight-bold">{{ item.name }}</div>
-              <div class="text-caption text-medium-emphasis text-truncate">{{ item.address }}</div>
+              <div class="text-caption text-medium-emphasis" :class="{ 'text-truncate': isVisible('todaysSales') }">{{ item.address }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <MpStatusChip v-if="folded('status')" :status="item.status === 'open' ? 'Open' : 'Closed'" type="general" size="sm" class="mt-1" />
             </div>
           </template>
 
@@ -249,6 +255,8 @@ function linkLocation() {
 
           <template #no-data>
             <MpEmptyState
+              :emphasis="search ? 'default' : 'prominent'"
+              illustration="connect"
               icon="map-pin"
               :title="search ? 'No locations match your search' : 'No locations linked'"
               :description="search ? 'Try a different search term.' : 'Link a physical location before assigning registers to this Offline Store channel.'"

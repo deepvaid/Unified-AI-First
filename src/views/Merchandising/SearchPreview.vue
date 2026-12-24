@@ -170,7 +170,7 @@ function open(row: RankedProduct<MerchProduct>) {
     </v-card>
 
     <v-card v-else flat border rounded="lg" class="mp-card-inset">
-      <MpEmptyState icon="package-search" title="No products to search yet" description="Products show here once this store has a catalog." :heading-level="2" />
+      <MpEmptyState emphasis="prominent" illustration="empty-products" title="No products to search yet" description="Products show here once this store has a catalog." :heading-level="2" />
     </v-card>
 
     <SearchPreviewPanel v-model="panel" :row="opened" :query="result.query" />

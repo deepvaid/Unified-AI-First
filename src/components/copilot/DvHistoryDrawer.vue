@@ -396,6 +396,11 @@ function buildSub(item: HistoryConversation): string {
   opacity: 1;
 }
 
+/* No pointer to hover with: always there. */
+@media (hover: none) {
+  .dv-history__delete { opacity: 1; }
+}
+
 .dv-history__delete:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: calc(-1 * var(--mp-space-2));

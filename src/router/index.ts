@@ -559,6 +559,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'wizard', name: 'TemplateWizard', component: () => import('@/views/Templates/TemplateWizardPage.vue'), meta: { templateFill: true } },
       { path: 'builder', name: 'TemplateBuilder', component: () => import('@/views/Templates/TemplateBuilderPage.vue'), meta: { templateFill: true } },
       { path: 'states', name: 'TemplateStates', component: () => import('@/views/Templates/TemplateStatesPage.vue') },
+      { path: 'loader', name: 'TemplateLoader', component: () => import('@/views/Templates/TemplateLoaderPage.vue') },
     ],
   },
 

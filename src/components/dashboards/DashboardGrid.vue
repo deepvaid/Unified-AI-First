@@ -221,11 +221,12 @@ function removeWidget(id: string) {
 </script>
 
 <template>
-  <div ref="root" class="dashboard-grid">
+  <div ref="root" class="dashboard-grid" :class="{ 'dashboard-grid--list': mdAndDown }">
     <p class="d-sr-only" role="status">{{ announcement }}</p>
     <MpEmptyState
       v-if="widgets.length === 0"
-      icon="grid-2x2-plus"
+      emphasis="prominent"
+      illustration="empty-reports"
       title="This dashboard is empty"
       description="Add a manual widget or ask Da Vinci to create one from your account data."
       action-label="Add widget"
@@ -364,7 +365,12 @@ function removeWidget(id: string) {
   gap: var(--mp-space-16);
 }
 
-@media (min-width: 640px) {
+/* The columns go by the list's own width: the menu in full, or Da Vinci docked, narrows it and not the window. */
+.dashboard-grid--list {
+  container-type: inline-size;
+}
+
+@container (min-width: 480px) {
   .dashboard-grid__mobile-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -374,10 +380,17 @@ function removeWidget(id: string) {
   }
 }
 
-/* 3-up KPI cells on medium widths (tablet landscape); charts stay full-width. */
-@media (min-width: 960px) {
+/* A tablet held sideways: KPIs four to a row, as a dashboard seeds them, so none is left on a row of its
+   own. Below this a figure in the millions no longer fits a quarter of the row. Two cards sized by their
+   content pair up; a lone one, charts and tables keep the full width. */
+@container (min-width: 840px) {
   .dashboard-grid__mobile-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dashboard-grid__mobile-item--auto.dashboard-grid__mobile-item:has(+ .dashboard-grid__mobile-item--auto),
+  .dashboard-grid__mobile-item--auto + .dashboard-grid__mobile-item--auto {
+    grid-column: span 2;
   }
 }
 

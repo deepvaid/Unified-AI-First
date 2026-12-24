@@ -190,6 +190,12 @@ async function move(by: -1 | 1) {
   opacity: 1;
 }
 
+/* No pointer to hover with: both are always there. */
+@media (hover: none) {
+  .merch-card__check,
+  .merch-card__pin { opacity: 1; }
+}
+
 .merch-card__body {
   padding: var(--mp-component-card-paddingCompact);
 }

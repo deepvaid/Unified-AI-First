@@ -15,6 +15,7 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
@@ -106,12 +107,13 @@ const collectionsLabel = (ids: string[]) => ids.map(store.collectionName).join('
 
 const headers = computed(() => [
   { title: activeTab.value === 'pinning' ? 'Collection' : activeTab.value === 'promo' ? 'Promo card' : 'Rule', key: 'name', sortable: false },
-  ...(activeTab.value === 'pinning' ? [] : [{ title: 'Collections', key: 'collections', sortable: false }]),
+  ...(activeTab.value === 'pinning' ? [] : [{ title: 'Collections', key: 'collections', sortable: false, hideBelow: 'sm' as const }]),
   { title: 'Status', key: 'status', sortable: false, width: 130 },
-  { title: 'Scheduled', key: 'scheduled', sortable: false },
-  ...(activeTab.value === 'pinning' ? [{ title: 'Pinned products', key: 'pinned', sortable: false, align: 'end' as const, width: 150 }] : []),
+  { title: 'Scheduled', key: 'scheduled', sortable: false, minWidth: '200px', hideBelow: 'sm' as const },
+  ...(activeTab.value === 'pinning' ? [{ title: 'Pinned products', key: 'pinned', sortable: false, align: 'end' as const, width: 150, hideBelow: 'sm' as const }] : []),
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 64 },
 ])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 /* — Rule drawer — */
 const drawer = ref(false)
@@ -180,7 +182,7 @@ function deleteRule() {
 
 <template>
   <v-card v-if="!isNew && !campaign" flat border rounded="lg">
-    <MpEmptyState icon="calendar-x" title="Campaign not found" description="It may have been deleted, or it belongs to another sales channel." action-label="All campaigns" action-icon="arrow-left" :heading-level="1" @action="router.push(listRoute)" />
+    <MpEmptyState emphasis="prominent" illustration="not-found" title="Campaign not found" description="It may have been deleted, or it belongs to another sales channel." action-label="All campaigns" action-icon="arrow-left" :heading-level="1" @action="router.push(listRoute)" />
   </v-card>
 
   <div v-else class="d-flex flex-column gap-5">
@@ -230,9 +232,14 @@ function deleteRule() {
     </div>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
-      <v-data-table :headers="headers" :items="shownRules" item-value="id" density="comfortable" :items-per-page="-1" hide-default-footer>
+      <v-data-table :headers="visibleHeaders" :items="shownRules" item-value="id" density="comfortable" :items-per-page="-1" hide-default-footer>
         <template #item.name="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !isVisible('scheduled') }">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <template v-if="!isVisible('scheduled')">
+            <div class="text-caption text-medium-emphasis">{{ activeTab === 'pinning' ? `${item.pinnedProductIds?.length ?? 0} pinned` : collectionsLabel(item.collectionIds) }}</div>
+            <div class="text-caption text-medium-emphasis">{{ runsLabel(item) }}</div>
+          </template>
         </template>
         <template #item.collections="{ item }">
           <span class="text-body-2 text-medium-emphasis">{{ collectionsLabel(item.collectionIds) }}</span>
@@ -241,7 +248,7 @@ function deleteRule() {
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
         <template #item.scheduled="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ runsLabel(item) }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ runsLabel(item) }}</span>
         </template>
         <template #item.pinned="{ item }">
           <span class="text-body-2">{{ item.pinnedProductIds?.length ?? 0 }}</span>

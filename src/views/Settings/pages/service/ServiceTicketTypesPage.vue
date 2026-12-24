@@ -191,7 +191,8 @@ function performDelete() {
           />
           <MpEmptyState
             v-else
-            icon="shapes"
+            emphasis="prominent"
+            illustration="empty-generic"
             :heading-level="3"
             title="No ticket types yet"
             description="Add types like Refund or Delivery problem so agents can sort tickets as they come in."

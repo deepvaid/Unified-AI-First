@@ -95,6 +95,7 @@ const { atTop, atBottom } = useScrollEdges(body)
       :width="drawerWidth"
       location="right"
       temporary
+      touchless
       scrim
       :persistent="guarded && !hasCloseListener"
       class="mp-drawer-wrapper mp-float-drawer"

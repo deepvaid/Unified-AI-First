@@ -369,14 +369,16 @@ function setRefundOutcome(value: string | null): void {
     <v-card flat border rounded="lg">
       <MpEmptyState
         v-if="payment"
-        icon="lock"
+        emphasis="prominent"
+        illustration="no-access"
         title="You don’t have access to this payment"
         description="Store operations users see payments for the stores they’re assigned to."
         :heading-level="2"
       />
       <MpErrorState
         v-else
-        icon="file-x"
+        emphasis="prominent"
+        illustration="not-found"
         title="We couldn’t find this payment"
         description="It may belong to another account, or the link is incorrect."
         action-label="Back to transactions"

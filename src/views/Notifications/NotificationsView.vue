@@ -46,7 +46,8 @@ function download(n: AppNotification) {
       </div>
       <MpEmptyState
         v-else
-        icon="bell-off"
+        emphasis="prominent"
+        illustration="empty-messages"
         title="You're all caught up"
         description="New activity across your account will land here."
       />

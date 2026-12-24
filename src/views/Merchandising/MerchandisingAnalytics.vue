@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One of the Overview's reports (its tabs): the Overview owns the page header.
 import { computed } from 'vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
@@ -52,10 +53,11 @@ const shareBars = computed(() => {
 const searchHeaders = [
   { title: 'Query', key: 'term' },
   { title: 'Searches', key: 'count', align: 'end' as const },
-  { title: 'CTR', key: 'ctr', align: 'end' as const },
-  { title: 'Conversion', key: 'conversion', align: 'end' as const },
+  { title: 'CTR', key: 'ctr', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Conversion', key: 'conversion', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Revenue', key: 'revenue', align: 'end' as const },
 ]
+const { visibleHeaders: searchVisibleHeaders, isVisible: searchColumnShows } = useResponsiveTableHeaders(searchHeaders)
 
 const zeroResultHeaders = [
   { title: 'Term', key: 'term' },
@@ -66,15 +68,17 @@ const collectionHeaders = [
   { title: 'Collection', key: 'collection' },
   { title: 'Views', key: 'views', align: 'end' as const },
   { title: 'Revenue', key: 'revenue', align: 'end' as const },
-  { title: 'Conversion', key: 'conversion', align: 'end' as const },
+  { title: 'Conversion', key: 'conversion', align: 'end' as const, hideBelow: 'sm' as const },
 ]
+const { visibleHeaders: collectionVisibleHeaders, isVisible: collectionColumnShows } = useResponsiveTableHeaders(collectionHeaders)
 
 const recommendationHeaders = [
   { title: 'Engine', key: 'engine' },
-  { title: 'Impressions', key: 'impressions', align: 'end' as const },
+  { title: 'Impressions', key: 'impressions', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Clicks', key: 'clicks', align: 'end' as const },
   { title: 'Revenue', key: 'revenue', align: 'end' as const },
 ]
+const { visibleHeaders: recommendationVisibleHeaders, isVisible: recommendationColumnShows } = useResponsiveTableHeaders(recommendationHeaders)
 </script>
 
 <template>
@@ -83,7 +87,8 @@ const recommendationHeaders = [
     <!-- A store with no sales has no report until its shoppers have searched and browsed: never another store's numbers. -->
     <v-card v-if="store.noReport" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
-        icon="bar-chart-3"
+        emphasis="prominent"
+        illustration="empty-reports"
         title="Nothing to report yet"
         description="Reports fill in as shoppers search, browse collections and click recommendations on this store."
       />
@@ -125,7 +130,7 @@ const recommendationHeaders = [
           <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
-          :headers="searchHeaders"
+          :headers="searchVisibleHeaders"
           :items="report.searchReport.queries"
           density="comfortable"
           :items-per-page="-1"
@@ -133,6 +138,8 @@ const recommendationHeaders = [
         >
           <template #item.term="{ item }">
             <span class="font-weight-medium">{{ item.term }}</span>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!searchColumnShows('ctr')" class="text-caption text-medium-emphasis">CTR {{ pct(item.ctr) }}, conversion {{ pct(item.conversion) }}</div>
           </template>
           <template #item.count="{ item }">{{ num(item.count) }}</template>
           <template #item.ctr="{ item }">{{ pct(item.ctr) }}</template>
@@ -185,14 +192,17 @@ const recommendationHeaders = [
           <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
-          :headers="collectionHeaders"
+          :headers="collectionVisibleHeaders"
           :items="report.collectionsReport.rows"
           density="comfortable"
           :items-per-page="-1"
           hide-default-footer
         >
           <template #item.collection="{ item }">
-            <span class="font-weight-medium">{{ item.collection }}</span>
+            <!-- A collection is named by its path: on a phone the line breaks after a slash. -->
+            <span class="font-weight-medium"><template v-for="(part, at) in item.collection.split('/')" :key="at"><template v-if="at">/<wbr></template>{{ part }}</template></span>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!collectionColumnShows('conversion')" class="text-caption text-medium-emphasis">Conversion {{ pct(item.conversion) }}</div>
           </template>
           <template #item.views="{ item }">{{ num(item.views) }}</template>
           <template #item.revenue="{ item }">
@@ -218,14 +228,16 @@ const recommendationHeaders = [
           <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
-          :headers="recommendationHeaders"
+          :headers="recommendationVisibleHeaders"
           :items="report.recommendationsReport.rows"
           density="comfortable"
           :items-per-page="-1"
           hide-default-footer
         >
           <template #item.engine="{ item }">
-            <span class="font-weight-medium">{{ item.engine }}</span>
+            <span class="font-weight-medium" :class="{ 'text-break': !recommendationColumnShows('impressions') }">{{ item.engine }}</span>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!recommendationColumnShows('impressions')" class="text-caption text-medium-emphasis">{{ num(item.impressions) }} impressions</div>
           </template>
           <template #item.impressions="{ item }">{{ num(item.impressions) }}</template>
           <template #item.clicks="{ item }">{{ num(item.clicks) }}</template>

@@ -375,6 +375,8 @@ async function copyTracking(): Promise<void> {
 
   <MpErrorState
     v-else
+    emphasis="prominent"
+    illustration="not-found"
     title="Fulfillment not found"
     description="Its order may have been removed, or the link is incorrect."
     action-label="Back to fulfillment"

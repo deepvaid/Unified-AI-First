@@ -169,7 +169,8 @@ async function save(status: 'Draft' | 'Active') {
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="tags"
+      emphasis="prominent"
+      illustration="not-found"
       title="Price list not found"
       description="This price list may have been deleted, or the link is incorrect."
       action-label="Back to Price lists"

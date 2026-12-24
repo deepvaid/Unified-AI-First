@@ -219,12 +219,12 @@ function saveAndClose() {
               <div class="ece-block__controls">
                 <v-tooltip text="Move up" location="top">
                   <template #activator="{ props: tooltip }">
-                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-up" aria-label="Move up" @click.stop="move(block.id, -1)" />
+                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-up" aria-label="Move up" :disabled="i === 0" @click.stop="move(block.id, -1)" />
                   </template>
                 </v-tooltip>
                 <v-tooltip text="Move down" location="top">
                   <template #activator="{ props: tooltip }">
-                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-down" aria-label="Move down" @click.stop="move(block.id, 1)" />
+                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-down" aria-label="Move down" :disabled="i === blocks.length - 1" @click.stop="move(block.id, 1)" />
                   </template>
                 </v-tooltip>
                 <v-tooltip text="Delete block" location="top">
@@ -314,7 +314,8 @@ function saveAndClose() {
 
     <MpEmptyState
       v-else
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Content not found"
       description="This email content doesn’t exist."
       action-label="Back to Email Content"
@@ -355,6 +356,9 @@ function saveAndClose() {
 .ece-palette__item:focus-visible .ece-palette__add {
   opacity: 1;
 }
+@media (hover: none) {
+  .ece-palette__add { opacity: 1; }
+}
 .ece-doc {
   max-width: 600px; /* canonical email width */
   width: 100%;
@@ -392,10 +396,27 @@ function saveAndClose() {
   border-radius: var(--mp-radius-8);
   padding: var(--mp-space-2);
 }
-.ece-block:hover .ece-block__controls,
-.ece-block--selected .ece-block__controls,
-.ece-block:focus-within .ece-block__controls {
+.ece-block--selected .ece-block__controls {
   display: flex;
+}
+/* Only where there is a pointer: a tap would bring them up under the finger and press one (Delete). */
+@media (hover: hover) {
+  .ece-block:hover .ece-block__controls,
+  .ece-block:focus-within .ece-block__controls {
+    display: flex;
+  }
+}
+/* A finger needs bigger buttons, and there they would cover the block's first line: they take a row of their own. */
+@media (hover: none) {
+  .ece-block--selected .ece-block__controls {
+    position: static;
+    width: fit-content;
+    margin: 0 0 var(--mp-space-8) auto;
+  }
+  .ece-block__controls :deep(.v-btn) {
+    width: var(--mp-component-control-height);
+    height: var(--mp-component-control-height);
+  }
 }
 :deep(.ece-mono textarea) {
   font-family: var(--mp-fontFamily-mono);

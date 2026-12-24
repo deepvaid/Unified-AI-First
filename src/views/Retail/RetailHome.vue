@@ -161,7 +161,7 @@ function statusIcon(status: string): string {
 
     <!-- KPI row -->
     <v-row dense>
-      <v-col v-for="kpi in kpis" :key="kpi.label" cols="12" sm="6" md="3">
+      <v-col v-for="kpi in kpis" :key="kpi.label" cols="12" sm="6" lg="3">
         <MpKpiCard
           :label="kpi.label"
           :value="kpi.value"
@@ -198,7 +198,7 @@ function statusIcon(status: string): string {
 
     <!-- Quick actions + Setup todos -->
     <v-row dense>
-      <v-col cols="12" md="8">
+      <v-col cols="12" lg="8">
         <v-card flat border rounded="lg" class="retail-widget-card h-100">
           <div class="retail-widget-header">
             <div class="retail-widget-header__title">Quick actions</div>
@@ -229,7 +229,7 @@ function statusIcon(status: string): string {
         </v-card>
       </v-col>
 
-      <v-col cols="12" md="4">
+      <v-col cols="12" lg="4">
         <v-card flat border rounded="lg" class="retail-widget-card h-100 d-flex flex-column">
           <div class="retail-widget-header">
             <div class="retail-widget-header__title">Setup checklist</div>
@@ -279,7 +279,7 @@ function statusIcon(status: string): string {
 
     <!-- Recent activity row -->
     <v-row dense>
-      <v-col cols="12" md="7">
+      <v-col cols="12" lg="7">
         <v-card flat border rounded="lg" class="retail-widget-card h-100">
           <div class="retail-widget-header">
             <div class="retail-widget-header__title">Recent transactions</div>
@@ -289,7 +289,7 @@ function statusIcon(status: string): string {
               </v-btn>
             </div>
           </div>
-          <v-list :border="false" density="compact" class="retail-list">
+          <v-list :border="false" density="compact" class="retail-list" role="group" aria-label="Recent transactions">
             <v-list-item
               v-for="txn in recentTransactions"
               :key="txn.id"
@@ -320,7 +320,7 @@ function statusIcon(status: string): string {
         </v-card>
       </v-col>
 
-      <v-col cols="12" md="5">
+      <v-col cols="12" lg="5">
         <v-card flat border rounded="lg" class="retail-widget-card h-100">
           <div class="retail-widget-header">
             <div class="retail-widget-header__title">Register fleet</div>

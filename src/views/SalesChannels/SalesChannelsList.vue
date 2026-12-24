@@ -57,11 +57,14 @@ const tableHeaders = [
   { title: 'Sales Channel', key: 'name', sortable: true },
   { title: 'Type', key: 'type', sortable: true, width: 130, hideBelow: 'md' as const },
   { title: 'Clouds', key: 'connectedClouds', sortable: false, width: 150, hideBelow: 'lg' as const },
-  { title: 'Status', key: 'health', sortable: true, width: 140 },
+  { title: 'Status', key: 'health', sortable: true, width: 140, hideBelow: 'sm' as const },
   { title: 'Activity', key: 'lastActivityAt', sortable: true, width: 120, hideBelow: 'sm' as const },
-  { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 56 },
+  { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 72 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(tableHeaders)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 const filteredChannels = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -174,6 +177,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
     <v-card flat border rounded="lg" class="d-flex flex-column">
       <MpDataTableToolbar
         v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
         title="All sales channels"
         search-placeholder="Search sales channels..."
         :total-count="filteredChannels.length"
@@ -204,6 +208,8 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
                 {{ item.name }}
               </RouterLink>
               <div class="sales-channel-description text-caption text-medium-emphasis text-truncate">{{ channelSubtitle(item) }}</div>
+              <!-- A dropped Status column folds in here rather than disappearing. -->
+              <MpStatusChip v-if="folded('health')" :status="mergedStatus(item).label" type="general" size="sm" class="mt-1" />
             </div>
           </div>
         </template>
@@ -257,6 +263,8 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="channels.length ? 'default' : 'prominent'"
+            illustration="start-here"
             icon="store"
             title="No sales channels found"
             description="Create a Web Store or Offline Store, or connect a marketplace such as Amazon or Walmart, to start selling through Maropost."
@@ -278,6 +286,12 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
 </template>
 
 <style scoped>
+/* The columns keep their widths and the name takes the rest: a long description is cut to its line
+   instead of pushing the status and the menu out of the card. */
+.sales-channels-table :deep(table) {
+  table-layout: fixed;
+}
+
 .sales-channel-link {
   color: rgb(var(--v-theme-primary));
   text-decoration: none;

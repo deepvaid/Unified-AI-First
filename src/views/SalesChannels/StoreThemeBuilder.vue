@@ -792,6 +792,7 @@ function confirmDiscard() {
 
 // ── Narrow viewport: left panel collapses behind a toolbar toggle ─────────────
 const narrowQuery = window.matchMedia('(max-width: 900px)')
+const settingsOpen = computed(() => !!selectedSection.value && !!(isBlockSelected.value ? selectedBlockDef.value : selectedSectionDef.value))
 const isNarrow = ref(narrowQuery.matches)
 const leftPanelOpen = ref(!narrowQuery.matches)
 
@@ -808,7 +809,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     <!-- A Store Builder store with no theme yet (made blank) is sent to the theme library to choose one. -->
     <MpEmptyState
       v-if="channel?.webStore?.storeBuilderEnabled"
-      icon="palette"
+      emphasis="prominent"
+      illustration="empty-content"
       title="No theme yet"
       description="This store has no theme to edit. Apply one from the theme library first."
       action-label="Choose a theme"
@@ -816,7 +818,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     />
     <MpEmptyState
       v-else
-      icon="paintbrush"
+      emphasis="prominent"
+      illustration="not-found"
       :title="channel ? 'No theme for this channel' : 'Sales channel not found'"
       :description="channel
         ? 'This channel doesn\'t have a store theme yet. Themes are available for channels with Store Builder enabled.'
@@ -906,7 +909,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     </template>
 
     <!-- Body -->
-    <div class="tb-body d-flex h-100" style="overflow:hidden;">
+    <div class="tb-body h-100" :class="{ 'tb-body--paired': leftPanelOpen && settingsOpen }" style="overflow:hidden;">
       <!-- Left panel: Sections / Theme styles -->
       <!-- Scoped flex styles (not d-flex): the utility's !important would defeat v-show -->
       <aside
@@ -1346,7 +1349,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 
       <!-- Settings panel: section OR block (schema-driven, edits apply live) -->
       <aside
-        v-if="selectedSection && (isBlockSelected ? selectedBlockDef : selectedSectionDef)"
+        v-if="settingsOpen && selectedSection"
         class="tb-panel-right border-l bg-surface d-flex flex-column"
       >
         <div class="pa-4 border-b d-flex align-center justify-space-between flex-shrink-0">
@@ -1582,7 +1585,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 }
 
 /* <900px: panel overlays the canvas, toggled from the toolbar */
-.tb-body { position: relative; }
+.tb-body { position: relative; display: flex; }
 .tb-panel-left--overlay {
   position: absolute;
   top: 0;
@@ -1644,12 +1647,15 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
   opacity: 0;
   transition: opacity 0.15s;
 }
-.tb-section-row:hover .tb-section-row__actions,
-.tb-section-row:focus-within .tb-section-row__actions,
 .tb-section-row--selected .tb-section-row__actions,
-.tb-block-row:hover .tb-section-row__actions,
-.tb-block-row:focus-within .tb-section-row__actions,
 .tb-block-row--selected .tb-section-row__actions { width: auto; overflow: visible; opacity: 1; }
+/* Only where there is a pointer: a tap would bring them up under the finger and press one (Hide, Remove). */
+@media (hover: hover) {
+  .tb-section-row:hover .tb-section-row__actions,
+  .tb-section-row:focus-within .tb-section-row__actions,
+  .tb-block-row:hover .tb-section-row__actions,
+  .tb-block-row:focus-within .tb-section-row__actions { width: auto; overflow: visible; opacity: 1; }
+}
 
 /* Expand chevron + spacer keep section rows aligned whether or not they nest */
 .tb-section-row__expand { flex-shrink: 0; }
@@ -1721,6 +1727,31 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 
 /* ── Settings panel ──────────────────────────────────────────────── */
 .tb-panel-right { width: 340px; flex-shrink: 0; overflow: hidden; }
+
+/* As MpBuilderShell's own panels go: a little slimmer from 1024px, and on a tablet held upright
+   one column, sections over settings, beside the preview. */
+@media (min-width: 744px) and (max-width: 1024px) {
+  .tb-panel-left,
+  .tb-panel-right { width: calc(var(--mp-layout-sectionRailWidth) + var(--mp-space-40)); }
+  .tb-stage { padding: var(--mp-space-12) !important; }
+}
+@media (min-width: 744px) and (max-width: 959px) {
+  .tb-body {
+    display: grid;
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .tb-body--paired { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .tb-panel-left,
+  .tb-panel-right {
+    position: static;
+    grid-column: 1;
+    border-left: 0;
+    border-right: 1px solid var(--mp-border-subtle);
+    box-shadow: none;
+  }
+  .tb-body--paired .tb-panel-right { border-top: 1px solid var(--mp-border-subtle); }
+  .tb-canvas { grid-area: 1 / 2 / -1; }
+}
 
 /* ── Color swatches (token palette presets) ──────────────────────── */
 .tb-color { display: flex; flex-direction: column; gap: var(--mp-space-10); }

@@ -573,17 +573,25 @@
 
 .settings-save-bar {
   position: sticky;
-  bottom: 0;
+  /* Down to the window's edge, past the frame's inset, so no field shows under the bar. */
+  bottom: calc(-1 * var(--mp-layout-shellInsetBlock));
   display: flex;
   justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--mp-space-8);
-  padding: var(--mp-space-16) 0 var(--mp-space-2);
+  padding: var(--mp-space-16) 0;
   margin-top: var(--mp-space-4);
   border-top: 1px solid var(--border-subtle);
   background: linear-gradient(180deg, transparent 0, rgb(var(--v-theme-surface)) var(--mp-space-24));
   z-index: 2;
+}
+
+/* The column is narrower than its measure from here: it ends where the frame's inset starts. */
+@media (max-width: 1200px) {
+  .settings-page {
+    padding-inline-end: 0;
+  }
 }
 
 @media (max-width: 720px) {

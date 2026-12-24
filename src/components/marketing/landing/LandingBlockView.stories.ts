@@ -15,8 +15,8 @@ const meta = {
 ### Overview
 \`LandingBlockView\` renders a single \`LandingPageBlock\` on the landing page canvas. It has two
 faces: a plain **preview** (\`editable: false\`) used by the published/preview renderer, and the
-**editor** face (\`editable: true\`) which layers on a type chip, hover controls (duplicate,
-remove), a drag grip that seeds \`application/x-lp-reorder-id\` for reordering, and a selection
+**editor** face (\`editable: true\`) which layers on a type chip, hover controls (move up, move
+down, duplicate, remove), a drag grip that seeds \`application/x-lp-reorder-id\` for reordering, and a selection
 ring. \`showStructure\` adds the structural outline used by the editor's "show structure" toggle.
 Heading level tracks \`block.titleSize\` (S→h4, M→h3, L→h2, XL→h1), so the rendered page keeps a
 sane document outline.
@@ -50,8 +50,11 @@ sane document outline.
     selected: { control: 'boolean', description: 'Draws the selection ring (editor face only).' },
     showStructure: { control: 'boolean', description: 'Adds the structural outline used by the editor toggle.' },
     palette: { control: 'object', description: 'PaletteItem[] — supplies the type chip label/icon in editor mode.' },
+    first: { control: 'boolean', description: 'The page’s first block: Move up is disabled.' },
+    last: { control: 'boolean', description: 'The page’s last block: Move down is disabled.' },
     onSelect: { action: 'select', description: 'Emitted on click when editable.' },
     onDuplicate: { action: 'duplicate', description: 'Emitted from the duplicate control.' },
+    onMove: { action: 'move', description: 'Emitted from Move up (-1) and Move down (1).' },
     onRemove: { action: 'remove', description: 'Emitted from the remove control.' },
   },
 } satisfies Meta<typeof LandingBlockView>

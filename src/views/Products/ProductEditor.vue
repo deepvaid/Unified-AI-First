@@ -582,7 +582,8 @@ function openVariantsWizard() {
 <template>
   <div v-if="!product" class="pa-10">
     <MpErrorState
-      icon="package-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Product not found"
       description="This product may have been deleted, or the link is incorrect."
       action-label="Back to Products"
