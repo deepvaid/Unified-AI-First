@@ -222,9 +222,14 @@ export const useCopilotStore = defineStore('copilot', () => {
     if (!messages.value.some((message) => message.role === 'user')) return
     const id = ensureConversationId()
     const previous = history.get(id)
-    const record = buildRecord(id, messages.value, previous)
+    // Recorded before and gone since: deleted in another tab. It stays deleted until something new is said here.
+    if (!previous && recorded?.id === id && recorded.length === messages.value.length) return
+    const record = buildRecord(id, messages.value, previous, Date.now(), undefined, pendingSlot.value)
     if (record && record !== previous) history.save(record) // unchanged comes back as `previous`
+    recorded = { id, length: messages.value.length }
   }
+  /** What of the live thread is in the history. */
+  let recorded: { id: string; length: number } | null = null
 
   function scheduleSave() {
     if (saveTimer) clearTimeout(saveTimer)
@@ -271,6 +276,21 @@ export const useCopilotStore = defineStore('copilot', () => {
     isOpen.value = false
   }
 
+  /** The window is too narrow for a page beside the drawer: open, it lies over the page (App.vue says so). */
+  const overlays = ref(false)
+
+  /** Beside the page Da Vinci leads to, or out of its way where it would cover it. What it has to say waits for it to be opened. */
+  function openBeside() {
+    if (widthMode.value === 'full') widthMode.value = 'panel'
+    if (overlays.value) close()
+    else open()
+  }
+
+  /** The page Da Vinci opened is what is asked for: a drawer that covers it steps aside. */
+  function makeWay() {
+    if (isOpen.value) openBeside()
+  }
+
   function toggle() {
     isOpen.value = !isOpen.value
   }
@@ -312,21 +332,26 @@ export const useCopilotStore = defineStore('copilot', () => {
 
   /** The conversation a question is being asked in. */
   const home = (): ThreadHome => ({ accountId: threadAccountId.value, conversationId: ensureConversationId() })
-  /** The merchant has changed account since, so the answer lands where nobody is looking. */
-  const isElsewhere = (at: ThreadHome): boolean => at.accountId !== threadAccountId.value
+  /** The merchant is in another account or another conversation since, so the answer lands where nobody is looking. */
+  const isElsewhere = (at: ThreadHome): boolean => at.accountId !== threadAccountId.value || at.conversationId !== conversationId.value
 
   /**
-   * Puts an answer in the conversation it was asked in: the one on screen, or one put away by changing
-   * account. False when that conversation is gone (New chat, deleted, another one opened): it is dropped.
+   * Puts an answer in the conversation it was asked in: the one on screen, one put away by changing account,
+   * or one in the history (New chat, another one opened), whose question would have stayed without an answer.
+   * False when that conversation was deleted: the answer is dropped.
    */
   function land(at: ThreadHome, message: ChatMessage): boolean {
     if (!isElsewhere(at)) {
-      if (at.conversationId !== conversationId.value) return false
       messages.value.push(message)
       return true
     }
     const kept = putAway.get(at.accountId)
-    if (!kept || kept.conversationId !== at.conversationId) return false
+    if (!kept || kept.conversationId !== at.conversationId) {
+      const past = history.get(at.conversationId, at.accountId)
+      const answered = past && buildRecord(at.conversationId, [...past.messages, message], past)
+      if (answered) history.save(answered, at.accountId)
+      return !!answered
+    }
     kept.messages.push(message)
     const record = buildRecord(at.conversationId, kept.messages, history.get(at.conversationId, at.accountId))
     if (record) history.save(record, at.accountId)
@@ -392,7 +417,8 @@ export const useCopilotStore = defineStore('copilot', () => {
     messages.value = restored
     conversationId.value = record.id
     chatMode.value = true
-    pendingSlot.value = null
+    // The question on screen can still be answered: "Who should be in it?" was sent to the advisor after a refresh.
+    pendingSlot.value = record.pending ?? null
     takeUpBrief(id)
     threadEpoch.value += 1
     return true
@@ -438,6 +464,9 @@ export const useCopilotStore = defineStore('copilot', () => {
     queueResume,
     consumeResume,
     close,
+    overlays,
+    openBeside,
+    makeWay,
     toggle,
     setWidthMode,
     toggleExpanded,

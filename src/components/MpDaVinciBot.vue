@@ -127,6 +127,9 @@ if (props.initialMessages.length && messages.value.length === 0) {
 }
 if (props.initialChatMode) chatMode.value = true
 
+/** Set as the surface goes. Declared first: a line waiting to be said is taken up while this component is still being set up. */
+let unmounted = false
+
 const inputText = ref('')
 const isTyping = ref(false)
 const generatingStatus = ref('')
@@ -479,7 +482,6 @@ watch(surfaceVisible, (visible) => {
 // session. A reply still being worked out is NOT dropped: the thread it was asked in is shared
 // (the drawer shows it), so it lands there silently — leaving used to strand the merchant's
 // question without an answer.
-let unmounted = false
 onBeforeUnmount(() => {
   unmounted = true
   if (isVoiceMode.value) stopVoiceActivity()
@@ -590,8 +592,7 @@ function onSetupOnboardingAction(action: string) {
         ? setupHandoffFollowText(setupOnboarding.currentTask.value)
         : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.',
     )
-    copilot.setWidthMode('panel')
-    copilot.open()
+    copilot.openBeside()
     void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
     return
   }
@@ -622,8 +623,7 @@ function openCampaignDraft(draftId: number) {
   onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({
     name: 'CreateCampaign',
     params: { accountId },
@@ -640,7 +640,7 @@ function openCampaignPrerequisite(action: string, card: CampaignOnboardingProps)
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId, { routeName })
   copilot.queueResume('I’m still with you. Complete this step, then I’ll check campaign readiness again.')
-  copilot.open()
+  copilot.openBeside()
   void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
 }
 
@@ -980,6 +980,7 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
   // Applied state) — no toast on top.
   if (result.ok) {
     catalog.markDraft(card.draftId, 'applied', keys)
+    copilot.makeWay() // on a phone the form it filled is behind this panel
   } else if (result.reason === 'navigation') {
     pushToast({ tone: 'info', title: 'Nothing was applied', sub: 'You stayed on this page, so no credits were used.' })
   }
@@ -1042,7 +1043,7 @@ function sendSuggestion(text: string) {
 }
 
 function newChat() {
-  stopGeneration()
+  letGo() // an answer on its way lands in the conversation it was asked in, which the history keeps
   stopVoiceActivity()
   catalog.exit('user')
   copilot.resetConversation()
@@ -1053,14 +1054,11 @@ function newChat() {
 
 // The thread was swapped — New chat, a conversation chosen from History, one deleted, another account.
 // Whatever was still working for the old thread (an open mic, a half-typed line) lets go. A reply on its
-// way is dropped with its thread, or lands in it when only the account changed.
-let threadAccount = copilot.threadAccountId
+// way lands in the thread it was asked in, unless that one was deleted.
 watch(
   () => copilot.threadEpoch,
   () => {
-    if (copilot.threadAccountId === threadAccount) stopGeneration()
-    else letGo()
-    threadAccount = copilot.threadAccountId
+    letGo()
     stopVoiceActivity()
     inputText.value = ''
     scrollToAnswer(false)
@@ -1139,6 +1137,8 @@ function confirmClearAll() {
 function onPanelKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   if (props.headerless || historyOpen.value) return
+  // The open menu is the top layer, and closes itself.
+  if (document.querySelector('.v-menu.v-overlay--active')) return
   emit('close')
 }
 

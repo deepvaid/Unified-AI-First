@@ -199,7 +199,7 @@ export function useDaVinciResponder() {
   function fromIntentResult(res: DvIntentResult, about?: string): DvAssistantTurn {
     const components: ChatComponent[] = []
     if (res.cards.length || res.quickReplies?.length) {
-      components.push({ type: 'intentCards', props: { cards: res.cards, quickReplies: res.quickReplies, bound: !!res.pending } })
+      components.push({ type: 'intentCards', props: { cards: res.cards, quickReplies: res.quickReplies, bound: !!res.pending || !!res.bound } })
     }
     // A campaign request that named its goal and audience goes straight to the wizard's readiness card.
     if (res.onboardingCard) components.push({ type: 'campaignOnboarding', props: res.onboardingCard })

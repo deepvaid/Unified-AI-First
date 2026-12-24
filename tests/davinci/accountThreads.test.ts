@@ -74,12 +74,49 @@ test('an answer still being worked out lands in the account it was asked in, and
   assert.deepEqual(words(copilot), ['Question of A', 'Answer of A'])
 })
 
-test('an answer whose conversation is gone is dropped', () => {
+test('an answer that comes after New chat lands in the conversation it was asked in, and never in the new one', () => {
   const { copilot } = startApp()
   const home = ask(copilot, 'Question')
   copilot.resetConversation()
-  assert.equal(copilot.land(home, { id: 'late', role: 'assistant', text: 'Late' }), false)
+  assert.ok(copilot.isElsewhere(home))
+  assert.equal(copilot.land(home, { id: 'late', role: 'assistant', text: 'Late' }), true)
   assert.deepEqual(words(copilot), [])
+  assert.deepEqual(history.get(home.conversationId)!.messages.map((m) => m.text), ['Question', 'Late'])
+})
+
+test('an answer whose conversation was deleted is dropped', () => {
+  const { copilot } = startApp()
+  const home = ask(copilot, 'Question')
+  copilot.resetConversation()
+  copilot.deleteConversation(home.conversationId)
+  assert.equal(copilot.land(home, { id: 'late', role: 'assistant', text: 'Late' }), false)
+  assert.equal(history.get(home.conversationId), undefined)
+})
+
+test('a conversation deleted in another tab is not recorded again by this one', () => {
+  const { copilot } = startApp()
+  const { conversationId } = ask(copilot, 'Question')
+  copilot.resetConversation()
+  copilot.restoreConversation(conversationId)
+  window.dispatchEvent(new Event('pagehide')) // recorded
+  assert.ok(history.get(conversationId))
+  history.remove(conversationId) // the other tab
+  window.dispatchEvent(new Event('pagehide'))
+  assert.equal(history.get(conversationId), undefined)
+  // Said on: it is a conversation again.
+  copilot.messages.push({ id: 'u-more', role: 'user', text: 'More' })
+  window.dispatchEvent(new Event('pagehide'))
+  assert.ok(history.get(conversationId))
+})
+
+test('a question of Da Vinci’s is still open when its conversation is opened again', () => {
+  const { copilot } = startApp()
+  const { conversationId } = ask(copilot, 'Create a segment')
+  copilot.pendingSlot = { intent: 'segment', slot: 'condition', context: {} }
+  copilot.resetConversation()
+  assert.equal(copilot.pendingSlot, null)
+  copilot.restoreConversation(conversationId)
+  assert.deepEqual(copilot.pendingSlot, { intent: 'segment', slot: 'condition', context: {} })
 })
 
 test('a campaign brief begun in passing ends with New chat and when another conversation is opened', () => {

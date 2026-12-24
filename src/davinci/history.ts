@@ -7,6 +7,7 @@
 // (capped), keyed by the copilot `conversationId`. Pure — see tests/davinci/history.test.ts.
 
 import type { ChatComponent, ChatMessage, DraftSetProps } from '../stores/useCopilot.ts'
+import type { PendingSlot } from './pendingSlot.ts'
 
 export interface HistoryConversation {
   /** The copilot `conversationId` — the live thread and its record are the same id. */
@@ -22,6 +23,8 @@ export interface HistoryConversation {
   questions: number
   /** The transcript, newest `HISTORY_LIMITS.messages` only. */
   messages: ChatMessage[]
+  /** The question of Da Vinci's that was waiting for an answer. */
+  pending?: PendingSlot
 }
 
 export interface GroupedHistory {
@@ -170,12 +173,14 @@ export function buildRecord(
   previous?: HistoryConversation,
   now: number = Date.now(),
   limits: HistoryLimits = HISTORY_LIMITS,
+  pending?: PendingSlot | null,
 ): HistoryConversation | null {
   if (!messages.some((message) => message.role === 'user')) return null
   // A snapshot, not a view: the live thread keeps mutating its messages (a draft is added, a chart saved),
   // and a record sharing those objects would never look changed — or keep changing behind the list's back.
-  const kept: ChatMessage[] = JSON.parse(JSON.stringify(messages.map(persistable).slice(-limits.messages)))
-  if (previous && JSON.stringify(previous.messages) === JSON.stringify(kept)) return previous
+  const mine: ChatMessage[] = JSON.parse(JSON.stringify(messages.map(persistable)))
+  const kept = withOtherTab(previous?.messages ?? [], mine).slice(-limits.messages)
+  if (previous && JSON.stringify(previous.messages) === JSON.stringify(kept) && JSON.stringify(previous.pending ?? null) === JSON.stringify(pending ?? null)) return previous
   const stats = summarize(messages)
   const title = previous?.title ?? titleFrom(messages)
   return {
@@ -189,7 +194,26 @@ export function buildRecord(
     addedCount: Math.max(previous?.addedCount ?? 0, stats.added),
     questions: Math.max(previous?.questions ?? 0, stats.questions),
     messages: kept,
+    ...(pending ? { pending: { ...pending, context: { ...pending.context } } } : {}),
   }
+}
+
+/**
+ * The same conversation can be open in two tabs, and each records its own copy: what the other tab said since is
+ * kept, where it was said. It used to be written over.
+ */
+function withOtherTab(recorded: ChatMessage[], mine: ChatMessage[]): ChatMessage[] {
+  const known = new Set(mine.map((message) => message.id))
+  // Before the first message both have: the older part of a long conversation, which this tab was not given.
+  const first = recorded.findIndex((message) => known.has(message.id))
+  if (first < 0) return mine
+  const theirs = new Map<string, ChatMessage[]>()
+  let after = recorded[first]!.id
+  for (const message of recorded.slice(first)) {
+    if (known.has(message.id)) after = message.id
+    else theirs.set(after, [...(theirs.get(after) ?? []), message])
+  }
+  return mine.flatMap((message) => [message, ...(theirs.get(message.id) ?? [])])
 }
 
 const noun = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
@@ -315,6 +339,7 @@ function isConversation(value: unknown): value is HistoryConversation {
     && typeof c.createdAt === 'number'
     && Array.isArray(c.messages)
     && c.messages.every(isMessage)
+    && (c.pending === undefined || (typeof c.pending === 'object' && c.pending !== null && typeof c.pending.intent === 'string' && typeof c.pending.slot === 'string' && typeof c.pending.context === 'object'))
   )
 }
 

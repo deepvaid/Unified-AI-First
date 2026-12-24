@@ -267,6 +267,10 @@ const copilotDocksFrom = computed(() => {
   const menu = rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR_WIDTH
   return menu + copilotDrawerWidth.value + 12 + page
 })
+// Where the narrow panel cannot sit beside a page, a page Da Vinci opens would be hidden behind it.
+watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR_WIDTH) + Math.min(400, Math.max(360, width.value - 32)) + 12 + 500, (covers) => {
+  copilot.overlays = covers
+}, { immediate: true })
 </script>
 
 <template>

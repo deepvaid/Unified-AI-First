@@ -184,6 +184,8 @@ export interface DvIntentResult {
   steps?: string[]
   /** The campaign wizard's readiness card, when a request said enough to go straight to it. */
   onboardingCard?: CampaignOnboardingProps
+  /** The quick replies answer a question of a guided flow, so they end with it. */
+  bound?: boolean
   /** The message written out by the advisor as a request for one of Da Vinci's own skills. */
   request?: string
 }
@@ -251,6 +253,7 @@ export function useDaVinciIntents() {
       cards: response.cards ?? [],
       quickReplies: response.quickReplies,
       onboardingCard: response.onboardingCard,
+      bound: true,
       pending: null,
       steps: INTENT_STEPS.campaign,
     }
@@ -356,7 +359,7 @@ export function useDaVinciIntents() {
    */
   function buildMoney(figure: MoneyFigure, text: string, now: Date): DvIntentResult {
     const answer = (reply: string, rest: Partial<DvIntentResult> = {}): DvIntentResult =>
-      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: ['Read your orders', 'Work out the figure'], ...rest })
+      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
     const page = placeById(figure === 'refunds' ? 'analytics/refunds' : 'analytics/profit')!
     const open = { cards: [placeCard([page])] }
     if (revenueSource(text).counts) return answer(`I work that out for the whole business. ${page.label} splits it by sales channel.`, open)
@@ -437,6 +440,7 @@ export function useDaVinciIntents() {
     // to show the (global) mock store's revenue to a marketing-only account.
     const account = accounts.accounts.find((entry) => entry.id === currentAccountId())
     if (account && !isDashboardSourceAvailable('commerce', account)) {
+      if (accounts.trialEnded) return answer(trialOver('revenue is closed for now'), { cards: [plansCard()] })
       return answer('This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.', { quickReplies: SUGGESTION_CHIPS })
     }
 
@@ -996,11 +1000,16 @@ export function useDaVinciIntents() {
   function whereLine(place: DvPlaceRef): string {
     const above = place.trail.split(' › ').slice(0, -1)
     if (above[0] === 'User menu') return `${place.label} is in the user menu.`
-    return above.length ? `${place.label} is under ${above.join(' › ')}.` : `${place.label} is in the side menu.`
+    // "Products is under Products" says nothing: a page named like its module is the module's own.
+    return above.length && above.join(' › ') !== place.label ? `${place.label} is under ${above.join(' › ')}.` : `${place.label} is in the side menu.`
   }
 
+  /** A trial that is over closed it, and the data is still there: said so, not that the account never had it. */
+  const trialOver = (closed: string): string => `Your trial has ended, so ${closed}. Your data is kept: choose a plan to open it again.`
+
   const notInPlan = (label: string, missing: string | undefined): string =>
-    missing
+    accounts.trialEnded && missing ? trialOver(`${label} is closed for now`)
+    : missing
       ? `${label} is part of ${missing}, which this account does not have, so I can’t open it for you.`
       : `${label} is not available in this account, so I can’t open it for you.`
 
@@ -1013,22 +1022,51 @@ export function useDaVinciIntents() {
     if (!places.length) return buildFallback()
     const refs = places.map(placeRef)
     const [only] = refs
-    const way = refs.length > 1 ? 'There are two places for that.'
-      : only!.locked ? notInPlan(only!.label, only!.missing)
-        : `${whereLine(only!)} ${only!.about}`
+    const closed = refs.filter((ref) => ref.locked)
+    // The page on screen: said, and no button that would do nothing. (Behind a drawer that covers it, the button shows it.)
+    const here = refs.length === 1 && !only!.locked && !useCopilotStore().overlays && isHere(places[0]!)
+    const names = listed(refs.map((ref) => ref.label))
+    const way = refs.length > 1
+      ? closed.length === refs.length ? notInPlan(names, closed[0]!.missing).replace(' is part of', ' are part of').replace(' is closed', ' are closed') : `${names}: open the one you want.`
+      : here ? `You are on ${only!.label} now. ${only!.about}`
+        : only!.locked ? notInPlan(only!.label, only!.missing)
+          : `${whereLine(only!)} ${only!.about}`
     const reply = first ? `${first} ${way}` : way
-    return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
+    const cards: DvCardDescriptor[] = here ? [] : [{ type: 'place', props: { places: refs } }]
+    if (closed.length && accounts.trialEnded) cards.push(plansCard())
+    return { intent: 'fallback', reply, speech: spoken(reply), cards, pending: null }
   }
 
+  const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '')
+
+  /** Whether a place is the page on screen. */
+  function isHere(place: Place): boolean {
+    const target = router.resolve(place.to(currentAccountId()))
+    return target.path === router.currentRoute.value.path && Object.entries(target.query).every(([key, value]) => router.currentRoute.value.query[key] === value)
+  }
+
+  const plansCard = (): DvCardDescriptor => ({
+    type: 'insight',
+    props: { headline: 'Choose a plan', description: 'Everything you set up during the trial is still there.', severity: 'info', icon: 'credit-card', actionLabel: 'See plans', routeName: 'Plans' },
+  })
+
   const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
+
+  /** A tour of a sample store runs in that store's own account: said before it moves there. */
+  function tourAccount(id: TourId): string {
+    const { channelId } = tourFor(id)
+    const owner = channelId && useSalesChannelsStore().channels.find((channel) => channel.id === channelId)?.accountId
+    const account = owner && owner !== currentAccountId() ? accounts.accounts.find((entry) => entry.id === owner) : undefined
+    return account ? ` It runs in the sample account ${account.name}, so you will see that account until you switch back.` : ''
+  }
 
   /** The answer to "show me around" (every tour) or "how does … work?" (the one that covers it). */
   function tourAnswer(id: TourId | null): DvIntentResult {
     const tours = (id ? [tourFor(id)] : allTours()).map(tourRef)
     const [only] = tours
     const reply = id
-      ? only!.locked ? notInPlan(`The ${only!.name}`, only!.missing) : only!.pitch
-      : `Here are ${NUMBER_WORDS[tours.length] ?? tours.length} short tours. Pick one and I will lead you through it, page by page.`
+      ? only!.locked ? notInPlan(`The ${only!.name}`, only!.missing) : `I can take you through it, page by page: ${only!.steps} steps.${tourAccount(id)}`
+      : `Here are ${NUMBER_WORDS[tours.length] ?? tours.length} tours. Pick one and I will lead you through it, page by page.`
     return { intent: 'fallback', reply, speech: reply, cards: [{ type: 'tours', props: { tours } }], pending: null }
   }
 
@@ -1155,7 +1193,11 @@ export function useDaVinciIntents() {
     if (destination) {
       if ('refused' in destination) return destination.refused
       const { prompt } = destination
-      void router.push(destination.to).then(() => { if (prompt) useCopilotStore().openWithPrompt(prompt) })
+      const copilot = useCopilotStore()
+      void router.push(destination.to).then(() => {
+        if (prompt) copilot.openWithPrompt(prompt)
+        else copilot.makeWay() // on a phone Da Vinci lies over the page: the page asked for is what is shown
+      })
       if (card.type !== 'insight' || !card.props.routeName) return null
       return { title: `Opening ${card.props.routeName.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}` }
     }
