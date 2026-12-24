@@ -158,11 +158,13 @@ const unbuyable = computed(() => {
 const buyNowVehicle = computed(() => (buyNow.value ? lineVehicle(buyNow.value.product, buyNow.value.variant, storefront.vehicle.value) : undefined))
 
 /**
- * The builder's preview: the store's first three things in stock, one of each. The cart is left
+ * The builder's preview: one each of the store's first three products in stock. The cart is left
  * alone. A guest is shown the usual prices, whoever is signed in to the store in this browser.
  */
 const previewLines = computed<CheckoutLineItem[]>(() => quickOrderRows(storefrontProducts(commerce.products, channelId.value))
   .filter((row) => row.inStock)
+  // One choice of each product: a sofa in three colours looks like the same thing three times.
+  .filter((row, i, rows) => rows.findIndex((other) => other.product.id === row.product.id) === i)
   .slice(0, 3)
   .map((row) => ({
     product: row.name, sku: row.sku, qty: 1, price: previewAccount.value ? row.price : row.retailPrice ?? row.price, productId: row.product.id,
