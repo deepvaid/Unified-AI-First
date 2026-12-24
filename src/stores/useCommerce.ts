@@ -720,6 +720,8 @@ export interface FulfillmentQueueItem {
   paymentStatus: string
   orderStatus: string
   salesChannel: string
+  /** The web store or marketplace channel the order belongs to. */
+  channelId: string | null
   productQty: number
   total: string
   /** The order's currency, for its total. */
@@ -2183,6 +2185,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       paymentStatus: order.paymentStatus,
       orderStatus: orderStatusOf(order),
       salesChannel: order.salesChannel,
+      channelId: order.channelId,
       productQty: order.lineItems.reduce((sum, li) => sum + packedLine(li).qty, 0),
       total: order.total,
       currency: order.currency,
