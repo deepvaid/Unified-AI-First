@@ -19,8 +19,9 @@ import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { vehicleLabel } from '@/storefront/fitment'
 import type { Vehicle } from '@/storefront/fitment'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
+import { orderSums } from '@/storefront/shopperOrders'
 import { cheapestSelection, optionKind, variantFor } from '@/storefront/variants'
-import { cancelOpensOn, chargeAmount, dayLabel, failureText, shopperStatusLabel } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, dayLabel, deliveryName, failureText, sendsText, statusLabel, swappedSinceFailure } from '@/subscriptions/contracts'
 import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
@@ -94,20 +95,25 @@ function context(): AssistantContext {
   const currency = storefront.currency.value
   return {
     email: shopper.emailFor(channelId.value),
-    orders: commerce.orders.filter((o) => o.channelId === channelId.value).map((o) => ({
-      id: o.id,
-      number: o.orderNumber,
-      email: o.customer.email,
-      date: o.date,
-      status: shopperOrderStatus(o, tradeAccounts.invoiceFor(channelId.value, o.id)),
-      items: o.lineItems.map((line) => ({ name: line.product, qty: line.qty })),
-      total: storefront.formatExact(parseDecimal(o.total, o.currency) ?? money(0, currency)),
-    })),
+    orders: commerce.orders.filter((o) => o.channelId === channelId.value).map((o) => {
+      const { refunded } = orderSums(o)
+      return {
+        id: o.id,
+        number: o.orderNumber,
+        email: o.customer.email,
+        date: o.date,
+        status: shopperOrderStatus(o, tradeAccounts.invoiceFor(channelId.value, o.id)),
+        items: o.lineItems.map((line) => ({ name: line.product, qty: line.qty })),
+        total: storefront.formatExact(parseDecimal(o.total, o.currency) ?? money(0, currency)),
+        ...(refunded ? { refunded: storefront.formatExact(refunded) } : {}),
+      }
+    }),
     subscriptions: subscriptions.contracts.filter((c) => c.channelId === channelId.value).map((c) => ({
       id: c.id,
       number: c.number,
       email: c.customer.email,
       product: c.product,
+      delivery: deliveryName(c),
       // A delivery option of a plan is named by the plan's label: "your Subscribe and save plan".
       plan: c.plan.byFrequency ? `${c.plan.name} plan` : c.plan.name,
       status: c.status,
@@ -118,7 +124,7 @@ function context(): AssistantContext {
       canPause: subscriptions.shopperActions(c).includes('pause'),
       canChangePlan: subscriptions.shopperActions(c).includes('changePlan'),
       cancelOpensOn: cancelOpensOn(c),
-      ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c) } } : {}),
+      ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c), swapped: swappedSinceFailure(c) } } : {}),
     })),
     // A parts store hands in its sold-out parts too, so their part numbers are found (and said to be sold out).
     products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => {
@@ -415,13 +421,13 @@ function canSkip(id: string): boolean {
 /** A card's status as the shopper reads it: a renewal held because the product can't be sent is "On hold". */
 function statusOf(card: AssistantSubscription): string {
   const contract = live(card.id)
-  return contract ? shopperStatusLabel(contract) : shopperStatusLabel(card)
+  return contract ? statusLabel(contract) : statusLabel(card)
 }
 
 async function skip(id: string): Promise<void> {
   const before = live(id)
   if (!before || !canSkip(id) || !subscriptions.skipNext(id, 'customer')) return
-  say('bot', `Done. I skipped that delivery, so your next ${before.product} delivery is now ${day.value(live(id)!.nextChargeOn!)}. Nothing is charged before then.`)
+  say('bot', `Done. I skipped that delivery, so your next ${deliveryName(before)} is now ${day.value(live(id)!.nextChargeOn!)}. Nothing is charged before then.`)
   record()
   await settle()
 }
@@ -667,6 +673,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
             <li v-for="card in message.reply.subscriptions" :key="card.id" class="sf-chat__card">
               <dl class="sf-chat__facts">
                 <div><dt>Subscription</dt><dd>{{ card.product }}</dd></div>
+                <div v-if="live(card.id)?.plan.renewsAs"><dt>Renews as</dt><dd>{{ sendsText(live(card.id)!) }}</dd></div>
                 <div><dt>Plan</dt><dd>{{ live(card.id)?.plan.name ?? card.plan }}</dd></div>
                 <div>
                   <dt>{{ (live(card.id)?.status ?? card.status) === 'Active' ? 'Next delivery' : 'Status' }}</dt>

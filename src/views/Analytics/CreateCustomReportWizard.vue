@@ -280,6 +280,8 @@ function submit() {
   <div v-if="!reportType" class="d-flex flex-column ga-5">
     <MpPageHeader title="New custom report" :back-to="chooserTo" />
     <MpErrorState
+      emphasis="prominent"
+      illustration="not-found"
       title="Unknown report type"
       description="That report type does not exist. Choose one from the list to start again."
       action-label="Choose a report type"

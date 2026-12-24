@@ -55,7 +55,8 @@ const current = computed(() => TABS.find((t) => t.key === activeTab.value)!)
 
     <v-card v-if="!maropay.account" flat border rounded="lg">
       <MpEmptyState
-        icon="settings"
+        emphasis="prominent"
+        illustration="start-here"
         title="Set up Maropay first"
         description="Settings for your business, payouts and stores appear once you start setup."
         :action-label="maropay.overview.action?.label"

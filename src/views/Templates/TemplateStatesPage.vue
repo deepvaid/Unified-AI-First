@@ -116,7 +116,7 @@ const confirmDanger = ref(false)
 
       <!-- Error: the only one of the five that announces itself -->
       <div v-else-if="state === 'error'" class="tpl-state-body">
-        <MpErrorState @action="toast.info('Retrying…')" />
+        <MpErrorState emphasis="prominent" illustration="error" @action="toast.info('Retrying…')" />
       </div>
 
       <!-- Coming soon: the surface does not exist yet, so there is nothing to be empty -->

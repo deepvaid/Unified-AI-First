@@ -29,8 +29,9 @@ export interface Invoice {
   voidedOn?: string
 }
 
-export function invoiceStatus(invoice: Invoice, today: string): 'Paid' | 'Voided' | 'Overdue' | 'Open' {
-  if (invoice.receipt) return 'Paid'
+/** `refunded`: its order was paid and the whole amount given back. */
+export function invoiceStatus(invoice: Invoice, today: string, refunded = false): 'Paid' | 'Refunded' | 'Voided' | 'Overdue' | 'Open' {
+  if (invoice.receipt) return refunded ? 'Refunded' : 'Paid'
   if (invoice.voidedOn) return 'Voided'
   return invoice.due < today ? 'Overdue' : 'Open'
 }
@@ -40,10 +41,10 @@ export function invoiceDate(date: string): string {
   return new Date(date.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 }
 
-/** Where an invoice stands, in a few words: "Open · Due Jan 21, 2027", or "Voided", when nothing is due. */
-export function invoiceStanding(invoice: Invoice, today: string): string {
-  const status = invoiceStatus(invoice, today)
-  return status === 'Voided' ? status : `${status} · Due ${invoiceDate(invoice.due)}`
+/** Where an invoice stands, in a few words: "Open · Due Jan 21, 2027", or "Voided" or "Refunded", when nothing is due. */
+export function invoiceStanding(invoice: Invoice, today: string, refunded = false): string {
+  const status = invoiceStatus(invoice, today, refunded)
+  return status === 'Voided' || status === 'Refunded' ? status : `${status} · Due ${invoiceDate(invoice.due)}`
 }
 
 /** How an order on account is paid, to its buyer: "On account, Net 30". */

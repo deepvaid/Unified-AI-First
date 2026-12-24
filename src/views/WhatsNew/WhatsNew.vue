@@ -23,7 +23,9 @@ function target(note: ChangeNote): RouteLocationRaw | undefined {
   if (!note.to) return undefined
   const channelId = note.to.params?.channelId
   if (channelId && !salesChannels.channelsForAccount(String(route.params.accountId)).some((channel) => channel.id === channelId)) return undefined
-  const to = { ...note.to, params: { ...note.to.params, accountId: route.params.accountId } }
+  // A page outside an account (the template gallery) takes no account id.
+  const inAccount = router.getRoutes().find((page) => page.name === note.to?.name)?.path.includes(':accountId')
+  const to = inAccount ? { ...note.to, params: { ...note.to.params, accountId: route.params.accountId } } : note.to
   try {
     router.resolve(to)
     return to

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
@@ -13,6 +14,7 @@ const selected = defineModel<Invoice | undefined>()
 const trade = useTradeAccountsStore()
 const maropay = useMaropayStore()
 const invoice = computed(() => selected.value && trade.invoiceFor(selected.value.channelId, selected.value.orderId))
+const refunded = computed(() => !!invoice.value && useCommerceStore().getOrderById(invoice.value.orderId)?.paymentStatus === 'Refunded')
 const today = () => localDateKey(Date.now())
 const receipt = ref<Receipt>({ date: today(), method: 'Bank transfer' })
 const error = ref('')
@@ -45,9 +47,12 @@ async function save() {
         <div><dt>Company</dt><dd>{{ trade.companyById(invoice.companyId)?.name }}</dd></div>
         <div><dt>Order</dt><dd>{{ invoice.orderNumber ?? '#' + invoice.orderId }}</dd></div>
         <div><dt>Amount</dt><dd>{{ formatMoney(invoice.amount) }}</dd></div>
-        <div><dt>Due</dt><dd>{{ invoiceDate(invoice.due) }} · {{ termsLabels[invoice.terms] }}</dd></div>
+        <div v-if="!refunded && !invoice.voidedOn"><dt>Due</dt><dd>{{ invoiceDate(invoice.due) }} · {{ termsLabels[invoice.terms] }}</dd></div>
       </dl>
-      <MpAlert v-if="invoice.receipt" tone="success" title="Paid">
+      <MpAlert v-if="invoice.receipt && refunded" tone="info" title="Refunded">
+        Paid by {{ invoice.receipt.method.toLowerCase() }} on {{ invoiceDate(invoice.receipt.date) }}. The whole amount was refunded since.
+      </MpAlert>
+      <MpAlert v-else-if="invoice.receipt" tone="success" title="Paid">
         {{ invoice.receipt.method }} · {{ invoiceDate(invoice.receipt.date) }}
       </MpAlert>
       <MpAlert v-else-if="invoice.voidedOn" tone="info" title="Voided">

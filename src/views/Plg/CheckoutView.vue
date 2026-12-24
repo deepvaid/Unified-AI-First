@@ -306,7 +306,8 @@ async function onApproved() {
     <div class="plg-checkout__main">
       <MpEmptyState
         v-if="!hasValidSelections"
-        icon="shopping-cart"
+        emphasis="prominent"
+        illustration="empty-orders"
         :title="nothingToPay.title"
         :description="nothingToPay.description"
         :action-label="nothingToPay.held ? 'Go to Account & Billing' : 'Back to plans'"

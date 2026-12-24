@@ -37,6 +37,7 @@ test('an export takes the rows the count is of', () => {
 test('Select all adds the rows on screen to what an earlier search ticked', () => {
   assert.deepEqual(selectedWith([], [{ id: 1 }, { id: 2 }]), [1, 2])
   assert.deepEqual(selectedWith([7, 2], [{ id: 1 }, { id: 2 }]), [7, 2, 1])
+  assert.deepEqual(selectedWith(['u7'], [{ id: 'u1' }, { id: 'u7' }]), ['u7', 'u1'])
   // Nothing on screen left to add: as many as are ticked already, so the bar stops offering it.
   assert.deepEqual(selectedWith([7, 1, 2], [{ id: 1 }, { id: 2 }]), [7, 1, 2])
 })

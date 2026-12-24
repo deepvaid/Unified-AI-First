@@ -75,7 +75,8 @@ function confirmDelete() {
 
     <v-card v-if="!hasSmsAccess" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
-        icon="message-square"
+        emphasis="prominent"
+        illustration="no-access"
         title="Not included in your plan"
         description="SMS campaigns aren't part of your current plan. Upgrade to reach customers by text."
         action-label="View plans"
@@ -147,7 +148,8 @@ function confirmDelete() {
 
       <MpEmptyState
         v-else
-        icon="message-circle"
+        emphasis="prominent"
+        illustration="empty-campaigns"
         title="No SMS campaigns yet"
         description="Reach opted-in contacts with a promotional or announcement text message."
         action-label="New SMS Campaign"

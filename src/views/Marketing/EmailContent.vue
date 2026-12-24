@@ -20,6 +20,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 /**
  * Email Content list. Rebuilt from UAT `/contents`; see docs/rebuild/email-content/.
@@ -111,14 +112,18 @@ const loading = ref(false)
 const loadError = ref(false)
 const selected = ref<number[]>([])
 
+/** Counted once for the list; sorting and every row read it. */
+const usedBy = computed(() => new Map(activeItems.value.map(i => [i.id, store.usedBy(i)])))
+
 const headers = [
-  { title: 'Name', key: 'name', sortable: true, minWidth: '260px' },
-  { title: 'Editor type', key: 'editorType', sortable: true, minWidth: '150px' },
-  { title: 'Used by', key: 'usedByCampaigns', sortable: true, minWidth: '120px' },
-  { title: 'Updated at', key: 'updatedAt', sortable: true, minWidth: '150px' },
-  { title: 'Created at', key: 'createdAt', sortable: true, minWidth: '150px' },
+  { title: 'Name', key: 'name', sortable: true, minWidth: '200px' },
+  { title: 'Editor type', key: 'editorType', sortable: true, minWidth: '150px', hideBelow: 'sm' as const },
+  { title: 'Used by', key: 'usedBy', value: (i: ContentItem) => usedBy.value.get(i.id) ?? 0, sortable: true, minWidth: '120px', hideBelow: 'md' as const },
+  { title: 'Updated at', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
+  { title: 'Created at', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function formatDate(iso: string) {
   const t = Date.parse(iso)
@@ -190,13 +195,13 @@ function doDelete() {
 
 const deleteMessage = computed(() => {
   const ids = pendingDeleteIds.value
-  const inUse = activeItems.value.filter(i => ids.includes(i.id) && i.usedByCampaigns > 0)
+  const inUse = activeItems.value.filter(i => ids.includes(i.id) && usedBy.value.get(i.id))
   const base = ids.length === 1
     ? 'This email body is removed permanently. Archiving keeps it out of the way but recoverable.'
     : `These ${ids.length} email bodies are removed permanently. Archiving keeps them out of the way but recoverable.`
   if (!inUse.length) return base
-  const campaigns = inUse.reduce((sum, i) => sum + i.usedByCampaigns, 0)
-  return `${base}\n\n${inUse.length === 1 ? 'One of them is' : `${inUse.length} of them are`} still used by ${campaigns} campaign${campaigns === 1 ? '' : 's'}, which will lose their content.`
+  const campaigns = inUse.reduce((sum, i) => sum + (usedBy.value.get(i.id) ?? 0), 0)
+  return `${base}\n\n${ids.length === 1 ? 'It is' : inUse.length === 1 ? 'One of them is' : `${inUse.length} of them are`} still used by ${campaigns} campaign${campaigns === 1 ? '' : 's'}, which will lose their content.`
 })
 
 // ── Folders ──────────────────────────────────────────────────────────
@@ -267,6 +272,8 @@ function doMove(folderId: string | null) {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn't load your content"
         description="The request timed out. Your content is safe — try again."
         action-label="Retry"
@@ -276,7 +283,7 @@ function doMove(folderId: string | null) {
       <v-data-table
         v-else
         v-model="selected"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="items"
         item-value="id"
         show-select
@@ -305,15 +312,18 @@ function doMove(folderId: string | null) {
 
         <template #item.name="{ item }">
           <button type="button" class="ec-name" @click="editContent(item)">{{ item.name }}</button>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('usedBy') && usedBy.get(item.id)" class="text-caption text-medium-emphasis">Used by {{ usedBy.get(item.id) }} campaign{{ usedBy.get(item.id) === 1 ? '' : 's' }}</div>
+          <div v-if="!isVisible('editorType')" class="text-caption text-medium-emphasis">{{ item.editorType }} · Updated {{ formatDate(item.updatedAt) }}</div>
         </template>
 
         <template #item.editorType="{ item }">
           <MpStatusChip :status="item.editorType" type="general" size="sm" variant="tonal" />
         </template>
 
-        <template #item.usedByCampaigns="{ item }">
-          <span v-if="item.usedByCampaigns" class="text-body-2">
-            {{ item.usedByCampaigns }} campaign{{ item.usedByCampaigns === 1 ? '' : 's' }}
+        <template #item.usedBy="{ value }">
+          <span v-if="value" class="text-body-2">
+            {{ value }} campaign{{ value === 1 ? '' : 's' }}
           </span>
           <span v-else class="text-body-2 text-medium-emphasis">—</span>
         </template>
@@ -340,6 +350,8 @@ function doMove(folderId: string | null) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-content"
             :icon="hasFilters ? 'search-x' : 'mail'"
             :variant="hasFilters ? 'stack' : 'launcher'"
             :title="hasFilters ? 'No content matches your filters' : 'No email content yet'"

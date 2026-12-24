@@ -18,11 +18,16 @@ import type { PaymentKind } from './rates.ts'
 export interface SaleLine {
   /** The product's name. */
   label: string
-  /** What the line sold for, after any markdown. */
+  /** What the line sold for, after any markdown, less its share of money given back. */
   revenue: number
+  /** What the goods that did not go back into stock sold for, when money was given back: what their cost is estimated from. */
+  sold?: number
   /** What the shop paid for the goods on it, or null when the product has no cost price on file. */
   cost: number | null
 }
+
+/** The amount a line's cost share is taken of: the goods cost what they cost, however much was given back later. */
+export const soldFor = (line: SaleLine): number => line.sold ?? line.revenue
 
 export interface SaleFact {
   id: number
@@ -35,15 +40,19 @@ export interface SaleFact {
   booked: number
   /** Paid for and kept: not cancelled, refunded or still unpaid. */
   counts: boolean
+  /** Not kept, but paid for: cancelled or given back since. The gateway keeps its fee for taking the payment. */
+  paymentTaken?: boolean
   /** Sales tax inside `booked`, less the tax given back with a partial refund. */
   tax: number
   /** What a partial refund gave back of a sale that was kept, tax out. */
   returned?: number
   lines: SaleLine[]
+  /** A sale refunded in full whose goods left and did not go back into stock: nothing was kept, and what they cost stays spent. */
+  lost?: SaleLine[]
   payment: PaymentKind
   /** A sale paid in more than one way: what each way paid. Absent: `payment` paid it all. */
   payments?: Array<{ kind: PaymentKind; amount: number }>
-  /** A web or marketplace order that has left the warehouse: it cost a label and a box. */
+  /** A web or marketplace order with something to send that was paid for and has left the warehouse: it cost a label and a box, also when it was refunded since. */
   shipped: boolean
   /** The ad source that brought it, if one did. */
   paidSource: PaidSource | null
@@ -79,6 +88,8 @@ export interface StatementDetail {
     coverage: number
     /** The cost share of revenue used for the estimate, 0 to 1. */
     ratio: number
+    /** The part of both that refunded sales leave behind: goods that did not go back into stock. */
+    refunded: number
     /** Products sold without a cost price, biggest first. */
     missing: Array<{ label: string; revenue: number }>
   }
@@ -134,7 +145,7 @@ export function costShares(all: readonly SaleFact[]): Record<Book, number> {
     for (const line of fact.lines) {
       if (line.cost === null) continue
       tally[bookOf(fact)].cost += line.cost
-      tally[bookOf(fact)].revenue += line.revenue
+      tally[bookOf(fact)].revenue += soldFor(line)
     }
   }
   const share = (book: Book): number => (tally[book].revenue > 0 ? tally[book].cost / tally[book].revenue : FALLBACK_COST_SHARE)
@@ -144,7 +155,11 @@ export function costShares(all: readonly SaleFact[]): Record<Book, number> {
 const PAYMENT_GROUPS: Array<{ kind: PaymentKind; label: string; rate: string }> = [
   { kind: 'card', label: 'Cards and wallets', rate: PAYMENT_RATES.card.label },
   { kind: 'paypal', label: 'PayPal', rate: PAYMENT_RATES.paypal.label },
-  { kind: 'none', label: 'Cash and gift cards', rate: 'No fee' },
+  { kind: 'klarna', label: 'Klarna', rate: PAYMENT_RATES.klarna.label },
+  { kind: 'afterpay', label: 'Afterpay', rate: PAYMENT_RATES.afterpay.label },
+  { kind: 'affirm', label: 'Affirm', rate: PAYMENT_RATES.affirm.label },
+  { kind: 'zip', label: 'Zip', rate: PAYMENT_RATES.zip.label },
+  { kind: 'none', label: 'Cash, gift cards and transfers', rate: 'No fee' },
 ]
 
 /**
@@ -172,7 +187,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
     for (const line of fact.lines) {
       productRevenue += line.revenue
       if (line.cost === null) {
-        estimated += line.revenue * shares[bookOf(fact)]
+        estimated += soldFor(line) * shares[bookOf(fact)]
         missingByLabel.set(line.label, (missingByLabel.get(line.label) ?? 0) + line.revenue)
       } else {
         known += line.cost
@@ -180,12 +195,25 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
       }
     }
   }
+  let refunded = 0
+  for (const fact of scope) {
+    for (const line of fact.lost ?? []) {
+      const cost = line.cost ?? soldFor(line) * shares[bookOf(fact)]
+      if (line.cost === null) estimated += cost
+      else known += cost
+      refunded += cost
+    }
+  }
   const coverage = productRevenue > 0 ? knownRevenue / productRevenue : 1
-  const allCosted = missingByLabel.size === 0
+  const allCosted = estimated === 0
 
   // Payment fees, by how the sale was paid. A marketplace takes its own payment: see its selling fee.
+  // A fee is not given back with a refund, so every payment taken counts; a register's refunded sale is booked as a minus.
+  const taken = scope.filter((fact) => fact.counts || fact.paymentTaken)
+    .flatMap((fact) => fact.payments ?? [{ kind: fact.payment, amount: fact.booked }])
+    .map((payment) => ({ ...payment, amount: Math.abs(payment.amount) }))
   const paymentFees = PAYMENT_GROUPS.map((group) => {
-    const paid = kept.flatMap((fact) => fact.payments ?? [{ kind: fact.payment, amount: fact.booked }]).filter((payment) => payment.kind === group.kind)
+    const paid = taken.filter((payment) => payment.kind === group.kind)
     return { label: group.label, rate: group.rate, payments: paid.length, charged: sum(paid, (payment) => payment.amount), fee: sum(paid, (payment) => paymentFee(payment.kind, payment.amount)) }
   }).filter((group) => group.payments > 0)
 
@@ -197,7 +225,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
   }).sort((a, b) => b.fee - a.fee)
 
   // Shipping and packaging: a cost per order sent.
-  const sent = kept.filter((fact) => fact.shipped && fact.kind !== 'store').length
+  const sent = scope.filter((fact) => fact.shipped && fact.kind !== 'store').length
   const perOrder = inputs.shippingCostPerOrder ?? BUSINESS.shippingCostPerOrder
 
   // Marketing: each ad source's spend, by the scope's part of the revenue that source brought.
@@ -215,7 +243,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
       label: 'Cost of goods',
       amount: minus(known + estimated),
       provenance: allCosted ? 'data' : 'estimated',
-      source: allCosted ? 'Cost prices' : `${Math.round(coverage * 100)}% from cost prices`,
+      source: allCosted ? 'Cost prices' : !missingByLabel.size ? 'Partly estimated' : `${Math.round(coverage * 100)}% from cost prices`,
       action: allCosted ? 'view' : 'refine',
     },
     { key: 'paymentFees', label: 'Payment fees', amount: minus(sum(paymentFees, (group) => group.fee)), provenance: 'data', source: 'Payment gateway', action: 'view' },
@@ -264,6 +292,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
         estimated,
         coverage,
         ratio: shares.online,
+        refunded,
         missing: [...missingByLabel].map(([label, soldFor]) => ({ label, revenue: soldFor })).sort((a, b) => b.revenue - a.revenue),
       },
       paymentFees,

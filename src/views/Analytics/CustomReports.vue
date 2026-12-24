@@ -236,7 +236,8 @@ function clearFilters() {
 
       <MpEmptyState
         v-else
-        icon="chart-column"
+        emphasis="prominent"
+        illustration="empty-reports"
         title="No custom reports yet"
         description="Create a report to schedule an export of your campaign, SMS, deliverability or list-growth data."
         action-label="New report"

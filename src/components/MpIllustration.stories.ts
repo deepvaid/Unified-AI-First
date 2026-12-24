@@ -3,13 +3,20 @@ import MpIllustration, { type IllustrationName } from './MpIllustration.vue'
 import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 
 const names: IllustrationName[] = [
-  'no-results',
+  'start-here',
   'empty-orders',
+  'empty-products',
   'empty-contacts',
   'empty-campaigns',
-  'empty-products',
+  'empty-content',
+  'empty-messages',
+  'empty-payments',
+  'empty-reports',
   'empty-generic',
-  'start-here',
+  'connect',
+  'no-results',
+  'not-found',
+  'no-access',
   'error',
 ]
 
@@ -22,10 +29,21 @@ const meta = {
       description: {
         component: liquidskyDocs('atoms-mpillustration') + `
 ### Overview
-A monochrome line-illustration system for empty states across commerce + marketing. Single-weight
-line drawings — no mascots, no faces, no gradients. Each illustration draws in \`currentColor\`
-(muted via \`--muted\`) with exactly one accent detail keyed to \`--accent\`, so the set adapts to
-light/dark themes automatically.
+The drawings for a surface with nothing on it yet, a page that is not there and a page that failed.
+One recognisable object each, built from flat paper-like planes lit from the top left, on a soft
+ground shadow, inside the ring of fine dots that is Da Vinci's mark. The accent is the only strong
+colour, with one warm tint at most. No faces, no text, nothing moves.
+
+A drawing never names a colour. It paints with the component's own set (\`--il-paper\`, \`--il-soft\`,
+\`--il-mid\`, \`--il-accent\`, \`--il-deep\`, \`--il-tint\`, \`--il-line\`, \`--il-edge\`, \`--il-shade\`,
+\`--il-side\`, \`--il-shine\`), which resolves to the theme's tokens, so one file is right in light and dark.
+
+### Which one
+- First-run list: \`empty-*\` for its subject, \`empty-generic\` when none fits.
+- Not set up yet: \`start-here\`, or \`connect\` when an account or a store has to be linked.
+- A record or page that does not exist: \`not-found\`. A page that failed to load: \`error\`.
+- Not in the plan, or not for this person: \`no-access\`.
+- A search or a filter with no matches keeps its icon. \`no-results\` is for a whole page about a search; no page shows it today.
 
 ### Usage
 \`\`\`html

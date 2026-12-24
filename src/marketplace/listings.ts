@@ -28,18 +28,23 @@ export interface Listing {
   status: ListingStatus
   /** Why the marketplace rejected it, in words a merchant can act on. Set only when failed. */
   reason?: string
+  /** Set on a rejected listing whose product has the missing detail by now: it only has to be sent again. */
+  fixed?: string
   lastSyncedAt: string
 }
 
 /** A retried listing waits this long for the marketplace's answer. */
 export const RETRY_SETTLE_MS = 5000
 
-/** What marketplaces reject listings for, as Cresco reports it: each can be put right on the product in Maropost. */
-const FAILURE_REASONS: readonly string[] = [
-  'The package weight is missing. Add it under Attributes on the product, then retry.',
-  'Main image is under 1000 px. Upload a larger image in Maropost, then retry.',
-  'The country of origin is missing. Add it under Attributes on the product, then retry.',
-]
+/** A detail of a product that a marketplace can ask for. */
+export type NeededDetail = 'weight' | 'countryOfOrigin'
+
+/** What marketplaces reject listings for, as Cresco reports it: a detail that is added on the product in Maropost. */
+const DETAIL_NAMES: Record<NeededDetail, string> = { weight: 'package weight', countryOfOrigin: 'country of origin' }
+
+/** What a marketplace that rejects this listing asks for: a weight for one in three. */
+export const neededDetail = (channelId: string, index: number): NeededDetail =>
+  hashOf(`${channelId}:reason:${index}`) % 3 === 0 ? 'weight' : 'countryOfOrigin'
 
 export const skuOf = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
 
@@ -61,8 +66,12 @@ export interface ListingsInput {
   channelId: string
   marketplace: Marketplace
   connection: MarketplaceConnection
-  /** When the merchant retried a rejected listing, by catalogue index. */
+  /** When the merchant sent a rejected listing again with the missing detail added, by catalogue index: it is accepted. */
   retriedAt?: Readonly<Record<number, string>>
+  /** The same without the detail: it is rejected again. */
+  refusedAt?: Readonly<Record<number, string>>
+  /** Whether the product has the detail now. */
+  hasDetail?: (productIndex: number, detail: NeededDetail) => boolean
 }
 
 /** Every listing of a channel, in catalogue order. */
@@ -77,15 +86,21 @@ export function listingsFor(input: ListingsInput, now: number): Listing[] {
   return indexes.map((index) => {
     const item = CATALOGUE[index]!
     const retried = input.retriedAt?.[index]
-    const sinceRetry = retried ? now - Date.parse(retried) : Infinity
+    const refused = retried ? undefined : input.refusedAt?.[index]
+    const sentAgain = retried ?? refused
+    const sinceRetry = sentAgain ? now - Date.parse(sentAgain) : Infinity
     let status: ListingStatus = 'live'
     if (firstSync || sinceRetry < RETRY_SETTLE_MS) status = 'pending'
     else if (failing.has(index) && !retried) status = 'failed'
+    const needs = neededDetail(channelId, index)
     const reason = status === 'failed'
-      ? FAILURE_REASONS[hashOf(`${channelId}:reason:${index}`) % FAILURE_REASONS.length]!
+      ? `The ${DETAIL_NAMES[needs]} is ${refused ? 'still ' : ''}missing. Add it under Attributes on the product, then retry.`
       : undefined
-    const syncedAt = retried && sinceRetry >= RETRY_SETTLE_MS
-      ? Date.parse(retried) + RETRY_SETTLE_MS
+    const fixed = status === 'failed' && input.hasDetail?.(index, needs)
+      ? `The ${DETAIL_NAMES[needs]} is added. Retry to send the listing again.`
+      : undefined
+    const syncedAt = sentAgain && sinceRetry >= RETRY_SETTLE_MS
+      ? Date.parse(sentAgain) + RETRY_SETTLE_MS
       : Math.max(connectedAt, lastSync - (hashOf(`${channelId}:synced:${index}`) % 50) * 60_000)
     return {
       productIndex: index,
@@ -97,6 +112,7 @@ export function listingsFor(input: ListingsInput, now: number): Listing[] {
       price: priceOn(marketplace, item.price, connection.priceRule),
       status,
       ...(reason ? { reason } : {}),
+      ...(fixed ? { fixed } : {}),
       lastSyncedAt: new Date(Math.min(syncedAt, now)).toISOString(),
     }
   })

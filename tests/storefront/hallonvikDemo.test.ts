@@ -353,7 +353,7 @@ test('the store is a USD trade store with delivery to the US and Canada only, an
   assert.deepEqual(HALLONVIK_BLUEPRINT.capabilities, { subscriptions: false, variantPicker: false, sizeGuide: false, vehicleFitment: false })
   assert.equal(HALLONVIK_BLUEPRINT.admin.timezone, 'America/Chicago')
   assert.deepEqual([HALLONVIK_BLUEPRINT.admin.audienceListId, HALLONVIK_BLUEPRINT.admin.announcementContentId], [908, 9007])
-  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), countries: ['United States', 'Canada'], keepsAddress: true, pickup: false, expressDelivery: false })
+  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), countries: ['United States', 'Canada'], pickup: false, expressDelivery: false })
   assert.deepEqual(home.plans, [])
   assert.deepEqual(home.sizeCharts, [])
   // Where the pages and the chatbot say the store delivers is where the checkout delivers; every other country is the export team's.

@@ -85,13 +85,16 @@ export function useDaVinciContext() {
     const activeProducts = commerce.products.filter((product) => product.status !== 'Archived')
     const lowStock = activeProducts.filter((product) => product.inventory > 0 && product.inventory < LOW_STOCK_THRESHOLD)
     const outOfStock = activeProducts.filter((product) => product.inventory === 0)
+    // A product counts all its variants together here, each SKU for itself on the Inventory page an answer
+    // links to: with both counts, and what each one counts, an answer cannot pass one off as the other.
+    const skus = (status: string) => count(commerce.inventory.filter((item) => item.status === status).length)
     lines.push(
-      `Catalog: ${count(activeProducts.length)} products; low stock (<${LOW_STOCK_THRESHOLD}): ${
+      `Catalog: ${count(activeProducts.length)} products; products low on stock (<${LOW_STOCK_THRESHOLD} units over all variants): ${
         lowStock.length
-          ? lowStock.slice(0, 3).map((product) => `${product.name} (${product.inventory})`).join(', ') +
+          ? `${count(lowStock.length)}: ` + lowStock.slice(0, 3).map((product) => `${product.name} (${product.inventory})`).join(', ') +
             (lowStock.length > 3 ? ` +${lowStock.length - 3} more` : '')
           : 'none'
-      }; out of stock: ${count(outOfStock.length)}`,
+      }; products out of stock: ${count(outOfStock.length)}. The Inventory page counts SKUs, each variant on its own: ${skus('Low Stock')} SKUs low, ${skus('Out of Stock')} out of stock. Always say whether a stock count is products or SKUs, and give both low counts when sending the merchant to Inventory`,
     )
 
     const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed').length
@@ -146,6 +149,7 @@ export function useDaVinciContext() {
         .filter(([, tier]) => tier)
         .map(([cloud, tier]) => `${cloud} ${tier}`)
       if (tiers.length) lines.push(`Plan: paid — ${tiers.join(', ')}`)
+      if (plg.trialClouds.length) lines.push(`Still on the free trial: ${plg.trialClouds.join(', ')} — ${plg.daysLeft} day${plg.daysLeft === 1 ? '' : 's'} left`)
     }
 
     // Guided-setup grounding — lets Gemini anchor open questions to where the

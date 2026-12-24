@@ -205,7 +205,8 @@ const signaturePreview = computed(() =>
           />
           <MpEmptyState
             v-else
-            icon="users"
+            emphasis="prominent"
+            illustration="empty-contacts"
             :heading-level="3"
             title="No agents yet"
             description="Give people access to Service in Users, and they appear here as agents."

@@ -10,6 +10,7 @@ import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
 import { packedLine } from '@/subscriptions/orders'
 import { lineImage, placeLine, variantLine } from './orderLines'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -29,6 +30,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const channelLabel = useChannelLabel()
 const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -158,7 +160,7 @@ async function copyTracking(): Promise<void> {
     <MpPageHeader
       eyebrow="Commerce · Fulfillment"
       :title="`Fulfillment ${number}`"
-      :subtitle="`Order ${order.orderNumber} · ${order.customer.name} · ${order.salesChannel}`"
+      :subtitle="`Order ${order.orderNumber} · ${order.customer.name} · ${channelLabel(order)}`"
       :back-to="listRoute"
     >
       <template #title-append>
@@ -186,7 +188,7 @@ async function copyTracking(): Promise<void> {
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
-              <dd>{{ item.location }}</dd>
+              <dd>{{ item.savedAs ? store.pickedFrom(order) : item.location }}</dd>
             </div>
             <div>
               <dt>Created</dt>
@@ -230,7 +232,7 @@ async function copyTracking(): Promise<void> {
                 </td>
                 <td class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
                 <td class="text-end fd-num">{{ packedLine(li).qty }}</td>
-                <td class="text-no-wrap">{{ item.location }}</td>
+                <td>{{ item.savedAs ? store.pickedFrom(order, li) : item.location }}</td>
                 <td class="text-end text-no-wrap font-weight-medium fd-num">{{ lineAmount(li) }}</td>
               </tr>
             </tbody>
@@ -375,6 +377,8 @@ async function copyTracking(): Promise<void> {
 
   <MpErrorState
     v-else
+    emphasis="prominent"
+    illustration="not-found"
     title="Fulfillment not found"
     description="Its order may have been removed, or the link is incorrect."
     action-label="Back to fulfillment"

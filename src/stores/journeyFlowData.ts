@@ -2,6 +2,8 @@
 // templates (mirror the legacy "New Journey" gallery), and the seeded flow
 // graphs for the mock journeys in useCampaigns.
 
+import { isEmailAddress } from '@/service/model'
+
 export type NodeCategory = 'trigger' | 'action' | 'filter' | 'delay' | 'end'
 
 export interface ConfigField {
@@ -17,8 +19,14 @@ export interface ConfigField {
   type: 'text' | 'number' | 'select' | 'switch' | 'content-picker' | 'multi-select'
     | 'textarea' | 'radio' | 'note' | 'action' | 'link'
   options?: string[]
-  /** The choices are the account's own segments or lists, by name, in place of `options`. */
-  optionsFrom?: 'segments' | 'lists'
+  /** What a text field has to hold, when it is not free text. */
+  format?: 'email'
+  /** The choices are the account's own segments, lists or products, by name, in place of `options`. */
+  optionsFrom?: 'segments' | 'lists' | 'products'
+  /** The least a number can be. */
+  min?: number
+  /** Not asked for while the step's switch with this key is on. */
+  offWhen?: string
   /** Prefilled value when a node has no explicit config for this key yet. */
   default?: string | number | boolean
   /** Helper copy under the control (production's field hints). */
@@ -27,6 +35,20 @@ export interface ConfigField {
   placeholder?: string
   /** `link` only: route name. */
   to?: string
+}
+
+/** Whether a switch of the same step makes this field unnecessary. */
+export const isOff = ({ offWhen }: ConfigField, config: FlowNode['config']): boolean => !!offWhen && config[offWhen] === true
+
+/** What is wrong with a field's value, or ''. A label ending in ' *' is required. */
+export function fieldError(field: ConfigField, value: unknown, config: FlowNode['config'] = {}): string {
+  if (isOff(field, config)) return ''
+  const { label, format, min } = field
+  if (value == null || (Array.isArray(value) ? value.length === 0 : String(value).trim() === '')) {
+    return label.trim().endsWith('*') ? `${label.replace(/\s*\*$/, '')} is required` : ''
+  }
+  if (min != null && Number(value) < min) return `Enter ${min} or more.`
+  return format === 'email' && !isEmailAddress(String(value)) ? 'Enter an email address like name@example.com.' : ''
 }
 
 export interface CatalogItem {
@@ -102,7 +124,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'product-purchased', category: 'trigger', title: 'Product Purchased', subtitle: 'Order completed', icon: 'shopping-cart',
     description: 'The Product Purchased trigger initiates the Journey for contacts who are purchasing single or multiple products.',
     fields: [
-      { section: 'Product', key: 'products', label: 'Select Products *', type: 'multi-select', options: ['Trail Runner 2.0', 'Merino Base Layer', 'Ridge Pack 28L', 'Summit Bottle'] },
+      { section: 'Product', key: 'products', label: 'Select Products *', type: 'multi-select', optionsFrom: 'products', offWhen: 'allProducts' },
       { section: 'Product', key: 'allProducts', label: 'Trigger for all products', type: 'switch' },
       { section: 'Order status', key: 'orderStatusEnabled', label: 'Order status', type: 'switch' },
       { section: 'Order status', key: 'orderStatus', label: 'Enter Order Status', type: 'text', placeholder: 'e.g. Dispatched' },
@@ -133,7 +155,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'total-revenue', category: 'trigger', title: 'Total Revenue', subtitle: 'Lifetime spend reaches a value', icon: 'circle-dollar-sign',
     description: 'The Total Revenue trigger is initiated when a contact’s revenue equals to what is set in the trigger.',
     fields: [
-      { key: 'totalRevenue', label: 'Total Revenue', type: 'number', default: 0 },
+      { key: 'totalRevenue', label: 'Total Revenue', type: 'number', default: 0, min: 0 },
     ] },
   { kind: 'form-event', category: 'trigger', title: 'Form Event', subtitle: 'Acquisition form submitted', icon: 'list-checks',
     description: 'The Form Event trigger is initiated when a subscriber fills the form selected in the trigger. You can select multiple forms.',
@@ -159,8 +181,8 @@ export const nodeCatalog: CatalogItem[] = [
       { section: 'Send email', key: 'subject', label: 'Subject *', type: 'text' },
       { section: 'Send email', key: 'preheader', label: 'Preheader', type: 'text' },
       { section: 'Send email', key: 'fromName', label: 'From Name *', type: 'text' },
-      { section: 'Send email', key: 'fromEmail', label: 'From Email *', type: 'text' },
-      { section: 'Send email', key: 'replyTo', label: 'Reply To *', type: 'text' },
+      { section: 'Send email', key: 'fromEmail', label: 'From Email *', type: 'text', format: 'email' },
+      { section: 'Send email', key: 'replyTo', label: 'Reply To *', type: 'text', format: 'email' },
       { section: 'Send email', key: 'content', label: 'Content *', type: 'content-picker' },
       { section: 'Send email', key: 'previewLink', label: 'Preview Link', type: 'switch' },
       { section: 'Send email', key: 'address', label: 'Address *', type: 'text' },
@@ -225,10 +247,10 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'delay', category: 'delay', title: 'Delay', subtitle: 'Pause for a fixed duration', icon: 'hourglass',
     description: 'This delay can be set for any amount of time.',
     fields: [
-      { key: 'months', label: 'Months', type: 'number', default: 0 },
-      { key: 'days', label: 'Days', type: 'number', default: 0 },
-      { key: 'hours', label: 'Hours', type: 'number', default: 0 },
-      { key: 'minutes', label: 'Minutes', type: 'number', default: 1 },
+      { key: 'months', label: 'Months', type: 'number', default: 0, min: 0 },
+      { key: 'days', label: 'Days', type: 'number', default: 0, min: 0 },
+      { key: 'hours', label: 'Hours', type: 'number', default: 0, min: 0 },
+      { key: 'minutes', label: 'Minutes', type: 'number', default: 1, min: 0 },
     ] },
 
   // End
@@ -334,8 +356,8 @@ export const dataNodeCatalog: CatalogItem[] = [
     { section: 'Campaign', key: 'subject', label: 'Subject', type: 'text' },
     { section: 'Campaign', key: 'preheader', label: 'Preheader', type: 'text' },
     { section: 'Campaign', key: 'fromName', label: 'From name', type: 'text' },
-    { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text' },
-    { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text' },
+    { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text', format: 'email' },
+    { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text', format: 'email' },
     { section: 'Campaign', key: 'brand', label: 'Brand', type: 'select', options: ['Maropost', 'Atlas Outfitters'] },
     { section: 'Campaign', key: 'content', label: 'Content', type: 'content-picker' },
     { section: 'Campaign', key: 'previewLink', label: 'Preview link', type: 'switch' },
@@ -403,6 +425,24 @@ export function makeNode(seed: NodeSeed): FlowNode {
     config: seed.config ?? {},
     configured: seed.configured ?? true,
   }
+}
+
+/** What a trigger is called until one is chosen. */
+const NO_TRIGGER = 'Choose a trigger'
+
+/** A trigger that has been set up under its starting name takes the name of what it is. */
+export function nameTrigger(node: FlowNode) {
+  const item = catalogByKind[node.kind]
+  if (!item || !node.configured || node.title !== NO_TRIGGER) return
+  node.title = item.title
+  if (node.subtitle.startsWith('Click to configure')) node.subtitle = item.subtitle
+}
+
+/** What starts a flow, by its kind: a step's title is the merchant's to change. */
+export function triggerName(nodes: FlowNode[] | undefined): string {
+  const first = nodes?.[0]
+  if (!first || (!first.configured && first.title === NO_TRIGGER)) return NO_TRIGGER
+  return catalogByKind[first.kind]?.title ?? first.title
 }
 
 // ── Demo flows for the seeded mock journeys ─────────────────────────────────
@@ -746,7 +786,7 @@ export function seedJourneyFlows(): Record<number, FlowNode[]> {
     }),
     // Journey 3 keeps its original post-purchase graph (converted to the new shape).
     3: [
-      makeNode({ id: 'j3-n1', kind: 'product-purchased', subtitle: 'Any order with total > $0', contacts: 1240, config: { condition: 'Any order' }, children: ['j3-n2'] }),
+      makeNode({ id: 'j3-n1', kind: 'product-purchased', subtitle: 'Any order with total > $0', contacts: 1240, config: { allProducts: true }, children: ['j3-n2'] }),
       makeNode({ id: 'j3-n2', kind: 'delay', title: 'Wait 2 Hours', subtitle: 'Processing window', contacts: 1240, config: { months: 0, days: 0, hours: 2, minutes: 0 }, children: ['j3-n3'] }),
       makeNode({ id: 'j3-n3', kind: 'send-email', title: 'Send: Thank You Email', subtitle: 'Subject: "Your order is confirmed! 🎉"', contacts: 1235, config: { content: 'Thank You Email' }, children: ['j3-n4'] }),
       makeNode({ id: 'j3-n4', kind: 'delay', title: 'Wait 7 Days', subtitle: 'Allow delivery + use time', contacts: 1180, config: { months: 0, days: 7, hours: 0, minutes: 0 }, children: ['j3-n5'] }),

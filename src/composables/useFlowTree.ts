@@ -28,6 +28,8 @@ export interface FlowIssue {
 }
 
 const isFilter = (n: FlowNode) => n.category === 'filter'
+/** Where contacts leave the journey: nothing comes after it. */
+export const isEnd = (n: FlowNode) => n.category === 'end' || n.kind === 'end-journey'
 
 function nodeById(nodes: FlowNode[], id: string): FlowNode | undefined {
   return nodes.find(n => n.id === id)
@@ -126,11 +128,21 @@ export function createNodeFromCatalog(item: CatalogItem): FlowNode {
 
 /**
  * Inserts a new node on the edge leaving `afterId` (for filter parents,
- * the edge of branch `childIndex`). Returns the new node.
+ * the edge of branch `childIndex`), or before `afterId` when that is an End.
+ * Returns the new node, or the End that is already there when another is asked for.
  */
 export function addNodeAfter(nodes: FlowNode[], afterId: string, item: CatalogItem, childIndex = 0): FlowNode {
   const parent = nodeById(nodes, afterId)
   const newNode = createNodeFromCatalog(item)
+  const next = nodeById(nodes, parent?.children[isFilter(parent) ? childIndex : 0] ?? '')
+  const end = [parent, next].find(n => n && isEnd(n))
+  if (end && isEnd(newNode)) return end
+  if (parent && isEnd(parent)) {
+    for (const n of nodes) n.children = n.children.map(c => (c === afterId ? newNode.id : c))
+    newNode.children = Array.from({ length: item.branchCount ?? 1 }, () => afterId)
+    nodes.push(newNode)
+    return newNode
+  }
   const formerChild = parent
     ? (isFilter(parent) ? parent.children[childIndex] ?? '' : parent.children[0] ?? '')
     : ''
@@ -224,6 +236,27 @@ export function removeNode(nodes: FlowNode[], id: string): string[] {
   return removedIds
 }
 
+/** A step that can change places: not the trigger, a split or an End step. */
+const isMovable = (n: FlowNode | undefined): n is FlowNode =>
+  !!n && !isFilter(n) && n.category !== 'trigger' && !isEnd(n)
+
+/** Whether the step at `at` can go one place up (-1) or down (1) its own run, past a step that can move too. */
+export function canMoveStep(run: readonly FlowSegment[], at: number, dir: -1 | 1): boolean {
+  return isMovable(run[at]?.node) && isMovable(run[at + dir]?.node)
+}
+
+/** Swaps a step with the one after it: what led to the first leads to the second, which leads to the first. */
+export function swapWithNext(nodes: FlowNode[], id: string): void {
+  const first = nodeById(nodes, id)
+  const second = nodeById(nodes, first?.children[0] ?? '')
+  if (!isMovable(first) || !isMovable(second)) return
+  for (const n of nodes) {
+    if (n.children.includes(first.id)) n.children = n.children.map(c => (c === first.id ? second.id : c))
+  }
+  first.children = second.children
+  second.children = [first.id]
+}
+
 // ── Validation ───────────────────────────────────────────────────────────────
 
 export function flowValidation(nodes: FlowNode[]): FlowIssue[] {
@@ -251,7 +284,10 @@ export function flowValidation(nodes: FlowNode[]): FlowIssue[] {
       issues.push({ level: 'warning', nodeId: n.id, message: `"${n.title}" has an empty branch.` })
     }
   }
-  if (nodes.length > 0 && !nodes.some(n => n.category === 'end' || n.kind === 'end-journey')) {
+  for (const n of nodes) {
+    if (isEnd(n) && n.children.some(Boolean)) issues.push({ level: 'warning', nodeId: n.id, message: `Contacts leave at "${n.title}": the steps after it never run.` })
+  }
+  if (nodes.length > 0 && !nodes.some(isEnd)) {
     issues.push({ level: 'warning', message: 'No explicit End step — contacts exit after their last step.' })
   }
   return issues

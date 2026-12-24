@@ -231,7 +231,8 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="message-square-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="SMS campaign not found"
       description="This campaign may have been deleted, or the link is incorrect."
       action-label="Back to SMS Campaigns"
@@ -257,7 +258,8 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
     <template v-if="!hasSmsAccess">
       <v-card variant="flat" border rounded="lg">
         <MpEmptyState
-          icon="message-square"
+          emphasis="prominent"
+          illustration="no-access"
           title="Not included in your plan"
           description="SMS campaigns aren't part of your current plan. Upgrade to reach customers by text."
           action-label="View plans"

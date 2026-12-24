@@ -283,7 +283,7 @@ test('the store is a USD web store with free delivery, no Click & collect, and c
   assert.equal(channel.webStore?.locale, undefined)
   assert.equal(channel.webStore?.merchandiseConnected, true)
   assert.equal(channel.webStore?.demo, true)
-  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), keepsAddress: true, pickup: false, expressDelivery: false })
+  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), pickup: false, expressDelivery: false })
   // Where the pages and the chatbot say the store ships is where the checkout delivers.
   const shipping = home.content.find((e) => e.handle === 'shipping-and-returns')!.body
   const whereWeShip = home.chatbot.config.knowledgeSources!.flatMap((s) => s.entries ?? []).find((e) => e.title === 'Where we ship')!.text

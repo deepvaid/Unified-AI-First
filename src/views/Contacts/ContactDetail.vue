@@ -761,7 +761,8 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
   <!-- ── Not found ──────────────────────────────────────────────────────── -->
   <div v-else class="pa-10">
     <MpErrorState
-      icon="user-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Contact not found"
       description="This contact may have been deleted, or the link is incorrect."
       action-label="Back to all contacts"

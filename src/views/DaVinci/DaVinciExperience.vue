@@ -893,6 +893,11 @@ function finishNameStep() {
   settleTimer = setTimeout(() => {
     settleTimer = null
     settling.value = false
+    // The card took the focus with it. Once the page takes keys again, they land on the mic, or on the
+    // message box where there is no voice input, unless the visitor is somewhere already.
+    nextTick(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>('.dvx__centermic:enabled, .dvx__input')?.focus()
+    })
   }, 350)
   seedGreeting(false)
   armTip()
@@ -1035,6 +1040,8 @@ function onSetupAction(action: string) {
 }
 
 function openProductRoute(routeName: string) {
+  const refused = intents.refusal(routeName)
+  if (refused) return void pushToast(refused)
   endLive()
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId.value, { routeName })
@@ -1045,6 +1052,8 @@ function openProductRoute(routeName: string) {
 }
 
 function reviewDraft(draftId: number) {
+  const refused = intents.refusal('CreateCampaign')
+  if (refused) return void pushToast(refused)
   endLive()
   onboarding.markHandoff()
   trackDaVinciOnboardingEvent('draft_opened', accountId.value, { draftId })

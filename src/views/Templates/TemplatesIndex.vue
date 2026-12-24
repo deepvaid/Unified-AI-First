@@ -43,7 +43,7 @@ const totalFollowing = computed(() =>
     <MpPageHeader
       eyebrow="Design system"
       title="Page templates"
-      subtitle="Seven page archetypes, built only from the Mp* components, with placeholder data"
+      subtitle="Eight page archetypes, built only from the Mp* components, with placeholder data"
     >
       <template #actions>
         <v-btn

@@ -53,6 +53,7 @@ const title = computed(() => (paid.value ? 'Payment received' : manual.value ? '
 const lead = computed(() => {
   if (paid.value) return `Thanks, ${firstName.value} — your order is confirmed.`
   if (props.session.invoice) return 'Thanks, ' + firstName.value + '. Your order is confirmed on account.'
+  if (props.session.providerId === 'cod') return `Thanks, ${firstName.value} — your order is confirmed. Pay when it arrives.`
   if (manual.value) return `Thanks, ${firstName.value} — we’ll confirm it once your payment arrives.`
   return `Thanks, ${firstName.value} — your bank is confirming the payment, which takes a few business days. We’ll email ${props.session.customer.email} when it’s through.`
 })

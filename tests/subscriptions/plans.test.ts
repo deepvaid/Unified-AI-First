@@ -220,6 +220,7 @@ test('a line on the kit saves what renewals send: three Unwind refill bags at th
   assert.equal(line.minOrders, 3)
   // The shopper's pages say it with the price per delivery, as the store writes money.
   assert.equal(renewsAsLine(step, 'USD', (amount) => formatStorePrice(amount)), 'Renews as 3 × Unwind Refill, $83.97 per delivery')
+  assert.equal(renewsAsLine(step, 'USD', (amount) => formatStorePrice(amount), 2), 'Renews as 6 × Unwind Refill, $167.94 per delivery')
   // The line's own copy: changing the step afterwards does not reach back.
   step.price = '0.00'
   assert.equal(line.renewsAs!.price, '83.97')

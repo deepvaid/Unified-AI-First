@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useDataJourneysStore } from '@/stores/useDataJourneys'
+import { usesContent } from '@/marketing/campaignRules'
 import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
 import { isContentItem, isEmailBlocks } from '@/marketing/storage'
 
@@ -46,7 +48,7 @@ export interface ContentItem {
   updatedAt: string
   folderId: string | null
   archived: boolean
-  /** How many live campaigns point at this body — the source never surfaces this. */
+  /** The sample's campaigns that point at this body; the ones in the campaigns store are counted by `usedBy`. */
   usedByCampaigns: number
   /** What the email says, block by block. */
   blocks: EmailBlock[]
@@ -146,6 +148,14 @@ function scramble(i: number, salt: number): number {
   return (h ^ (h >>> 13)) >>> 0
 }
 
+/** A time of day some days ago: recent on any day, and the same on every reload of that day. */
+function daysAgoAt(days: number, hour: number, minute: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  date.setHours(hour, minute, 0, 0)
+  return date.toISOString()
+}
+
 function seedContent(): ContentItem[] {
   const out: Omit<ContentItem, 'blocks'>[] = []
   for (let i = 0; i < 120; i += 1) {
@@ -175,8 +185,8 @@ function seedContent(): ContentItem[] {
     id: VITAHEAL_CAMPAIGN_CONTENT_ID,
     name: 'Vitaheal: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: daysAgoAt(2, 16, 40),
+    updatedAt: daysAgoAt(1, 16, 40),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -186,8 +196,8 @@ function seedContent(): ContentItem[] {
     id: NORTHFOLD_CAMPAIGN_CONTENT_ID,
     name: 'Northfold: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
-    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+    createdAt: daysAgoAt(2, 15, 25),
+    updatedAt: daysAgoAt(1, 15, 25),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -197,8 +207,8 @@ function seedContent(): ContentItem[] {
     id: TORQLINE_CAMPAIGN_CONTENT_ID,
     name: 'Torqline: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 120_000).toISOString(),
+    createdAt: daysAgoAt(2, 14, 10),
+    updatedAt: daysAgoAt(1, 14, 10),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -208,8 +218,8 @@ function seedContent(): ContentItem[] {
     id: LUMOS_CAMPAIGN_CONTENT_ID,
     name: 'Lumos Home: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 180_000).toISOString(),
+    createdAt: daysAgoAt(2, 11, 55),
+    updatedAt: daysAgoAt(1, 11, 55),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -219,8 +229,8 @@ function seedContent(): ContentItem[] {
     id: AURORA_CAMPAIGN_CONTENT_ID,
     name: 'Aurora Outdoor: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 240_000).toISOString(),
+    createdAt: daysAgoAt(2, 11, 5),
+    updatedAt: daysAgoAt(1, 11, 5),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -230,8 +240,8 @@ function seedContent(): ContentItem[] {
     id: DAYBLOOM_CAMPAIGN_CONTENT_ID,
     name: 'Daybloom: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 21_600_000).toISOString(),
-    updatedAt: new Date(Date.now() - 300_000).toISOString(),
+    createdAt: daysAgoAt(2, 10, 20),
+    updatedAt: daysAgoAt(1, 10, 20),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -241,8 +251,8 @@ function seedContent(): ContentItem[] {
     id: HALLONVIK_CAMPAIGN_CONTENT_ID,
     name: 'Hallonvik Candy: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 300_000).toISOString(),
+    createdAt: daysAgoAt(2, 9, 30),
+    updatedAt: daysAgoAt(1, 9, 30),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -251,7 +261,11 @@ function seedContent(): ContentItem[] {
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .map((item) => ({
       ...item,
-      blocks: startingBlocks(item.name, 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.', 'Shop the collection'),
+      blocks: startingBlocks({
+        headline: item.name,
+        text: 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.',
+        button: 'Shop the collection',
+      }),
     }))
 }
 
@@ -281,7 +295,7 @@ function seedTemplates(): ContentTemplate[] {
 
 export const useContentStore = defineStore('content', () => {
   // Kept in the browser per account, like the campaigns that point at them. The samples are made once:
-  // some are dated by the minute, which would read as a change.
+  // some are dated from today, which would read as a change after midnight.
   const samples = seedContent()
   const items = ref<ContentItem[]>([])
   const { nextId: nextKeptId } = keepPerAccount<ContentItem>('contents', {
@@ -298,6 +312,16 @@ export const useContentStore = defineStore('content', () => {
 
   function getItem(id: number): ContentItem | undefined {
     return items.value.find(i => i.id === id)
+  }
+
+  /** How many campaigns send this content: the sample's own and every one in Email Campaigns. */
+  function usedBy(item: ContentItem): number {
+    return item.usedByCampaigns + useCampaignsStore().campaigns.filter(c => c.config && usesContent(c.config, [item.id])).length
+  }
+
+  /** What a content field offers: all but the archived ones, except those it already holds. */
+  function choices(chosen: (number | null)[]): { title: string; value: number }[] {
+    return items.value.filter(i => !i.archived || chosen.includes(i.id)).map(i => ({ title: i.name, value: i.id }))
   }
 
   function editorSlugFor(item: ContentItem): string {
@@ -323,6 +347,22 @@ export const useContentStore = defineStore('content', () => {
     if (!item) return
     item.blocks = blocks.map(block => ({ ...block, items: [...block.items] }))
     item.updatedAt = new Date().toISOString()
+  }
+
+  /** A journey's step holds its content by name, so it follows, unless another content has that name too. */
+  function rename(id: number, name: string) {
+    const item = getItem(id)
+    const to = name.trim()
+    if (!item || !to || to === item.name) return
+    const from = item.name
+    item.name = to
+    if (items.value.some(i => i.name === from)) return
+    const flows = [...Object.values(useCampaignsStore().journeyFlows), ...Object.values(useDataJourneysStore().flows)]
+    for (const step of flows.flat()) {
+      if (step.config.content !== from) continue
+      step.config.content = to
+      if (step.subtitle === from) step.subtitle = to
+    }
   }
 
   function moveToFolder(ids: number[], folderId: string | null) {
@@ -363,7 +403,7 @@ export const useContentStore = defineStore('content', () => {
 
   return {
     items, templates, library, activeItems, archivedItems,
-    getItem, editorSlugFor, createContent, saveBlocks, moveToFolder, cloneContent,
+    getItem, usedBy, choices, editorSlugFor, createContent, saveBlocks, rename, moveToFolder, cloneContent,
     setArchived, removeContent, reassignFolder, removeTemplate,
   }
 })

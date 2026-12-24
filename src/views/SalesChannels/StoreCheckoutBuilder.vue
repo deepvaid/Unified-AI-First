@@ -288,7 +288,8 @@ function discard(): void {
 <template>
   <div v-if="!channel || !isWebStore" class="cb-missing d-flex align-center justify-center">
     <MpEmptyState
-      icon="shopping-cart"
+      emphasis="prominent"
+      illustration="not-found"
       :title="channel ? 'No checkout for this channel' : 'Sales channel not found'"
       :description="channel ? 'Only a web store has a checkout to build.' : 'This sales channel doesn’t exist or was removed.'"
       :action-label="channel ? 'Back to the store' : 'Back to sales channels'"

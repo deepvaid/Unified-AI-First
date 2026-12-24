@@ -1,7 +1,9 @@
 // Whether the account may open a page: the one rule, used by the router's own gate and by
 // anything that offers a page before going there (Da Vinci's places and its cards' buttons).
 // A page is gated by its route's `meta.requires` (one subscription) or `meta.requiresAny`
-// (any of several); a menu may ask for more beside that (`needs`). No store is imported
+// (any of several); a menu may ask for more beside that (`needs`). Marketing and Service pages
+// have `meta.clouds`, which closes them only once an account's trial has ended and its plan holds
+// none of them. Sample accounts have no trial, so they keep them. No store is imported
 // here, only its type, so the router can use it without a cycle.
 
 import type { RouteLocationRaw, RouteMeta, Router } from 'vue-router'
@@ -26,6 +28,8 @@ export function cloudsNamed(keys: readonly SubscriptionKey[]): string {
 export interface Subscriptions {
   hasSubscription(key: SubscriptionKey): boolean
   hasAnySubscription(keys: SubscriptionKey[]): boolean
+  /** The account someone signed up for has had its trial, and the trial is over. */
+  trialEnded?: boolean
 }
 
 export interface RouteAccess {
@@ -36,10 +40,11 @@ export interface RouteAccess {
 
 const OPEN: RouteAccess = { open: true, missing: [] }
 
-/** A route's own gate, in the order the router checks it: `requiresAny`, then `requires`. */
+/** A route's own gate, in the order the router checks it: `requiresAny`, `requires`, then `clouds`. */
 export function metaAccess(meta: RouteMeta, accounts: Subscriptions): RouteAccess {
   if (meta.requiresAny && !accounts.hasAnySubscription(meta.requiresAny)) return { open: false, missing: [...meta.requiresAny] }
   if (meta.requires && !accounts.hasSubscription(meta.requires)) return { open: false, missing: [meta.requires] }
+  if (meta.clouds && accounts.trialEnded && !accounts.hasAnySubscription(meta.clouds)) return { open: false, missing: [...meta.clouds] }
   return OPEN
 }
 

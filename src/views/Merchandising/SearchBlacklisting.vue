@@ -11,6 +11,7 @@ import {
   type BlacklistLogic,
   type BlacklistTerm,
 } from '@/stores/useMerchandising'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const store = useMerchandisingStore()
@@ -43,6 +44,8 @@ const termHeaders = [
   { title: 'Term', key: 'term', sortable: true },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 64 },
 ]
+// Lets the Logic column's width go on a phone, where the term needs it.
+const { visibleHeaders: termVisibleHeaders } = useResponsiveTableHeaders(termHeaders)
 
 const deleteDialog = ref(false)
 const termPendingDelete = ref<BlacklistTerm | null>(null)
@@ -117,7 +120,7 @@ function addProduct(id: string | null) {
         >
           <!-- Inline add bar above the table: `hide-details` is deliberate so the
                row stays one control tall as terms are typed. -->
-          <div class="d-flex align-center gap-3 pa-4">
+          <div class="d-flex align-center flex-wrap gap-3 pa-4">
             <v-select
               v-model="newLogic"
               :items="logicOptions"
@@ -130,6 +133,7 @@ function addProduct(id: string | null) {
               aria-label="Term"
               placeholder="e.g. counterfeit"
               hide-details
+              min-width="min(100%, var(--mp-component-toolbar-searchMinWidth))"
               @keydown.enter="addTerm"
             />
             <v-btn
@@ -146,7 +150,7 @@ function addProduct(id: string | null) {
           <v-divider />
 
           <v-data-table
-            :headers="termHeaders"
+            :headers="termVisibleHeaders"
             :items="store.blacklistTermList"
             item-value="id"
             hover
@@ -167,7 +171,7 @@ function addProduct(id: string | null) {
             </template>
 
             <template #item.term="{ item }">
-              <span class="text-body-2 font-weight-medium">{{ item.term }}</span>
+              <span class="text-body-2 font-weight-medium text-break">{{ item.term }}</span>
             </template>
 
             <template #item.actions="{ item }">

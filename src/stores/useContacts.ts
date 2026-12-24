@@ -644,7 +644,7 @@ export const useContactsStore = defineStore('contacts', () => {
       contact.lastActive = order.date
       madeByOrder.set(contact.id, Infinity)
     }
-    // After a reload the newest order comes first: the earliest says who the shopper is, and since when.
+    // Whichever order comes first: the earliest says who the shopper is, and since when.
     if (order.id < (madeByOrder.get(contact.id) ?? 0)) {
       madeByOrder.set(contact.id, order.id)
       const [firstName = '', ...rest] = order.customer.name.trim().split(/\s+/)

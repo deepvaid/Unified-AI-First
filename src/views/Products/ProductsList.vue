@@ -14,6 +14,8 @@ import { notBuyable } from '@/storefront/catalog'
 import { useToast } from '@/composables/useToast'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
+import { useStockApproval } from '@/composables/useStockApproval'
+import { madeFromParts } from '@/commerce/webOrderStock'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -203,12 +205,15 @@ const headers = [
   { title: 'Name', key: 'name', sortable: true, minWidth: '280px' },
   { title: 'SKU', key: 'sku', sortable: true, hideBelow: 'md' as const },
   { title: 'Stock', key: 'status', sortable: true, hideBelow: 'lg' as const },
-  { title: 'Price', key: 'price', align: 'end' as const, sortable: true },
-  { title: 'Categories', key: 'collections', sortable: false, hideBelow: 'lg' as const },
+  { title: 'Price', key: 'price', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
+  { title: 'Collections', key: 'collections', sortable: false, hideBelow: 'lg' as const },
   { title: 'Status', key: 'publishStatus', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the name. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 /** A product of a store with its own currency reads in that currency ("399 kr"); the shared catalogue stays in dollars. */
 function money(item: Product): string {
@@ -244,13 +249,24 @@ const confirmDelete = ref(false)
 const pendingDelete = ref<Product | null>(null)
 const bulkDelete = ref(false)
 
+// Deleting a product takes its stock off with it, so it needs the same yes as taking it off by hand.
+// A kit made from its parts has none of its own.
+const { mayApprove, whoApproves } = useStockApproval()
+function deletable(products: Product[]) {
+  const stocked = mayApprove.value ? undefined : products.find(p => p.inventory > 0 && !madeFromParts(p))
+  if (stocked) toast.warning(`${stocked.name} still has ${stocked.inventory.toLocaleString()} in stock. Ask ${whoApproves.value} to delete it.`)
+  return !stocked
+}
+
 function askDelete(product: Product) {
+  if (!deletable([product])) return
   pendingDelete.value = product
   bulkDelete.value = false
   confirmDelete.value = true
 }
 
 function askBulkDelete() {
+  if (!deletable(store.products.filter(p => selected.value.includes(p.id)))) return
   pendingDelete.value = null
   bulkDelete.value = true
   confirmDelete.value = true
@@ -363,7 +379,7 @@ function runExport() {
     { title: 'SKU', value: 'sku' },
     { title: 'Stock', value: 'status' },
     { title: 'Price', value: (p) => `$${p.price}` },
-    { title: 'Categories', value: (p) => p.collections.join(' | ') },
+    { title: 'Collections', value: (p) => p.collections.join(' | ') },
     { title: 'Status', value: 'publishStatus' },
   ])
   exportDialog.value = false
@@ -469,6 +485,7 @@ onMounted(() => {
     <v-card id="products-table" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
         v-model:quick-filter-value="publishStatusFilter"
         title="All products"
         :quick-filter="publishStatusQuickFilter"
@@ -560,13 +577,16 @@ onMounted(() => {
             <div>
               <RouterLink
                 :to="{ name: 'ProductEdit', params: { accountId, productId: item.id } }"
-                class="prod-link text-body-2 font-weight-medium"
+                class="prod-link text-body-2 font-weight-medium text-break"
               >
                 {{ item.name }}
               </RouterLink>
               <v-chip v-if="item.hiddenFromStorefront" size="x-small" variant="tonal" label class="ml-2" title="Hidden from the storefront">Hidden</v-chip>
               <div v-if="item.variants > 1" class="text-caption text-medium-emphasis">{{ item.variants }} variants</div>
               <div v-else-if="item.type === 'kit'" class="text-caption text-medium-emphasis">Kit</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="folded('price')" class="text-body-2">{{ money(item) }}</div>
+              <div v-if="folded('publishStatus')" class="mt-1"><MpStatusChip :status="item.publishStatus" type="general" size="sm" /></div>
             </div>
           </div>
         </template>
@@ -602,6 +622,8 @@ onMounted(() => {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="isFiltering ? 'default' : 'prominent'"
+            illustration="empty-products"
             :icon="isFiltering ? 'search-x' : 'package'"
             :title="isFiltering ? 'No products match your filters' : 'No products yet'"
             :description="isFiltering ? 'Try a different term, or clear the filters to see the whole catalog.' : 'Add your first product or import a catalog to get started.'"

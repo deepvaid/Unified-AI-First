@@ -57,6 +57,25 @@ test('every sample refund says why and who, and an order’s refunds come to wha
   assert.deepEqual([...new Set(refunds.refunds.map((row) => row.by!))].filter((by) => by.startsWith('assoc-')), [], 'staff go by their names')
 })
 
+test('an order refunded before it was sent is not refunded for the state of its items, and its timeline writes the amount as everywhere', () => {
+  memory.clear()
+  const { commerce } = openTab()
+  const unsent = commerce.orders.filter((o) => !o.pos && o.paymentStatus === 'Refunded' && !['Shipped', 'Return Requested'].includes(o.fulfillmentStatus))
+  assert.ok(unsent.length > 3)
+  for (const order of unsent) assert.equal(order.refunds![0]!.reason, 'Changed mind', order.orderNumber)
+  const large = unsent.find((o) => Number(o.total) === 1040)!
+  assert.match(large.timeline.at(-1)!.text, /^Refund of \$1,040\.00 issued/)
+})
+
+test('two refunds of one order on the same day are listed newest first, as the rest are', () => {
+  memory.clear()
+  const tab = openTab()
+  const web = tab.commerce.orders.find((o) => !o.pos && !o.paymentId && o.paymentStatus === 'Paid' && Number(o.total) > 20)!
+  assert.ok(tab.commerce.refundOrder(web.id, '5.00', 'Other').ok)
+  assert.ok(tab.commerce.refundOrder(web.id, '8.00', 'Other').ok)
+  assert.deepEqual(rowsFor(tab, web.id).map((row) => row.amount), [8, 5])
+})
+
 test('the report’s splits come to its total, for everywhere and for one store', () => {
   memory.clear()
   const { refunds } = openTab()

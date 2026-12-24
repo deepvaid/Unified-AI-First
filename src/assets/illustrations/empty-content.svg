@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="80" cy="104" rx="46" ry="3.5"/><ellipse cx="80" cy="104" rx="41.4" ry="3.1"/><ellipse cx="80" cy="104" rx="36.3" ry="2.8"/><ellipse cx="80" cy="104" rx="30.8" ry="2.3"/><ellipse cx="80" cy="104" rx="24.8" ry="1.9"/><ellipse cx="80" cy="104" rx="18.4" ry="1.4"/></g>
+  <rect x="36" y="20" width="72" height="82" rx="7" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/>
+  <path d="M36 27a7 7 0 0 1 7-7H101a7 7 0 0 1 7 7V31H36Z" fill="var(--il-soft)"/><g fill="var(--il-mid)"><circle cx="43.5" cy="25.5" r="1.8"/><circle cx="49.5" cy="25.5" r="1.8"/><circle cx="55.5" cy="25.5" r="1.8"/></g>
+  <rect x="44" y="39" width="56" height="26" rx="4" fill="none" stroke="var(--il-accent)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="0 4.35"/>
+  <path d="M46 75H80M46 82H70" stroke="var(--il-line)" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="44" y="89" width="22" height="7" rx="3.5" fill="var(--il-accent)"/>
+  <g transform="rotate(8 104 50)"><rect x="74" y="35" width="58" height="30" rx="5" fill="var(--il-shade)" transform="translate(1.5 3)"/><rect x="74" y="35" width="58" height="30" rx="5" fill="var(--il-mid)"/><circle cx="88" cy="45" r="4.5" fill="var(--il-tint)"/><path d="M79 65 97 48q3-3 6 0l6 6 5-4.5q3-2.5 6 0L132 60a5 5 0 0 1-5 5Z" fill="var(--il-accent)"/></g>
+</svg>

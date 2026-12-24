@@ -12,6 +12,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useToast } from '@/composables/useToast'
 import {
@@ -99,6 +100,9 @@ const filteredRecords = computed(() => {
   if (filters.value.owner) rows = rows.filter((r) => r.owner === filters.value.owner)
   return rows
 })
+/* What the table shows, the toolbar counts and Select all takes are the same rows. Every column is
+   searched, also one the table has no room for (the table gets `no-filter`). */
+const shownRecords = computed(() => matchingRows(filteredRecords.value, RECORD_HEADERS, search.value))
 
 /* ── Columns ───────────────────────────────────────────────────────
    The toolbar's column menu gets every header; the table gets the subset
@@ -110,9 +114,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(RECORD_HEADERS, hiddenColum
 
 /* ── Selection and row actions ─────────────────────────────────────*/
 const selected = ref<number[]>([])
-function selectAll() {
-  selected.value = filteredRecords.value.map((r) => r.id)
-}
+const withAllShown = computed(() => selectedWith(selected.value, shownRecords.value))
 
 const confirmDelete = ref(false)
 const deleteTarget = ref<PlaceholderRecord | null>(null)
@@ -166,7 +168,7 @@ function performDelete() {
         :quick-filter="categoryQuickFilter"
         :headers="RECORD_HEADERS"
         :active-filters="activeFilterEntries"
-        :total-count="filteredRecords.length"
+        :total-count="shownRecords.length"
         search-placeholder="Search records"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
@@ -207,8 +209,9 @@ function performDelete() {
         :key="activeTab"
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredRecords"
+        :items="shownRecords"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -284,9 +287,9 @@ function performDelete() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredRecords.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="check" class="text-none" @click="toast.success('Bulk action applied')">
         Bulk action
