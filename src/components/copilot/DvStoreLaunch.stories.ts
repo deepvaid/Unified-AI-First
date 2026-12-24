@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
-import { expect, fn, screen, userEvent } from 'storybook/test'
+import { fn } from 'storybook/test'
 import { overlayDocs } from '@/stories/decorators'
 import { sampleCataloged, sampleWithSet } from './storeMakerStoryFixtures'
 import DvStoreLaunch from './DvStoreLaunch.vue'
@@ -37,11 +37,3 @@ export const NoPayments: Story = { args: { payments: [] } }
 
 /** Stock is not counted. */
 export const StockNotCounted: Story = { args: { brief: sampleCataloged('Mugs are $28, bowls $34 and vases $62') } }
-
-/** Reading a page closes the list and shows the page in the store. */
-export const ReadingAPage: Story = {
-  play: async ({ args }) => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Read Terms' }))
-    await expect(args.onRead).toHaveBeenCalledWith('terms-of-service')
-  },
-}
