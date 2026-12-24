@@ -92,7 +92,7 @@ test('until it opens, the store follows the brand, the prices and the name', asy
   await maker.say(ACCOUNT, id, 'make it navy and mustard')
   assert.match(last(maker, id), /Your store shows the change\.$/)
   await maker.say(ACCOUNT, id, 'call it Slowkiln')
-  assert.deepEqual([store(maker, id).name, store(maker, id).id, useStorefrontStore().chromeFor(store(maker, id)).wordmark], ['Slowkiln', channelId, 'Slowkiln'])
+  assert.deepEqual([store(maker, id).name, store(maker, id).id, store(maker, id).webStore!.domain, useStorefrontStore().chromeFor(store(maker, id)).wordmark], ['Slowkiln', channelId, 'slowkiln.maropost.store', 'Slowkiln'])
   const bowl = maker.find(ACCOUNT, id)!.catalog[1]!
   maker.saveProduct(ACCOUNT, id, { ...bowl, price: 36 })
   assert.equal(sold(channelId)[1], 'Bowl 36.00')

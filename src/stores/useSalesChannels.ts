@@ -504,7 +504,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
       if (!created.has(id) || !mine?.webStore || (mine.name === channel.name && !!mine.webStore.unopened === !!channel.webStore!.unopened)) continue
       created.set(id, channel)
       const { unopened: _closed, ...webStore } = mine.webStore
-      Object.assign(mine, { name: channel.name, status: channel.status, health: channel.health, webStore: { ...webStore, published: channel.webStore!.published, ...(channel.webStore!.unopened && { unopened: true }) } })
+      Object.assign(mine, { name: channel.name, status: channel.status, health: channel.health, webStore: { ...webStore, domain: channel.webStore!.domain, published: channel.webStore!.published, ...(channel.webStore!.unopened && { unopened: true }) } })
     }
     for (const [id, channel] of saved) {
       if (created.has(id) || channels.value.some((c) => c.id === id) || taken.has(channel.webStore!.blueprint!.slot)) continue
@@ -881,9 +881,13 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     })
   }
 
-  /** Gives a created store another name (the merchant renamed the brand before opening it). Its address stays. */
+  /** Gives a created store another name. One that is not open yet takes the address of its new name too: nobody has the old one. */
   function renameCreated(channelId: string, name: string): boolean {
-    return changeCreated(channelId, (record) => { record.name = name.trim() })
+    const domain = channelById(channelId)?.webStore?.unopened ? givenDomain(newChannelId(name)) : undefined
+    return changeCreated(channelId, (record) => {
+      record.name = name.trim()
+      if (domain) record.webStore = { ...record.webStore!, domain }
+    })
   }
 
   /** A store back to blank prices in what it was made with again (nothing set: the account's currency). */
