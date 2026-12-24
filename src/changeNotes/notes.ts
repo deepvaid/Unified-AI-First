@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'refunds-in-every-profit-figure',
+    date: '2026-12-24',
+    title: 'The Retail dashboard and the Profit report treat a refund the same way',
+    body: 'Gross Profit on the Retail dashboard is now the Profit report’s own figure for in-store sales: after refunds and sales tax, less the goods that did not go back into stock. The Profit report counts the shipping cost of every order that was sent, also when it was refunded or is on its way back.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
     id: 'current-app-theme-control',
     date: '2026-12-24',
     title: 'The current app’s theme control has a sun and a moon',
