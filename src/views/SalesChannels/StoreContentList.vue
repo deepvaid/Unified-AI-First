@@ -68,8 +68,8 @@ const filteredEntries = computed(() => {
 // computed: the same component instance serves /pages and /blogs routes
 const headers = computed(() => [
   { title: isBlog.value ? 'Post' : 'Page', key: 'title', sortable: true },
-  { title: 'Status', key: 'status', sortable: true },
-  { title: 'Published', key: 'publishedAt', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Published', key: 'publishedAt', sortable: true, hideBelow: 'md' as const },
   { title: 'Updated', key: 'updatedAt', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ])
@@ -173,6 +173,7 @@ function saveSeo() {
               <!-- What has no room for its own column is said here. -->
               <div v-if="!isVisible('publishedAt') && item.publishedAt" class="text-caption text-medium-emphasis">Published {{ item.publishedAt }}</div>
               <div v-if="!isVisible('updatedAt') && item.updatedAt !== '—'" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
+              <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
             </div>
           </div>
         </template>
