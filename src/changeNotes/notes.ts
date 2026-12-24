@@ -25,8 +25,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'refunds-in-every-profit-figure',
     date: '2026-12-24',
-    title: 'Every profit figure treats a refund the same way',
-    body: 'Gross Profit on the Retail dashboard is now the Profit report’s own figure for in-store sales: after refunds and sales tax, less the goods that did not go back into stock. The Profit report keeps the shipping cost of an order that was sent and then refunded.',
+    title: 'The Retail dashboard and the Profit report treat a refund the same way',
+    body: 'Gross Profit on the Retail dashboard is now the Profit report’s own figure for in-store sales: after refunds and sales tax, less the goods that did not go back into stock. The Profit report counts the shipping cost of every order that was sent, also when it was refunded or is on its way back.',
     area: 'Commerce',
     to: { name: 'ProfitReport' },
   },

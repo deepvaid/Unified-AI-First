@@ -68,7 +68,8 @@ export const useProfitStore = defineStore('profit', () => {
   // ── Orders as sale facts ───────────────────────────────────────────────────
   const isPaidSource = (source: string | undefined): source is PaidSource => PAID_SOURCES.includes(source as PaidSource)
 
-  function toFact(order: Order, daysAgo: number): OwnerSale {
+  /** `buyer`: what is only known from looking through every order, for the figures that need it. */
+  function toFact(order: Order, daysAgo: number, buyer: Pick<OwnerSale, 'paidSource' | 'returning'> = { paidSource: null, returning: false }): OwnerSale {
     const kind = order.channelType === 'offline_store' ? 'store' : order.channelType === 'marketplace' ? 'marketplace' : 'web'
     const booked = parseFloat(order.total)
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue, and a
@@ -104,7 +105,6 @@ export const useProfitStore = defineStore('profit', () => {
     const left = (counts || refundedInFull) && (kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status))
     const lost = refundedInFull && left ? linesOf(0).filter((line) => line.cost || line.sold) : []
     const tax = charged * (1 - share)
-    const source = analytics.orderSources.get(order.id)
     return {
       id: order.id,
       channel: order.salesChannel,
@@ -120,9 +120,8 @@ export const useProfitStore = defineStore('profit', () => {
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
       shipped: kind !== 'store' && left,
-      paidSource: isPaidSource(source) ? source : null,
+      ...buyer,
       daysAgo,
-      returning: analytics.returningOrderIds.has(order.id),
       refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',
       awaitingDispatch: counts && commerce.isToSend(order),
     }
@@ -133,7 +132,9 @@ export const useProfitStore = defineStore('profit', () => {
     const held: OwnerSale[] = []
     for (const order of commerce.orders) {
       const daysAgo = daysAgoOf(order.date)
-      if (daysAgo >= 0 && daysAgo < BUSINESS.historyDays) held.push(toFact(order, daysAgo))
+      if (daysAgo < 0 || daysAgo >= BUSINESS.historyDays) continue
+      const source = analytics.orderSources.get(order.id)
+      held.push(toFact(order, daysAgo, { paidSource: isPaidSource(source) ? source : null, returning: analytics.returningOrderIds.has(order.id) }))
     }
     return held
   })
@@ -290,10 +291,14 @@ export const useProfitStore = defineStore('profit', () => {
     return splitStatements.value[by][window]!
   }
 
-  /** Net revenue less cost of goods on some of the account's orders, worked out as the statement does. */
-  function grossProfitOn(orders: readonly Order[]): number {
-    const rows = orders.map((order) => toFact(order, 0))
-    const { revenue, cogs } = buildStatement(rows, rows, inputs.value, { whole: false, adSpend: adSpendBetween(0, 0) }).detail
+  /**
+   * Net revenue less cost of goods on some of the account's register sales, worked out as the statement does.
+   * `period` is every register sale of the same dates: an item with no cost price is estimated from them.
+   */
+  function grossProfitOn(orders: readonly Order[], period: readonly Order[]): number {
+    const facts = new Map(period.map((order) => [order.id, toFact(order, 0)]))
+    const rows = orders.map((order) => facts.get(order.id) ?? toFact(order, 0))
+    const { revenue, cogs } = buildStatement(rows, [...facts.values()], inputs.value, { whole: false, adSpend: adSpendBetween(0, 0) }).detail
     return revenue.net - cogs.known - cogs.estimated
   }
 

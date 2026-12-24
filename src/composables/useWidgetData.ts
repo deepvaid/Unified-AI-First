@@ -880,7 +880,8 @@ export function useWidgetData(
       }
       case 'retail_gross_profit': {
         const sales = retailSales()
-        return retailKpi(profit.grossProfitOn(sales.current), profit.grossProfitOn(sales.previous), 'currency', 'Net revenue less cost of goods')
+        const all = sliceRecordsByWindow(commerce.posOrders, orderDate, dateWindow)
+        return retailKpi(profit.grossProfitOn(sales.current, all.current), profit.grossProfitOn(sales.previous, all.previous), 'currency', 'Net revenue less cost of goods')
       }
       case 'retail_discounted': {
         const sales = retailSales()

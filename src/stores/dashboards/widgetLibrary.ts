@@ -245,7 +245,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-retail-gross-profit',
     title: 'Gross profit',
-    description: 'Revenue minus cost of goods sold',
+    description: 'Register sales after refunds and tax, less cost of goods',
     category: 'retail',
     type: 'kpi',
     icon: 'trending-up',
