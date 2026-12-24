@@ -215,6 +215,9 @@ export const NO_ROOM = 'I can’t keep your store: this browser has no room left
 /** Another store took the plan's last place while this one was being talked about. */
 export const NO_STORE_LEFT = 'Your brand and your products are ready, but your plan has no web store left for them. Choose a plan with more stores, or delete the one you have, and then tell me to try again.'
 
+/** Said in Da Vinci's chat, when a new store is asked for and the plan has no room for one. */
+export const NO_STORE_TO_MAKE = 'Your plan has no web store left for a new one. The store you have is there to change by talking to me, and a plan with more stores lets me make another.'
+
 /** The store was deleted from Sales channels while its brief stayed. */
 export const STORE_GONE = 'The store we made was deleted. Your brand and your products are still here: shall I make it again?'
 

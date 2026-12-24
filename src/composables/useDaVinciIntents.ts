@@ -24,12 +24,14 @@ import { displayName, matchProductName } from '@/davinci/productMatch'
 import { revenuePeriod } from '@/davinci/revenuePeriod'
 import { isoDate } from '@/segments/describedDates'
 import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
-import { PLACES, placeById, type Place } from '@/davinci/places'
+import { PLACES, STORE_MAKER_PLACE, placeById, type Place } from '@/davinci/places'
 import { asksTheWay } from '@/davinci/wayfinding'
 import { cloudsNamed, routeAccess, type Subscriptions } from '@/router/access'
 import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 import { useMerchandisingStore, type EngineType } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { NO_STORE_TO_MAKE } from '@/storeMaker/conversation'
+import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import { allTours, tourFor, type Tour, type TourId } from '@/tour/tour'
 import type { RouteLocationRaw } from 'vue-router'
 import { fallbackSpeech, productSpeech, segmentSpeech } from './dvIntentData'
@@ -858,7 +860,8 @@ export function useDaVinciIntents() {
     const [only] = refs
     const reply = refs.length > 1 ? 'There are two places for that.'
       : only!.locked ? notInPlan(only!.label, only!.missing)
-        : (refs.length === 1 && places[0]!.invite) || `${whereLine(only!)} ${only!.about}`
+        : ids[0] === STORE_MAKER_PLACE && !useStoreMakerStore().canMake(currentAccountId()) ? NO_STORE_TO_MAKE
+          : (refs.length === 1 && places[0]!.invite) || `${whereLine(only!)} ${only!.about}`
     return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
   }
 
