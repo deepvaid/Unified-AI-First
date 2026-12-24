@@ -1136,7 +1136,14 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // Shared with the drawer: creates the segment / copies the draft and navigates, then reports
   // what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
-    if (toast) pushToast(toast)
+    if (!toast) return
+    // "Open product editor" leaves this page, and a toast is left behind with it: Da Vinci comes along and says it there.
+    const left = payload.card.type === 'content' && payload.action === 'use' && !toast.tone
+    if (!left) return void pushToast(toast)
+    endLive({ quietly: true })
+    copilot.queueResume([toast.title, toast.sub].filter(Boolean).join('. '))
+    copilot.setWidthMode('panel')
+    copilot.open()
   })
 }
 
@@ -1516,6 +1523,7 @@ onBeforeUnmount(() => {
               :key="`${msg.id}-${idx}`"
               :account-id="accountId"
               :dashboard-id="responder.target.dashboard.value?.id ?? ''"
+              :named-dashboard-id="draftSetFor(msg)?.dashboardId"
               :draft="draft"
               :note="draftSetFor(msg)?.notes?.[idx] ?? null"
               :added="draftSetFor(msg)?.added?.[idx] ?? null"

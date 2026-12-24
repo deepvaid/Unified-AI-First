@@ -378,3 +378,14 @@ test('orders are counted with the revenue, unless a state of them is asked for',
   for (const text of ['How many orders did we get today?', 'number of orders last month']) assert.deepEqual(lane(text), { lane: 'intent', intent: 'revenue' }, text)
   for (const text of ['How many orders are waiting to be shipped?', 'How many return requests are open?', 'how many orders were cancelled this week']) assert.deepEqual(lane(text), { lane: 'gemini' }, text)
 })
+
+test('taking a widget off a dashboard is not asking for one more', () => {
+  for (const text of ['Remove the revenue chart from my dashboard', 'Delete the tickets widget', 'Take the orders tile off the dashboard', 'please hide this chart']) {
+    const route = lane(text, { hasDashboard: true })
+    assert.ok(route.lane === 'navigate' && /can’t take a widget off/.test(route.cannot ?? ''), text)
+  }
+  for (const text of ['Add a revenue chart to my dashboard', 'Take me to my dashboard', 'Show revenue as a chart']) {
+    const route = lane(text, { hasDashboard: true })
+    assert.ok(!(route.lane === 'navigate' && route.cannot), text)
+  }
+})

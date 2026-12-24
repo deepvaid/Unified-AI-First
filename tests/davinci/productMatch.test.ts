@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { displayName, matchProductName } from '../../src/davinci/productMatch.ts'
+import { displayName, matchProductName, productAsked } from '../../src/davinci/productMatch.ts'
 import { CATALOGUE as SHOP } from '../../src/business/catalogue.ts'
 
 const CATALOGUE = [
@@ -43,5 +43,13 @@ test('the demo shop’s products are found by the names people say, the run-shee
   assert.equal(matchProductName('Describe the Halocap Urban Helmet in sand', names), null)
   for (const name of names.filter((n) => !n.startsWith('Halocap Urban Helmet'))) {
     assert.equal(matchProductName(`Write a description for the ${displayName(name)}`, names), name, name)
+  }
+})
+
+test('the product a description is asked for is read, so one the shop lacks can be named', () => {
+  assert.equal(productAsked('Write a product description for the Zephyr Moon Scooter'), 'Zephyr Moon Scooter')
+  assert.equal(productAsked('write a description for my Zephyr Moon Scooter please'), 'Zephyr Moon Scooter')
+  for (const text of ['Draft a product description', 'Write a product description for my best seller', 'Write a product description for me', 'Write a description of a product']) {
+    assert.equal(productAsked(text), null, text)
   }
 })

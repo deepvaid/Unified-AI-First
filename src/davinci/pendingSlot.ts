@@ -19,6 +19,22 @@ export interface PendingSlot {
 export type SlotVerdict = 'answer' | 'decline' | 'unrelated'
 
 /** Maps free text onto a journey goal, if one is recognizable. */
+const JOURNEY_WORD = /\b(?:journeys?|automations?|flows?|series|sequences?)\b/i
+const JOURNEY_FILLER = /\b(?:can|could|you|please|i|we|want|need|like|would|to|build|create|draft|make|set ?up|start|another|different|a|an|the|my|our|me|some|new|for|customers?|subscribers?|contacts?|people|emails?|sms|text|messages?|\d+|called|named)\b/gi
+
+/** What a journey request is about when no template is for it: "birthday". Null when it names nothing. */
+export function journeyTheme(text: string): string | null {
+  const theme = text.replace(/["“][^"“”]*["”]/g, ' ').replace(new RegExp(JOURNEY_WORD.source, 'gi'), ' ').replace(JOURNEY_FILLER, ' ').replace(/[^\p{L}' -]+/gu, ' ').replace(/\s+/g, ' ').trim()
+  return theme.length > 2 ? theme : null
+}
+
+/** How many emails a request asks for: "3 emails", "a three-email series". */
+export function emailsAsked(text: string): number | null {
+  const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+  const said = new RegExp(`\\b(\\d{1,2}|${words.join('|')})[- ]?(?:e-?mails?|messages?|steps?)\\b`, 'i').exec(text)?.[1]?.toLowerCase()
+  return said ? (words.indexOf(said) + 1 || Number(said) || null) : null
+}
+
 export function detectJourneyGoal(text: string): JourneyGoal | null {
   const t = text.toLowerCase()
   if (/welcome|onboard|new subscriber/.test(t)) return 'welcome'
@@ -103,7 +119,8 @@ export function slotVerdict(slot: PendingSlot, text: string): SlotVerdict {
   }
   if (slot.intent === 'journey' && slot.slot === 'open') return isAffirmation(t) ? 'answer' : 'unrelated'
   // "How many carts were abandoned?" contains a goal word but asks something else.
-  if (slot.intent === 'journey' && slot.slot === 'goal') return !isQuestion(t) && detectJourneyGoal(t) ? 'answer' : 'unrelated'
+  // "A birthday journey" names one there is no template for: that is an answer too, and is told so.
+  if (slot.intent === 'journey' && slot.slot === 'goal') return !isQuestion(t) && (detectJourneyGoal(t) || JOURNEY_WORD.test(t)) ? 'answer' : 'unrelated'
   if (slot.intent === 'segment') return answersSegment(t) ? 'answer' : 'unrelated'
   if (slot.intent === 'engine') return answersEngine(t) ? 'answer' : 'unrelated'
   return 'unrelated'

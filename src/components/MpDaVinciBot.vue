@@ -1337,6 +1337,7 @@ function onComposerKeydown(event: KeyboardEvent) {
                   :key="`${msg.id}-${idx}`"
                   :account-id="targetAccountId ?? ''"
                   :dashboard-id="targetDashboard?.id ?? ''"
+                  :named-dashboard-id="getDraftSetProps(msg)?.dashboardId"
                   :draft="draft"
                   :note="getDraftSetProps(msg)?.notes?.[idx] ?? null"
                   :added="getDraftSetProps(msg)?.added?.[idx] ?? null"

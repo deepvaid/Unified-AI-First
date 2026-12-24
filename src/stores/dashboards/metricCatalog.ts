@@ -1395,6 +1395,9 @@ export function getMetricsForSource(source: DashboardDataSource, account: Accoun
   return metricCatalog[source]
 }
 
+/** Every metric there is, whether or not an account has its cloud. */
+export const allMetrics = (): DashboardMetricDescriptor[] => Object.values(metricCatalog).flat()
+
 export function getAvailableMetrics(account: Account | undefined): DashboardMetricDescriptor[] {
   if (!account) return []
   return getAvailableDashboardSources(account).flatMap((source) => metricCatalog[source.id])

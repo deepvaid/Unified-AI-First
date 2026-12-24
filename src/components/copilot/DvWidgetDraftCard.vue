@@ -24,6 +24,8 @@ import { useDashboardsStore } from '@/stores/useDashboards'
 const props = withDefaults(defineProps<{
   accountId: string
   dashboardId: string
+  /** The dashboard the request named: the draft goes there, whichever one is on screen. */
+  namedDashboardId?: string
   draft: DashboardWidgetDraft
   /** Dashboard filters to preview with; defaults to the target dashboard's own. */
   filters?: DashboardFilterState
@@ -38,6 +40,7 @@ const props = withDefaults(defineProps<{
    */
   hostAnnounces?: boolean
 }>(), {
+  namedDashboardId: undefined,
   filters: undefined,
   note: null,
   added: null,
@@ -52,11 +55,12 @@ const emit = defineEmits<{
 const dashboardsStore = useDashboardsStore()
 
 // "Add widget" lands the widget on the dashboard the merchant is looking at; the host's target
-// (and finally the dashboard the draft was made for) only apply off a dashboard route.
-const { dashboard: target } = useDaVinciTarget({
+// (and finally the dashboard the draft was made for) only apply off a dashboard route. One the request named comes first.
+const { dashboard: current } = useDaVinciTarget({
   accountId: () => props.accountId,
   dashboardId: () => props.dashboardId || props.draft.dashboardId,
 })
+const target = computed(() => (props.namedDashboardId ? dashboardsStore.getDashboardById(props.accountId, props.namedDashboardId) : null) ?? current.value)
 const effectiveAccountId = computed(() => target.value?.accountId ?? props.accountId)
 const effectiveDashboardId = computed(() => target.value?.id ?? props.dashboardId)
 
@@ -151,8 +155,8 @@ function handleExpandAdd() {
         {{ option.noun }}
       </span>
       <span class="dv-draft__badge">
-        <v-icon size="11">sparkles</v-icon>
-        Draft
+        <v-icon size="11">{{ isAdded ? 'check' : 'sparkles' }}</v-icon>
+        {{ isAdded ? 'Added' : 'Draft' }}
       </span>
     </header>
 

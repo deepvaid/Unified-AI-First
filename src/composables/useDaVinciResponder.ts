@@ -11,8 +11,9 @@ import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, splitRequests } from '@/davinci/followOn'
 import { asksForNewProduct, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
-import { draftFromResolution, rationaleFor, timeBasisLabel } from '@/davinci/widgetRequest'
-import { getAvailableMetrics } from '@/stores/dashboards/metricCatalog'
+import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
+import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
+import { useDashboardsStore } from '@/stores/useDashboards'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
 import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMessage, type IntentCardsProps } from '@/stores/useCopilot'
 import { useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
@@ -219,8 +220,18 @@ export function useDaVinciResponder() {
     }
   }
 
+  /** "…to the Commerce Overview dashboard": the dashboard a request names, by its whole name. */
+  function dashboardNamed(text: string) {
+    const said = text.toLowerCase()
+    if (!/\bdashboard\b/.test(said) || !target.accountId.value) return undefined
+    return useDashboardsStore().getDashboardsForAccount(target.accountId.value)
+      .filter((dashboard) => said.includes(`${dashboard.name.toLowerCase()} dashboard`) || (/dashboard$/i.test(dashboard.name) && said.includes(dashboard.name.toLowerCase())))
+      .sort((a, b) => b.name.length - a.name.length)[0]
+  }
+
   function widgetTurn(route: Extract<RouteDecision, { lane: 'widget' }>, text: string, steps: string[]): DvAssistantTurn {
-    const dashboard = target.dashboard.value!
+    const named = dashboardNamed(text)
+    const dashboard = named ?? target.dashboard.value!
     const { resolution } = route
     const draft: DashboardWidgetDraft = {
       ...draftFromResolution(resolution, dashboard.id, text),
@@ -242,6 +253,7 @@ export function useDaVinciResponder() {
               rationale: rationaleFor(resolution),
               conversationId: copilot.ensureConversationId(),
               dashboardName: dashboard.name,
+              ...(named ? { dashboardId: named.id } : {}),
               notes: [resolution.note ?? null],
             },
           },
@@ -255,9 +267,15 @@ export function useDaVinciResponder() {
     }
   }
 
-  function hintTurn(): DvAssistantTurn {
-    const reply = "I couldn't map that to a supported widget yet. Try asking for revenue, orders, open rate, campaigns, contact growth, or ticket volume."
+  /** Nothing to draw: what the request names is not in this account's plan, or is no figure Da Vinci knows. */
+  function hintTurn(request: string): DvAssistantTurn {
     const prompts = landingPrompts(routeContext.value)
+    const elsewhere = resolveWidgetRequest(request, allMetrics())?.metric
+    const locked = elsewhere && !isDashboardSourceAvailable(elsewhere.dataSource, target.account.value)
+    const why = locked
+      ? `${elsewhere.label} comes from ${DASHBOARD_SOURCE_META[elsewhere.dataSource].label}, which isn’t in this account’s plan.`
+      : 'I couldn’t match that to a figure I can draw.'
+    const reply = `${why} ${prompts.length ? 'Try one of these, or describe the number you want to see.' : 'Describe another number you want to see.'}`
     return {
       message: {
         id: makeId('a'),
@@ -272,9 +290,7 @@ export function useDaVinciResponder() {
                   type: 'insight',
                   props: {
                     headline: 'Try a widget-ready prompt',
-                    description: prompts.length
-                      ? 'Tap one of these, or describe the number you want to see.'
-                      : 'Describe the number you want to see — revenue, orders, open rate, campaigns, contacts or tickets.',
+                    description: `I can draw ${drawable()}.`,
                     severity: 'info',
                     icon: 'sparkles',
                   },
@@ -291,6 +307,12 @@ export function useDaVinciResponder() {
       note: null,
       draftedCount: 0,
     }
+  }
+
+  /** A few of the figures this account has: "revenue over time, orders and open rate". */
+  function drawable(): string {
+    const labels = [...new Map(routeContext.value.metrics.map((metric) => [metric.dataSource, metric.label.toLowerCase()])).values()]
+    return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : (labels[0] ?? 'the figures of the clouds in this account’s plan')
   }
 
   /** Builds the assistant turn. Only the Gemini lane waits; it rethrows the caller's own abort. */
@@ -325,8 +347,8 @@ export function useDaVinciResponder() {
       if (handOver) return fromIntentResult(handOver)
     }
     if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, request, replyPlan.steps)
-    if (replyPlan.lane === 'widget-hint') return hintTurn()
-    if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places))
+    if (replyPlan.lane === 'widget-hint') return hintTurn(request)
+    if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places, replyPlan.route.cannot))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (replyPlan.lane === 'gemini') {
       const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal })
