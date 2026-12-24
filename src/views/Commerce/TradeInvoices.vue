@@ -54,7 +54,7 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
         search-placeholder="Search invoice, company, order or PO" />
       <v-data-table :headers="visibleHeaders" :items="filtered" density="comfortable" :items-per-page="15">
         <template #item.number="{ item }">
-          <v-btn variant="text" color="primary" @click="selected = item">{{ item.number }}</v-btn>
+          <v-btn variant="text" color="primary" :class="{ 'px-0': !isVisible('amount.amount') }" @click="selected = item">{{ item.number }}</v-btn>
           <div v-if="!isVisible('status')" class="pb-2">
             <span v-if="!isVisible('amount.amount')" class="d-block text-body-2">{{ formatMoney(item.amount) }}</span>
             <MpStatusChip :status="item.status" type="invoice" />
