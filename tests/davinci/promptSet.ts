@@ -292,7 +292,7 @@ const jobs = list('job', [
   job('What did Tobias Peterson order?', [/Tobias Peterson/]),
   job('Show me my last order', [/Order (?:#1288|POS-)/]),
   job('Where is order 999999?', [/can’t find an order 999999/]),
-  job('Orders from Zebulon Quux', [/can’t find an order from Zebulon Quux/]),
+  job('Orders from Zebulon Quux', [/can’t find an order from a customer called Zebulon Quux/]),
   job('Refund order 128785', [/#128785/, /refund/i]),
   job('Refund $5 on order 128785', [/\$5\b/, /#128785/]),
   job('Refund $99999 on order 128785', [/too much|can’t be refunded/]),

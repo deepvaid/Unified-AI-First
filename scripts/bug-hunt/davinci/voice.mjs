@@ -70,10 +70,12 @@ const STATES = {
     await greeted(page, problems)
     page.behave({ seconds: 8 })
     await answered(page, problems)
+    // From the message box, where the keyboard is after typing a question.
+    await page.locator('.dvx__input').focus()
     let presses = 0
     const onInterrupt = () => page.evaluate(() => /Interrupt/.test(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.innerText ?? ''))
-    while (presses < 40 && !(await onInterrupt())) { await page.keyboard.press('Tab'); presses++ }
-    if (presses > 12) problems.push(`Interrupt is ${presses} Tab presses away`)
+    while (presses < 40 && !(await onInterrupt())) { await page.keyboard.press('Shift+Tab'); presses++ }
+    if (presses > 4) problems.push(`Interrupt is ${presses} presses of Shift+Tab from the message box`)
     await page.keyboard.press('Enter')
     if ((await until(page, quiet, 1000)) === null) problems.push('Enter on Interrupt does not stop it')
     if ((await until(page, listening, 2000)) === null) problems.push('does not listen after Interrupt')
