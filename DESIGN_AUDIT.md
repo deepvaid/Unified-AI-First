@@ -5818,3 +5818,32 @@ side menu, and a placeholder where the shop's own things could be.
   form template gives what it shows (`sampleEmails.ts`, `formTemplates.ts`).
 - [x] **Toolbars:** a state is said once (the store and checkout builders said "Published" three times), and what
   is rare or can't be undone (Clear canvas, Unpublish) sits in the menu, not beside Save.
+
+## Da Vinci: one round over the voice page and the copilot, and its first jobs — 2026-12-25
+
+Every flow of Da Vinci walked by voice, typing and keyboard, at three sizes. The rules are in `src/davinci/`,
+each with tests; what only shows in the running app is in `scripts/bug-hunt/davinci/` (start `serve.mjs`, then
+`prompts`, `figures`, `voice`, `walks` and `behaviours`; the advisor's answers are replayed from recordings).
+
+- **Conversations** belong to an account (`davinci-history-v3:<account>`); the old shared list goes to the account in
+  use. An answer lands in the conversation it was asked in (`useCopilot.land`), the open question is kept with the
+  record, and two tabs on one conversation keep both sides (`withOtherTab`).
+- **The voice page has one loop** (`converse` in `DaVinciExperience.vue`): the only place that opens the microphone
+  after an answer, so it is never open while Da Vinci speaks. What is sent meanwhile waits its turn.
+- **A campaign brief** reads a message as a whole (`campaignTurn.ts`): a yes, a change, another job or an answer. Its
+  cards carry their brief, so an earlier card acts on its own campaign.
+- **Figures:** `revenuePeriod.ts`, `revenueSource.ts` and `moneyAsked.ts` say what was asked; a figure in an advisor's
+  answer that is not in the facts sent with the question is not shown.
+- **Product drafts** are merged with the form by `draftFields.ts`: a change keeps what was edited by hand, another
+  product starts clean. The form is read again for every request.
+- **Jobs** (`src/davinci/jobs/`, `useDaVinciJobs.ts`, `DvJobCard`): find an order, what is running low, a coupon
+  (Confirm, with Undo), a refund or a cancellation (opens the order's page with the form filled in).
+- **Drawer over a page:** `copilot.overlays` (set by `App.vue`), `openBeside` and `makeWay`: where the panel would cover
+  the page Da Vinci opens, it steps aside.
+- **A missing file never reloads the page on screen** (`staleChunk.ts`): a chart shows `ChartMissing`, and offline
+  nothing is loaded afresh. A page that is being opened still is.
+- **`useKeptFocus`:** a control that goes away or switches off as it is pressed hands the keyboard on.
+- Removed: the 22 recorded lines (9.6 MB) and their script, and the canned conversation data nothing used.
+
+Left for a decision: the orb's drift under reduced motion, and the white microphone on its bright button in the
+drawer's voice mode (2.57:1).
