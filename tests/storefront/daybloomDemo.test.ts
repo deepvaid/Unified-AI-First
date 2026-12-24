@@ -297,7 +297,7 @@ test('the header’s Shop and Learn open a panel of links; the phone menu holds 
 
 // ── What the copy promises is what the store does ────────────────────────────
 
-test('the checkout delivers where the copy says, with no pickup, and keeps the address', () => {
+test('the checkout delivers where the copy says, with no pickup', () => {
   assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), pickup: false, expressDelivery: false })
   const shipping = pageBody('page', 'shipping-and-returns')
   for (const country of ['United States', 'Canada', 'United Kingdom', 'Australia', 'New Zealand']) {

@@ -30,6 +30,7 @@ const { amountOf } = await import('@/profit/statement')
 const { SAMPLE_OPERATING, operatingTotal, profitStorageKey } = await import('@/profit/inputs')
 const { BUSINESS, REVENUE_30D, adSpend } = await import('@/business/profile')
 const { CATALOGUE } = await import('@/business/catalogue')
+const { localDateKey } = await import('@/utils/localDate')
 
 function startApp() {
   const previous = getActivePinia()
@@ -230,7 +231,7 @@ test('money given back comes off profit in full: the goods still cost what they 
   // A shop product with a cost price, and a demo store's own product, which has none here.
   const buy = (id: number, line: { product: string; sku: string; price: string; productId: number }) => commerce.createCheckoutOrder({
     id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
-    lineItems: [{ ...line, id: 1, qty: 1 }], total: line.price, shipping: '0.00', date: new Date().toISOString().slice(0, 10), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+    lineItems: [{ ...line, id: 1, qty: 1 }], total: line.price, shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
     payment: { paymentStatus: 'Paid', paymentMethod: 'Visa ending 4242', provider: 'stripe', paymentId: '' },
   } as never)
   const known = commerce.products.find((p) => p.id === 1005)!

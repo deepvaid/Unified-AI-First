@@ -1973,11 +1973,11 @@ button.sf-co__progress-step:focus-visible {
 .sf-co__step-title,
 .sf-co__summary-title,
 .sf-co__express-title {
-  font-family: var(--sf-heading-font, inherit);
+  font-family: var(--sf-heading-font, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 .sf-co__num {
-  font-family: var(--sf-body-font, inherit);
+  font-family: var(--sf-body-font, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 .sf-co__step-title,
