@@ -23,3 +23,7 @@ test('revenue questions stay revenue, and other questions with a money word go w
     assert.notEqual(classifyIntent(text), 'revenue', text)
   }
 })
+
+test('what a store or a channel sold is a revenue question too', () => {
+  for (const text of ['How much did the online store sell this week, without Amazon?', 'How much did Amazon bring in last month?', 'How much is our shop making?']) assert.equal(classifyIntent(text), 'revenue', text)
+})

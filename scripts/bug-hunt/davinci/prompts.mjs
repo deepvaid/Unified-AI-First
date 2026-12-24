@@ -31,10 +31,15 @@ function wrong(prompt, { answers, shown }, facts, given) {
   const text = wordsOf(answers)
   const lane = laneOf(answers)
   const lanes = [expect.lane].flat()
-  if (!lanes.includes('slot') && !lanes.includes('goodbye') && !lanes.includes(lane)) problems.push(`answered by ${lane}, not ${lanes.join(' or ')}`)
+  const offers = cardsOf(answers).some((c) => c.type === 'place')
+  // A page asked for in other words comes from the advisor, with the button to it.
+  // Asked for the page on screen, it says so and offers no button.
+  const here = /^You are on /.test(answers.at(-1)?.text ?? '')
+  const fits = here || lanes.includes(lane) || (lane === 'advisor' && lanes.includes('place') && offers)
+  if (!lanes.includes('slot') && !lanes.includes('goodbye') && !fits) problems.push(`answered by ${lane}, not ${lanes.join(' or ')}`)
   // A page is offered by a place card, or by the button of the advisor's takeaway.
   const places = cardsOf(answers).flatMap((c) => (c.type === 'place' ? c.props.places.map((p) => p.id) : c.props.placeId ?? []))
-  if (expect.place) {
+  if (expect.place && !here) {
     const allowed = [expect.place].flat()
     if (!places.length) problems.push('offers no page')
     else if (!places.every((id) => allowed.includes(id))) problems.push(`offers ${places.join(' and ')}`)

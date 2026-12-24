@@ -208,6 +208,8 @@ export async function newChat(page, surface) {
 const STEPS = { 'Pick audience': 'campaign', 'Scan catalog tone': 'product', 'Query revenue': 'revenue', 'Scan contacts': 'segment', 'Match engine to page': 'engine', 'Match journey template': 'journey', 'Consult Da Vinci brain': 'advisor' }
 /** Which lane an answer came from, read off what it holds. */
 export function laneOf(answers) {
+  // The advisor's own words, whatever page or takeaway comes with them.
+  if (answers.at(-1)?.toolSteps?.[0] === 'Consult Da Vinci brain') return 'advisor'
   for (const m of [...answers].reverse()) {
     const parts = m.componentData ?? []
     const cards = parts.flatMap((p) => p.props.cards ?? [])
@@ -218,8 +220,8 @@ export function laneOf(answers) {
     if (parts.some((p) => p.type.startsWith('catalog')) || cards.some((c) => c.type === 'content')) return 'product'
     const step = STEPS[m.toolSteps?.[0]]
     if (step) return step
-    if (/who should (?:be in it|receive it)|this campaign achieve/i.test(m.text)) return /receive|campaign/i.test(m.text) ? 'campaign' : 'segment'
-    if (/what should the journey do/i.test(m.text)) return 'journey'
+    if (/who should (?:be in it|receive it)|this campaign achieve/i.test(m.text)) return /who should be in it/i.test(m.text) ? 'segment' : 'campaign'
+    if (/what should the journey do|don’t have a template for/i.test(m.text)) return 'journey'
   }
   return 'advisor'
 }

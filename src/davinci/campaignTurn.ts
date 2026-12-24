@@ -27,6 +27,8 @@ export type BriefTurn =
   | { kind: 'recheck' }
   /** A plain yes to making the draft. */
   | { kind: 'create' }
+  /** "Send it now", "schedule it for Friday": Da Vinci makes the draft, and the merchant sends it. */
+  | { kind: 'send' }
   /** Another job or a question: the brief waits, and the normal assistant answers. */
   | { kind: 'elsewhere' }
   /** The goal, or who receives it. */
@@ -38,6 +40,9 @@ const LEAD_IN = "(?:(?:yes|yeah|yep|ok(?:ay)?|sure|great|perfect|please|now|then
 const THE_DRAFT = "(?:it|this|that|one|(?:the|my|this|that) (?:email )?(?:draft|campaign)|(?:a|an|the|my|with a|with the) (?:new )?(?:editable |email )*draft(?: campaign)?)"
 const YES_CREATE = new RegExp(`^${LEAD_IN}(?:continue|proceed|create|draft|make|save|build|do)(?: ${THE_DRAFT})?(?: (?:now|please|for me|then))*$`)
 const READY = /^(?:(?:yes|ok(?:ay)?|great|perfect)[, ]+)*(?:(?:i'm|i am|we're|we are|it's|it is) )?(?:all )?(?:ready|good to go|looks (?:good|great|right|fine)|(?:that's|that is) (?:right|correct|fine|good|it))(?: (?:now|to go))*$/
+
+/** Not "send it to my VIPs", which names who receives it. */
+const SENDS_IT = /^(?:(?:please|now|then|ok(?:ay)?|yes|just|and|can you|could you)[, ]+)*(?:send|schedule|launch|publish)(?: (?:it|this|that|the (?:campaign|email)|my campaign))(?: (?:now|out|today|tonight|tomorrow|right away|immediately|please|for me|(?:on|at|for|by|this|next) (?!my\b|the\b|our\b).+))*\??$/
 
 const RECHECK = /\b(?:re-?check|check (?:it |that |the domain |my domain )?again)\b|^(?:(?:ok(?:ay)?|yes|i'm|i am|it's|it is|that's|all|now)[, ]+)*(?:i(?:'ve| have) )?(?:done|finished|back|set up|verified|fixed)(?: (?:it|that|now|setting (?:it|that) up|with (?:it|that)))*$/
 
@@ -79,6 +84,7 @@ export function briefTurn(text: string, step: BriefStep): BriefTurn {
   const t = tidy(text)
   if (isFlowExit(text) || isSignOff(text)) return { kind: 'leave' }
   if (/^(?:(?:please|let's|you can|just)\s+)*skip\b/.test(t)) return { kind: 'skip' }
+  if (SENDS_IT.test(t)) return { kind: 'send' }
   if (CHANGE_AUDIENCE.test(t) && step === 'readiness') return { kind: 'change-audience' }
   if (CHANGE_GOAL.test(t)) return { kind: 'change-goal', goal: GOAL_SAID.exec(text.trim())?.[1]?.replace(/[.!]+$/, '') ?? null }
   if (step === 'readiness') {

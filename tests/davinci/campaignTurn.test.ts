@@ -79,3 +79,8 @@ test('an audience is found by its whole name, whatever its place in the list', (
   }
   assert.deepEqual(audiencesNamed('to Repeat Buyers and Newsletter Subscribers', all).map((a) => a.name).sort(), ['Newsletter Subscribers', 'Repeat Buyers'])
 })
+
+test('"send it now" is not an audience, and "send it to my VIPs" is', () => {
+  read('send', ALL, ['Send it now', 'send it', 'Schedule it for Friday', 'please send the campaign tomorrow', 'Can you send it now?', 'launch it'])
+  for (const text of ['send it to my VIPs', 'send it to newsletter subscribers instead']) assert.equal(briefTurn(text, 'audience').kind, 'answer', text)
+})
