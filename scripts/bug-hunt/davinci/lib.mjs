@@ -210,6 +210,8 @@ const STEPS = { 'Pick audience': 'campaign', 'Scan catalog tone': 'product', 'Qu
 export function laneOf(answers) {
   // The advisor's own words, whatever page or takeaway comes with them.
   if (answers.at(-1)?.toolSteps?.[0] === 'Consult Da Vinci brain') return 'advisor'
+  // A figure of the Profit report comes with the button to the report.
+  if (answers.at(-1)?.toolSteps?.[0] === 'Query revenue') return 'revenue'
   for (const m of [...answers].reverse()) {
     const parts = m.componentData ?? []
     const cards = parts.flatMap((p) => p.props.cards ?? [])
