@@ -31,6 +31,13 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'ProfitReport' },
   },
   {
+    id: 'current-account-list-on-a-phone',
+    date: '2026-12-24',
+    title: 'Switching account works on a phone in the current app',
+    body: 'In the current app’s user menu on a phone, the list of accounts now opens in place of the menu, with Back above it. Before, the two were squeezed side by side.',
+    area: 'Platform',
+  },
+  {
     id: 'refunds-in-every-profit-figure',
     date: '2026-12-24',
     title: 'The Retail dashboard and the Profit report treat a refund the same way',

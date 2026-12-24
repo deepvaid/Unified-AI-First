@@ -64,7 +64,7 @@ In the collapsed rail a group opens on hover (not on click): a tall panel, full 
    - "Theme" / "Toggle light or dark mode" with a small sun and moon control at the right, the theme in use filled (read again 24 Dec 2026 on account 2000291).
    - "Sign Out" (not pressed).
    - No Language item in this panel.
-   - **Account switcher sub-panel** (opens to the left of the panel on clicking the account row): uppercase heading "ALL ACCOUNTS", a field with placeholder "Search accounts...", rows (initials tile, name, "Account #<id>"): "MMC-MSC-MCC Scooter Village" #2000290, "MRC QA 2026-Aug 001" #2002172 (selected: blue text and check), "Old Code Cloud-UAT 1400" #1400, "Regular UID Cloud-UAT - 116000" #116000, then a "Loading..." line at the end.
+   - **Account switcher sub-panel** (opens to the left of the panel on clicking the account row; in the replica, on a phone it takes the panel's place, with Back above it): uppercase heading "ALL ACCOUNTS", a field with placeholder "Search accounts...", rows (initials tile, name, "Account #<id>"): "MMC-MSC-MCC Scooter Village" #2000290, "MRC QA 2026-Aug 001" #2002172 (selected: blue text and check), "Old Code Cloud-UAT 1400" #1400, "Regular UID Cloud-UAT - 116000" #116000, then a "Loading..." line at the end.
 
 ## Live Chat bubble
 Bottom right, fixed. Round blue button with a chat-bubbles icon; a small grey round "✕" (aria "Dismiss chat") at its top right. HubSpot widget (`iframe` title "Chat Widget"). Not opened.
