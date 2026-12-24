@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'five-pages-useful-first',
+    date: '2026-12-24',
+    title: 'Billing, Maropay, Merchandising and Apps put what you need first',
+    body: 'Billing opens with the next bill, the card and the last bill, then one list of the plan. Maropay’s rate table works out what each method leaves of an order you type. Merchandising has a search to try and shows where sales came from. Every app has a mark of its own.',
+    area: 'Platform',
+    to: { name: 'Billing' },
+  },
+  {
+    id: 'product-form-shop-preview',
+    date: '2026-12-24',
+    title: 'The product form shows the product as shoppers will see it',
+    body: 'Beside the form, the product’s tile in the shop fills in as you type, with its picture, price, colors and sizes. A short list under it says what is still missing and opens the step that has it.',
+    area: 'Commerce',
+    to: { name: 'ProductNew' },
+  },
+  {
+    id: 'shop-products-have-pictures',
+    date: '2026-12-24',
+    title: 'The scooter shop’s products have their own pictures in Merchandising',
+    body: 'Scooters, helmets, lights and parts are drawn as what they are, in their brand’s colour. They were random stock photos before.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingHome' },
+  },
+  {
     id: 'dashboard-switch-stays-put',
     date: '2026-12-24',
     title: 'The dashboard switch stays put in the current app',
