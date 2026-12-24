@@ -53,6 +53,13 @@ export interface DvReplyPlan {
   paceMs: number
 }
 
+interface ReplyOptions {
+  history?: GeminiTurn[]
+  signal?: AbortSignal
+  /** The surface draws no product drafts: a new product is offered in Products instead. */
+  handOverProducts?: boolean
+}
+
 export interface DvAssistantTurn {
   message: ChatMessage
   /** Spoken form; falls back to the text. */
@@ -286,7 +293,7 @@ export function useDaVinciResponder() {
   async function reply(
     replyPlan: DvReplyPlan,
     text: string,
-    opts: { history?: GeminiTurn[]; signal?: AbortSignal } = {},
+    opts: ReplyOptions = {},
   ): Promise<DvAssistantTurn> {
     const turn = await answerTo(replyPlan, replyPlan.request, text, opts)
     return replyPlan.next ? withNext(turn, replyPlan.next) : turn
@@ -307,8 +314,12 @@ export function useDaVinciResponder() {
     replyPlan: DvReplyPlan,
     request: string,
     text: string,
-    opts: { history?: GeminiTurn[]; signal?: AbortSignal },
+    opts: ReplyOptions,
   ): Promise<DvAssistantTurn> {
+    if (opts.handOverProducts && replyPlan.lane === 'intent' && asksForNewProduct(request)) {
+      const handOver = intents.productHandOver(request)
+      if (handOver) return fromIntentResult(handOver)
+    }
     if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, request, replyPlan.steps)
     if (replyPlan.lane === 'widget-hint') return hintTurn()
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places))

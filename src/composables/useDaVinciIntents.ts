@@ -5,6 +5,7 @@ import { goalOptions, type JourneyGoal } from '@/composables/useJourneyGenerator
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
+import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
@@ -244,6 +245,25 @@ export function useDaVinciIntents() {
       onboardingCard: response.onboardingCard,
       pending: null,
       steps: INTENT_STEPS.campaign,
+    }
+  }
+
+  /**
+   * A new product, asked for where the product form's cards are not drawn (the voice page): said to be
+   * something Da Vinci does, with a button that goes to Products and drafts it there. Null when this account
+   * has no Catalog Co-Pilot; the description in the chat is what it gets instead.
+   */
+  function productHandOver(request: string): DvIntentResult | null {
+    if (!useCatalogCopilotStore().ctaVisible) return null
+    if (refusal('ProductNew')) return placeAnswer(['products/products'])
+    const reply = 'I can draft that product. In Products I fill in the title, description, sizes and search listing for you to check, and nothing is saved until you save it.'
+    return {
+      intent: 'product',
+      reply,
+      speech: 'I can draft that for you in Products. Nothing is saved until you save it.',
+      cards: [{ type: 'insight', props: { headline: 'Draft it in Products', description: `“${request}”`, severity: 'info', icon: 'package-plus', actionLabel: 'Draft it in Products', newProduct: request } }],
+      pending: null,
+      steps: INTENT_STEPS.product,
     }
   }
 
@@ -905,8 +925,12 @@ export function useDaVinciIntents() {
    * Where a card's button leads, when it leads to a page: the page and the line Da Vinci says on
    * arrival, or why this account cannot open it. `null` for a button that opens no page.
    */
-  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string } | { refused: DaVinciToastInput } | null {
+  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; prompt?: string } | { refused: DaVinciToastInput } | null {
     const accountId = currentAccountId()
+    if (card.type === 'insight' && card.props.newProduct) {
+      const refused = refusal('Products')
+      return refused ? { refused } : { to: { name: 'Products', params: { accountId } }, line: '', prompt: card.props.newProduct }
+    }
     const placeId = card.type === 'place' && action.startsWith('open:') ? action.slice('open:'.length) : card.type === 'insight' ? card.props.placeId : undefined
     if (placeId) {
       const place = placeById(placeId)
@@ -1013,7 +1037,8 @@ export function useDaVinciIntents() {
     const destination = cardDestination(card, action)
     if (destination) {
       if ('refused' in destination) return destination.refused
-      void router.push(destination.to)
+      const { prompt } = destination
+      void router.push(destination.to).then(() => { if (prompt) useCopilotStore().openWithPrompt(prompt) })
       if (card.type !== 'insight' || !card.props.routeName) return null
       return { title: `Opening ${card.props.routeName.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}` }
     }
@@ -1060,6 +1085,7 @@ export function useDaVinciIntents() {
     offline: () => buildFallback('offline'),
     handle,
     placeAnswer,
+    productHandOver,
     tourAnswer,
     refusal,
     cardDestination,
