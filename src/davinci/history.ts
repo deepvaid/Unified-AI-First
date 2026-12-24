@@ -42,7 +42,11 @@ export interface HistoryLimits {
 
 export const HISTORY_LIMITS: HistoryLimits = { messages: 40, conversations: 30, bytes: 600_000 }
 
-export const HISTORY_KEY = 'davinci-history-v2'
+/** Each account's conversations are kept on their own: figures of one never show under another's name. */
+export const historyKey = (accountId: string): string => `davinci-history-v3:${accountId}`
+
+/** The one list all accounts shared before. It goes to the account in use when it is found (`adoptShared`). */
+export const SHARED_HISTORY_KEY = 'davinci-history-v2'
 
 /** Keys of earlier layouts — title-only history and a snapshot nothing ever wrote. Removed on load. */
 export const LEGACY_HISTORY_KEYS = ['davinci-history-v1', 'davinci-active-conversation-v1']
@@ -62,7 +66,12 @@ const ICON_BY_KEYWORD: Array<{ match: RegExp; icon: string }> = [
   { match: /(funnel|conversion|drop)/i, icon: 'filter' },
 ]
 
-const COMPONENT_TYPES = new Set(['widgetDraftSet', 'intentCards', 'campaignOnboarding', 'setupOnboarding'])
+/** Every part a message can hold. One that is missing here makes its whole conversation unreadable after a reload. */
+const COMPONENT_TYPES = new Set<string>(
+  Object.keys({
+    widgetDraftSet: 1, intentCards: 1, campaignOnboarding: 1, setupOnboarding: 1, catalogDraft: 1, catalogGate: 1, catalogNotice: 1,
+  } satisfies Record<ChatComponent['type'], 1>),
+)
 
 /** Guided-flow cards are live controls over a session that has since moved on — the transcript keeps their words, not their buttons. */
 const SESSION_BOUND = new Set(['campaignOnboarding', 'setupOnboarding'])
@@ -107,6 +116,22 @@ function persistable(message: ChatMessage): ChatMessage {
   }
   const { componentData: _components, ...rest } = message
   return kept.length ? { ...rest, text, componentData: kept } : { ...rest, text }
+}
+
+/**
+ * A conversation nobody is working in any more — opened from the history, or left by changing account. The
+ * product form its drafts were for is gone, so an open draft reads as inactive and starting points are put away.
+ */
+export function settle(messages: ChatMessage[]): void {
+  for (const component of messages.flatMap((message) => message.componentData ?? [])) {
+    if (component.type === 'catalogDraft') {
+      const draft = component.props as { status: string }
+      if (draft.status === 'draft') draft.status = 'inactive'
+    } else if (component.type === 'intentCards') {
+      const cards = component.props as { layout?: string; retired?: boolean }
+      if (cards.layout === 'list') cards.retired = true
+    }
+  }
 }
 
 /** What a conversation did: widgets drafted, widgets added (drafts added + charts saved), questions asked. */
@@ -215,6 +240,16 @@ export interface StorageLike {
   setItem(key: string, value: string): void
 }
 
+/** The list all accounts shared, taken over by `accountId` once: it keeps what it has of its own as well. */
+export function adoptShared(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, accountId: string): void {
+  const shared = parseHistory(storage.getItem(SHARED_HISTORY_KEY))
+  if (shared.length) {
+    const own = parseHistory(storage.getItem(historyKey(accountId)))
+    persistList(storage, shared.reduce((list, record) => (list.some(({ id }) => id === record.id) ? list : upsert(list, record)), own), historyKey(accountId))
+  }
+  storage.removeItem(SHARED_HISTORY_KEY)
+}
+
 /** True for the errors browsers throw when storage is FULL — and only those. */
 export function isQuotaError(error: unknown): boolean {
   const e = error as { name?: string; code?: number } | null
@@ -231,6 +266,7 @@ export function isQuotaError(error: unknown): boolean {
 export function persistList(
   storage: StorageLike | null,
   list: HistoryConversation[],
+  key: string,
   keepId?: string,
   bytes: number = HISTORY_LIMITS.bytes,
 ): HistoryConversation[] {
@@ -239,7 +275,7 @@ export function persistList(
   let attempt = fitted
   for (;;) {
     try {
-      storage.setItem(HISTORY_KEY, JSON.stringify(attempt))
+      storage.setItem(key, JSON.stringify(attempt))
       return attempt
     } catch (error) {
       if (!isQuotaError(error)) return fitted

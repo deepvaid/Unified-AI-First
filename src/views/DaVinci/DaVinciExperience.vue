@@ -323,6 +323,7 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
   if (disposed) return
   const gen = ++generation
   const epoch = copilot.threadEpoch
+  const home = copilot.home()
   replyAbort?.abort()
   const turnId = makeId('u')
   messages.value.push({ id: turnId, role: 'user', text })
@@ -360,13 +361,17 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
     flowResponse = flow.response
   }
   await minDelay
+  if (copilot.isElsewhere(home)) {
+    if (turn) copilot.land(home, turn.message) // the account was changed after leaving: the answer stays with the one that asked
+    return
+  }
   if (gen !== generation || epoch !== copilot.threadEpoch) return
   if (disposed) {
     // Left mid-reply: the answer belongs to the thread it was asked in, so it lands — but silently
     // (no speech, no mic, no navigation).
     notices.forEach((notice) => appendAssistantResponse(notice))
     if (flowResponse) appendAssistantResponse(flowResponse)
-    else if (turn) messages.value.push(turn.message)
+    else if (turn) copilot.land(home, turn.message)
     return
   }
 

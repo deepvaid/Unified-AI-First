@@ -72,6 +72,8 @@ export interface CatalogContext {
   snapshot?: ProductSnapshot
   /** Where Apply lands. */
   target: CatalogTarget
+  /** The page it was opened on (see `page`): staying there keeps it, whatever is filtered or searched on it. */
+  openedOn?: string
   /** Create mode: the brief so far, so a follow-up refines it instead of starting over. */
   brief?: string
 }
@@ -349,6 +351,20 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     })
   }
 
+  /**
+   * The page on screen, as a merchant sees it: another tab, filter or search is the same page. Nor does the
+   * conversation in the full-page copilot's address count: it gets one with the first message, which used to
+   * end the draft that message had asked for.
+   */
+  function page(): string {
+    const { name, params } = router.currentRoute.value
+    const { conversationId: _conversation, ...rest } = params
+    return JSON.stringify([name, rest])
+  }
+  /** The full-page conversations show the thread themselves: no drawer beside them, nor one waiting to open on leaving. */
+  const HOSTS_CONVERSATION = new Set(['DaVinciCopilot', 'DaVinciExperience'])
+  const onConversationPage = () => HOSTS_CONVERSATION.has(String(router.currentRoute.value.name ?? ''))
+
   function sameContext(a: CatalogContext, b: CatalogContext) {
     return a.mode === b.mode && a.field === b.field && a.productId === b.productId && a.target.name === b.target.name
   }
@@ -367,12 +383,12 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     } else {
       closeOpenDrafts('inactive')
       retireStartingPoints()
-      context.value = next
+      context.value = { ...next, openedOn: page() }
     }
     const wasOpen = copilot.isOpen
     if (copilot.widthMode === 'full') copilot.setWidthMode('panel')
     opening = true
-    copilot.open()
+    if (!onConversationPage()) copilot.open()
     opening = false
     if (!already || !wasOpen) {
       track('MCC - Da Vinci Catalog - Drawer Opened', {
@@ -474,11 +490,13 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     const payload: CatalogApplyPayload = { ...input, id: makeId('apply'), appliedAt: Date.now() }
     pendingApply.value = payload
     if (!isOnTarget(input.target)) {
+      const fromConversation = onConversationPage()
       const failure = await router.push({ name: input.target.name, params: input.target.params })
       if (failure) {
         if (pendingApply.value?.id === payload.id) pendingApply.value = null
         return { ok: false, reason: 'navigation' }
       }
+      if (fromConversation) copilot.open() // the conversation goes along, beside the form it filled
     }
     return { ok: true }
   }
@@ -551,7 +569,7 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     const ctx = context.value
     if (!ctx) return
     const name = String(router.currentRoute.value.name ?? '')
-    const keep = ctx.mode === 'create' ? CREATE_ROUTES.has(name) || isOnTarget(ctx.target) : isOnTarget(ctx.target)
+    const keep = isOnTarget(ctx.target) || (ctx.mode === 'create' && (CREATE_ROUTES.has(name) || page() === ctx.openedOn))
     if (!keep) exit()
   })
 

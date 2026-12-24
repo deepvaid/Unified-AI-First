@@ -34,8 +34,9 @@ import {
   type DraftSetProps,
   type IntentCardsProps,
   type SetupOnboardingProps,
+  type ThreadHome,
 } from '@/stores/useCopilot'
-import { useCatalogCopilotStore, type CatalogApplyResult } from '@/stores/useCatalogCopilot'
+import { useCatalogCopilotStore, type CatalogApplyResult, type CatalogContext } from '@/stores/useCatalogCopilot'
 import {
   SIMULATED_TIMEOUT_RE,
   type CatalogDraft,
@@ -502,10 +503,15 @@ function runNextQueued() {
 
 /** Composer Stop button — cancels the in-flight reply AND any queued follow-ups. */
 function stopGeneration() {
-  generationSeq++
   geminiAbort?.abort()
-  geminiAbort = null
   clearPendingTimers()
+  letGo()
+}
+
+/** Goes back to rest without cancelling the reply being worked out: it lands in the conversation it was asked in. */
+function letGo() {
+  generationSeq++
+  geminiAbort = null
   queuedPrompts.value = []
   isTyping.value = false
   voice.setThinking(false)
@@ -514,10 +520,10 @@ function stopGeneration() {
 }
 
 /** A finished reply lands in the transcript (and on the voice surface), then is spoken. */
-function landTurn(turn: DvAssistantTurn, gen: number, epoch: number) {
-  // Superseded (Stop, a newer turn) or asked in a thread that has since been swapped (New chat, History).
-  if (gen !== generationSeq || epoch !== copilot.threadEpoch) return
-  messages.value.push(turn.message)
+function landTurn(turn: DvAssistantTurn, gen: number, home: ThreadHome) {
+  if (copilot.isElsewhere(home)) return void copilot.land(home, turn.message) // silently: the merchant is in another account
+  // Superseded (Stop, a newer turn), or asked in a thread that has since been swapped (New chat, History).
+  if (gen !== generationSeq || !copilot.land(home, turn.message)) return
   if (isVoiceMode.value) {
     orbitResponse.value = { draft: turn.draft, caption: turn.caption, note: turn.note, messageId: turn.message.id }
   }
@@ -713,8 +719,7 @@ function runGeneration(text: string, turnId: string) {
   }
   scrollToBottom()
 
-  copilot.ensureConversationId()
-  const epoch = copilot.threadEpoch
+  const home = copilot.home()
 
   // Catalog Co-Pilot. "Add a product called…" from anywhere enters catalog create
   // mode and drafts for real (instead of the canned description card). Inside the
@@ -728,7 +733,7 @@ function runGeneration(text: string, turnId: string) {
   if (catalog.context) {
     const kind = intents.classify(text)
     if (kind === 'product' || kind === 'fallback') {
-      runCatalogLane(text, gen)
+      runCatalogLane(text, gen, home)
       return
     }
     catalog.exit()
@@ -745,19 +750,15 @@ function runGeneration(text: string, turnId: string) {
   const controller = plan.lane === 'gemini' ? new AbortController() : null
   geminiAbort = controller
 
+  // Worked out at once, with the account and the figures of the moment it was asked, and shown when the
+  // steps have had their time.
+  const work = responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal })
+    // Stop aborted it; anything else must not leave the composer stuck.
+    .catch(() => (controller?.signal.aborted ? null : responder.offlineTurn()))
   pendingTimers.push(setTimeout(async () => {
-    if (gen !== generationSeq) return
-    let turn: DvAssistantTurn
-    try {
-      turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal })
-    } catch {
-      // Stop aborted it (generationSeq is already stale); anything else must not leave the composer stuck.
-      if (gen !== generationSeq) return
-      turn = responder.offlineTurn()
-    } finally {
-      if (geminiAbort === controller) geminiAbort = null
-    }
-    landTurn(turn, gen, epoch)
+    const turn = await work
+    if (geminiAbort === controller) geminiAbort = null
+    if (turn) landTurn(turn, gen, home)
   }, plan.paceMs))
 }
 
@@ -787,7 +788,7 @@ const NOTICE_HEADLINES: Record<CatalogGenErrorCode, string> = {
   no_changes: 'Nothing to change',
 }
 
-function runCatalogLane(text: string, gen: number) {
+function runCatalogLane(text: string, gen: number, home: ThreadHome) {
   const ctx = catalog.context
   if (!ctx) return
   intents.reset()
@@ -809,6 +810,8 @@ function runCatalogLane(text: string, gen: number) {
   generatingStatus.value = 'Drafting…'
   startStepTicker(outcome.steps, gen, delay)
   pendingTimers.push(setTimeout(() => {
+    // The merchant changed account: the draft lands where it was asked for, for a form that is no longer open.
+    if (outcome.ok && copilot.isElsewhere(home)) copilot.land(home, catalogDraftMessage(outcome, ctx, 'inactive'))
     if (gen !== generationSeq) return
     const latency = Date.now() - started
     if (outcome.ok) {
@@ -828,9 +831,14 @@ function runCatalogLane(text: string, gen: number) {
 }
 
 function pushCatalogDraft(outcome: CatalogGenSuccess) {
-  const ctx = catalog.context
-  if (!ctx) return
+  if (!catalog.context) return
   catalog.closeOpenDrafts('superseded')
+  messages.value.push(catalogDraftMessage(outcome, catalog.context))
+  chatMode.value = true
+  maybeSpeak(outcome.explanation)
+}
+
+function catalogDraftMessage(outcome: CatalogGenSuccess, ctx: CatalogContext, status: CatalogDraftProps['status'] = 'draft'): ChatMessage {
   const card: CatalogDraftProps = {
     draftId: makeId('draft'),
     mode: ctx.mode,
@@ -840,7 +848,7 @@ function pushCatalogDraft(outcome: CatalogGenSuccess) {
     current: outcome.current,
     keys: outcome.keys,
     target: { name: ctx.target.name, params: { ...ctx.target.params } },
-    status: 'draft',
+    status,
     gaps: outcome.gaps,
     notes: outcome.notes,
   }
@@ -856,9 +864,7 @@ function pushCatalogDraft(outcome: CatalogGenSuccess) {
     })
   }
   // One sentence in the bubble; the card carries the detail. Speech keeps the full version.
-  messages.value.push({ id: makeId('a'), role: 'assistant', text: outcome.intro, toolSteps: outcome.steps, componentData })
-  chatMode.value = true
-  maybeSpeak(outcome.explanation)
+  return { id: makeId('a'), role: 'assistant', text: outcome.intro, toolSteps: outcome.steps, componentData }
 }
 
 function pushCatalogNotice(outcome: CatalogGenFailure, prompt: string) {
@@ -971,25 +977,22 @@ function newChat() {
   stopGeneration()
   stopVoiceActivity()
   catalog.exit('user')
-  // A campaign brief that began in passing ("run a campaign") ends with its thread — it used to stay
-  // engaged and take the first message of the new chat as its answer. Guided onboarding is kept.
-  const accountId = targetAccountId.value
-  if (accountId && copilot.activeOnboardingAccountId !== accountId && onboarding.isEngagedFor(accountId)) {
-    onboarding.reset(accountId)
-  }
   copilot.resetConversation()
   inputText.value = ''
   historyOpen.value = false
   pushToast({ title: 'New chat started' })
 }
 
-// The thread was swapped — New chat, a conversation chosen from History, one deleted. Whatever was
-// still working for the old thread (a reply on its way, an open mic, a half-typed line) lets go, so
-// nothing lands in a conversation it doesn't belong to.
+// The thread was swapped — New chat, a conversation chosen from History, one deleted, another account.
+// Whatever was still working for the old thread (an open mic, a half-typed line) lets go. A reply on its
+// way is dropped with its thread, or lands in it when only the account changed.
+let threadAccount = copilot.threadAccountId
 watch(
   () => copilot.threadEpoch,
   () => {
-    stopGeneration()
+    if (copilot.threadAccountId === threadAccount) stopGeneration()
+    else letGo()
+    threadAccount = copilot.threadAccountId
     stopVoiceActivity()
     inputText.value = ''
     scrollToBottom(false)
@@ -1073,7 +1076,7 @@ function focusFirst() {
   const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled') ?? panel.value?.querySelector<HTMLElement>('button')
   box?.focus({ preventScroll: true })
 }
-defineExpose({ focusFirst })
+defineExpose({ focusFirst, newChat })
 
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
