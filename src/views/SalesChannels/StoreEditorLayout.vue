@@ -81,6 +81,13 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
   padding: var(--mp-space-24) var(--mp-layout-shellInsetInline) var(--mp-layout-shellInsetBlock) var(--mp-layout-shellInsetBlock);
 }
 
+/* A list page grows past the pane, which scrolls: held to the pane's height, its card would cut off its
+   own rows and buttons (as in MerchandisingLayout). */
+.store-shell__content > :deep(.h-100:has(.v-table)) {
+  height: auto !important; /* over Vuetify's own !important */
+  min-height: 100%;
+}
+
 @media (max-width: 1024px) {
   .store-shell__content {
     padding: var(--mp-space-20) var(--mp-layout-shellInsetMedium) var(--mp-layout-shellInsetMedium) var(--mp-layout-shellInsetMedium);

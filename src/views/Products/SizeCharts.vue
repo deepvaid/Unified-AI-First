@@ -317,6 +317,8 @@ const pendingUsers = computed(() => (pending.value ? sizeCharts.productsUsing(pe
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="searching || storeFilter.length ? 'default' : 'prominent'"
+            illustration="empty-products"
             :icon="empty.icon"
             :title="empty.title"
             :description="empty.description"

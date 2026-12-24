@@ -262,6 +262,16 @@ function confirmBulkDelete() {
 
         <template #no-data>
           <MpEmptyState
+            v-if="!search && (filter === 'all' || filter === 'recent')"
+            emphasis="prominent"
+            illustration="empty-campaigns"
+            title="No data journeys yet"
+            description="Create one to automate imports, exports and sends."
+            actionLabel="New data journey"
+            @action="openNew"
+          />
+          <MpEmptyState
+            v-else
             icon="workflow"
             :title="search ? 'No data journeys match your search' : 'No data journeys match this filter'"
             :description="search ? 'Try a different search term.' : 'Change the filter, or create a new data journey to automate imports, exports and sends.'"

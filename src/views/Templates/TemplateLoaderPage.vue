@@ -185,6 +185,7 @@ const announcement = computed(() => announced[place.value]![loading.value ? 0 : 
 }
 
 .tpl-handover--page {
+  flex-shrink: 0;
   min-height: var(--mp-component-state-minHeightProminent);
 }
 
