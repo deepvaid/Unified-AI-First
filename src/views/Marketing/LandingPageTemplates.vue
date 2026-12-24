@@ -13,6 +13,7 @@ import {
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
+import LandingThumb from '@/components/marketing/landing/LandingThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -129,6 +130,9 @@ function clearLibraryFilters() {
 function visibleFacets(t: LandingTemplate) {
   return t.facets.slice(0, 3).map(facetLabel)
 }
+
+/** Each template's blocks, made once: they get new ids every time they are asked for. */
+const previews = Object.fromEntries(LANDING_TEMPLATES.map((tpl) => [tpl.id, tpl.blocks()]))
 
 // ── My templates ─────────────────────────────────────────────────────
 const manageFoldersOpen = ref(false)
@@ -355,12 +359,7 @@ function doDelete() {
                        GAP: MpOptionCard anchors `#media` below the body, so the
                        preview sits under the name rather than leading the card —
                        see docs/rebuild/marketing-acquisition/GAPS.md G1. -->
-                  <div class="lpt-preview" :class="`lpt-preview--${tpl.accent}`" aria-hidden="true">
-                    <span class="lpt-bar lpt-bar--hero" />
-                    <span class="lpt-bar" />
-                    <span class="lpt-bar lpt-bar--short" />
-                    <span class="lpt-bar lpt-bar--cta" />
-                  </div>
+                  <LandingThumb :blocks="previews[tpl.id]!" :page-style="tpl.style" />
                 </template>
               </MpOptionCard>
             </v-col>
@@ -502,40 +501,9 @@ function doDelete() {
   background: rgba(var(--v-theme-primary), 0.06);
 }
 
-.lpt-preview--primary { color: rgb(var(--v-theme-primary)); background: rgba(var(--v-theme-primary), 0.06); }
-.lpt-preview--info { color: rgb(var(--v-theme-info)); background: rgba(var(--v-theme-info), 0.08); }
-.lpt-preview--success { color: rgb(var(--v-theme-success)); background: rgba(var(--v-theme-success), 0.08); }
-.lpt-preview--warning { color: rgb(var(--v-theme-warning)); background: rgba(var(--v-theme-warning), 0.10); }
-.lpt-preview--error { color: rgb(var(--v-theme-error)); background: rgba(var(--v-theme-error), 0.08); }
-.lpt-preview--secondary { color: rgb(var(--v-theme-secondary)); background: rgba(var(--v-theme-secondary), 0.08); }
-
 .lpt-preview--blank {
   color: var(--text-muted);
   background: var(--surface-canvas);
-}
-
-.lpt-bar {
-  width: 70%;
-  height: var(--mp-space-6);
-  border-radius: var(--mp-radius-full);
-  background: currentColor;
-  opacity: 0.3;
-}
-
-.lpt-bar--hero {
-  width: 46%;
-  height: var(--mp-space-10);
-  opacity: 0.5;
-  margin-bottom: var(--mp-space-2);
-}
-
-.lpt-bar--short { width: 52%; }
-
-.lpt-bar--cta {
-  width: 34%;
-  height: var(--mp-space-8);
-  opacity: 0.65;
-  margin-top: var(--mp-space-4);
 }
 
 .lpt-facet :deep(.v-label) {

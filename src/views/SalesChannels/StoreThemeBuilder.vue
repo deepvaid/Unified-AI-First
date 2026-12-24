@@ -3,7 +3,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
-import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -198,6 +197,13 @@ const {
 function sectionIcon(kind: string) {
   return getSectionDef(kind)?.icon ?? 'square'
 }
+
+/** What a section says or shows, so two of the same kind can be told apart in the list. */
+function sectionNote(section: ThemeSection): string {
+  const { headline, heading, title, text, message } = section.settings
+  return [headline, heading, title, text, message].find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? ''
+}
+const sectionPicture = (section: ThemeSection) => (typeof section.settings.image === 'string' ? section.settings.image : '')
 
 // ── Section list actions ──────────────────────────────────────────────────────
 function toggleHidden(section: ThemeSection) {
@@ -848,7 +854,6 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
         @click="leftPanelOpen = !leftPanelOpen"
       ></v-btn>
       <h1 ref="titleEl" tabindex="-1" class="font-weight-bold text-body-1 text-truncate ma-0">{{ theme.name }}</h1>
-      <MpStatusChip :status="theme.status" type="general" size="sm" />
       <MpRowActionsMenu ariaLabel="Theme actions">
         <MpMenuItem
           icon="code"
@@ -900,11 +905,11 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
         variant="flat"
         size="small"
         class="text-none"
-        :prepend-icon="isDirty ? 'rocket' : 'circle-check'"
+        prepend-icon="rocket"
         :disabled="!isDirty"
         @click="publishDialog = true"
       >
-        {{ isDirty ? 'Publish' : 'Published' }}
+        Publish
       </v-btn>
     </template>
 
@@ -989,9 +994,13 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
                 @click="toggleExpanded(section.id)"
               ></v-btn>
               <span v-else class="tb-section-row__expand-spacer" aria-hidden="true"></span>
-              <button class="tb-section-row__main" :data-layer="section.id" :aria-label="`Select ${section.label}`" @click="openLayer(section.id)">
-                <v-icon size="16" class="tb-section-row__icon">{{ sectionIcon(section.kind) }}</v-icon>
-                <span class="tb-section-row__label text-truncate">{{ section.label }}</span>
+              <button class="tb-section-row__main" :data-layer="section.id" :aria-label="`Select ${section.label}${sectionNote(section) ? `, ${sectionNote(section)}` : ''}`" @click="openLayer(section.id)">
+                <img v-if="sectionPicture(section)" :src="sectionPicture(section)" alt="" class="tb-section-row__picture">
+                <span v-else class="tb-section-row__picture"><v-icon size="16" class="tb-section-row__icon">{{ sectionIcon(section.kind) }}</v-icon></span>
+                <span class="tb-section-row__words">
+                  <span class="tb-section-row__label text-truncate">{{ section.label }}</span>
+                  <span v-if="sectionNote(section)" class="tb-section-row__note text-truncate">{{ sectionNote(section) }}</span>
+                </span>
                 <span
                   v-if="newSectionIds.has(section.id)"
                   class="tb-section-row__new"
@@ -1626,6 +1635,18 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 }
 .tb-section-row__main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .tb-section-row__icon { color: var(--muted); flex-shrink: 0; }
+.tb-section-row__picture {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--mp-space-40);
+  height: var(--mp-space-32);
+  border-radius: var(--mp-radius-4);
+  background: var(--surface-secondary);
+  object-fit: cover;
+}
+.tb-section-row__words { display: flex; flex-direction: column; min-width: 0; line-height: var(--mp-lineHeight-snug); }
+.tb-section-row__note { font-size: var(--mp-fontSize-12); color: var(--muted); }
 .tb-section-row__label { font-size: var(--mp-text-label-fontSize); font-weight: var(--mp-fontWeight-semibold); }
 .tb-section-row__new {
   flex-shrink: 0;

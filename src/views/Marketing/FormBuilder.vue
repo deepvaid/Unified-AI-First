@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { formTemplate } from '@/marketing/formTemplates'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -14,7 +15,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
-  useFormsStore, newFormDefaults, SUBSCRIPTION_LISTS, POPUP_POSITIONS, defaultFormBlock,
+  useFormsStore, formFromTemplate, newFormDefaults, SUBSCRIPTION_LISTS, POPUP_POSITIONS, defaultFormBlock,
 } from '@/stores/useForms'
 import type {
   FormType, FormBlock, FormBlockType, FormDisplayRules, FormDesign, FormOptionalFunctions, FormBuilderInput,
@@ -48,7 +49,9 @@ function goToStep(to: number) {
 }
 
 // ─── Step 1: Setup ──────────────────────────────────────────────────────
-const seed = newFormDefaults()
+/** Chosen in Form selection: the form starts as what its picture showed. */
+const chosen = formTemplate(route.query.template)
+const seed = chosen ? formFromTemplate(chosen) : newFormDefaults()
 const formName = ref(seed.name)
 const selectedListIds = ref<string[]>([...seed.subscriptionListIds])
 const domains = ref<string[]>([...seed.domains])
