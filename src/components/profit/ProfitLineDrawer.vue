@@ -167,7 +167,7 @@ function saveTax() {
         </tbody>
       </v-table>
       <p class="profit-line__note">
-        The payment gateway’s rate, applied to each payment. A sale on a marketplace is paid to the marketplace, which keeps its own fee instead.
+        The payment gateway’s rate, applied to each payment. The fee isn’t returned when an order is refunded. A sale on a marketplace is paid to the marketplace, which keeps its own fee instead.
       </p>
     </template>
 

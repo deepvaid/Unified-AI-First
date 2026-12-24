@@ -40,6 +40,8 @@ export interface SaleFact {
   booked: number
   /** Paid for and kept: not cancelled, refunded or still unpaid. */
   counts: boolean
+  /** Not kept, but paid for: cancelled or given back since. The gateway keeps its fee for taking the payment. */
+  paymentTaken?: boolean
   /** Sales tax inside `booked`, less the tax given back with a partial refund. */
   tax: number
   /** What a partial refund gave back of a sale that was kept, tax out. */
@@ -153,7 +155,7 @@ export function costShares(all: readonly SaleFact[]): Record<Book, number> {
 const PAYMENT_GROUPS: Array<{ kind: PaymentKind; label: string; rate: string }> = [
   { kind: 'card', label: 'Cards and wallets', rate: PAYMENT_RATES.card.label },
   { kind: 'paypal', label: 'PayPal', rate: PAYMENT_RATES.paypal.label },
-  { kind: 'none', label: 'Cash and gift cards', rate: 'No fee' },
+  { kind: 'none', label: 'Cash, gift cards and transfers', rate: 'No fee' },
 ]
 
 /**
@@ -202,8 +204,12 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
   const allCosted = estimated === 0
 
   // Payment fees, by how the sale was paid. A marketplace takes its own payment: see its selling fee.
+  // A fee is not given back with a refund, so every payment taken counts; a register's refunded sale is booked as a minus.
+  const taken = scope.filter((fact) => fact.counts || fact.paymentTaken)
+    .flatMap((fact) => fact.payments ?? [{ kind: fact.payment, amount: fact.booked }])
+    .map((payment) => ({ ...payment, amount: Math.abs(payment.amount) }))
   const paymentFees = PAYMENT_GROUPS.map((group) => {
-    const paid = kept.flatMap((fact) => fact.payments ?? [{ kind: fact.payment, amount: fact.booked }]).filter((payment) => payment.kind === group.kind)
+    const paid = taken.filter((payment) => payment.kind === group.kind)
     return { label: group.label, rate: group.rate, payments: paid.length, charged: sum(paid, (payment) => payment.amount), fee: sum(paid, (payment) => paymentFee(payment.kind, payment.amount)) }
   }).filter((group) => group.payments > 0)
 

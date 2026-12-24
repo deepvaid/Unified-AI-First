@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
-import { amountRefunded, hasLeft } from '@/commerce/orderRules'
+import { amountRefunded, hasLeft, refundedByHand } from '@/commerce/orderRules'
 import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
@@ -112,11 +112,13 @@ export const useProfitStore = defineStore('profit', () => {
       location: order.pos ? retail.locationName(order.pos.locationId) : null,
       booked,
       counts,
+      ...(!counts && ['Paid', 'Partially Refunded', 'Refunded'].includes(order.paymentStatus) ? { paymentTaken: true } : {}),
       tax,
       ...(share ? { returned: (booked - charged) * share } : {}),
       lines: counts ? linesOf(1 - share) : [],
       ...(lost.length ? { lost } : {}),
-      payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
+      // A bank transfer, a paid invoice or a draft marked as paid never went through a gateway.
+      payment: kind === 'marketplace' ? 'marketplace' : refundedByHand(order) ? 'none' : paymentKindOf(order.paymentMethod),
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
       shipped: kind !== 'store' && left,
