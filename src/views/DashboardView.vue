@@ -382,6 +382,8 @@ function handleRemoveWidget(widgetId: string) {
   const putBack = dashboardsStore.removeWidget(accountId.value, activeDashboard.value.id, widgetId)
   if (!putBack) return
   toast.success(`${title} removed.`, {
+    // Undo is a long way by keyboard.
+    durationMs: 10000,
     action: {
       label: 'Undo',
       onClick: () => {

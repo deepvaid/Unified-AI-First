@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'orders-keep-the-typed-address',
+    date: '2026-12-24',
+    title: 'Orders ship to the address the shopper typed',
+    body: 'An order from any web store now carries the address typed at checkout. Before, only the demo stores’ orders did, and other stores’ orders showed a sample address.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'dashboard-keeps-every-move',
+    date: '2026-12-24',
+    title: 'The dashboard keeps every card you move or resize',
+    body: 'A card dragged or resized stays that way after a refresh, from the first one. Undo stays longer after you remove a card. In the Profit report, money given back on an order now comes off profit in full.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'columns-search-and-select-all',
     date: '2026-12-24',
     title: 'Columns, search and Select all work on every list',

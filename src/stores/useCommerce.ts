@@ -1956,7 +1956,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   function createCheckoutOrder(input: CheckoutOrderInput): Order {
     const existing = getOrderById(input.id)
     if (existing) return existing
-    // The address typed at checkout when the store keeps it; otherwise a made-up one, as for seeded orders.
+    // The address typed at checkout; an order without one (kept from an earlier version) gets a made-up one, as seeded orders do.
     const typed = input.customer.address
     const city = typed ? [typed.city, typed.region].filter(Boolean).join(', ') || '—' : cities[input.id % cities.length]!
     const address: OrderAddress = typed ? { name: input.customer.name, ...typed } : buildAddress(input.customer.name, city, input.id)

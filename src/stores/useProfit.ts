@@ -94,12 +94,14 @@ export const useProfitStore = defineStore('profit', () => {
       ...(share ? { returned: (booked - charged) * share } : {}),
       lines: counts
         ? order.lineItems.map((line) => {
-            // A demo store's own product (it carries a product id) is not in the shop's catalogue.
-            const own = line.productId === undefined
+            // A demo store's own product is not in the shop's catalogue; one of the shop's sold in a web store is.
+            const own = line.productId === undefined || catalogueBySku.value.has(line.sku)
+            const sold = line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed
             const unitCost = own ? costBySku.value.get(line.sku) : undefined
             return {
               label: line.product,
-              revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed * (1 - share),
+              revenue: sold * (1 - share),
+              ...(share ? { sold } : {}),
               cost: unitCost === undefined ? null : unitCost * line.qty,
               category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
               sku: line.sku,

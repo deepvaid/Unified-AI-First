@@ -84,11 +84,7 @@ const formatMoney = (amount: Money) => formatStorePrice(roundForDisplay(amount),
 // What is charged is never rounded: the checkout, the pay button and the receipt read "585,90 kr".
 const formatExact = (amount: Money) => formatStorePrice(amount, localeFor(amount))
 const ownMoneyFormat = computed(() => Boolean(found.value?.webStore?.locale))
-// A demo store keeps the address typed at checkout on its order, whatever its currency.
-const checkout = computed(() => {
-  const profile = checkoutProfile(found.value?.webStore?.currency)
-  return found.value?.webStore?.demo ? { ...profile, keepsAddress: true } : profile
-})
+const checkout = computed(() => checkoutProfile(found.value?.webStore?.currency))
 const demo = computed(() => found.value?.webStore?.demo === true)
 
 // Business accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.

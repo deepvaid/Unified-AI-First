@@ -134,7 +134,9 @@ watch(
   layoutFromWidgets,
   (nextLayout) => {
     if (layoutsMatch(layout.value, nextLayout)) return
-    layout.value = nextLayout
+    // Copies: the grid moves and sizes the cards it is given in place, and the saved ones must not follow
+    // it, or a change looks like no change and is never saved.
+    layout.value = nextLayout.map((item) => ({ ...item }))
   },
   { immediate: true, deep: true },
 )
