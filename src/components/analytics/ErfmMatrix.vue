@@ -87,7 +87,8 @@ function secondaryAt(row: number, col: number): number | null {
  */
 function cellStyle(value: number) {
   if (value <= 0) return { background: 'var(--surface-secondary)' }
-  const ratio = maxCell.value > 0 ? value / maxCell.value : 0
+  // A row's total can pass the largest cell: the darkest tint is as far as the ramp goes.
+  const ratio = maxCell.value > 0 ? Math.min(1, value / maxCell.value) : 0
   // Perceptual easing — without it a single outlier flattens the whole matrix.
   const eased = Math.pow(ratio, 0.6)
   const background = tintHex(anchor.value, 1 - Math.max(0.12, eased))

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'erfm-inactive-total',
+    date: '2026-12-24',
+    title: 'The eRFM report shows every total',
+    body: 'The total of the Inactive row was white on white. It now shows like the others.',
+    area: 'Platform',
+    to: { name: 'ERFMReport' },
+  },
+  {
     id: 'orders-keep-the-typed-address',
     date: '2026-12-24',
     title: 'Orders ship to the address the shopper typed',
