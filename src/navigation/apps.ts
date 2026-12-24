@@ -10,15 +10,18 @@ export interface AppListing {
   icon: string
   connected: boolean
   desc: string
+  /** Its tile in the App Directory (AppMark): a colour of its own, and initials where it has no glyph. */
+  mark: 'reviewsIo' | 'lootly' | 'shipstation' | 'quickbooks' | 'zapier' | 'googleWorkspace'
+  initials?: string
 }
 
 export const APPS: AppListing[] = [
-  { id: 'reviews-io', name: 'REVIEWS.io', category: 'Reviews', icon: 'star', connected: true, desc: 'Ask for a review after each order, and show ratings in your store.' },
-  { id: 'lootly', name: 'Lootly', category: 'Loyalty and referrals', icon: 'gift', connected: true, desc: 'Reward repeat customers with points, and thank them for referring friends.' },
-  { id: 'shipstation', name: 'ShipStation', category: 'Shipping', icon: 'truck', connected: true, desc: 'Compare carrier rates, print labels and send tracking to customers.' },
-  { id: 'quickbooks', name: 'QuickBooks', category: 'Accounting', icon: 'calculator', connected: false, desc: 'Send sales, refunds and fees to your books.' },
-  { id: 'zapier', name: 'Zapier', category: 'Automation', icon: 'zap', connected: false, desc: 'Trigger complex workflows across 5000+ external apps.' },
-  { id: 'google-workspace', name: 'Google Workspace', category: 'Productivity', icon: 'calendar', connected: false, desc: 'Connect calendar and document templates.' },
+  { id: 'reviews-io', name: 'REVIEWS.io', category: 'Reviews', icon: 'star', connected: true, desc: 'Ask for a review after each order, and show ratings in your store.', mark: 'reviewsIo' },
+  { id: 'lootly', name: 'Lootly', category: 'Loyalty and referrals', icon: 'gift', connected: true, desc: 'Reward repeat customers with points, and thank them for referring friends.', mark: 'lootly' },
+  { id: 'shipstation', name: 'ShipStation', category: 'Shipping', icon: 'truck', connected: true, desc: 'Compare carrier rates, print labels and send tracking to customers.', mark: 'shipstation' },
+  { id: 'quickbooks', name: 'QuickBooks', category: 'Accounting', icon: 'calculator', connected: false, desc: 'Send sales, refunds and fees to your books.', mark: 'quickbooks', initials: 'qb' },
+  { id: 'zapier', name: 'Zapier', category: 'Automation', icon: 'zap', connected: false, desc: 'Trigger complex workflows across 5000+ external apps.', mark: 'zapier' },
+  { id: 'google-workspace', name: 'Google Workspace', category: 'Productivity', icon: 'calendar', connected: false, desc: 'Connect calendar and document templates.', mark: 'googleWorkspace', initials: 'G' },
 ]
 
 export const CONNECTED_APPS = APPS.filter((app) => app.connected)

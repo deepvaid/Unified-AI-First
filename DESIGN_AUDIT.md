@@ -5795,3 +5795,33 @@ store itself (step 3).
 - **`npm run type-check` and `npm run build` ask for 8 GB of heap.** The project needs 4.7 GB at full heap and only
   just fitted Node's 4 GB default; it ran out here on some runs.
 
+## Five pages: useful first, colour from the content — 2026-12-24
+
+The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising
+overview, New Product and the App Directory: good, but "missing some soul". Two versions were turned
+down the same day: dark lead panels with every section kept ("too heavy", "too much", "still too
+basic"), then light panels with a bloom of colour and one animated object each ("a bit too fancy, we
+need to make balance between aesthetics and usability").
+
+**Rule:** anything that draws the eye has a job: it is information the merchant needs or a control
+they can use. Colour comes from the content (product pictures, app tiles, payment marks, a cloud's own
+colour), not from panels, gradients or motion. No lead panel, nothing that plays by itself.
+
+- [x] **Billing:** three facts first (next bill, payment method, last bill), one list of what is in the
+  plan with what each cloud did this month, one row of what can be added. Clouds were listed three
+  times. A shared start and renewal date is said once.
+- [x] **Maropay introduction:** the payment methods beside Set up; the six benefits in a grid; the rate
+  table works out what each method leaves of an order the merchant types (`MaropayRatesTable` `order`);
+  what is needed as four steps; four stores with the rest behind "Show all".
+- [x] **Merchandising overview:** what Merchandising brought in and from where, a search to try (real
+  ranking, `useMerchSearch`, shared with Search preview), top searches with pictures, and what shoppers
+  do not find. Ten KPI tiles are one card.
+- [x] **New Product / Edit Product:** the product's shop tile beside the form, and what is still missing as
+  chips that open the field. The read-only Product URL field is gone (the search snippet shows the
+  address), and the search listing's fields open from the snippet, on their own when one needs attention.
+- [x] **App Directory:** each app has a mark of its own colour (`AppMark`, `color.appMark.*`), connected and
+  ready to add apart, and the side menu's link to one app (`?app=`) marks its card.
+- [x] The scooter shop's products are drawn (`src/business/productArt.ts`); Merchandising showed random
+  stock photos. The fashion store's samples use the garment pack shot.
+
+**Breaking:** none for a consumer. `MerchandisingAnalytics` draws its `snapshot` through `MerchSnapshot.vue`.
