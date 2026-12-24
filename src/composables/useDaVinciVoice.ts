@@ -275,6 +275,21 @@ function setThinking(on: boolean) {
 // ── TTS ──────────────────────────────────────────────────────────────────────
 let rankedVoices: SpeechSynthesisVoice[] = []
 let speakToken = 0
+// Ends the wait below. Without it an interrupted reply kept the page from listening for as long as the
+// whole reply would have taken.
+let endWait: (() => void) | null = null
+/** Waits while a line is being said (or, with voice off, shown): `ms`, or until it is cancelled. */
+function untilOver(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      if (endWait === done) endWait = null
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    endWait = done
+  })
+}
 let speakStartedAt = 0
 let speakEstimateMs = 0
 // Chrome GC-collects utterances before onend unless something references them
@@ -535,6 +550,14 @@ const cloudAudioCache = new Map<string, ArrayBuffer>()
 // cancelSpeech() stops them all. Gemini streaming TTS is L16 24kHz mono.
 let streamSources: AudioBufferSourceNode[] | null = null
 const CLOUD_PCM_RATE = 24000
+/** How long to wait for a reply's first sound. It takes about two seconds; past this the backup voice speaks. */
+const FIRST_SOUND_MS = 4000
+/** After the voice service was too slow or failed, the backup voice speaks for this long before it is tried again. */
+const CLOUD_REST_MS = 60_000
+let cloudRestUntil = 0
+const restCloud = () => {
+  if (ttsSupported) cloudRestUntil = performance.now() + CLOUD_REST_MS
+}
 /** How long a streamed reply may go without a chunk, once it has started, before it is taken as over. */
 const STREAM_STALL_MS = 8000
 
@@ -792,7 +815,7 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
   const firstByteGuard = setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, 12000)
+  }, FIRST_SOUND_MS)
   let resp: Response
   try {
     resp = await fetch('/api/tts', {
@@ -804,8 +827,11 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
   } catch {
     clearTimeout(firstByteGuard)
     if (cloudAbort === controller) cloudAbort = null
-    cloudWhy = timedOut ? 'no answer from the voice service in 12s' : 'the voice service could not be reached'
-    if (timedOut) return 'unavailable'
+    cloudWhy = timedOut ? `no answer from the voice service in ${FIRST_SOUND_MS / 1000}s` : 'the voice service could not be reached'
+    if (timedOut) {
+      restCloud()
+      return 'unavailable'
+    }
     return token !== speakToken || controller.signal.aborted ? 'cancelled' : 'unavailable'
   }
   // `cloudAbort` stays set while the body streams (cleanup clears it): Interrupt and End must be able to
@@ -819,6 +845,7 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
     clearTimeout(firstByteGuard)
     if (cloudAbort === controller) cloudAbort = null
     cloudWhy = `the voice service answered HTTP ${resp.status}`
+    restCloud()
     return 'unavailable' // 429/503 → browser fallback
   }
 
@@ -912,6 +939,7 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
         }
       }
       cleanup()
+      if (timedOut && !started) restCloud()
       if (token !== speakToken || controller.signal.aborted) return started ? 'cancelled' : timedOut ? 'unavailable' : 'cancelled'
       return started ? 'played' : 'unavailable'
     }
@@ -919,7 +947,7 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
 
   // Let the last scheduled chunk finish before resolving (so the reply loop waits for TTS).
   const remainMs = Math.max(0, (nextTime - ctx.currentTime) * 1000)
-  await new Promise((r) => setTimeout(r, remainMs))
+  await untilOver(remainMs)
   cleanup()
   if (token !== speakToken) return 'cancelled'
   return started ? 'played' : 'unavailable'
@@ -1005,13 +1033,14 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
       noteDebug({ cloud: 'silent — voice is switched off' })
       speakStartedAt = performance.now()
       speakEstimateMs = estimateSpeechMs(clean)
-      await new Promise((r) => setTimeout(r, speakEstimateMs))
+      await untilOver(speakEstimateMs)
       return
     }
     setAudioSession('playback')
     // 1. Realistic Gemini cloud voice (cached → instant; first synth ~5s)
-    if (cloudTtsEnabled) {
-      const source = cloudAudioCache.has(clean) ? 'ready-made clip' : 'live from the voice service'
+    const ready = cloudAudioCache.has(clean)
+    if (cloudTtsEnabled && (ready || performance.now() >= cloudRestUntil)) {
+      const source = ready ? 'ready-made clip' : 'live from the voice service'
       noteDebug({ cloud: `speaking (${source})…` })
       cloudWhy = ''
       // "Played" only means the clip was handed to the browser. Sound that a browser is holding back
@@ -1032,8 +1061,8 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
                 : `no sound came out (${source}) — the browser is holding sound back until a click`,
       })
       if (outcome === 'played' || outcome === 'cancelled') return
-      // 'unavailable' → fall through to the browser voice for THIS utterance only
-      // (keep cloud enabled so the next line still tries the natural voice).
+      // 'unavailable' → fall through to the browser voice. The natural voice is tried again for the next
+      // line, or a minute later when it was the service that failed (`restCloud`).
     }
     // 2. Browser Web Speech fallback
     if (ttsSupported) {
@@ -1041,7 +1070,7 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
     } else {
       speakStartedAt = performance.now()
       speakEstimateMs = estimateSpeechMs(clean)
-      await new Promise((r) => setTimeout(r, speakEstimateMs))
+      await untilOver(speakEstimateMs)
     }
   } finally {
     if (token === speakToken) {
@@ -1077,6 +1106,7 @@ function cancelSpeech() {
     }
     streamSources = null
   }
+  endWait?.()
   if (playAnalyser) {
     try {
       playAnalyser.disconnect()
@@ -1090,6 +1120,7 @@ function cancelSpeech() {
 
 function setMuted(muted: boolean) {
   mutedRef.value = muted
+  if (muted) cancelSpeech() // switched off in the middle of a sentence: silent from that moment
   writeStored(MUTED_KEY, muted ? '1' : '0')
 }
 
