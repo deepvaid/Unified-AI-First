@@ -47,6 +47,22 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'DaVinciStore' },
   },
   {
+    id: 'listing-retry-checks-the-product',
+    date: '2026-12-24',
+    title: 'A rejected listing goes live once it is fixed',
+    body: 'Retry on a marketplace checks the product: with the missing weight or country of origin added, the listing goes live, else it is rejected again and says why. Open the listing, add the detail, save, then retry.',
+    area: 'Commerce',
+    to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products', status: 'failed' } },
+  },
+  {
+    id: 'orders-name-their-store',
+    date: '2026-12-24',
+    title: 'Orders say which store they came from',
+    body: 'An Online Store order names the store beside it, as in Online Store · Atlas Outfitters: in Orders, on the order, in Fulfillment and in tickets. Reports still count these stores together as Online Store.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
     id: 'small-fixes-orders-and-tickets',
     date: '2026-12-24',
     title: 'Orders, tickets and the register: small fixes',

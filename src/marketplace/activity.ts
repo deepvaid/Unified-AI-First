@@ -5,7 +5,7 @@
 import type { Marketplace } from './catalog.ts'
 import type { MarketplaceConnection } from './connection.ts'
 import type { FulfilmentUpdate, MarketplaceCancellation, MarketplaceReturn } from './afterSale.ts'
-import type { Listing } from './listings.ts'
+import { RETRY_SETTLE_MS, type Listing } from './listings.ts'
 import { hashOf } from './random.ts'
 
 export type ActivityKind = 'connected' | 'products' | 'inventory' | 'order' | 'fulfilment' | 'return' | 'cancellation' | 'failure' | 'sync'
@@ -46,6 +46,8 @@ export interface ActivityInput {
   fulfilments: readonly FulfilmentUpdate[]
   returns: readonly MarketplaceReturn[]
   cancellations: readonly MarketplaceCancellation[]
+  /** When a listing was sent again without what it was rejected for, by catalogue index (src/marketplace/listings.ts). */
+  refusedAt?: Readonly<Record<number, string>>
   /** What the merchant did here: Sync now, Retry. */
   extra?: readonly ActivityEntry[]
 }
@@ -77,7 +79,9 @@ export function activityFor(input: ActivityInput, now: number): ActivityEntry[] 
 
   for (const listing of listings) {
     if (listing.status === 'failed') {
-      add(lastSync - (hashOf(`${channelId}:failed:${listing.productIndex}`) % 120) * MINUTE, 'failure', `${marketplace.brandLabel} rejected ${listing.name}: ${listing.reason}`, String(listing.productIndex))
+      const again = input.refusedAt?.[listing.productIndex]
+      const at = again ? Date.parse(again) + RETRY_SETTLE_MS : lastSync - (hashOf(`${channelId}:failed:${listing.productIndex}`) % 120) * MINUTE
+      add(at, 'failure', `${marketplace.brandLabel} rejected ${listing.name}${again ? ' again' : ''}: ${listing.reason}`, `${listing.productIndex}${again ? `:${again}` : ''}`)
     }
   }
 
