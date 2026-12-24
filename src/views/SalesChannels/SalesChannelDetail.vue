@@ -169,7 +169,12 @@ const demoStores = useDemoStores()
 const toast = useToast()
 
 const addedAssistantIds = ref<string[]>([])
-const activeTab = ref<DetailTab>('overview')
+// The address says which tab is open (?tab=settings), so the menu's Overview leads back to the first tab.
+const activeTab = computed(() => detailTabs.find((tab) => tab.key === route.query.tab)?.key ?? 'overview')
+function showTab(tab: DetailTab) {
+  const { tab: _tab, ...query } = route.query
+  void router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }) } })
+}
 const showCompletedSetup = ref(false)
 const previewDialogOpen = ref(false)
 const previewDevice = ref<'desktop' | 'mobile'>('desktop')
@@ -848,7 +853,7 @@ function openPreview(mode: 'desktop' | 'mobile' | 'pos' = 'desktop') {
 }
 
 function openSettings() {
-  activeTab.value = 'settings'
+  showTab('settings')
 }
 
 function openLocations() {
@@ -1016,7 +1021,7 @@ function locationRoleText(locationId: string) {
             :tabs="detailTabs"
             aria-label="Channel sections"
             controls-id="sc-tab-panel"
-            @update:model-value="activeTab = $event as DetailTab"
+            @update:model-value="showTab($event as DetailTab)"
           />
         </template>
       </MpPageHeader>
@@ -1210,7 +1215,7 @@ function locationRoleText(locationId: string) {
         <v-card flat border rounded="lg" class="retail-widget-card sc-activity-card">
           <div class="retail-widget-header">
             <div class="retail-widget-header__title">Recent activity</div>
-            <v-btn variant="text" size="small" class="text-none" @click="activeTab = 'activity'">View all</v-btn>
+            <v-btn variant="text" size="small" class="text-none" @click="showTab('activity')">View all</v-btn>
           </div>
           <v-list class="retail-list" density="compact">
             <v-list-item v-for="item in overviewActivityItems" :key="item.id">

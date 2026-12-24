@@ -53,6 +53,9 @@ const tabs = computed(() => [
   { label: 'Needs attention', key: 'attention', count: channels.value.filter((channel) => channel.health !== 'healthy' || channel.status !== 'connected').length },
 ])
 
+/** The card is named for the tab it lists. */
+const listTitle = computed(() => (activeTab.value === 'all' ? 'All sales channels' : tabs.value.find((tab) => tab.key === activeTab.value)!.label))
+
 const tableHeaders = [
   { title: 'Sales Channel', key: 'name', sortable: true },
   { title: 'Type', key: 'type', sortable: true, width: 130, hideBelow: 'md' as const },
@@ -178,7 +181,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
       <MpDataTableToolbar
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
-        title="All sales channels"
+        :title="listTitle"
         search-placeholder="Search sales channels..."
         :total-count="filteredChannels.length"
         :headers="tableHeaders"

@@ -346,6 +346,9 @@ function cancel() {
               <v-radio value="all" :label="`All products that can be sold online (${LISTABLE_INDEXES.length})`" />
               <v-radio value="choose" label="Choose products" />
             </v-radio-group>
+            <v-btn v-if="setup.listMode === 'choose'" variant="text" color="primary" class="text-none mt-2" @click="setup.chosen = setup.chosen.length ? [] : [...LISTABLE_INDEXES]">
+              {{ setup.chosen.length ? 'Clear all' : 'Select all' }}
+            </v-btn>
             <div v-if="setup.listMode === 'choose'" class="cresco__products">
               <div v-for="group in productsByCategory" :key="group.category">
                 <p class="cresco__group">{{ group.category }}</p>

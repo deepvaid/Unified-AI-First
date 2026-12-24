@@ -299,16 +299,18 @@ async function openLinkedOrder() {
 }
 
 /** "Insert in reply" on an order, and Insert template: the text goes above the signature, in an open Reply. */
-async function insertIntoReply(text: string, done = 'Order details added to your reply') {
+async function insertIntoReply(text: string) {
   if (draft.value?.mode !== 'Reply' && draft.value?.mode !== 'Forward') openComposer('Reply')
   if (!draft.value) return
   store.drafts[props.ticketId] = withInserted(draft.value, text)
-  toast.success(done)
   await nextTick()
   // After what was added, above the sign-off: where the message goes on.
-  const end = messageEnd(draft.value)
-  messageBox()?.setSelectionRange(end, end)
-  messageBox()?.focus()
+  writeFrom(messageEnd(draft.value))
+}
+/** From the panel beside the thread: said in a message too, as the eye is on the order. */
+function insertOrder(text: string) {
+  void insertIntoReply(text)
+  toast.success('Order details added to your reply')
 }
 
 function setTags(tags: string[]) {
@@ -449,6 +451,15 @@ onBeforeUnmount(() => store.dropEmptyDraft(props.ticketId))
 
 const inThread = (selector: string) => feedEl.value?.closest('.tw-thread')?.querySelector<HTMLElement>(selector)
 const messageBox = () => inThread('.tw-composer-body textarea') as HTMLTextAreaElement | null | undefined
+/** Puts the cursor there. The place comes before the focus, which scrolls to where the cursor is: in a new box that was its end. A box that has the focus already lets go of it, or it would not scroll. */
+function writeFrom(at: number) {
+  const box = messageBox()
+  if (!box) return
+  for (const scroller of [box, box.closest('.tw-composer__scroll')]) if (scroller) scroller.scrollTop = 0
+  box.blur()
+  box.setSelectionRange(at, at)
+  box.focus()
+}
 
 function setMode(mode: ComposerMode) {
   if (draft.value) store.drafts[props.ticketId] = withMode(draft.value, mode, customerEmail.value)
@@ -462,8 +473,7 @@ async function openComposer(mode: ComposerMode) {
   void scrollFeedToEnd()
   await nextTick()
   // Before the sign-off, where the message goes.
-  messageBox()?.focus()
-  messageBox()?.setSelectionRange(0, 0)
+  writeFrom(0)
 }
 /** Sent or discarded: a reply that waited behind a note (or the other way round) comes back. */
 async function closeComposer() {
@@ -494,7 +504,7 @@ const canSend = computed(() => {
 function insertTemplate(template: ReplyTemplate) {
   if (!draft.value) return
   draft.value.attachments = [...new Set([...draft.value.attachments, ...template.attachments])]
-  void insertIntoReply(filledText(template.body, tagText.value), `“${template.name}” added to your reply`)
+  void insertIntoReply(filledText(template.body, tagText.value))
 }
 async function send(setStatus?: TicketStatus) {
   if (!draft.value || !canSend.value) return
@@ -928,7 +938,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
               v-else
               v-model:order-id="orderDetailId"
               :ticket-id="ticket.id"
-              @insert="insertIntoReply"
+              @insert="insertOrder"
             />
           </div>
         </section>

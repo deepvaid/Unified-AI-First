@@ -37,6 +37,7 @@ const PERIODS = computed(() => [
   { value: '1', label: xs.value ? 'Prior 30d' : 'Previous 30 days' },
 ])
 const periodKey = ref<string | null>('goal')
+profit.showKeptGoalPeriod()
 watch(() => profit.goalPeriod, () => { periodKey.value = 'goal' })
 const window = computed<ProfitWindow | 'goal'>(() => periodKey.value === 'goal' ? 'goal' : periodKey.value === '1' ? 1 : 0)
 

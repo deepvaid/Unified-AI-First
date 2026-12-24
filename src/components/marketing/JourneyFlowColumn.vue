@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CatalogItem, NodeCategory } from '@/stores/journeyFlowData'
 import { nodeCatalog } from '@/stores/journeyFlowData'
-import { canMoveStep, type FlowSegment } from '@/composables/useFlowTree'
+import { canMoveStep, isEnd, type FlowSegment } from '@/composables/useFlowTree'
 import JourneyAddStepMenu from './JourneyAddStepMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -63,8 +63,7 @@ const nodeAria = (seg: FlowSegment) =>
 const endsRun = computed(() => {
   const last = props.segments[props.segments.length - 1]
   if (!last || last.branches) return false
-  if (last.node.category === 'end' || last.node.kind === 'end-journey') return false
-  return !last.node.children[0]
+  return !isEnd(last.node) && !last.node.children[0]
 })
 </script>
 
@@ -112,7 +111,7 @@ const endsRun = computed(() => {
           <MpRowActionsMenu ariaLabel="Actions" :itemLabel="seg.node.title">
             <MpMenuItem icon="pencil" title="Configure" @click="emit('select', seg.node.id)" />
             <MpMenuItem icon="copy" title="Duplicate"
-              :disabled="seg.node.category === 'trigger' || seg.node.category === 'filter'"
+              :disabled="seg.node.category === 'trigger' || seg.node.category === 'filter' || isEnd(seg.node)"
               @click="emit('duplicate', seg.node.id)" />
             <MpMenuItem icon="arrow-up" title="Move up" :disabled="!canMoveStep(segments, at, -1)"
               @click="emit('move', seg.node.id, -1)" />
@@ -127,8 +126,9 @@ const endsRun = computed(() => {
         </div>
       </div>
 
-      <!-- Outgoing edge (linear nodes only — filter edges are the branch columns) -->
-      <div v-if="!seg.branches" class="d-flex flex-column align-center">
+      <!-- Outgoing edge (linear nodes only — filter edges are the branch columns, and nothing is added after an End) -->
+      <div v-if="isEnd(seg.node) && seg.node.children[0]" class="flow-connector"></div>
+      <div v-else-if="!seg.branches && !isEnd(seg.node)" class="d-flex flex-column align-center">
         <div class="flow-connector"></div>
         <JourneyAddStepMenu :items="addableItems" @pick="item => emit('add', seg.node.id, item, 0)">
           <template #default="{ props: menu }">

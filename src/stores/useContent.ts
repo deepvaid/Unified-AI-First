@@ -148,6 +148,14 @@ function scramble(i: number, salt: number): number {
   return (h ^ (h >>> 13)) >>> 0
 }
 
+/** A time of day some days ago: recent on any day, and the same on every reload of that day. */
+function daysAgoAt(days: number, hour: number, minute: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  date.setHours(hour, minute, 0, 0)
+  return date.toISOString()
+}
+
 function seedContent(): ContentItem[] {
   const out: Omit<ContentItem, 'blocks'>[] = []
   for (let i = 0; i < 120; i += 1) {
@@ -177,8 +185,8 @@ function seedContent(): ContentItem[] {
     id: VITAHEAL_CAMPAIGN_CONTENT_ID,
     name: 'Vitaheal: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: daysAgoAt(2, 16, 40),
+    updatedAt: daysAgoAt(1, 16, 40),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -188,8 +196,8 @@ function seedContent(): ContentItem[] {
     id: NORTHFOLD_CAMPAIGN_CONTENT_ID,
     name: 'Northfold: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
-    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+    createdAt: daysAgoAt(2, 15, 25),
+    updatedAt: daysAgoAt(1, 15, 25),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -199,8 +207,8 @@ function seedContent(): ContentItem[] {
     id: TORQLINE_CAMPAIGN_CONTENT_ID,
     name: 'Torqline: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 120_000).toISOString(),
+    createdAt: daysAgoAt(2, 14, 10),
+    updatedAt: daysAgoAt(1, 14, 10),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -210,8 +218,8 @@ function seedContent(): ContentItem[] {
     id: LUMOS_CAMPAIGN_CONTENT_ID,
     name: 'Lumos Home: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 180_000).toISOString(),
+    createdAt: daysAgoAt(2, 11, 55),
+    updatedAt: daysAgoAt(1, 11, 55),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -221,8 +229,8 @@ function seedContent(): ContentItem[] {
     id: AURORA_CAMPAIGN_CONTENT_ID,
     name: 'Aurora Outdoor: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 240_000).toISOString(),
+    createdAt: daysAgoAt(2, 11, 5),
+    updatedAt: daysAgoAt(1, 11, 5),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -232,8 +240,8 @@ function seedContent(): ContentItem[] {
     id: DAYBLOOM_CAMPAIGN_CONTENT_ID,
     name: 'Daybloom: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 21_600_000).toISOString(),
-    updatedAt: new Date(Date.now() - 300_000).toISOString(),
+    createdAt: daysAgoAt(2, 10, 20),
+    updatedAt: daysAgoAt(1, 10, 20),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -243,8 +251,8 @@ function seedContent(): ContentItem[] {
     id: HALLONVIK_CAMPAIGN_CONTENT_ID,
     name: 'Hallonvik Candy: campaign announcement',
     editorType: 'Drag & Drop',
-    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
-    updatedAt: new Date(Date.now() - 300_000).toISOString(),
+    createdAt: daysAgoAt(2, 9, 30),
+    updatedAt: daysAgoAt(1, 9, 30),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,
@@ -253,7 +261,11 @@ function seedContent(): ContentItem[] {
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .map((item) => ({
       ...item,
-      blocks: startingBlocks(item.name, 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.', 'Shop the collection'),
+      blocks: startingBlocks({
+        headline: item.name,
+        text: 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.',
+        button: 'Shop the collection',
+      }),
     }))
 }
 
@@ -283,7 +295,7 @@ function seedTemplates(): ContentTemplate[] {
 
 export const useContentStore = defineStore('content', () => {
   // Kept in the browser per account, like the campaigns that point at them. The samples are made once:
-  // some are dated by the minute, which would read as a change.
+  // some are dated from today, which would read as a change after midnight.
   const samples = seedContent()
   const items = ref<ContentItem[]>([])
   const { nextId: nextKeptId } = keepPerAccount<ContentItem>('contents', {

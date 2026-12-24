@@ -358,8 +358,62 @@ export function estimateMatches(input: { audience: number; logic: SegmentMatchLo
   return Math.max(25, Math.min(audience, estimate))
 }
 
+/** How many days an activity criterion looks at, 0 when it is most of the shop's time ("before", "more than 90 days ago"). */
+function windowDays(c: StoredCriterion): number {
+  const daysFrom = (from: string, to: number) => Math.max(1, Math.round((to - Date.parse(from)) / 86_400_000) + 1)
+  switch (c.recency) {
+    case 'Today':
+    case 'On': return 1
+    case 'In The Past':
+    case 'Less Than': return numberIn(c.recencyValue)
+    case 'After': return daysFrom(c.recencyValue, Date.now())
+    case 'Between': return daysFrom(c.recencyValue, Math.min(Date.parse(c.recencyValueTo), Date.now()))
+    default: return 0
+  }
+}
+
+/** About what share of the shop's orders an amount keeps: one in six is over $250. */
+function amountShare(operator: string, amount: number): number {
+  const over = 1 / (1 + Math.pow(amount / 85, 1.5))
+  switch (operator) {
+    case 'Less Than':
+    case 'At Most': return 1 - over
+    case 'Equal To': return 0.01
+    case 'Not Equal To': return 0.99
+    default: return over
+  }
+}
+
+/**
+ * About what share of the audience has bought as the criterion says. Orders come in evenly, so the
+ * buyers of a window grow with its days, and few of them buy twice in a short
+ * one: the shop's own orders (src/business/orders.ts) have 1 contact in 15 buying in 60 days.
+ */
+function buyerShare(c: StoredCriterion): number {
+  const days = windowDays(c)
+  const reach = days > 0 ? Math.min(1, days / 400) : 1
+  let buyers = 0.45 * reach
+  if (usesAmount(c) && filled(c.monetaryValue)) buyers *= amountShare(c.monetaryOperator, numberIn(c.monetaryValue))
+  /** The share that did it so many times or more: a longer window has more who came back. */
+  const atLeast = (times: number) => (times < 1 ? 1 : buyers * Math.pow(1 / times, 2.7 - 2 * reach))
+  const between = (from: number, to: number) => atLeast(from) - atLeast(to + 1)
+  const n = numberIn(c.frequencyValue)
+  switch (c.frequency) {
+    case 'Nothing': return between(0, 0)
+    case 'Less Than': return between(0, n - 1)
+    case 'At Most': return between(0, n)
+    case 'Equal To': return between(n, n)
+    case 'Not Equal To': return 1 - between(n, n)
+    case 'Between': return between(n, numberIn(c.frequencyValueTo))
+    case 'Greater Than': return atLeast(n + 1)
+    case 'At Least': return atLeast(n)
+    default: return atLeast(1)
+  }
+}
+
 /** About what share of the audience one criterion keeps: stricter values keep fewer. */
 export function criterionShare(c: StoredCriterion): number {
+  if (c.category === 'Purchase Activity' && usesFrequency(c)) return Math.min(0.9995, Math.max(0.0005, buyerShare(c)))
   let share = 0.45
   const n = Number(c.frequencyValue)
   if (usesFrequency(c) && n > 0) {

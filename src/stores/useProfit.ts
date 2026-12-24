@@ -14,7 +14,7 @@ import {
   type OperatingCosts,
   type ProfitInputs,
 } from '@/profit/inputs'
-import { goalWindow, progressFor, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
+import { goalWindow, progressFor, readGoalPeriod, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
 import { buildOwnerView, type OwnerPeriod, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
 import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
@@ -208,10 +208,23 @@ export const useProfitStore = defineStore('profit', () => {
   const today = new Date()
   const goalKey = computed(() => `mp_goals_v1:${accounts.activeId}:${today.getFullYear()}`)
   const targets = ref(readGoals(browserStorage(), goalKey.value))
-  const goalPeriod = ref<GoalPeriod>('year')
+  const goalPeriodKey = () => `mp_goal_period_v1:${accounts.activeId}`
+  const goalPeriod = ref<GoalPeriod>(readGoalPeriod(browserStorage(), goalPeriodKey()))
+  /** The period last chosen on the goals: the dashboard shows them for its own dates, which is not a choice. */
+  const chosenPeriods = new Map<string, GoalPeriod>()
+  function showKeptGoalPeriod() {
+    goalPeriod.value = chosenPeriods.get(goalPeriodKey()) ?? readGoalPeriod(browserStorage(), goalPeriodKey())
+  }
+  function chooseGoalPeriod(period: GoalPeriod) {
+    goalPeriod.value = period
+    chosenPeriods.set(goalPeriodKey(), period)
+    try {
+      browserStorage()?.setItem(goalPeriodKey(), period)
+    } catch { /* Kept for this session only. */ }
+  }
   watch(goalKey, key => {
     targets.value = readGoals(browserStorage(), key)
-    goalPeriod.value = 'year'
+    showKeptGoalPeriod()
   }, { flush: 'sync' })
 
   function saveGoals(next: GoalTargets) {
@@ -321,7 +334,7 @@ export const useProfitStore = defineStore('profit', () => {
     inputs,
     grossProfitOn,
     ownerView, viewFor,
-    targets, goalPeriod, calendar, progress, saveGoals, totalsFor,
+    targets, goalPeriod, showKeptGoalPeriod, chooseGoalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,
     groupsFor,
     saveOperating,

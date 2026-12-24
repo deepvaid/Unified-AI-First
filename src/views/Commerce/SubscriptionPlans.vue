@@ -381,9 +381,10 @@ function doDelete() {
             </div>
             <!-- What shoppers read over a plan's delivery options. -->
             <div v-if="item.shopperLabel" class="text-caption text-medium-emphasis">{{ item.shopperLabel }}</div>
-            <!-- A dropped Delivery column folds in here rather than disappearing. -->
+            <!-- Dropped Delivery, Discount and Store columns fold in here rather than disappearing. -->
             <div v-if="!isVisible('delivery')" class="text-caption text-medium-emphasis">{{ deliveryOf(item) }}</div>
             <div v-if="!isVisible('discountPct')" class="text-caption text-medium-emphasis">Discount {{ discountRange(item) }}</div>
+            <div v-if="!isVisible('store')" class="text-caption text-medium-emphasis">{{ storeName(item.channelId) }}</div>
             <div v-if="planFacts(item).length" class="d-flex flex-wrap ga-1 mt-1">
               <template v-for="fact in planFacts(item)" :key="fact.text">
                 <v-tooltip v-if="fact.tip" location="top" :text="fact.tip">

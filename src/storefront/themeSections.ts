@@ -949,7 +949,7 @@ export const sectionCatalog: ThemeSectionDef[] = [
 
 /** Default settings applied when a section of the given kind is created. */
 export const sectionDefaults: Record<string, Record<string, string | number | boolean>> = {
-  'announcement-bar': { text: 'Free shipping on orders over $75', link: 'Shop sale' },
+  'announcement-bar': { text: 'Free shipping on every order', link: 'Shop sale' },
   header: { menuStyle: 'Inline', sticky: true },
   hero: {
     headline: 'Fall 26 Drop 02',
