@@ -1014,7 +1014,9 @@ async function speakViaBrowser(text: string, token: number, opts: SpeakOptions, 
  */
 async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
   const clean = text.trim()
-  if (!clean) return
+  // Voice off: the words are on screen, and there is nothing to wait for. It used to act out the time the line
+  // would have taken, with the microphone closed and an Interrupt button for a voice nobody could hear.
+  if (!clean || mutedRef.value) return
   // Only interrupt when REAL speech is active. The silent unlock primer
   // (primerPending) must not count — cancelling it trips Chrome's "speak
   // dropped after cancel" bug and silences the greeting.
@@ -1028,14 +1030,6 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
   opts.onstart?.()
 
   try {
-    if (mutedRef.value) {
-      // Visual-only (muted): no audio, but the orb still pulses
-      noteDebug({ cloud: 'silent — voice is switched off' })
-      speakStartedAt = performance.now()
-      speakEstimateMs = estimateSpeechMs(clean)
-      await untilOver(speakEstimateMs)
-      return
-    }
     setAudioSession('playback')
     // 1. Realistic Gemini cloud voice (cached → instant; first synth ~5s)
     const ready = cloudAudioCache.has(clean)
