@@ -8,6 +8,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import ChannelMark from '@/components/saleschannels/ChannelMark.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import {
   CHANNEL_HEALTH_LABELS,
@@ -20,7 +21,11 @@ import {
   type SalesChannel,
 } from '@/stores/useSalesChannels'
 import { useMarketplacesStore } from '@/stores/useMarketplaces'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { CONNECTOR, marketplaceFor } from '@/marketplace/catalog'
+import { salesAtLocations, salesByChannel } from '@/commerce/channelSales'
+import { localDateKey } from '@/utils/localDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,7 +48,22 @@ const accountId = computed(() => {
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 
-const channels = computed(() => store.channelsForAccount(accountId.value))
+// What each channel sold in the last 30 days, so the list says which ones carry the business.
+// A web store with a report sold what its own page says, a demo store's stated revenue included; any other, its orders.
+const commerce = useCommerceStore()
+const merchandising = useMerchandisingStore()
+const soldBy = (channel: SalesChannel) => {
+  if (channel.offlineStore) return salesAtLocations(commerce.posOrders, from, channel.offlineStore.locationIds)
+  return (channel.type === 'web_store' ? merchandising.reportFor(channel.id)?.snapshot.revenue : undefined) ?? sales.value.get(channel.id) ?? 0
+}
+/** Made in the last week: it has sold nothing yet, and is what its maker comes back to look for. */
+const isNew = (channel: SalesChannel) => Date.now() - Date.parse(channel.createdAt) < 7 * 86_400_000
+const today = new Date()
+const from = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29))
+const sales = computed(() => salesByChannel(commerce.orders, from))
+const channels = computed(() => store.channelsForAccount(accountId.value).map((channel) => ({ ...channel, sold: soldBy(channel) })))
+type ListedChannel = SalesChannel & { sold: number }
+const money = (amount: number) => `$${Math.round(amount).toLocaleString('en-US')}`
 
 const tabs = computed(() => [
   { label: 'All', key: 'all', count: channels.value.length },
@@ -58,10 +78,11 @@ const listTitle = computed(() => (activeTab.value === 'all' ? 'All sales channel
 
 const tableHeaders = [
   { title: 'Sales Channel', key: 'name', sortable: true },
-  { title: 'Type', key: 'type', sortable: true, width: 130, hideBelow: 'md' as const },
+  { title: 'Sold, last 30 days', key: 'sold', align: 'end' as const, sortable: true, width: 170, hideBelow: 'md' as const },
+  { title: 'Type', key: 'type', sortable: true, width: 130, hideBelow: 'lg' as const },
   { title: 'Clouds', key: 'connectedClouds', sortable: false, width: 150, hideBelow: 'lg' as const },
   { title: 'Status', key: 'health', sortable: true, width: 140, hideBelow: 'sm' as const },
-  { title: 'Activity', key: 'lastActivityAt', sortable: true, width: 120, hideBelow: 'sm' as const },
+  { title: 'Activity', key: 'lastActivityAt', sortable: true, width: 120, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 72 },
 ]
 const hiddenColumns = ref<string[]>([])
@@ -87,7 +108,7 @@ const filteredChannels = computed(() => {
         CHANNEL_HEALTH_LABELS[channel.health],
       ].some((value) => value?.toLowerCase().includes(query))
     })
-    .sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime())
+    .sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || b.sold - a.sold || new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime())
 })
 
 function channelRoute(channel: SalesChannel) {
@@ -134,12 +155,6 @@ function formatRelative(iso: string) {
   if (diffMs < day) return `${Math.round(diffMs / hour)}h ago`
   if (diffMs < 7 * day) return `${Math.round(diffMs / day)}d ago`
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(iso))
-}
-
-const CHANNEL_ICONS: Record<SalesChannel['type'], string> = { web_store: 'globe', offline_store: 'store', marketplace: 'shopping-bag' }
-
-function channelIcon(channel: SalesChannel) {
-  return CHANNEL_ICONS[channel.type]
 }
 
 function cloudTone(cloud: ConnectedCloud) {
@@ -195,13 +210,11 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
         hover
         density="default"
         :items-per-page="10"
-        @click:row="(_event: Event, { item }: { item: SalesChannel }) => openChannel(item)"
+        @click:row="(_event: Event, { item }: { item: ListedChannel }) => openChannel(item)"
       >
         <template #item.name="{ item }">
           <div class="sales-channel-cell d-flex align-center ga-4 min-width-0">
-            <v-avatar size="42" variant="tonal" color="primary">
-              <v-icon size="16">{{ channelIcon(item) }}</v-icon>
-            </v-avatar>
+            <ChannelMark :channel="item" />
             <div class="min-width-0">
               <RouterLink
                 :to="channelRoute(item)"
@@ -212,15 +225,19 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
               </RouterLink>
               <div class="sales-channel-description text-caption text-medium-emphasis text-truncate">{{ channelSubtitle(item) }}</div>
               <!-- A dropped Status column folds in here rather than disappearing. -->
+              <div v-if="folded('sold') && item.sold" class="text-body-2">{{ money(item.sold) }} in 30 days</div>
               <MpStatusChip v-if="folded('health')" :status="mergedStatus(item).label" type="general" size="sm" class="mt-1" />
             </div>
           </div>
         </template>
 
+        <template #item.sold="{ item }">
+          <span v-if="item.sold" class="font-weight-bold">{{ money(item.sold) }}</span>
+          <span v-else class="text-medium-emphasis">No sales yet</span>
+        </template>
+
         <template #item.type="{ item }">
-          <v-chip size="small" variant="tonal" color="primary" label>
-            {{ CHANNEL_TYPE_LABELS[item.type] }}
-          </v-chip>
+          <span class="text-body-2 text-medium-emphasis">{{ CHANNEL_TYPE_LABELS[item.type] }}</span>
         </template>
 
         <template #item.connectedClouds="{ item }">

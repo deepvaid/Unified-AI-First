@@ -1,20 +1,26 @@
 // The blocks an email content is made of: what a new block says, and what an email starts with.
 // Pure, so node:test runs it (tests/marketing/).
 
-export const EMAIL_BLOCK_TYPES = ['title', 'paragraph', 'list', 'image', 'button', 'divider', 'spacer', 'social', 'html'] as const
+export const EMAIL_BLOCK_TYPES = ['title', 'paragraph', 'list', 'image', 'button', 'products', 'divider', 'spacer', 'social', 'html'] as const
 export type EmailBlockType = (typeof EMAIL_BLOCK_TYPES)[number]
 
 export interface EmailBlock {
   id: string
   type: EmailBlockType
   text: string
+  /** A list's lines, or the ids of the products a products block shows. */
   items: string[]
   alt: string
   label: string
   url: string
   height: number
   align: 'left' | 'center' | 'right'
+  /** The picture an image block shows. None until one is chosen. */
+  src?: string
 }
+
+/** The most products one row of an email has room for. */
+export const MAX_EMAIL_PRODUCTS = 3
 
 /** A new block for an email that has these ones: its id is none of theirs. */
 export function newBlock(type: EmailBlockType, others: readonly EmailBlock[]): EmailBlock {
@@ -31,14 +37,17 @@ export function newBlock(type: EmailBlockType, others: readonly EmailBlock[]): E
   }
 }
 
-/** A headline, a paragraph and a button: with the words given, else the ones a new block has. */
-export function startingBlocks(words: { headline?: string; text?: string; button?: string } = {}): EmailBlock[] {
-  const title = newBlock('title', [])
-  const paragraph = newBlock('paragraph', [title])
-  const button = newBlock('button', [title, paragraph])
-  return [
-    { ...title, text: words.headline ?? title.text },
-    { ...paragraph, text: words.text ?? paragraph.text },
-    { ...button, label: words.button ?? button.label },
-  ]
+/**
+ * A headline, a paragraph and a button: with the words given, else the ones a new block has. A picture
+ * leads it and products follow it when they are given.
+ */
+export function startingBlocks(words: { headline?: string; text?: string; button?: string; image?: string; imageAlt?: string; products?: string[] } = {}): EmailBlock[] {
+  const blocks: EmailBlock[] = []
+  const add = (type: EmailBlockType, own: Partial<EmailBlock> = {}) => { blocks.push({ ...newBlock(type, blocks), ...own }) }
+  if (words.image) add('image', { src: words.image, alt: words.imageAlt ?? '' })
+  add('title', words.headline ? { text: words.headline } : {})
+  add('paragraph', words.text ? { text: words.text } : {})
+  add('button', words.button ? { label: words.button } : {})
+  if (words.products?.length) add('products', { items: words.products })
+  return blocks
 }

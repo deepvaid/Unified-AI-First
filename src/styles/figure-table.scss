@@ -1,0 +1,70 @@
+/* A short table inside a card: a name with a quiet second line, a bar to compare the rows by, and
+   figures at the end. For five or six rows that are read, not worked in; a list people filter, sort
+   or select from is the Data Table pattern (v-data-table). */
+.mp-figure-table {
+  margin-top: var(--mp-space-4);
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--mp-fontSize-14);
+}
+
+.mp-figure-table th,
+.mp-figure-table td {
+  padding: var(--mp-space-10) 0 var(--mp-space-10) var(--mp-space-16);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.mp-figure-table th:first-child {
+  padding-inline-start: 0;
+}
+
+.mp-figure-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.mp-figure-table thead th {
+  padding-top: 0;
+  font-size: var(--mp-fontSize-12);
+  font-weight: var(--mp-fontWeight-medium);
+  color: var(--on-surface-muted);
+}
+
+.mp-figure-table .mp-figure-table__num {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mp-figure-table__name {
+  text-align: start;
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.mp-figure-table__note {
+  display: block;
+  font-size: var(--mp-fontSize-12);
+  font-weight: var(--mp-fontWeight-regular);
+  color: var(--on-surface-muted);
+}
+
+.mp-figure-table__bar-cell {
+  width: 26%;
+}
+
+.mp-figure-table__bar {
+  display: block;
+  height: var(--mp-space-8);
+  min-width: var(--mp-space-2);
+  border-radius: var(--mp-radius-4);
+  background: var(--accent-default);
+}
+
+/* What a phone has no room for: the bar, and the columns marked extra. */
+@media (max-width: 720px) {
+  .mp-figure-table__bar-cell,
+  .mp-figure-table__extra {
+    display: none;
+  }
+}

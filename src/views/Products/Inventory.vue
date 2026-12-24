@@ -321,7 +321,7 @@ function exportInventory() {
       >
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center gap-3 py-2">
-            <v-avatar :size="32" rounded="lg" class="border flex-shrink-0">
+            <v-avatar :size="40" rounded="lg" class="border flex-shrink-0">
               <v-img v-if="item.imageUrl" :src="item.imageUrl" cover alt="" />
               <div v-else class="inventory-thumb-fallback"><v-icon size="16">image</v-icon></div>
             </v-avatar>

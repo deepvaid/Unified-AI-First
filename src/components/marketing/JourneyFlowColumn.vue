@@ -6,6 +6,8 @@ import { canMoveStep, isEnd, type FlowSegment } from '@/composables/useFlowTree'
 import JourneyAddStepMenu from './JourneyAddStepMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import EmailThumb from './EmailThumb.vue'
+import type { EmailBlock } from '@/marketing/emailBlocks'
 import { branchChipColor, categoryColor, categoryLabel, categoryOnColor } from './flowTheme'
 
 const props = defineProps<{
@@ -21,6 +23,10 @@ const props = defineProps<{
    * builder switches to below 75% zoom. Layout positions do not change.
    */
   face?: 'card' | 'compact'
+  /** Everyone who entered: each card then shows how many of them reached it. Nested columns take it from their parent. */
+  entered?: number
+  /** The email saved under a name, for the picture on the card of the step that sends it. */
+  emailFor?: (name: string) => EmailBlock[] | undefined
 }>()
 
 const emit = defineEmits<{
@@ -55,6 +61,10 @@ const addableItems = computed(() =>
   (props.catalog ?? nodeCatalog).filter(i => i.category !== 'trigger'),
 )
 const compact = computed(() => props.face === 'compact')
+
+/** Of everyone who entered, the part that reached this step: "99.8%". */
+const reached = (contacts: number) => (props.entered ? Math.min(100, Math.round((contacts / props.entered) * 1000) / 10) : null)
+const emailOf = (seg: FlowSegment) => props.emailFor?.(String(seg.node.config.content ?? ''))
 
 const nodeAria = (seg: FlowSegment) =>
   `${categoryLabel[seg.node.category]} step: ${seg.node.title}${seg.node.configured ? '' : ' — needs setup'}`
@@ -98,8 +108,13 @@ const endsRun = computed(() => {
               <span v-if="seg.node.subtitle" class="flow-node__body">{{ seg.node.subtitle }}</span>
             </span>
           </span>
+          <EmailThumb v-if="emailOf(seg)" :blocks="emailOf(seg)!" class="flow-node__email" />
           <span v-if="seg.node.contacts != null" class="flow-node__foot">
-            <v-icon size="11" class="mr-1">users</v-icon>{{ seg.node.contacts.toLocaleString() }} contacts
+            <span>{{ seg.node.contacts.toLocaleString() }} contacts</span>
+            <template v-if="reached(seg.node.contacts) !== null && seg.node.category !== 'trigger'">
+              <span class="flow-node__track" aria-hidden="true"><span :style="{ width: `${reached(seg.node.contacts)}%` }" /></span>
+              <span>{{ reached(seg.node.contacts) }}% got here</span>
+            </template>
           </span>
           <span v-if="!seg.node.configured" class="flow-node__setup">
             <v-icon size="13" class="mr-1 flex-shrink-0">triangle-alert</v-icon>
@@ -152,6 +167,7 @@ const endsRun = computed(() => {
         <template v-if="!b.empty">
           <div class="flow-connector"></div>
           <JourneyFlowColumn :segments="b.segments" :selected-id="selectedId" :catalog="catalog" :flash-id="flashId" :face="face"
+            :entered="entered" :email-for="emailFor"
             @select="id => emit('select', id)"
             @add="(afterId, item, childIndex) => emit('add', afterId, item, childIndex)"
             @duplicate="id => emit('duplicate', id)"
@@ -245,8 +261,13 @@ const endsRun = computed(() => {
   display: flex; align-items: center; padding: var(--mp-space-8) var(--mp-space-14);
   font-size: var(--mp-fontSize-11); font-weight: 600; color: var(--text-muted);
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  background: var(--surface-secondary);
+  gap: var(--mp-space-8);
 }
+.flow-node__email {
+  height: var(--mp-space-80); margin: 0 var(--mp-space-14) var(--mp-space-14);
+}
+.flow-node__track { flex: 1; height: var(--mp-space-4); border-radius: var(--mp-radius-4); background: var(--surface-secondary); }
+.flow-node__track span { display: block; height: 100%; border-radius: inherit; background: var(--accent-default); }
 .flow-node__setup {
   display: flex; align-items: center; padding: var(--mp-space-8) var(--mp-space-14);
   font-size: var(--mp-fontSize-11); font-weight: 600; line-height: 1.3;
