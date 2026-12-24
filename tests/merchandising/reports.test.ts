@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { reportForSales, statedAmount, storeReport, type ReportInput, type ReportProduct, type StoreReport } from '../../src/merchandising/reports.ts'
+import { reportForSales, revenueSplit, statedAmount, storeReport, type ReportInput, type ReportProduct, type StoreReport } from '../../src/merchandising/reports.ts'
 
 const product = (title: string, price: number, ...tags: string[]): ReportProduct => ({ title, price, category: tags[0] ?? '', tags })
 const clothing: ReportInput = {
@@ -135,4 +135,13 @@ test('a written report agrees with itself: searches and views times conversion t
 test('a store that sold nothing in the period has empty written rows, not a division by nothing', () => {
   const report = reportForSales(written, { ...sold, revenue: 0, mcRevenue: 0, avgOrderValue: 0 })
   assert.deepEqual([report.searchReport.queries, report.collectionsReport.rows, report.recommendationsReport.rows], [[], [], []])
+})
+
+test('the parts of a store’s sales add up to what it sold', () => {
+  for (const snapshot of [sold, written.snapshot]) {
+    const split = revenueSplit(reportForSales(written, snapshot))
+    assert.equal(sum(Object.values(split)), snapshot.revenue)
+    assert.equal(split.search + split.collections + split.recommendations + split.other, snapshot.mcRevenue)
+    assert.ok(Object.values(split).every((part) => part >= 0))
+  }
 })
