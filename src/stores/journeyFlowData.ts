@@ -784,16 +784,16 @@ export function seedJourneyFlows(): Record<number, FlowNode[]> {
       'j2-c1': 4231, 'j2-c2': 4231, 'j2-c3': 4102, 'j2-c4': 3890,
       'j2-c5': 3811, 'j2-c6': 1892, 'j2-c7': 1919,
     }),
-    // Journey 3 keeps its original post-purchase graph (converted to the new shape).
+    // Journey 3 keeps its original post-purchase graph (converted to the new shape), with the journey's own 28,412 people.
     3: [
-      makeNode({ id: 'j3-n1', kind: 'product-purchased', subtitle: 'Any order with total > $0', contacts: 1240, config: { allProducts: true }, children: ['j3-n2'] }),
-      makeNode({ id: 'j3-n2', kind: 'delay', title: 'Wait 2 Hours', subtitle: 'Processing window', contacts: 1240, config: { months: 0, days: 0, hours: 2, minutes: 0 }, children: ['j3-n3'] }),
-      makeNode({ id: 'j3-n3', kind: 'send-email', title: 'Send: Thank You Email', subtitle: 'Subject: "Your order is confirmed! 🎉"', contacts: 1235, config: { content: 'Thank You Email' }, children: ['j3-n4'] }),
-      makeNode({ id: 'j3-n4', kind: 'delay', title: 'Wait 7 Days', subtitle: 'Allow delivery + use time', contacts: 1180, config: { months: 0, days: 7, hours: 0, minutes: 0 }, children: ['j3-n5'] }),
-      makeNode({ id: 'j3-n5', kind: 'yes-no', title: 'Opened Thank You Email?', subtitle: 'Check open event on Email #1', contacts: 1170, children: ['j3-n6', 'j3-n7'] }),
-      makeNode({ id: 'j3-n6', kind: 'send-email', title: 'Send: Review Request', subtitle: 'Subject: "How did we do? ⭐"', contacts: 690, children: ['j3-n8'] }),
-      makeNode({ id: 'j3-n7', kind: 'send-email', title: 'Resend: New Subject', subtitle: 'Subject: "One quick question 👋"', contacts: 480, children: ['j3-n8'] }),
-      makeNode({ id: 'j3-n8', kind: 'change-tags', title: 'Apply Tag: Reviewed', subtitle: 'Mark contact journey complete', contacts: 1170, config: { tag: 'Reviewed', operation: 'Apply tag' } }),
+      makeNode({ id: 'j3-n1', kind: 'product-purchased', subtitle: 'Any order with total > $0', contacts: 28412, config: { allProducts: true }, children: ['j3-n2'] }),
+      makeNode({ id: 'j3-n2', kind: 'delay', title: 'Wait 2 Hours', subtitle: 'Processing window', contacts: 28412, config: { months: 0, days: 0, hours: 2, minutes: 0 }, children: ['j3-n3'] }),
+      makeNode({ id: 'j3-n3', kind: 'send-email', title: 'Send: Thank You Email', subtitle: 'Subject: "Your order is confirmed! 🎉"', contacts: 28297, config: { content: 'Thank You Email' }, children: ['j3-n4'] }),
+      makeNode({ id: 'j3-n4', kind: 'delay', title: 'Wait 7 Days', subtitle: 'Allow delivery + use time', contacts: 28130, config: { months: 0, days: 7, hours: 0, minutes: 0 }, children: ['j3-n5'] }),
+      makeNode({ id: 'j3-n5', kind: 'yes-no', title: 'Opened Thank You Email?', subtitle: 'Check open event on Email #1', contacts: 27985, children: ['j3-n6', 'j3-n7'] }),
+      makeNode({ id: 'j3-n6', kind: 'send-email', title: 'Send: Review Request', subtitle: 'Subject: "How did we do? ⭐"', contacts: 16504, children: ['j3-n8'] }),
+      makeNode({ id: 'j3-n7', kind: 'send-email', title: 'Resend: New Subject', subtitle: 'Subject: "One quick question 👋"', contacts: 11481, children: ['j3-n8'] }),
+      makeNode({ id: 'j3-n8', kind: 'change-tags', title: 'Apply Tag: Reviewed', subtitle: 'Mark contact journey complete', contacts: 27891, config: { tag: 'Reviewed', operation: 'Apply tag' } }),
     ],
     4: withContacts(instantiateFrom(demoById['lapsed-buyer']!, 'j4'), {
       'j4-l1': 8912, 'j4-l2': 8860, 'j4-l3': 8710, 'j4-l4': 8654,

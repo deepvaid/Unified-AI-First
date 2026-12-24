@@ -325,8 +325,8 @@ function discard(): void {
     <template #actions>
       <v-btn variant="text" size="small" icon="external-link" :href="checkoutHref" target="_blank" rel="noopener" aria-label="Open the live checkout in a new tab" />
       <v-btn variant="outlined" size="small" :disabled="!dirty" @click="discardDialog = true">Discard</v-btn>
-      <v-btn color="primary" variant="flat" size="small" :prepend-icon="dirty ? 'rocket' : 'circle-check'" :disabled="!dirty" @click="publishDialog = true">
-        {{ dirty ? 'Publish' : 'Published' }}
+      <v-btn color="primary" variant="flat" size="small" prepend-icon="rocket" :disabled="!dirty" @click="publishDialog = true">
+        Publish
       </v-btn>
     </template>
 

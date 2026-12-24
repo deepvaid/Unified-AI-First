@@ -230,16 +230,15 @@ const voiceOwner = computed(() => (props.headerless ? 'copilot-page' : 'drawer')
 const surfaceVisible = computed(() => props.headerless || props.visible)
 
 // Feature surfaces can queue a prompt (copilot.openWithPrompt) — run it as soon
-// as this surface is visible so the panel never opens blank.
-watch(
-  [surfaceVisible, () => copilot.pendingPrompt],
-  ([visible, prompt]) => {
-    if (!visible || !prompt) return
-    const seeded = copilot.consumePendingPrompt()
-    if (seeded) processQuery(seeded)
-  },
-  { immediate: true },
-)
+// as this surface is visible so the panel never opens blank. One that was waiting
+// before this mounted runs once everything below is set up, not in the middle of it.
+function runPendingPrompt() {
+  if (!surfaceVisible.value || !copilot.pendingPrompt) return
+  const seeded = copilot.consumePendingPrompt()
+  if (seeded) processQuery(seeded)
+}
+watch([surfaceVisible, () => copilot.pendingPrompt], runPendingPrompt)
+onMounted(runPendingPrompt)
 
 watch(
   [surfaceVisible, () => copilot.resumeMessage],
