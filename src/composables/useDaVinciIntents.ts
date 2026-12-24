@@ -26,7 +26,11 @@ import { detectEngineKey, detectEnginePage, detectJourneyGoal, emailsAsked, jour
 import { displayName, matchProductName, productAsked } from '@/davinci/productMatch'
 import { chartPoints } from '@/davinci/revenueChart'
 import { revenuePeriod, type RevenuePeriod } from '@/davinci/revenuePeriod'
+import { moneyAsked, type MoneyFigure } from '@/davinci/moneyAsked'
 import { revenueSource } from '@/davinci/revenueSource'
+import type { LineKey } from '@/profit/statement'
+import { useProfitStore } from '@/stores/useProfit'
+import { useRefundsStore } from '@/stores/useRefunds'
 import { isoDate } from '@/segments/describedDates'
 import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
 import { PLACES, placeById, type Place } from '@/davinci/places'
@@ -347,6 +351,81 @@ export function useDaVinciIntents() {
   }
 
   /**
+   * A figure of the Profit report for the dates the question names: worked out by the report's own statement, so
+   * it is the one the dashboard's Net revenue card and the report show.
+   */
+  function buildMoney(figure: MoneyFigure, text: string, now: Date): DvIntentResult {
+    const answer = (reply: string, rest: Partial<DvIntentResult> = {}): DvIntentResult =>
+      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: ['Read your orders', 'Work out the figure'], ...rest })
+    const page = placeById(figure === 'refunds' ? 'analytics/refunds' : 'analytics/profit')!
+    const open = { cards: [placeCard([page])] }
+    if (revenueSource(text).counts) return answer(`I work that out for the whole business. ${page.label} splits it by sales channel.`, open)
+
+    const { phrase, filters, unread } = revenuePeriod(text, now)
+    if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
+    const window = getDateWindow(filters, now)
+    if (window.currentStart > now) return answer(`There is nothing to count ${phrase} yet: those dates are still to come.`)
+    const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
+    if (window.currentStart < firstDay) {
+      const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      return answer(`Your orders here go back to ${since}, so I can’t give you that ${phrase}.`, open)
+    }
+
+    const money = (value: number) => Math.abs(value).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+    const ago = (day: Date) => Math.round((startOfDay(now).getTime() - startOfDay(day).getTime()) / 86_400_000)
+    const read = (from: Date, to: Date) => {
+      const statement = useProfitStore().totalsFor(Math.max(0, ago(to)), ago(from) + 1)
+      const line = (key: LineKey) => Math.abs(statement.lines.find((entry) => entry.key === key)?.amount ?? 0)
+      const between = (day: string) => day >= isoDate(from) && day <= isoDate(to)
+      const refunds = figure === 'refunds' ? useRefundsStore().refunds.filter((refund) => between(refund.day.slice(0, 10))) : []
+      return { statement, line, refunds, refunded: refunds.reduce((sum, refund) => sum + refund.amount, 0) }
+    }
+    const current = read(window.currentStart, window.currentEnd)
+    const previous = canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
+    const amountOf = (period: typeof current): number => {
+      switch (figure) {
+        case 'net': return period.statement.revenue
+        case 'refunds': return period.refunded
+        case 'marketing': return period.line('marketing')
+        case 'fees': return period.line('paymentFees') + period.line('marketplaceFees')
+        case 'shipping': return period.line('shipping')
+        case 'cogs': return period.line('cogs')
+        case 'profit': return period.statement.contribution
+      }
+    }
+    const amount = amountOf(current)
+    const before = previous ? amountOf(previous) : 0
+    const change = before ? ((amount - before) / Math.abs(before)) * 100 : null
+    const compared = comparedWith(filters, window)
+    const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
+    const versus = change === null ? '' : `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}% on ${filters.rangePreset === 'last_7_days' ? 'the week before' : than}`
+    const when = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${dateSpan(window.currentStart, window.currentEnd)})`
+    const is = window.currentEnd >= now ? 'is' : 'was'
+    const { detail, netIncome } = current.statement
+    const estimate = figure === 'shipping' ? detail.shipping.estimated : figure === 'cogs' ? detail.cogs.estimated > 0 : false
+
+    const NAMES: Record<MoneyFigure, string> = {
+      net: 'Net revenue', refunds: 'Refunds', marketing: 'Ad spend', fees: 'Fees', shipping: 'Shipping and packaging', cogs: 'Cost of goods', profit: 'Contribution profit',
+    }
+    const reply = {
+      net: `Net revenue ${when} ${is} ${money(amount)}${versus}. That is what you kept of ${money(detail.revenue.booked)} in sales, after refunds, cancelled orders and tax.`,
+      refunds: `You gave back ${money(amount)} ${when}, in ${current.refunds.length} ${current.refunds.length === 1 ? 'refund' : 'refunds'}${versus}.`,
+      marketing: `You spent ${money(amount)} on ads ${when}${versus}.`,
+      fees: `Fees ${when} came to ${money(amount)}${versus}: ${money(current.line('paymentFees'))} for payments and ${money(current.line('marketplaceFees'))} to marketplaces.`,
+      shipping: `Shipping and packaging ${when} cost ${estimate ? 'about ' : ''}${money(amount)}${versus}, for ${detail.shipping.orders.toLocaleString('en-US')} orders.${estimate ? ' It is an estimate per order.' : ''}`,
+      cogs: `Cost of goods ${when} ${is} ${estimate ? 'about ' : ''}${money(amount)}${versus}.${estimate ? ' Products with no cost price are estimated.' : ''}`,
+      profit: `Contribution profit ${when} ${is} ${amount < 0 ? 'a loss of ' : ''}${money(amount)}${versus}: what is left of ${money(current.statement.revenue)} net revenue after goods, fees, shipping and ads.${
+        netIncome === null ? '' : ` After running costs and tax, net income is ${netIncome < 0 ? 'a loss of ' : ''}${money(netIncome)}.`}`,
+    }[figure]
+    return answer(reply, {
+      cards: [
+        { type: 'kpis', props: { kpis: [{ label: NAMES[figure], value: `${amount < 0 ? '−' : ''}${money(amount)}`, ...(change === null ? {} : { trend: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, trendUp: figure === 'net' || figure === 'profit' ? change >= 0 : undefined }), icon: figure === 'refunds' ? 'undo-2' : 'dollar-sign' }] } },
+        placeCard([page]),
+      ],
+    })
+  }
+
+  /**
    * The period the question names (src/davinci/revenuePeriod.ts), the last 7 days when it names none,
    * against the dates before it: the same orders and the same date rules as the dashboard's own cards.
    */
@@ -362,6 +441,8 @@ export function useDaVinciIntents() {
     }
 
     const now = new Date()
+    const figure = moneyAsked(text)
+    if (figure) return buildMoney(figure, text, now)
     const source = revenueSource(text)
     if (source.elsewhere) {
       const summary = placeById('analytics/sales-summary')!
@@ -475,7 +556,7 @@ export function useDaVinciIntents() {
           type: 'kpis',
           props: {
             kpis: [
-              { label: 'Revenue', value: money(current.revenue), ...trend(current.revenue, uneven ? undefined : previous?.revenue), icon: 'dollar-sign' },
+              { label: 'Revenue (gross)', value: money(current.revenue), ...trend(current.revenue, uneven ? undefined : previous?.revenue), icon: 'dollar-sign' },
               { label: 'Orders', value: count(current.orders), ...trend(current.orders, uneven ? undefined : previous?.orders), icon: 'shopping-cart' },
               { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous && !uneven ? aov(previous) : undefined), icon: 'receipt' },
             ],

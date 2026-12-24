@@ -13,6 +13,7 @@ import { namesProductKind } from '../composables/useCatalogGenerator.ts'
 import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
 import { isSignOff } from './phrases.ts'
+import { moneyAsked } from './moneyAsked.ts'
 import { matchPlaces } from './places.ts'
 import { NAMES_DATES } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
@@ -113,7 +114,9 @@ const REVENUE_STATUS = /\b(?:how(?:'s| is| are| was| were| did| has| have| does|
 const REVENUE_PERIOD = /\b(?:today|yesterday|so far|to date|this (?:week|month|quarter|year)|(?:last|past) (?:week|month|quarter|year|\d+ days?)|mtd|ytd|wtd|black friday|cyber monday)\b/
 /** "Revenue in November", "sales since 1 December". */
 const REVENUE_MONTH = new RegExp(`\\b(?:in|during|for|since|on|between|from) (?:the month of )?(?:\\d{1,2}(?:st|nd|rd|th)? )?${MONTH}`)
-const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|my (?:store|shop|business))\b/
+const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|my (?:store|shop|business))\b[^.]*\b(?:ma(?:ke|de)|making|sell|sold|selling|earn(?:ed|ing)?|t(?:ake|ook|aken)|taking|br(?:ing|ought)|bringing|gross(?:ed)?|do|done|doing)\b/
+/** A figure of the Profit report, asked for as one: "how much did we spend on ads", "net revenue this week". */
+const ASKS_FIGURE = /\bhow (?:much|many)\b|\bwhat(?:'s| is| are| was| were| did)\b|\bhow(?:'s| is| was| are)\b|\b(?:show|tell|give) me\b|^(?:my |our |the |total )?(?:net|profit|refunds|ad spend|fees)\b/
 /** "How many orders did we get today?": counted with the revenue. Orders in a state ("waiting to be shipped") are another count. */
 const ORDER_COUNT = /\b(?:how many|number of) (?:new )?(?:orders|sales)\b/
 const ORDER_STATE = /\b(?:wait(?:ing)?|await(?:ing)?|pending|open|unfulfilled|unshipped|ship(?:ped)?|sent|send|deliver(?:ed)?|return(?:s|ed)?|refund(?:s|ed)?|cancel(?:led|ed)?|unpaid|paid|draft|need|by|per|each)\b/
@@ -137,6 +140,12 @@ function isRevenueStatus(t: string): boolean {
   if (HOW_MUCH.test(t)) return true
   if (ORDER_COUNT.test(t)) return !ORDER_STATE.test(t)
   return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t))
+}
+
+/** "How much did we refund last month?": answered with that figure, never with revenue. */
+function isMoneyStatus(t: string): boolean {
+  if (!moneyAsked(t) || DIAGNOSTIC.test(t) || ADVICE.test(t) || CONTENT.test(t)) return false
+  return ASKS_FIGURE.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t)
 }
 
 const SEGMENT_NOUN = /\b(?:segments?|audiences?|cohorts?|group of)\b|\b(?:vip|loyal|best|top) (?:customers?|buyers?|shoppers?|subscribers?)\b/
@@ -178,7 +187,7 @@ export function classifyIntent(text: string): DvIntentKind {
 
   if (ENGINE.test(t)) return 'engine'
   if (!isReviewQuestion && !howTo && !asksForAnswer && isProductAsk(t) && !NOT_PRODUCT_COPY.test(t)) return 'product'
-  if (isRevenueStatus(t)) return 'revenue'
+  if (isRevenueStatus(t) || isMoneyStatus(t)) return 'revenue'
   if (!isReviewQuestion && isSegmentCreate(t)) return 'segment'
   return 'fallback'
 }
