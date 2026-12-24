@@ -159,7 +159,7 @@ export function useDaVinciSetupOnboarding() {
     const names = tiers.map(([cloud, tier]) => planTierName(cloud, tier))
     const planLine = names.length ? joinList(names) : 'your Maropost plan'
     return {
-      reply: `Payment confirmed — your plan is live: ${planLine}. Let’s get it earning its keep. I’ve lined up the setup tasks for what you bought — I’ll guide each one and take you to the right page; you make every change.`,
+      reply: `Payment confirmed — your plan is live: ${planLine}. Let’s get it earning its keep. I’ve lined up the setup tasks for what you bought${plg.trialClouds.length ? ' and what is still on your trial' : ''} — I’ll guide each one and take you to the right page; you make every change.`,
       speech: 'Your plan is live. I’ve lined up your setup path — we’ll take it one step at a time.',
     }
   }

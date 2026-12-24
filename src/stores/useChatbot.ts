@@ -786,7 +786,7 @@ export const useChatbotStore = defineStore('chatbot', () => {
     const live = chatbots.value.filter((bot) => bot.status !== 'Archived')
     const limit = plg.entitlements.chatbotLimit
     return plg.hasExplicitState
-      ? { used: plg.active.usage.chatbots.used + live.filter((bot) => !isDemoBot(bot) && !untouched.has(bot.id)).length, limit }
+      ? { used: plg.usage.chatbots.used + live.filter((bot) => !isDemoBot(bot) && !untouched.has(bot.id)).length, limit }
       : { used: live.length, limit: limit === 0 ? 0 : MAX_CHATBOTS }
   })
 
