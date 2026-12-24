@@ -28,14 +28,18 @@ export const paidClouds = (state: PlgAccountState): PlgCloud[] => CLOUDS.filter(
 export const trialOver = (state: PlgAccountState, now = Date.now()): boolean =>
   state.status === 'trial_expired' || new Date(state.trialEndsAt).getTime() <= now
 
+/** The trial's clouds that are not paid for, while the trial of an account someone signed up for runs. */
+export const cloudsOnTrial = (state: PlgAccountState, signedUp: boolean, now = Date.now()): PlgCloud[] =>
+  signedUp && !trialOver(state, now) ? TRIAL_CLOUDS.filter((cloud) => !state.tiers[cloud]) : []
+
 /**
- * The clouds a plan opens: the ones paid for, or the trial's until it ends. Null leaves the account as it
- * is: a demo account shown as a trial (`?plg=trial-d3`) is a view of the trial, not an account on one.
+ * The clouds a plan opens: the ones paid for, and the trial's until it ends, also when one was bought
+ * early. Null leaves the account as it is: a demo account shown as a trial (`?plg=trial-d3`) is a view of
+ * the trial, not an account on one.
  */
 export function cloudsHeld(state: PlgAccountState, signedUp: boolean): readonly PlgCloud[] | null {
-  if (state.mode === 'paid') return paidClouds(state)
-  if (!signedUp) return null
-  return trialOver(state) ? [] : TRIAL_CLOUDS
+  if (state.mode !== 'paid' && !signedUp) return null
+  return [...paidClouds(state), ...cloudsOnTrial(state, signedUp)]
 }
 
 /** Every cloud's term after buying some of them: the bought ones start today, the others keep theirs. */

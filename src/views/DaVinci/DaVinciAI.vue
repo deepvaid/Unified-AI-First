@@ -23,7 +23,7 @@ const plg = usePlgStore()
 const merchandising = useMerchandisingStore()
 
 const hasDavinciAi = computed(() => plg.entitlements.davinciAi)
-const aiTokenUsage = computed(() => plg.active.usage.aiTokens)
+const aiTokenUsage = computed(() => plg.usage.aiTokens)
 const aiTokenHint = computed(() =>
   aiTokenUsage.value.limit === -1
     ? 'Unlimited on your plan'
