@@ -5,7 +5,7 @@
 //
 // Pure: node:test loads it (tests/marketplace/). Imports by relative .ts path.
 
-import { CATALOGUE, type Category } from '../business/catalogue.ts'
+import { CATALOGUE, isSent, type Category } from '../business/catalogue.ts'
 import { code, digits, hashOf, sequence } from './random.ts'
 
 export type MarketplaceId = 'amazon-us' | 'walmart-us' | 'ebay-us' | 'tiktok-us' | 'amazon-au' | 'ebay-au' | 'temu-au'
@@ -84,7 +84,7 @@ export function formatMoney(amount: number, currency: Marketplace['currency']): 
  * (index 0), the in-store services and the gift card stay off marketplaces.
  */
 export const LISTABLE_INDEXES: readonly number[] = CATALOGUE.flatMap((item, index) =>
-  index === 0 || /Tune-Up|Repair|Gift Card/.test(item.name) ? [] : [index])
+  index === 0 || !isSent(item) ? [] : [index])
 
 // ── Category mapping (the Cresco "Map your catalogue" step) ──────────────────
 
