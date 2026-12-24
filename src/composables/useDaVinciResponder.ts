@@ -10,7 +10,7 @@ import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, splitRequests } from '@/davinci/followOn'
-import { asksForNewProduct, routePrompt, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
+import { asksForNewProduct, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, timeBasisLabel } from '@/davinci/widgetRequest'
 import { getAvailableMetrics } from '@/stores/dashboards/metricCatalog'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
@@ -82,6 +82,9 @@ export function draftCountLabel(count: number): string {
 export function draftIntro(count: number, dashboardName: string): string {
   return `Here’s ${draftCountLabel(count)} I drafted for ${dashboardName}. Select Add widget to review and confirm.`
 }
+
+/** Answers a short message after them can change: "and last month?", "make it over $1,000", "make it shorter" (src/davinci/followOn.ts). */
+const CHANGEABLE = new Set<DvIntentKind>(['revenue', 'segment', 'product'])
 
 export function useDaVinciResponder() {
   const copilot = useCopilotStore()
@@ -338,7 +341,7 @@ export function useDaVinciResponder() {
       return fromIntentResult(advice)
     }
     const intent = replyPlan.route?.lane === 'intent' ? replyPlan.route.intent : null
-    return fromIntentResult(intents.handle(request), intent === 'revenue' ? request : undefined)
+    return fromIntentResult(intents.handle(request), intent && CHANGEABLE.has(intent) ? request : undefined)
   }
 
   // ── 4. After a draft is added ──────────────────────────────────────────────

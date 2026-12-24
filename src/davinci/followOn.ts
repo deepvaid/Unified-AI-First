@@ -24,12 +24,50 @@ function beside(text: string): string {
 
 const BARE_MONTH = new RegExp(`^${MONTH}`)
 
+// "Tell me how you'd change it", Da Vinci says under a segment, and "ask me to adjust the tone" under a description.
+const CHANGE_LEAD = /^(?:(?:ok(?:ay)?|and|so|then|now|no|yes|actually|please|but)\b[,.!]?\s+)*(?:(?:can|could) you (?:please )?)?(?:(?:make|change|set|turn) (?:it|that|this)(?: to| into)?|(?:what|how) about|try|use|only)?\s*/
+const MONEY = /(?:over|above|more than|at least|under|below|less than|at most|up to)?\s*[$€£]\s?\d[\d,]*/
+const WINDOW = /(?:(?:in|over|within|for|from) )?(?:the )?(?:last |past |previous )?(?:\d+|two|three|four|six|twelve|a|one) ?(?:days?|weeks?|months?|years?)/
+const LIMIT = /^(?:over|above|more|at|under|below|less|up)/
+
+/** "Make it over $1,000", "in the last 60 days instead": the segment before it with that amount or that window. */
+function segmentChange(said: string, about: string): string | null {
+  const change = said.replace(CHANGE_LEAD, '').replace(/^(?:who |that )?spent /, '').replace(/ (?:instead|please|then)$/, '').trim()
+  const whole = (pattern: RegExp) => new RegExp(`^${pattern.source}$`).test(change)
+  if (whole(MONEY)) {
+    const amount = LIMIT.test(change) ? change : `over ${change}`
+    return new RegExp(MONEY.source, 'i').test(about) ? about.replace(new RegExp(MONEY.source, 'i'), ` ${amount}`).replace(/ {2,}/g, ' ') : `${about} who spent ${amount}`
+  }
+  if (whole(WINDOW)) {
+    const days = /\d+ ?(?:day|week|month|year)s?|(?:two|three|four|six|twelve|a|one) (?:day|week|month|year)s?/i
+    const said = days.exec(change)![0]
+    return days.test(about) ? about.replace(days, said) : `${about} in the last ${said}`
+  }
+  return null
+}
+
+/** Words for a tone the copy can be written in (src/composables/useCatalogGenerator.ts), as merchants say them. */
+const TONES: Array<[RegExp, string]> = [
+  [/\b(?:funn(?:y|ier)|fun|playful|cheeky|light(?:er)?|casual|friendl(?:y|ier)|warm(?:er)?|wittier|witty)\b/, 'playful'],
+  [/\b(?:premium|luxur(?:y|ious)|elegant|refined|elevated|professional|formal|serious|classier|classy)\b/, 'premium'],
+  [/\b(?:short(?:er)?|brief(?:er)?|concise|punch(?:y|ier)|tighter)\b/, 'short'],
+]
+
+/** "Make it funnier", "shorter please": the description before it, in that tone. */
+function toneChange(said: string, about: string): string | null {
+  const change = said.replace(CHANGE_LEAD, '')
+  if (change.split(' ').length > 6 || !/^(?:(?:a |the )?(?:bit |little |lot |much |more |sound |tone |in |even )*)/.test(change)) return null
+  const tone = TONES.find(([words]) => words.test(change))?.[1]
+  return tone ? `${about.replace(/, in a (?:playful|premium|short) tone$/, '')}, in a ${tone} tone` : null
+}
+
 /** "Show it as a bar chart", "as a line chart please". */
 const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.*?\b)?(?:it |that |this |them )?(?:as|in|into) (?:a|an) (.*\b(?:chart|graph|table|donut|pie|line|bars?|columns?)\b)/
 
 /**
  * The message as a request that stands on its own. `about` is what the answer before it was about, as a
- * request ("How's revenue this week?", "Show open rate over time"); null when it was neither revenue nor a chart.
+ * request ("How's revenue this week?", "Show open rate over time", "Create a segment of…"); null when it was
+ * something nothing can be changed about.
  */
 export function followOn(text: string, about: string | null): string {
   if (!about) return text
@@ -39,6 +77,9 @@ export function followOn(text: string, about: string | null): string {
   const chart = AS_A_CHART.exec(said)?.[1]
   if (chart) return ofRevenue ? `Show revenue over time as a ${chart}` : `${about.replace(/ as an? .*$/i, '')} as a ${chart}`
 
+  const intent = classifyIntent(about)
+  if (intent === 'segment') return segmentChange(said, about) ?? text
+  if (intent === 'product') return toneChange(said, about) ?? text
   if (!ofRevenue) return text
   const change = said.replace(LEAD, '').replace(BARE_MONTH, 'in $&')
   if (!change || beside(change)) return text

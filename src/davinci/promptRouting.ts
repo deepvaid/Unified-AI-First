@@ -144,6 +144,8 @@ const PEOPLE_WHO = /\b(?:people|customers|contacts|subscribers|shoppers|buyers|e
 const SEGMENT_VERB = /\b(?:build|create|make|set ?up|define|save|start|draft|generate|want|need|find|list|show)\b/
 /** A making verb with a segment as its object, close by — "create a segment of…", "build an audience for…". */
 const SEGMENT_MAKE = /\b(?:build|create|make|set ?up|define|save|draft|generate)\b[^.]{0,30}\b(?:segments?|audiences?|cohorts?)\b/
+/** "Create a segment of people who clicked my last campaign", "… for my Black Friday campaign": the segment is what is made. */
+const SEGMENT_FIRST = /^(?:(?:please|now|then)\s+)*(?:(?:can|could|would|will) (?:you|u)\s+)?(?:please\s+)?(?:(?:i(?:'d| would)? (?:want|need|like)(?: to)?|let'?s)\s+)?(?:(?:build|create|make|set ?up|define|save|draft|generate|need|want)\s+)?(?:me\s+)?(?:an?|the|my|new|another)\s+(?:(?!campaign|newsletter|promo)[\w-]+\s+){0,3}(?:segments?|audiences?|cohorts?)\b(?!\s+(?:campaign|newsletter))/
 const isSegmentCreate = (t: string): boolean => (SEGMENT_NOUN.test(t) || (PEOPLE_WHO.test(t) && !CONTENT.test(t.replace(/\b(?:an? )?e-?mails?\b/g, '')))) && SEGMENT_VERB.test(t) && !isQuestion(t)
 
 export function classifyIntent(text: string): DvIntentKind {
@@ -159,9 +161,11 @@ export function classifyIntent(text: string): DvIntentKind {
   // advisor, not briefs for the campaign wizard.
   // Any question ("What time should I send my campaign?", "Do I need a campaign for Black Friday?")
   // wants an answer, not a wizard.
-  const isReviewQuestion = REVIEW_QUESTION.test(t)
+  // Read outside what describes people: "customers who did not buy" and "people who were inactive" ask nothing.
+  const isReviewQuestion = REVIEW_QUESTION.test(t.replace(/\b(?:who|whose|that (?:have|has|had|did|were|was|are))\b.*$/, ' '))
   const howTo = isHowTo(t)
   const asksForAnswer = isQuestion(t) || isNotABrief(t)
+  if (SEGMENT_FIRST.test(t) && !asksForAnswer && !howTo) return 'segment'
   const forCampaign = t.replace(CAMPAIGN_METRIC, ' ')
   if (!isReviewQuestion && !howTo && !asksForAnswer && asksToMake(t) && (CAMPAIGN_A.test(forCampaign) || CAMPAIGN_B.test(forCampaign))) return 'campaign'
 

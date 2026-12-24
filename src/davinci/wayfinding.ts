@@ -20,11 +20,16 @@ const HARD_WAY = /^(?:please |can you |could you )?(?:take|bring|get) me (?:too?
  */
 const SOFT_WAY = /\bwhere (?:do|can) i (?:see|view|check|look at|track)\b|\bshow me (?:the |my )?.*\b(?:page|screen|settings|list)\b|^open\b/i
 
+/** Words about people: "customers who don't open my emails" describes them, and asks for no page. */
+const OF_PEOPLE = /\b(?:who|whom|people|those|anyone|everyone|customers?|contacts?|subscribers?|shoppers?|buyers?)\b/i
+
 export type WayStrength = 'hard' | 'soft'
 
 export function asksTheWay(text: string): WayStrength | null {
   const said = text.trim()
-  return HARD_WAY.test(said) ? 'hard' : SOFT_WAY.test(said) ? 'soft' : null
+  const hard = HARD_WAY.exec(said)
+  if (hard && !OF_PEOPLE.test(said.slice(0, hard.index))) return 'hard'
+  return SOFT_WAY.test(said) ? 'soft' : null
 }
 
 /** The places a request asks the way to: none unless it asks the way at all. */

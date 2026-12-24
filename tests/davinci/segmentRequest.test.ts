@@ -164,3 +164,24 @@ test('an account with no segments still gets a size, and estimates are round num
   assert.ok(empty.size > 0)
   assert.equal(answerSegmentRequest("customers who haven't purchased in 60 days", SEGMENTS).size % 10, 0)
 })
+
+test('a stricter segment never holds more than the one it narrows', () => {
+  const size = (text: string) => answerSegmentRequest(text, SEGMENTS).size
+  const spent = [500, 700, 800, 1000, 5000].map((amount) => size(`Create a segment of customers who spent over $${amount}`))
+  for (let i = 1; i < spent.length; i++) assert.ok(spent[i]! < spent[i - 1]!, spent.join(' > '))
+  const vip = size('Create a segment of my VIP customers')
+  assert.ok(size('Create a segment of VIP customers who have not ordered in 90 days') < vip)
+  assert.ok(size('Create a segment of customers who spent over $700 and ordered in the last 30 days') < size('Create a segment of customers who spent over $700'))
+})
+
+test('a segment takes the name it is given', () => {
+  for (const [text, name] of [
+    ['Create a segment named "Big Spenders" for customers who spent over $800', 'Big Spenders'],
+    ['Create a segment called Winter buyers of people who ordered in the last 30 days', 'Winter buyers'],
+    ['Build a segment of repeat buyers and call it Regulars', 'Regulars'],
+    ['Create a segment of VIP customers who have not ordered in 90 days', 'VIP customers + No orders · 90 days'],
+  ] as const) {
+    const { spec, unused } = specFor(text, TODAY)
+    assert.deepEqual([spec?.name, unused], [name, []], text)
+  }
+})

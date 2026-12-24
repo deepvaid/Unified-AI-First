@@ -53,3 +53,16 @@ test('two requests in one message: the first is answered, the second is offered'
     'Create a journey called "Hello and create"',
   ]) assert.equal(split(one).next, null, one)
 })
+
+test('a segment and a description can be changed by a short message after them', () => {
+  const spent = 'Create a segment of customers who spent over $500'
+  for (const [text, about, request] of [
+    ['make it over $1,000', spent, 'Create a segment of customers who spent over $1,000'],
+    ['What about $750?', spent, 'Create a segment of customers who spent over $750'],
+    ['in the last 60 days instead', "Create a segment of customers who haven't purchased in 90 days", "Create a segment of customers who haven't purchased in 60 days"],
+    ['only in the last 30 days', 'Build a segment of repeat buyers', 'Build a segment of repeat buyers in the last 30 days'],
+    ['make it funnier', 'Write a product description for a beeswax candle', 'Write a product description for a beeswax candle, in a playful tone'],
+    ['shorter please', 'Write a product description for a beeswax candle, in a playful tone', 'Write a product description for a beeswax candle, in a short tone'],
+  ] as const) assert.equal(followOn(text, about), request, text)
+  for (const text of ['who spent the most?', "How's revenue this week?", 'thanks', 'Create a segment of people in Texas', 'save it']) assert.equal(followOn(text, spent), text, text)
+})
