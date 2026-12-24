@@ -52,7 +52,7 @@ export interface SaleFact {
   payment: PaymentKind
   /** A sale paid in more than one way: what each way paid. Absent: `payment` paid it all. */
   payments?: Array<{ kind: PaymentKind; amount: number }>
-  /** A web or marketplace order that was paid for and has left the warehouse: it cost a label and a box, also when it was refunded since. */
+  /** A web or marketplace order with something to send that was paid for and has left the warehouse: it cost a label and a box, also when it was refunded since. */
   shipped: boolean
   /** The ad source that brought it, if one did. */
   paidSource: PaidSource | null
@@ -155,6 +155,9 @@ export function costShares(all: readonly SaleFact[]): Record<Book, number> {
 const PAYMENT_GROUPS: Array<{ kind: PaymentKind; label: string; rate: string }> = [
   { kind: 'card', label: 'Cards and wallets', rate: PAYMENT_RATES.card.label },
   { kind: 'paypal', label: 'PayPal', rate: PAYMENT_RATES.paypal.label },
+  { kind: 'klarna', label: 'Klarna', rate: PAYMENT_RATES.klarna.label },
+  { kind: 'afterpay', label: 'Afterpay', rate: PAYMENT_RATES.afterpay.label },
+  { kind: 'affirm', label: 'Affirm', rate: PAYMENT_RATES.affirm.label },
   { kind: 'none', label: 'Cash, gift cards and transfers', rate: 'No fee' },
 ]
 

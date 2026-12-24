@@ -338,3 +338,29 @@ test('a payment fee is counted once a gateway took the money: cancelling and ref
   assert.equal(commerce.refundOrder(990012, '100.00', 'Goodwill').ok, true)
   near(3.2, 'a bank transfer refunded')
 })
+
+test('an order costs shipping when something in it is sent: not for a gift card or a service alone, and pay later has its own fee', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const [gift, tune, lock] = [/Gift Card/, /Tune-Up/, /Lock/].map((name) => commerce.products.find((p) => p.publishStatus !== 'Draft' && name.test(p.name))!)
+  const buy = (id: number, items: { name: string; sku?: string; id: number }[], method = 'Visa ending 4242') => {
+    commerce.createCheckoutOrder({
+      id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
+      lineItems: items.map((p, i) => ({ id: i + 1, product: p.name, sku: p.sku, price: '50.00', productId: p.id, qty: 1 })), total: (50 * items.length).toFixed(2), shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+      payment: { paymentStatus: 'Paid', paymentId: '', paymentMethod: method, provider: 'stripe' },
+    } as never)
+    commerce.markOrderFulfilled(id)
+    assert.match(commerce.shownFulfillmentOf(commerce.getOrderById(id)!).status, /Shipped|Fulfilled|Delivered/)
+  }
+  const sent = () => profit.statementFor(0).detail.shipping.orders
+  const start = sent()
+  buy(990021, [gift!])
+  buy(990022, [gift!, tune!])
+  assert.equal(sent(), start)
+  buy(990023, [tune!, lock!], 'Klarna')
+  assert.equal(sent(), start + 1)
+  const klarna = profit.statementFor(0).detail.paymentFees.find((group) => group.label === 'Klarna')!
+  assert.deepEqual([klarna.payments, klarna.charged, klarna.rate], [1, 100, '5.99% + 30¢'])
+  assert.ok(Math.abs(klarna.fee - 6.29) < 1e-9)
+})

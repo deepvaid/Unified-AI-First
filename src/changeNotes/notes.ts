@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'pay-later-fees-and-nothing-to-send',
+    date: '2026-12-24',
+    title: 'Profit: pay-later fees at their own rate, and no shipping on a gift card',
+    body: 'Klarna, Afterpay and Affirm payments now cost what Maropay lists for them, about 6%, on rows of their own under Payment fees. An order of gift cards or services alone no longer has a shipping cost, because nothing is sent.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
     id: 'payment-fees-stay-after-a-refund',
     date: '2026-12-24',
     title: 'Profit keeps the payment fee of a refunded order',
