@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'sidebar-tooltip-text',
+    date: '2026-12-24',
+    title: 'The side menu’s arrow says only what it does',
+    body: 'Its tooltip reads “Expand sidebar” or “Collapse sidebar”. Before, a dot and a bracket followed the words. The [ key still opens and closes the menu.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'renewals-on-hold',
     date: '2026-12-24',
     title: 'A renewal waiting for stock says On hold',
