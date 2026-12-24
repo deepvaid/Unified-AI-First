@@ -893,6 +893,11 @@ function finishNameStep() {
   settleTimer = setTimeout(() => {
     settleTimer = null
     settling.value = false
+    // The card took the focus with it. Once the page takes keys again, they land on the mic, or on the
+    // message box where there is no voice input, unless the visitor is somewhere already.
+    nextTick(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>('.dvx__centermic:enabled, .dvx__input')?.focus()
+    })
   }, 350)
   seedGreeting(false)
   armTip()

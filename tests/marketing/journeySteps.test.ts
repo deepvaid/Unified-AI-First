@@ -1,12 +1,12 @@
-// A step in a journey changes places with its neighbour, inside its own run.
+// A journey's steps: what each asks for, and where one can go.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 
 register('../support/appImports.mjs', import.meta.url)
 
-const { makeNode } = await import('@/stores/journeyFlowData')
-const { buildSegments, canMoveStep, swapWithNext } = await import('@/composables/useFlowTree')
+const { catalogByKind, fieldError, makeNode, nameTrigger } = await import('@/stores/journeyFlowData')
+const { addNodeAfter, buildSegments, canMoveStep, swapWithNext } = await import('@/composables/useFlowTree')
 
 /** Trigger, email, SMS, then a yes/no split with two steps under Yes and none under No, then two steps and End. */
 const flow = () => [
@@ -53,4 +53,48 @@ test('no step passes the trigger, a split or the End', () => {
   ])
   for (const id of ['start', 'sms', 'split', 'join2', 'end', 'nothing']) swapWithNext(nodes, id)
   assert.deepEqual(nodes, flow())
+})
+
+test('a step added at an End goes in before it, for everything that led there', () => {
+  const nodes = [
+    makeNode({ id: 'start', kind: 'new-subscription', children: ['split'] }),
+    makeNode({ id: 'split', kind: 'yes-no', children: ['yes', 'end'] }),
+    makeNode({ id: 'yes', kind: 'send-email', children: ['end'] }),
+    makeNode({ id: 'end', kind: 'end' }),
+  ]
+  const sms = addNodeAfter(nodes, 'end', catalogByKind['send-sms']!)
+  assert.deepEqual(run(nodes), ['start', 'split', sms.id, 'end'])
+  assert.deepEqual(yes(nodes), ['yes'])
+  assert.deepEqual(nodes.find((n) => n.id === 'end')!.children, [])
+  const split = addNodeAfter(nodes, 'end', catalogByKind['yes-no']!)
+  assert.deepEqual(split.children, ['end', 'end'])
+  assert.deepEqual(run(nodes), ['start', 'split', sms.id, split.id, 'end'])
+})
+
+test('a delay is never less than nothing', () => {
+  for (const field of catalogByKind['delay']!.fields) {
+    assert.equal(fieldError(field, '-5'), 'Enter 0 or more.', field.key)
+    assert.equal(fieldError(field, '0'), '')
+    assert.equal(fieldError(field, 3), '')
+  }
+})
+
+test('Product Purchased asks for products only while it is not for all of them', () => {
+  const products = catalogByKind['product-purchased']!.fields.find((f) => f.key === 'products')!
+  assert.equal(fieldError(products, [], { allProducts: false }), 'Select Products is required')
+  assert.equal(fieldError(products, [], { allProducts: true }), '')
+  assert.equal(fieldError(products, ['Helmet'], { allProducts: false }), '')
+})
+
+test('a trigger set up under its starting name is called what it is; a name the merchant gave stays', () => {
+  const trigger = (patch: object) => makeNode({ id: 't', kind: 'new-subscription', title: 'Choose a trigger', subtitle: 'Click to configure when contacts enter', ...patch })
+  const named = (patch: object) => {
+    const node = trigger(patch)
+    nameTrigger(node)
+    return [node.title, node.subtitle]
+  }
+  assert.deepEqual(named({}), ['New Subscription', 'Contact joins a list'])
+  assert.deepEqual(named({ configured: false }), ['Choose a trigger', 'Click to configure when contacts enter'])
+  assert.deepEqual(named({ title: 'Joined the club' }), ['Joined the club', 'Click to configure when contacts enter'])
+  assert.deepEqual(named({ subtitle: 'Newsletter' }), ['New Subscription', 'Newsletter'])
 })

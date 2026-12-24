@@ -45,9 +45,10 @@ export function storeRefundSaid(orderId: number, locationId: string, sellerId: s
   return said(pick(STORE_REASONS, hashOf(`refund-reason:${orderId}`)), hashOf(`refund-by:${orderId}`) % 2 ? sellerId : manager)
 }
 
-/** A refund on a web order. A marketplace gives its buyers their money back itself. */
-export function webRefundSaid(orderId: number, salesChannel: string, isMarketplace: boolean): Said {
-  return isMarketplace
-    ? said(MARKETPLACE_REASONS[returnReasonOf(orderId)] ?? 'Other', salesChannel)
-    : said(pick(WEB_REASONS, hashOf(`refund-reason:${orderId}`)), WEB_TEAM[hashOf(`refund-by:${orderId}`) % WEB_TEAM.length]!)
+/** A refund on a web order, by whether it was `sent`. A marketplace gives its buyers their money back itself. */
+export function webRefundSaid(orderId: number, salesChannel: string, isMarketplace: boolean, sent: boolean): Said {
+  const by = isMarketplace ? salesChannel : WEB_TEAM[hashOf(`refund-by:${orderId}`) % WEB_TEAM.length]!
+  // Nobody has had an order that never left in their hands, so nothing can be wrong with it.
+  if (!sent) return said('Changed mind', by)
+  return said(isMarketplace ? MARKETPLACE_REASONS[returnReasonOf(orderId)] ?? 'Other' : pick(WEB_REASONS, hashOf(`refund-reason:${orderId}`)), by)
 }

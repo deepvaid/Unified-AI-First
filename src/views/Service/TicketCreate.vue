@@ -195,11 +195,11 @@ function saveContact() {
           :hint="orderHint"
           persistent-hint
         ></v-autocomplete>
-        <v-select v-model="form.type" :items="settings.typeNames" label="Type" clearable></v-select>
-        <v-select v-model="form.channel" :items="TICKET_CHANNELS" label="Channel" clearable></v-select>
+        <v-select v-model="form.type" :items="settings.typeNames" label="Type" :clearable="!!form.type"></v-select>
+        <v-select v-model="form.channel" :items="TICKET_CHANNELS" label="Channel" :clearable="!!form.channel"></v-select>
         <v-select v-model="form.status" :items="TICKET_STATUSES" label="Status"></v-select>
         <v-select v-model="form.priority" :items="TICKET_PRIORITIES" label="Priority"></v-select>
-        <v-select v-model="form.assignee" :items="settings.agentNames" label="Agent" clearable :hint="agentHint" persistent-hint></v-select>
+        <v-select v-model="form.assignee" :items="settings.agentNames" label="Agent" :clearable="!!form.assignee" :hint="agentHint" persistent-hint></v-select>
         <v-select v-model="form.tags" :items="settings.tagNames" label="Tags" multiple chips>
           <template #chip="{ item }">
             <span class="d-inline-flex" @mousedown.stop @click.stop>

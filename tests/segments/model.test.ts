@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { webOrderFacts } from '../../src/business/orders.ts'
+import { BUSINESS } from '../../src/business/profile.ts'
 import {
   blankCriterion, countForModel, criterionProblems, criterionShare, describeModel, emptyRules, estimateMatches, isCriterionComplete, modelKey, summarizeCriterion, toBuilderRules, toStoredRules,
   valueKind, type StoredCriterion,
@@ -142,4 +144,21 @@ test('a segment needs a criterion in every rule', () => {
   assert.equal(emptyRules({ includeAllActive: false, rules: [] }), 1)
   assert.equal(emptyRules({ includeAllActive: true, rules: [{ connector: 'AND', criteria: [] }, { connector: 'AND', criteria: [c({})] }] }), 1)
   assert.equal(emptyRules({ includeAllActive: false, rules: [{ connector: 'AND', criteria: [c({})] }] }), 0)
+})
+
+test('who bought in the last days is about as many as the shop’s own orders say', () => {
+  const orders = webOrderFacts()
+  const buyers = (days: number, over = 0) => new Set(orders.filter((o) => o.daysAgo < days && o.total > over).map((o) => o.customer ?? `store ${o.id}`)).size
+  const placed = (patch: Partial<StoredCriterion>) => c({ category: 'Purchase Activity', field: 'Placed Orders', recency: 'In The Past', ...patch })
+  const over = { optionalFilters: ['Monetary Value'], monetaryValue: '250' }
+  const near = (criterion: StoredCriterion, real: number) => {
+    const count = criterionShare(criterion) * BUSINESS.contacts
+    assert.ok(count > real * 0.6 && count < real * 1.6, `${summarizeCriterion(criterion, 'string')}: ${Math.round(count)}, and the orders say ${real}`)
+  }
+  for (const days of [14, 30, 60]) near(placed({ recencyValue: String(days) }), buyers(days))
+  near(placed({ recencyValue: '60', ...over }), buyers(60, 250))
+  // Those who did not buy are the others.
+  const share = (patch: Partial<StoredCriterion>) => criterionShare(placed({ recencyValue: '60', ...patch }))
+  assert.ok(Math.abs(share({}) + share({ frequency: 'Nothing' }) - 1) < 1e-9)
+  assert.ok(share({ frequency: 'At Least', frequencyValue: '2' }) < share({}))
 })

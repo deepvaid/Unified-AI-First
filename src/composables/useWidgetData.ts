@@ -513,11 +513,11 @@ export function useWidgetData(
       }
       case 'commerce_revenue_by_channel': {
         // The order's real sales channel inside the dashboard's window — `id % channels.length`
-        // invented an even split and ignored the date range. Amazon / eBay read as "Marketplace".
+        // invented an even split and ignored the date range. Amazon / eBay read as "Marketplace", every web store as "Online Store".
         const channels = ['Online Store', 'Instagram Shop', 'Marketplace', 'POS']
         const totals = new Map<string, number>(channels.map((channel) => [channel, 0]))
         sliceRecordsByWindow(commerce.orders, orderDate, dateWindow).current.forEach((order) => {
-          const channel = channels.includes(order.salesChannel) ? order.salesChannel : 'Marketplace'
+          const channel = order.channelType === 'web_store' ? 'Online Store' : channels.includes(order.salesChannel) ? order.salesChannel : 'Marketplace'
           totals.set(channel, (totals.get(channel) ?? 0) + parseFloat(order.total))
         })
         return buildSeriesData(channels, channels.map((channel) => totals.get(channel) ?? 0), 'currency', 'Revenue')
@@ -1190,13 +1190,13 @@ export function useWidgetData(
         const channels = ['Online store', 'POS retail', 'Marketplace', 'Social shop']
         // Bucket by the order's actual sales channel — `id % channels.length`
         // produced a synthetic even split that hid the real mix.
-        const channelIndex = (order: { salesChannel?: string }): number => {
-          if (order.salesChannel === 'Online Store') return 0
+        const channelIndex = (order: { salesChannel?: string; channelType?: string }): number => {
+          if (order.channelType === 'web_store' || order.salesChannel === 'Online Store') return 0
           if (order.salesChannel === 'POS') return 1
           if (order.salesChannel === 'Instagram Shop') return 3
           return 2
         }
-        const tally = (orders: Array<{ salesChannel?: string }>) => {
+        const tally = (orders: Array<{ salesChannel?: string; channelType?: string }>) => {
           const counts = channels.map(() => 0)
           orders.forEach((order) => { counts[channelIndex(order)]! += 1 })
           return counts

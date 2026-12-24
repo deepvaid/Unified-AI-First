@@ -14,7 +14,7 @@ import {
   type OperatingCosts,
   type ProfitInputs,
 } from '@/profit/inputs'
-import { goalWindow, progressFor, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
+import { goalWindow, progressFor, readGoalPeriod, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
 import { buildOwnerView, type OwnerPeriod, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
 import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
@@ -208,10 +208,16 @@ export const useProfitStore = defineStore('profit', () => {
   const today = new Date()
   const goalKey = computed(() => `mp_goals_v1:${accounts.activeId}:${today.getFullYear()}`)
   const targets = ref(readGoals(browserStorage(), goalKey.value))
-  const goalPeriod = ref<GoalPeriod>('year')
+  const goalPeriodKey = () => `mp_goal_period_v1:${accounts.activeId}`
+  const goalPeriod = ref<GoalPeriod>(readGoalPeriod(browserStorage(), goalPeriodKey()))
   watch(goalKey, key => {
     targets.value = readGoals(browserStorage(), key)
-    goalPeriod.value = 'year'
+    goalPeriod.value = readGoalPeriod(browserStorage(), goalPeriodKey())
+  }, { flush: 'sync' })
+  watch(goalPeriod, (period) => {
+    try {
+      browserStorage()?.setItem(goalPeriodKey(), period)
+    } catch { /* Kept for this session only. */ }
   }, { flush: 'sync' })
 
   function saveGoals(next: GoalTargets) {

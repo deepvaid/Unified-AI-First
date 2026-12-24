@@ -23,6 +23,38 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'small-fixes-orders-and-tickets',
+    date: '2026-12-24',
+    title: 'Orders, tickets and the register: small fixes',
+    body: 'Whole-dollar amounts show their cents ($699.00), and an order that is part refunded says so in the list. A ticket reply opens at its top, and an inserted template no longer puts a message over what you write. When you park a sale, typing replaces the suggested name.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'small-fixes-journeys-and-segments',
+    date: '2026-12-24',
+    title: 'Journeys and segments: small fixes',
+    body: 'A journey’s delay can’t be negative, Product Purchased offers your own products, and nothing can be added after an End. A segment’s count for rules about orders now fits the shop’s own orders.',
+    area: 'Platform',
+    to: { name: 'Journeys' },
+  },
+  {
+    id: 'small-fixes-dashboard-and-goals',
+    date: '2026-12-24',
+    title: 'The dashboard names a custom range by its dates',
+    body: 'The date button and the cards show the dates you picked instead of the words Custom range. Business goals stay on the year, quarter or month you chose, also after a refresh.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
+    id: 'small-fixes-stores-and-marketplaces',
+    date: '2026-12-24',
+    title: 'Stores and marketplaces: small fixes',
+    body: 'A rejected marketplace listing opens its product, and saving it leads back to the rejected listings. A store’s page keeps the open tab in its address. Size buttons fit longer names such as “8 × 10 ft”.',
+    area: 'Commerce',
+    to: { name: 'SalesChannels' },
+  },
+  {
     id: 'pay-later-fees-and-nothing-to-send',
     date: '2026-12-24',
     title: 'Profit: pay-later fees at their own rate, and no shipping on a gift card',

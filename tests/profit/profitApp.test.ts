@@ -202,8 +202,12 @@ test('goals reconcile with reports and edits follow only the active account', as
   assert.ok(profit.saveGoals(targets))
   accounts.activeId = 'another-account'
   assert.equal(profit.targets.revenue, 6_000_000)
+  assert.equal(profit.goalPeriod, 'year')
   accounts.activeId = account
   assert.deepEqual(profit.targets, targets)
+  // The period on screen is kept with the account, as its targets are.
+  assert.equal(profit.goalPeriod, 'month')
+  profit.goalPeriod = 'year'
   assert.equal(profit.progress.revenue.actual, annual)
 })
 

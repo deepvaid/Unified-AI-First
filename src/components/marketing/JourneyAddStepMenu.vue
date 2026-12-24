@@ -18,10 +18,11 @@ defineSlots<{
 }>()
 
 const COMMON_KINDS = new Set(['send-email', 'delay', 'yes-no', 'percent-split'])
-const query = ref('')
+/** `null` once the field's clear button is used. */
+const query = ref<string | null>('')
 
 const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
+  const q = (query.value ?? '').trim().toLowerCase()
   if (!q) return props.items
   return props.items.filter(i => `${i.title} ${i.subtitle}`.toLowerCase().includes(q))
 })
@@ -47,14 +48,14 @@ const grouped = computed(() => {
   }))
 })
 
-function pick(item: CatalogItem) {
-  query.value = ''
-  emit('pick', item)
+/** Each opening starts with every step. */
+function onToggle(open: boolean) {
+  if (open) query.value = ''
 }
 </script>
 
 <template>
-  <v-menu :close-on-content-click="true" location="right">
+  <v-menu :close-on-content-click="true" location="right" @update:model-value="onToggle">
     <template #activator="{ props: menu }">
       <slot :props="menu" />
     </template>
@@ -77,7 +78,7 @@ function pick(item: CatalogItem) {
         <template v-if="commonItems.length">
           <div class="px-3 py-1 text-caption text-medium-emphasis font-weight-bold">Common</div>
           <v-list density="compact" nav>
-            <v-list-item v-for="tmpl in commonItems" :key="`c-${tmpl.kind}`" rounded="lg" @click="pick(tmpl)">
+            <v-list-item v-for="tmpl in commonItems" :key="`c-${tmpl.kind}`" rounded="lg" @click="emit('pick', tmpl)">
               <template #prepend>
                 <v-avatar :color="categoryColor[tmpl.category]" size="22" rounded="md">
                   <v-icon :color="categoryOnColor[tmpl.category]" size="16">{{ tmpl.icon }}</v-icon>
@@ -90,7 +91,7 @@ function pick(item: CatalogItem) {
         <template v-for="group in grouped" :key="group.key">
           <div class="px-3 py-1 text-caption text-medium-emphasis font-weight-bold">{{ group.label }}</div>
           <v-list density="compact" nav>
-            <v-list-item v-for="tmpl in group.items" :key="tmpl.kind" rounded="lg" @click="pick(tmpl)">
+            <v-list-item v-for="tmpl in group.items" :key="tmpl.kind" rounded="lg" @click="emit('pick', tmpl)">
               <template #prepend>
                 <v-avatar :color="categoryColor[tmpl.category]" size="22" rounded="md">
                   <v-icon :color="categoryOnColor[tmpl.category]" size="16">{{ tmpl.icon }}</v-icon>

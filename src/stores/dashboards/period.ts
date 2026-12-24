@@ -155,6 +155,15 @@ export function dateSpan(start: Date, end: Date): string {
   return sameMonth ? `${shortDate(start)}–${end.getDate()}` : `${shortDate(start)} – ${shortDate(end)}`
 }
 
+const FULL_DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+/** A range with its year: "Nov 9 – Dec 8, 2026", "Dec 8, 2026", or both years when it crosses one. */
+export function rangeText(start: Date, end: Date): string {
+  if (daysAgo(start, end) === 0) return FULL_DATE.format(end)
+  const from = start.getFullYear() === end.getFullYear() ? shortDate(start) : FULL_DATE.format(start)
+  return `${from} – ${FULL_DATE.format(end)}`
+}
+
 /** What a change is measured against: `short` on a card ("prev 30d"), `long` in a sentence ("previous 30 days"). Empty with no comparison. */
 export function comparedWith(filters: DashboardFilterState, window: DateWindow): { short: string; long: string } {
   const same = (text: string) => ({ short: text, long: text })

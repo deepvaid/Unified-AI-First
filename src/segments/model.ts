@@ -358,8 +358,34 @@ export function estimateMatches(input: { audience: number; logic: SegmentMatchLo
   return Math.max(25, Math.min(audience, estimate))
 }
 
+/** How many days back an activity criterion looks, 0 when that is not a number of days up to today. */
+function windowDays(c: StoredCriterion): number {
+  if (c.recency === 'Today') return 1
+  return c.recency === 'In The Past' ? Number(c.recencyValue) : 0
+}
+
+/**
+ * About what share of the audience has bought as the criterion says. Orders come in evenly, so the
+ * buyers of a window grow with its days, few of them buy twice in one, and one order in five is over
+ * $250: the shop's own orders (src/business/orders.ts) have 1 contact in 15 buying in 60 days.
+ */
+function buyerShare(c: StoredCriterion): number {
+  const days = windowDays(c)
+  let share = 0.45 * (days > 0 ? Math.min(1, days / 400) : 1)
+  const n = Number(c.frequencyValue) + (c.frequency === 'Greater Than' || c.frequency === 'At Most' ? 1 : 0)
+  if (n > 1) share *= Math.pow(1 / n, days > 0 ? 2.7 : 0.7)
+  const amount = numberIn(c.monetaryValue)
+  if (usesAmount(c) && amount > 0) {
+    const over = Math.min(1, 55 / amount)
+    share *= c.monetaryOperator === 'Less Than' || c.monetaryOperator === 'At Most' ? 1 - over : over
+  }
+  // Fewer times than that: everyone else, those who never bought among them.
+  return ['Nothing', 'Less Than', 'At Most'].includes(c.frequency) ? 1 - share : share
+}
+
 /** About what share of the audience one criterion keeps: stricter values keep fewer. */
 export function criterionShare(c: StoredCriterion): number {
+  if (c.category === 'Purchase Activity' && usesFrequency(c)) return Math.min(0.95, Math.max(0.0005, buyerShare(c)))
   let share = 0.45
   const n = Number(c.frequencyValue)
   if (usesFrequency(c) && n > 0) {

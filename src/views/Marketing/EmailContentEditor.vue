@@ -163,7 +163,8 @@ function saveAndClose() {
             aria-label="Content name"
             :placeholder="item.name"
           />
-          <span class="text-caption text-medium-emphasis text-truncate">Block editor · {{ blocks.length }} blocks</span>
+          <!-- On a tablet held upright the name takes this room. -->
+          <span class="d-none d-md-inline text-caption text-medium-emphasis text-truncate">Block editor · {{ blocks.length }} blocks</span>
         </template>
 
         <template #actions>

@@ -339,7 +339,7 @@ function disconnect() {
         <v-data-table :headers="productColumns" :items="productRows" item-value="productIndex" :items-per-page="10">
           <template #item.name="{ item }">
             <div class="py-2">
-              <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) } }">{{ item.name }}</RouterLink>
+              <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) }, query: { marketplace: channel.id } }">{{ item.name }}</RouterLink>
               <div v-else class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
               <div v-if="item.reason" class="marketplace-detail__reason text-caption">{{ item.reason }}</div>
