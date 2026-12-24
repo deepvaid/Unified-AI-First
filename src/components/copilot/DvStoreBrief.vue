@@ -3,6 +3,7 @@ import { computed, useId } from 'vue'
 import { STAGES, stageState, type Stage, type StageState, type StoreBrief } from '@/storeMaker/brief'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import DvBrandCard from './DvBrandCard.vue'
+import DvStoreCatalog from './DvStoreCatalog.vue'
 
 /**
  * DvStoreBrief — "Your brief": what Da Vinci knows about the store so far, as three steps. It
@@ -13,10 +14,14 @@ const props = defineProps<{
   brief: StoreBrief
   /** The heading is said, not drawn: the row that opens the panel on a phone already shows it. */
   hideTitle?: boolean
+  /** The products open to be changed. */
+  editable?: boolean
 }>()
 const emit = defineEmits<{
   /** "Brand book", once there is a brand. */
   openBook: []
+  /** A product in the catalog was pressed. */
+  editProduct: [id: string]
 }>()
 
 const titleId = useId()
@@ -62,10 +67,12 @@ const facts = computed(() => [
                 <dd>{{ fact.value }}</dd>
               </div>
             </dl>
-            <ul v-if="brief.photos.length" class="dv-store-brief__photos" aria-label="Your photos">
+            <!-- Once there is a catalog, the photos are on its products. -->
+            <ul v-if="brief.photos.length && !brief.catalog.length" class="dv-store-brief__photos" aria-label="Your photos">
               <li v-for="photo in brief.photos" :key="photo.id"><img :src="photo.url" :alt="photo.name"></li>
             </ul>
           </template>
+          <DvStoreCatalog v-else-if="step.stage === 'catalog' && step.state !== 'later' && brief.catalog.length && brief.brand" size="sm" :items="brief.catalog" :photos="brief.photos" :brand="brief.brand" :currency="brief.currency" :editable="editable" @edit="emit('editProduct', $event)" />
           <p v-else class="dv-store-brief__waiting">{{ WAITING[step.stage] }}</p>
         </div>
       </li>

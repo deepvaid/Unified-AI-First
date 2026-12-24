@@ -2,13 +2,14 @@
 // another version of the app, or a person, may have written it. Pure: the storage is passed in.
 
 import { STAGES, type StoreBrief } from './brief.ts'
+import { CURRENCIES, type CatalogItem } from './catalog.ts'
 import { SHOP_KINDS } from './looks.ts'
 
 export const BRIEFS_KEY = 'mp.store-maker.v1'
 /** Briefs kept per account. The oldest goes first: each may hold photos, and the browser's storage is small. */
 export const MAX_BRIEFS = 5
-/** Photos a brief can hold while the brand is made. */
-export const MAX_BRIEF_PHOTOS = 4
+/** Photos a brief can hold: about 80 KB each once shrunk. */
+export const MAX_BRIEF_PHOTOS = 12
 
 export type BriefStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -23,6 +24,19 @@ function isBrand(value: unknown): boolean {
     && !!brand.palette && (['main', 'pop', 'soft', 'paper', 'ink'] as const).every((job) => /^#[0-9a-f]{6}$/i.test(brand.palette[job]))
 }
 
+const numberOrNull = (value: unknown) => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0)
+
+function isItem(value: unknown): value is CatalogItem {
+  const item = value as CatalogItem | null
+  return !!item && [item.id, item.name, item.description, item.art].every(text) && !!item.name && numberOrNull(item.price) && numberOrNull(item.stock)
+    && Array.isArray(item.photoIds) && item.photoIds.every(text)
+    && (item.option === null || (text(item.option?.name) && Array.isArray(item.option.values) && item.option.values.every(text)))
+    && (item.parts === undefined || (Array.isArray(item.parts) && item.parts.every(text)))
+}
+
+/** A brief kept before there were catalogs gets an empty one. */
+const upToDate = (value: unknown): unknown => (value && typeof value === 'object' ? { catalog: [], currency: 'USD', offer: null, ...value } : value)
+
 export function isBrief(value: unknown): value is StoreBrief {
   const brief = value as StoreBrief | null
   return !!brief && typeof brief === 'object' && [brief.id, brief.accountId, brief.createdAt, brief.updatedAt, brief.idea, brief.product, brief.wish].every(text)
@@ -32,14 +46,15 @@ export function isBrief(value: unknown): value is StoreBrief {
     && Array.isArray(brief.settled) && Array.isArray(brief.photoColors)
     && Array.isArray(brief.photos) && brief.photos.every((photo) => text(photo?.id) && text(photo.url) && photo.url.startsWith('data:image/') && Array.isArray(photo.colors))
     && Array.isArray(brief.ideas?.names) && Array.isArray(brief.ideas.buyers)
-    && Array.isArray(brief.turns) && brief.turns.every((turn) => text(turn?.id) && text(turn.text) && (turn.brand === undefined || isBrand(turn.brand)))
+    && Array.isArray(brief.catalog) && brief.catalog.every(isItem) && (CURRENCIES as readonly unknown[]).includes(brief.currency)
+    && Array.isArray(brief.turns) && brief.turns.every((turn) => text(turn?.id) && text(turn.text) && (turn.brand === undefined || isBrand(turn.brand)) && (turn.catalog === undefined || (Array.isArray(turn.catalog) && turn.catalog.every(isItem))))
 }
 
 /** An account's briefs, newest first. One that cannot be read is left out. */
 export function readBriefs(storage: BriefStorage | undefined, accountId: string): StoreBrief[] {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(briefsKey(accountId)) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter(isBrief).filter((brief) => brief.accountId === accountId) : []
+    return Array.isArray(parsed) ? parsed.map(upToDate).filter(isBrief).filter((brief) => brief.accountId === accountId) : []
   } catch {
     return []
   }

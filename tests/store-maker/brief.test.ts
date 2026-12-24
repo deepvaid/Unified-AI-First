@@ -12,7 +12,7 @@ import { IDEAS } from './ideas.ts'
 function brief(idea: string, over: Partial<StoreBrief> = {}): StoreBrief {
   return {
     id: 'b1', accountId: '1', createdAt: '2026-12-24T10:00:00Z', updatedAt: '2026-12-24T10:00:00Z', idea, ...readIdea(idea),
-    wish: '', photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, done: [], turns: [], ...over,
+    wish: '', photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, done: [], turns: [], ...over,
   }
 }
 
@@ -45,7 +45,8 @@ test('one question at a time, never one already settled, never one the message a
   const drawn = brief(IDEAS[1]!, { settled: ['name', 'audience', 'look'] })
   drawn.brand = brandFor(drawn)
   assert.equal(nextQuestion(drawn), 'approve')
-  assert.equal(nextQuestion({ ...drawn, done: ['brand'] }), null)
+  assert.equal(nextQuestion({ ...drawn, done: ['brand'] }), 'products', 'then the catalog')
+  assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog'] }), null)
 })
 
 test('the brief panel: done, now, later', () => {

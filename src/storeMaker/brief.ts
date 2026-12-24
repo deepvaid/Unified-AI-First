@@ -3,6 +3,7 @@
 // words Da Vinci says are in conversation.ts, the brand itself in brand.ts.
 
 import type { Brand } from './brand.ts'
+import { suggestSet, withoutPhoto, withoutPrice, type CatalogItem, type Currency, type SetIdea } from './catalog.ts'
 import type { Feel, ShopKind } from './looks.ts'
 
 /** The three parts of a brief, in order. */
@@ -11,7 +12,9 @@ export type Stage = (typeof STAGES)[number]
 export type StageState = 'done' | 'now' | 'later'
 
 /** What Da Vinci can ask for, in the order it asks. Never two at once. */
-export type Question = 'goods' | 'name' | 'audience' | 'look' | 'approve'
+export type BrandQuestion = 'goods' | 'name' | 'audience' | 'look' | 'approve'
+export type CatalogQuestion = 'products' | 'prices' | 'stock' | 'photos' | 'set' | 'catalog'
+export type Question = BrandQuestion | CatalogQuestion
 
 export interface BriefPhoto {
   id: string
@@ -31,6 +34,8 @@ export interface Turn {
   photoIds?: string[]
   /** The brand as it was when Da Vinci showed it here: a later change leaves this card as it was. */
   brand?: Brand
+  /** The catalog as it was when Da Vinci showed it here. */
+  catalog?: CatalogItem[]
 }
 
 export interface StoreBrief {
@@ -61,6 +66,12 @@ export interface StoreBrief {
   brand: Brand | null
   /** Which look of the list the brand is on, so "Try another look" moves on. */
   lookIndex: number
+  /** What the store sells. Da Vinci's own start until the merchant names or prices something. */
+  catalog: CatalogItem[]
+  /** What the prices are in: the merchant's own sign, dollars until there is one. */
+  currency: Currency
+  /** The set Da Vinci has offered, while it waits for a yes or a no. */
+  offer: SetIdea | null
   done: Stage[]
   turns: Turn[]
 }
@@ -72,7 +83,21 @@ export function nextQuestion(brief: StoreBrief): Question | null {
   if (!brief.name && open('name')) return 'name'
   if (!brief.audience && open('audience')) return 'audience'
   if (!brief.brand && !brief.feel && !brief.photoColors.length && open('look')) return 'look'
-  return brief.brand && !brief.done.includes('brand') ? 'approve' : null
+  if (brief.brand && !brief.done.includes('brand')) return 'approve'
+  return brief.done.includes('brand') && !brief.done.includes('catalog') ? nextCatalogQuestion(brief) : null
+}
+
+/** What the catalog still needs: the products, their prices, a count, photos, and then one set to offer. */
+export function nextCatalogQuestion(brief: Pick<StoreBrief, 'catalog' | 'settled'>): CatalogQuestion {
+  const open = (question: CatalogQuestion) => !brief.settled.includes(question)
+  const products = brief.catalog.filter((item) => !item.parts)
+  // One product read from a sentence ("soy candles") is a range, not yet a product.
+  if (!products.length || (open('products') && products.length === 1 && products[0]!.guess)) return 'products'
+  if (open('prices') && withoutPrice(products).length) return 'prices'
+  if (open('stock') && products.some((item) => item.stock === null)) return 'stock'
+  if (open('photos') && withoutPhoto(brief.catalog).length) return 'photos'
+  if (open('set') && products.length === brief.catalog.length && suggestSet(products)) return 'set'
+  return 'catalog'
 }
 
 /** Where a stage stands: the first one not done is the one being worked on. */
