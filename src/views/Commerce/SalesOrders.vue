@@ -546,7 +546,7 @@ function exportOrders() {
 
         <!-- Sales Channel -->
         <template v-slot:item.salesChannel="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ channelLabel(item) }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ channelLabel(item) }}</span>
         </template>
 
         <!-- POS register context -->

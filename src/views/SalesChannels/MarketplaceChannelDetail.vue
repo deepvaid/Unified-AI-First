@@ -69,6 +69,9 @@ const activity = computed(() => marketplaces.activity(props.channel, slowNow.val
 // The list's status follows: a sync issue clears once every rejected listing is fixed and sent again.
 watch(state, () => salesChannels.setMarketplaceState(props.channel.id, channelStatusFor(state.value)))
 
+// The feed moves by the half minute: a marketplace's answers are in it as they arrive.
+watch(() => counts.value.pending, () => { slowNow.value = now.value })
+
 const money = (amount: number) => formatMoney(amount, marketplace.value.currency)
 const orderMoney = (total: string) => formatMoney(Number(total), 'USD')
 const dateTime = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -145,9 +148,10 @@ function retry(indexes: number[]) {
 }
 
 function retryAll() {
+  const allFixed = listings.value.every((listing) => listing.status !== 'failed' || listing.fixed)
   retry(failedIndexes.value)
-  // Retried listings are Pending now: a Failed-only view would show nothing.
-  show('products')
+  // Retried listings are Pending now: a Failed-only view would show nothing. Those that come back rejected stay in view.
+  show('products', allFixed ? [] : ['pending', 'failed'])
 }
 
 /** A row's own Retry goes with the press: a keyboard goes on to the next one, or to the heading after the last. */

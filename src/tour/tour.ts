@@ -33,7 +33,7 @@ export type TourSetup =
   | 'signInBuyerFillCart'
   /** Sample operating costs and a tax rate, only when the account has entered none. */
   | 'fillProfitSample'
-  /** Says so when the channel's rejected listings were already retried in this browser. */
+  /** Says so when the channel's rejected listings were already fixed in this browser. */
   | 'noteListingsRetried'
   /** Says so when the step's subscription is no longer a failed renewal in this browser. */
   | 'noteRenewalFixed'
@@ -243,7 +243,7 @@ export const MARKETPLACES_TOUR: Tour = {
       id: 'issue',
       side: 'Admin',
       title: 'eBay has a sync issue',
-      body: 'eBay rejected 3 listings, so the channel says Sync issue. Everything else on it keeps selling.',
+      body: 'eBay rejected a few listings, so the channel says Sync issue. Everything else on it keeps selling.',
       to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' } },
       setup: 'noteListingsRetried',
     },

@@ -305,7 +305,7 @@ function exportFulfillments() {
             :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.orderId) } }"
             class="text-primary font-weight-bold text-decoration-none"
           >{{ item.orderNumber }}</router-link>
-          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis text-no-wrap">{{ channelLabel(item) }}</div>
+          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis">{{ channelLabel(item) }}</div>
         </template>
 
         <template v-slot:item.status="{ item }">
