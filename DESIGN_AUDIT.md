@@ -5825,3 +5825,26 @@ colour), not from panels, gradients or motion. No lead panel, nothing that plays
   stock photos. The fashion store's samples use the garment pack shot.
 
 **Breaking:** none for a consumer. `MerchandisingAnalytics` draws its `snapshot` through `MerchSnapshot.vue`.
+
+## Key pages, store pages and builders: useful first — 2026-12-25
+
+The rule of the five pages above, applied to the pages a menu item opens onto, the two kinds of store
+page, the builders and the template galleries. Two faults came up again and again: tiles that repeat the
+side menu, and a placeholder where the shop's own things could be.
+
+- [x] **New:** `MpColumnChart` (columns over time, one series or one against another, the figures as a table
+  for assistive tech; `component.columnChart.*`) and `.mp-figure-table` (`src/styles/figure-table.scss`), the
+  short read-only table inside a card.
+- [x] **`ModuleLandingPage` is smaller. Breaking:** `eyebrow`, `primaryActions`, `quickActions`, `recentActivity`,
+  `setupCard`, `daVinciCard` and `inkDaVinciCard` are gone. It takes `title`, `description`, `childPages`
+  (`{ icon, title, fact, to }`) and `pagesTitle`, with an `#actions` slot and a default slot for the module's
+  own work. A page's `fact` comes from the account ("42 campaigns, 6 drafts"), never a description.
+- [x] **Retail** and an offline store's page share `StoreDay`. **A web store's page** starts with its sales.
+- [x] **Sales Channels** and Merchandising's store list: `ChannelMark` (`color.channelMark.*`,
+  `component.channelMark.*`) and 30-day sales. **Products, Inventory, Recommendations:** `productPicture()`.
+- [x] **Email blocks:** `image` takes `src`, and there is a `products` block (three at most). `createContent`
+  takes a template's blocks. Landing image blocks take `src`. Both choose from `LibraryImagePicker`.
+- [x] **Galleries draw the real template** (`EmailThumb`, `LandingThumb`, `JourneyMiniPreview`), and an email or
+  form template gives what it shows (`sampleEmails.ts`, `formTemplates.ts`).
+- [x] **Toolbars:** a state is said once (the store and checkout builders said "Published" three times), and what
+  is rare or can't be undone (Clear canvas, Unpublish) sits in the menu, not beside Save.

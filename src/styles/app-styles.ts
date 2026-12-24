@@ -15,6 +15,8 @@ import './sidebar-white.css'
 import './sidebar-gray.css'
 import './shell-variants.css'
 import './retail-widgets.scss'
+// The short read-only table inside a card (.mp-figure-table)
+import './figure-table.scss'
 // Shared aura + diffusion-field material for the voice-first Da Vinci flow
 import './dv-diffusion.css'
 // Per-theme chart hooks — inert unless a theme sets the [data-chart] vars

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { useLandingPagesStore, defaultLandingBlock, defaultLandingStyle } from '@/stores/useLandingPages'
+import { useLandingPagesStore, isDarkPage, defaultLandingBlock, defaultLandingStyle } from '@/stores/useLandingPages'
 import type { LandingPageBlock, LandingPageBlockType, LandingPageStyle, BaseFont } from '@/stores/useLandingPages'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -87,6 +87,8 @@ const FONT_STACK: Record<BaseFont, string> = {
   Georgia: 'Georgia, "Times New Roman", serif',
   Mono: "'JetBrains Mono', 'Fira Code', monospace",
 }
+const pageTheme = computed(() => (isDarkPage(pageStyle.value.backgroundColor) ? 'maropostDark' : 'maropostLight'))
+const pageThemeClass = computed(() => (pageTheme.value === 'maropostDark' ? 'v-theme--maropostDark' : 'mp-force-light v-theme--maropostLight'))
 const styleVars = computed(() => ({
   '--lp-content-width': `${pageStyle.value.contentWidth}px`,
   '--lp-font': FONT_STACK[pageStyle.value.baseFont],
@@ -395,16 +397,11 @@ function saveAndClose() {
         ariaLabel="Canvas device"
         @update:model-value="v => device = v as typeof device"
       />
-      <v-btn
-        :variant="showStructure ? 'tonal' : 'text'"
-        :color="showStructure ? 'primary' : undefined"
-        size="small"
-        class="text-none"
-        prepend-icon="layout-grid"
-        @click="showStructure = !showStructure"
-      >
-        Structure
-      </v-btn>
+      <v-tooltip text="Outline every block" location="bottom">
+        <template #activator="{ props }">
+          <v-btn v-bind="props" :variant="showStructure ? 'tonal' : 'text'" :color="showStructure ? 'primary' : undefined" icon="square-dashed" size="small" aria-label="Outline every block" :aria-pressed="showStructure" @click="showStructure = !showStructure" />
+        </template>
+      </v-tooltip>
     </template>
 
     <template #actions>
@@ -427,25 +424,19 @@ function saveAndClose() {
         <MpMenuItem title="Verify Domain" icon="shield-check" :disabled="page.status === 'Verified'" @click="verifyDomainAction" />
         <MpMenuItem title="Save as Template" icon="copy-plus" @click="saveAsTemplateAction" />
         <MpMenuItem title="Duplicate Page" icon="copy" @click="duplicatePageAction" />
+        <!-- Taking a live page down is rare, and not something to press by mistake beside Save. -->
+        <template v-if="page.publishStatus === 'published'">
+          <v-divider class="my-1" />
+          <MpMenuItem title="Unpublish" icon="circle-slash" danger @click="requestPublishToggle" />
+        </template>
       </MpRowActionsMenu>
-      <v-btn variant="outlined" class="text-none" prepend-icon="check" @click="saveAndClose">Save and Close</v-btn>
-      <v-tooltip
-        :text="canPublish || page.publishStatus === 'published' ? '' : 'Set a valid page URL before publishing'"
-        :disabled="canPublish || page.publishStatus === 'published'"
-        location="bottom"
-      >
+      <v-btn :variant="isPublished ? 'flat' : 'outlined'" :color="isPublished ? 'primary' : undefined" class="text-none" prepend-icon="check" @click="saveAndClose">Save and Close</v-btn>
+      <v-tooltip v-if="!isPublished" text="Set a valid page URL before publishing" :disabled="canPublish" location="bottom">
         <template #activator="{ props }">
-          <v-btn
-            v-bind="props"
-            :variant="page.publishStatus === 'published' ? 'tonal' : 'flat'"
-            :color="page.publishStatus === 'published' ? 'warning' : 'primary'"
-            class="text-none"
-            :prepend-icon="page.publishStatus === 'published' ? 'circle-slash' : 'rocket'"
-            :disabled="page.publishStatus !== 'published' && !canPublish"
-            @click="requestPublishToggle"
-          >
-            {{ page.publishStatus === 'published' ? 'Unpublish' : 'Publish' }}
-          </v-btn>
+          <!-- The wrapper takes the pointer: a disabled button gives its tooltip none. -->
+          <span v-bind="props">
+            <v-btn variant="flat" color="primary" class="text-none" prepend-icon="rocket" :disabled="!canPublish" @click="requestPublishToggle">Publish</v-btn>
+          </span>
         </template>
       </v-tooltip>
     </template>
@@ -491,7 +482,7 @@ function saveAndClose() {
     <!-- right: block settings or page style -->
     <template #right>
       <div class="pa-4">
-        <LandingBlockSettings v-if="selected" :block="selected" @remove="removeBlock" />
+        <LandingBlockSettings v-if="selected" :block="selected" @remove="removeBlock" @replace="snapshot" />
         <LandingPageStylePanel v-else :style="pageStyle" @update="updatePageStyle" />
       </div>
     </template>
@@ -499,9 +490,9 @@ function saveAndClose() {
       <!-- center: canvas -->
       <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
       <div class="lpe-canvas" @click.self="selectedId = null">
-        <!-- The page is the merchant's own, on its own background: its text stays in the light theme's colours whatever the app is set to. -->
-        <v-theme-provider theme="maropostLight">
-        <div class="lpe-sheet mp-force-light v-theme--maropostLight" :class="`lpe-sheet--${device}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }" @click.self="selectedId = null">
+        <!-- The page is the merchant's own, on its own background: its text is dark on a light page and light on a dark one, whatever the app is set to. -->
+        <v-theme-provider :theme="pageTheme">
+        <div class="lpe-sheet" :class="[`lpe-sheet--${device}`, pageThemeClass]" :style="{ background: pageStyle.backgroundColor, ...styleVars }" @click.self="selectedId = null">
           <div class="lpe-content" @click.self="selectedId = null">
             <div v-if="!blocks.length" class="lpe-empty text-center py-16 px-6">
               <v-icon size="34" color="primary" class="mb-3">layout-template</v-icon>
@@ -588,8 +579,8 @@ function saveAndClose() {
             @update:model-value="v => previewDevice = v as typeof previewDevice"
           />
         </template>
-        <v-theme-provider theme="maropostLight">
-        <div class="lpe-sheet mp-force-light v-theme--maropostLight" :class="`lpe-sheet--${previewDevice}`" :style="{ background: pageStyle.backgroundColor, ...styleVars }">
+        <v-theme-provider :theme="pageTheme">
+        <div class="lpe-sheet" :class="[`lpe-sheet--${previewDevice}`, pageThemeClass]" :style="{ background: pageStyle.backgroundColor, ...styleVars }">
           <div class="lpe-content">
             <LandingBlockView v-for="block in blocks" :key="block.id" :block="block" :palette="PALETTE" />
           </div>
@@ -634,6 +625,12 @@ function saveAndClose() {
 .lpe-name {
   max-width: 220px;
   font-weight: 700;
+}
+/* A plain field keeps room for a label above its text: here there is none, so the name sits on the
+   toolbar's line with the chips beside it. */
+.lpe-name :deep(.v-field__input) {
+  align-items: center;
+  padding-block: 0;
 }
 .lpe-url-chip {
   max-width: 220px;
