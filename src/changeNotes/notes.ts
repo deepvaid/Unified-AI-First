@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-switch-stays-put',
+    date: '2026-12-24',
+    title: 'The dashboard switch stays put in the current app',
+    body: 'On the current app’s Marketing dashboard, Add Widget is now on the left of the switch between dashboards. On the right it pushed the switch sideways, on Marketing only.',
+    area: 'Platform',
+  },
+  {
     id: 'ended-trial-closes-marketing-and-service',
     date: '2026-12-24',
     title: 'When a trial ends, Marketing and Service close too',

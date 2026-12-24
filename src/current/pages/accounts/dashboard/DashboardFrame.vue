@@ -38,6 +38,7 @@ function choose(key: string | null) {
       <div class="dash-frame__top">
         <MpPageHeader :title="title" :subtitle="subtitle" density="compact">
           <template v-if="dashboards.length > 1 || (!tabs && $slots.actions)" #actions>
+            <slot v-if="!tabs" name="actions" />
             <MpSegmentedControl
               v-if="dashboards.length > 1"
               :model-value="current?.key ?? null"
@@ -46,7 +47,6 @@ function choose(key: string | null) {
               class="dash-frame__switch"
               @update:model-value="choose"
             />
-            <slot v-if="!tabs" name="actions" />
           </template>
         </MpPageHeader>
       </div>
@@ -97,7 +97,8 @@ function choose(key: string | null) {
   margin-bottom: 0 !important;
 }
 
-/* The switch leads the header's actions; a narrow header wraps it under the title, whole. */
+/* The switch ends the header, after the actions, so it stays in the same place on every dashboard,
+   with or without actions. A narrow header wraps it under the title, whole. */
 .dash-frame__switch {
   flex: none;
 }
@@ -160,6 +161,11 @@ function choose(key: string | null) {
 
   .dash-frame__body {
     overflow: visible;
+  }
+
+  /* Wrapped, the row that keeps its place is the first one. */
+  .dash-frame__switch {
+    order: -1;
   }
 
   .dash-frame__top,
