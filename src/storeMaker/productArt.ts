@@ -107,7 +107,8 @@ const DRAW: Readonly<Record<Exclude<ArtShape, 'set'>, (ink: Inks) => string>> = 
   tag: ({ body, detail, light }) => `<path d="M200 118c-6-44 34-62 58-36" fill="none" stroke="${detail}" stroke-width="7" stroke-linecap="round"/><path d="M200 76l84 74v152a18 18 0 0 1-18 18H134a18 18 0 0 1-18-18V150z" fill="${body}"/><circle cx="200" cy="138" r="14" fill="${light}"/><path d="M156 218h88M156 252h56" stroke="${light}" stroke-width="13" stroke-linecap="round"/>`,
 }
 
-const mix = (hex: string, other: string, share: number): string => {
+/** One colour laid over another: `share` of the first. */
+export const mix = (hex: string, other: string, share: number): string => {
   const [a, b] = [hex, other].map((color) => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16)))
   return `#${a!.map((value, index) => Math.round(value * share + b![index]! * (1 - share)).toString(16).padStart(2, '0')).join('')}`
 }
@@ -150,3 +151,33 @@ export function productArtSvg({ shape, palette, index = 0, parts = [] }: ArtInpu
 }
 
 export const productArt = (input: ArtInput): string => `data:image/svg+xml,${encodeURIComponent(productArtSvg(input))}`
+
+/** Where things stand in the banner's square. */
+const FLOOR = 660
+
+/**
+ * The picture beside the headline on a store's home page: up to three of the products standing
+ * together under an arch in the brand's own colour. A square with everything in the middle, so it
+ * can be cut to a tall half on a desktop and to a wide band on a phone.
+ */
+export function heroArtSvg({ palette, shapes }: { palette: Palette; shapes: readonly ArtShape[] }): string {
+  const { main, pop, soft, paper, ink } = palette
+  const drawn = shapes.filter((shape): shape is Exclude<ArtShape, 'set'> => shape !== 'set').slice(0, 3)
+  const group = drawn.length ? drawn : (['tag'] as const)
+  // The middle one is tallest, so the group reads as one shape and not as a shelf.
+  const places = group.length === 3 ? [[238, 1], [562, 1], [400, 1.34]] : group.length === 2 ? [[270, 1.22], [530, 1.22]] : [[400, 1.7]]
+  // They stand on the arch: nothing of theirs may be drawn in its colour.
+  const bright = (contrastRatio(pop, main) ?? 21) >= 1.6 ? pop : soft
+  const inks: Inks[] = group.length === 3
+    ? [{ body: bright, detail: paper, light: soft }, { body: soft, detail: bright, light: paper }, { body: paper, detail: bright, light: soft }]
+    : [{ body: paper, detail: bright, light: soft }, { body: bright, detail: paper, light: soft }]
+  const things = group.map((shape, index) => {
+    const [centre, scale] = places[index]! as [number, number]
+    // The one on the left faces out, so a mug keeps its handle in sight.
+    const [from, across] = group.length > 1 && index === 0 ? [centre + 200 * scale, -scale] : [centre - 200 * scale, scale]
+    return `<ellipse cx="${centre}" cy="${FLOOR + 4}" rx="${Math.round(108 * scale)}" ry="${Math.round(11 * scale)}" fill="${ink}" opacity=".16"/><g transform="translate(${from.toFixed(1)} ${(FLOOR - 320 * scale).toFixed(1)}) scale(${across} ${scale})">${DRAW[shape](inks[index]!)}</g>`
+  }).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" preserveAspectRatio="xMidYMid slice"><rect width="800" height="800" fill="${soft}"/><circle cx="668" cy="164" r="54" fill="${pop}"/><path d="M110 ${FLOOR}V410a290 290 0 0 1 580 0v250z" fill="${main}"/><rect y="${FLOOR}" width="800" height="140" fill="${mix(main, soft, 0.18)}"/>${things}</svg>`
+}
+
+export const heroArt = (input: { palette: Palette; shapes: readonly ArtShape[] }): string => `data:image/svg+xml,${encodeURIComponent(heroArtSvg(input))}`

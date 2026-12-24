@@ -5795,6 +5795,20 @@ store itself (step 3).
 - **`npm run type-check` and `npm run build` ask for 8 GB of heap.** The project needs 4.7 GB at full heap and only
   just fitted Node's 4 GB default; it ran out here on some runs.
 
+## Da Vinci makes a store, step 3: the store — 2026-12-24
+
+- **New components** (Product › Da Vinci): `DvStoreFrame` (the live store: address, desktop / phone, Launch; the
+  desktop view is drawn at 1280 and scaled, so it is the layout shoppers get), `DvStoreLaunch` (what to check before
+  it opens), `DvStoreOpened` (it is open).
+- **New token:** `layout.storeMakerDockWidth` 384, the conversation beside the live store.
+- **New banner layout:** `image-banner` takes `contentPosition: 'Beside'` ("Beside the photo" in the theme builder):
+  the picture in its own half, nothing over it, and above the words on a phone. A drawing under a wash was a ghost.
+- **`marquee` repeats a short list** until each half spans a wide screen. Four short names used to run out partway.
+  Lists of twelve or more are drawn as before.
+- **`demoStoreFor()` also finds stores Da Vinci made** (`BlueprintId` = a demo store's id or `made-…`). `DEMO_STORES`,
+  the theme library and the demo stores themselves are unchanged.
+- **`webStore.unopened`:** a store that has its theme but is not open. The storefront says "opening soon".
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising

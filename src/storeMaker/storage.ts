@@ -4,6 +4,7 @@
 import { STAGES, type StoreBrief } from './brief.ts'
 import { CURRENCIES, type CatalogItem } from './catalog.ts'
 import { SHOP_KINDS } from './looks.ts'
+import { isMadeId } from './madeStores.ts'
 
 export const BRIEFS_KEY = 'mp.store-maker.v1'
 /** Briefs kept per account. The oldest goes first: each may hold photos, and the browser's storage is small. */
@@ -34,8 +35,8 @@ function isItem(value: unknown): value is CatalogItem {
     && (item.parts === undefined || (Array.isArray(item.parts) && item.parts.every(text)))
 }
 
-/** A brief kept before there were catalogs gets an empty one. */
-const upToDate = (value: unknown): unknown => (value && typeof value === 'object' ? { catalog: [], currency: 'USD', offer: null, ...value } : value)
+/** A brief kept before there were catalogs, or stores, gets an empty one. */
+const upToDate = (value: unknown): unknown => (value && typeof value === 'object' ? { catalog: [], currency: 'USD', offer: null, store: null, ...value } : value)
 
 export function isBrief(value: unknown): value is StoreBrief {
   const brief = value as StoreBrief | null
@@ -44,8 +45,9 @@ export function isBrief(value: unknown): value is StoreBrief {
     && (brief.brand === null || isBrand(brief.brand))
     && Array.isArray(brief.done) && brief.done.every((stage) => STAGES.includes(stage))
     && Array.isArray(brief.settled) && Array.isArray(brief.photoColors)
-    && Array.isArray(brief.photos) && brief.photos.every((photo) => text(photo?.id) && text(photo.url) && photo.url.startsWith('data:image/') && Array.isArray(photo.colors))
+    && Array.isArray(brief.photos) && brief.photos.every((photo) => text(photo?.id) && text(photo.url) && /^(?:data:image\/|\/storefront\/)/.test(photo.url) && Array.isArray(photo.colors))
     && Array.isArray(brief.ideas?.names) && Array.isArray(brief.ideas.buyers)
+    && (brief.store === null || (text(brief.store?.channelId) && isMadeId(brief.store.madeId)))
     && Array.isArray(brief.catalog) && brief.catalog.every(isItem) && (CURRENCIES as readonly unknown[]).includes(brief.currency)
     && Array.isArray(brief.turns) && brief.turns.every((turn) => text(turn?.id) && text(turn.text) && (turn.brand === undefined || isBrand(turn.brand)) && (turn.catalog === undefined || (Array.isArray(turn.catalog) && turn.catalog.every(isItem))))
 }

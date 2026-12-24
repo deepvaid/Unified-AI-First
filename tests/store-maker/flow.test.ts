@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { createPinia, setActivePinia } from 'pinia'
 import { pairs } from '../../src/storeMaker/colors.ts'
-import { CATALOG_DONE, CATALOG_NOT_FOLLOWED, NOT_FOLLOWED } from '../../src/storeMaker/conversation.ts'
+import { CATALOG_NOT_FOLLOWED, NOT_FOLLOWED } from '../../src/storeMaker/conversation.ts'
 import { IDEAS } from './ideas.ts'
 
 register('../support/appImports.mjs', import.meta.url)
 const { useStoreMakerStore } = await import('../../src/stores/useStoreMaker.ts')
 
 const held = new Map<string, string>()
-globalThis.localStorage = { getItem: (key: string) => held.get(key) ?? null, setItem: (key: string, value: string) => void held.set(key, value), removeItem: (key: string) => void held.delete(key) } as Storage
+globalThis.localStorage = { getItem: (key: string) => held.get(key) ?? null, setItem: (key: string, value: string) => void held.set(key, value), removeItem: (key: string) => void held.delete(key), key: (index: number) => [...held.keys()][index] ?? null, get length() { return held.size } } as Storage
 
 /** What the AI answers, by task; undefined: it cannot be reached. */
 let ai: { idea?: unknown; brand?: unknown; catalog?: unknown } = {}
@@ -197,13 +197,13 @@ test('the catalog, message by message, with the AI off', async () => {
   assert.equal(last(now()), 'The Mug and Bowl Set is in, at $55. That makes 3 products and a set. Is that everything?')
   await store.say(ACCOUNT, id, 'That’s everything')
   assert.deepEqual(now().done, ['brand', 'catalog'])
-  assert.equal(last(now()), CATALOG_DONE)
+  assert.match(last(now()), /^Here is Oddfire, as shoppers will see it\./)
   assert.ok(now().catalog.every((item) => item.description), 'each product says something about itself')
   // And it can still be changed.
   await store.say(ACCOUNT, id, 'the mug is $70 now')
-  assert.match(last(now()), /^The mug is \$70 now\.$/)
+  assert.match(last(now()), /^The mug is \$70 now\. Your store shows the change\.$/)
   await store.say(ACCOUNT, id, 'mug $10 and bowl $12')
-  assert.match(last(now()), /The Mug and Bowl Set now costs as much as its parts, so tell me a new price for it\.$/)
+  assert.match(last(now()), /The Mug and Bowl Set now costs as much as its parts, so tell me a new price for it\./)
   await store.say(ACCOUNT, id, 'the set is $20')
   assert.equal(now().catalog.find((item) => item.parts)!.price, 20)
   assert.deepEqual(now().done, ['brand', 'catalog'])

@@ -3,9 +3,10 @@
 
 import type { Brand } from './brand.ts'
 import { colorName, paletteFromPhotos } from './colors.ts'
-import type { CatalogQuestion, Question, StoreBrief } from './brief.ts'
+import type { BriefPhoto, CatalogQuestion, Question, StoreBrief } from './brief.ts'
 import { catalogCount, isMany, listed, priceText, withArticle, withoutPhoto, withoutPrice, type CatalogItem } from './catalog.ts'
 import { FEEL_TEXT, KINDS, type Feel } from './looks.ts'
+import { SAMPLE_IDEA, SAMPLE_PHOTOS, SAMPLE_REPLIES, isSampleIdea } from './sample.ts'
 
 /** The buttons under a question. `text` is sent as the merchant's answer. */
 export interface Answer {
@@ -14,6 +15,8 @@ export interface Answer {
   icon?: string
   /** Opens the photo picker instead of sending. */
   photos?: boolean
+  /** Opens the list to check before the store opens, instead of sending. */
+  launch?: boolean
 }
 
 export const DECIDE = 'Decide for me'
@@ -28,8 +31,9 @@ export const leavesIt = (text: string): boolean =>
 export const approves = (text: string): boolean =>
   /^\W*(?:(?:yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|lovely|good|cool|amazing|awesome|brilliant)\b[\s,.!]*)*(?:(?:i |we )?(?:love|like) (?:it|this|that)|looks? (?:good|great|perfect|lovely|right)|(?:that|this|it)(?:'|’)?s (?:it|the one|perfect|great|good)|keep it|let(?:'|’)?s (?:go|use it|keep it|do it|move on)|next|go ahead|happy with (?:it|this|that)|done|approved?|use (?:it|this)(?: look)?)?\W*$/i.test(text) && /\p{L}/u.test(text)
 
-export const EXAMPLES: readonly { icon: string; text: string }[] = [
-  { icon: 'coffee', text: 'Handmade mugs, bowls and vases from my small pottery studio' },
+/** Ideas to start from. The first comes with photos of its own (sample.ts), so the whole way can be seen in a minute. */
+export const EXAMPLES: readonly { icon: string; text: string; label?: string; photos?: readonly BriefPhoto[] }[] = [
+  { icon: 'coffee', text: SAMPLE_IDEA, label: 'A pottery studio with its own photos', photos: SAMPLE_PHOTOS },
   { icon: 'flame', text: 'Small-batch hot sauce in three heats, for people who put it on everything' },
   { icon: 'paw-print', text: 'Natural dog treats for picky eaters' },
 ]
@@ -45,6 +49,7 @@ export function ask(question: Question, brief: StoreBrief, first = false): strin
     case 'audience': return `${hello}Who do you picture buying ${brief.product ? known(brief) : 'from you'}?`
     case 'look': return `${hello}How should it feel? If you have photos of your products, add them and I’ll take the colors from there.`
     case 'approve': return 'Are you happy with it, or shall we push it further?'
+    case 'launch': return ''
     default: return askCatalog(question, brief)
   }
 }
@@ -113,6 +118,13 @@ export const AGAIN: Readonly<Partial<Record<Question, string>>> = {
 }
 
 export function answers(question: Question, brief: StoreBrief): Answer[] {
+  const reply = isSampleIdea(brief.idea) && SAMPLE_REPLIES[question]
+  // The rehearsed shop's owner has the numbers at hand; anyone else types their own.
+  if (reply && !brief.settled.includes(question)) return [{ label: reply, text: reply }, ...plainAnswers(question, brief)]
+  return plainAnswers(question, brief)
+}
+
+function plainAnswers(question: Question, brief: StoreBrief): Answer[] {
   switch (question) {
     case 'goods': return []
     case 'name': return [...brief.ideas.names.slice(0, 3).map((name) => ({ label: name, text: name })), { label: 'Pick one for me', text: 'Pick one for me', icon: 'wand-sparkles' }]
@@ -133,6 +145,7 @@ export function answers(question: Question, brief: StoreBrief): Answer[] {
     case 'stock': return [{ label: 'Don’t count stock', text: 'Don’t count stock' }]
     case 'photos': return [ADD_PHOTOS, { label: 'Keep the drawings', text: 'Keep the drawings', icon: 'palette' }]
     case 'set': return [{ label: 'Add the set', text: 'Add the set', icon: 'check' }, { label: 'No set', text: 'No set, thanks' }]
+    case 'launch': return [{ label: 'Launch', text: '', icon: 'rocket', launch: true }, { label: 'Change something', text: 'I’d like to change something' }]
     case 'catalog': return [{ label: 'That’s everything', text: 'That’s everything', icon: 'check' }, { label: 'Add another product', text: 'Add another product', icon: 'plus' }]
   }
 }
@@ -165,8 +178,40 @@ export const NOT_FOLLOWED = 'I didn’t catch what to change. I can change the n
 /** Said when the catalog did not follow a message either. */
 export const CATALOG_NOT_FOLLOWED = 'I didn’t catch that. You can tell me a price (“mugs are $28”), a count, a new product, or what to take out. You can also press a product to change it.'
 
-/** The store stage is the next one to be built: until then this says so. */
-export const CATALOG_DONE = 'Your catalog is saved. The last part, the store itself, is still being built. Until then you can keep changing the brand and the products here.'
+/** What is being done while the store is built, in the order it is done. */
+export const buildingSteps = (brief: StoreBrief): string[] => [
+  'Setting the page in your colors and lettering',
+  `Putting ${catalogCount(brief.catalog)} on the shelves`,
+  'Writing the About page, terms and privacy',
+  'Setting up the bag and the checkout',
+]
+
+/** The store, shown for the first time. */
+export function storeReady(brief: StoreBrief): string {
+  const split = brief.catalog.filter((item) => item.option && item.stock !== null && item.price !== null)
+  // Nobody told me how the stock divides, so the merchant should hear what I did with it.
+  const shared = split.length ? ` I shared the stock of ${theNames(split)} evenly over ${split.length === 1 ? `its ${split[0]!.option!.values.length} choices` : 'their choices'}.` : ''
+  return `Here is ${brief.brand!.name}, as shoppers will see it. Look around: the links and the bag work.${shared} It isn’t open yet: when you’re happy with it, press Launch.`
+}
+
+/** The browser has no room for the store. */
+export const NO_ROOM = 'I can’t keep your store: this browser has no room left. Take a photo out, or delete a store you started earlier, and then tell me to try again.'
+
+/** The store was deleted from Sales channels while its brief stayed. */
+export const STORE_GONE = 'The store we made was deleted. Your brand and your products are still here: shall I make it again?'
+
+/** After a change, while the store is not open. */
+export const STORE_FOLLOWS = 'Your store shows the change.'
+
+export const storeOpened = (name: string, domain: string): string => `${name} is open, at ${domain}. Well done. You can run it from its page in Maropost: orders, products, the theme and how shoppers pay.`
+
+/** The store is open: changing it from here is the next step to be built, and until then it is left alone. */
+export const STORE_IS_OPEN = 'Your store is open, so I leave it as shoppers see it. Changing an open store from here is still being built. Until then you can change its products and its theme on the store’s own page.'
+
+export const CHANGE_WHAT = 'Of course. Tell me what: a color, the lettering, a price, a product, a photo. You can also press a product in your brief.'
+
+export const wantsLaunch = (text: string): boolean => /\b(launch|go live|open (?:it|the (?:store|shop)|my (?:store|shop)|up)|publish)\b/i.test(text)
+export const HOW_TO_LAUNCH = 'Press Launch, above the store. You’ll see a short list to check first.'
 
 /** The merchant would rather not say now. */
 export const notNow = (text: string): boolean =>
@@ -175,7 +220,7 @@ export const notNow = (text: string): boolean =>
 /** Said outright, where a plain "yes" would mean something else. */
 export const saysAllDone = (text: string): boolean => /\b(that(?:'|’)?s (?:all|everything)|all done|nothing else)\b/i.test(text)
 
-export const isEverything = (text: string): boolean => approves(text) || /\b(that(?:'|’)?s (?:all|everything|it)|all done|nothing else|no more)\b/i.test(text)
+export const isEverything = (text: string): boolean => approves(text) || /\b(that(?:'|’)?s (?:all|everything|it)|all done|nothing else|no more|try again|make it again)\b/i.test(text)
 
 /** What Da Vinci is doing, while it does it. */
 export const WORKING = {
@@ -185,4 +230,5 @@ export const WORKING = {
   change: 'Trying that on',
   photos: 'Looking at your photos',
   catalog: 'Setting out your products',
+  store: 'Building your store',
 } as const

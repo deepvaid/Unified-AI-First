@@ -84,7 +84,7 @@ const PEOPLE = /\b(people|person|women|men|kids|children|parents|famil(?:y|ies)|
 /** "for people who …": who buys it, when the merchant said so. */
 export function audienceIn(text: string): string | null {
   for (const match of text.matchAll(/\bfor\s+([^.!?;\n]{3,})/gi)) {
-    let words = match[1]!.split(/,\s*(?:and\s+)?(?:we|i|it|they|with|in)\b|\s+(?:and|but)\s+(?:we|i|it)\b|\s+that\s+(?=\w+s\b)/i)[0]!
+    let words = match[1]!.split(/,\s*(?:and\s+)?(?:we|i|it|they|with|in)\b|\s+(?:and|but)\s+(?:we|i|it)\b|\s+that\s+(?=\w+s\b)|,?\s+(?:it’?'?s\s+)?(?:called|named)\b/i)[0]!
     // "…with a bare wall, bold and colorful": how it should look, not who buys it.
     const comma = words.indexOf(',')
     if (comma > 0 && feelIn(words.slice(comma))) words = words.slice(0, comma)
@@ -113,7 +113,7 @@ function productIn(text: string, name: string | null, kind: ShopKind): string {
     if (name && words.toLowerCase().includes(name.toLowerCase())) continue
     const count = words.split(/\s+/).filter(Boolean).length
     // "Hi there" and "I want to open a shop" say nothing about what is sold.
-    if (!count || count > PRODUCT_WORDS || (kind !== 'general' && kindIn(words) === 'general') || /^(?:i|we|hi|hey|hello|help|please|can|could)\b/i.test(words) || /\b(?:store|shop|website|business|brand|studio|company|roastery|bakery|label|maker)$/i.test(words)) continue
+    if (!count || count > PRODUCT_WORDS || (kind !== 'general' && kindIn(words) === 'general') || /^(?:i|we|hi|hey|hello|help|please|can|could)\b/i.test(words) || /\b(?:store|shop|web ?shop|web ?store|storefront|website|business|brand|studio|company|roastery|bakery|label|maker)$/i.test(words)) continue
     return words.charAt(0).toLowerCase() + words.slice(1)
   }
   return kind === 'general' ? '' : KINDS[kind].goods

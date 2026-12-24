@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-opens-a-store',
+    date: '2026-12-24',
+    title: 'Da Vinci builds the store beside your conversation, and you open it',
+    body: 'Once the brand and the products are ready, Da Vinci builds a real web store and shows it live. Follow its links, see it on a phone, and ask for changes: the store follows. Shoppers see it only after you press Launch. Start by asking Da Vinci for a new store, from its first screen, or from Create sales channel. The pottery studio example comes with its own photos.',
+    area: 'Platform',
+    to: { name: 'DaVinciStore' },
+  },
+  {
     id: 'davinci-makes-a-catalog',
     date: '2026-12-24',
     title: 'Tell Da Vinci your products and prices, and it sets out the catalog',

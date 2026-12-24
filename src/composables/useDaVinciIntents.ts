@@ -850,7 +850,7 @@ export function useDaVinciIntents() {
     const [only] = refs
     const reply = refs.length > 1 ? 'There are two places for that.'
       : only!.locked ? notInPlan(only!.label, only!.missing)
-        : `${whereLine(only!)} ${only!.about}`
+        : (refs.length === 1 && places[0]!.invite) || `${whereLine(only!)} ${only!.about}`
     return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
   }
 

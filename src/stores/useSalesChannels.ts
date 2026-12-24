@@ -4,7 +4,7 @@ import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import { currentBlueprintId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
-import type { DemoStoreId, StoreBlueprintRef, StoreSnapshot } from '@/storefront/demoStores/types'
+import type { BlueprintId, StoreBlueprintRef, StoreSnapshot } from '@/storefront/demoStores/types'
 import { givenDomain, nextStoreSlot, readCreatedRecord, writeCreatedStores } from '@/storefront/createdStores'
 import type { RetiredStore } from '@/storefront/createdStores'
 import { localDateKey } from '@/maropay/model'
@@ -57,6 +57,8 @@ export interface SalesChannel {
     locale?: string
     /** A store shown to prospects. Its checkout says "demo" in plain words where a prototype note would be, and its admin page has no button that leads nowhere. */
     demo?: boolean
+    /** Made with Da Vinci and not opened yet: shoppers read that it is opening soon, the merchant sees the whole store in Da Vinci's frame. */
+    unopened?: boolean
     /** Set on a store that can take a theme from the library (src/storefront/demoStores/): what it started from, and its slot. */
     blueprint?: StoreBlueprintRef
   }
@@ -83,7 +85,9 @@ export interface CreateSalesChannelPayload {
    * of (its theme, products, pages and campaigns), or null to start blank. Such a
    * store can take a theme from the library later, and is kept in this browser.
    */
-  theme?: DemoStoreId | null
+  theme?: BlueprintId | null
+  /** The store has its theme but is not open yet (made with Da Vinci): `openStore` opens it. */
+  unopened?: boolean
 }
 
 export const CHANNEL_TYPE_LABELS: Record<SalesChannelType, string> = {
@@ -494,6 +498,14 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     if (removed.length) channels.value = channels.value.filter((channel) => !removed.includes(channel.id))
     const taken = new Set(channels.value.map((channel) => channel.webStore?.blueprint?.slot).filter((slot) => slot !== undefined))
     const added: string[] = []
+    // Opened or renamed in another tab: this one follows.
+    for (const [id, channel] of saved) {
+      const mine = channels.value.find((c) => c.id === id)
+      if (!created.has(id) || !mine?.webStore || (mine.name === channel.name && !!mine.webStore.unopened === !!channel.webStore!.unopened)) continue
+      created.set(id, channel)
+      const { unopened: _closed, ...webStore } = mine.webStore
+      Object.assign(mine, { name: channel.name, status: channel.status, health: channel.health, webStore: { ...webStore, published: channel.webStore!.published, ...(channel.webStore!.unopened && { unopened: true }) } })
+    }
     for (const [id, channel] of saved) {
       if (created.has(id) || channels.value.some((c) => c.id === id) || taken.has(channel.webStore!.blueprint!.slot)) continue
       created.set(id, channel)
@@ -568,8 +580,8 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
           ...base,
           provider: 'maropost_store_builder',
           // A store made from a theme opens with that theme published.
-          status: theme ? 'connected' : payload.storeBuilderEnabled ? 'needs_setup' : 'draft',
-          health: theme ? 'healthy' : 'incomplete',
+          status: theme && !payload.unopened ? 'connected' : payload.storeBuilderEnabled ? 'needs_setup' : 'draft',
+          health: theme && !payload.unopened ? 'healthy' : 'incomplete',
           connectedClouds: [
             'commerce',
             ...(payload.storeBuilderEnabled ? ['store_builder' as const] : []),
@@ -578,8 +590,9 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
           webStore: {
             domain: payload.domain?.trim() || givenDomain(id),
             storeBuilderEnabled: !!payload.storeBuilderEnabled,
-            published: !!theme,
+            published: !!theme && !payload.unopened,
             merchandiseConnected: !!payload.merchandiseConnected,
+            ...(payload.unopened ? { unopened: true } : {}),
             ...(slot === null ? {} : { demo: true, blueprint: { original: theme, slot } }),
           },
         }
@@ -834,13 +847,43 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   function followTheme(channel: SalesChannel, runsTheme: boolean): void {
     const made = created.get(channel.id)
     if (!made?.webStore || !channel.webStore) return
-    const status = runsTheme ? 'connected' : made.status
-    const health = runsTheme ? 'healthy' : made.health
-    const published = runsTheme || made.webStore.published
+    const live = runsTheme && !channel.webStore.unopened
+    const status = live ? 'connected' : made.status
+    const health = live ? 'healthy' : made.health
+    const published = live || made.webStore.published
     if (channel.status === status && channel.health === health && channel.webStore.published === published) return
     channel.status = status
     channel.health = health
     channel.webStore = { ...channel.webStore, published }
+  }
+
+  /** Changes how a created store is kept, here and in this browser. False for any other store. */
+  function changeCreated(channelId: string, change: (record: SalesChannel) => void): boolean {
+    const channel = channelById(channelId)
+    const made = created.get(channelId)
+    if (!channel?.webStore || !made?.webStore) return false
+    for (const record of [made, channel]) change(record)
+    channel.updatedAt = nowIso()
+    saveCreated()
+    return true
+  }
+
+  /** Opens a store Da Vinci made: shoppers see it from now, and it counts as live. */
+  function openStore(channelId: string): boolean {
+    const channel = channelById(channelId)
+    if (!channel?.webStore?.unopened) return false
+    return changeCreated(channelId, (record) => {
+      const { unopened: _closed, ...webStore } = record.webStore!
+      record.webStore = { ...webStore, published: true }
+      record.status = 'connected'
+      record.health = 'healthy'
+      record.lastActivityAt = nowIso()
+    })
+  }
+
+  /** Gives a created store another name (the merchant renamed the brand before opening it). Its address stays. */
+  function renameCreated(channelId: string, name: string): boolean {
+    return changeCreated(channelId, (record) => { record.name = name.trim() })
   }
 
   /** A store back to blank prices in what it was made with again (nothing set: the account's currency). */
@@ -866,6 +909,8 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   return {
     connectMerchandising,
     disconnectMerchandising,
+    openStore,
+    renameCreated,
     attachDemo,
     reseedDemo,
     restoreDemoHistory,

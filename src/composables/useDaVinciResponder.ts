@@ -16,6 +16,8 @@ import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
 import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMessage } from '@/stores/useCopilot'
 import { useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
+import { STORE_MAKER_PLACE } from '@/davinci/places'
+import { useStoreMakerStore } from '@/stores/useStoreMaker'
 
 // One reply path for every Da Vinci conversation surface — the drawer and the full-page
 // experience. They used to route separately, and drifted: the experience had no widget lane,
@@ -269,6 +271,7 @@ export function useDaVinciResponder() {
   ): Promise<DvAssistantTurn> {
     if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, text, replyPlan.steps)
     if (replyPlan.lane === 'widget-hint') return hintTurn()
+    if (replyPlan.route?.lane === 'navigate' && replyPlan.route.places[0] === STORE_MAKER_PLACE) useStoreMakerStore().suggest(text)
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (replyPlan.lane === 'gemini') {

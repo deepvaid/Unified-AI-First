@@ -1199,6 +1199,7 @@ export const mp_layout_previewPanelWidth = `360px`
 export const mp_layout_themePreviewHeight = `480px`
 export const mp_layout_storeMakerThreadWidth = `680px`
 export const mp_layout_storeMakerBriefWidth = `320px`
+export const mp_layout_storeMakerDockWidth = `384px`
 export const mp_layout_previewSplitWidth = `840px`
 export const mp_layout_breakpointSplit = `960px`
 export const mp_layout_breakpointCompact = `640px`

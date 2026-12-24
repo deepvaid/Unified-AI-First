@@ -11,8 +11,8 @@ import type { DashboardMetricDescriptor } from '../stores/dashboards/metricCatal
 import type { DashboardDatePreset } from '../stores/dashboards/types.ts'
 import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
-import { matchPlaces } from './places.ts'
-import { asksTheWay, tourAsked } from './wayfinding.ts'
+import { STORE_MAKER_PLACE, matchPlaces } from './places.ts'
+import { asksForStore, asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
 export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'fallback'
@@ -222,14 +222,15 @@ export type RouteDecision =
   | { lane: 'gemini' }
 
 /**
- * A tour, or the way to a page, comes first when it is asked for in so many words ("take me to
- * orders", "where is the audit log", "show me around"). A softer ask ("where do I see profit by
+ * A tour, a new store, or the way to a page, comes first when it is asked for in so many words ("take
+ * me to orders", "open a store for my candles", "show me around"). A softer ask ("where do I see profit by
  * channel?") lets the lanes that can answer here go first, a chart that can be drawn or a figure that
  * can be given, and is offered the page only when they have nothing.
  */
 export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
+  if (asksForStore(text)) return { lane: 'navigate', places: [STORE_MAKER_PLACE] }
   const way = asksTheWay(text)
   const places = way ? matchPlaces(text).map((place) => place.id) : []
   if (way === 'hard' && places.length) return { lane: 'navigate', places }

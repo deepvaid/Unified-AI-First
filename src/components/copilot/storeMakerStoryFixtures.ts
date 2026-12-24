@@ -12,7 +12,7 @@ export function sampleBrief(idea: string, over: Partial<StoreBrief> = {}): Store
   const { names, buyers } = KINDS[read.kind]
   return {
     id: 'sample', accountId: '2000290', createdAt: '2026-12-24T10:00:00Z', updatedAt: '2026-12-24T10:00:00Z', idea, ...read, wish: '',
-    photos: [], photoColors: [], ideas: { names: [...names], buyers: [...buyers] }, asking: 'name', settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, done: [], turns: [], ...over,
+    photos: [], photoColors: [], ideas: { names: [...names], buyers: [...buyers] }, asking: 'name', settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, store: null, done: [], turns: [], ...over,
   }
 }
 

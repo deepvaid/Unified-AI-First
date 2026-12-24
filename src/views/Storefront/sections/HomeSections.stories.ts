@@ -65,6 +65,9 @@ home page draws its template section by section, through one component per kind 
 near-black shade from the left, at least 58% as far as the words reach (white keeps 4.9:1 over any photo), the first
 button white with dark ink; a Small banner is 400px tall, on a phone too.
 
+\`contentPosition: 'Beside'\` puts the picture in the right half with nothing over it, and above the words on a phone
+(the stores Da Vinci makes).
+
 A kind without a component draws nothing (a developer gets one console warning). Every other theme
 keeps the classic drawing. Add a kind: write its component, list it in the registry, and add it to
 the catalogue in \`src/storefront/themeSections.ts\` so the theme builder offers it.
@@ -194,6 +197,15 @@ export const AuroraHero: Story = {
   render: () => ({
     components: { ImageBanner },
     setup: () => ({ frame: AURORA_PAGE_STYLE, section: auroraHero }),
+    template: '<div :style="frame"><ImageBanner :section="section" :heading-level="1" /></div>',
+  }),
+}
+
+/** The picture in its own half with nothing over it, and above the words on a phone: for a drawing, or a photo with its subject in the middle. */
+export const HeroBeside: Story = {
+  render: () => ({
+    components: { ImageBanner },
+    setup: () => ({ frame: AURORA_PAGE_STYLE, section: { ...auroraHero, settings: { ...auroraHero.settings, contentPosition: 'Beside', height: 'Medium', image: '/storefront/lumos/vase-trio-1.jpg' } } }),
     template: '<div :style="frame"><ImageBanner :section="section" :heading-level="1" /></div>',
   }),
 }
