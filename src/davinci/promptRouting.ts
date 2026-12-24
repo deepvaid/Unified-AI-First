@@ -12,6 +12,7 @@ import type { DashboardDatePreset } from '../stores/dashboards/types.ts'
 import { namesProductKind } from '../composables/useCatalogGenerator.ts'
 import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
+import { isSignOff } from './phrases.ts'
 import { matchPlaces } from './places.ts'
 import { NAMES_DATES } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
@@ -268,6 +269,13 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
     if (page.length === 1) return { lane: 'navigate', places: page }
   }
   return decision
+}
+
+/** While a product is being drafted: a question, the way to a page, a tour or a thank-you, which is not about the draft. */
+export function isAside(text: string): boolean {
+  const t = prepare(text)
+  if (/^(?:how|what) about\b/.test(t)) return false // "How about a funnier tone?"
+  return !!tourAsked(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
 }
 
 /** The lanes that answer in the conversation itself: a widget draft, a canned intent, or the advisor. */

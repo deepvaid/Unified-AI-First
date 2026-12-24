@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { leaveAnswer } from '@/composables/useDirtyLeaveGuard'
 import router from '@/router'
 import { useAccountsStore } from './useAccounts'
 import { usePlgStore } from './usePlg'
@@ -424,12 +425,26 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     )
   }
 
-  function openEnrich(input: { productId: number; productName: string; snapshot: ProductSnapshot }) {
-    return begin({ mode: 'enrich', surface: 'edit', ...input, target: routeTarget() }, true)
+  /**
+   * The product as the form on screen holds it now. Read again for every request: suggestions were made for the
+   * form as it was when the drawer opened, and took out a category added since.
+   */
+  let readForm: (() => ProductSnapshot) | null = null
+
+  function openEnrich({ read, ...input }: { productId: number; productName: string; read: () => ProductSnapshot }) {
+    readForm = read
+    return begin({ mode: 'enrich', surface: 'edit', ...input, snapshot: read(), target: routeTarget() }, true)
   }
 
-  function openField(input: { field: CatalogField; snapshot: ProductSnapshot; productId?: number; productName?: string }) {
-    return begin({ mode: 'field', surface: 'field', ...input, target: routeTarget() }, true)
+  function openField({ read, ...input }: { field: CatalogField; read: () => ProductSnapshot; productId?: number; productName?: string }) {
+    readForm = read
+    return begin({ mode: 'field', surface: 'field', ...input, snapshot: read(), target: routeTarget() }, true)
+  }
+
+  /** The draft was discarded, or its product saved: the next request is about another product. */
+  function finishDraft() {
+    if (context.value) context.value.brief = undefined
+    lastDraft = null
   }
 
   /** Ends the catalog context. A merchant leaving it ("start over") counts as Discarded. */
@@ -444,6 +459,8 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     closeOpenDrafts('inactive')
     retireStartingPoints()
     context.value = null
+    readForm = null
+    finishDraft()
   }
 
   // ── Generation ─────────────────────────────────────────────────────────────
@@ -467,11 +484,33 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     if (ctx.mode === 'create') {
       const brief = mergeBrief(ctx.brief, prompt)
       const outcome = generateCreateDraft(brief, vocab())
-      if (outcome.ok) ctx.brief = brief
+      if (!outcome.ok) return outcome
+      // Read together with the brief it changed nothing: said, rather than the same draft shown as if it had.
+      const drafted = JSON.stringify(outcome.draft)
+      if (ctx.brief && brief !== prompt.trim() && drafted === lastDraft) {
+        return { ok: false, code: 'no_changes', message: 'I couldn’t find a change in that, so the draft stays as it is. I can change the name, price, brand, sizes, colours, categories, tag and tone.', steps: outcome.steps }
+      }
+      waiting = { brief, drafted }
       return outcome
     }
     const ask = ctx.mode === 'field' ? (ctx.field ?? 'description') : 'all'
+    if (readForm) {
+      ctx.snapshot = readForm()
+      ctx.productName = ctx.snapshot.name || undefined
+    }
     return generateEnrichDraft(ctx.snapshot ?? EMPTY_SNAPSHOT, ask, prompt, vocab())
+  }
+
+  /** The brief behind the draft on its way, and the last draft shown. */
+  let waiting: { brief: string; drafted: string } | null = null
+  let lastDraft: string | null = null
+
+  /** The draft is on screen: its brief is what the next request changes. One that was stopped changes nothing. */
+  function draftShown() {
+    if (!waiting || !context.value) return
+    context.value.brief = waiting.brief
+    lastDraft = waiting.drafted
+    waiting = null
   }
 
   // ── Apply bridge ───────────────────────────────────────────────────────────
@@ -492,7 +531,10 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     if (!isOnTarget(input.target)) {
       const fromConversation = onConversationPage()
       const failure = await router.push({ name: input.target.name, params: input.target.params })
-      if (failure) {
+      // The page has unsaved changes and asks about them first: the draft waits for the answer. Discard goes on to
+      // the form, which takes it; Cancel drops it.
+      const left = failure ? await leaveAnswer() : true
+      if (!left) {
         if (pendingApply.value?.id === payload.id) pendingApply.value = null
         return { ok: false, reason: 'navigation' }
       }
@@ -538,6 +580,8 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
       product_id: payload.productId ?? null,
       fields_applied: payload.keys,
     })
+    // The last action is used: what comes next is said now, not after the message box has locked without a word.
+    if (context.value && gateReason.value) pushGate()
   }
 
   // ── Demo controls ──────────────────────────────────────────────────────────
@@ -608,8 +652,10 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     openCreate,
     openEnrich,
     openField,
+    finishDraft,
     exit,
     generate,
+    draftShown,
     pushGate,
     closeOpenDrafts,
     markDraft,
