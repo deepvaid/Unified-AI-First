@@ -33,6 +33,8 @@ test('the first message is read for what it says, and nothing else', () => {
   assert.deepEqual(read(IDEAS[17]!), [null, 'stationery', 'notebooks and planners', 'Students', 'clean'])
   assert.deepEqual(read(IDEAS[19]!), [null, 'art', 'art prints', 'People with a bare wall', 'bold'])
   assert.deepEqual(read('Natural dog treats for picky eaters, called Good Sit').slice(0, 4), ['Good Sit', 'pets', 'natural dog treats', 'Picky eaters'], 'the name is not one of the buyers')
+  assert.equal(read('My brother and I build armchairs and nightstands for people in small flats')[2], 'armchairs and nightstands')
+  assert.equal(read('I want to create a store for candles')[2], 'candles')
 })
 
 test('one question at a time, never one already settled, never one the message answered', () => {

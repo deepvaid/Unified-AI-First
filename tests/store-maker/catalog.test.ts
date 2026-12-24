@@ -178,3 +178,16 @@ test('every product has a drawing: whole, in the brand’s colors, and the same 
   assert.equal(shapeFor('Large Soy Candle', 'home'), 'candle')
   assert.deepEqual(['Linen Trousers', 'Linen Scarf', 'Trail Boot', 'Wool Beanie'].map((name) => shapeFor(name, 'clothing')), ['trousers', 'scarf', 'shoe', 'hat'])
 })
+
+test('numbers without a currency, said plainly: prices when asked for prices, counts when asked for counts', () => {
+  const read = (message: string, asking: 'prices' | 'stock', goods = 'armchairs and nightstands') => {
+    const { items } = readCatalog(message, startCatalog(goods, 'home', (n) => `p${n}`), { kind: 'home', asking, id: (n) => `n${n}` })
+    return items.map(({ name, price, stock }) => `${name} ${asking === 'prices' ? price : stock}`)
+  }
+  const priced = ['Armchair 480', 'Nightstand 190']
+  for (const message of ['the armchair is 480 and the nightstand 190', 'armchair 480, nightstand 190', 'armchairs 480 nightstands 190', 'the armchair costs 480 and the nightstand costs 190', 'armchairs are 480 dollars and nightstands are 190']) assert.deepEqual(read(message, 'prices'), priced, message)
+  // Da Vinci's guess was wrong: the products are the ones the merchant names, not "Armchair Is 480".
+  assert.deepEqual(read('the armchair is 480 and the nightstand 190', 'prices', 'furniture'), priced)
+  for (const message of ['six armchairs, ten nightstands', '6 armchairs and 10 nightstands']) assert.deepEqual(read(message, 'stock'), ['Armchair 6', 'Nightstand 10'], message)
+  assert.deepEqual(read('half a dozen of each', 'stock'), ['Armchair 6', 'Nightstand 6'])
+})

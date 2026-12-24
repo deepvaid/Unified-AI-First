@@ -113,7 +113,8 @@ export async function answerCatalog(brief: StoreBrief, turn: Turn, help: Catalog
 
   const context = { kind: brief.kind, asking: asking === 'products' || asking === 'prices' || asking === 'stock' ? asking : ('other' as const), id: () => help.id('p') }
   // "Later", "I have no idea yet": nothing to read, though the words could pass for a product.
-  const resting = asking !== 'catalog' && asking !== 'set' && !photos.length && notNow(text) && !/\d/.test(text)
+  // "That's everything" before the end: nothing more to say to this question, so on to the next.
+  const resting = asking !== 'catalog' && asking !== 'set' && !photos.length && (notNow(text) || saysAllDone(text)) && !/\d/.test(text)
   if (resting) return onward(settle(current, asking), help, RESTING[asking] ?? '')
   if (/^\W*add (?:another|a new|one more)(?: product| one)?\W*$/i.test(text)) return say(settle({ ...brief, asking: 'products' }, 'products'), help, 'What is it, and what does it cost?')
   // "Try again" is about the brand anywhere but here, where only the store is left to make.
@@ -154,7 +155,11 @@ export async function answerCatalog(brief: StoreBrief, turn: Turn, help: Catalog
   }
 
   if (understood(reading)) {
-    const priced = { ...current, catalog: reading.items, currency: reading.currency ?? current.currency }
+    // The merchant's first products, in place of Da Vinci's guess or of none: the photos sent before go to them.
+    const first = current.catalog.every((item) => item.guess) && !reading.removed.length
+    const loose = first ? current.photos.filter((photo) => !reading.items.some((item) => item.photoIds.includes(photo.id))) : []
+    const items = loose.length ? placePhotos(reading.items, loose).items : reading.items
+    const priced = { ...current, catalog: items, currency: reading.currency ?? current.currency }
     const settled = reading.items.some((item) => !item.guess) ? settle(priced, 'products') : priced
     const catalog = await described(settled, text, help, false)
     // A set follows its parts out; one whose parts changed price keeps its own.

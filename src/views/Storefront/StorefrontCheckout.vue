@@ -1414,7 +1414,8 @@ legend.sf-co__step-title {
   height: 26px;
   border-radius: 50%;
   background: var(--sf-brand, #121011);
-  color: var(--sf-bg, #ffffff);
+  /* A light brand colour takes dark numbers. */
+  color: var(--sf-on-brand, var(--sf-bg, #ffffff));
   font-size: 13px;
   font-weight: 700;
 }

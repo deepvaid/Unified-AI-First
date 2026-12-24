@@ -104,11 +104,12 @@ function productIn(text: string, name: string | null, kind: ShopKind): string {
   const tries = [
     // "Bloom, a fizzy energy drink": what a named shop is.
     name ? new RegExp(String.raw`${name.replace(/[.*+?^${'$'}{}()|[\]\\]/g, '\\$&')}["”']?\s*(?:,|:|[–—-]|is|sells|makes)\s+(?:an?\s+|the\s+)?(${thing})${stop}`, 'iu') : null,
-    new RegExp(String.raw`\b(?:sell(?:ing|s)?|mak(?:e|es|ing)|bak(?:e|es|ing)|roast(?:ing)?|grow(?:ing)?|design(?:ing)?|launch(?:ing)?|offer(?:ing)?|import(?:ing)?|store for|shop for|brand of|line of)\s+(${thing})${stop}`, 'iu'),
+    new RegExp(String.raw`\b(?:sell(?:ing|s)?|mak(?:e|es|ing)|bak(?:e|es|ing)|roast(?:ing)?|build(?:ing)?|craft(?:ing)?|creat(?:e|ing)|sew(?:ing)?|knit(?:ting)?|print(?:ing)?|brew(?:ing)?|restor(?:e|ing)|grow(?:ing)?|design(?:ing)?|launch(?:ing)?|offer(?:ing)?|import(?:ing)?|store for|shop for|brand of|line of)\s+(${thing})${stop}`, 'giu'),
     new RegExp(String.raw`^(${thing})${stop}`, 'iu'),
   ]
-  for (const pattern of tries) {
-    let words = pattern?.exec(sentence)?.[1]?.trim() ?? ''
+  // "I want to create a store for candles": what is created is no product, so the next verb is tried too.
+  for (const found of tries.flatMap((pattern) => (pattern?.global ? [...sentence.matchAll(pattern)] : [pattern?.exec(sentence)]))) {
+    let words = found?.[1]?.trim() ?? ''
     while (LEAD.test(words)) words = words.replace(LEAD, '')
     if (name && words.toLowerCase().includes(name.toLowerCase())) continue
     const count = words.split(/\s+/).filter(Boolean).length

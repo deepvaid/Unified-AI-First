@@ -247,6 +247,18 @@ test('a catalog is not saved while a product has no price', async () => {
   assert.deepEqual(now().done, ['brand', 'catalog'])
 })
 
+test('photos on a product Da Vinci had guessed go to the ones the merchant names, and "that’s everything" is never a dead end', async () => {
+  const store = maker()
+  const id = store.start(ACCOUNT, 'We sell furniture for people in small flats. Called Snug and Sons. Clean and modern look.', [photoOf('chair-1.jpg'), photoOf('nightstand.jpg')])
+  await settled(store, id)
+  await store.say(ACCOUNT, id, 'I love it')
+  await store.say(ACCOUNT, id, 'the chair is 480 and the nightstand 190')
+  const now = () => store.find(ACCOUNT, id)!
+  assert.deepEqual(now().catalog.map((item) => [item.name, item.price, item.photoIds]), [['Chair', 480, ['chair-1.jpg']], ['Nightstand', 190, ['nightstand.jpg']]])
+  for (let i = 0; i < 4 && now().asking !== 'launch'; i++) await store.say(ACCOUNT, id, 'That’s everything')
+  assert.equal(now().asking, 'launch')
+})
+
 test('products left out of a count are asked for once more', async () => {
   const store = maker()
   const id = await branded(store)
