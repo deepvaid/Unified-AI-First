@@ -250,7 +250,7 @@ function deleteContact() {
   </CurPage>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .cur-contact__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -291,5 +291,16 @@ function deleteContact() {
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-8);
+}
+
+/* No room for two columns: the contact's cards go above its dashboard, the figures two to a row. */
+@media (max-width: $mp-layout-breakpointSplit - 1px) {
+  .cur-contact__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cur-contact__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

@@ -99,15 +99,15 @@ const tabs = computed(() =>
 )
 
 const posHeaders = [
-  { title: 'Sale', key: 'orderNumber', sortable: true, width: 120 },
+  { title: 'Sale', key: 'orderNumber', sortable: true, width: 120, nowrap: true },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
-  { title: 'Customer', key: 'customer.name' },
-  { title: 'Location', key: 'pos.locationId', hideBelow: 'md' as const },
-  { title: 'Staff', key: 'pos.staffId', hideBelow: 'lg' as const },
+  { title: 'Customer', key: 'customer.name', hideBelow: 'sm' as const },
+  { title: 'Location', key: 'pos.locationId', value: (o: Order) => (o.pos ? retail.locationName(o.pos.locationId) : ''), hideBelow: 'lg' as const },
+  { title: 'Staff', key: 'pos.staffId', value: (o: Order) => (o.pos ? retail.staffName(o.pos.staffId) : ''), hideBelow: 'lg' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
-  { title: 'Tender', key: 'paymentMethod', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', value: orderStatusOf },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
+  { title: 'Tender', key: 'paymentMethod', hideBelow: 'lg' as const },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
@@ -118,12 +118,12 @@ const fulfillmentStatusOf = (o: Order): string => store.shownFulfillmentOf(o).st
 const headers = [
   { title: 'Order', key: 'orderNumber', sortable: true, width: 110 },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
-  { title: 'Customer', key: 'customer.name' },
+  { title: 'Customer', key: 'customer.name', hideBelow: 'sm' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Fulfillment', key: 'fulfillmentStatus', value: (o: Order) => fulfillmentStatusOf(o), hideBelow: 'md' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', value: orderStatusOf },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
   { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
@@ -132,10 +132,12 @@ const headers = [
 // Payment + Sales Channel are demoted from the default scan (both surface in the
 // expanded row / order detail); users can re-enable them via the column menu.
 // Keeps the table free of horizontal scroll at common widths.
-const hiddenColumns = ref<string[]>(channelFromRoute ? ['paymentStatus'] : ['paymentStatus', 'salesChannel'])
-const { visibleHeaders: webHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
-const { visibleHeaders: posVisibleHeaders } = useResponsiveTableHeaders(posHeaders, ref<string[]>([]))
-const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value : webHeaders.value))
+// The register's list starts without Staff and Items for the same reason: the Retail rail narrows it.
+const hiddenColumns = ref<string[]>(posMode.value ? ['pos.staffId', 'itemCount'] : channelFromRoute ? ['paymentStatus'] : ['paymentStatus', 'salesChannel'])
+const tableHeaders = computed<((typeof headers)[number] | (typeof posHeaders)[number])[]>(() => (posMode.value ? posHeaders : headers))
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the order number. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 
 // Quiet dot+label treatment for secondary statuses (order status keeps the chip)
@@ -195,7 +197,7 @@ const filteredOrders = computed(() => {
   return orders
 })
 /** The rows the search leaves: what is counted, exported and added by Select all. Worked out once per search: the list holds tens of thousands of orders. */
-const shownOrders = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+const shownOrders = computed(() => matchingRows(filteredOrders.value, tableHeaders.value, search.value))
 
 /** The chip a subscription order carries in the order cell; none on a one-time order. */
 const ORDER_KIND_CHIPS: Partial<Record<OrderKind, string>> = {
@@ -395,7 +397,7 @@ function exportOrders() {
         :quick-filter="statusQuickFilter"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
-        :headers="headers"
+        :headers="tableHeaders"
         :active-filters="activeFilterEntries"
         :total-count="shownOrders.length"
         @remove-filter="removeFilter"
@@ -436,8 +438,9 @@ function exportOrders() {
         v-model="selected"
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="filteredOrders"
+        :items="shownOrders"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         show-expand
@@ -474,6 +477,12 @@ function exportOrders() {
               @click.stop
             >{{ item.orderNumber }}</router-link>
             <v-chip v-if="!posMode && ORDER_KIND_CHIPS[orderKind(item.tags)]" size="x-small" variant="tonal" label prepend-icon="repeat">{{ ORDER_KIND_CHIPS[orderKind(item.tags)] }}</v-chip>
+            <!-- What has no room for its own column is said here. -->
+            <span v-if="folded('customer.name')" class="ord-customer">{{ item.customer.name }}</span>
+            <span v-if="folded('date')" class="text-caption text-medium-emphasis">{{ calendarDay(item.date) }}</span>
+            <span v-if="posMode && item.pos && folded('pos.locationId')" class="text-caption text-medium-emphasis">{{ retail.locationName(item.pos.locationId) }}</span>
+            <span v-if="folded('total')" class="mp-money text-body-2" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total, item.currency).formatted }}</span>
+            <MpStatusChip v-if="folded('status')" :status="orderStatusOf(item)" type="order" size="sm" />
           </div>
         </template>
 
@@ -482,9 +491,9 @@ function exportOrders() {
           <span class="text-medium-emphasis text-body-2 text-no-wrap">{{ calendarDay(item.date) }}</span>
         </template>
 
-        <!-- Customer — ink-strong name; email lives in the expanded row -->
+        <!-- Customer — ink-strong name; email lives in the expanded row. A narrow table lets it wrap. -->
         <template v-slot:item.customer.name="{ item }">
-          <span class="ord-customer text-no-wrap">{{ item.customer.name }}</span>
+          <span class="ord-customer" :class="{ 'text-no-wrap': !posMode && isVisible('date') }">{{ item.customer.name }}</span>
         </template>
 
         <!-- Items count — right-aligned tabular figure -->
@@ -501,7 +510,7 @@ function exportOrders() {
 
         <!-- Fulfillment — quiet dot + label (order status keeps the chip) -->
         <template v-slot:item.fulfillmentStatus="{ item }">
-          <span class="ord-dot-label text-no-wrap">
+          <span class="ord-dot-label">
             <span class="ord-dot" :style="{ background: fulfillmentDots[fulfillmentStatusOf(item)] ?? 'var(--text-disabled)' }" />
             {{ fulfillmentStatusOf(item) }}
           </span>
@@ -596,7 +605,7 @@ function exportOrders() {
                     </div>
                   </div>
                   <v-spacer />
-                  <div class="d-flex gap-2 flex-shrink-0">
+                  <div class="d-flex gap-2 flex-sm-shrink-0">
                     <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="package-check" :disabled="!store.fulfillStateOf(item).allowed" @click="markFulfilled(item)">Mark Fulfilled</v-btn>
                     <v-btn variant="flat" color="surface" size="small" class="text-none" prepend-icon="printer" @click="printInvoice(item)">Print Invoice</v-btn>
                     <v-btn variant="text" color="primary" size="small" class="text-none" append-icon="arrow-right" @click="goToOrder(item.id)">Open</v-btn>
@@ -704,9 +713,14 @@ function exportOrders() {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 :deep(.v-data-table thead th) {
   white-space: nowrap;
+}
+
+/* The opened row wraps by the table's own width: Da Vinci docked beside it narrows it and not the window. */
+.orders-table {
+  container-type: inline-size;
 }
 
 /* Row click navigates to the order detail */
@@ -870,5 +884,38 @@ function exportOrders() {
   background: var(--surface-primary);
   font-size: var(--mp-fontSize-12);
   color: var(--on-surface-muted);
+}
+
+/* In a narrow table the opened row stays inside it: what stood side by side wraps. */
+@container (max-width: #{$mp-layout-tableColumnsLg}) {
+  .ord-exp__bar,
+  .ord-exp__bar > .d-flex,
+  .ord-exp__meta {
+    flex-wrap: wrap;
+  }
+  .ord-exp__bar {
+    gap: var(--mp-space-12);
+  }
+  .ord-exp__meta {
+    gap: var(--mp-space-12) var(--mp-space-20);
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* On a phone it is drawn tighter as well. */
+@container (max-width: #{$mp-layout-breakpointCompact}) {
+  .ord-exp__bar,
+  .ord-exp__items {
+    padding-inline: var(--mp-component-card-paddingCompact);
+  }
+  .ord-exp__table th,
+  .ord-exp__table td {
+    padding-inline: var(--mp-space-4);
+  }
+  .ord-exp__sku {
+    display: block;
+    margin-left: 0;
+  }
 }
 </style>

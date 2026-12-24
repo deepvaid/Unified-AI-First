@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { isMarketplaceChannel } from '@/stores/useMarketplaces'
 import StoreEditorSidebar from '@/components/saleschannels/StoreEditorSidebar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MarketplaceChannelDetail from '@/views/SalesChannels/MarketplaceChannelDetail.vue'
+import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
 import { pageKey } from '@/router/pageKey'
 
 // Store editor shell (UAT parity A06b): keeps the global sidebar and adds a
 // per-store section rail — the redesigned answer to legacy's full sidebar swap.
 // Offline/POS channels render without the rail (its sections are web-store concepts).
 // A marketplace channel has a page of its own: no storefront, payments, themes or POS.
+// Beside the rail a table is far narrower than the window, so it chooses its columns by its own width.
+provide(TABLE_FITS_CONTAINER, true)
+
 const route = useRoute()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()

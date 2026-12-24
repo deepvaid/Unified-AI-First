@@ -172,6 +172,16 @@ const tooltip = computed(() => (props.disabled ? props.disabledReason : props.ic
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .dv-catalog-cta-link { position: relative; }
+  .dv-catalog-cta-link::before {
+    content: '';
+    position: absolute;
+    inset-block: calc((100% - var(--mp-component-control-height)) / 2);
+    inset-inline: 0;
+  }
+}
+
 .dv-catalog-cta-link .v-icon {
   margin-top: calc((var(--mp-component-field-labelHeight) - var(--mp-space-14)) / 2);
 }

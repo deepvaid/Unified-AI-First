@@ -236,7 +236,7 @@ function performDelete() {
         hide-details
         class="spin-query"
       />
-      <v-spacer />
+      <v-spacer class="spin-spacer" />
       <v-text-field
         v-model="resultsFilter"
         :placeholder="store.ownData ? 'Find any product to pin…' : 'Filter results…'"
@@ -267,8 +267,8 @@ function performDelete() {
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden spin-workspace">
       <!-- Pinned pane -->
       <section class="spin-pane spin-pane--pinned d-flex flex-column">
-        <div class="px-4 py-3 d-flex align-center justify-space-between">
-          <span class="text-subtitle-2 font-weight-bold">Pinned ({{ pinnedProducts.length }})</span>
+        <div class="px-4 py-3 d-flex align-center justify-space-between ga-3">
+          <span class="text-subtitle-2 font-weight-bold text-no-wrap">Pinned ({{ pinnedProducts.length }})</span>
           <span class="text-caption text-medium-emphasis">Drag, or use a product's menu, to reorder</span>
         </div>
         <v-divider />
@@ -459,7 +459,9 @@ function performDelete() {
   border-radius: 12px;
 }
 
-@media (max-width: 860px) {
+/* The store rail takes its share of the window: the two panes stack until lg, and the controls share
+   their line. */
+@media (max-width: 1279.98px) {
   .spin-workspace {
     flex-direction: column;
   }
@@ -472,10 +474,14 @@ function performDelete() {
     border-bottom: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
   }
 
+  .spin-spacer {
+    display: none;
+  }
+
   .spin-query,
   .spin-filter,
   .spin-sort {
-    width: 100%;
+    flex: 1 1 calc(2 * var(--mp-space-80));
   }
 }
 </style>

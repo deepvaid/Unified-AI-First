@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDisplay } from 'vuetify'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import type { DashboardTableData } from '@/stores/dashboards/types'
 
 const props = defineProps<{
   data: DashboardTableData
 }>()
+
+// On a phone a status reads under the column before it, so the last column is not cut.
+const { xs } = useDisplay()
+const columns = computed(() => props.data.columns.filter((column, index) => !xs.value || !index || column.cellType !== 'status'))
+const statusUnder = (key: string) => {
+  const next = props.data.columns[props.data.columns.findIndex((column) => column.key === key) + 1]
+  return xs.value && next?.cellType === 'status' ? next : undefined
+}
 
 function parseCurrency(value: string | number | undefined): number {
   if (typeof value === 'number') return value
@@ -68,7 +77,7 @@ const campaignRows = computed(() => {
       <thead>
         <tr>
           <th
-            v-for="column in data.columns"
+            v-for="column in columns"
             :key="column.key"
             :class="column.align === 'end' ? 'text-right' : column.align === 'center' ? 'text-center' : 'text-left'"
           >
@@ -82,7 +91,7 @@ const campaignRows = computed(() => {
           :key="`${String(row[data.columns[0]?.key ?? ''] ?? '')}-${index}`"
         >
           <td
-            v-for="column in data.columns"
+            v-for="column in columns"
             :key="column.key"
             :class="column.align === 'end' ? 'text-right' : column.align === 'center' ? 'text-center' : 'text-left'"
           >
@@ -93,6 +102,9 @@ const campaignRows = computed(() => {
               size="sm"
             />
             <span v-else class="text-body-2">{{ row[column.key] }}</span>
+            <div v-if="statusUnder(column.key)" class="mt-1">
+              <MpStatusChip :status="String(row[statusUnder(column.key)!.key] ?? '')" :type="statusUnder(column.key)!.statusType ?? 'general'" size="sm" />
+            </div>
           </td>
         </tr>
       </tbody>
@@ -261,6 +273,13 @@ const campaignRows = computed(() => {
      (same class of exemption as component.state.measure). */
   max-width: 160px;
   padding: var(--mp-space-12) var(--mp-space-8) !important;
+}
+
+/* A phone has no room for one line per cell: names wrap, figures stay whole. */
+@media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
+  .dashboard-table-widget :deep(td:not(.text-right)) {
+    white-space: normal;
+  }
 }
 
 .dashboard-table-widget :deep(th:first-child),

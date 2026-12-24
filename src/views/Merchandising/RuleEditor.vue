@@ -533,6 +533,10 @@ function performDelete() {
     flex-direction: column;
   }
 
+  .rule-editor {
+    width: 100%;
+  }
+
   .rule-preview {
     width: 100%;
     position: static;

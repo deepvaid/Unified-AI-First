@@ -163,9 +163,14 @@ function onDragEnd() {
   gap: 1px;
   flex-shrink: 0;
 }
-.llp-row:hover .llp-row__actions,
 .llp-row--selected .llp-row__actions {
   display: flex;
+}
+/* Only where there is a pointer: a tap would bring them up under the finger and press one (Delete). */
+@media (hover: hover) {
+  .llp-row:hover .llp-row__actions {
+    display: flex;
+  }
 }
 .llp-icon-btn {
   display: flex;
@@ -178,6 +183,12 @@ function onDragEnd() {
   background: transparent;
   border: none;
   cursor: pointer;
+}
+@media (pointer: coarse) {
+  .llp-icon-btn {
+    width: var(--mp-space-28);
+    height: var(--mp-component-control-height);
+  }
 }
 .llp-icon-btn:hover {
   background: var(--surface-secondary);

@@ -12,7 +12,8 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
-import { matchingCount } from '@/utils/matchingCount'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/preference_pages — "Preference Management".
 // Editor-type + page-type filters, kebab = Preview / Edit / Delete Permanently,
@@ -32,12 +33,13 @@ const REDIRECT_OPTIONS = ['Default', 'Thank You Page', 'Store Homepage']
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Editor Type', key: 'editorType' },
+  { title: 'Editor Type', key: 'editorType', nowrap: true, hideBelow: 'sm' as const },
   { title: 'Page Type', key: 'pageType' },
-  { title: 'Updated At', key: 'updatedAt', sortable: true },
-  { title: 'Created At', key: 'createdAt', sortable: true },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
+  { title: 'Created At', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
 function editorLabel(value: PreferenceEditorType): string {
   return EDITOR_TYPES.find(e => e.value === value)?.label ?? value
@@ -88,6 +90,8 @@ const filteredPages = computed(() => {
   if (pageTypeFilter.value.length) rows = rows.filter(p => pageTypeFilter.value.includes(p.pageType))
   return rows
 })
+// Searched by every column, also the ones a narrow table leaves out.
+const shownPages = computed(() => matchingRows(filteredPages.value, headers, search.value))
 
 // ── New Page modal (UAT modal shape) / edit ───────────────────────────────
 const formOpen = ref(false)
@@ -183,7 +187,7 @@ const toast = useToast()
         title="Preference Pages"
         search-placeholder="Search pages"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredPages, headers, search)"
+        :total-count="shownPages.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -202,7 +206,7 @@ const toast = useToast()
         </template>
       </MpDataTableToolbar>
 
-      <v-data-table :headers="headers" :items="filteredPages" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownPages" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
         </template>

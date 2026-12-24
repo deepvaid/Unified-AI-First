@@ -3,6 +3,7 @@ import { countLabel } from '@/merchandising/countLabel'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -78,9 +79,10 @@ async function add(key: string) {
 /* ── Pinning tab ──────────────────────────────────────────────── */
 const pinningHeaders = [
   { title: 'Collection', key: 'collection', sortable: false },
-  { title: 'Pinned products', key: 'count', align: 'end' as const, sortable: false, width: 160 },
+  { title: 'Pinned products', key: 'count', align: 'end' as const, sortable: false, width: 160, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 64 },
 ]
+const { visibleHeaders: pinningVisibleHeaders, isVisible: pinningColumnShows } = useResponsiveTableHeaders(pinningHeaders)
 
 const pinningRows = computed(() =>
   store.pinningRuleList.map((rule) => ({
@@ -99,10 +101,11 @@ function openPinning(id: string) {
 const ruleHeaders = [
   { title: 'Status', key: 'status', sortable: false, width: 110 },
   { title: 'Rule', key: 'name', sortable: false },
-  { title: 'Collections', key: 'collections', sortable: false },
-  { title: 'Updated', key: 'updatedAt', align: 'end' as const, sortable: false, width: 140 },
+  { title: 'Collections', key: 'collections', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Updated', key: 'updatedAt', align: 'end' as const, sortable: false, width: 140, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 64 },
 ]
+const { visibleHeaders: ruleVisibleHeaders, isVisible: ruleColumnShows } = useResponsiveTableHeaders(ruleHeaders)
 
 function ruleCollectionsLabel(rule: MerchRule) {
   const names = rule.collectionIds.map(store.collectionName)
@@ -170,7 +173,7 @@ function performConfirm() {
     <!-- Pinning tab -->
     <v-card v-else-if="activeTab === 'pinning'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <v-data-table
-        :headers="pinningHeaders"
+        :headers="pinningVisibleHeaders"
         :items="pinningRows"
         item-value="id"
         hover
@@ -180,7 +183,9 @@ function performConfirm() {
         @click:row="(e: MouseEvent, { item }: { item: { id: string } }) => handleRowClick(e, () => openPinning(item.id))"
       >
         <template #item.collection="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.collection }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !pinningColumnShows('count') }">{{ item.collection }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!pinningColumnShows('count')" class="text-caption text-medium-emphasis">{{ item.count }} {{ item.count === 1 ? 'pinned product' : 'pinned products' }}</div>
         </template>
         <template #item.count="{ item }">
           <span class="text-body-2 x-strong">{{ item.count }}</span>
@@ -209,7 +214,7 @@ function performConfirm() {
     <!-- Merchandising rules tab -->
     <v-card v-else-if="activeTab === 'rules'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <v-data-table
-        :headers="ruleHeaders"
+        :headers="ruleVisibleHeaders"
         :items="store.merchRuleList"
         item-value="id"
         hover
@@ -222,7 +227,10 @@ function performConfirm() {
           <MpStatusChip :status="item.active ? 'Active' : 'Inactive'" type="general" size="sm" />
         </template>
         <template #item.name="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !ruleColumnShows('collections') }">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!ruleColumnShows('collections')" class="text-caption text-medium-emphasis">{{ ruleCollectionsLabel(item) }}</div>
+          <div v-if="!ruleColumnShows('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
         <template #item.collections="{ item }">
           <span class="text-body-2 text-medium-emphasis">{{ ruleCollectionsLabel(item) }}</span>

@@ -10,7 +10,8 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useMarketingAssetsStore()
 const search = ref('')
@@ -19,14 +20,17 @@ const TAG_PATTERN = /^[a-z0-9_]*$/
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Tag', key: 'tag' },
+  { title: 'Tag', key: 'tag', hideBelow: 'sm' as const },
   { title: 'Unused', key: 'unused', align: 'end' as const },
-  { title: 'Redeemed', key: 'redeemed', align: 'end' as const },
-  { title: 'Assigned', key: 'assigned', align: 'end' as const },
-  { title: 'Created', key: 'createdAt', sortable: true },
-  { title: 'Updated', key: 'updatedAt', sortable: true },
+  { title: 'Redeemed', key: 'redeemed', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Assigned', key: 'assigned', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Created', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'md' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+// Searched by every column, also the ones a narrow table leaves out.
+const shownCoupons = computed(() => matchingRows(store.coupons, headers, search.value))
 
 // ── Create / edit drawer ─────────────────────────────────────────────────
 const drawer = ref(false)
@@ -120,12 +124,14 @@ function notify(text: string) { toast.success(text) }
         v-model:search="search"
         title="Coupon Banks"
         search-placeholder="Search coupon banks..."
-        :total-count="matchingCount(store.coupons, headers, search)"
+        :total-count="shownCoupons.length"
       />
 
-      <v-data-table :headers="headers" :items="store.coupons" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownCoupons" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('tag') && item.tag" class="text-caption text-medium-emphasis text-break font-mono">{{ item.tag }}</div>
         </template>
         <template v-slot:item.tag="{ item }">
           <v-chip v-if="item.tag" size="small" variant="tonal" color="default" class="font-mono">{{ item.tag }}</v-chip>

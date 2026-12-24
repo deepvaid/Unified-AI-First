@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -26,12 +27,13 @@ const search = ref('')
 
 const headers = [
   { title: 'Filter group', key: 'label', sortable: false },
-  { title: 'Display', key: 'display', sortable: false, width: 170 },
-  { title: 'Products', key: 'products', sortable: false, align: 'end' as const, width: 110 },
-  { title: 'Values', key: 'values', sortable: false, align: 'end' as const, width: 100 },
+  { title: 'Display', key: 'display', sortable: false, width: 170, hideBelow: 'sm' as const },
+  { title: 'Products', key: 'products', sortable: false, align: 'end' as const, width: 110, hideBelow: 'sm' as const },
+  { title: 'Values', key: 'values', sortable: false, align: 'end' as const, width: 100, hideBelow: 'sm' as const },
   { title: 'Status', key: 'enabled', sortable: false, width: 140 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const groups = computed(() => store.filterGroupList)
 const shownGroups = computed(() => {
@@ -135,7 +137,7 @@ function doDelete() {
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="shownGroups"
         item-value="id"
         hover
@@ -147,8 +149,11 @@ function doDelete() {
       >
         <template #item.label="{ item }">
           <div class="d-flex flex-column py-2">
-            <span class="font-weight-medium text-body-2">{{ item.label }}</span>
-            <span class="text-caption text-medium-emphasis font-italic">{{ item.internalName }}</span>
+            <span class="font-weight-medium text-body-2" :class="{ 'text-break': !isVisible('display') }">{{ item.label }}</span>
+            <span class="text-caption text-medium-emphasis font-italic" :class="{ 'text-break': !isVisible('display') }">{{ item.internalName }}</span>
+            <!-- What has no room for its own column is said here. -->
+            <span v-if="!isVisible('display')" class="text-caption text-medium-emphasis">{{ FILTER_DISPLAY_LABELS[item.display] }}</span>
+            <span v-if="!isVisible('products')" class="text-caption text-medium-emphasis">{{ item.products.toLocaleString() }} {{ item.products === 1 ? 'product' : 'products' }} · {{ item.values === null ? 'Range' : `${item.values.toLocaleString()} ${item.values === 1 ? 'value' : 'values'}` }}</span>
           </div>
         </template>
 
@@ -167,7 +172,7 @@ function doDelete() {
 
         <!-- Row switch: `hide-details` is deliberate so a table row stays one line tall. -->
         <template #item.enabled="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <v-switch
               :model-value="item.enabled"
               color="success"

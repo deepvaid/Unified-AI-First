@@ -17,7 +17,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { estimateMatches } from '@/segments/model'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useContactsStore()
 const toast = useToast()
@@ -53,6 +53,7 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownSegments = computed(() => matchingRows(store.segments, headers, search.value))
 const { loading } = useInitialLoad()
 
 // ── Condition builder state ────────────────────────────────────────────────────
@@ -224,15 +225,16 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Segments"
-        :total-count="matchingCount(store.segments, visibleHeaders, search)"
+        :total-count="shownSegments.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="4" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.segments"
+        :items="shownSegments"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"

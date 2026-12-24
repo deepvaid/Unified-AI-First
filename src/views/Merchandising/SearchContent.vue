@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -20,7 +21,7 @@ import {
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import SearchContentFields from './SearchContentFields.vue'
 import SearchContentPreview from './SearchContentPreview.vue'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -29,11 +30,12 @@ const search = ref('')
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 180 },
   { title: 'Content source', key: 'name', sortable: true },
-  { title: 'Indexed items', key: 'itemCount', sortable: true, width: 150 },
-  { title: 'Searchable fields', key: 'searchable', sortable: false },
-  { title: 'Last sync', key: 'lastSync', sortable: false, width: 220 },
+  { title: 'Indexed items', key: 'itemCount', sortable: true, width: 150, hideBelow: 'md' as const },
+  { title: 'Searchable fields', key: 'searchable', sortable: false, hideBelow: 'md' as const },
+  { title: 'Last sync', key: 'lastSync', sortable: false, width: 220, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const rows = computed(() =>
   store.contentSourceList.map((source) => {
@@ -42,6 +44,7 @@ const rows = computed(() =>
   }),
 )
 type Row = (typeof rows.value)[number]
+const shownRows = computed(() => matchingRows(rows.value, headers, search.value))
 
 const itemsLabel = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`
 
@@ -129,13 +132,14 @@ function doRemove() {
         v-model:search="search"
         title="Content sources"
         search-placeholder="Search content sources…"
-        :total-count="matchingCount(rows, headers, search)"
+        :total-count="shownRows.length"
       />
 
       <v-data-table
-        :headers="headers"
-        :items="rows"
+        :headers="visibleHeaders"
+        :items="shownRows"
         :search="search"
+        no-filter
         item-value="id"
         hover
         density="comfortable"
@@ -144,7 +148,7 @@ function doRemove() {
         class="flex-grow-1"
       >
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <!-- Table-cell switch: `hide-details` is deliberate, a cell has no message to show. -->
             <v-switch
               :model-value="item.source.enabled"
@@ -162,8 +166,15 @@ function doRemove() {
           <div class="d-flex align-center ga-3 py-2">
             <v-icon size="20" class="text-medium-emphasis">{{ item.icon }}</v-icon>
             <div class="d-flex flex-column align-start">
-              <button type="button" class="mp-link text-body-2 text-start" @click="openEdit(item.source)">{{ item.name }}</button>
+              <button type="button" class="mp-link text-body-2 text-start" :class="{ 'text-break': !isVisible('itemCount') }" @click="openEdit(item.source)">{{ item.name }}</button>
               <span class="text-caption text-medium-emphasis">{{ item.description }}</span>
+              <!-- What has no room for its own column is said here. -->
+              <template v-if="!isVisible('itemCount')">
+                <button v-if="item.itemCount > 0" type="button" class="mp-link text-caption text-start" @click="openPreview(item.source)">{{ itemsLabel(item.itemCount) }}</button>
+                <span v-else class="text-caption text-medium-emphasis">No items yet</span>
+              </template>
+              <span v-if="!isVisible('searchable')" class="text-caption text-medium-emphasis">Searches {{ item.searchable.join(', ') || 'no fields' }}</span>
+              <span v-if="!isVisible('lastSync')" class="text-caption text-medium-emphasis">{{ item.source.lastSync ? `Last sync ${item.source.lastSync}` : 'Waiting for the first sync' }}</span>
             </div>
           </div>
         </template>

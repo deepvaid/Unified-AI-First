@@ -18,6 +18,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { selectedWith } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 /**
@@ -114,7 +115,7 @@ const headers = [
   { title: 'Tax ID', key: 'taxId', sortable: false, hideBelow: 'lg' as const },
   { title: 'Store', key: 'store', sortable: true, hideBelow: 'lg' as const },
   { title: 'Submitted', key: 'submittedAt', sortable: true, hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', sortable: true },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Reviewer', key: 'reviewer', sortable: true, hideBelow: 'lg' as const },
   { title: 'Age', key: 'age', sortable: true, align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -133,6 +134,7 @@ function ageLabel(age: number | null): string {
 
 // ── Approve and reject, one row or the selection ─────────────────────
 const selected = ref<string[]>([])
+const withAllShown = computed(() => selectedWith(selected.value, rows.value))
 // A selection belongs to the tab it was made on.
 watch(activeTab, () => { selected.value = [] })
 
@@ -255,11 +257,12 @@ function confirmReject(): void {
         <template #item.applicant="{ item }">
           <div class="py-2">
             <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.applicant }}</RouterLink>
-            <div class="text-caption text-medium-emphasis">{{ item.email }}</div>
+            <div class="text-caption text-medium-emphasis" :class="{ 'text-break': !isVisible('business') }">{{ item.email }}</div>
             <!-- A dropped Business column folds in here rather than disappearing. -->
             <div v-if="!isVisible('business')" class="text-caption text-medium-emphasis">{{ item.business }}</div>
             <!-- The company the store already has that this application looks to be from. -->
             <div v-if="item.matches" class="text-caption text-medium-emphasis"><v-icon size="12" class="me-1" aria-hidden="true">building-2</v-icon>Matches {{ item.matches }}</div>
+            <div v-if="!isVisible('status') && !hiddenColumns.includes('status')" class="mt-1"><MpStatusChip :status="item.status" type="application" size="sm" /></div>
           </div>
         </template>
         <template #item.business="{ item }">
@@ -316,7 +319,7 @@ function confirmReject(): void {
       </v-data-table>
     </v-card>
 
-    <MpFloatingBulkBar :count="selected.length" :total="rows.length" @clear="selected = []" @select-all="selected = rows.map((row) => row.id)">
+    <MpFloatingBulkBar :count="selected.length" :total="withAllShown.length" @clear="selected = []" @select-all="selected = withAllShown">
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="check" class="text-none" @click="approve(selected)">Approve</v-btn>
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="x" class="text-none" @click="askReject(selected)">Reject</v-btn>
     </MpFloatingBulkBar>

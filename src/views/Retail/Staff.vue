@@ -15,6 +15,8 @@ import { STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { localDateKey } from '@/utils/localDate'
 import { useToast } from '@/composables/useToast'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 import { downloadCsv } from '@/utils/exportCsv'
 
@@ -51,12 +53,13 @@ const selectedRows = ref<string[]>([])
 
 const tableHeaders = [
   { title: 'Name',       key: 'name',       sortable: true },
-  { title: 'Role',       key: 'role',       sortable: true, width: 180 },
-  { title: 'Locations',  key: 'locationIds', sortable: false, width: 260 },
-  { title: 'PIN',        key: 'pinSet',     sortable: false, width: 80 },
-  { title: 'Last login', key: 'lastLoginAt', sortable: true, width: 140 },
+  { title: 'Role',       key: 'role',       sortable: true, width: 180, hideBelow: 'sm' as const },
+  { title: 'Locations',  key: 'locationIds', sortable: false, width: 260, hideBelow: 'sm' as const },
+  { title: 'PIN',        key: 'pinSet',     sortable: false, width: 80, hideBelow: 'sm' as const },
+  { title: 'Last login', key: 'lastLoginAt', sortable: true, width: 140, nowrap: true, hideBelow: 'md' as const },
   { title: 'Active',     key: 'active',     sortable: false, width: 90 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders)
 
 const rows = computed(() => {
   let list = store.staffList
@@ -64,11 +67,13 @@ const rows = computed(() => {
   if (activeTab.value === 'inactive') list = list.filter((a) => !a.active)
   return list
 })
+// Searched by every column, also the ones a narrow table leaves out.
+const shownRows = computed(() => matchingRows(rows.value, tableHeaders, search.value))
 
 const lastLogin = (a: StaffMember) => (a.lastLoginAt ? formatAgo(a.lastLoginAt) : 'Never')
 
 function exportStaff() {
-  downloadCsv('staff', rows.value, [
+  downloadCsv('staff', shownRows.value, [
     { title: 'Name', value: 'name' },
     { title: 'Role', value: (a) => STAFF_ROLE_LABELS[a.role] },
     { title: 'Locations', value: (a) => a.locationIds.map(store.locationName).join('; ') },
@@ -181,9 +186,10 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
 
       <v-data-table
         v-model="selectedRows"
-        :headers="tableHeaders"
-        :items="rows"
+        :headers="visibleHeaders"
+        :items="shownRows"
         :search="search"
+        no-filter
         item-value="id"
         hover
         show-select
@@ -216,7 +222,13 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
                 {{ item.name.split(' ').map((n) => n[0]).join('') }}
               </span>
             </v-avatar>
-            <span class="font-weight-medium">{{ item.name }}</span>
+            <div>
+              <span class="font-weight-medium text-no-wrap">{{ item.name }}</span>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('role')" class="text-caption text-medium-emphasis">{{ STAFF_ROLE_LABELS[item.role] }}</div>
+              <div v-if="!isVisible('locationIds')" class="text-caption text-medium-emphasis">{{ item.locationIds.map(store.locationName).join(', ') }}</div>
+              <div v-if="!isVisible('lastLoginAt')" class="text-caption text-medium-emphasis text-no-wrap">{{ lastLogin(item) === 'Never' ? 'Never logged in' : `Last login ${lastLogin(item)}` }}</div>
+            </div>
           </div>
         </template>
 

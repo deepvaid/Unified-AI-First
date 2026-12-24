@@ -9,7 +9,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/reports/recurring_campaign_report — a flat report
 // table of recurring campaigns whose rows expand into one child row per
@@ -48,6 +48,7 @@ const headers = [
 ]
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownRows = computed(() => matchingRows(rows.value, headers, search.value))
 
 function occurrenceCell(occ: RecurringOccurrence, key: string): string {
   if (key === 'revenue') return formatCurrency(occ.revenue)
@@ -97,7 +98,7 @@ function reportLink(campaignId: number) {
         v-model:search="search"
         title="Recurring campaigns"
         search-placeholder="Search recurring campaigns"
-        :total-count="matchingCount(rows, visibleHeaders, search)"
+        :total-count="shownRows.length"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="7" />
 
@@ -105,8 +106,9 @@ function reportLink(campaignId: number) {
         v-else
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="rows"
+        :items="shownRows"
         :search="search"
+        no-filter
         item-value="id"
         show-expand
         hover

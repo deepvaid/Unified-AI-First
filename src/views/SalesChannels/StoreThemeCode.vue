@@ -425,6 +425,7 @@ watch(channelId, () => {
 .tc-file-row:hover .tc-file-row__close,
 .tc-file-row--active .tc-file-row__close,
 .tc-file-row:focus-within .tc-file-row__close { opacity: 1; }
+@media (hover: none) { .tc-file-row__close { opacity: 1; } }
 
 .tc-dot {
   width: var(--mp-space-8);

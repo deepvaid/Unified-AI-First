@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -14,6 +14,10 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 import { pageKey } from '@/router/pageKey'
 import MerchandisingSidebar from './MerchandisingSidebar.vue'
+import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
+
+// Beside the rail a table is far narrower than the window, so it chooses its columns by its own width.
+provide(TABLE_FITS_CONTAINER, true)
 
 const route = useRoute()
 const router = useRouter()

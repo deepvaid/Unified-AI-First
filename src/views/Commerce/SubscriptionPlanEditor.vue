@@ -18,6 +18,7 @@ import {
   planFromOptions, plansForProduct, purchaseOptions, roundForDisplay, withOneDefault,
 } from '@/subscriptions/plans'
 import type { IntervalUnit, OptionPlanInput, PlanOption, SubscriptionPlan } from '@/subscriptions/plans'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -124,8 +125,9 @@ const productHeaders = [
   { title: 'Product', key: 'name', sortable: true },
   { title: 'Status', key: 'status', sortable: false },
   { title: 'Price', key: 'price', sortable: false, align: 'end' as const },
-  { title: 'Other plans', key: 'otherPlans', sortable: true, align: 'end' as const },
+  { title: 'Other plans', key: 'otherPlans', sortable: true, align: 'end' as const, hideBelow: 'sm' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(productHeaders)
 
 const productRows = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -385,7 +387,7 @@ function save(): void {
           </div>
           <v-data-table
             v-model="form.productIds"
-            :headers="productHeaders"
+            :headers="visibleHeaders"
             :items="productRows"
             item-value="id"
             item-selectable="selectable"
@@ -415,6 +417,8 @@ function save(): void {
               <div class="py-2">
                 <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
                 <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
+                <!-- What has no room for its own column is said here. -->
+                <div v-if="!isVisible('otherPlans') && item.otherPlans" class="text-caption text-medium-emphasis">Other plans: {{ item.otherPlans }}<template v-if="!item.selectable"> (the limit)</template></div>
               </div>
             </template>
             <template #item.status="{ item }">

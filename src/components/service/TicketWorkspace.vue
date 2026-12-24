@@ -1159,7 +1159,8 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
 .tw-folder-note__icon { color: var(--on-surface-muted); }
 
 /* Composer selects share the toolbar search widths so the chrome sits on one ramp. */
-.tw-composer__mode { max-width: calc(var(--mp-component-toolbar-searchMinWidth) / 2); }
+/* The message type reads whole; the address beside it gives way. */
+.tw-composer__mode { flex: 0 0 calc(var(--mp-component-toolbar-searchMinWidth) / 2); }
 .tw-composer__from { max-width: var(--mp-component-toolbar-searchWidth); }
 
 /* Split button: flat pair, no double radius between the halves. */

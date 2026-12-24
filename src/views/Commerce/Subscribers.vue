@@ -75,8 +75,8 @@ const headers = [
   { title: 'Subscriber', key: 'customer', sortable: false },
   { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
   { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Next charge', key: 'nextChargeOn', sortable: true },
-  { title: 'Status', key: 'status', sortable: true },
+  { title: 'Next charge', key: 'nextChargeOn', sortable: true, hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Started', key: 'startedOn', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
@@ -85,9 +85,9 @@ const failedHeaders = [
   { title: 'Subscriber', key: 'customer', sortable: false },
   { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
   { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'lg' as const },
-  { title: 'Reason', key: 'reason', sortable: false },
+  { title: 'Reason', key: 'reason', sortable: false, hideBelow: 'sm' as const },
   { title: 'Attempts', key: 'attempts', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Next retry', key: 'nextRetry', sortable: false },
+  { title: 'Next retry', key: 'nextRetry', sortable: false, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
 const allColumns = useResponsiveTableHeaders(headers)
@@ -200,6 +200,13 @@ function resume(contract: SubscriptionContract): void {
             <div class="text-caption text-medium-emphasis">{{ item.customer.email }}</div>
             <!-- A dropped Subscription column folds in here rather than disappearing. -->
             <div v-if="!isVisible('product')" class="text-caption text-medium-emphasis">{{ item.product }} · {{ item.plan.name }}</div>
+            <div v-if="!failedTab && !isVisible('nextChargeOn') && item.status === 'Active'" class="text-caption text-medium-emphasis">Next charge {{ nextCharge(item) }}</div>
+            <div v-if="failedTab && !isVisible('reason')" class="text-body-2">{{ reasonOf(item) }}</div>
+            <div v-if="failedTab && !isVisible('nextRetry')" class="text-caption text-medium-emphasis">Next retry: {{ nextRetry(item) }}</div>
+            <div v-if="!failedTab && !isVisible('status')" class="d-flex align-center flex-wrap ga-2 mt-1">
+              <MpStatusChip :status="item.status" type="subscription" size="sm" />
+              <span v-if="item.status === 'Payment failed'" class="text-caption text-medium-emphasis">{{ reasonOf(item) }}</span>
+            </div>
           </div>
         </template>
         <template #item.product="{ item }">

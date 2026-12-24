@@ -23,7 +23,7 @@ import { useStockApproval } from '@/composables/useStockApproval'
 import { filterStockRows, stockDate, stockQuantity } from '@/commerce/stockDisplay'
 import { validUnits } from '@/commerce/stocktake'
 import AdjustStockDrawer from '@/components/products/AdjustStockDrawer.vue'
-import Stocktakes from './Stocktakes.vue'
+import Stocktakes, { COUNT_HEADERS } from './Stocktakes.vue'
 
 const { actor, mayApprove, approvers } = useStockApproval()
 const counts = ref<InstanceType<typeof Stocktakes>>()
@@ -76,10 +76,12 @@ const matchingMovements = computed(() => filterStockRows(movements.value, search
 const matchingImports = computed(() => filterStockRows(store.inventoryImports, search.value,
   i => [i.fileName, i.reason, i.user, i.status, i.rowsChanged, stockDate(i.at)]))
 const movementHeaders = [
-  { title: 'When', key: 'at' }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location' },
-  { title: 'Before', key: 'before' }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
-  { title: 'Reason', key: 'reason' }, { title: 'Reference', key: 'reference' }, { title: 'By', key: 'actor' },
+  { title: 'When', key: 'at', hideBelow: 'sm' as const }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location', hideBelow: 'sm' as const },
+  { title: 'Before', key: 'before', hideBelow: 'sm' as const }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
+  { title: 'Reason', key: 'reason', hideBelow: 'sm' as const }, { title: 'Reference', key: 'reference', hideBelow: 'lg' as const }, { title: 'By', key: 'actor', hideBelow: 'lg' as const },
 ]
+const { visibleHeaders: movementVisibleHeaders, isVisible: movementColumnShows } = useResponsiveTableHeaders(movementHeaders)
+const { isVisible: countColumnShows } = useResponsiveTableHeaders(COUNT_HEADERS)
 watch(view, () => { search.value = ''; clearAllFilters() })
 
 // KPI breakdown — computed from live inventory slice
@@ -154,7 +156,7 @@ const headers = [
   { title: 'Primary location', key: 'locationId', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 // ── Adjust stock, transfer stock ────────────────────────────────────
 const adjusting = ref(false)
@@ -218,11 +220,14 @@ const pivotHeaders = computed(() => [
 const importHeaders = [
   { title: 'File', key: 'fileName' },
   { title: 'Rows imported', key: 'rowsChanged', align: 'end' as const },
-  { title: 'Reason', key: 'reason' },
-  { title: 'User', key: 'user' },
-  { title: 'When', key: 'at' },
-  { title: 'Status', key: 'status' },
+  { title: 'Reason', key: 'reason', hideBelow: 'sm' as const },
+  { title: 'User', key: 'user', hideBelow: 'sm' as const },
+  { title: 'When', key: 'at', hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
 ]
+const { visibleHeaders: importVisibleHeaders, isVisible: importColumnShows } = useResponsiveTableHeaders(importHeaders)
+
+const importStatus = (status: string) => (status === 'completed' ? 'Completed' : status === 'partial' ? 'Partial' : 'Failed')
 
 /** Low/none stock emphasis for a pivot cell. */
 function cellClass(qty: number): string {
@@ -264,7 +269,7 @@ function exportInventory() {
       </template>
     </MpPageHeader>
 
-    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" />
+    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" :shows="countColumnShows" />
     <v-row v-if="view === 'list' || view === 'locations'" dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
@@ -321,6 +326,8 @@ function exportInventory() {
             <div>
               <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="stock" size="sm" show-icon class="mt-1" />
             </div>
           </div>
         </template>
@@ -411,8 +418,17 @@ function exportInventory() {
     <!-- Inventory history and count sheet imports. -->
     <v-card v-else-if="view === 'movements'" flat border rounded="lg">
       <MpDataTableToolbar v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="matchingMovements.length" />
-      <v-data-table :headers="movementHeaders" :items="matchingMovements" class="mp-table" density="comfortable">
+      <v-data-table :headers="movementVisibleHeaders" :items="matchingMovements" class="mp-table" density="comfortable">
         <template #item.at="{ item }">{{ stockDate(item.at) }}</template>
+        <template #item.sku="{ item }">
+          {{ item.sku }}
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!movementColumnShows('actor')" class="text-caption text-medium-emphasis">
+            <div v-if="!movementColumnShows('location')">{{ item.location }}</div>
+            <div v-if="item.reference || !movementColumnShows('reason')"><template v-if="!movementColumnShows('reason')">{{ item.reason }}<template v-if="item.reference"> · </template></template><template v-if="item.reference"><router-link v-if="item.reference.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link><template v-else>{{ item.reference }}</template></template></div>
+            <div><template v-if="!movementColumnShows('at')">{{ stockDate(item.at) }} · </template>{{ item.actor }}</div>
+          </div>
+        </template>
         <template #item.change="{ item }"><strong>{{ item.change > 0 ? '+' : '' }}{{ item.change }}</strong></template>
         <template #item.reference="{ item }">
           <router-link v-if="item.reference?.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
@@ -429,17 +445,23 @@ function exportInventory() {
         </template>
       </MpDataTableToolbar>
       <v-data-table
-        :headers="importHeaders"
+        :headers="importVisibleHeaders"
         :items="matchingImports"
         item-value="id"
         density="comfortable"
         class="mp-table"
       >
+        <template v-slot:item.fileName="{ item }">
+          <span :class="{ 'text-break': !importColumnShows('status') }">{{ item.fileName }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!importColumnShows('at')" class="text-caption text-medium-emphasis">{{ item.reason }} · {{ item.user }} · {{ stockDate(item.at) }}</div>
+          <div v-if="!importColumnShows('status')" class="mt-1"><MpStatusChip :status="importStatus(item.status)" type="general" size="sm" /></div>
+        </template>
         <template v-slot:item.at="{ item }">
           <span class="text-body-2 text-medium-emphasis">{{ stockDate(item.at) }}</span>
         </template>
         <template v-slot:item.status="{ item }">
-          <MpStatusChip :status="item.status === 'completed' ? 'Completed' : item.status === 'partial' ? 'Partial' : 'Failed'" type="general" size="sm" />
+          <MpStatusChip :status="importStatus(item.status)" type="general" size="sm" />
         </template>
         <template v-slot:no-data>
           <MpEmptyState icon="upload" :title="search ? 'No matching imports' : 'No imports yet'"

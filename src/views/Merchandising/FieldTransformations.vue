@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -19,12 +20,13 @@ const search = ref('')
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 140 },
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Input field', key: 'inputField', sortable: false, width: 180 },
-  { title: 'Output field', key: 'outputField', sortable: false, width: 200 },
-  { title: 'Rule type', key: 'ruleType', sortable: false, width: 200 },
-  { title: 'Translations', key: 'translations', sortable: false, width: 180 },
+  { title: 'Input field', key: 'inputField', sortable: false, width: 180, hideBelow: 'md' as const },
+  { title: 'Output field', key: 'outputField', sortable: false, width: 200, hideBelow: 'md' as const },
+  { title: 'Rule type', key: 'ruleType', sortable: false, width: 200, hideBelow: 'md' as const },
+  { title: 'Translations', key: 'translations', sortable: false, width: 180, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const ruleTypeLabel: Record<FieldTransformation['ruleType'], string> = {
   field_manipulation: 'Field Manipulation',
@@ -163,7 +165,7 @@ function doDelete() {
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredRules"
         item-value="id"
         hover
@@ -174,7 +176,7 @@ function doDelete() {
       >
         <!-- Row switch: `hide-details` is deliberate so a table row stays one line tall. -->
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <v-switch
               :model-value="item.status === 'active'"
               color="success"
@@ -193,7 +195,13 @@ function doDelete() {
         </template>
 
         <template #item.name="{ item }">
-          <span class="font-weight-medium text-body-2">{{ item.name }}</span>
+          <span class="font-weight-medium text-body-2" :class="{ 'text-break': !isVisible('ruleType') }">{{ item.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('ruleType')" class="text-caption text-medium-emphasis">
+            <div>{{ ruleTypeLabel[item.ruleType] }}</div>
+            <div class="text-break">{{ item.inputField }}<template v-if="item.outputField"> to {{ item.outputField }}</template></div>
+            <div v-if="item.translations.length">Translations: {{ item.translations.join(', ') }}</div>
+          </div>
         </template>
 
         <template #item.inputField="{ item }">

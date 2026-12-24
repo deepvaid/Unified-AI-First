@@ -434,6 +434,13 @@ function openLiveStore(): void {
   white-space: nowrap;
 }
 
+/* On a phone a store's name wraps, so the row's menu stays in the card. */
+@media (max-width: 599.98px) {
+  .maropay-tx__sub {
+    white-space: normal;
+  }
+}
+
 .maropay-tx__date {
   font-size: var(--mp-text-body-fontSize);
 }

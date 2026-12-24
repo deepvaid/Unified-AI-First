@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { byDisplayDate } from '@/utils/displayDate'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -31,10 +32,11 @@ const search = ref('')
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 140 },
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Search terms', key: 'terms', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
+  { title: 'Search terms', key: 'terms', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 // Findify condition types (crawled order): Promote · Pin · Only include · Exclude
 const actionOptions: Array<{ title: string; value: MerchConditionAction }> = (
@@ -202,7 +204,7 @@ defineExpose({ create: openCreate })
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredRules"
         item-value="id"
         hover
@@ -213,7 +215,7 @@ defineExpose({ create: openCreate })
       >
         <!-- Row switch: `hide-details` is deliberate so a table row stays one line tall. -->
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <v-switch
               :model-value="item.status === 'active'"
               color="success"
@@ -232,9 +234,12 @@ defineExpose({ create: openCreate })
         </template>
 
         <template #item.name="{ item }">
-          <a class="text-body-2 font-weight-bold text-primary cursor-pointer" @click="openEdit(item)">
+          <a class="text-body-2 font-weight-bold text-primary cursor-pointer" :class="{ 'text-break': !isVisible('terms') }" @click="openEdit(item)">
             {{ item.name }}
           </a>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('terms') && item.terms.length" class="text-caption text-medium-emphasis">{{ item.terms.join(', ') }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.terms="{ item }">

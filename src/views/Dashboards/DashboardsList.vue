@@ -528,14 +528,13 @@ function handleDashboardCreated(dashboardId: string) {
   white-space: nowrap;
 }
 
-/* Phones: tighten name/description caps + cell padding so the table fits without horizontal scroll */
+/* Phones: the name and the description wrap in full, and tighter cells keep the table inside its card */
 @media (max-width: $mp-layout-breakpointCompact) {
-  .dashboard-link {
-    max-width: 14ch;
-  }
-
+  .dashboard-link,
   .dashboard-description {
-    max-width: 15ch;
+    max-width: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .dashboards-table :deep(td),

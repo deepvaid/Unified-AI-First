@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
 import { useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -20,10 +21,11 @@ const search = ref('')
 
 const headers = [
   { title: 'Query', key: 'query', sortable: true },
-  { title: 'Pinned products', key: 'pinnedProductIds', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
+  { title: 'Pinned products', key: 'pinnedProductIds', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filteredPins = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -79,7 +81,7 @@ defineExpose({ create: () => openEditor('new') })
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredPins"
         item-value="id"
         hover
@@ -89,9 +91,12 @@ defineExpose({ create: () => openEditor('new') })
         class="flex-grow-1"
       >
         <template #item.query="{ item }">
-          <router-link :to="pinLocation(item.id)" class="mp-link text-body-2 font-weight-bold pin-query">
+          <router-link :to="pinLocation(item.id)" class="mp-link text-body-2 font-weight-bold pin-query" :class="{ 'text-break': !isVisible('pinnedProductIds') }">
             {{ item.query }}
           </router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('pinnedProductIds')" class="text-caption text-medium-emphasis">{{ item.pinnedProductIds.length }} {{ item.pinnedProductIds.length === 1 ? 'pinned product' : 'pinned products' }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.pinnedProductIds="{ item }">

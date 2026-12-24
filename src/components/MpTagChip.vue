@@ -104,6 +104,13 @@ defineEmits<{ remove: [] }>()
   transform: translate(-50%, -50%);
 }
 
+@media (pointer: coarse) {
+  .mp-tag-chip__remove::after {
+    width: var(--mp-component-control-height);
+    height: var(--mp-component-control-height);
+  }
+}
+
 .mp-tag-chip__remove:hover {
   background: color-mix(in srgb, var(--mp-tag-chip-fg) 14%, transparent);
 }

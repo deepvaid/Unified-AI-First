@@ -9,6 +9,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -48,11 +49,12 @@ const shown = computed(() => {
 const headers = [
   { title: 'Active', key: 'enabled', sortable: false, width: 88 },
   { title: 'Campaign', key: 'name', sortable: false },
-  { title: 'Status', key: 'status', sortable: false, width: 130 },
-  { title: 'Scheduled', key: 'scheduled', sortable: false },
-  { title: 'Rules', key: 'rules', sortable: false, align: 'end' as const, width: 96 },
+  { title: 'Status', key: 'status', sortable: false, width: 130, hideBelow: 'md' as const },
+  { title: 'Scheduled', key: 'scheduled', sortable: false, hideBelow: 'md' as const },
+  { title: 'Rules', key: 'rules', sortable: false, align: 'end' as const, width: 96, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function open(id: string) {
   router.push(links.to('MerchandisingChannelCampaignEdit', { campaignId: id }))
@@ -100,7 +102,7 @@ function confirmDelete() {
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar v-model:search="search" title="Campaigns" search-placeholder="Search campaigns…" :total-count="shown.length" />
-      <v-data-table :headers="headers" :items="shown" item-value="id" hover density="comfortable" :items-per-page="15" class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shown" item-value="id" hover density="comfortable" :items-per-page="15" class="flex-grow-1">
         <template #item.enabled="{ item }">
           <!-- Table-cell switch: `hide-details` keeps the row one control tall. -->
           <v-switch
@@ -114,7 +116,11 @@ function confirmDelete() {
           />
         </template>
         <template #item.name="{ item }">
-          <router-link class="mp-link font-weight-medium" :to="links.to('MerchandisingChannelCampaignEdit', { campaignId: item.id })">{{ item.name }}</router-link>
+          <router-link class="mp-link font-weight-medium" :class="{ 'text-break': !isVisible('rules') }" :to="links.to('MerchandisingChannelCampaignEdit', { campaignId: item.id })">{{ item.name }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('scheduled')" class="text-caption text-medium-emphasis">{{ runsLabel(item) }}</div>
+          <div v-if="!isVisible('rules')" class="text-caption text-medium-emphasis">{{ item.rules.length }} {{ item.rules.length === 1 ? 'rule' : 'rules' }}</div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="campaign" size="sm" /></div>
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />

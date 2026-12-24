@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PRODUCT_CHANNELS, useCommerceStore, type KitComponent, type ProductDraftInput, type PublishStatus } from '@/stores/useCommerce'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -114,11 +115,12 @@ const {
 
 const kitHeaders = [
   { title: 'Name', key: 'name' },
-  { title: 'SKU', key: 'sku' },
-  { title: 'In Stock', key: 'inStock', align: 'end' as const },
+  { title: 'SKU', key: 'sku', hideBelow: 'sm' as const },
+  { title: 'In Stock', key: 'inStock', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Price', key: 'price', align: 'end' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(kitHeaders)
 
 function nextStep() {
   submitted.value = true
@@ -220,18 +222,22 @@ function save(publishStatus: PublishStatus) {
                 <thead>
                   <tr>
                     <th class="text-left">Name</th>
-                    <th class="text-left">SKU</th>
-                    <th class="text-right">In Stock</th>
-                    <th class="text-right">Price</th>
+                    <th class="text-left d-none d-sm-table-cell">SKU</th>
+                    <th class="text-right d-none d-sm-table-cell">In Stock</th>
+                    <th class="text-right d-none d-sm-table-cell">Price</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="p in searchResults" :key="p.id">
-                    <td class="text-body-2 font-weight-medium">{{ p.name }}</td>
-                    <td class="text-caption text-medium-emphasis">{{ p.sku }}</td>
-                    <td class="text-right">{{ p.inventory }}</td>
-                    <td class="text-right">${{ p.price }}</td>
+                    <td class="text-body-2 font-weight-medium">
+                      {{ p.name }}
+                      <!-- A phone has no room for the SKU, In Stock and Price columns. -->
+                      <div class="d-sm-none text-caption text-medium-emphasis">{{ p.sku }}<br>{{ p.inventory }} in stock · ${{ p.price }}</div>
+                    </td>
+                    <td class="text-caption text-medium-emphasis d-none d-sm-table-cell">{{ p.sku }}</td>
+                    <td class="text-right d-none d-sm-table-cell">{{ p.inventory }}</td>
+                    <td class="text-right d-none d-sm-table-cell">${{ p.price }}</td>
                     <td class="text-right">
                       <v-btn
                         :variant="isPicked(p.id) ? 'text' : 'tonal'"
@@ -277,14 +283,19 @@ function save(publishStatus: PublishStatus) {
             <MpAlert v-if="components.some(badQty)" tone="error" class="mb-4">Enter a quantity of 1 or more for every component.</MpAlert>
             <v-data-table
               v-if="components.length"
-              :headers="kitHeaders"
+              :headers="visibleHeaders"
               :items="components"
               item-value="productId"
               density="comfortable"
               hide-default-footer
               :items-per-page="-1"
             >
-              <template #item.name="{ item }"><span class="text-body-2 font-weight-medium">{{ item.name }}</span></template>
+              <template #item.name="{ item }">
+                <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
+                <!-- What has no room for its own column is said here. -->
+                <div v-if="!isVisible('sku')" class="text-caption text-medium-emphasis">{{ item.sku }}</div>
+                <div v-if="!isVisible('inStock')" class="text-caption text-medium-emphasis">{{ item.inStock }} in stock</div>
+              </template>
               <template #item.sku="{ item }"><span class="text-caption text-medium-emphasis">{{ item.sku }}</span></template>
               <template #item.inStock="{ item }">{{ item.inStock }}</template>
               <template #item.price="{ item }">
