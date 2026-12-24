@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MpAlert from '@/components/MpAlert.vue'
+import LibraryImagePicker from '@/components/marketing/LibraryImagePicker.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -13,6 +14,8 @@ const props = defineProps<{
 
 defineEmits<{
   remove: [id: string]
+  /** A choice is about to replace what is there: the builder keeps the page as it was, for Undo. */
+  replace: []
 }>()
 
 const TITLE_SIZES = ['S', 'M', 'L', 'XL'] as const
@@ -105,6 +108,9 @@ function removeLink(i: number) { props.block.links.splice(i, 1) }
 
     <!-- image / video -->
     <template v-else-if="block.type === 'image'">
+      <MpFormField label="Picture">
+        <LibraryImagePicker :key="block.id" :model-value="block.src" @update:model-value="(src) => { $emit('replace'); block.src = src }" />
+      </MpFormField>
       <v-text-field v-model="block.alt" label="Alt text" />
       <v-text-field v-model="block.caption" label="Caption" hint="Optional — shown under the image." />
       <MpFormField label="Aspect ratio">

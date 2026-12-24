@@ -79,7 +79,8 @@ function onGripDragStart(e: DragEvent) {
     <!-- image -->
     <figure v-else-if="block.type === 'image'" class="lbv-figure">
       <div class="lbv-image" :class="[`lbv-image--${block.aspect.replace(':', '-')}`, { 'lbv-image--rounded': block.rounded }]">
-        <v-icon size="30">image</v-icon>
+        <img v-if="block.src" :src="block.src" :alt="block.alt">
+        <v-icon v-else size="30">image</v-icon>
       </div>
       <figcaption v-if="block.caption" class="lbv-caption">{{ block.caption }}</figcaption>
     </figure>
@@ -290,6 +291,12 @@ function onGripDragStart(e: DragEvent) {
   background: linear-gradient(135deg, color-mix(in oklch, var(--lp-accent, rgb(var(--v-theme-primary))) 18%, transparent), color-mix(in oklch, var(--lp-accent, rgb(var(--v-theme-primary))) 6%, transparent));
   border-radius: 4px;
 }
+.lbv-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
 .lbv-image--rounded { border-radius: 14px; }
 .lbv-image--16-9 { aspect-ratio: 16 / 9; }
 .lbv-image--4-3 { aspect-ratio: 4 / 3; }
@@ -350,7 +357,7 @@ function onGripDragStart(e: DragEvent) {
 .lbv-button--full { display: block; width: 100%; text-align: center; }
 
 /* form */
-.lbv-form { display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+.lbv-form { display: flex; flex-direction: column; gap: 8px; max-width: 340px; margin-inline: auto; }
 .lbv-form__field {
   height: 38px;
   border-radius: var(--lp-radius, 8px);

@@ -5,6 +5,7 @@ import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
 import { usesContent } from '@/marketing/campaignRules'
 import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
+import { sampleEmailBlocks } from '@/marketing/sampleEmails'
 import { isContentItem, isEmailBlocks } from '@/marketing/storage'
 
 /**
@@ -74,9 +75,6 @@ export interface LibraryTemplate {
   automated: string[]
   seasonal: string[]
   usage: string[]
-  /** Drives the drawn thumbnail. */
-  palette: 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'error'
-  layout: 'hero' | 'split' | 'grid' | 'minimal'
 }
 
 /** The layout step the Drag & Drop template builder inserts before its editor. */
@@ -105,24 +103,24 @@ export const TEMPLATE_LAYOUTS: TemplateLayout[] = [
 ]
 
 const LIBRARY: LibraryTemplate[] = [
-  { id: 'lib-1', name: 'Spring arrivals', industry: ['Fashion', 'Retail'], automated: [], seasonal: ['Summer'], usage: ['Newsletter'], palette: 'success', layout: 'hero' },
-  { id: 'lib-2', name: 'Black Friday countdown', industry: ['Retail'], automated: [], seasonal: ['Black Friday'], usage: ['Promotion'], palette: 'error', layout: 'hero' },
-  { id: 'lib-3', name: 'Welcome aboard', industry: ['Technology'], automated: ['Welcome'], seasonal: [], usage: ['Announcement'], palette: 'primary', layout: 'minimal' },
-  { id: 'lib-4', name: 'Cart left behind', industry: ['Retail'], automated: ['Abandoned cart'], seasonal: [], usage: ['Promotion'], palette: 'warning', layout: 'split' },
-  { id: 'lib-5', name: 'Easter home decor sale', industry: ['Retail'], automated: [], seasonal: ['Easter'], usage: ['Promotion'], palette: 'info', layout: 'grid' },
-  { id: 'lib-6', name: 'Monthly digest', industry: ['Technology'], automated: [], seasonal: [], usage: ['Newsletter'], palette: 'secondary', layout: 'minimal' },
-  { id: 'lib-7', name: 'Order on its way', industry: ['Retail'], automated: ['Post-purchase'], seasonal: [], usage: ['Transactional'], palette: 'success', layout: 'minimal' },
-  { id: 'lib-8', name: 'We miss you', industry: ['Fashion'], automated: ['Win-back'], seasonal: [], usage: ['Promotion'], palette: 'warning', layout: 'split' },
-  { id: 'lib-9', name: 'Christmas gift guide', industry: ['Retail', 'Fashion'], automated: [], seasonal: ['Christmas'], usage: ['Promotion'], palette: 'error', layout: 'grid' },
-  { id: 'lib-10', name: 'Table for two', industry: ['Food & Beverage'], automated: [], seasonal: [], usage: ['Promotion'], palette: 'warning', layout: 'hero' },
-  { id: 'lib-11', name: 'Weekend escapes', industry: ['Travel'], automated: [], seasonal: ['Summer'], usage: ['Newsletter'], palette: 'info', layout: 'hero' },
-  { id: 'lib-12', name: 'Wellness check-in', industry: ['Health'], automated: [], seasonal: ['New Year'], usage: ['Newsletter'], palette: 'success', layout: 'minimal' },
-  { id: 'lib-13', name: 'New year, new range', industry: ['Fashion'], automated: [], seasonal: ['New Year'], usage: ['Announcement'], palette: 'primary', layout: 'split' },
-  { id: 'lib-14', name: 'Tell us how we did', industry: ['Retail'], automated: ['Post-purchase'], seasonal: [], usage: ['Survey'], palette: 'secondary', layout: 'minimal' },
-  { id: 'lib-15', name: 'Menu refresh', industry: ['Food & Beverage'], automated: [], seasonal: [], usage: ['Announcement'], palette: 'success', layout: 'grid' },
-  { id: 'lib-16', name: 'Feature release notes', industry: ['Technology'], automated: [], seasonal: [], usage: ['Announcement'], palette: 'primary', layout: 'minimal' },
-  { id: 'lib-17', name: 'Summer clearance', industry: ['Retail', 'Fashion'], automated: [], seasonal: ['Summer'], usage: ['Promotion'], palette: 'error', layout: 'grid' },
-  { id: 'lib-18', name: 'Loyalty rewards', industry: ['Retail'], automated: ['Win-back'], seasonal: [], usage: ['Promotion'], palette: 'info', layout: 'split' },
+  { id: 'lib-1', name: 'Spring arrivals', industry: ['Fashion', 'Retail'], automated: [], seasonal: ['Summer'], usage: ['Newsletter'] },
+  { id: 'lib-2', name: 'Black Friday countdown', industry: ['Retail'], automated: [], seasonal: ['Black Friday'], usage: ['Promotion'] },
+  { id: 'lib-3', name: 'Welcome aboard', industry: ['Technology'], automated: ['Welcome'], seasonal: [], usage: ['Announcement'] },
+  { id: 'lib-4', name: 'Cart left behind', industry: ['Retail'], automated: ['Abandoned cart'], seasonal: [], usage: ['Promotion'] },
+  { id: 'lib-5', name: 'Easter home decor sale', industry: ['Retail'], automated: [], seasonal: ['Easter'], usage: ['Promotion'] },
+  { id: 'lib-6', name: 'Monthly digest', industry: ['Technology'], automated: [], seasonal: [], usage: ['Newsletter'] },
+  { id: 'lib-7', name: 'Order on its way', industry: ['Retail'], automated: ['Post-purchase'], seasonal: [], usage: ['Transactional'] },
+  { id: 'lib-8', name: 'We miss you', industry: ['Fashion'], automated: ['Win-back'], seasonal: [], usage: ['Promotion'] },
+  { id: 'lib-9', name: 'Christmas gift guide', industry: ['Retail', 'Fashion'], automated: [], seasonal: ['Christmas'], usage: ['Promotion'] },
+  { id: 'lib-10', name: 'Table for two', industry: ['Food & Beverage'], automated: [], seasonal: [], usage: ['Promotion'] },
+  { id: 'lib-11', name: 'Weekend escapes', industry: ['Travel'], automated: [], seasonal: ['Summer'], usage: ['Newsletter'] },
+  { id: 'lib-12', name: 'Wellness check-in', industry: ['Health'], automated: [], seasonal: ['New Year'], usage: ['Newsletter'] },
+  { id: 'lib-13', name: 'New year, new range', industry: ['Fashion'], automated: [], seasonal: ['New Year'], usage: ['Announcement'] },
+  { id: 'lib-14', name: 'Tell us how we did', industry: ['Retail'], automated: ['Post-purchase'], seasonal: [], usage: ['Survey'] },
+  { id: 'lib-15', name: 'Menu refresh', industry: ['Food & Beverage'], automated: [], seasonal: [], usage: ['Announcement'] },
+  { id: 'lib-16', name: 'Feature release notes', industry: ['Technology'], automated: [], seasonal: [], usage: ['Announcement'] },
+  { id: 'lib-17', name: 'Summer clearance', industry: ['Retail', 'Fashion'], automated: [], seasonal: ['Summer'], usage: ['Promotion'] },
+  { id: 'lib-18', name: 'Loyalty rewards', industry: ['Retail'], automated: ['Win-back'], seasonal: [], usage: ['Promotion'] },
 ]
 
 const EDITOR_TYPES: ContentEditorType[] = ['Drag & Drop', 'WYSIWYG', 'HTML Code Editor', 'Pull from URL']
@@ -261,11 +259,7 @@ function seedContent(): ContentItem[] {
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .map((item) => ({
       ...item,
-      blocks: startingBlocks({
-        headline: item.name,
-        text: 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.',
-        button: 'Shop the collection',
-      }),
+      blocks: sampleEmailBlocks(item),
     }))
 }
 
@@ -331,11 +325,12 @@ export const useContentStore = defineStore('content', () => {
   /** From 10,000: a campaign saved before contents were kept can hold a lower number whose content is gone. */
   const nextId = (): number => Math.max(nextKeptId(), 10_000)
 
-  function createContent(name: string, editorType: ContentEditorType, folderId: string | null = null): ContentItem {
+  /** With a template's blocks it starts as that template; without, as a new email does. */
+  function createContent(name: string, editorType: ContentEditorType, folderId: string | null = null, blocks: EmailBlock[] = startingBlocks()): ContentItem {
     const now = new Date().toISOString()
     const item: ContentItem = {
       id: nextId(), name, editorType, createdAt: now, updatedAt: now,
-      folderId, archived: false, usedByCampaigns: 0, blocks: startingBlocks(),
+      folderId, archived: false, usedByCampaigns: 0, blocks,
     }
     items.value.unshift(item)
     return item
