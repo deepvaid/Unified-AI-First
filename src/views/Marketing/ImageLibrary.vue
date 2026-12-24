@@ -72,7 +72,7 @@ const headers = [
   { title: 'Updated At', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 // ── Selection & bulk bar ──────────────────────────────────────────────────
 const selected = ref<number[]>([])
@@ -235,7 +235,7 @@ function doDelete() {
           <v-img :src="item.url" :alt="item.name" width="48" height="36" cover rounded class="my-1" />
         </template>
         <template v-slot:item.name="{ item }">
-          <button type="button" class="image-name" @click="openPreview(item)">{{ item.name }}</button>
+          <button type="button" class="image-name" :class="{ 'text-break': !isVisible('updatedAt') }" @click="openPreview(item)">{{ item.name }}</button>
           <div v-if="item.folderId" class="text-caption text-medium-emphasis">
             {{ foldersStore.getFolder(item.folderId)?.name }}
           </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -46,12 +47,13 @@ const selected = ref<string[]>([])
 
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 140 },
-  { title: 'Type', key: 'type', sortable: false, width: 130 },
+  { title: 'Type', key: 'type', sortable: false, width: 130, hideBelow: 'sm' as const },
   { title: 'Queries', key: 'queries', sortable: false },
-  { title: 'Leads To', key: 'leadsTo', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
+  { title: 'Leads To', key: 'leadsTo', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filteredSynonyms = computed(() => {
   let rows = store.synonymList
@@ -306,9 +308,10 @@ function doDelete() {
 
       <v-data-table
         v-model="selected"
-        :headers="headers"
-        :items="filteredSynonyms"
+        :headers="visibleHeaders"
+        :items="shownSynonyms"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -335,7 +338,7 @@ function doDelete() {
           />
         </template>
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <v-switch
               class="flex-shrink-0"
               :model-value="item.status === 'active'"
@@ -378,6 +381,9 @@ function doDelete() {
               {{ q }}
             </v-chip>
           </div>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('leadsTo')" class="text-caption text-medium-emphasis">{{ item.type === 'two_way' ? 'Bidirectional' : `Leads to ${item.leadsTo.join(', ')}` }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.leadsTo="{ item }">

@@ -29,7 +29,7 @@ const imports = useProductImportsStore()
 const headers = [
   { title: 'ID', key: 'id', sortable: true, width: 72, hideBelow: 'sm' as const },
   { title: 'File reference', key: 'fileReference', sortable: true, minWidth: '240px' },
-  { title: 'Status', key: 'status', sortable: true },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Total jobs', key: 'totalJobs', align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Completed jobs', key: 'completedJobs', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Created at', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'md' as const },
@@ -71,9 +71,11 @@ function newImport() {
         class="flex-grow-1"
       >
         <template #item.fileReference="{ item }">
-          <span class="log-mono text-body-2">{{ item.fileReference }}</span>
+          <span class="log-mono text-body-2" :class="{ 'text-break': !isVisible('status') }">{{ item.fileReference }}</span>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">{{ item.createdAt }}</div>
+          <div v-if="!isVisible('completedJobs')" class="text-caption text-medium-emphasis">{{ item.completedJobs }} of {{ item.totalJobs }} jobs completed</div>
+          <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="general" size="sm" class="mt-1" />
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />

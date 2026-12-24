@@ -101,13 +101,13 @@ const tabs = computed(() =>
 const posHeaders = [
   { title: 'Sale', key: 'orderNumber', sortable: true, width: 120, nowrap: true },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
-  { title: 'Customer', key: 'customer.name' },
+  { title: 'Customer', key: 'customer.name', hideBelow: 'sm' as const },
   { title: 'Location', key: 'pos.locationId', hideBelow: 'lg' as const },
   { title: 'Staff', key: 'pos.staffId', hideBelow: 'lg' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Tender', key: 'paymentMethod', hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status', value: orderStatusOf },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
@@ -118,12 +118,12 @@ const fulfillmentStatusOf = (o: Order): string => store.shownFulfillmentOf(o).st
 const headers = [
   { title: 'Order', key: 'orderNumber', sortable: true, width: 110 },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
-  { title: 'Customer', key: 'customer.name' },
+  { title: 'Customer', key: 'customer.name', hideBelow: 'sm' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Fulfillment', key: 'fulfillmentStatus', value: (o: Order) => fulfillmentStatusOf(o), hideBelow: 'md' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', value: orderStatusOf },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
   { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
@@ -136,6 +136,8 @@ const hiddenColumns = ref<string[]>(channelFromRoute ? ['paymentStatus'] : ['pay
 const { visibleHeaders: webHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
 const { visibleHeaders: posVisibleHeaders } = useResponsiveTableHeaders(posHeaders, ref<string[]>([]))
 const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value : webHeaders.value))
+/** The table is too narrow for this column, which then reads under the order number. One turned off in the column menu stays off. */
+const folded = (key: string) => !visibleHeaders.value.some(h => h.key === key) && (posMode.value || !hiddenColumns.value.includes(key))
 
 
 // Quiet dot+label treatment for secondary statuses (order status keeps the chip)
@@ -475,6 +477,10 @@ function exportOrders() {
               @click.stop
             >{{ item.orderNumber }}</router-link>
             <v-chip v-if="!posMode && ORDER_KIND_CHIPS[orderKind(item.tags)]" size="x-small" variant="tonal" label prepend-icon="repeat">{{ ORDER_KIND_CHIPS[orderKind(item.tags)] }}</v-chip>
+            <!-- What has no room for its own column is said here. -->
+            <span v-if="folded('customer.name')" class="ord-customer">{{ item.customer.name }}</span>
+            <span v-if="folded('total')" class="mp-money text-body-2" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total, item.currency).formatted }}</span>
+            <MpStatusChip v-if="folded('status')" :status="orderStatusOf(item)" type="order" size="sm" />
           </div>
         </template>
 
@@ -597,7 +603,7 @@ function exportOrders() {
                     </div>
                   </div>
                   <v-spacer />
-                  <div class="d-flex gap-2 flex-shrink-0">
+                  <div class="d-flex gap-2 flex-sm-shrink-0">
                     <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="package-check" :disabled="!store.fulfillStateOf(item).allowed" @click="markFulfilled(item)">Mark Fulfilled</v-btn>
                     <v-btn variant="flat" color="surface" size="small" class="text-none" prepend-icon="printer" @click="printInvoice(item)">Print Invoice</v-btn>
                     <v-btn variant="text" color="primary" size="small" class="text-none" append-icon="arrow-right" @click="goToOrder(item.id)">Open</v-btn>
@@ -871,5 +877,34 @@ function exportOrders() {
   background: var(--surface-primary);
   font-size: var(--mp-fontSize-12);
   color: var(--on-surface-muted);
+}
+
+/* On a phone the opened row stays inside its table: what stood side by side wraps. */
+@media (max-width: 599.98px) {
+  .ord-exp__bar,
+  .ord-exp__bar > .d-flex,
+  .ord-exp__meta {
+    flex-wrap: wrap;
+  }
+  .ord-exp__bar {
+    gap: var(--mp-space-12);
+  }
+  .ord-exp__meta {
+    gap: var(--mp-space-12) var(--mp-space-20);
+    padding-left: 0;
+    border-left: 0;
+  }
+  .ord-exp__bar,
+  .ord-exp__items {
+    padding-inline: var(--mp-component-card-paddingCompact);
+  }
+  .ord-exp__table th,
+  .ord-exp__table td {
+    padding-inline: var(--mp-space-4);
+  }
+  .ord-exp__sku {
+    display: block;
+    margin-left: 0;
+  }
 }
 </style>

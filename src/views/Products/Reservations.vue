@@ -49,7 +49,7 @@ const headers = [
   { title: 'Qty', key: 'qty', align: 'end' as const, sortable: true },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -209,6 +209,8 @@ function doDelete() {
       >
         <template #item.item="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.item }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('location')" class="text-caption text-medium-emphasis">{{ item.location }}</div>
         </template>
         <template #item.sku="{ item }">
           <span class="res-mono text-body-2">{{ item.sku }}</span>

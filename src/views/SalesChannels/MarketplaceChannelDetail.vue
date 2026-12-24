@@ -183,7 +183,7 @@ const orderHeaders = [
   { title: 'Status', key: 'status', sortable: true, width: 130, hideBelow: 'sm' as const },
   { title: 'Fulfilment', key: 'fulfillmentStatus', sortable: true, width: 170, hideBelow: 'md' as const },
 ]
-const { visibleHeaders: orderColumns } = useResponsiveTableHeaders(orderHeaders)
+const { visibleHeaders: orderColumns, isVisible: orderColumnShows } = useResponsiveTableHeaders(orderHeaders)
 const orderRows = computed(() => found(
   orders.value.map((order) => ({
     id: order.id,
@@ -375,6 +375,8 @@ function disconnect() {
         <v-data-table :headers="orderColumns" :items="orderRows" item-value="id" :items-per-page="10" hover @click:row="(_e: Event, { item }: { item: { id: number } }) => openOrder(item.id)">
           <template #item.orderNumber="{ item }">
             <RouterLink class="mp-link" :to="orderRoute(item.id)" @click.stop>{{ item.orderNumber }}</RouterLink>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!orderColumnShows('status')" class="mt-1"><MpStatusChip :status="item.status" type="order" size="sm" /></div>
           </template>
           <template #item.date="{ item }">{{ formatDay(item.date) }}</template>
           <template #item.total="{ item }">{{ orderMoney(item.total) }}</template>

@@ -208,12 +208,12 @@ const headers = [
   { title: 'Contact', key: 'contact', hideBelow: 'lg' as const },
   { title: 'Recipient', key: 'recipient', sortable: false, hideBelow: 'md' as const },
   { title: 'Initial balance', key: 'initialValue', align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Current balance', key: 'balance' },
+  { title: 'Current balance', key: 'balance', hideBelow: 'sm' as const },
   { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Date added', key: 'issued', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -282,6 +282,9 @@ function notify(text: string) { toast.success(text) }
               <span class="font-mono font-weight-bold text-body-2">{{ item.code }}</span>
               <div v-if="item.lastUsed" class="text-caption text-medium-emphasis">Last used {{ item.lastUsed }}</div>
               <div v-else class="text-caption text-medium-emphasis">Never used</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('balance')" class="text-caption text-medium-emphasis">{{ money(item.balance) }} of {{ money(item.initialValue) }} left</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="coupon" size="sm" class="mt-1" />
             </div>
           </div>
         </template>

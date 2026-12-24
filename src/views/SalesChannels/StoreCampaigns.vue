@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useElementSize } from '@/composables/useElementSize'
-import { mp_layout_tableColumnsLg, mp_layout_tableColumnsMd } from '@/design-tokens/generated/tokens'
+import { mp_layout_tableColumnsLg, mp_layout_tableColumnsMd, mp_layout_tableColumnsSm } from '@/design-tokens/generated/tokens'
 import { useToast } from '@/composables/useToast'
 import { money } from '@/maropay/money'
 import { STORE_CAMPAIGN_TAG, useCampaignsStore } from '@/stores/useCampaigns'
@@ -76,13 +76,14 @@ const filteredCampaigns = computed(() => {
 // is dropped folds into a cell that stays: nothing is lost.
 const WIDE = parseFloat(mp_layout_tableColumnsLg)
 const MEDIUM = parseFloat(mp_layout_tableColumnsMd)
+const SMALL = parseFloat(mp_layout_tableColumnsSm)
 const headers = [
   { title: 'Campaign', key: 'name', sortable: true, from: 0 },
   { title: 'Targets', key: 'targets', sortable: false, from: WIDE },
-  { title: 'Offer', key: 'offer', sortable: false, from: 0 },
-  { title: 'Status', key: 'status', sortable: false, from: 0 },
+  { title: 'Offer', key: 'offer', sortable: false, from: SMALL },
+  { title: 'Status', key: 'status', sortable: false, from: SMALL },
   { title: 'From', key: 'startDate', sortable: true, from: MEDIUM },
-  { title: 'To', key: 'endDate', sortable: true, from: 0 },
+  { title: 'To', key: 'endDate', sortable: true, from: SMALL },
   { title: 'Orders', key: 'orders', sortable: true, align: 'end' as const, from: 0 },
   { title: 'Email', key: 'email', sortable: false, from: MEDIUM },
   { title: 'Updated', key: 'updatedAt', sortable: true, from: WIDE },
@@ -309,6 +310,10 @@ function confirmDelete() {
               <button type="button" class="mp-link text-body-2 font-weight-medium sc-name" @click="openEdit(item)">{{ item.name }}</button>
               <div v-if="!shows('targets')" class="text-caption text-medium-emphasis">{{ item.targets.length ? item.targets.map(targetLabel).join(', ') : 'Whole store' }}</div>
               <div v-if="!shows('email') && emailOf(item)" class="text-caption text-medium-emphasis">Email: {{ emailOf(item)!.status.toLowerCase() }}</div>
+              <div v-if="!shows('offer') && item.offer?.code" class="text-caption text-medium-emphasis">{{ item.offer.discountPct }}% off · Code {{ item.offer.code }}</div>
+              <div v-else-if="!shows('offer') && item.offer?.message" class="text-caption text-medium-emphasis">Message only</div>
+              <div v-if="!shows('endDate')" class="text-caption text-medium-emphasis">{{ formatWindow(item.startDate, item.startTime) }} to {{ formatWindow(item.endDate, item.endTime) }}</div>
+              <MpStatusChip v-if="!shows('status')" :status="campaignStatus(item)" type="campaign" size="sm" class="mt-1" />
             </div>
           </div>
         </template>

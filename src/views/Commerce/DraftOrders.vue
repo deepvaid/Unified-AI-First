@@ -128,16 +128,16 @@ function exportDrafts() {
 // Table — legacy columns: Draft | Contact | Sales Channel | Total | Date Added | Actions
 const headers = [
   { title: 'Draft', key: 'draftNumber', sortable: true },
-  { title: 'Contact', key: 'customer' },
+  { title: 'Contact', key: 'customer', hideBelow: 'sm' as const },
   { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Items', key: 'items', align: 'center' as const, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Total', key: 'total', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Date Added', key: 'createdAt', nowrap: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 48 },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 </script>
 
 <template>
@@ -202,6 +202,13 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         </template>
         <template v-slot:item.draftNumber="{ item }">
           <span class="font-weight-bold text-primary">{{ item.draftNumber }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <template v-if="!isVisible('status')">
+            <div class="text-body-2">{{ item.customer || 'Guest' }}</div>
+            <div v-if="item.email" class="text-caption text-medium-emphasis text-break">{{ item.email }}</div>
+            <div class="text-body-2">${{ parseFloat(item.total || '0').toFixed(2) }}</div>
+            <MpStatusChip :status="item.status" type="general" size="sm" class="mt-1" />
+          </template>
         </template>
         <template v-slot:item.customer="{ item }">
           <div class="py-1">

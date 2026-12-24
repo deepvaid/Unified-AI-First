@@ -39,12 +39,12 @@ const filteredChannels = computed(() => {
 const headers = [
   { title: 'Channel', key: 'name', sortable: true },
   { title: 'Domain', key: 'domain', sortable: false, hideBelow: 'md' as const },
-  { title: 'Merchandise', key: 'status', sortable: false },
-  { title: 'Sync health', key: 'health', sortable: false },
+  { title: 'Merchandise', key: 'status', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Sync health', key: 'health', sortable: false, hideBelow: 'sm' as const },
   { title: 'Last activity', key: 'lastActivityAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Open', key: 'open', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function channelLocation(channel: SalesChannel) {
   return { name: 'MerchandisingChannelOverview', params: { accountId: accountId.value, channelId: channel.id } }
@@ -99,8 +99,11 @@ function openChannel(channel: SalesChannel) {
             </v-avatar>
             <div class="min-width-0">
               <!-- The row also opens on click; the link is its keyboard- and AT-operable form. -->
-              <router-link :to="channelLocation(item)" class="mp-link d-block text-body-2 font-weight-bold text-truncate" @click.stop>{{ item.name }}</router-link>
+              <router-link :to="channelLocation(item)" class="mp-link d-block text-body-2 font-weight-bold" :class="{ 'text-truncate': isVisible('status') }" @click.stop>{{ item.name }}</router-link>
               <div class="text-caption text-medium-emphasis text-truncate">{{ providerLabel(item) }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('health')" class="text-caption text-medium-emphasis">Sync: {{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(item)].toLowerCase() }}</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="MERCHANDISING_STATUS_LABELS[merchandisingStatus(item)]" type="general" size="sm" show-icon class="mt-1" />
             </div>
           </div>
         </template>

@@ -140,6 +140,8 @@ function exportCsv() {
       >
         <template v-slot:item.name="{ item }">
           <router-link :to="reportLink(item)" class="mp-link" @click.stop>{{ item.name }}</router-link>
+          <!-- A phone has no room for the Status column. -->
+          <div class="d-sm-none mt-1"><MpStatusChip :status="item.status" type="campaign" size="sm" /></div>
         </template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />

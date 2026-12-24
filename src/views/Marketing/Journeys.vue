@@ -54,17 +54,17 @@ const { loading } = useInitialLoad()
 // Mirror the real Maropost journeys table structure
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Status', key: 'status', sortable: false, width: 120 },
+  { title: 'Status', key: 'status', sortable: false, width: 120, hideBelow: 'sm' as const },
   { title: 'Trigger', key: 'trigger', hideBelow: 'md' as const },
-  { title: 'Enrolled', key: 'enrolled', align: 'end' as const, sortable: true },
+  { title: 'Enrolled', key: 'enrolled', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Completed', key: 'completed', align: 'end' as const, sortable: true, hideBelow: 'lg' as const },
-  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true },
+  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Steps', key: 'items', align: 'end' as const, sortable: true, width: 90, hideBelow: 'lg' as const },
   { title: 'Created', key: 'created', sortable: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 72 },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const shownJourneys = computed(() => matchingRows(filteredJourneys.value, headers, search.value))
 
 /** Node count in a journey's flow — mirrors the legacy list's "Items" column. */
@@ -186,6 +186,10 @@ function confirmDelete() {
           <button type="button" class="journey-name font-weight-medium text-body-2 text-start" @click="openBuilder(item.id)">
             {{ item.name }}
           </button>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('enrolled')" class="text-caption text-medium-emphasis">{{ item.enrolled.toLocaleString() }} enrolled</div>
+          <div v-if="!isVisible('revenue') && item.revenue > 0" class="text-caption text-medium-emphasis">{{ formatCurrency(item.revenue) }} revenue</div>
+          <MpStatusToggle v-if="!isVisible('status')" :status="item.status" @toggle="toggleStatus(item)" />
         </template>
 
         <!-- Status — inline v-switch (matches real Maropost UX) -->

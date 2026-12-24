@@ -254,7 +254,7 @@ const headers = [
   { title: 'Contact', key: 'contact', sortable: true, value: (c: Contact) => `${c.firstName} ${c.lastName} ${c.email}` },
   { title: 'Company', key: 'company', hideBelow: 'lg' as const },
   { title: 'Tags', key: 'tags', sortable: false, hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Score', key: 'score', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Last Active', key: 'lastActive', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: '48px' },
@@ -262,7 +262,7 @@ const headers = [
 
 // Column visibility — manual hide menu + breakpoint-driven priority hiding
 const hiddenColumns = ref<string[]>([])
-const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
 
 const scoreColor = (s: number) => s >= 80 ? 'success' : s >= 50 ? 'warning' : 'error'
 
@@ -437,6 +437,10 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
                 {{ (item as any).firstName + ' ' + ((item as any).lastName ?? '') }}
               </button>
               <div class="contact-email">{{ (item as any).email }}</div>
+              <!-- Said here where there is no room for its column; one turned off in the column menu stays off. -->
+              <div v-if="!isVisible('status') && !hiddenColumns.includes('status')">
+                <MpStatusChip :status="String(item.status ?? '')" type="contact" size="sm" />
+              </div>
             </div>
           </div>
         </template>
@@ -780,7 +784,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
 
 /* At phone widths the identity cell is what forces the table to side-scroll: the
    email has no truncation, so its intrinsic width sets the column. Capping the
-   block (about a third of the viewport) and ellipsizing both lines keeps the
+   block (a little under half of the viewport) and ellipsizing both lines keeps the
    name — the thing you scan for — fully legible. Wider viewports are untouched. */
 @media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
   /* The avatar is a nice-to-have identifier next to the name it duplicates; at this
@@ -790,7 +794,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
   }
 
   .contact-identity {
-    max-width: 35vw;
+    max-width: 45vw;
     min-width: 0;
   }
 

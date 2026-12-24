@@ -48,7 +48,7 @@ const selectedRows = ref<string[]>([])
 
 const tableHeaders = [
   { title: 'Name',       key: 'name',       sortable: true },
-  { title: 'Role',       key: 'role',       sortable: true, width: 180 },
+  { title: 'Role',       key: 'role',       sortable: true, width: 180, hideBelow: 'sm' as const },
   { title: 'Locations',  key: 'locationIds', sortable: false, width: 260, hideBelow: 'sm' as const },
   { title: 'PIN',        key: 'pinSet',     sortable: false, width: 80, hideBelow: 'sm' as const },
   { title: 'Last login', key: 'lastLoginAt', sortable: true, width: 140, nowrap: true, hideBelow: 'md' as const },
@@ -220,6 +220,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
             <div>
               <span class="font-weight-medium text-no-wrap">{{ item.name }}</span>
               <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('role')" class="text-caption text-medium-emphasis">{{ STAFF_ROLE_LABELS[item.role] }}</div>
               <div v-if="!isVisible('locationIds')" class="text-caption text-medium-emphasis">{{ item.locationIds.map(store.locationName).join(', ') }}</div>
               <div v-if="!isVisible('lastLoginAt')" class="text-caption text-medium-emphasis text-no-wrap">{{ lastLogin(item) === 'Never' ? 'Never logged in' : `Last login ${lastLogin(item)}` }}</div>
             </div>

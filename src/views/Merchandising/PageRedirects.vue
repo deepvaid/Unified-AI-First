@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
 import { useRoute } from 'vue-router'
 import { redirectAddress, redirectPath } from '@/storefront/search'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -34,10 +35,11 @@ const search = ref('')
 
 const headers = [
   { title: 'Queries', key: 'queries', sortable: false },
-  { title: 'Lead to URL', key: 'leadsTo', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
+  { title: 'Lead to URL', key: 'leadsTo', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filteredRedirects = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -246,7 +248,7 @@ function submitEdit() {
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredRedirects"
         item-value="id"
         hover
@@ -268,6 +270,9 @@ function submitEdit() {
               {{ q }}
             </v-chip>
           </div>
+          <!-- What has no room for its own column is said here. -->
+          <a v-if="!isVisible('leadsTo')" class="mp-link d-block text-body-2 text-break mt-1" :href="hrefOf(item)" target="_blank" rel="noopener noreferrer">{{ item.leadsTo }}</a>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
 
         <template #item.leadsTo="{ item }">

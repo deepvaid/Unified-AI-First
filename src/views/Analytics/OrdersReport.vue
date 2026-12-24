@@ -43,7 +43,7 @@ const headers = [
   { title: 'Date', key: 'date', hideBelow: 'md' as const },
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const activeFilterEntries = computed(() => {
   const filters: Array<{ key: string; label: string }> = []
@@ -127,6 +127,9 @@ function exportCsv() {
       >
         <template v-slot:item.orderNumber="{ item }">
           <router-link :to="orderLink(item)" class="mp-link" @click.stop>{{ item.orderNumber }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('total')">${{ item.total }}</div>
+          <div class="d-sm-none mt-1"><MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" /></div>
         </template>
         <template v-slot:item.customerName="{ item }">{{ item.customer.name }}</template>
         <template v-slot:item.total="{ item }">${{ item.total }}</template>

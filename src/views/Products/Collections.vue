@@ -53,7 +53,7 @@ const headers = [
   { title: 'Title', key: 'title', sortable: true, minWidth: '260px' },
   { title: 'Handle', key: 'handle', sortable: true, hideBelow: 'lg' as const },
   { title: 'Type', key: 'type', sortable: true, hideBelow: 'md' as const },
-  { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true },
+  { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Store', key: 'store', sortable: false, hideBelow: 'lg' as const },
   { title: 'Updated at', key: 'updatedAt', sortable: true, hideBelow: 'lg' as const },
@@ -232,6 +232,9 @@ function doBulkDelete() {
             <div class="text-caption text-medium-emphasis">
               {{ item.parent }}<template v-if="!isVisible('store') && storeName(item)"> · {{ storeName(item) }}</template><template v-if="ruleSummary(item)"> · {{ ruleSummary(item) }}</template>
             </div>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!isVisible('productCount')" class="text-caption text-medium-emphasis">{{ item.productCount }} {{ item.productCount === 1 ? 'product' : 'products' }}</div>
+            <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
           </div>
         </template>
         <template #item.handle="{ item }">

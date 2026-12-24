@@ -150,7 +150,11 @@ function exportCsv() {
             @click="toggleExpand(internalItem)"
           />
         </template>
-        <template v-slot:item.name="{ item }"><span class="font-weight-medium">{{ item.name }}</span></template>
+        <template v-slot:item.name="{ item }">
+          <span class="font-weight-medium">{{ item.name }}</span>
+          <!-- A phone has no room for the Status column. -->
+          <div class="d-sm-none mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
+        </template>
         <template v-slot:item.activeContacts="{ item }">{{ item.activeContacts.toLocaleString('en-US') }}</template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />

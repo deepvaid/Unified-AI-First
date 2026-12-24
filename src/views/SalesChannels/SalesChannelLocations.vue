@@ -103,10 +103,10 @@ const tableHeaders = [
   { title: 'Registers', key: 'registers', sortable: true, width: 150, hideBelow: 'md' as const },
   { title: 'Staff', key: 'staff', sortable: true, width: 150, hideBelow: 'md' as const },
   { title: 'Today', key: 'todaysSales', sortable: true, width: 140, hideBelow: 'sm' as const },
-  { title: 'Status', key: 'status', sortable: true, width: 120 },
+  { title: 'Status', key: 'status', sortable: true, width: 120, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const, width: 96 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(tableHeaders)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders)
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)
@@ -212,7 +212,9 @@ function linkLocation() {
           <template #item.name="{ item }">
             <div class="min-width-0">
               <div class="text-body-2 font-weight-bold">{{ item.name }}</div>
-              <div class="text-caption text-medium-emphasis text-truncate">{{ item.address }}</div>
+              <div class="text-caption text-medium-emphasis" :class="{ 'text-truncate': isVisible('todaysSales') }">{{ item.address }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status === 'open' ? 'Open' : 'Closed'" type="general" size="sm" class="mt-1" />
             </div>
           </template>
 

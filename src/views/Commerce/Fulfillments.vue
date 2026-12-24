@@ -38,13 +38,13 @@ function notify(text: string) { toast.success(text) }
 const headers = [
   // Searched and sorted as it is shown: FF-0001.
   { title: 'ID', key: 'id', value: (f: Record<string, unknown>) => fulfillmentNumber(Number(f.id)), sortable: true, width: 90 },
-  { title: 'Order', key: 'orderNumber', sortable: true },
-  { title: 'Customer', key: 'customer' },
+  { title: 'Order', key: 'orderNumber', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Customer', key: 'customer', hideBelow: 'sm' as const },
   { title: 'Location', key: 'location', hideBelow: 'lg' as const },
-  { title: 'Fulfillment', key: 'status' },
+  { title: 'Fulfillment', key: 'status', hideBelow: 'sm' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'lg' as const },
   { title: 'Order Status', key: 'orderStatus', hideBelow: 'md' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Created At', key: 'createdAt', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 48 },
 ]
@@ -282,6 +282,13 @@ function exportFulfillments() {
         </template>
         <template v-slot:item.id="{ item }">
           <router-link :to="detailRoute(item)" class="mp-link text-body-2 text-no-wrap">{{ fulfillmentNumber(item.id) }}</router-link>
+          <!-- What has no room for its own column is said here. -->
+          <template v-if="!isVisible('status')">
+            <div class="text-body-2">Order <router-link :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.orderId) } }" class="mp-link">{{ item.orderNumber }}</router-link></div>
+            <div class="text-body-2">{{ item.customer }}</div>
+            <div class="text-body-2 fq-num">{{ total(item) }}</div>
+            <MpStatusChip :status="item.status" type="fulfillment" size="sm" class="mt-1" />
+          </template>
         </template>
 
         <template v-slot:item.orderNumber="{ item }">

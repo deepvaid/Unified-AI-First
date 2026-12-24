@@ -4,6 +4,7 @@ import { byDisplayDate } from '@/utils/displayDate'
 import { useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -19,7 +20,7 @@ import {
   type EngineType,
   type RecommendationEngine,
 } from '@/stores/useMerchandising'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const links = useMerchLinks()
 const router = useRouter()
@@ -54,11 +55,12 @@ const filterPage = ref<'all' | EnginePage>('all')
 const headers = [
   { title: 'State', key: 'status', sortable: false, width: 150 },
   { title: 'Engine name', key: 'name', sortable: true },
-  { title: 'Page', key: 'page', sortable: false, width: 130 },
-  { title: 'Type', key: 'type', sortable: false, width: 240 },
-  { title: 'Last update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220 },
+  { title: 'Page', key: 'page', sortable: false, width: 130, hideBelow: 'sm' as const },
+  { title: 'Type', key: 'type', sortable: false, width: 240, hideBelow: 'sm' as const },
+  { title: 'Last update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const pageOptions = [
   { title: 'All pages', value: 'all' },
@@ -96,6 +98,7 @@ const filteredEngines = computed(() => {
   if (filterType.value.length) rows = rows.filter((e) => filterType.value.includes(e.type))
   return rows
 })
+const shownEngines = computed(() => matchingRows(filteredEngines.value, headers, search.value))
 
 const pageColor: Record<EnginePage, string> = {
   product: 'secondary',
@@ -152,7 +155,7 @@ function onToggle(engine: RecommendationEngine) {
         v-model:search="search"
         title="All engines"
         search-placeholder="Search engines…"
-        :total-count="matchingCount(filteredEngines, headers, search)"
+        :total-count="shownEngines.length"
       >
         <!-- Filter popover: `hide-details` is deliberate — these selects can never
              carry a hint or an error, and the popover is a dense surface. -->
@@ -162,9 +165,10 @@ function onToggle(engine: RecommendationEngine) {
       </MpDataTableToolbar>
 
       <v-data-table
-        :headers="headers"
-        :items="filteredEngines"
+        :headers="visibleHeaders"
+        :items="shownEngines"
         :search="search"
+        no-filter
         item-value="id"
         hover
         density="comfortable"
@@ -173,7 +177,7 @@ function onToggle(engine: RecommendationEngine) {
         class="flex-grow-1"
       >
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div class="d-flex align-center flex-wrap flex-sm-nowrap gap-2">
             <v-switch
               class="flex-shrink-0"
               :model-value="item.status === 'active'"
@@ -196,6 +200,9 @@ function onToggle(engine: RecommendationEngine) {
           <div class="d-flex flex-column">
             <router-link :to="engineLocation(item.id)" class="mp-link text-body-2">{{ item.name }}</router-link>
             <span class="text-caption text-medium-emphasis">ID: {{ item.id }}</span>
+            <!-- What has no room for its own column is said here. -->
+            <span v-if="!isVisible('type')" class="text-caption text-medium-emphasis">{{ ENGINE_PAGE_LABELS[item.page] }} · {{ ENGINE_TYPE_LABELS[item.type] }}</span>
+            <span v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</span>
           </div>
         </template>
 

@@ -114,7 +114,7 @@ const headers = [
   { title: 'Tax ID', key: 'taxId', sortable: false, hideBelow: 'lg' as const },
   { title: 'Store', key: 'store', sortable: true, hideBelow: 'lg' as const },
   { title: 'Submitted', key: 'submittedAt', sortable: true, hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', sortable: true },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Reviewer', key: 'reviewer', sortable: true, hideBelow: 'lg' as const },
   { title: 'Age', key: 'age', sortable: true, align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -255,11 +255,12 @@ function confirmReject(): void {
         <template #item.applicant="{ item }">
           <div class="py-2">
             <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.applicant }}</RouterLink>
-            <div class="text-caption text-medium-emphasis">{{ item.email }}</div>
+            <div class="text-caption text-medium-emphasis" :class="{ 'text-break': !isVisible('business') }">{{ item.email }}</div>
             <!-- A dropped Business column folds in here rather than disappearing. -->
             <div v-if="!isVisible('business')" class="text-caption text-medium-emphasis">{{ item.business }}</div>
             <!-- The company the store already has that this application looks to be from. -->
             <div v-if="item.matches" class="text-caption text-medium-emphasis"><v-icon size="12" class="me-1" aria-hidden="true">building-2</v-icon>Matches {{ item.matches }}</div>
+            <div v-if="!isVisible('status') && !hiddenColumns.includes('status')" class="mt-1"><MpStatusChip :status="item.status" type="application" size="sm" /></div>
           </div>
         </template>
         <template #item.business="{ item }">

@@ -12,6 +12,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 // Shared list view for store editor Pages and Blogs — the legacy sections are
 // identical tables; `kind` comes from the route meta.
@@ -68,10 +69,11 @@ const filteredEntries = computed(() => {
 const headers = computed(() => [
   { title: isBlog.value ? 'Post' : 'Page', key: 'title', sortable: true },
   { title: 'Status', key: 'status', sortable: true },
-  { title: 'Published', key: 'publishedAt', sortable: true },
-  { title: 'Updated', key: 'updatedAt', sortable: true },
+  { title: 'Published', key: 'publishedAt', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Updated', key: 'updatedAt', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const createRoute = computed(() => ({
   name: isBlog.value ? 'StoreBlogCreate' : 'StorePageCreate',
@@ -151,7 +153,7 @@ function saveSeo() {
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredEntries"
         item-value="id"
         hover
@@ -168,6 +170,9 @@ function saveSeo() {
             <div class="min-width-0">
               <a class="text-body-2 font-weight-bold text-primary cursor-pointer" @click="openEditor(item)">{{ item.title }}</a>
               <div class="text-caption text-medium-emphasis">{{ item.template }} template{{ item.imageName ? ` · ${item.imageName}` : '' }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('publishedAt')" class="text-caption text-medium-emphasis">{{ item.publishedAt ? `Published ${item.publishedAt}` : 'Not published' }}</div>
+              <div v-if="!isVisible('updatedAt') && item.updatedAt !== '—'" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
             </div>
           </div>
         </template>

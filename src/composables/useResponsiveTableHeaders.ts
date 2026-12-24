@@ -55,8 +55,10 @@ function useOwnWidth() {
  * Column-priority responsive strategy for `v-data-table`.
  *
  * Hidden columns simply aren't rendered, so existing `#item.<key>` cell
- * templates keep working untouched. Optionally merges a manual column-hide
- * selection (e.g. from `MpDataTableToolbar`'s column menu).
+ * templates keep working untouched. On a phone the columns' `width` and `minWidth`
+ * are let go too: made for a desktop table, they squeezed the name and pushed the
+ * row's menu out of the card (`actions` keeps its own, the menu's). Optionally merges
+ * a manual column-hide selection (e.g. from `MpDataTableToolbar`'s column menu).
  */
 export function useResponsiveTableHeaders<T extends ResponsiveHeader>(
   headers: MaybeRef<T[]>,
@@ -82,7 +84,7 @@ export function useResponsiveTableHeaders<T extends ResponsiveHeader>(
     return unref(headers).filter((header) => {
       if (manualHidden.includes(header.key)) return false
       return !(header.hideBelow && below.value[header.hideBelow])
-    })
+    }).map((header) => (below.value.sm && header.key !== 'actions' ? { ...header, width: undefined, minWidth: undefined } : header))
   })
 
   /** True while the column with this key is on screen — for folding its content into another cell. */

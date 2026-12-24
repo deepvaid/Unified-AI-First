@@ -123,15 +123,15 @@ function onBulkMove(folderId: string | null) {
 const headers = [
   { title: 'Campaign Name', key: 'name', sortable: true },
   { title: 'List', key: 'listName', hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Sent Date', key: 'sentDate', nowrap: true, hideBelow: 'md' as const },
   { title: 'Open Rate', key: 'openRate', align: 'end' as const, nowrap: true, hideBelow: 'md' as const },
   { title: 'Click Rate', key: 'clickRate', align: 'end' as const, hideBelow: 'lg' as const },
-  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true },
+  { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false }
 ]
 
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const shownCampaigns = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
 const withAllShown = computed(() => selectedWith(selected.value, shownCampaigns.value))
 
@@ -251,6 +251,9 @@ const openCreator = () => {
             <div>
               <div class="font-weight-medium text-body-2">{{ item.name }}</div>
               <div v-if="item.folderId" class="text-caption text-medium-emphasis">{{ folderName(item.folderId) }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('revenue') && item.metrics.revenue > 0" class="text-caption text-medium-emphasis">{{ formatCurrency(item.metrics.revenue) }} revenue</div>
+              <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="campaign" size="sm" showIcon class="mt-1" />
             </div>
           </div>
         </template>

@@ -49,7 +49,7 @@ const headers = [
   { title: 'Facebook page', key: 'page', minWidth: '200px', hideBelow: 'md' as const },
   { title: 'Lead form', key: 'leadForm', minWidth: '150px', hideBelow: 'lg' as const },
   { title: 'Contact lists', key: 'lists', hideBelow: 'sm' as const },
-  { title: 'Status', key: 'status', minWidth: '128px' },
+  { title: 'Status', key: 'status', minWidth: '128px', hideBelow: 'sm' as const },
   { title: 'Created', key: 'createdAt', sortable: true, minWidth: '130px', hideBelow: 'lg' as const },
   { title: 'Updated', key: 'updatedAt', sortable: true, minWidth: '130px', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
@@ -108,6 +108,17 @@ function toggleStatus(ad: LeadAd) {
   store.setStatus(ad.id, next)
   toast.success(next === 'Active' ? `"${ad.name}" is now syncing leads` : `"${ad.name}" has stopped syncing leads`)
 }
+
+/** The status switch: in its own column, or under the name where there is no room for one. */
+const statusSwitch = (ad: LeadAd) => ({
+  modelValue: ad.status === 'Active',
+  label: ad.status,
+  ariaLabel: `${ad.name} — ${ad.status === 'Active' ? 'syncing, switch off to pause' : 'paused, switch on to sync'}`,
+  color: 'primary',
+  density: 'compact' as const,
+  hideDetails: true,
+  inset: true,
+})
 
 // ── Delete ──────────────────────────────────────────────────────────
 const confirmDelete = ref(false)
@@ -187,6 +198,7 @@ const deleteMessage = computed(() => {
           <div v-if="!isVisible('leadForm')" class="text-caption text-medium-emphasis">Form: {{ store.leadFormById(item.leadFormId)?.name ?? '—' }}</div>
           <div v-if="!isVisible('page')" class="text-caption text-medium-emphasis">Page: {{ pageLabel(item) }}</div>
           <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ formatDate(item.updatedAt) }}</div>
+          <v-switch v-if="!isVisible('status')" v-bind="statusSwitch(item)" class="la-status" @update:model-value="toggleStatus(item)" />
         </template>
 
         <template #item.page="{ item }">
@@ -220,17 +232,7 @@ const deleteMessage = computed(() => {
         </template>
 
         <template #item.status="{ item }">
-          <v-switch
-            :model-value="item.status === 'Active'"
-            :label="item.status"
-            :aria-label="`${item.name} — ${item.status === 'Active' ? 'syncing, switch off to pause' : 'paused, switch on to sync'}`"
-            color="primary"
-            density="compact"
-            hide-details
-            inset
-            class="la-status"
-            @update:model-value="toggleStatus(item)"
-          />
+          <v-switch v-bind="statusSwitch(item)" class="la-status" @update:model-value="toggleStatus(item)" />
         </template>
 
         <template #item.createdAt="{ item }">

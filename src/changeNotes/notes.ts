@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'lists-on-a-phone',
+    date: '2026-12-24',
+    title: 'Lists show their status on a phone',
+    body: 'On a phone, a list no longer runs past the side of its card. The status, total and customer read under the order number or name, and each row’s menu stays in view. Opening an order in the Orders list stays inside the card too.',
+    area: 'Platform',
+    to: { name: 'SalesOrders' },
+  },
+  {
     id: 'works-on-a-tablet',
     date: '2026-12-24',
     title: 'Every page works on a tablet',

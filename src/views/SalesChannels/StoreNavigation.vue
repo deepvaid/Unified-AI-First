@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStoreNavigationStore, type StoreMenu } from '@/stores/useStoreNavigation'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -44,11 +45,12 @@ const filteredMenus = computed(() => {
 
 const headers = [
   { title: 'Menu', key: 'name', sortable: true },
-  { title: 'Menu items', key: 'items', sortable: false },
+  { title: 'Menu items', key: 'items', sortable: false, hideBelow: 'sm' as const },
   { title: 'Status', key: 'status', sortable: true },
-  { title: 'Updated', key: 'updatedAt', sortable: true },
+  { title: 'Updated', key: 'updatedAt', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function menuLocation(menu: StoreMenu) {
   return { name: 'StoreNavigationMenuEdit', params: { accountId: accountId.value, channelId: channelId.value, menuId: menu.id } }
@@ -122,7 +124,7 @@ const deleteMessage = computed(() => {
       />
 
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredMenus"
         item-value="id"
         hover
@@ -138,7 +140,10 @@ const deleteMessage = computed(() => {
             </v-avatar>
             <div class="min-width-0">
               <router-link :to="menuLocation(item)" class="mp-link text-body-2 font-weight-bold">{{ item.name }}</router-link>
-              <div class="text-caption text-medium-emphasis font-mono">{{ item.handle }}</div>
+              <div class="text-caption text-medium-emphasis font-mono" :class="{ 'text-break': !isVisible('items') }">{{ item.handle }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('items')" class="text-caption text-medium-emphasis">{{ item.items.slice(0, 4).map(menuItem => menuItem.title).join(', ') || 'No items yet' }}{{ item.items.length > 4 ? ` +${item.items.length - 4} more` : '' }}</div>
+              <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
             </div>
           </div>
         </template>
