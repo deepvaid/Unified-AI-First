@@ -233,7 +233,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
       label: 'Cost of goods',
       amount: minus(known + estimated),
       provenance: allCosted ? 'data' : 'estimated',
-      source: allCosted ? 'Cost prices' : `${Math.round(coverage * 100)}% from cost prices`,
+      source: allCosted ? 'Cost prices' : !missingByLabel.size ? 'Partly estimated' : `${Math.round(coverage * 100)}% from cost prices`,
       action: allCosted ? 'view' : 'refine',
     },
     { key: 'paymentFees', label: 'Payment fees', amount: minus(sum(paymentFees, (group) => group.fee)), provenance: 'data', source: 'Payment gateway', action: 'view' },

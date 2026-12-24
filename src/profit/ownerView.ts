@@ -481,7 +481,7 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
         revenue: row.revenue,
         grossProfit: row.revenue - row.cost,
         margin: marginOf(row),
-        marginChange: before && like && before.revenue > 0 ? (marginOf(like) - marginOf(before)) * 100 : null,
+        marginChange: before && like && before.revenue > 0 && like.revenue > 0 ? (marginOf(like) - marginOf(before)) * 100 : null,
       }
     })
     .sort((a, b) => b.grossProfit - a.grossProfit || a.label.localeCompare(b.label))
@@ -552,9 +552,9 @@ export function categoryBarList(view: OwnerView): DashboardBarListData {
       const fell = row.marginChange !== null && row.marginChange <= -MARGIN_FALL
       return {
         label: row.label,
-        value: delivery ? formatCurrency(row.grossProfit) : `${formatCurrency(row.grossProfit)} · ${percent(row.margin)}`,
+        value: delivery || row.revenue <= 0 ? formatCurrency(row.grossProfit) : `${formatCurrency(row.grossProfit)} · ${percent(row.margin)}`,
         pct: Math.max(0, Math.min(100, (row.grossProfit / top) * 100)),
-        ...(delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts ${view.period.previousMonth ? 'on last month' : 'vs prior period'}` } : {}),
+        ...(row.revenue <= 0 && !delivery ? { meta: 'Refunded; the goods did not go back into stock' } : delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts ${view.period.previousMonth ? 'on last month' : 'vs prior period'}` } : {}),
       }
     }),
   }

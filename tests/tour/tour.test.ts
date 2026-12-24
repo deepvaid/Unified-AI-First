@@ -133,7 +133,7 @@ test('the Subscriptions tour says what Vitaheal is seeded with: the kit, Maya Re
   assert.equal(kit!.to.params!.handle, productHandle(starter))
   assert.ok(kit!.body.includes(starter.name) && starter.purchaseOption === 'subscription')
   assert.equal(plans!.to.name, 'SubscriptionPlans')
-  assert.deepEqual([failed!.to.name, failed!.to.query], ['Subscribers', { tab: 'on-hold' }])
+  assert.equal(failed!.to.name, 'Subscribers')
 
   const maya = contracts.find((contract) => contract.id === fix!.to.params!.subscriptionId)!
   assert.deepEqual([maya.customer.name, maya.status, maya.failure?.reason], ['Maya Reyes', 'Payment failed', 'out_of_stock'])

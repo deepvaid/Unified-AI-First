@@ -222,7 +222,7 @@ const orderSubscriptions = computed(() => (order.value?.lineItems.some((li) => l
 function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
   const n = order.value ? orderSequence(contract, order.value.id) : null
   const next = contract.status === 'Active' && contract.nextChargeOn ? calendarDay(contract.nextChargeOn)
-    : contract.status === 'Payment failed' ? 'On hold' : contract.status === 'Paused' ? 'Paused' : 'None'
+    : contract.status === 'Payment failed' || contract.status === 'Paused' ? statusLabel(contract) : 'None'
   const frequency = intervalLabel(contract.plan)
   return [
     { label: 'Plan', value: contract.plan.name },

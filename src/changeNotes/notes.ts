@@ -58,7 +58,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'dashboard-keeps-every-move',
     date: '2026-12-24',
     title: 'The dashboard keeps every card you move or resize',
-    body: 'A card you drag or resize stays that way after a refresh, from the first one. Single-figure cards keep one height. Undo stays longer after you remove a card. In the Profit report, refunding part of an order now lowers profit by the full amount given back.',
+    body: 'A card you drag or resize stays that way after a refresh, from the first one. Single-figure cards keep one height. Undo stays longer after you remove a card. In the Profit report, refunding part of an order now lowers profit by the full amount given back, unless the goods go back into stock.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },

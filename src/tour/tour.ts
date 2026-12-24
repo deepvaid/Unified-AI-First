@@ -280,7 +280,7 @@ export const MARKETPLACES_TOUR: Tour = {
 export const SUBSCRIPTIONS_TOUR: Tour = {
   id: 'subscriptions',
   name: 'Subscriptions tour',
-  pitch: 'Six short steps: a starter kit sold on a plan, a failed renewal fixed, and what the shopper can change themself.',
+  pitch: 'Six short steps: a starter kit sold on a plan, a held renewal fixed, and what the shopper can change themself.',
   channelId: 'vitaheal-demo',
   shopper: { email: 'henry.walsh@example.com', name: 'Henry Walsh' },
   steps: [
@@ -303,7 +303,7 @@ export const SUBSCRIPTIONS_TOUR: Tour = {
       side: 'Admin',
       title: 'Subscribers and renewals on hold',
       body: 'Every subscriber, across stores. On hold lists renewals waiting on a product, and Failed renewals the declined payments, with the next retry.',
-      to: { name: 'Subscribers', query: { tab: 'on-hold' } },
+      to: { name: 'Subscribers' },
     },
     {
       id: 'fix',

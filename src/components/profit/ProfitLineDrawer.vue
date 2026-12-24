@@ -142,6 +142,7 @@ function saveTax() {
         </v-table>
         <p v-if="detail.cogs.missing.length > 10" class="profit-line__note">And {{ detail.cogs.missing.length - 10 }} more.</p>
       </template>
+      <p v-else-if="detail.cogs.estimated" class="profit-line__note">Every product kept as a sale has a cost price. The estimate is for refunded products without one.</p>
       <p v-else class="profit-line__note">Every product sold in this period has a cost price.</p>
     </template>
 

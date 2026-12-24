@@ -47,7 +47,7 @@ function price(contract: SubscriptionContract): string {
 // ── Tabs + search ────────────────────────────────────────────────────
 const TAB_LABELS: Partial<Record<StatusLabel, string>> = { 'Payment failed': 'Failed renewals' }
 const activeTab = ref('all')
-// A link can open the renewals on hold (?tab=on-hold), as the guided tour does, or the failed ones
+// A link can open the renewals on hold (?tab=on-hold), as Da Vinci's does, or the failed ones
 // (?tab=failed); switching tabs here leaves the address alone.
 watch(() => route.query.tab, (tab) => {
   if (tab === 'failed') activeTab.value = 'Payment failed'

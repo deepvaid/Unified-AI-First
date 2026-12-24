@@ -215,7 +215,7 @@ export const FullMatrix: Story = {
         contact: ['Active', 'Subscribed', 'Unsubscribed', 'Bounced', 'Pending', 'Confirmed', 'Suspended', 'Suppressed', 'Spam', 'Hard bounce'],
         ticket: ['Open', 'In progress', 'Awaiting reply', 'Resolved', 'Closed', 'On hold', 'Escalated', 'New', 'Pending'],
         coupon: ['Active', 'Expired', 'Scheduled', 'Used', 'Disabled'],
-        subscription: ['Active', 'Paused', 'Cancelled', 'Payment failed'],
+        subscription: ['Active', 'Paused', 'Cancelled', 'On hold', 'Payment failed'],
         application: ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn', 'Revoked'],
         priority: ['Critical', 'Urgent', 'High', 'Medium', 'Normal', 'Low'],
         connection: [
