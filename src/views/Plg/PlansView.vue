@@ -58,8 +58,11 @@ function initialCycle(): BillingCycle {
   return plg.active.mode === 'paid' ? plg.active.cycle : 'annual'
 }
 const cycle = ref<BillingCycle>(initialCycle())
-// A page that is closed to the account opens the plans on its own cloud (?cloud=service).
-const cloudKey = ref<PlgCloud>((PLAN_CATALOG.find(c => c.cloud === queryValue('cloud')) ?? PLAN_CATALOG[0]!).cloud)
+// The tab is in the address: a page that is closed to the account opens the plans on its own cloud (?cloud=service).
+const cloudKey = computed<PlgCloud>({
+  get: () => (PLAN_CATALOG.find(c => c.cloud === queryValue('cloud')) ?? PLAN_CATALOG[0]!).cloud,
+  set: cloud => void router.replace({ query: { ...route.query, cloud } }),
+})
 
 const tabs = computed(() => PLAN_CATALOG.map(c => ({ label: c.name, key: c.cloud })))
 const activeCatalog = computed(() => PLAN_CATALOG.find(c => c.cloud === cloudKey.value)!)
