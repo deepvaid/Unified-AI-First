@@ -22,9 +22,18 @@ const emit = defineEmits<{
 const CLOSED = 'This was not confirmed. Ask again for up-to-date details.'
 const outcome = computed(() => (props.state === 'closed' ? CLOSED : props.result))
 
+// Undo comes up where Confirm was: the second click of a double-click took back what the first had just done.
+const SECOND_CLICK_MS = 700
+let confirmedAt = -SECOND_CLICK_MS
+
 function press() {
-  if (props.button?.does === 'open') emit('open', props.button.act)
-  else emit('confirm')
+  if (props.button?.does === 'open') return emit('open', props.button.act)
+  confirmedAt = performance.now()
+  emit('confirm')
+}
+
+function undoIt() {
+  if (performance.now() - confirmedAt >= SECOND_CLICK_MS) emit('undo')
 }
 </script>
 
@@ -66,7 +75,7 @@ function press() {
 
     <div v-if="outcome || button" class="dv-job-card__foot">
       <p v-if="outcome" class="dv-job-card__outcome" role="status">{{ outcome }}</p>
-      <v-btn v-if="state === 'done' && undo" variant="text" size="small" prepend-icon="undo-2" class="text-none" @click="emit('undo')">Undo</v-btn>
+      <v-btn v-if="state === 'done' && undo" variant="text" size="small" prepend-icon="undo-2" class="text-none" @click="undoIt">Undo</v-btn>
       <v-btn v-if="state === 'open' && button" color="primary" variant="flat" size="small" class="text-none" @click="press">{{ button.label }}</v-btn>
     </div>
   </v-card>
