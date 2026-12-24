@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import type { FormTemplate } from '@/marketing/formTemplates'
 
 export type FormType = 'Popup' | 'Embedded'
 export type FormStatus = 'Draft' | 'Active' | 'Published' | 'Paused'
@@ -230,6 +231,22 @@ export function newFormDefaults(overrides: Partial<FormBuilderInput> = {}): Form
     accent: 'primary',
     ...overrides,
   }
+}
+
+/** A new form that starts as one of the ready-made ones. */
+export function formFromTemplate(template: FormTemplate): FormBuilderInput {
+  return newFormDefaults({
+    type: template.type,
+    display: { ...defaultDisplay(), displayOn: template.displayOn ?? 'entry' },
+    design: { ...defaultDesign(), ...(template.position ? { position: template.position } : {}), backgroundColor: template.background },
+    mainFormBlocks: [
+      { ...defaultFormBlock('title'), text: template.headline },
+      { ...defaultFormBlock('paragraph'), text: template.text },
+      { ...defaultFormBlock('email_submit'), text: template.button },
+    ],
+    headline: template.headline,
+    buttonLabel: template.button,
+  })
 }
 
 /**

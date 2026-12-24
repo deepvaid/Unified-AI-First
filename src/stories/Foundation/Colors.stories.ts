@@ -66,7 +66,7 @@ const FAMILIES: { key: string; label: string; caption: string }[] = [
   { key: 'inkPanel', label: 'Ink panel', caption: 'The inverted ink panel and its foregrounds (--ink-panel-*).' },
   { key: 'cloud', label: 'Cloud identity', caption: 'One accent and one text ink per cloud. Used by MpSourceCloudChip.' },
   { key: 'tag', label: 'Tag hues', caption: 'Service desk tags (MpTagChip): a container and its ink per hue. Categories, not states.' },
-  { key: 'moduleTile', label: 'Module tiles', caption: 'Categorical tile accents for ModuleLandingPage cards.' },
+  { key: 'moduleTile', label: 'Module tiles', caption: 'Categorical accents, used by illustrations.' },
   { key: 'flowLogic', label: 'Flow logic', caption: 'Journey builder only: the logic / filter step category.' },
   { key: 'aiAccent', label: 'AI accent', caption: 'Da Vinci only: AI surfaces.' },
   { key: 'aiMetric', label: 'AI metric', caption: 'Da Vinci only: draft metric deltas.' },

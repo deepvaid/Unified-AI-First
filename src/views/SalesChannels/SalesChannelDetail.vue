@@ -6,12 +6,14 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
-import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MaropayMethodMark from '@/components/maropay/MaropayMethodMark.vue'
+import StoreDay from '@/components/retail/StoreDay.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
+import { productPicture } from '@/utils/productPicture'
 import StoreLaunchChecklist from '@/components/saleschannels/StoreLaunchChecklist.vue'
 import StoreRestoreDialog from '@/components/saleschannels/StoreRestoreDialog.vue'
 import StoreSetupProgress from '@/components/saleschannels/StoreSetupProgress.vue'
@@ -22,16 +24,12 @@ import {
   CHANNEL_STATUS_LABELS,
   CHANNEL_TYPE_LABELS,
   CONNECTED_CLOUD_ICONS,
-  LOCATION_ROLE_LABELS,
   useSalesChannelsStore,
   type ConnectedCloud,
 } from '@/stores/useSalesChannels'
 import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
-import { localDateKey } from '@/utils/localDate'
-import { amountRefunded } from '@/commerce/orderRules'
-import { byThisTime } from '@/commerce/registerSales'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -40,7 +38,7 @@ import { activeConnections, connectionOfferedMethods } from '@/maropay/providers
 import { useRetailStore } from '@/stores/useRetail'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useStorefrontStore } from '@/stores/useStorefront'
-import { storesWithOwnCatalogue } from '@/storefront/catalog'
+import { catalogFor, storesWithOwnCatalogue } from '@/storefront/catalog'
 import { checkoutProfile } from '@/storefront/checkoutProfile'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
 import { earlierLookMessage } from '@/storefront/demoStores/summary'
@@ -59,44 +57,23 @@ type ProductTarget =
   | ConnectedCloud
   | 'add_product'
   | 'apps'
-  | 'dashboard'
   | 'davinci'
   | 'chatbot'
-  | 'assets'
-  | 'blogs'
   | 'inventory'
   | 'locations'
-  | 'navigation'
   | 'pages'
   | 'payments'
-  | 'store_campaigns'
-  | 'pos'
   | 'products'
   | 'preview'
   | 'registers'
   | 'receipts'
   | 'settings'
   | 'shopping_assistant'
-  | 'transactions'
 
 interface KpiCard {
   label: string
   value: string
-  icon: string
-  color: MetricColor
-  period?: string
-  trend?: string
-  trendPositive?: boolean
-  subStat?: string
-}
-
-interface QuickAction {
-  id: string
-  title: string
-  description: string
-  icon: string
-  color: MetricColor
-  target: ProductTarget
+  period: string
 }
 
 interface SetupItem {
@@ -175,7 +152,6 @@ function showTab(tab: DetailTab) {
   const { tab: _tab, ...query } = route.query
   void router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }) } })
 }
-const showCompletedSetup = ref(false)
 const previewDialogOpen = ref(false)
 const previewDevice = ref<'desktop' | 'mobile'>('desktop')
 
@@ -280,7 +256,8 @@ const locations = computed(() => {
 
 const registers = computed(() => {
   const ids = new Set(locations.value.map((location) => location.id))
-  return retailStore.registerList.filter((register) => ids.has(register.locationId))
+  // One taken off the floor on purpose is not counted, as in the Registers card.
+  return retailStore.registerList.filter((register) => ids.has(register.locationId) && !register.deactivated)
 })
 
 const staff = computed(() => {
@@ -288,33 +265,9 @@ const staff = computed(() => {
   return retailStore.staffList.filter((staff) => staff.locationIds.some((id) => ids.has(id)))
 })
 
-const retailTransactions = computed(() => {
-  const ids = new Set(locations.value.map((location) => location.id))
-  return commerceStore.posOrders.filter((order) => ids.has(order.pos?.locationId ?? ''))
-})
-
 const onlineRegisterCount = computed(() => registers.value.filter((register) => register.status === 'online').length)
-const offlineRegisterCount = computed(() => registers.value.filter((register) => register.status === 'offline').length)
 const pendingOfflineTransactions = computed(() => registers.value.reduce((sum, register) => sum + register.pendingOfflineTxns, 0))
-const totalRetailSalesToday = computed(() => locations.value.reduce((sum, location) => sum + location.todaysSales, 0))
 const activeStaffMemberCount = computed(() => staff.value.filter((staff) => staff.active).length)
-// Today's completed sales at these locations, and yesterday's up to the same time to compare with. (The cards used to
-// count every sale on record as "today" beside typed-in changes.)
-function salesOn(daysAgo: number) {
-  const now = new Date()
-  const day = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
-  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed' && byThisTime(order, now))
-  const total = completed.reduce((sum, order) => sum + parseFloat(order.total) - amountRefunded(order), 0)
-  return { total, count: completed.length, basket: completed.length ? total / completed.length : 0 }
-}
-const salesToday = computed(() => salesOn(0))
-const salesYesterday = computed(() => salesOn(1))
-/** "+8.4%" on yesterday, or nothing when yesterday had none. */
-function onYesterday(now: number, was: number): { trend?: string; trendPositive?: boolean } {
-  if (!was) return {}
-  const pct = ((now - was) / was) * 100
-  return { trend: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`, trendPositive: pct >= 0 }
-}
 
 const primaryActionLabel = computed(() => {
   if (!channel.value) return ''
@@ -357,10 +310,10 @@ const kpiCards = computed<KpiCard[]>(() => {
     const currency = channel.value?.webStore?.currency ?? 'USD'
     const revenue = sum(createdOrders.value.map((order) => parseDecimal(order.total, currency) ?? money(0, currency)), currency)
     return [
-      { label: 'Revenue', value: formatStorePrice(revenue, channel.value?.webStore?.locale), icon: 'trending-up', color: 'commerce', period: 'Since the store was made' },
-      { label: 'Orders', value: String(createdOrders.value.length), icon: 'shopping-bag', color: 'primary', period: 'Since the store was made' },
-      { label: 'Conversion', value: '—', icon: 'mouse-pointer-click', color: 'analytics', period: 'No visits recorded yet' },
-      { label: 'Sessions', value: '—', icon: 'users', color: 'contacts', period: 'No visits recorded yet' },
+      { label: 'Revenue', value: formatStorePrice(revenue, channel.value?.webStore?.locale), period: 'Since the store was made' },
+      { label: 'Orders', value: String(createdOrders.value.length), period: 'Since the store was made' },
+      { label: 'Conversion', value: '—', period: 'No visits recorded yet' },
+      { label: 'Sessions', value: '—', period: 'No visits recorded yet' },
     ]
   }
   if (isWebStore.value) {
@@ -370,115 +323,22 @@ const kpiCards = computed<KpiCard[]>(() => {
     const sold = channel.value ? merchandisingStore.reportFor(channel.value.id)?.snapshot : undefined
     const orders = sold?.avgOrderValue ? Math.round(sold.revenue / sold.avgOrderValue) : 0
     return [
-      { label: 'Revenue', value: sold ? formatCurrency(sold.revenue) : '—', icon: 'trending-up', color: 'commerce', period: 'Last 30 days' },
-      { label: 'Orders', value: sold ? orders.toLocaleString('en-US') : '—', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days' },
-      { label: 'Conversion', value: sold?.visits ? formatPercent((orders / sold.visits) * 100) : '—', icon: 'mouse-pointer-click', color: 'analytics', period: 'Orders per visit' },
-      { label: 'Sessions', value: sold ? sold.visits.toLocaleString('en-US') : '—', icon: 'users', color: 'contacts', period: 'Last 30 days' },
+      { label: 'Revenue', value: sold ? formatCurrency(sold.revenue) : '—', period: 'Last 30 days' },
+      { label: 'Orders', value: sold ? orders.toLocaleString('en-US') : '—', period: 'Last 30 days' },
+      { label: 'Conversion', value: sold?.visits ? formatPercent((orders / sold.visits) * 100) : '—', period: 'Orders per visit' },
+      { label: 'Sessions', value: sold ? sold.visits.toLocaleString('en-US') : '—', period: 'Last 30 days' },
     ]
   }
 
-  return [
-    { label: 'Sales today', value: formatCurrency(totalRetailSalesToday.value), icon: 'trending-up', color: 'retail', period: 'Linked locations · vs yesterday', ...onYesterday(salesToday.value.total, salesYesterday.value.total) },
-    { label: 'Transactions', value: String(salesToday.value.count), icon: 'receipt', color: 'primary', period: 'Today · vs yesterday', ...onYesterday(salesToday.value.count, salesYesterday.value.count) },
-    { label: 'Average basket', value: formatCurrency(salesToday.value.basket), icon: 'shopping-bag', color: 'commerce', period: 'Per transaction today', ...onYesterday(salesToday.value.basket, salesYesterday.value.basket) },
-    {
-      label: 'Registers online',
-      value: `${onlineRegisterCount.value} / ${registers.value.length}`,
-      icon: 'tablet-smartphone',
-      color: offlineRegisterCount.value ? 'warning' : 'success',
-      subStat: pendingOfflineTransactions.value ? `${pendingOfflineTransactions.value} offline txns pending sync` : 'All devices in sync',
-    },
-  ]
+  return []
 })
 
-const quickActions = computed<QuickAction[]>(() => {
-  if (isWebStore.value) {
-    return [
-      {
-        id: 'theme',
-        title: noTheme.value ? 'Choose a theme' : channel.value?.webStore?.published ? 'Edit theme' : 'Finish theme',
-        description: noTheme.value ? 'Theme library' : 'Store Builder',
-        icon: 'palette',
-        color: 'primary',
-        target: 'store_builder',
-      },
-      {
-        id: 'products',
-        title: 'Manage products',
-        description: 'Catalog',
-        icon: 'package',
-        color: 'commerce',
-        target: 'products',
-      },
-      ...(hasOwnCatalogue.value
-        ? [{ id: 'add-product', title: 'Add product', description: 'Sell it in this store', icon: 'package-plus', color: 'commerce' as const, target: 'add_product' as const }]
-        : []),
-      {
-        id: 'merchandise',
-        title: 'Merchandising',
-        description: 'Rules',
-        icon: CONNECTED_CLOUD_ICONS.merchandise,
-        color: channel.value?.webStore?.merchandiseConnected ? 'success' : 'warning',
-        target: 'merchandise',
-      },
-      {
-        id: 'navigation',
-        title: 'Navigation',
-        description: 'Storefront menus',
-        icon: 'list-tree',
-        color: 'primary',
-        target: 'navigation',
-      },
-      {
-        id: 'pages',
-        title: 'Pages',
-        description: 'Content pages',
-        icon: 'file-text',
-        color: 'contacts',
-        target: 'pages',
-      },
-      {
-        id: 'blogs',
-        title: 'Blogs',
-        description: 'Posts & guides',
-        icon: 'rss',
-        color: 'warning',
-        target: 'blogs',
-      },
-      {
-        id: 'store-campaigns',
-        title: 'Campaigns',
-        description: 'Scheduled promos',
-        icon: 'megaphone',
-        color: 'retail',
-        target: 'store_campaigns',
-      },
-      {
-        id: 'assets',
-        title: 'Assets',
-        description: 'Images & files',
-        icon: 'image',
-        color: 'success',
-        target: 'assets',
-      },
-      {
-        id: 'analytics',
-        title: 'Analytics',
-        description: 'Reports',
-        icon: 'bar-chart-3',
-        color: 'analytics',
-        target: 'dashboard',
-      },
-    ]
-  }
-
-  return [
-    { id: 'pos', title: 'Launch POS', description: 'Tablet preview', icon: 'tablet-smartphone', color: 'retail', target: 'pos' },
-    { id: 'locations', title: 'Manage locations', description: `${locations.value.length} linked`, icon: 'map-pin', color: 'success', target: 'locations' },
-    { id: 'inventory', title: 'Inventory', description: 'Store stock', icon: 'package-check', color: 'commerce', target: 'inventory' },
-    { id: 'dashboard', title: 'Analytics', description: 'Reports', icon: 'bar-chart-3', color: 'analytics', target: 'dashboard' },
-  ]
-})
+/** What this store sells: its own products, or the shop's catalog for the store that sells it. */
+const storeProducts = computed(() => catalogFor(commerceStore.products, channelId.value, hasOwnCatalogue.value || channelId.value !== 'retest-sales-notification'))
+/** A store that has sold nothing has no figures to lead with. */
+const hasSold = computed(() => (createdStore.value ? createdOrders.value.length > 0 : merchandisingStore.reportFor(channelId.value) !== null))
+/** The locations of this channel that sell: a warehouse has no registers. */
+const sellingLocationIds = computed(() => locations.value.filter((location) => location.kind === 'store').map((location) => location.id))
 
 function paymentsSetupItem(): SetupItem {
   const binding = maropayBinding.value
@@ -518,7 +378,7 @@ const setupChecklist = computed<SetupItem[]>(() => {
   return [
     { id: 'locations', title: 'Locations linked', description: `${locations.value.length} locations assigned`, done: locations.value.length > 0, target: 'locations' },
     { id: 'registers', title: 'Registers paired', description: `${registers.value.length} devices in this channel`, done: registers.value.length > 0, target: 'registers' },
-    { id: 'staff', title: 'StaffMembers added', description: `${activeStaffMemberCount.value} active staff`, done: activeStaffMemberCount.value > 0, target: 'locations' },
+    { id: 'staff', title: 'Staff added', description: `${activeStaffMemberCount.value} active staff`, done: activeStaffMemberCount.value > 0, target: 'locations' },
     { id: 'receipt', title: 'Receipt template', description: 'Choose what this channel\'s receipts print', done: Boolean(channel.value?.offlineStore?.posSetupComplete), target: 'receipts' },
     { id: 'payments', title: 'Payment terminals', description: 'Stripe Terminal or Tap to Pay', done: registers.value.some((register) => register.pairedTerminal), target: 'registers' },
   ]
@@ -526,7 +386,6 @@ const setupChecklist = computed<SetupItem[]>(() => {
 
 const completedSetupCount = computed(() => setupChecklist.value.filter((item) => item.done).length)
 const pendingSetupItems = computed(() => setupChecklist.value.filter((item) => !item.done))
-const completedSetupItems = computed(() => setupChecklist.value.filter((item) => item.done && item.id !== 'online_payments'))
 /** Online payments always shows first on a web store, done or not; the other pending items follow, two at a time. */
 const paymentsItem = computed(() => (isWebStore.value ? setupChecklist.value.find((item) => item.id === 'online_payments') ?? null : null))
 // ── A store made with Create sales channel: setting it up, then launching it ──
@@ -600,10 +459,6 @@ function confirmLaunchStep(id: LaunchStepId): void {
 
 const paymentsMark = computed<MethodMarkId>(() => (maropayLive.value || !otherProviders.value.length ? 'maropay' : markForProvider(otherProviders.value[0]!.kind)))
 const visibleSetupItems = computed(() => pendingSetupItems.value.filter((item) => item.id !== 'online_payments').slice(0, 2))
-const setupProgress = computed(() => {
-  if (!setupChecklist.value.length) return 0
-  return Math.round((completedSetupCount.value / setupChecklist.value.length) * 100)
-})
 
 const activityItems = computed<ActivityItem[]>(() => {
   const current = channel.value
@@ -622,7 +477,7 @@ const activityItems = computed<ActivityItem[]>(() => {
   if (current.type === 'web_store' && keepsChanges.value) {
     return [
       { id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(lastPublished.value), color: 'primary' },
-      { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${ownProductCount.value} products from Commerce Cloud`, time: '2 h ago', color: 'commerce' },
+      { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${storeProducts.value.length} products from Commerce Cloud`, time: '2 h ago', color: 'commerce' },
       ...(seededPlanNames.value.length
         ? [{ id: 'plans', icon: 'repeat', title: 'Subscription plans updated', meta: seededPlanNames.value.join(', '), time: 'Yesterday', color: 'analytics' } satisfies ActivityItem]
         : seededSearchRule.value
@@ -642,7 +497,7 @@ const activityItems = computed<ActivityItem[]>(() => {
   return [
     { id: 'open', icon: 'store', title: 'Locations opened', meta: `${locations.value.length} stores trading`, time: formatRelative(current.lastActivityAt), color: 'retail' },
     { id: 'sync', icon: 'refresh-cw', title: 'Offline sync', meta: pendingOfflineTransactions.value ? `${pendingOfflineTransactions.value} txns pending` : 'All clear', time: '38 min ago', color: pendingOfflineTransactions.value ? 'warning' : 'success' },
-    { id: 'staff', icon: 'user-plus', title: 'StaffMembers active', meta: `${activeStaffMemberCount.value} assigned`, time: 'Yesterday', color: 'primary' },
+    { id: 'staff', icon: 'user-plus', title: 'Staff active', meta: `${activeStaffMemberCount.value} assigned`, time: 'Yesterday', color: 'primary' },
   ]
 })
 
@@ -895,10 +750,6 @@ function runAction(target: ProductTarget) {
     openPreview()
     return
   }
-  if (target === 'pos') {
-    openPreview('pos')
-    return
-  }
   if (target === 'settings') {
     openSettings()
     return
@@ -911,24 +762,8 @@ function runAction(target: ProductTarget) {
     router.push({ name: 'MerchandisingChannelRecommendations', params: { accountId: accountId.value, channelId: channelId.value } })
     return
   }
-  if (target === 'navigation') {
-    router.push({ name: 'StoreNavigation', params: { accountId: accountId.value, channelId: channelId.value } })
-    return
-  }
   if (target === 'pages') {
     router.push({ name: 'StorePages', params: { accountId: accountId.value, channelId: channelId.value } })
-    return
-  }
-  if (target === 'blogs') {
-    router.push({ name: 'StoreBlogs', params: { accountId: accountId.value, channelId: channelId.value } })
-    return
-  }
-  if (target === 'store_campaigns') {
-    router.push({ name: 'StoreCampaigns', params: { accountId: accountId.value, channelId: channelId.value } })
-    return
-  }
-  if (target === 'assets') {
-    router.push({ name: 'StoreAssets', params: { accountId: accountId.value, channelId: channelId.value } })
     return
   }
   if (target === 'payments') {
@@ -937,14 +772,6 @@ function runAction(target: ProductTarget) {
   }
   if (target === 'locations') {
     openLocations()
-    return
-  }
-  if (target === 'dashboard') {
-    openDashboard()
-    return
-  }
-  if (target === 'transactions') {
-    router.push({ name: 'RetailTransactions', params: { accountId: accountId.value } })
     return
   }
   if (target === 'registers') {
@@ -972,10 +799,6 @@ function runAction(target: ProductTarget) {
   }
 }
 
-function locationRoleText(locationId: string) {
-  const roles = channel.value?.offlineStore?.locationRoles[locationId] ?? []
-  return roles.map((role) => LOCATION_ROLE_LABELS[role]).join(', ') || 'POS selling'
-}
 </script>
 
 <template>
@@ -1038,200 +861,95 @@ function locationRoleText(locationId: string) {
 
       <template v-else>
       <section v-if="activeTab === 'overview'" id="sc-tab-panel" class="sc-tab-panel" role="tabpanel">
-        <div class="sc-overview-grid">
-          <v-card flat border rounded="lg" class="retail-widget-card sc-hero-card">
-            <div class="retail-widget-header">
-              <div>
-                <div class="retail-widget-header__title">{{ isWebStore ? 'Storefront preview' : 'POS overview' }}</div>
-                <div class="retail-widget-header__sub">{{ isWebStore ? (noTheme ? 'No theme yet' : unpublishedChanges ? 'Live storefront · unpublished changes in the theme builder' : 'Live storefront') : `${locations.length} locations linked` }}</div>
-              </div>
-              <!-- A store with no theme yet: the empty state below carries its one action. -->
-              <div v-if="!noTheme" class="retail-widget-header__actions">
-                <v-btn variant="outlined" size="small" class="text-none" prepend-icon="external-link" @click="isWebStore ? openPreview() : openPreview('pos')">
-                  {{ isWebStore ? 'Preview' : 'Launch POS' }}
-                </v-btn>
-                <v-btn variant="flat" color="primary" size="small" class="text-none" :prepend-icon="isWebStore ? 'palette' : 'map-pin'" @click="isWebStore ? openPrimaryAction() : openLocations()">
-                  {{ isWebStore ? primaryActionLabel : 'Locations' }}
-                </v-btn>
-              </div>
+        <StoreDay v-if="!isWebStore" :location-ids="sellingLocationIds" @pick="openLocations" />
+
+        <MpWidgetCard v-else-if="hasSold" title="How it’s selling">
+          <template #actions><v-btn variant="text" color="primary" size="small" @click="openDashboard">Open dashboard</v-btn></template>
+          <div class="sc-figures-box">
+          <dl class="sc-figures">
+            <div v-for="kpi in kpiCards" :key="kpi.label">
+              <dt>{{ kpi.label }}</dt>
+              <dd class="mp-kpi-value">{{ kpi.value }}</dd>
+              <dd class="sc-figures__period">{{ kpi.period }}</dd>
             </div>
-
-            <div class="retail-widget-body">
-              <MpEmptyState
-                v-if="noTheme"
-                icon="palette"
-                title="No theme yet"
-                description="Apply a theme from the library to give this store its look, products and pages."
-                action-label="Choose a theme"
-                :heading-level="3"
-                @action="router.push(themesRoute)"
-              />
-              <StorefrontPreview v-else-if="isWebStore" :sections="previewSections" :styles="previewStyles" v-bind="previewProps" />
-
-              <div v-else class="sc-retail-preview sc-retail-preview--hero" aria-label="Retail location summary">
-                <button
-                  v-for="location in locations.slice(0, 3)"
-                  :key="location.id"
-                  type="button"
-                  class="sc-location-row"
-                  @click="openLocations"
-                >
-                  <span>
-                    <strong>{{ location.name }}</strong>
-                    <em>{{ locationRoleText(location.id) }}</em>
-                  </span>
-                  <span>{{ formatCurrency(location.todaysSales) }}</span>
-                </button>
-              </div>
-
-              <div v-if="isWebStore && channel.webStore?.domain" class="sc-hero-url">
-                <v-icon size="16">globe</v-icon>
-                <span>{{ channel.webStore.domain }}</span>
-                <v-btn
-                  size="small"
-                  variant="text"
-                  icon
-                  aria-label="Copy store URL"
-                  @click="copyValue(`https://${channel.webStore?.domain}`, 'Store URL')"
-                >
-                  <v-icon>copy</v-icon>
-                  <v-tooltip activator="parent" location="top">Copy store URL</v-tooltip>
-                </v-btn>
-              </div>
-            </div>
-          </v-card>
-
-          <StoreLaunchChecklist
-            v-if="launchSteps.length"
-            class="sc-setup-card"
-            :steps="launchSteps"
-            :can-view="!noTheme"
-            @run="runLaunch"
-            @confirm="confirmLaunchStep"
-            @unconfirm="(id) => launchStore.unconfirm(channelId, id)"
-          />
-          <v-card v-else flat border rounded="lg" class="retail-widget-card sc-setup-card">
-            <div class="retail-widget-header">
-              <div>
-                <div class="retail-widget-header__title">Finish setup</div>
-                <div class="retail-widget-header__sub">{{ completedSetupCount }} / {{ setupChecklist.length }} complete</div>
-              </div>
-            </div>
-            <div class="retail-widget-progress">
-              <v-progress-linear :model-value="setupProgress" height="5" rounded color="primary" :aria-label="`Setup ${completedSetupCount} of ${setupChecklist.length} complete`" />
-            </div>
-            <div class="retail-widget-body sc-setup-body">
-              <div v-if="paymentsItem" class="sc-setup-row" :class="{ 'sc-setup-row--done': paymentsItem.done }">
-                <MaropayMethodMark :mark="paymentsMark" size="sm" decorative />
-                <div class="min-width-0">
-                  <strong>{{ paymentsItem.title }}</strong>
-                  <span>{{ paymentsItem.description }}</span>
-                </div>
-                <v-btn size="small" color="primary" :variant="paymentsItem.done ? 'text' : 'tonal'" class="text-none" @click="runAction(paymentsItem.target)">
-                  {{ paymentsItem.done ? 'Manage' : 'Set up' }}
-                </v-btn>
-              </div>
-              <div v-if="visibleSetupItems.length" class="sc-setup-list">
-                <div v-for="item in visibleSetupItems" :key="item.id" class="sc-setup-row">
-                  <v-icon size="16">circle-dashed</v-icon>
-                  <div class="min-width-0">
-                    <strong>{{ item.title }}</strong>
-                    <span>{{ item.description }}</span>
-                  </div>
-                  <v-btn size="small" color="primary" variant="tonal" class="text-none" @click="runAction(item.target)">
-                    {{ setupActionLabel(item) }}
-                  </v-btn>
-                </div>
-              </div>
-              <div v-else-if="!paymentsItem || paymentsItem.done" class="sc-setup-empty">
-                <v-icon size="16" color="success">circle-check</v-icon>
-                <span>No urgent setup items.</span>
-              </div>
-
-              <v-btn
-                v-if="completedSetupItems.length"
-                variant="text"
-                size="small"
-                class="text-none align-self-start"
-                :aria-expanded="showCompletedSetup"
-                @click="showCompletedSetup = !showCompletedSetup"
-              >
-                {{ showCompletedSetup ? 'Hide completed' : 'View completed' }}
-              </v-btn>
-              <div v-if="showCompletedSetup" class="sc-completed-list">
-                <div v-for="item in completedSetupItems" :key="item.id" class="sc-completed-row">
-                  <v-icon size="16" color="success">circle-check</v-icon>
-                  <span>{{ item.title }}</span>
-                </div>
-              </div>
-            </div>
-          </v-card>
-        </div>
-
-        <v-card flat border rounded="lg" class="retail-widget-card sc-quick-card">
-          <div class="retail-widget-header">
-            <div class="retail-widget-header__title">Quick actions</div>
+          </dl>
           </div>
-          <div class="retail-widget-body">
-            <div class="sc-action-grid sc-action-grid--compact">
-              <button
-                v-for="action in quickActions"
-                :key="action.id"
-                type="button"
-                class="retail-action-tile retail-action-tile--compact"
-                @click="runAction(action.target)"
-              >
-                <span class="retail-action-tile__icon" :class="`retail-action-tile__icon--${action.color}`">
-                  <v-icon size="15">{{ action.icon }}</v-icon>
-                </span>
-                <span class="retail-action-tile__title">{{ action.title }}</span>
-                <span class="retail-action-tile__desc">{{ action.description }}</span>
-              </button>
-            </div>
-          </div>
-        </v-card>
+        </MpWidgetCard>
 
-        <section class="sc-performance-section" aria-labelledby="sales-channel-performance-title">
-          <div class="sc-section-line">
-            <h2 id="sales-channel-performance-title" class="mp-section-title">Performance snapshot</h2>
-            <span>Last 30 days</span>
-          </div>
-          <div class="sc-performance-grid">
-            <MpKpiCard
-              v-for="kpi in kpiCards"
-              :key="kpi.label"
-              :label="kpi.label"
-              :value="kpi.value"
-              :icon="kpi.icon"
-              :color="kpi.color"
-              :period="kpi.period"
-              :trend="kpi.trend"
-              :trend-positive="kpi.trendPositive"
-              :sub-stat="kpi.subStat"
+        <div :class="{ 'sc-overview-grid': isWebStore }">
+          <MpWidgetCard
+            v-if="isWebStore"
+            title="Your storefront"
+            :subtitle="noTheme ? 'No theme yet' : unpublishedChanges ? 'Live, with unpublished changes in the theme builder' : channel.webStore?.domain"
+          >
+            <template v-if="channel.webStore?.domain && !noTheme" #actions>
+              <v-btn size="small" variant="text" color="primary" prepend-icon="copy" @click="copyValue(`https://${channel.webStore?.domain}`, 'Store URL')">Copy link</v-btn>
+            </template>
+            <MpEmptyState
+              v-if="noTheme"
+              icon="palette"
+              title="No theme yet"
+              description="Apply a theme from the library to give this store its look, products and pages."
+              action-label="Choose a theme"
+              :heading-level="3"
+              @action="router.push(themesRoute)"
             />
-          </div>
-        </section>
+            <!-- The top of the home page: the whole of it is a press away, in Preview. -->
+            <div v-else class="sc-storefront">
+              <StorefrontPreview :sections="previewSections" :styles="previewStyles" v-bind="previewProps" />
+            </div>
+          </MpWidgetCard>
 
-        <v-card flat border rounded="lg" class="retail-widget-card sc-activity-card">
-          <div class="retail-widget-header">
-            <div class="retail-widget-header__title">Recent activity</div>
-            <v-btn variant="text" size="small" class="text-none" @click="showTab('activity')">View all</v-btn>
+          <div class="sc-aside">
+            <StoreLaunchChecklist
+              v-if="launchSteps.length"
+              :steps="launchSteps"
+              :can-view="!noTheme"
+              @run="runLaunch"
+              @confirm="confirmLaunchStep"
+              @unconfirm="(id) => launchStore.unconfirm(channelId, id)"
+            />
+            <MpWidgetCard v-else-if="visibleSetupItems.length" title="Still to set up" :subtitle="`${completedSetupCount} of ${setupChecklist.length} done`">
+              <MpListRow v-for="item in visibleSetupItems" :key="item.id" variant="divided" :title="item.title" :subtitle="item.description">
+                <template #lead><v-icon size="18" class="text-medium-emphasis">circle-dashed</v-icon></template>
+                <template #trailing><v-btn size="small" color="primary" variant="tonal" @click="runAction(item.target)">{{ setupActionLabel(item) }}</v-btn></template>
+              </MpListRow>
+            </MpWidgetCard>
+
+            <MpWidgetCard v-if="isWebStore" title="Products" :subtitle="storeProducts.length ? `${storeProducts.length} in this store` : undefined">
+              <template #actions>
+                <v-btn v-if="hasOwnCatalogue" variant="text" color="primary" size="small" prepend-icon="plus" @click="runAction('add_product')">Add product</v-btn>
+                <v-btn v-else variant="text" color="primary" size="small" @click="runAction('products')">All products</v-btn>
+              </template>
+              <MpListRow v-for="product in storeProducts.slice(0, 4)" :key="product.id" variant="divided" :to="{ name: 'ProductEdit', params: { accountId, productId: product.id } }" :title="product.name" :meta="`$${product.price}`">
+                <template #lead><img :src="productPicture(product)" alt="" class="sc-product"></template>
+              </MpListRow>
+              <p v-if="!storeProducts.length" class="text-body-2 text-medium-emphasis mb-0">What this store sells is managed in your catalog.</p>
+              <template #footer>
+                <div class="sc-foot">
+                  <button type="button" class="mp-link" @click="runAction('products')">Manage products</button>
+                  <button type="button" class="mp-link" @click="runAction('merchandise')">Merchandising</button>
+                </div>
+              </template>
+            </MpWidgetCard>
+
+            <MpWidgetCard v-if="paymentsItem" title="Online payments">
+              <MpListRow :title="paymentsItem.description.split(' · ')[0]" :subtitle="paymentsItem.description.split(' · ').slice(1).join(' · ') || undefined">
+                <template #lead><MaropayMethodMark :mark="paymentsMark" size="sm" decorative /></template>
+                <template #trailing>
+                  <v-btn size="small" color="primary" :variant="paymentsItem.done ? 'text' : 'tonal'" @click="runAction(paymentsItem.target)">{{ paymentsItem.done ? 'Manage' : 'Set up' }}</v-btn>
+                </template>
+              </MpListRow>
+            </MpWidgetCard>
+
+            <MpWidgetCard title="Recent activity">
+              <template #actions><v-btn variant="text" color="primary" size="small" @click="showTab('activity')">View all</v-btn></template>
+              <MpListRow v-for="item in overviewActivityItems" :key="item.id" variant="divided" :title="item.title" :subtitle="item.meta" :meta="item.time">
+                <template #lead><v-icon size="18" class="text-medium-emphasis">{{ item.icon }}</v-icon></template>
+              </MpListRow>
+            </MpWidgetCard>
           </div>
-          <v-list class="retail-list" density="compact">
-            <v-list-item v-for="item in overviewActivityItems" :key="item.id">
-              <template #prepend>
-                <span class="retail-row-icon" :class="`retail-row-icon--${item.color}`">
-                  <v-icon size="15">{{ item.icon }}</v-icon>
-                </span>
-              </template>
-              <v-list-item-title class="retail-list-title">{{ item.title }}</v-list-item-title>
-              <v-list-item-subtitle class="retail-list-sub">{{ item.meta }}</v-list-item-subtitle>
-              <template #append>
-                <span class="sc-time">{{ item.time }}</span>
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-card>
+        </div>
       </section>
 
       <section v-else-if="activeTab === 'settings'" id="sc-tab-panel" class="sc-tab-panel" role="tabpanel">
@@ -1504,224 +1222,84 @@ function locationRoleText(locationId: string) {
   min-width: 0;
 }
 
-.sc-hero-card,
-.sc-setup-card {
+.sc-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-20);
   min-width: 0;
 }
 
-.sc-retail-preview--hero {
-  align-content: start;
+/* Cards in a stack are as tall as they need; the last takes what is left beside the storefront. */
+.sc-aside > * {
+  flex: none;
+  height: auto;
 }
 
-.sc-hero-url {
+.sc-overview-grid .sc-aside > :last-child {
+  flex: 1;
+}
+
+/* The rail and a docked drawer both narrow the card, so the figures follow the card, not the window. */
+.sc-figures-box {
+  container-type: inline-size;
+}
+
+.sc-figures {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mp-space-8);
-  margin-top: var(--mp-space-12);
-  min-height: var(--mp-component-control-height);
-  padding: var(--mp-space-6) var(--mp-space-10);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-section);
-  background: var(--surface-secondary);
-  color: var(--muted);
-  font-family: var(--mp-fontFamily-mono, monospace);
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-bold);
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--mp-space-20);
+  margin: 0;
 }
 
-.sc-hero-url span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sc-setup-card .retail-widget-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-14);
-}
-
-.sc-setup-list,
-.sc-completed-list {
-  display: grid;
-  gap: var(--mp-space-10);
-}
-
-.sc-setup-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mp-space-10);
-  padding: var(--mp-space-12);
-  border: 1px solid color-mix(in oklch, var(--accent) 22%, var(--border-subtle));
-  border-radius: var(--r-section);
-  background: color-mix(in oklch, var(--accent) 5%, var(--surface-primary));
-}
-
-.sc-setup-row--done {
-  border-color: var(--border-subtle);
-  background: var(--surface-primary);
-}
-
-.sc-setup-row strong,
-.sc-setup-row div > span,
-.sc-setup-empty span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sc-setup-row strong {
-  color: var(--text-primary);
+.sc-figures dt {
   font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-bold);
-  line-height: 1.25;
+  color: var(--on-surface-muted);
+}
+
+.sc-figures dd {
+  margin: 0;
   white-space: nowrap;
 }
 
-.sc-setup-row div > span,
-.sc-setup-empty span {
-  margin-top: var(--mp-space-2);
-  color: var(--muted);
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-medium);
-  line-height: 1.35;
+@container (max-width: 760px) {
+  .sc-figures {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
-.sc-setup-empty,
-.sc-completed-row {
+@container (max-width: 380px) {
+  .sc-figures .mp-kpi-value {
+    font-size: var(--mp-fontSize-24);
+  }
+}
+
+.sc-figures .sc-figures__period {
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
+}
+
+.sc-storefront {
+  max-height: calc(var(--mp-space-80) * 9);
+  overflow: hidden;
+  border-radius: var(--mp-component-chip-radius);
+}
+
+.sc-product {
+  width: var(--mp-space-40);
+  height: var(--mp-space-40);
+  object-fit: cover;
+  border-radius: var(--mp-component-chip-radius);
+}
+
+.sc-foot {
   display: flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-}
-
-.sc-completed-row {
-  color: var(--muted);
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-semibold);
-}
-
-.sc-action-grid--compact {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.retail-action-tile--compact {
-  padding: var(--mp-space-12);
-}
-
-.retail-action-tile--compact .retail-action-tile__desc {
-  font-size: var(--mp-fontSize-12);
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.sc-performance-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-12);
-}
-
-.sc-section-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mp-space-12);
-  min-width: 0;
-}
-
-.sc-section-line h2 {
-  color: var(--text-primary);
-}
-
-.sc-section-line span {
-  color: var(--muted);
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-semibold);
-  white-space: nowrap;
-}
-
-.sc-performance-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--mp-space-12);
-  min-width: 0;
+  gap: var(--mp-space-20);
+  font-size: var(--mp-fontSize-13);
 }
 
 .sc-app-list--wide {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   padding-top: 0;
-}
-
-.sc-action-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--mp-space-12);
-}
-
-.sc-action-grid .retail-action-tile {
-  align-items: flex-start;
-  text-align: left;
-}
-
-.sc-action-grid .retail-action-tile__desc {
-  max-width: 100%;
-}
-
-.sc-retail-preview {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--mp-space-12);
-}
-
-.sc-location-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--mp-space-8);
-  padding: var(--mp-space-14);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-section);
-  background: var(--surface-primary);
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.sc-location-row:hover {
-  border-color: color-mix(in oklch, var(--cloud-retail-accent) 30%, transparent);
-}
-
-.sc-location-row strong,
-.sc-location-row em,
-.sc-location-row > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sc-location-row strong {
-  display: block;
-  color: var(--text-primary);
-  font-size: var(--mp-fontSize-14);
-  font-style: normal;
-  font-weight: var(--mp-fontWeight-bold);
-  white-space: nowrap;
-}
-
-.sc-location-row em {
-  display: -webkit-box;
-  color: var(--muted);
-  font-size: var(--mp-fontSize-12);
-  font-style: normal;
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.sc-location-row > span:last-child {
-  color: var(--text-primary);
-  font-size: var(--mp-fontSize-18);
-  font-weight: var(--mp-fontWeight-bold);
-  white-space: nowrap;
 }
 
 .sc-business-grid {
@@ -1867,21 +1445,6 @@ function locationRoleText(locationId: string) {
   gap: var(--mp-space-6);
 }
 
-.retail-row-icon--primary {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.retail-row-icon--commerce {
-  background: color-mix(in oklch, var(--cloud-commerce-accent) 12%, transparent);
-  color: var(--cloud-commerce-text);
-}
-
-.retail-row-icon--analytics {
-  background: color-mix(in oklch, var(--cloud-analytics-accent) 12%, transparent);
-  color: var(--cloud-analytics-text);
-}
-
 .sc-time {
   color: var(--muted);
   font-size: var(--mp-fontSize-12);
@@ -1913,8 +1476,6 @@ function locationRoleText(locationId: string) {
     grid-template-columns: 1fr;
   }
 
-  .sc-action-grid,
-  .sc-performance-grid,
   .sc-app-list--wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1925,25 +1486,14 @@ function locationRoleText(locationId: string) {
     gap: var(--mp-space-20);
   }
 
-  .sc-action-grid,
-  .sc-performance-grid,
   .sc-app-list--wide,
-  .sc-assistant-grid,
-  .sc-business-grid,
-  .sc-retail-preview {
+.sc-assistant-grid,
+.sc-business-grid {
     grid-template-columns: 1fr;
-  }
-
-  .sc-retail-preview--hero {
-    min-height: auto;
   }
 }
 
 @media (max-width: 520px) {
-  .sc-setup-row,
-  .sc-hero-url {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
 
   .sc-cross-sell-banner,
   .sc-feature-row {
@@ -1959,12 +1509,6 @@ function locationRoleText(locationId: string) {
   .sc-feature-row__actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
-  }
-
-  .sc-setup-row > .v-btn,
-  .sc-hero-url > .v-btn {
-    grid-column: 1 / -1;
-    justify-self: end;
   }
 }
 </style>
