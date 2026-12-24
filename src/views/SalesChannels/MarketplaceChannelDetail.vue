@@ -66,8 +66,11 @@ const returns = computed(() => marketplaces.returns(props.channel, slowNow.value
 const cancellations = computed(() => marketplaces.cancellations(props.channel, slowNow.value))
 const activity = computed(() => marketplaces.activity(props.channel, slowNow.value))
 
-// The list's status follows: a sync issue clears once every rejected listing is retried.
+// The list's status follows: a sync issue clears once every rejected listing is fixed and sent again.
 watch(state, () => salesChannels.setMarketplaceState(props.channel.id, channelStatusFor(state.value)))
+
+// The feed moves by the half minute: a marketplace's answers are in it as they arrive.
+watch(() => counts.value.pending, () => { slowNow.value = now.value })
 
 const money = (amount: number) => formatMoney(amount, marketplace.value.currency)
 const orderMoney = (total: string) => formatMoney(Number(total), 'USD')
@@ -145,9 +148,10 @@ function retry(indexes: number[]) {
 }
 
 function retryAll() {
+  const allFixed = listings.value.every((listing) => listing.status !== 'failed' || listing.fixed)
   retry(failedIndexes.value)
-  // Retried listings are Pending now: a Failed-only view would show nothing.
-  show('products')
+  // Retried listings are Pending now: a Failed-only view would show nothing. Those that come back rejected stay in view.
+  show('products', allFixed ? [] : ['pending', 'failed'])
 }
 
 /** A row's own Retry goes with the press: a keyboard goes on to the next one, or to the heading after the last. */
@@ -342,7 +346,8 @@ function disconnect() {
               <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) }, query: { marketplace: channel.id, ...(statusFilter.length ? { status: statusFilter.join(',') } : {}) } }">{{ item.name }}</RouterLink>
               <div v-else class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
-              <div v-if="item.reason" class="marketplace-detail__reason text-caption">{{ item.reason }}</div>
+              <div v-if="item.fixed" class="marketplace-detail__note text-caption text-medium-emphasis">{{ item.fixed }}</div>
+              <div v-else-if="item.reason" class="marketplace-detail__note marketplace-detail__reason text-caption">{{ item.reason }}</div>
             </div>
           </template>
           <template #item.price="{ item }">{{ money(item.price) }}</template>
@@ -472,8 +477,10 @@ function disconnect() {
 </template>
 
 <style scoped>
-.marketplace-detail__reason {
+.marketplace-detail__note {
   margin-top: var(--mp-space-2);
+}
+.marketplace-detail__reason {
   color: var(--neg-ink);
 }
 </style>

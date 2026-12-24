@@ -9,6 +9,7 @@ import { fulfillState, hasLeft, skippedText, splitByState } from '@/commerce/ord
 import { downloadCsv } from '@/utils/exportCsv'
 import { calendarDay } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -23,6 +24,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
+const channelLabel = useChannelLabel()
 const route = useRoute()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
@@ -189,7 +191,7 @@ function exportFulfillments() {
     { title: 'Payment Status', value: 'paymentStatus' },
     { title: 'Product QTY', value: 'productQty' },
     { title: 'Order Status', value: 'orderStatus' },
-    { title: 'Sales Channel', value: 'salesChannel' },
+    { title: 'Sales Channel', value: channelLabel },
     { title: 'Total', value: 'total' },
     { title: 'Created At', value: 'createdAt' },
   ])
@@ -303,7 +305,7 @@ function exportFulfillments() {
             :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.orderId) } }"
             class="text-primary font-weight-bold text-decoration-none"
           >{{ item.orderNumber }}</router-link>
-          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis text-no-wrap">{{ item.salesChannel }}</div>
+          <div v-if="isVisible('location')" class="text-caption text-medium-emphasis">{{ channelLabel(item) }}</div>
         </template>
 
         <template v-slot:item.status="{ item }">

@@ -33,7 +33,7 @@ export type TourSetup =
   | 'signInBuyerFillCart'
   /** Sample operating costs and a tax rate, only when the account has entered none. */
   | 'fillProfitSample'
-  /** Says so when the channel's rejected listings were already retried in this browser. */
+  /** Says so when the channel's rejected listings were already fixed in this browser. */
   | 'noteListingsRetried'
   /** Says so when the step's subscription is no longer a failed renewal in this browser. */
   | 'noteRenewalFixed'
@@ -243,7 +243,7 @@ export const MARKETPLACES_TOUR: Tour = {
       id: 'issue',
       side: 'Admin',
       title: 'eBay has a sync issue',
-      body: 'eBay rejected 3 listings, so the channel says Sync issue. Everything else on it keeps selling.',
+      body: 'eBay rejected a few listings, so the channel says Sync issue. Everything else on it keeps selling.',
       to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' } },
       setup: 'noteListingsRetried',
     },
@@ -251,7 +251,7 @@ export const MARKETPLACES_TOUR: Tour = {
       id: 'retry',
       side: 'Admin',
       title: 'Fix it and send again',
-      body: 'Each rejected listing says what to fix in Maropost. Retry sends them to eBay again, and the channel goes back to Connected.',
+      body: 'Open a listing, add what is missing under Attributes and save, then press Retry. eBay rejects it again if nothing changed. With all three fixed, the channel is Connected.',
       to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products', status: 'failed' } },
       setup: 'noteListingsRetried',
       resolve: 'rejectedListings',

@@ -21,7 +21,7 @@ Sources:
 | 3 | The marketplace's own sign-in is **never drawn** and no credentials are asked for: "Connect {brand} account" waits, then shows the seller account as connected. | PRD: "Maropost never collects marketplace credentials." |
 | 4 | Cresco's pages have their own light look (`color.light.partner.cresco.*` tokens, a three-bar mark, no real logo) and stay light in dark mode (`.mp-force-light` + a `maropostLight` theme provider). | They read as another company's site. |
 | 5 | **Amazon** (Amazon US) and **eBay** (eBay US) are seeded as connected marketplace channels and **own the shop's existing Amazon and eBay orders**. Instagram Shop stays an order source that is not a channel. | The demo business already takes a little under half its web orders through marketplaces, so the channels show real orders with no change to any business total. Both list every product a marketplace takes, at the shop's own prices, because that is what their orders hold; an order with an in-store service or a gift card in it is the online store's. Orders older than the connection date stay. |
-| 6 | eBay starts with a **sync issue**: three listings rejected, each with a reason that can be put right on the product in Maropost, and a link to it. Retry sends them again; they go Pending, then Live, and the channel is Connected. | Shows the PRD's "failures are visible" story; Amazon shows a healthy channel. |
+| 6 | eBay starts with a **sync issue**: three listings rejected, each with a reason that can be put right on the product in Maropost, and a link to it. Retry sends them again; they go Pending, then Live when the product has the missing weight or country of origin by now, else Failed again. The channel is Connected once all three are accepted, and an accepted listing stays so after a reload. | Shows the PRD's "failures are visible" story; Amazon shows a healthy channel. |
 | 7 | A marketplace connected in the demo starts **Syncing** for a few seconds, then Connected with every chosen product Live and no orders yet (honest empty states). | A clean first connection; problems are shown on eBay. |
 | 8 | One channel per marketplace per account: the picker leaves out marketplaces already connected and lists them underneath. No two channels of an account can have the same name. | Matches a seller account per marketplace. |
 | 9 | Only marketplaces connected in this browser can be **disconnected**. The seeded Amazon and eBay cannot, so orders never point at a missing channel. For the same reason what they list can't be changed from Cresco's pages; opening the map step for a marketplace connected here shows its choices and saves changes to them. | Keeps the order data whole. |
@@ -51,8 +51,9 @@ Sources:
 ## Demo walkthrough
 
 1. **Commerce › Sales Channels › Marketplaces**: Amazon (Healthy) and eBay (Sync issue).
-2. Open **eBay**: the alert names three rejected listings → **Review listings** → each says what to fix
-   → **Retry 3 failed** → Pending, then Live; eBay is Connected.
+2. Open **eBay**: the alert names three rejected listings → **Review listings** → each says what to fix.
+   Open one → add the weight or country of origin under Attributes → **Save** (back at the rejected listings)
+   → **Retry** → Pending, then Live. With all three fixed, eBay is Connected. Retry with nothing changed is rejected again.
 3. Open **Amazon › Orders** → **View in Orders**: Orders filtered to Amazon.
 4. Back on Sales Channels → **Connect more marketplaces** → pick **Walmart US** → **Continue to Cresco**.
 5. Cresco: Authenticating → Your business → **Connect Walmart account** → Map catalogue (categories,
