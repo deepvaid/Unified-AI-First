@@ -192,6 +192,8 @@ export const useAccountsStore = defineStore('accounts', () => {
     () => accounts.value.find(a => a.id === activeId.value) ?? accounts.value[0] ?? DEFAULT_ACCOUNTS[0]!,
   )
 
+  const signedUp = computed(() => !!activeAccount.value.owner)
+
   function hasSubscription(key: SubscriptionKey): boolean {
     return activeAccount.value?.subscriptions.includes(key) ?? false
   }
@@ -250,5 +252,5 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
   })
 
-  return { accounts, activeId, activeAccount, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
+  return { accounts, activeId, activeAccount, signedUp, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
 })

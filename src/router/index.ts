@@ -32,6 +32,8 @@ declare module 'vue-router' {
     requires?: SubscriptionKey
     /** Passes when the account holds ANY of these — for surfaces shared by more than one cloud. */
     requiresAny?: SubscriptionKey[]
+    /** The clouds this page belongs to: closed to a signed-up account whose plan holds none of them (see access.ts). */
+    clouds?: SubscriptionKey[]
     /** Sales Orders rendered as the retail transactions log (POS-only, retail columns). */
     posMode?: boolean
     /** Templates gallery: the child hosts a standalone wizard/builder shell, so the layout drops its content padding. */
@@ -56,6 +58,10 @@ const retailGate = { requires: 'retail' as const }
  * these surfaces open for either subscription.
  */
 const sharedCommerceGate = { requiresAny: ['commerce', 'retail'] as SubscriptionKey[] }
+
+/** The pages of a cloud that close when a signed-up account's trial ends without buying it. */
+const pagesOf = (clouds: SubscriptionKey[], pages: RouteRecordRaw[]): RouteRecordRaw[] =>
+  pages.map((page) => ({ ...page, meta: { ...page.meta, clouds } }))
 
 const routes: RouteRecordRaw[] = [
   // 1. Dashboard
@@ -374,6 +380,7 @@ const routes: RouteRecordRaw[] = [
   },
 
   // 6. Marketing
+  ...pagesOf(['marketing'], [
   { path: '/accounts/:accountId/marketing', name: 'MarketingHome', component: () => import('@/views/Marketing/MarketingLanding.vue') },
   { path: '/accounts/:accountId/content', name: 'ContentLanding', component: () => import('@/views/Marketing/ContentLanding.vue') },
   { path: '/accounts/:accountId/campaigns/new', name: 'CreateCampaign', component: () => import('@/views/Marketing/CampaignTypeChooser.vue') },
@@ -440,18 +447,23 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/coupon_banks', name: 'CouponBanks', component: () => import('@/views/Marketing/CouponBanks.vue') },
   { path: '/accounts/:accountId/preference_pages', name: 'PreferencePages', component: () => import('@/views/Marketing/PreferencePages.vue') },
   { path: '/accounts/:accountId/live_content_images', name: 'CountdownTimer', component: () => import('@/views/Marketing/CountdownTimer.vue') },
+  ]),
 
   // 7. Service
   // Service desk lives under /service/:accountId in production; the old sandbox
   // path redirects so bookmarks keep working.
+  ...pagesOf(['service'], [
   { path: '/service/:accountId/tickets', name: 'Tickets', component: () => import('@/views/Service/Tickets.vue') },
   { path: '/service/:accountId/tickets/create-new', name: 'TicketCreate', component: () => import('@/views/Service/TicketCreate.vue') },
   { path: '/service/:accountId/tickets/:id', name: 'TicketDetail', component: () => import('@/views/Service/TicketDetail.vue') },
   { path: '/accounts/:accountId/service', redirect: (to) => ({ name: 'Tickets', params: { accountId: to.params.accountId } }) },
+  ]),
+  ...pagesOf(['service', 'commerce'], [
   { path: '/accounts/:accountId/chatbot', name: 'ChatbotList', component: () => import('@/views/Service/ChatbotList.vue') },
   { path: '/accounts/:accountId/chatbot/archived', name: 'ChatbotArchived', component: () => import('@/views/Service/ChatbotArchived.vue') },
   { path: '/accounts/:accountId/chatbot/:id/conversations', name: 'ChatbotConversations', component: () => import('@/views/Service/ChatbotConversations.vue') },
   { path: '/accounts/:accountId/chatbot/:id', name: 'ChatbotBuilder', component: () => import('@/views/Service/ChatbotBuilder.vue'), meta: { builderShell: true } },
+  ]),
 
   // 8. Da Vinci
   { path: '/accounts/:accountId/da-vinci', name: 'DaVinciAI', component: () => import('@/views/DaVinci/DaVinciAI.vue') },
@@ -629,13 +641,12 @@ router.beforeResolve((to) => {
 
   followAccount(to)
 
-  const denied = {
-    name: 'CommerceCloudLanding',
-    params: { accountId: accounts.activeId },
-  }
-
   // One rule, shared with whatever offers a page before going there (src/router/access.ts).
-  return metaAccess(to.meta, accounts).open ? true : denied
+  const { open, missing } = metaAccess(to.meta, accounts)
+  if (open) return true
+  const params = { accountId: accounts.activeId }
+  // An account someone signed up for buys what is closed itself: the plans open on that cloud.
+  return accounts.signedUp ? { name: 'Plans', params, query: { cloud: missing[0] } } : { name: 'CommerceCloudLanding', params }
 })
 
 // Once a page is certain to be left, and before the next one takes its place.
