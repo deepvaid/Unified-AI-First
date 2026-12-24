@@ -19,8 +19,8 @@ const meta = {
 ## Overview
 The store Da Vinci made, live: its own storefront in a frame, with its address, a desktop / phone switch and
 **Launch** above it. The desktop view is drawn 1280px wide and scaled to the room there is, so the merchant sees the
-layout shoppers get, not a tablet's. While the store is being built, and until its page says it is drawn, the brand
-covers the frame and lists what is being done.
+layout shoppers get, not a tablet's. While the store is being built, and until its page says it is drawn, Da Vinci's
+orb covers the frame, with a list of what is being done.
 
 Once the store is open, a change is a **draft**: the frame shows it, the chip says so, and **Undo** and **Publish**
 take the place of Launch. With nothing to publish the \`open\` slot leads to the store. \`look\` brings the part that
@@ -39,7 +39,7 @@ type Story = StoryObj<typeof meta>
 /** Being built: no address yet, and Launch waits. */
 export const Default: Story = {}
 
-/** Another brand: the cover takes its color and lettering. */
+/** Another shop: its name while it is built. */
 export const AnotherBrand: Story = { args: { brand: sampleBranded({ idea: SAMPLE_IDEAS.soda, name: 'Loud Water', feel: 'bold' }).brand! } }
 
 /** Coming back to a store that is made: its address is known while the page loads. */

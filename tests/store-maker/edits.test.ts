@@ -93,7 +93,7 @@ test('undo and publish, as people say them', () => {
   for (const said of ['undo everything', 'discard all the changes', 'forget the draft']) assert.ok(wantsUndoAll(said), said)
   for (const said of ['publish', 'ok publish it', 'make it live', 'put them live']) assert.ok(wantsPublish(said), said)
   assert.equal(quoted('make it navy and mustard.'), '“make it navy and mustard”')
-  assert.match(cannot('a booking page'), /^I can’t add a booking page yet\. I can change /)
+  assert.match(cannot('a map'), /^I can’t build a map yet\. What I can build is /)
   assert.match(NO_REVIEWS, /people who bought/)
 })
 

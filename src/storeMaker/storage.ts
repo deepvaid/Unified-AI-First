@@ -3,6 +3,8 @@
 
 import { NO_STORE_YET, STAGES, coreOf, numbered, type StoreBrief, type StoreCore } from './brief.ts'
 import { CURRENCIES, type CatalogItem } from './catalog.ts'
+import { isBookingSetup } from '../bookings/setup.ts'
+import { FEATURES, type StoreFeatures } from './features.ts'
 import { ADDED_KINDS } from './home.ts'
 import { SHOP_KINDS } from './looks.ts'
 import { isMadeId } from './madeStores.ts'
@@ -40,8 +42,11 @@ function isItem(value: unknown): value is CatalogItem {
 function upToDate(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value
   const brief = { catalog: [], currency: 'USD', offer: null, ...NO_STORE_YET, ...value } as unknown as StoreBrief
+  // Cores kept before a store could take bookings have no features.
+  const whole = (core: StoreCore | null) => (core && typeof core === 'object' ? { ...core, features: core.features ?? {} } : core)
+  if (brief.shown) return { ...brief, shown: whole(brief.shown), live: whole(brief.live), changes: Array.isArray(brief.changes) ? brief.changes.map((change) => ({ ...change, before: whole(change?.before) })) : brief.changes }
   // A store made before changes were kept: what it shows, and once open what shoppers have, is the brief as it stands.
-  if (!brief.store || brief.shown || !brief.brand || !Array.isArray(brief.catalog)) return brief
+  if (!brief.store || !brief.brand || !Array.isArray(brief.catalog)) return brief
   const shown = coreOf(brief)
   const open = Array.isArray(brief.done) && brief.done.includes('store')
   return { ...brief, shown, live: open ? shown : null, numbers: numbered(brief.catalog, {}), asking: open ? 'change' : brief.asking }
@@ -54,9 +59,20 @@ function isLayout(value: unknown): boolean {
     && Array.isArray(layout.added) && layout.added.every((part) => [part?.key, part?.title, part?.text].every(text) && (ADDED_KINDS as readonly unknown[]).includes(part.kind)
       && (part.rows === undefined || (Array.isArray(part.rows) && part.rows.every((row) => text(row?.title) && text(row.text)))))
 }
+const isPercent = (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= 100
+function isFeatures(value: unknown): value is StoreFeatures {
+  const features = value as StoreFeatures | null
+  if (!features || typeof features !== 'object') return false
+  const { booking, subscribe, trade } = features
+  return (booking === undefined || isBookingSetup(booking))
+    && (subscribe === undefined || (isPercent(subscribe.discount) && Array.isArray(subscribe.every) && subscribe.every.length > 0 && subscribe.every.every((each) => Number.isInteger(each?.count) && (each.unit === 'week' || each.unit === 'month'))
+      && (subscribe.itemIds === null || (Array.isArray(subscribe.itemIds) && subscribe.itemIds.every(text)))))
+    && (trade === undefined || (isPercent(trade.discount) && typeof trade.minOrder === 'number' && typeof trade.approvedOnly === 'boolean'))
+}
+const isAdding = (value: unknown): boolean => value === null || ((adding) => (adding.feature === null || FEATURES.includes(adding.feature!)) && !!adding.said && typeof adding.said === 'object')(value as NonNullable<StoreBrief['adding']>)
 function isCore(value: unknown): value is StoreCore {
   const core = value as StoreCore | null
-  return !!core && isBrand(core.brand) && Array.isArray(core.catalog) && core.catalog.every(isItem) && isWords(core.words) && isLayout(core.layout)
+  return !!core && isBrand(core.brand) && Array.isArray(core.catalog) && core.catalog.every(isItem) && isWords(core.words) && isLayout(core.layout) && isFeatures(core.features)
 }
 
 export function isBrief(value: unknown): value is StoreBrief {
@@ -69,7 +85,7 @@ export function isBrief(value: unknown): value is StoreBrief {
     && Array.isArray(brief.photos) && brief.photos.every((photo) => text(photo?.id) && text(photo.url) && /^(?:data:image\/|\/storefront\/)/.test(photo.url) && Array.isArray(photo.colors))
     && Array.isArray(brief.ideas?.names) && Array.isArray(brief.ideas.buyers)
     && (brief.store === null || (text(brief.store?.channelId) && isMadeId(brief.store.madeId)))
-    && isWords(brief.words) && isLayout(brief.layout) && !!brief.numbers && Object.values(brief.numbers).every(Number.isInteger)
+    && isWords(brief.words) && isLayout(brief.layout) && isFeatures(brief.features) && isAdding(brief.adding) && !!brief.numbers && Object.values(brief.numbers).every(Number.isInteger)
     && (brief.shown === null || isCore(brief.shown)) && (brief.live === null || isCore(brief.live))
     && Array.isArray(brief.changes) && brief.changes.every((change) => text(change?.id) && text(change.asked) && isCore(change.before))
     && Array.isArray(brief.catalog) && brief.catalog.every(isItem) && (CURRENCIES as readonly unknown[]).includes(brief.currency)

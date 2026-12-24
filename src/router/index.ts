@@ -317,6 +317,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'chatbot', name: 'StoreChatbot', component: () => import('@/views/SalesChannels/StoreChatbotPage.vue') },
       // The store's business accounts: whether businesses can apply, what the form asks, and what an approved buyer gets.
       { path: 'trade_accounts', name: 'StoreTradeAccounts', component: () => import('@/views/SalesChannels/StoreTradeAccounts.vue') },
+      // What people booked at the store, and what can be booked (a store that takes bookings).
+      { path: 'bookings', name: 'StoreBookings', component: () => import('@/views/SalesChannels/StoreBookings.vue') },
       // Maropay on this store: activation checklist, methods, capture and the switch itself.
       { path: 'payments/maropay', name: 'StorePaymentsMaropay', component: () => import('@/views/Maropay/StoreMaropayPage.vue') },
     ],
@@ -348,6 +350,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'trade/apply', name: 'StorefrontTradeApply', component: () => import('@/views/Storefront/StorefrontTradeApply.vue') },
       // One application's own page: the link an applicant keeps to see where it stands.
       { path: 'trade/applications/:id', name: 'StorefrontTradeApplication', component: () => import('@/views/Storefront/StorefrontTradeApplication.vue') },
+      // Booking a time with the store, and one booking's own page.
+      { path: 'book/:bookingId?', name: 'StorefrontBooking', component: () => import('@/views/Storefront/StorefrontBooking.vue') },
       { path: 'quick-order', name: 'StorefrontQuickOrder', component: () => import('@/views/Storefront/StorefrontQuickOrder.vue') },
       // Takes the payment through the store's Maropay setup; query: buy/qty/variant (express buy-now), express, session.
       { path: 'checkout', name: 'StorefrontCheckout', component: () => import('@/views/Storefront/StorefrontCheckout.vue'), meta: { minimalChrome: true } },

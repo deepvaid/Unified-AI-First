@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { browserStorage } from '@/stores/demoKeep'
 import { useAddressBookStore } from '@/stores/useAddressBook'
+import { useBookingsStore } from '@/stores/useBookings'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -98,6 +99,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useChatbotStore().reseedDemo(channelId)
     useSubscriptionsStore().reseedDemo(channelId)
     useTradeAccountsStore().reseedDemo(channelId)
+    useBookingsStore().reseedDemo(channelId)
     revision.value++
   }
 
@@ -124,6 +126,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useChatbotStore().attachDemo(channelId)
     useSubscriptionsStore().attachDemo(channelId)
     useTradeAccountsStore().attachDemo(channelId)
+    useBookingsStore().attachDemo(channelId)
     return true
   }
 
@@ -134,6 +137,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useChatbotStore().restoreDemoHistory(channelId)
     useSubscriptionsStore().restoreDemoHistory(channelId)
     useTradeAccountsStore().restoreDemoHistory(channelId)
+    useBookingsStore().restoreDemoHistory(channelId)
     useCampaignsStore().restoreDemoHistory(channelId)
     // The launch checklist starts again: nothing is marked done by hand.
     useStoreLaunchStore().forget(channelId)
@@ -331,6 +335,7 @@ export const useDemoStores = defineStore('demoStores', () => {
       ...(started !== connected ? { connectionBack: started ? 'connected' as const : 'disconnected' as const } : {}),
       ...(accessBefore !== accessNow ? { accessBack: accessBefore } : {}),
       ...(hasTrade ? { trade: true } : {}),
+      ...(useBookingsStore().bookingsFor(channelId).length ? { bookings: useBookingsStore().bookingsFor(channelId).length } : {}),
       ...(selfServiceSet(channelId) ? { selfServiceSet: true } : {}),
       ...(useCheckoutSettingsStore().isSet(channelId) ? { checkoutSet: true } : {}),
       ...(launchSteps ? { launchSteps } : {}),

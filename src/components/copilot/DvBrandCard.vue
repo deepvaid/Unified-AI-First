@@ -60,7 +60,7 @@ const facts = computed(() => [
   container-type: inline-size;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-component-card-radius);
+  border-radius: var(--mp-radius-12);
   background: var(--surface-primary);
   color: var(--on-surface);
 }
@@ -166,10 +166,6 @@ const facts = computed(() => [
 }
 
 /* The board alone, in the brief panel. */
-.dv-brand-card--sm {
-  border-radius: var(--mp-radius-12);
-}
-
 .dv-brand-card--sm .dv-brand-card__board {
   grid-template-columns: minmax(0, 1fr) var(--mp-component-brandBoard-chipWidthCompact);
   min-height: var(--mp-component-brandBoard-minHeightCompact);

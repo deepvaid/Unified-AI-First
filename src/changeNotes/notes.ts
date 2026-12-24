@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-adds-a-feature',
+    date: '2026-12-24',
+    title: 'Ask Da Vinci for a booking page, subscriptions or business accounts',
+    body: 'In a store Da Vinci made, ask for something new: “Can people book a class?” It asks for the days, the places and the price, and builds the page. Shoppers pick a day and a time, and you see who is coming under Bookings on the store’s page. Subscribe and save and business accounts are switched on the same way. Like any change, it is a draft you can undo until you publish.',
+    area: 'Platform',
+    to: { name: 'DaVinciStore' },
+  },
+  {
     id: 'davinci-changes-the-store',
     date: '2026-12-24',
     title: 'Change your store by talking to Da Vinci, and publish when you like it',

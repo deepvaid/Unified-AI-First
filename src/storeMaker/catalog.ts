@@ -116,7 +116,7 @@ const CODES: readonly [RegExp, Currency][] = [
 const NUMBER = String.raw`\d{1,7}(?:\.\d{1,2})?`
 const MONEY = new RegExp(String.raw`(?:(us\$|au?\$|ca?\$|[$€£₹])\s?(${NUMBER})(?!\d)(?:\s?(usd|aud|cad)\b)?|(?<![\d.])(${NUMBER})\s?(€|£|₹|(?:kr|sek|usd|eur|gbp|aud|cad|inr|rs|dollars?|euros?|pounds?|quid|kronor|bucks|rupees?)\b))`, 'i')
 
-function moneyIn(text: string): { price: number; currency: Currency; at: number; length: number } | null {
+export function moneyIn(text: string): { price: number; currency: Currency; at: number; length: number } | null {
   const match = MONEY.exec(text)
   if (!match) return null
   const price = Number(match[2] ?? match[4])

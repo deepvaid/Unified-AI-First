@@ -91,6 +91,7 @@ if (inDaVinciFrame) {
   const onAsked = async (event: MessageEvent) => {
     if (event.origin !== window.location.origin || event.source !== window.parent || !isLookAt(event.data)) return
     const { section } = event.data
+    if (section.startsWith('/')) return void router.push(link(section))
     if (route.name !== 'StorefrontHome') await router.push({ name: 'StorefrontHome', params: { accountId, channelId: channelId.value } })
     // The change itself comes by the browser's storage, a moment after this: a new part is not on the page yet.
     const find = () => root.value?.querySelector(`[data-section="${CSS.escape(section)}"]`)

@@ -7,11 +7,24 @@ import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { ContentEntry } from '../stores/useStoreContent.ts'
 import type { TemplateType, ThemeSection, ThemeStyles } from '../storefront/themeSections.ts'
+import type { BookingSetup } from '../bookings/setup.ts'
 import type { StoreCore } from './brief.ts'
+import type { StoreFeatures } from './features.ts'
 import type { PageView } from './storeEdits.ts'
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+/** A record with what differs between two others put in it. The rest stays, changed by hand or not. */
+export function fieldsAfter<T extends object>(now: T, before: T, after: T): T {
+  const next = copy(now)
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof T>) {
+    if (same(before[key], after[key])) continue
+    if (after[key] === undefined) delete next[key]
+    else next[key] = copy(after[key])
+  }
+  return next
+}
 
 export interface Look { styles: ThemeStyles; templates: Record<TemplateType, ThemeSection[]> }
 
@@ -203,4 +216,16 @@ export function caughtUp(core: StoreCore, base: StoreCore, rows: readonly Produc
   })
   const keep = (was: StoreCore, catalog: StoreCore['catalog']) => (same(was.catalog, catalog) ? was : { ...was, catalog })
   return { core: keep(core, nextCore), base: keep(base, nextBase) }
+}
+
+/** What the store does beyond selling, as it is now: bookings changed on their own page, a plan paused in Commerce, business accounts switched off. */
+export function featuresCaughtUp(features: StoreFeatures, base: StoreFeatures, now: { booking: BookingSetup | null; subscribe: boolean; trade: boolean }): StoreFeatures {
+  const next = { ...features }
+  if (base.booking && !same(base.booking, now.booking)) {
+    if (!now.booking) delete next.booking
+    else if (next.booking) next.booking = fieldsAfter(now.booking, base.booking, next.booking)
+  }
+  if (base.subscribe && !now.subscribe) delete next.subscribe
+  if (base.trade && !now.trade) delete next.trade
+  return same(next, features) ? features : next
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import { featureLines } from '@/storeMaker/featureReplies'
 import { STAGES, hasDraft, stageState, type Stage, type StageState, type StoreBrief } from '@/storeMaker/brief'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import DvBrandCard from './DvBrandCard.vue'
@@ -33,6 +34,8 @@ const WAITING: Readonly<Record<Exclude<Stage, 'brand'>, string>> = {
 const STATUS: Readonly<Record<StageState, string>> = { done: 'Completed', now: 'In progress', later: '' }
 
 const steps = computed(() => STAGES.map((stage, index) => ({ stage, number: index + 1, title: TITLES[stage], state: stageState(props.brief, stage) })))
+/** What the store does beyond selling: bookings, subscriptions, business accounts. */
+const does = computed(() => featureLines(props.brief.features, props.brief.catalog, props.brief.currency))
 /** What the merchant has said, while there is no brand to show for it yet. */
 const facts = computed(() => [
   { label: 'Name', value: props.brief.name },
@@ -74,6 +77,12 @@ const facts = computed(() => [
           </template>
           <DvStoreCatalog v-else-if="step.stage === 'catalog' && step.state !== 'later' && brief.catalog.length && brief.brand" size="sm" :items="brief.catalog" :photos="brief.photos" :brand="brief.brand" :currency="brief.currency" :editable="editable" @edit="emit('editProduct', $event)" />
           <p v-else class="dv-store-brief__waiting">{{ step.stage === 'store' && brief.store ? (step.state === 'done' ? (hasDraft(brief) ? 'Open to shoppers, with changes they see when you publish.' : 'Open to shoppers.') : 'Made from your brand and your catalog. Not open yet.') : WAITING[step.stage] }}</p>
+          <dl v-if="step.stage === 'store' && does.length" class="dv-store-brief__facts dv-store-brief__does">
+            <div v-for="line in does" :key="line.feature">
+              <dt>{{ line.label }}</dt>
+              <dd>{{ line.value }}</dd>
+            </div>
+          </dl>
         </div>
       </li>
     </ol>
@@ -187,6 +196,10 @@ const facts = computed(() => [
   display: grid;
   gap: var(--mp-space-8);
   margin: 0;
+}
+
+.dv-store-brief__does {
+  margin-top: var(--mp-space-12);
 }
 
 .dv-store-brief__facts dt {

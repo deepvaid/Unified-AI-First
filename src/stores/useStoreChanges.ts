@@ -4,32 +4,39 @@ import { localDateKey } from '@/maropay/model'
 import { money } from '@/maropay/money'
 import { storefrontOffer } from '@/maropay/storefront'
 import { demoStoreFor } from '@/storefront/demoStores'
+import { DEFAULT_TRADE_SETTINGS } from '@/b2b/settings'
 import { contextFor } from '@/storefront/demoStores/install'
 import type { StoreSnapshot } from '@/storefront/demoStores'
 import { storeKeys } from '@/storefront/createdStores'
+import { toHandle } from '@/storefront/handles'
 import { coreOf, sameCore, type StoreBrief, type StoreCore } from '@/storeMaker/brief'
 import { buildMade } from '@/storeMaker/blueprint'
 import { madeStoreOf, type MadeStore } from '@/storeMaker/madeStores'
-import { caughtUp, chromeWords, lookAfter, menusAfter, pagesAfter, productsAfter, sectionIdOf, viewOfPage } from '@/storeMaker/storeDiff'
+import { caughtUp, chromeWords, featuresCaughtUp, fieldsAfter, lookAfter, menusAfter, pagesAfter, productsAfter, sectionIdOf, viewOfPage } from '@/storeMaker/storeDiff'
 import type { PageView } from '@/storeMaker/storeEdits'
 import { browserStorage } from './demoKeep'
+import { useBookingsStore } from './useBookings'
 import { useCommerceStore } from './useCommerce'
 import { useDemoStores } from './useDemoStores'
 import { useMaropayStore } from './useMaropay'
+import { useProductExtrasStore } from './useProductExtras'
 import { useSalesChannelsStore, type SalesChannel } from './useSalesChannels'
 import { useStoreContentStore } from './useStoreContent'
 import { useStoreNavigationStore } from './useStoreNavigation'
 import { useStoreThemesStore } from './useStoreThemes'
 import { useStorefrontStore } from './useStorefront'
+import { useSubscriptionsStore } from './useSubscriptions'
+import { useTradeAccountsStore } from './useTradeAccounts'
 
 // Changing a store Da Vinci made while it stands. A change is worked out from the store built
 // before and after it (src/storeMaker/storeDiff.ts) and goes in two places:
 //   - its look, words and parts: the theme's draft, the one the theme editor shows as well;
-//   - its products, name, menus and pages: applied at Publish. Until then the frame beside the
+//   - its products, name, menus, pages, and what it does beyond selling (bookings, subscriptions,
+//     business accounts): applied at Publish. Until then the frame beside the
 //     conversation, which keeps nothing (src/storeMaker/frameSandbox.ts), applies them for itself.
 
 /** The parts of a store that a merchant's own hand leaves something in. */
-const BY_HAND = /\.(?:themes|products|content|menus)\.v\d+$/
+const BY_HAND = /\.(?:themes|products|content|menus|booking-setup|plans|trade-settings|price-lists)\.v\d+$/
 
 export const useStoreChangesStore = defineStore('storeChanges', () => {
   const channelOf = (brief: Pick<StoreBrief, 'store'>): SalesChannel | undefined =>
@@ -46,7 +53,7 @@ export const useStoreChangesStore = defineStore('storeChanges', () => {
     const { madeId } = brief.store!
     const made: MadeStore = {
       id: madeId, version: 0, madeAt: madeStoreOf(madeId)?.madeAt ?? brief.createdAt, brand: core.brand, kind: brief.kind, product: brief.product, catalog: core.catalog,
-      currency: core.currency, photos: brief.photos, words: core.words, layout: core.layout, numbers: brief.numbers, ...(brief.hero && { hero: brief.hero }),
+      currency: core.currency, photos: brief.photos, words: core.words, layout: core.layout, features: core.features, numbers: brief.numbers, ...(brief.hero && { hero: brief.hero }),
     }
     return buildMade(made, { ...contextFor(demoStoreFor(madeId), channel, localDateKey(Date.now())), channelName })
   }
@@ -81,6 +88,37 @@ export const useStoreChangesStore = defineStore('storeChanges', () => {
     const content = useStoreContentStore()
     for (const page of pagesAfter(content.entries.filter((entry) => entry.channelId === channel.id), before.content, after.content)) content.saveEntry(page)
     if (name !== channel.name) useSalesChannelsStore().renameCreated(channel.id, name)
+    applyFeatures(channel.id, before, after)
+  }
+
+  /** What the store does beyond selling. A part that was switched off keeps what people did with it: their bookings, subscriptions and accounts. */
+  function applyFeatures(channelId: string, before: StoreSnapshot, after: StoreSnapshot): void {
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+    if (!same(before.booking, after.booking)) {
+      const bookings = useBookingsStore()
+      const now = bookings.setupFor(channelId)
+      bookings.setSetup(channelId, before.booking && after.booking && now ? fieldsAfter(now, before.booking, after.booking) : after.booking ?? null)
+    }
+    const [wasPlan, isPlan] = [before.plans[0], after.plans[0]]
+    if (!same(wasPlan, isPlan)) {
+      const subscriptions = useSubscriptionsStore()
+      const now = subscriptions.plans.find((plan) => plan.id === (isPlan ?? wasPlan)!.id)
+      if (isPlan) subscriptions.putPlan(wasPlan && now ? fieldsAfter(now, wasPlan, isPlan) : isPlan)
+      else if (now) (subscriptions.subscribersOn(now.id) ? subscriptions.setPlanStatus(now.id, 'Paused') : subscriptions.deletePlan(now.id))
+    }
+    if (!same(before.trade, after.trade)) {
+      const trade = useTradeAccountsStore()
+      const now = trade.settingsFor(channelId)
+      if (after.trade) {
+        const next = fieldsAfter(now, before.trade?.settings ?? { ...DEFAULT_TRADE_SETTINGS }, after.trade.settings)
+        trade.saveSettings(channelId, now.terms.text && !before.trade ? { ...next, terms: now.terms } : next)
+      } else trade.saveSettings(channelId, { ...now, enabled: false, access: 'everyone' })
+      const extras = useProductExtrasStore()
+      const [wasList, isList] = [before.trade?.priceLists[0], after.trade?.priceLists[0]]
+      const list = extras.priceListsFor(channelId).find((each) => each.id === (isList ?? wasList)?.id)
+      if (isList && !same(wasList, isList)) extras.putPriceList(channelId, isList.id, wasList && list ? fieldsAfter(list, wasList, isList) : isList)
+      else if (wasList && !isList) extras.putPriceList(channelId, wasList.id, null)
+    }
   }
 
   /** Gives shoppers the draft. */
@@ -130,13 +168,23 @@ export const useStoreChangesStore = defineStore('storeChanges', () => {
     const rows = useCommerceStore().products.filter((product) => product.channelIds?.includes(channel.id))
     const numberOf = (itemId: string) => { const n = brief.numbers[itemId]; return n === undefined ? undefined : ids.product(n) }
     const base = brief.live ?? brief.shown
-    const now = caughtUp(brief.shown, base, rows, numberOf)
+    const does = {
+      booking: useBookingsStore().setupFor(channel.id),
+      subscribe: useSubscriptionsStore().plans.some((plan) => plan.channelId === channel.id && plan.status === 'Active'),
+      trade: useTradeAccountsStore().settingsFor(channel.id).enabled,
+    }
+    const withFeatures = (core: StoreCore): StoreCore => {
+      const features = featuresCaughtUp(core.features, base.features, does)
+      return features === core.features ? core : { ...core, features }
+    }
+    const read = caughtUp(brief.shown, base, rows, numberOf)
+    const now = { core: withFeatures(read.core), base: withFeatures(read.base) }
     if (now.core === brief.shown && now.base === base) return brief
     // Only the products can have moved. The conversation's own list may be ahead of the store by one that has no price yet.
     const catalog = caughtUp(coreOf(brief), base, rows, numberOf).core.catalog
     // What an undo goes back to catches up too, or taking back a color would bring sold stock back.
-    const changes = brief.changes.map((change) => ({ ...change, before: caughtUp(change.before, base, rows, numberOf).core }))
-    return { ...brief, catalog, shown: now.core, live: brief.live && now.base, changes }
+    const changes = brief.changes.map((change) => ({ ...change, before: withFeatures(caughtUp(change.before, base, rows, numberOf).core) }))
+    return { ...brief, catalog, features: withFeatures(coreOf(brief)).features, shown: now.core, live: brief.live && now.base, changes }
   }
 
   /** The store was put back as it started since Da Vinci last published to it. */
@@ -145,7 +193,7 @@ export const useStoreChangesStore = defineStore('storeChanges', () => {
     if (!made || !brief.live || useStorefrontStore().hasOwnWords(brief.store!.channelId)) return false
     return !sameCore(brief.live, coreOfMade(made)) && !touched(brief.store!.channelId)
   }
-  const coreOfMade = (made: MadeStore): StoreCore => ({ brand: made.brand, catalog: made.catalog, currency: made.currency, words: made.words ?? {}, layout: made.layout ?? { order: null, hidden: [], added: [] } })
+  const coreOfMade = (made: MadeStore): StoreCore => ({ brand: made.brand, catalog: made.catalog, currency: made.currency, words: made.words ?? {}, layout: made.layout ?? { order: null, hidden: [], added: [] }, features: made.features ?? {} })
 
   /**
    * Inside the frame: lays the draft over the store, and keeps doing so as it changes. The look is
@@ -169,5 +217,17 @@ export const useStoreChangesStore = defineStore('storeChanges', () => {
     })
   }
 
-  return { draw, apply, publish, publishTheme, touched, runsAnotherTheme, view, payments, catchUp, wasRestored, coreOfMade, follow, sectionId: (brief: StoreBrief, key: string) => { const channel = channelOf(brief); return channel ? sectionIdOf(prefixOf(brief, channel), key) : key } }
+  /** Where a change shows (Turn.at): a part of the home page by its section, or for a feature the page it is on ("/book"). */
+  function placeOf(brief: StoreBrief, at: string): string {
+    const channel = channelOf(brief)
+    if (!channel || at === 'top' || at === 'bottom') return at
+    if (at === 'feature:booking') return '/book'
+    if (at === 'feature:trade') return '/trade/apply'
+    if (at !== 'feature:subscribe') return sectionIdOf(prefixOf(brief, channel), at)
+    const { plans, products } = built(brief, channel, brief.shown ?? coreOf(brief), channel.name)
+    const product = products.find((each) => plans[0]?.productIds.includes(each.id))
+    return product ? `/products/${toHandle(product.name)}-${product.id}` : '/collections/all'
+  }
+
+  return { draw, apply, publish, publishTheme, touched, runsAnotherTheme, view, payments, catchUp, wasRestored, coreOfMade, follow, placeOf }
 })

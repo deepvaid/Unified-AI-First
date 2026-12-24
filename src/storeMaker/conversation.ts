@@ -5,6 +5,7 @@ import type { Brand } from './brand.ts'
 import { colorName, paletteFromPhotos } from './colors.ts'
 import { hasDraft, type BriefPhoto, type CatalogQuestion, type Question, type StoreBrief } from './brief.ts'
 import { catalogCount, isMany, listed, priceText, withArticle, withoutPhoto, withoutPrice, type CatalogItem } from './catalog.ts'
+import { featureAnswers } from './featureReplies.ts'
 import { FEEL_TEXT, KINDS, type Feel } from './looks.ts'
 import { SAMPLE_IDEA, SAMPLE_PHOTOS, SAMPLE_REPLIES, isSampleIdea } from './sample.ts'
 
@@ -120,6 +121,7 @@ export const AGAIN: Readonly<Partial<Record<Question, string>>> = {
 }
 
 export function answers(question: Question, brief: StoreBrief): Answer[] {
+  if (brief.adding) return featureAnswers(brief.adding, isSampleIdea(brief.idea))
   const reply = isSampleIdea(brief.idea) && SAMPLE_REPLIES[question]
   // The rehearsed shop's owner has the numbers at hand; anyone else types their own.
   if (reply && !brief.settled.includes(question)) return [{ label: reply, text: reply }, ...plainAnswers(question, brief)]
@@ -148,8 +150,14 @@ function plainAnswers(question: Question, brief: StoreBrief): Answer[] {
     case 'photos': return [ADD_PHOTOS, { label: 'Keep the drawings', text: 'Keep the drawings', icon: 'palette' }]
     case 'set': return [{ label: 'Add the set', text: 'Add the set', icon: 'check' }, { label: 'No set', text: 'No set, thanks' }]
     case 'launch': return [{ label: 'Launch', text: '', icon: 'rocket', act: 'launch' }, ...(brief.changes.length ? [UNDO] : []), { label: 'Change something', text: 'I’d like to change something' }]
-    case 'change': return hasDraft(brief) ? [{ label: 'Publish', text: '', icon: 'upload', act: 'publish' }, UNDO]
-      : [{ label: 'Change the headline', text: 'Change the headline', icon: 'type' }, { label: 'Try another look', text: 'Try another look', icon: 'shuffle' }, { label: 'Add a part to the page', text: 'Add a part to the page', icon: 'plus' }]
+    case 'change': return hasDraft(brief) ? [
+      { label: 'Publish', text: '', icon: 'upload', act: 'publish' }, UNDO,
+      // The form of a booking page that is new: what its shop asks for next.
+      ...(brief.features.booking?.phone === 'optional' && !brief.live?.features.booking ? [{ label: 'Make the phone number required', text: 'Make the phone number required' }] : []),
+    ] : [
+      { label: 'Add a feature', text: 'Add a feature', icon: 'blocks' }, { label: 'Change the headline', text: 'Change the headline', icon: 'type' },
+      { label: 'Try another look', text: 'Try another look', icon: 'shuffle' }, { label: 'Add a part to the page', text: 'Add a part to the page', icon: 'plus' },
+    ]
     case 'catalog': return [{ label: 'That’s everything', text: 'That’s everything', icon: 'check' }, { label: 'Add another product', text: 'Add another product', icon: 'plus' }]
   }
 }
@@ -226,12 +234,20 @@ export const anotherTheme = (name: string): string => `Your store runs the ${nam
 export const RESTORED = 'The store was put back as it was when it opened, so I’m working from that again.'
 /** They have to come from real people. */
 export const NO_REVIEWS = 'I don’t write reviews: they should come from people who bought something. When you have some, add them in the theme editor.'
-export const cannot = (what: string | null): string => `${what ? `I can’t add ${what} yet.` : 'I didn’t catch that.'} I can change the colors and lettering, any words on the page, prices and products, and add, move or take out parts: a story, questions with answers, promises, a sign-up.`
+export const cannot = (what: string | null): string => what
+  ? `I can’t build ${what} yet. What I can build is a page to book a time, subscribe and save, and accounts for businesses. I can also change the look, the words, the products and the parts of the page.`
+  : 'I didn’t catch that. I can change the colors and lettering, any words on the page, prices and products, and add, move or take out parts. I can also let people book, subscribe, or open a business account.'
+/** What a store has already, on its own page in Maropost: said instead of "I can't". */
+const ELSEWHERE: readonly [RegExp, string][] = [
+  [/\b(?:chat ?bot|live chat|chat window|(?:ai |shopping |store )assistant)\b/i, 'The store has a chatbot, switched off for now. You set it up and switch it on under Chatbot, on the store’s page in Maropost.'],
+  [/\b(?:discount codes?|promo(?:tion)?(?: codes?)?|coupons?|voucher codes?)\b/i, 'Discount codes are made under Campaigns, on the store’s page in Maropost. The checkout takes them.'],
+]
+export const foundElsewhere = (text: string): string | undefined => ELSEWHERE.find(([words]) => words.test(text))?.[1]
 
 /** Asks for the words that go in a place on the page, saying what is there now. */
 export const askWords = (label: string, now: string): string => `What should the ${label} say?${now ? ` It says “${now}” now.` : ''}`
 export const ASK_PART = 'What should it be about? A few words from you are enough. I can also add questions with answers, a row of promises, or a sign-up.'
-export const CHANGE_WHAT = 'Of course. Tell me what: a color, the lettering, a price, a product, the words at the top, or a part to add, move or take out. You can also press a product in your brief.'
+export const CHANGE_WHAT = 'Of course. Tell me what: a color, the lettering, a price, a product, the words at the top, a part to add, move or take out, or something new, such as letting people book. You can also press a product in your brief.'
 
 /** "Undo", "go back", "put it back": the last change. */
 export const wantsUndo = (text: string): boolean => /^\W*(?:(?:please|ok(?:ay)?|no|actually|hmm+)[\s,.]+)*(?:undo|revert|take (?:that|it) back|put (?:that|it) back(?: (?:how|as) it was)?|go back|change it back|never ?mind(?: that)?|i (?:liked|preferred) (?:it|the (?:old|last|other) one)(?: better| more)?(?: before)?)\b/i.test(text)
