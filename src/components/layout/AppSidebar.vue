@@ -600,7 +600,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
         </button>
       </template>
 
-      <v-tooltip v-if="!props.temporary" location="end" :text="localRail ? 'Expand sidebar  ·  [' : 'Collapse sidebar  ·  ['">
+      <v-tooltip v-if="!props.temporary" location="end" :text="localRail ? 'Expand sidebar' : 'Collapse sidebar'">
         <template #activator="{ props: tipProps }">
           <button
             v-bind="tipProps"
