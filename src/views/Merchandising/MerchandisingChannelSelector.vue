@@ -6,6 +6,8 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import ChannelMark from '@/components/saleschannels/ChannelMark.vue'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore, type SalesChannel } from '@/stores/useSalesChannels'
 import {
   channelDomain,
@@ -21,7 +23,12 @@ const route = useRoute()
 const router = useRouter()
 const salesChannels = useSalesChannelsStore()
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
-const channels = computed(() => merchandisingChannels(salesChannels.channels, accountId.value))
+const merchandising = useMerchandisingStore()
+/** What Merchandising brought each store in the last 30 days, the store's own report's figure. */
+const channels = computed(() => merchandisingChannels(salesChannels.channels, accountId.value)
+  .map((channel) => ({ ...channel, earned: merchandisingStatus(channel) === 'setup_required' ? 0 : merchandising.reportFor(channel.id)?.snapshot.mcRevenue ?? 0 }))
+  .sort((a, b) => b.earned - a.earned))
+const money = (amount: number) => `$${Math.round(amount).toLocaleString('en-US')}`
 
 const search = ref('')
 
@@ -38,11 +45,12 @@ const filteredChannels = computed(() => {
 
 const headers = [
   { title: 'Channel', key: 'name', sortable: true },
-  { title: 'Domain', key: 'domain', sortable: false, hideBelow: 'md' as const },
+  { title: 'Sales it brought in, 30 days', key: 'earned', align: 'end' as const, sortable: true, hideBelow: 'md' as const },
   { title: 'Merchandise', key: 'status', sortable: false, hideBelow: 'sm' as const },
   { title: 'Sync health', key: 'health', sortable: false, hideBelow: 'sm' as const },
   { title: 'Last activity', key: 'lastActivityAt', sortable: true, hideBelow: 'lg' as const },
-  { title: 'Open', key: 'open', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
+  // The name is the way in on a phone.
+  { title: 'Open', key: 'open', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, hideBelow: 'sm' as const },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
@@ -58,7 +66,7 @@ function openChannel(channel: SalesChannel) {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Merchandising"
-      subtitle="Choose an online sales channel to manage search, collections, and recommendations — POS and offline channels stay in Retail."
+      subtitle="Pick a store to manage its search, collections and recommendations."
     >
       <template #actions>
         <v-btn
@@ -94,22 +102,22 @@ function openChannel(channel: SalesChannel) {
       >
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center gap-3">
-            <v-avatar size="34" rounded="lg" color="primary" variant="tonal">
-              <v-icon size="18">{{ item.provider === 'shopify' ? 'shopping-bag' : 'globe' }}</v-icon>
-            </v-avatar>
+            <ChannelMark :channel="item" />
             <div class="min-width-0">
               <!-- The row also opens on click; the link is its keyboard- and AT-operable form. -->
               <router-link :to="channelLocation(item)" class="mp-link d-block text-body-2 font-weight-bold" :class="isVisible('status') ? 'text-truncate' : 'text-break'" @click.stop>{{ item.name }}</router-link>
-              <div class="text-caption text-medium-emphasis text-truncate">{{ providerLabel(item) }}</div>
+              <div class="text-caption text-medium-emphasis text-truncate">{{ channelDomain(item) }}</div>
               <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('earned') && item.earned" class="text-body-2">{{ money(item.earned) }} in 30 days</div>
               <div v-if="!isVisible('health')" class="text-caption text-medium-emphasis">Sync: {{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(item)].toLowerCase() }}</div>
               <MpStatusChip v-if="!isVisible('status')" :status="MERCHANDISING_STATUS_LABELS[merchandisingStatus(item)]" type="general" size="sm" show-icon class="mt-1" />
             </div>
           </div>
         </template>
 
-        <template v-slot:item.domain="{ item }">
-          <span class="text-caption font-mono text-medium-emphasis">{{ channelDomain(item) }}</span>
+        <template v-slot:item.earned="{ item }">
+          <span v-if="item.earned" class="font-weight-bold">{{ money(item.earned) }}</span>
+          <span v-else class="text-medium-emphasis">—</span>
         </template>
 
         <template v-slot:item.status="{ item }">
