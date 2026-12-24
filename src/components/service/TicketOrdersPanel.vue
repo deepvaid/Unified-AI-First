@@ -12,6 +12,7 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import { leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
@@ -48,6 +49,7 @@ const route = useRoute()
 const links = useServiceLinks()
 const tickets = useTicketsStore()
 const commerce = useCommerceStore()
+const channelLabel = useChannelLabel()
 const trade = useTradeAccountsStore()
 const toast = useToast()
 
@@ -249,7 +251,7 @@ function confirmRefund() {
         <dl class="mp-label-value mp-label-value--inline top__facts">
           <div><dt>Placed</dt><dd>{{ formatOrderDate(order.date) }}</dd></div>
           <div><dt>Payment</dt><dd>{{ order.paymentMethod }}</dd></div>
-          <div><dt>Channel</dt><dd>{{ order.salesChannel }}</dd></div>
+          <div><dt>Channel</dt><dd>{{ channelLabel(order) }}</dd></div>
         </dl>
 
         <section class="top__section" aria-labelledby="top-items">
