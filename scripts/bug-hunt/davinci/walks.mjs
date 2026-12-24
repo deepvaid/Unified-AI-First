@@ -201,9 +201,10 @@ const FLOWS = {
     await w.expect('Add a product called Trail Lamp for $49', 'product')
     await visit(w.page, pathFor.full())
     await w.see(/How's revenue this week/, 'the conversation is not in the history after a refresh')
-    await w.press(w.page.getByText("How's revenue this week?").filter({ visible: true }), 'the conversation in the list')
+    await w.press(w.button(/^How's revenue this week/), 'the conversation in the list')
     w.on = 'full'
     await w.until(async () => (await w.count()) >= 4, 'the conversation does not reopen')
+    await w.at('/copilot/c_', 'the address does not follow the conversation')
     await w.page.reload()
     await w.page.waitForSelector('.davinci-copilot')
     await w.until(async () => (await w.count()) >= 4, 'the conversation is lost by a refresh')
