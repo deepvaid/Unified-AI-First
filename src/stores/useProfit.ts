@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
-import { amountRefunded, hasLeft } from '@/commerce/orderRules'
+import { amountRefunded, hasLeft, refundedByHand } from '@/commerce/orderRules'
 import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
@@ -68,7 +68,8 @@ export const useProfitStore = defineStore('profit', () => {
   // ── Orders as sale facts ───────────────────────────────────────────────────
   const isPaidSource = (source: string | undefined): source is PaidSource => PAID_SOURCES.includes(source as PaidSource)
 
-  function toFact(order: Order, daysAgo: number): OwnerSale {
+  /** `buyer`: what is only known from looking through every order, for the figures that need it. */
+  function toFact(order: Order, daysAgo: number, buyer: Pick<OwnerSale, 'paidSource' | 'returning'> = { paidSource: null, returning: false }): OwnerSale {
     const kind = order.channelType === 'offline_store' ? 'store' : order.channelType === 'marketplace' ? 'marketplace' : 'web'
     const booked = parseFloat(order.total)
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue, and a
@@ -99,11 +100,11 @@ export const useProfitStore = defineStore('profit', () => {
         qty: line.qty,
       }
     })
-    // Refunded in full after the goods left: the money went back, the goods only if they are in stock again.
-    const left = () => kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status)
-    const lost = order.paymentStatus === 'Refunded' && left() ? linesOf(0).filter((line) => line.cost || line.sold) : []
+    // Refunded in full after the goods left: the money went back, the goods only if they are in stock again. What sending them cost stays spent.
+    const refundedInFull = order.paymentStatus === 'Refunded'
+    const left = (counts || refundedInFull) && (kind === 'store' || order.fulfillmentStatus === 'Return Requested' || hasLeft(commerce.shownFulfillmentOf(order).status))
+    const lost = refundedInFull && left ? linesOf(0).filter((line) => line.cost || line.sold) : []
     const tax = charged * (1 - share)
-    const source = analytics.orderSources.get(order.id)
     return {
       id: order.id,
       channel: order.salesChannel,
@@ -111,17 +112,18 @@ export const useProfitStore = defineStore('profit', () => {
       location: order.pos ? retail.locationName(order.pos.locationId) : null,
       booked,
       counts,
+      ...(!counts && ['Paid', 'Partially Refunded', 'Refunded'].includes(order.paymentStatus) ? { paymentTaken: true } : {}),
       tax,
       ...(share ? { returned: (booked - charged) * share } : {}),
       lines: counts ? linesOf(1 - share) : [],
       ...(lost.length ? { lost } : {}),
-      payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
+      // A bank transfer, a paid invoice or a draft marked as paid never went through a gateway.
+      payment: kind === 'marketplace' ? 'marketplace' : refundedByHand(order) ? 'none' : paymentKindOf(order.paymentMethod),
       // A split sale: each part under its own way of paying.
       ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
-      shipped: kind !== 'store' && order.fulfillmentStatus === 'Shipped',
-      paidSource: isPaidSource(source) ? source : null,
+      shipped: kind !== 'store' && left,
+      ...buyer,
       daysAgo,
-      returning: analytics.returningOrderIds.has(order.id),
       refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',
       awaitingDispatch: counts && commerce.isToSend(order),
     }
@@ -132,7 +134,9 @@ export const useProfitStore = defineStore('profit', () => {
     const held: OwnerSale[] = []
     for (const order of commerce.orders) {
       const daysAgo = daysAgoOf(order.date)
-      if (daysAgo >= 0 && daysAgo < BUSINESS.historyDays) held.push(toFact(order, daysAgo))
+      if (daysAgo < 0 || daysAgo >= BUSINESS.historyDays) continue
+      const source = analytics.orderSources.get(order.id)
+      held.push(toFact(order, daysAgo, { paidSource: isPaidSource(source) ? source : null, returning: analytics.returningOrderIds.has(order.id) }))
     }
     return held
   })
@@ -289,8 +293,20 @@ export const useProfitStore = defineStore('profit', () => {
     return splitStatements.value[by][window]!
   }
 
+  /**
+   * Net revenue less cost of goods on some of the account's register sales, worked out as the statement does.
+   * `period` is every register sale of the same dates: an item with no cost price is estimated from them.
+   */
+  function grossProfitOn(orders: readonly Order[], period: readonly Order[]): number {
+    const facts = new Map(period.map((order) => [order.id, toFact(order, 0)]))
+    const rows = orders.map((order) => facts.get(order.id) ?? toFact(order, 0))
+    const { revenue, cogs } = buildStatement(rows, [...facts.values()], inputs.value, { whole: false, adSpend: adSpendBetween(0, 0) }).detail
+    return revenue.net - cogs.known - cogs.estimated
+  }
+
   return {
     inputs,
+    grossProfitOn,
     ownerView, viewFor,
     targets, goalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,

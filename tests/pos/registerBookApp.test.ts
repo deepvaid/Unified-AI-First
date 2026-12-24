@@ -267,7 +267,7 @@ test('a split sale keeps each payment under its own way of paying, and a refund 
   })
   const full = sale()
   const after = fees()
-  assert.deepEqual([after['Cash and gift cards']![0]! - before['Cash and gift cards']![0]!, after['Cash and gift cards']![1]! - before['Cash and gift cards']![1]!], [1, 10000])
+  assert.deepEqual([after['Cash, gift cards and transfers']![0]! - before['Cash, gift cards and transfers']![0]!, after['Cash, gift cards and transfers']![1]! - before['Cash, gift cards and transfers']![1]!], [1, 10000])
   assert.deepEqual([after['Cards and wallets']![0]! - before['Cards and wallets']![0]!, after['Cards and wallets']![1]! - before['Cards and wallets']![1]!], [1, 15400])
   assert.equal(full.paymentMethod, 'Cash + Card')
   assert.deepEqual(full.timeline.slice(1).map((e) => e.text), ['Payment of A$100.00 taken (Cash)', 'Payment of A$154.00 taken (Card)'])

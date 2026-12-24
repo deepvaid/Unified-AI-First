@@ -261,13 +261,20 @@ test('a full refund keeps the goods’ cost, unless they went back into stock or
 
   const shipped = find((o) => paid(o) && !o.pos && o.fulfillmentStatus === 'Shipped' && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
   let before = cost()
+  const sent = () => profit.statementFor(0).detail.shipping.orders
+  const fees = () => profit.statementFor(0).detail.paymentFees.reduce((sum, group) => sum + group.fee, 0)
+  const paidFees = fees()
+  const orders = sent()
   refund(shipped)
   assert.ok(Math.abs(cost() - before) < 0.01, 'only the money went back')
+  assert.equal(sent(), orders, 'and what sending it cost stays')
 
   const waiting = find((o) => paid(o) && !o.pos && commerce.isToSend(o) && o.lineItems.some((l) => l.sku === commerce.products[5]!.sku))
   before = cost()
   refund(waiting)
   assert.ok(before - cost() > 100, 'it never left')
+  assert.equal(sent(), orders, 'nor was it counted as sent')
+  assert.ok(Math.abs(fees() - paidFees) < 0.01, 'the gateway keeps its fee, sent or not')
 
   const till = () => find((o) => paid(o) && !!o.pos && o.lineItems.length > 0)
   for (const [restockAt, kept] of [['loc-bondi', false], [undefined, true]] as const) {
@@ -304,4 +311,30 @@ test('what refunded goods cost is the same sum in the statement and by category,
   assert.ok(back > 0)
   assert.equal(commerce.refundPosOrder(sale.id, { amount: Number(tee.price), units: [1] }).ok, true)
   assert.ok(Math.abs(before - back - cost()) < 0.01, 'brought back, not fit to sell: still spent')
+})
+
+test('a payment fee is counted once a gateway took the money: cancelling and refunding change nothing, and a transfer has none', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const fees = () => profit.statementFor(0).detail.paymentFees.reduce((sum, group) => sum + group.fee, 0)
+  const buy = (id: number, payment: object) => commerce.createCheckoutOrder({
+    id, orderNumber: `T-${id}`, customer: { name: 'Iris Vale', email: 'iris@example.com', address: { line1: '9 Elm Street', city: 'Boise', region: 'ID', postalCode: '83702', country: 'United States' } },
+    lineItems: [{ id: 1, product: 'Merino Crewneck', sku: 'NF-TEST', price: '100.00', productId: 3001, qty: 1 }], total: '100.00', shipping: '0.00', date: localDateKey(new Date()), salesChannel: 'Online Store', channelType: 'online_store', timeline: [],
+    payment: { paymentStatus: 'Paid', paymentId: '', ...payment },
+  } as never)
+  const start = fees()
+  const near = (expected: number, step: string) => assert.ok(Math.abs(fees() - start - expected) < 0.001, `${step}: ${fees() - start}`)
+  buy(990011, { paymentMethod: 'Visa ending 4242', provider: 'stripe' })
+  near(3.2, 'paid by card')
+  assert.equal(commerce.refundOrder(990011, '40.00', 'Goodwill').ok, true)
+  near(3.2, 'refunded in part')
+  assert.equal(commerce.cancelOrder(990011), true)
+  near(3.2, 'cancelled')
+  assert.equal(commerce.refundOrder(990011, '60.00', 'Goodwill').ok, true)
+  near(3.2, 'refunded in full')
+  buy(990012, { paymentMethod: 'Direct bank transfer', provider: 'bank_deposit' })
+  near(3.2, 'a bank transfer')
+  assert.equal(commerce.refundOrder(990012, '100.00', 'Goodwill').ok, true)
+  near(3.2, 'a bank transfer refunded')
 })

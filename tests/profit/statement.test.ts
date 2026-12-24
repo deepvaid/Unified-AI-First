@@ -124,20 +124,35 @@ test('payment fees follow how each sale was paid; a marketplace charges its sell
   assert.equal(byLabel['Cards and wallets']!.payments, 3)
   assert.ok(Math.abs(byLabel['Cards and wallets']!.fee - (1520 * 0.029 + 3 * 0.3)) < 1e-9)
   assert.ok(Math.abs(byLabel['PayPal']!.fee - (500 * 0.0349 + 0.49)) < 1e-9)
-  assert.equal(byLabel['Cash and gift cards']!.fee, 0)
+  assert.equal(byLabel['Cash, gift cards and transfers']!.fee, 0)
   assert.deepEqual(statement.detail.marketplaceFees, [{ channel: 'Amazon', rate: 0.15, sales: 1200, fee: 180 }])
   assert.equal(lineOf(statement, 'marketplaceFees').amount, -180)
+})
+
+test('a payment\'s fee stays when all of it is given back, also a register sale booked as a minus', () => {
+  const facts = business()
+  const cards = (statement: Statement) => statement.detail.paymentFees.find((group) => group.label === 'Cards and wallets')!
+  const before = buildStatement(facts, facts, none, whole)
+  facts[3]!.paymentTaken = true // $500 by card
+  facts.push(sale({ channel: 'POS', kind: 'store', location: 'SoHo Flagship', lines: [], booked: -220, counts: false, paymentTaken: true, shipped: false }))
+  facts.push(sale({ channel: 'Amazon', kind: 'marketplace', payment: 'marketplace', lines: [], booked: 300, counts: false, paymentTaken: true, shipped: false }))
+  const after = buildStatement(facts, facts, none, whole)
+  assert.deepEqual([cards(after).payments, cards(after).charged], [cards(before).payments + 2, cards(before).charged + 720])
+  assert.ok(Math.abs(cards(after).fee - cards(before).fee - (720 * 0.029 + 0.6)) < 1e-9)
+  assert.equal(after.revenue, before.revenue)
+  assert.deepEqual(after.detail.marketplaceFees, before.detail.marketplaceFees, 'a marketplace gives its fee back')
 })
 
 test('shipping is a cost per order sent, an estimate until the merchant gives their own', () => {
   const facts = business()
   const estimate = buildStatement(facts, facts, none, whole)
-  assert.deepEqual(estimate.detail.shipping, { orders: 4, perOrder: BUSINESS.shippingCostPerOrder, estimated: true })
-  assert.equal(lineOf(estimate, 'shipping').amount, -Math.round(4 * BUSINESS.shippingCostPerOrder))
+  // Four kept, and the one refunded after it was sent.
+  assert.deepEqual(estimate.detail.shipping, { orders: 5, perOrder: BUSINESS.shippingCostPerOrder, estimated: true })
+  assert.equal(lineOf(estimate, 'shipping').amount, -Math.round(5 * BUSINESS.shippingCostPerOrder))
   assert.equal(lineOf(estimate, 'shipping').provenance, 'estimated')
 
   const own = buildStatement(facts, facts, { ...none, shippingCostPerOrder: 12.5 }, whole)
-  assert.equal(lineOf(own, 'shipping').amount, -50)
+  assert.equal(lineOf(own, 'shipping').amount, -63)
   assert.deepEqual([lineOf(own, 'shipping').provenance, lineOf(own, 'shipping').source], ['entered', 'Your cost per order'])
 })
 
