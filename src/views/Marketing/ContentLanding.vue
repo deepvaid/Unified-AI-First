@@ -1,234 +1,215 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import ModuleLandingPage from '@/components/ModuleLandingPage.vue'
-import type {
-  PrimaryAction,
-  QuickAction,
-  ChildPage,
-  ActivityItem,
-  SetupCardConfig,
-  DaVinciCardConfig,
-} from '@/components/ModuleLandingPage.vue'
+import DvPromptCard from '@/components/copilot/DvPromptCard.vue'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
+import ModuleLandingPage, { type ChildPage } from '@/components/ModuleLandingPage.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
+import { formatAgo } from '@/composables/useRelativeTime'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContentStore } from '@/stores/useContent'
 import { useImagesStore } from '@/stores/useImages'
 import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 
 const route = useRoute()
-const accountId = computed(() => (route.params.accountId as string) ?? '1')
-
+const accountId = computed(() => route.params.accountId as string)
 const base = computed(() => `/accounts/${accountId.value}`)
-const commerceBase = computed(() => `/commerce/${accountId.value}`)
 
-const contentStore = useContentStore()
-const imagesStore = useImagesStore()
-const assetsStore = useMarketingAssetsStore()
-const productExtrasStore = useProductExtrasStore()
+const accounts = useAccountsStore()
+const content = useContentStore()
+const images = useImagesStore()
+const assets = useMarketingAssetsStore()
+const products = useProductExtrasStore()
 
-const primaryActions = computed<PrimaryAction[]>(() => [
-  { label: 'New Email Content', icon: 'plus', to: `${base.value}/contents/template` },
+const plural = (count: number, one: string) => `${count.toLocaleString('en-US')} ${one}${count === 1 ? '' : 's'}`
+
+const latestEmails = computed(() => [...content.activeItems].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5))
+const latestImages = computed(() => [...images.items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8))
+
+/** Codes left, the bank closest to running out first. */
+const banks = computed(() => assets.coupons.map((bank) => {
+  const all = bank.unused + bank.redeemed + bank.assigned
+  return { ...bank, all, left: all ? bank.unused / all : 0, low: bank.alertThreshold !== null && bank.unused <= bank.alertThreshold }
+}).sort((a, b) => a.unused - b.unused).slice(0, 5))
+
+const PROMPTS = ['Write five subject lines for a winter gear sale', 'Draft a back in stock email for helmets', 'Write a product description for the Boltline Glide 350']
+
+const pages = computed<ChildPage[]>(() => [
+  { icon: 'file-text', title: 'Email content', fact: plural(content.activeItems.length, 'email'), to: `${base.value}/contents` },
+  { icon: 'image', title: 'Image library', fact: plural(images.items.length, 'image'), to: `${base.value}/images` },
+  { icon: 'layers', title: 'Dynamic content', fact: plural(assets.dynamicContents.reduce((sum, item) => sum + item.rules.length, 0), 'rule'), to: `${base.value}/dynamic_contents` },
+  { icon: 'panel-bottom', title: 'Footers', fact: `Default: ${assets.footers.find((f) => f.isDefault)?.name ?? 'none'}`, to: `${base.value}/footers` },
+  { icon: 'timer', title: 'Optimise on Open', fact: plural(assets.imageGroups.length, 'image group'), to: `${base.value}/image_groups` },
+  { icon: 'rss', title: 'Content feeds', fact: plural(assets.feeds.length, 'feed'), to: `${base.value}/content_feeds` },
+  { icon: 'shopping-bag', title: 'Product recommendations', fact: plural(products.productFeeds.length, 'product feed'), to: `/commerce/${accountId.value}/product_recommendations` },
+  { icon: 'ticket-percent', title: 'Coupon banks', fact: `${assets.coupons.reduce((sum, bank) => sum + bank.unused, 0).toLocaleString('en-US')} codes left`, to: `${base.value}/coupon_banks` },
+  { icon: 'sliders-horizontal', title: 'Preference pages', fact: plural(assets.preferencePages.length, 'page'), to: `${base.value}/preference_pages` },
 ])
-
-const quickActions = computed<QuickAction[]>(() => [
-  { icon: 'file-text', label: 'New Email Template', description: 'Start a reusable email block', to: `${base.value}/content_templates/select_editor`, color: 'blue' },
-  { icon: 'image', label: 'Upload images', description: 'Add to your image library', to: `${base.value}/images`, color: 'cyan' },
-  { icon: 'layers', label: 'New Dynamic Rule', description: 'Personalize content blocks', to: `${base.value}/dynamic_contents`, color: 'violet' },
-  { icon: 'rss', label: 'Connect a feed', description: 'Stream data into emails', to: `${base.value}/content_feeds`, color: 'green' },
-])
-
-const childPages = computed<ChildPage[]>(() => [
-  {
-    icon: 'file-text',
-    title: 'Email Content',
-    description: 'Reusable email templates and modular blocks for fast composition.',
-    to: `${base.value}/contents`,
-    count: contentStore.activeItems.length,
-    color: 'blue',
-  },
-  {
-    icon: 'layers',
-    title: 'Dynamic Content',
-    description: 'Conditional content blocks that personalize by audience attributes.',
-    to: `${base.value}/dynamic_contents`,
-    count: assetsStore.dynamicContents.length,
-    color: 'violet',
-  },
-  {
-    icon: 'image',
-    title: 'Image Library',
-    description: 'Centralized media for emails, landing pages, and campaigns.',
-    to: `${base.value}/images`,
-    count: imagesStore.items.length,
-    color: 'cyan',
-  },
-  {
-    icon: 'panel-bottom',
-    title: 'Footer Management',
-    description: 'Standardize footers across brands with unsubscribe and compliance.',
-    to: `${base.value}/footers`,
-    count: assetsStore.footers.length,
-    color: 'amber',
-  },
-  {
-    icon: 'sparkles',
-    title: 'Optimise on Open',
-    description: 'Real-time images that personalize when the email is opened.',
-    to: `${base.value}/image_groups`,
-    count: assetsStore.imageGroups.length,
-    color: 'rose',
-  },
-  {
-    icon: 'rss',
-    title: 'Content Feeds',
-    description: 'RSS, JSON, and product feeds streamed into your email content.',
-    to: `${base.value}/content_feeds`,
-    count: assetsStore.feeds.length,
-    color: 'green',
-  },
-  {
-    icon: 'shopping-bag',
-    title: 'Product Recommendations',
-    description: 'AI-driven product picks shown inside email and on-site placements.',
-    to: `${commerceBase.value}/product_recommendations`,
-    count: productExtrasStore.productFeeds.length,
-    color: 'indigo',
-  },
-  {
-    icon: 'ticket-percent',
-    title: 'Coupon Banks',
-    description: 'Pools of unique coupon codes assigned per recipient at send time.',
-    to: `${base.value}/coupon_banks`,
-    count: assetsStore.coupons.length,
-    color: 'teal',
-  },
-  {
-    icon: 'sliders-horizontal',
-    title: 'Preference Management',
-    description: 'Subscription, unsubscribe, and profile pages your contacts see.',
-    to: `${base.value}/preference_pages`,
-    count: assetsStore.preferencePages.length,
-    color: 'blue',
-  },
-])
-
-/** Parses the mixed date formats seeded across stores ("2026-03-07", "Yesterday", "Just now") into a sortable timestamp. */
-function looseDateValue(s: string): number {
-  if (s === 'Just now') return Date.now()
-  if (s === 'Yesterday') return Date.now() - 86400000
-  const t = Date.parse(s)
-  return Number.isNaN(t) ? 0 : t
-}
-
-/** Formats an ISO date ("2026-03-07") to a short display date; passes through relative strings unchanged. */
-function fmtEyebrow(s: string) {
-  const t = Date.parse(s)
-  if (Number.isNaN(t) || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
-  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-const recentActivity = computed<ActivityItem[]>(() => {
-  const entries: (ActivityItem & { sortKey: number })[] = []
-
-  // The store seeds content newest-first by updatedAt.
-  const recentContent = contentStore.activeItems[0]
-  if (recentContent) {
-    const updated = Date.parse(recentContent.updatedAt)
-    entries.push({
-      icon: 'file-text', tag: 'email',
-      eyebrow: new Date(updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      title: `${recentContent.name} updated`,
-      meta: recentContent.editorType,
-      to: `${base.value}/contents/editor/${recentContent.id}`,
-      sortKey: updated,
-    })
-  }
-
-  const recentImage = [...imagesStore.items].sort((a, b) => looseDateValue(b.date) - looseDateValue(a.date))[0]
-  if (recentImage) {
-    entries.push({
-      icon: 'image', tag: 'audience',
-      eyebrow: fmtEyebrow(recentImage.date),
-      title: `${recentImage.name} uploaded to the image library`,
-      meta: recentImage.size,
-      to: `${base.value}/images`,
-      sortKey: looseDateValue(recentImage.date),
-    })
-  }
-
-  const recentRule = [...assetsStore.dynamicContents].sort((a, b) => looseDateValue(b.updatedAt) - looseDateValue(a.updatedAt))[0]
-  if (recentRule) {
-    entries.push({
-      icon: 'layers', tag: 'automation',
-      eyebrow: fmtEyebrow(recentRule.updatedAt),
-      title: `Dynamic rule "${recentRule.name}" updated`,
-      meta: `${recentRule.rules.length} rule${recentRule.rules.length === 1 ? '' : 's'}`,
-      to: `${base.value}/dynamic_contents`,
-      sortKey: looseDateValue(recentRule.updatedAt),
-    })
-  }
-
-  const defaultFooter = assetsStore.footers.find(f => f.isDefault) ?? assetsStore.footers[0]
-  if (defaultFooter) {
-    entries.push({
-      icon: 'panel-bottom', tag: 'email',
-      eyebrow: fmtEyebrow(defaultFooter.updatedAt),
-      title: `${defaultFooter.name}${defaultFooter.isDefault ? ' marked as default' : ''}`,
-      meta: defaultFooter.isDefault ? 'Default' : undefined,
-      to: `${base.value}/footers`,
-      sortKey: looseDateValue(defaultFooter.updatedAt),
-    })
-  }
-
-  const recentCoupon = [...assetsStore.coupons].sort((a, b) => looseDateValue(b.updatedAt) - looseDateValue(a.updatedAt))[0]
-  if (recentCoupon) {
-    entries.push({
-      icon: 'ticket-percent', tag: 'order',
-      eyebrow: fmtEyebrow(recentCoupon.updatedAt),
-      title: `Coupon bank "${recentCoupon.name}" — ${recentCoupon.unused.toLocaleString()} unused codes`,
-      meta: `${recentCoupon.redeemed.toLocaleString()} redeemed`,
-      to: `${base.value}/coupon_banks`,
-      sortKey: looseDateValue(recentCoupon.updatedAt),
-    })
-  }
-
-  return entries.sort((a, b) => b.sortKey - a.sortKey).slice(0, 5)
-})
-
-const setupCard = computed<SetupCardConfig>(() => ({
-  title: 'Content setup',
-  description: 'Finish these so every campaign has a polished, on-brand foundation.',
-  items: [
-    { label: 'Upload your brand logo', complete: true },
-    { label: 'Configure a default footer', complete: true, to: `${base.value}/footers` },
-    { label: 'Create your first email template', complete: false, to: `${base.value}/content_templates/select_editor` },
-    { label: 'Add at least 10 product images', complete: false, to: `${base.value}/images` },
-  ],
-  ctaLabel: 'Open content guide',
-  ctaTo: `${base.value}/contents`,
-}))
-
-const daVinciCard = computed<DaVinciCardConfig>(() => ({
-  title: 'Da Vinci AI · Content',
-  description: 'AI-assisted creation and personalization across every content surface.',
-  suggestions: [
-    { label: 'Generate subject line variants', to: `${base.value}/da-vinci/dashboard` },
-    { label: 'Suggest dynamic content rules for VIPs', to: `${base.value}/da-vinci/dashboard` },
-    { label: 'Auto-write product descriptions', to: `${base.value}/da-vinci/dashboard` },
-  ],
-}))
 </script>
 
 <template>
-  <ModuleLandingPage
-    eyebrow="Content"
-    title="Content"
-    description="Templates, blocks, images, and the feeds that fill them."
-    :primary-actions="primaryActions"
-    :quick-actions="quickActions"
-    :child-pages="childPages"
-    :recent-activity="recentActivity"
-    :setup-card="setupCard"
-    :da-vinci-card="daVinciCard"
-  />
+  <ModuleLandingPage title="Content" description="The emails, images and codes your campaigns are made of." pages-title="Everything in Content" :child-pages="pages">
+    <template #actions>
+      <v-btn variant="outlined" :to="`${base}/content_templates/select_editor`">New Email Template</v-btn>
+      <v-btn color="primary" variant="flat" prepend-icon="plus" :to="`${base}/contents/template`">New Email Content</v-btn>
+    </template>
+
+    <MpWidgetCard title="Pick up where you left off">
+      <template #actions><v-btn variant="text" color="primary" size="small" :to="`${base}/contents`">All emails</v-btn></template>
+      <div v-if="latestEmails.length" class="content-shelf">
+      <ul class="content-emails">
+        <li v-for="email in latestEmails" :key="email.id">
+          <RouterLink :to="`${base}/contents/editor/${email.id}`" class="content-emails__card">
+            <EmailThumb :blocks="email.blocks" />
+            <span class="content-emails__name">{{ email.name }}</span>
+            <span class="content-emails__note">Edited {{ formatAgo(email.updatedAt) }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+      </div>
+      <MpEmptyState v-else icon="file-text" title="No emails yet" description="The emails you write show here, newest first." />
+    </MpWidgetCard>
+
+    <MpWidgetCard title="Newest images">
+      <template #actions><v-btn variant="text" color="primary" size="small" :to="`${base}/images`">Image library</v-btn></template>
+      <div v-if="latestImages.length" class="content-shelf">
+      <ul class="content-images">
+        <li v-for="image in latestImages" :key="image.id">
+          <img :src="image.url" alt="" loading="lazy">
+          <span>{{ image.name }}</span>
+        </li>
+      </ul>
+      </div>
+      <MpEmptyState v-else icon="image" title="No images yet" description="Images you upload show here." />
+    </MpWidgetCard>
+
+    <div class="mp-landing-row">
+      <MpWidgetCard title="Coupon codes left">
+        <template #actions><v-btn variant="text" color="primary" size="small" :to="`${base}/coupon_banks`">Coupon banks</v-btn></template>
+        <table v-if="banks.length" class="mp-figure-table">
+          <thead>
+            <tr>
+              <th scope="col">Bank</th>
+              <th scope="col" class="mp-figure-table__bar-cell"><span class="d-sr-only">Codes left, drawn</span></th>
+              <th scope="col" class="mp-figure-table__num">Left</th>
+              <th scope="col" class="mp-figure-table__num">Redeemed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="bank in banks" :key="bank.id">
+              <th scope="row">
+                <span class="mp-figure-table__name">{{ bank.name }}</span>
+                <span class="mp-figure-table__note">{{ bank.low ? 'Running low' : bank.alertThreshold === null ? 'No low-stock alert set' : `Alert at ${bank.alertThreshold.toLocaleString('en-US')} left` }}</span>
+              </th>
+              <td class="mp-figure-table__bar-cell" aria-hidden="true"><span class="content-bank"><span class="mp-figure-table__bar" :style="{ width: `${bank.left * 100}%` }" /></span></td>
+              <td class="mp-figure-table__num" :class="{ 'text-warning': bank.low }"><strong>{{ bank.unused.toLocaleString('en-US') }}</strong></td>
+              <td class="mp-figure-table__num">{{ bank.redeemed.toLocaleString('en-US') }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <MpEmptyState v-else icon="ticket-percent" title="No coupon banks yet" description="Upload codes and see how many are left here." />
+      </MpWidgetCard>
+
+      <DvPromptCard v-if="accounts.hasSubscription('davinci')" :prompts="PROMPTS" />
+    </div>
+  </ModuleLandingPage>
 </template>
+
+<style scoped>
+.content-emails,
+.content-images {
+  display: grid;
+  gap: var(--mp-space-20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One line of each: what does not fit the card's width is left out, for a keyboard and a screen reader too. */
+.content-shelf {
+  container-type: inline-size;
+}
+
+.content-emails {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.content-images {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+@container (max-width: 1080px) {
+  .content-emails { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .content-emails li:nth-child(n + 5) { display: none; }
+  .content-images { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .content-images li:nth-child(n + 7) { display: none; }
+}
+
+@container (max-width: 800px) {
+  .content-emails { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .content-emails li:nth-child(n + 4) { display: none; }
+  .content-images { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .content-images li:nth-child(n + 5) { display: none; }
+}
+
+@container (max-width: 520px) {
+  .content-emails { grid-template-columns: minmax(0, 1fr); }
+  .content-emails li:nth-child(n + 3) { display: none; }
+  .content-images { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.content-emails__card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.content-emails__name {
+  display: block;
+  margin-top: var(--mp-space-8);
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.content-emails__card:hover .content-emails__name {
+  text-decoration: underline;
+}
+
+.content-emails__card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--mp-radius-8);
+}
+
+.content-emails__note {
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
+}
+
+.content-images img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-chip-radius);
+}
+
+.content-images span {
+  display: block;
+  margin-top: var(--mp-space-6);
+  overflow: hidden;
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-bank {
+  display: block;
+  border-radius: var(--mp-radius-4);
+  background: var(--surface-secondary);
+}
+</style>

@@ -1,212 +1,242 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import ModuleLandingPage from '@/components/ModuleLandingPage.vue'
-import type {
-  PrimaryAction,
-  QuickAction,
-  ChildPage,
-  ActivityItem,
-  SetupCardConfig,
-  DaVinciCardConfig,
-} from '@/components/ModuleLandingPage.vue'
-import { useCampaignsStore } from '@/stores/useCampaigns'
-import { useFormsStore } from '@/stores/useForms'
-import { useLandingPagesStore } from '@/stores/useLandingPages'
+import DvPromptCard from '@/components/copilot/DvPromptCard.vue'
+import ModuleLandingPage, { type ChildPage } from '@/components/ModuleLandingPage.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpListRow from '@/components/MpListRow.vue'
+import MpProgressCard from '@/components/MpProgressCard.vue'
+import MpSplitButton from '@/components/MpSplitButton.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
+import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
+import { hasResults, isWaiting } from '@/marketing/campaignRules'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
+import { useContactsStore } from '@/stores/useContacts'
 import { useContentStore } from '@/stores/useContent'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
-import { formatRate, openRate } from '@/marketing/campaignRates'
-import { hasResults } from '@/marketing/campaignRules'
+import { useFormsStore } from '@/stores/useForms'
+import { useLandingPagesStore } from '@/stores/useLandingPages'
 import { useOnboardingStore } from '@/stores/useOnboarding'
-import { useContactsStore } from '@/stores/useContacts'
 import { shortDate } from '@/utils/displayDate'
+import { parseLocalDateKey } from '@/utils/localDate'
 
 const route = useRoute()
-const accountId = computed(() => (route.params.accountId as string) ?? '1')
+const base = computed(() => `/accounts/${route.params.accountId as string}`)
 
-const base = computed(() => `/accounts/${accountId.value}`)
-
-const campaignsStore = useCampaignsStore()
+const accounts = useAccountsStore()
+const campaigns = useCampaignsStore()
+const lists = useCdpEntitiesStore()
 const onboarding = useOnboardingStore()
-const contactsStore = useContactsStore()
-const formsStore = useFormsStore()
-const landingPagesStore = useLandingPagesStore()
-const contentStore = useContentStore()
-const dataJourneysStore = useDataJourneysStore()
+const contacts = useContactsStore()
+const forms = useFormsStore()
+const landingPages = useLandingPagesStore()
+const content = useContentStore()
+const dataJourneys = useDataJourneysStore()
 
-const primaryActions = computed<PrimaryAction[]>(() => [
-  { label: 'New Campaign', icon: 'plus', to: `${base.value}/campaigns/new` },
+const number = (value: number) => value.toLocaleString('en-US')
+const money = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`
+const plural = (count: number, one: string) => `${number(count)} ${one}${count === 1 ? '' : 's'}`
+
+const createItems = computed(() => [
+  { key: 'journey', title: 'Journey', icon: 'route', to: `${base.value}/journeys/new` },
+  { key: 'form', title: 'Form', icon: 'clipboard-list', to: `${base.value}/acquisition/forms/select` },
+  { key: 'landing-page', title: 'Landing page', icon: 'layout-panel-top', to: `${base.value}/landing_pages/create` },
 ])
 
-const quickActions = computed<QuickAction[]>(() => [
-  { icon: 'send', label: 'New Campaign', description: 'Send an email to a list', to: `${base.value}/campaigns/new`, color: 'blue' },
-  { icon: 'route', label: 'Build a journey', description: 'Multi-step automation', to: `${base.value}/journeys`, color: 'violet' },
-  { icon: 'clipboard-list', label: 'New Form', description: 'Capture new contacts', to: `${base.value}/acquisition`, color: 'green' },
-  { icon: 'file-text', label: 'Browse Email Content', description: 'Reusable email templates', to: `${base.value}/contents`, color: 'cyan' },
-])
+/* ── What went out, and how it did ────────────────────────────── */
+const sent = computed(() => campaigns.campaigns.filter((c) => c.status === 'Sent' && hasResults(c)).sort((a, b) => (b.sentDate ?? '').localeCompare(a.sentDate ?? '')))
+const results = computed(() => sent.value.slice(0, 6).map((c) => ({ ...c, open: openRate(c.metrics), click: clickRate(c.metrics) })))
+const average = computed(() => averageRate(sent.value.map((c) => c.metrics), openRate))
 
-const childPages = computed<ChildPage[]>(() => [
-  {
-    icon: 'megaphone',
-    title: 'Campaigns',
-    description: 'Email blasts, transactional sends, and campaign tags.',
-    to: `${base.value}/campaigns`,
-    count: campaignsStore.campaigns.length,
-    color: 'blue',
-  },
-  {
-    icon: 'route',
-    title: 'Journeys',
-    description: 'Multi-step automated customer journeys with branching logic: cart abandon, win-back, post-purchase, and more.',
-    to: `${base.value}/journeys`,
-    count: campaignsStore.journeys.length,
-    color: 'violet',
-  },
-  {
-    icon: 'file-text',
-    title: 'Templates',
-    description: 'Reusable email content and dynamic blocks for fast composition.',
-    to: `${base.value}/contents`,
-    count: contentStore.activeItems.length,
-    color: 'cyan',
-  },
-  {
-    icon: 'database',
-    title: 'Data Journeys',
-    description: 'Sync data with Salesforce, Shopify, and your data warehouse on a schedule.',
-    to: `${base.value}/data_journeys`,
-    count: dataJourneysStore.dataJourneys.length,
-    color: 'amber',
-  },
-  {
-    icon: 'clipboard-list',
-    title: 'Forms',
-    description: 'Popup and embedded forms, landing pages, and surveys to grow your audience.',
-    to: `${base.value}/acquisition`,
-    count: formsStore.forms.length,
-    color: 'green',
-  },
-  {
-    icon: 'bar-chart-3',
-    title: 'Reports',
-    description: 'Email performance, deliverability, and engagement analytics.',
-    to: `${base.value}/reports`,
-    count: campaignsStore.campaigns.filter(c => c.status === 'Sent').length,
-    color: 'rose',
-  },
-])
-
-/** Parses the mixed date formats seeded across stores ("2026-03-07", "Mar 5, 2026", "Just now") into a sortable timestamp. */
-function looseDateValue(s: string): number {
-  if (s === 'Just now') return Date.now()
-  const t = Date.parse(s)
-  return Number.isNaN(t) ? 0 : t
+/* ── What goes out next ───────────────────────────────────────── */
+const audience = (listName: string) => lists.lists.find((list) => list.name === listName)?.count
+/** "Repeats Mon, Thu at 09:00", for a campaign that has no one date. */
+function repeats(campaign: Campaign): string | undefined {
+  const schedule = campaign.status === 'Recurring' ? campaign.config?.recurring : undefined
+  if (campaign.status !== 'Recurring') return undefined
+  const when = schedule?.mode === 'repeat-every' ? `every ${schedule.interval.toLowerCase()}` : schedule?.days.join(', ')
+  return [when ? `Repeats ${when}` : 'Repeats', schedule?.time && `at ${schedule.time}`].filter(Boolean).join(' ')
 }
+const upcoming = computed(() => campaigns.campaigns
+  .filter((c) => c.status === 'Sending' || isWaiting(c.status))
+  .sort((a, b) => Number(isWaiting(a.status)) - Number(isWaiting(b.status)) || (a.sentDate ?? '~').localeCompare(b.sentDate ?? '~'))
+  .slice(0, 5)
+  .map((c) => {
+    const at = c.sentDate ? parseLocalDateKey(c.sentDate) : null
+    const people = audience(c.listName)
+    return {
+      id: c.id,
+      name: c.name,
+      sending: c.status === 'Sending',
+      month: at?.toLocaleDateString('en-US', { month: 'short' }),
+      day: at?.getDate(),
+      note: repeats(c) ?? (c.status === 'Sending' ? `${number(c.metrics.sent)} sent so far` : `${c.listName}${people ? `, ${number(people)} contacts` : ''}`),
+    }
+  }))
+const drafts = computed(() => campaigns.campaigns.filter((c) => c.status === 'Draft').length)
 
-const recentActivity = computed<ActivityItem[]>(() => {
-  const entries: (ActivityItem & { sortKey: number })[] = []
-
-  const sentCampaigns = [...campaignsStore.campaigns]
-    .filter(c => c.status === 'Sent' && c.sentDate)
-    .sort((a, b) => looseDateValue(b.sentDate!) - looseDateValue(a.sentDate!))
-    .slice(0, 2)
-  for (const c of sentCampaigns) {
-    entries.push({
-      icon: 'mail', tag: 'email',
-      eyebrow: shortDate(c.sentDate!),
-      title: `${c.name} sent to ${c.listName}`,
-      meta: hasResults(c) ? `${formatRate(openRate(c.metrics))} open` : 'No results yet',
-      to: `${base.value}/campaigns/${c.id}/report`,
-      sortKey: looseDateValue(c.sentDate!),
-    })
-  }
-
-  const recentJourneys = [...campaignsStore.journeys]
-    .filter(j => j.status === 'Active')
-    .sort((a, b) => looseDateValue(b.created) - looseDateValue(a.created))
-    .slice(0, 2)
-  for (const j of recentJourneys) {
-    entries.push({
-      icon: 'route', tag: 'automation',
-      eyebrow: shortDate(j.created),
-      title: `${j.name} · ${j.enrolled.toLocaleString()} enrolled`,
-      meta: `${j.completed.toLocaleString()} completed`,
-      to: `${base.value}/journeys/${j.id}/builder`,
-      sortKey: looseDateValue(j.created),
-    })
-  }
-
-  const recentForm = [...formsStore.forms].sort((a, b) => looseDateValue(b.createdAt) - looseDateValue(a.createdAt))[0]
-  if (recentForm) {
-    entries.push({
-      icon: 'clipboard-list', tag: 'audience',
-      eyebrow: shortDate(recentForm.createdAt),
-      title: `${recentForm.name} — ${recentForm.status.toLowerCase()}`,
-      meta: `${recentForm.type} form`,
-      to: `${base.value}/acquisition/forms`,
-      sortKey: looseDateValue(recentForm.createdAt),
-    })
-  }
-
-  const recentPage = [...landingPagesStore.pages].sort((a, b) => looseDateValue(b.createdAt) - looseDateValue(a.createdAt))[0]
-  if (recentPage) {
-    entries.push({
-      icon: 'clipboard-list', tag: 'audience',
-      eyebrow: shortDate(recentPage.updatedAt),
-      title: `${recentPage.name} — ${recentPage.publishStatus}`,
-      meta: recentPage.status,
-      to: `${base.value}/landing_pages`,
-      sortKey: looseDateValue(recentPage.createdAt),
-    })
-  }
-
-  return entries.sort((a, b) => b.sortKey - a.sortKey).slice(0, 5)
+/* ── Journeys, by how many people are in them now ─────────────── */
+const running = computed(() => {
+  const rows = campaigns.journeys.filter((j) => j.status === 'Active').map((j) => ({ ...j, now: Math.max(0, j.enrolled - j.completed) })).sort((a, b) => b.now - a.now)
+  const most = Math.max(1, ...rows.map((j) => j.now))
+  return rows.slice(0, 5).map((j) => ({ ...j, share: `${(j.now / most) * 100}%` }))
 })
 
-// Each step is read from the account, so the card cannot say "send a test campaign" beside 22 sent ones.
-// With every step done the card goes: there is nothing left to set up.
-const setupCard = computed<SetupCardConfig | null>(() => {
-  const items = [
-    { label: 'Verify sending domain (DKIM, SPF)', complete: !!onboarding.completed['sending-domain'], to: `${base.value}/settings/dns-setup` },
-    { label: 'Connect a contact list', complete: contactsStore.lists.length > 0, to: `${base.value}/lists` },
-    { label: 'Send a test campaign', complete: campaignsStore.campaigns.some(c => c.status === 'Sent'), to: `${base.value}/campaigns/new` },
-    { label: 'Set up a welcome journey', complete: campaignsStore.journeys.some(j => j.status === 'Active' && /welcome/i.test(j.name)), to: `${base.value}/journeys` },
+const PROMPTS = ['Draft a flash sale campaign for my VIP customers', 'Win back customers who haven’t bought in 90 days', 'Which campaign earned the most this month?']
+
+const pages = computed<ChildPage[]>(() => [
+  { icon: 'mail', title: 'Email campaigns', fact: `${number(campaigns.campaigns.length)} campaigns, ${plural(drafts.value, 'draft')}`, to: `${base.value}/campaigns` },
+  { icon: 'route', title: 'Journeys', fact: `${campaigns.journeys.filter((j) => j.status === 'Active').length} running of ${campaigns.journeys.length}`, to: `${base.value}/journeys` },
+  { icon: 'clipboard-list', title: 'Forms', fact: `${forms.forms.filter((f) => f.enabled).length} live of ${forms.forms.length}`, to: `${base.value}/acquisition/forms` },
+  { icon: 'layout-panel-top', title: 'Landing pages', fact: plural(landingPages.pages.length, 'page'), to: `${base.value}/landing_pages` },
+  { icon: 'file-text', title: 'Email content', fact: plural(content.activeItems.length, 'email'), to: `${base.value}/contents` },
+  { icon: 'database', title: 'Data journeys', fact: plural(dataJourneys.dataJourneys.length, 'journey'), to: `${base.value}/data_journeys` },
+  { icon: 'bar-chart-3', title: 'Campaign reports', fact: `${sent.value.length} with results`, to: `${base.value}/reports` },
+])
+
+/* ── Setup, until it is done ──────────────────────────────────── */
+const setup = computed(() => {
+  const steps = [
+    { title: 'Verify your sending domain', done: !!onboarding.completed['sending-domain'], to: `${base.value}/settings/dns-setup` },
+    { title: 'Add a contact list', done: contacts.lists.length > 0, to: `${base.value}/lists` },
+    { title: 'Send your first campaign', done: campaigns.campaigns.some((c) => c.status === 'Sent'), to: `${base.value}/campaigns/new` },
+    { title: 'Start a welcome journey', done: campaigns.journeys.some((j) => j.status === 'Active' && /welcome/i.test(j.name)), to: `${base.value}/journeys` },
   ]
-  if (items.every(item => item.complete)) return null
-  return {
-    title: 'Marketing setup',
-    description: 'Finish these to send your first campaign with confidence.',
-    items,
-    ctaLabel: 'New Campaign',
-    ctaTo: `${base.value}/campaigns/new`,
-  }
+  return { done: steps.filter((step) => step.done).length, total: steps.length, next: steps.find((step) => !step.done) }
 })
-
-const daVinciCard = computed<DaVinciCardConfig>(() => ({
-  title: 'Da Vinci AI · Marketing',
-  headline: 'Let Da Vinci draft your next move',
-  description: 'Smart suggestions tuned to your audience and recent campaigns — send times, subject lines, and engagement risk.',
-  ctaLabel: 'Open Da Vinci',
-  ctaTo: `${base.value}/da-vinci/dashboard`,
-  suggestions: [
-    { label: 'Find best send time for VIP segment', to: `${base.value}/da-vinci/dashboard` },
-    { label: 'Generate subject line variants', to: `${base.value}/da-vinci/dashboard` },
-    { label: 'Score audience engagement risk', to: `${base.value}/da-vinci/dashboard` },
-  ],
-}))
 </script>
 
 <template>
-  <ModuleLandingPage
-    eyebrow="Marketing"
-    title="Marketing"
-    description="Campaigns, journeys, and the people they reach."
-    :primary-actions="primaryActions"
-    :quick-actions="quickActions"
-    :child-pages="childPages"
-    :recent-activity="recentActivity"
-    :setup-card="setupCard"
-    :da-vinci-card="daVinciCard"
-    ink-da-vinci-card
-  />
+  <ModuleLandingPage title="Marketing" description="What went out, how it did, and what goes out next." pages-title="Everything in Marketing" :child-pages="pages">
+    <template #actions>
+      <MpSplitButton label="Create" icon="plus" :items="createItems" menu-label="Create a journey, form or landing page" />
+      <v-btn color="primary" variant="flat" prepend-icon="send" :to="`${base}/campaigns/new`">New Campaign</v-btn>
+    </template>
+
+    <MpProgressCard v-if="setup.next" title="Finish setting up Marketing" :caption="`Next: ${setup.next.title}`" :done="setup.done" :total="setup.total" action-label="Do this step" :to="setup.next.to" />
+
+    <div class="mp-landing-row">
+      <MpWidgetCard title="Latest sends" :subtitle="sent.length ? `Your average open rate is ${formatRate(average)}` : undefined">
+        <template #actions><v-btn variant="text" color="primary" size="small" :to="`${base}/campaigns`">All campaigns</v-btn></template>
+        <table v-if="results.length" class="mp-figure-table">
+          <thead>
+            <tr>
+              <th scope="col">Campaign</th>
+              <th scope="col" class="mp-figure-table__bar-cell"><span class="d-sr-only">Open rate, drawn</span></th>
+              <th scope="col" class="mp-figure-table__num">Opened</th>
+              <th scope="col" class="mp-figure-table__num mp-figure-table__extra">Clicked</th>
+              <th scope="col" class="mp-figure-table__num">Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in results" :key="c.id">
+              <th scope="row">
+                <RouterLink :to="`${base}/campaigns/${c.id}/report`" class="mp-link mp-figure-table__name">{{ c.name }}</RouterLink>
+                <span class="mp-figure-table__note">{{ shortDate(c.sentDate!) }} · {{ number(c.metrics.sent) }} sent</span>
+              </th>
+              <td class="mp-figure-table__bar-cell" aria-hidden="true">
+                <span class="marketing-rate"><span class="mp-figure-table__bar" :style="{ width: `${c.open}%` }" /><span class="marketing-rate__average" :style="{ insetInlineStart: `${average}%` }" /></span>
+              </td>
+              <td class="mp-figure-table__num">{{ formatRate(c.open) }}</td>
+              <td class="mp-figure-table__num mp-figure-table__extra">{{ formatRate(c.click) }}</td>
+              <td class="mp-figure-table__num"><strong>{{ money(c.metrics.revenue) }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <MpEmptyState v-else icon="mail" title="Nothing sent yet" description="Your first campaign’s results show here." />
+      </MpWidgetCard>
+
+      <MpWidgetCard title="Going out next">
+        <MpListRow v-for="c in upcoming" :key="c.id" variant="divided" :to="`${base}/campaigns`" :title="c.name" :subtitle="c.note">
+          <template #lead>
+            <span class="marketing-date">
+              <v-icon v-if="c.sending" size="18" color="primary">send</v-icon>
+              <v-icon v-else-if="!c.day" size="18">repeat</v-icon>
+              <template v-else><span class="marketing-date__month">{{ c.month }}</span><span class="marketing-date__day">{{ c.day }}</span></template>
+            </span>
+          </template>
+          <template v-if="c.sending" #trailing><MpStatusChip status="Sending" type="campaign" size="sm" /></template>
+        </MpListRow>
+        <p v-if="!upcoming.length" class="text-body-2 text-medium-emphasis mb-0">Nothing is scheduled.</p>
+        <template v-if="drafts" #footer>
+          <RouterLink :to="`${base}/campaigns`" class="mp-link text-body-2">{{ plural(drafts, 'draft') }} to finish</RouterLink>
+        </template>
+      </MpWidgetCard>
+    </div>
+
+    <div class="mp-landing-row">
+      <MpWidgetCard title="Journeys running" subtitle="By how many people are in them now">
+        <template #actions><v-btn variant="text" color="primary" size="small" :to="`${base}/journeys`">All journeys</v-btn></template>
+        <table v-if="running.length" class="mp-figure-table">
+          <thead>
+            <tr>
+              <th scope="col">Journey</th>
+              <th scope="col" class="mp-figure-table__bar-cell"><span class="d-sr-only">People in it now, drawn</span></th>
+              <th scope="col" class="mp-figure-table__num">In it now</th>
+              <th scope="col" class="mp-figure-table__num mp-figure-table__extra">Finished</th>
+              <th scope="col" class="mp-figure-table__num">Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="j in running" :key="j.id">
+              <th scope="row">
+                <RouterLink :to="`${base}/journeys/${j.id}/journey-builder`" class="mp-link mp-figure-table__name">{{ j.name }}</RouterLink>
+                <span class="mp-figure-table__note">Starts on: {{ j.trigger }}</span>
+              </th>
+              <td class="mp-figure-table__bar-cell" aria-hidden="true"><span class="mp-figure-table__bar" :style="{ width: j.share }" /></td>
+              <td class="mp-figure-table__num">{{ number(j.now) }}</td>
+              <td class="mp-figure-table__num mp-figure-table__extra">{{ number(j.completed) }}</td>
+              <td class="mp-figure-table__num"><strong>{{ money(j.revenue) }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <MpEmptyState v-else icon="route" title="No journey is running" description="Switch one on and the people in it show here." />
+      </MpWidgetCard>
+
+      <DvPromptCard v-if="accounts.hasSubscription('davinci')" :prompts="PROMPTS" />
+    </div>
+  </ModuleLandingPage>
 </template>
+
+<style scoped>
+/* A send's open rate on a track, with a tick where the average sits. */
+.marketing-rate {
+  position: relative;
+  display: block;
+  border-radius: var(--mp-radius-4);
+  background: var(--surface-secondary);
+}
+
+.marketing-rate__average {
+  position: absolute;
+  inset-block: calc(-1 * var(--mp-space-4));
+  width: var(--mp-space-2);
+  background: var(--on-surface);
+}
+
+/* The day a campaign goes out, as a calendar leaf. */
+.marketing-date {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: var(--mp-space-40);
+  height: var(--mp-space-40);
+  border: 1px solid var(--border-default);
+  border-radius: var(--mp-radius-8);
+  line-height: 1.1;
+}
+
+.marketing-date__month {
+  font-size: var(--mp-fontSize-10);
+  font-weight: var(--mp-fontWeight-semibold);
+  color: var(--neg-ink);
+}
+
+.marketing-date__day {
+  font-size: var(--mp-fontSize-15);
+  font-weight: var(--mp-fontWeight-semibold);
+}
+</style>

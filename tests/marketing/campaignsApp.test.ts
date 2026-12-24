@@ -34,7 +34,8 @@ const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useToast } = await import('@/composables/useToast')
 const { templateById } = await import('@/stores/journeyFlowData')
 const { emailCampaignGaps } = await import('@/marketing/campaignRules')
-const { newBlock, startingBlocks } = await import('@/marketing/emailBlocks')
+const { MAX_EMAIL_PRODUCTS, newBlock, startingBlocks } = await import('@/marketing/emailBlocks')
+const { sampleEmailBlocks } = await import('@/marketing/sampleEmails')
 
 type Input = Parameters<ReturnType<typeof useCampaignsStore>['createCampaign']>[0]
 const input = (over: Partial<Input> = {}): Input => ({
@@ -330,8 +331,9 @@ test('what is written in an email content is there after a refresh, and in its c
   assert.deepEqual(texts(content.id), ['Snow is here', 'Gloves+Lights'])
   assert.deepEqual([texts(9001), texts(copy.id)], [['Our winter sale'], []])
   assert.ok(again.content.getItem(9001)!.updatedAt >= app.content.getItem(9001)!.createdAt)
-  // One that was never written in says its own name, not another's text.
-  assert.equal(again.content.getItem(200)!.blocks[0]!.text, again.content.getItem(200)!.name)
+  // One that was never written in says its own words, not another's text.
+  const untouched = again.content.getItem(200)!
+  assert.deepEqual(untouched.blocks, sampleEmailBlocks(untouched))
 })
 
 test('an email content kept before its text was, or with text that cannot be read, still opens', () => {
@@ -343,7 +345,7 @@ test('an email content kept before its text was, or with text that cannot be rea
   // A sample goes back to its own text.
   memory.set('mp.contents.v1:2000290', JSON.stringify({ rows: [{ id: 9001, blocks: null }], removed: [] }))
   const sample = open().content.getItem(9001)!
-  assert.equal(sample.blocks[0]!.text, sample.name)
+  assert.deepEqual(sample.blocks, sampleEmailBlocks(sample))
 })
 
 test('the demo stores’ email contents keep their dates when the page is opened again', (t) => {
@@ -361,6 +363,17 @@ test('an email started from nothing says what goes where, in no one’s name', (
   const said = startingBlocks().map((b) => b.text || b.label)
   assert.deepEqual(said, ['Your headline here', 'Write a short, friendly paragraph to introduce this email.', 'Shop now'])
   assert.deepEqual(startingBlocks({ headline: 'Snow is here', button: 'See the range' }).map((b) => b.text || b.label), ['Snow is here', said[1], 'See the range'])
+})
+
+test('every sample email has a real headline, and a product row never holds more than fits', () => {
+  memory.clear()
+  const { content } = open()
+  for (const item of content.items.filter((i) => i.id < 10_000)) {
+    assert.notEqual(item.blocks.find((b) => b.type === 'title')!.text, item.name)
+    for (const block of item.blocks) if (block.type === 'products') assert.ok(block.items.length > 0 && block.items.length <= MAX_EMAIL_PRODUCTS, item.name)
+  }
+  // Hallonvik shows its prices to approved trade buyers only.
+  assert.ok(!content.getItem(9007)!.blocks.some((b) => b.type === 'products'))
 })
 
 test('a new block has an id no other block has', () => {
