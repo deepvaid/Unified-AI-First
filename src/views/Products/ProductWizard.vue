@@ -23,6 +23,7 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
+import ProductShopPreview from '@/components/products/ProductShopPreview.vue'
 import SwatchHexField from '@/components/products/SwatchHexField.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { guessSwatch } from '@/components/products/swatchGuess'
@@ -119,6 +120,9 @@ const handleProblem = computed(() => {
   const other = handleTakenBy(store.products, address.value)
   return other ? `“${other.name}” already has this handle. Choose another.` : null
 })
+/** The snippet says it all until someone wants to change it, so its fields open on request, or when one needs attention. */
+const seoOpen = ref(false)
+watch(handleProblem, (problem) => { if (problem) seoOpen.value = true })
 // Without a handle of its own, its address follows its name.
 watch(title, (name, before) => {
   const id = editingId.value
@@ -373,6 +377,37 @@ function storeCompareAtPrice(): string {
 /** What a shopper would trip over if this were published now. Shown on the last step. */
 const sellWarnings = computed(() => sellNotes(activeVariants.value))
 
+// ── Beside the form: what shoppers will see, and what is still missing ──
+const previewPrice = computed(() => {
+  const prices = activeVariants.value.map((v) => Number.parseFloat(v.price)).filter((price) => price > 0)
+  if (!prices.length) return ''
+  const { prefix = '', suffix } = priceAffix.value
+  const lowest = Math.min(...prices)
+  return `${lowest < Math.max(...prices) ? 'From ' : ''}${prefix}${lowest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${suffix ? ` ${suffix}` : ''}`
+})
+/** Without a picture a demo store draws one, which is then what shoppers see. */
+const previewImage = computed(() => images.value[0] ?? productStores.placeholdersFor(salesChannels.value, title.value)[0])
+const previewOptions = computed(() => (hasVariants.value
+  ? options.value.map((option) => ({ name: option.name, values: option.values, swatches: displayOf(option) === 'swatches' ? option.swatches : undefined }))
+  : []))
+const readiness = computed(() => [
+  { label: 'Title', part: 'title', done: titleValid.value, step: 1 },
+  { label: 'Picture', part: 'media', done: images.value.length > 0, step: 1 },
+  { label: 'Description', part: 'description', done: !!description.value.trim(), step: 1 },
+  { label: 'Search description', part: 'seo', done: !!seoMetaDescription.value.trim(), step: 1 },
+  { label: 'Collection', part: 'collection', done: collections.value.length > 0, step: 2 },
+  { label: 'Price', part: 'price', done: !!previewPrice.value, step: 3 },
+])
+const readyCount = computed(() => readiness.value.filter((item) => item.done).length)
+
+/** To the field that fills a missing part, on whichever step it is. */
+async function goToPart(item: { part: string; step: number }) {
+  if (item.part === 'seo') seoOpen.value = true
+  goStep(item.step)
+  await nextTick()
+  document.querySelector<HTMLElement>(`.pw-part--${item.part} :is(input:not([type=file]), textarea, button)`)?.focus()
+}
+
 function formSnapshot() {
   return JSON.stringify({
     title: title.value,
@@ -532,6 +567,7 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
   if (f.collection !== undefined) collections.value = withPrimaryCollection(collections.value, f.collection)
   if (f.seoTitle !== undefined) seoTitle.value = f.seoTitle
   if (f.seoMetaDescription !== undefined) seoMetaDescription.value = f.seoMetaDescription
+  if (f.seoTitle !== undefined || f.seoMetaDescription !== undefined) seoOpen.value = true
   if (f.options?.length) {
     // Options first, regenerate now, then price the rows. The deep options watcher
     // runs after this and keeps every row whose title still matches its values.
@@ -682,7 +718,7 @@ onMounted(() => {
     :current="step"
     :max-step="maxStep"
     :back-to="productsRoute"
-    measure="md"
+    measure="lg"
     :hint="stepHint"
     @select="goStep"
     @back="prevStep"
@@ -691,7 +727,9 @@ onMounted(() => {
       <v-btn variant="text" class="text-none text-medium-emphasis" @click="isDirty ? (confirmCancel = true) : discardProduct()">Cancel</v-btn>
     </template>
 
-    <div class="d-flex flex-column ga-5">
+    <div class="pw">
+    <div class="pw-layout">
+    <div class="d-flex flex-column ga-5 min-width-0">
         <MpAlert
           v-if="daVinciNotice"
           tone="info"
@@ -711,15 +749,15 @@ onMounted(() => {
               <v-text-field
                 v-model="title"
                 label="Product Title *"
+                class="mp-form-grid__full pw-part--title"
                 :error="submitted && !titleValid"
                 :error-messages="submitted && !titleValid ? ['Title is required'] : []"
               />
-              <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" :class="{ 'mp-field-readonly': isEdit && !mayApprove }" :readonly="isEdit && !mayApprove" />
               <v-text-field v-model="subtitle" label="Subtitle" />
-              <v-text-field :model-value="url" label="Product URL" placeholder="/products/my-product" prepend-inner-icon="link" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
+              <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" :class="{ 'mp-field-readonly': isEdit && !mayApprove }" :readonly="isEdit && !mayApprove" />
               <!-- The field action sits in the label row, not on a row of its own. -->
               <div class="mp-form-grid__full pw-field-action">
-                <v-textarea v-model="description" label="Description" rows="4" auto-grow />
+                <v-textarea v-model="description" class="pw-part--description" label="Description" rows="4" auto-grow />
                 <DvCatalogCta
                   v-if="catalog.ctaVisible"
                   label="Generate with Da Vinci"
@@ -733,7 +771,7 @@ onMounted(() => {
           </MpWizardStepCard>
 
           <MpWizardStepCard title="Media" description="Add images that show off this product." :heading-level="3">
-            <ProductMediaField v-model="images" />
+            <ProductMediaField v-model="images" class="pw-part--media" />
           </MpWizardStepCard>
 
           <MpWizardStepCard title="Search engine listing" description="How this product appears in search results and shared links." :heading-level="3">
@@ -749,14 +787,14 @@ onMounted(() => {
             </template>
             <div class="d-flex flex-column ga-4">
               <div class="pw-seo">
-                <div class="text-caption text-medium-emphasis">Storefront URL preview</div>
-                <div class="pw-seo__url">/products/{{ title.trim() || address.handle ? productHandle(address) : 'product-handle' }}</div>
+                <div class="pw-seo__url">{{ url || '/products/product-handle' }}</div>
                 <div class="pw-seo__title">{{ seoTitle || title || 'Product title' }}</div>
                 <div class="pw-seo__desc">{{ seoMetaDescription || 'Add a meta description to control this snippet.' }}</div>
               </div>
-              <MpFormGrid :cols="2">
+              <v-btn variant="text" size="small" color="primary" class="text-none align-self-start px-0" :append-icon="seoOpen ? 'chevron-up' : 'chevron-down'" :aria-expanded="seoOpen" aria-controls="pw-seo-fields" @click="seoOpen = !seoOpen">{{ seoOpen ? 'Done' : 'Edit search listing' }}</v-btn>
+              <MpFormGrid v-show="seoOpen" id="pw-seo-fields" :cols="2">
                 <v-text-field v-model="seoTitle" label="SEO title" counter="60" :rules="[seoTitleRule]" class="mp-form-grid__full" />
-                <v-textarea v-model="seoMetaDescription" label="Meta description" rows="3" counter="155" :rules="[seoMetaRule]" class="mp-form-grid__full" />
+                <v-textarea v-model="seoMetaDescription" label="Meta description" rows="3" counter="155" :rules="[seoMetaRule]" class="mp-form-grid__full pw-part--seo" />
                 <v-text-field v-model="seoUrlHandle" label="URL handle" prefix="/products/" :error-messages="handleProblem ?? undefined" class="mp-form-grid__full pw-handle" />
               </MpFormGrid>
             </div>
@@ -780,7 +818,7 @@ onMounted(() => {
               <v-select v-model="material" :items="MATERIALS" label="Material" clearable />
               <v-combobox v-model="brand" :items="BRANDS" label="Brand" clearable />
               <v-combobox v-model="tag" :items="TAGS" label="Tag" clearable />
-              <v-select v-model="collections" :items="collectionOptions" label="Collections" multiple chips closable-chips />
+              <v-select v-model="collections" class="pw-part--collection" :items="collectionOptions" label="Collections" multiple chips closable-chips />
               <div class="pw-field-action">
                 <v-select v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
                 <DvCatalogCta
@@ -905,7 +943,7 @@ onMounted(() => {
                     <MpFormSection :title="variant.title" />
                     <v-text-field v-model="variant.sku" label="SKU" placeholder="Auto-generated if blank" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(variant) }" :readonly="stockLocked(variant)" />
                     <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.costPrice, 'cost') ?? undefined" />
-                    <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
+                    <v-text-field v-model="variant.price" class="pw-part--price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(variant.price, 'price') ?? undefined" />
                     <v-switch v-model="variant.manageInventory" label="Manage Inventory" :disabled="stockLocked(variant)" />
                     <v-switch v-model="variant.allowBackorder" label="Allow Backorder" />
                     <div v-if="stockLocked(variant)" class="mp-form-grid__full text-body-2">In stock: {{ inStock(variant.stock) }}</div>
@@ -931,7 +969,7 @@ onMounted(() => {
             <MpFormGrid :cols="2" class="pw-amounts">
               <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" :class="{ 'mp-field-readonly': stockLocked(defaultVariant) }" :readonly="stockLocked(defaultVariant)" />
               <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.costPrice, 'cost') ?? undefined" />
-              <v-text-field v-model="defaultVariant.price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.price, 'price') ?? undefined" />
+              <v-text-field v-model="defaultVariant.price" class="pw-part--price" label="Price" v-bind="priceAffix" type="number" min="0" :error-messages="amountProblem(defaultVariant.price, 'price') ?? undefined" />
               <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" :disabled="stockLocked(defaultVariant)" />
               <v-switch v-model="defaultVariant.allowBackorder" label="Allow Backorder" />
               <div v-if="stockLocked(defaultVariant)" class="mp-form-grid__full text-body-2">In stock: {{ inStock(defaultVariant.stock) }}</div>
@@ -949,6 +987,29 @@ onMounted(() => {
             </MpFormGrid>
           </MpWizardStepCard>
         </template>
+    </div>
+
+    <aside class="pw-aside" aria-label="Product preview">
+      <ProductShopPreview
+        :title="title.trim()"
+        :subtitle="subtitle"
+        :description="description"
+        :image="previewImage"
+        :price="previewPrice"
+        :options="previewOptions"
+        :store-name="pickedStoreNames[0]"
+      />
+      <div class="pw-ready">
+        <v-progress-circular :model-value="(readyCount / readiness.length) * 100" color="success" size="40" width="4" :aria-label="`${readyCount} of ${readiness.length} parts ready`"><v-icon v-if="readyCount === readiness.length" size="16">check</v-icon><span v-else>{{ readyCount }}</span></v-progress-circular>
+        <div class="min-width-0">
+          <h2 class="mp-section-title">{{ readyCount === readiness.length ? 'Ready for shoppers' : 'Still to add' }}</h2>
+          <div v-if="readyCount < readiness.length" class="pw-ready__missing">
+            <v-chip v-for="item in readiness.filter((part) => !part.done)" :key="item.label" size="small" variant="tonal" role="button" :disabled="item.step !== step && !titleValid" :aria-label="`Add the ${item.label.toLowerCase()}, in ${steps[item.step - 1]}`" @click="goToPart(item)">{{ item.label }}</v-chip>
+          </div>
+        </div>
+      </div>
+    </aside>
+    </div>
     </div>
 
     <template #footerStart>
@@ -982,7 +1043,52 @@ onMounted(() => {
   />
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+/* The form and what it makes, side by side once the page itself (not the window) has the room. */
+.pw {
+  container-type: inline-size;
+}
+
+.pw-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mp-space-24);
+  align-items: start;
+}
+
+.pw-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-20);
+  min-width: 0;
+}
+
+@container (min-width: #{$mp-layout-previewSplitWidth}) {
+  .pw-layout {
+    grid-template-columns: minmax(0, 1fr) var(--mp-layout-previewPanelWidth);
+  }
+
+  .pw-aside {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.pw-ready {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mp-space-12);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.pw-ready__missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-6);
+  margin-top: var(--mp-space-8);
+}
+
 .pw-field-action {
   position: relative;
   /* The label-row CTA collapses to its mark by this field's width. */

@@ -1,64 +1,86 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import MpPageHeader from '@/components/MpPageHeader.vue'
-import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpStatusChip from '@/components/MpStatusChip.vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
+import AppMark from '@/components/apps/AppMark.vue'
 import { APPS, CONNECTED_APPS } from '@/navigation/apps'
 
-const search = ref('')
+const route = useRoute()
+// Clearing the field leaves it null.
+const search = ref<string | null>('')
+const query = computed(() => (search.value ?? '').trim().toLowerCase())
 
-const filteredApps = computed(() => {
-  if (!search.value) return APPS
-  const q = search.value.toLowerCase()
-  return APPS.filter(a =>
-    a.name.toLowerCase().includes(q) ||
-    a.category.toLowerCase().includes(q) ||
-    a.desc.toLowerCase().includes(q)
-  )
-})
+const found = computed(() => APPS.filter((a) => [a.name, a.category, a.desc].some((text) => text.toLowerCase().includes(query.value))))
+const sections = computed(() => (query.value
+  ? [{ title: `${found.value.length} ${found.value.length === 1 ? 'result' : 'results'} for “${search.value!.trim()}”`, apps: found.value }]
+  : [
+      { title: 'Connected', apps: CONNECTED_APPS },
+      { title: 'Ready to add', apps: APPS.filter((a) => !a.connected) },
+    ]))
+
+// The side menu opens this page at one app (`?app=`): bring its card into view and mark it.
+const opened = computed(() => String(route.query.app ?? ''))
+watch(opened, async (id) => {
+  if (!id) return
+  await nextTick()
+  document.getElementById(`app-${id}`)?.scrollIntoView({ block: 'center' })
+}, { immediate: true })
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
+  <div class="d-flex flex-column gap-5">
     <MpPageHeader
       title="App Directory"
       :subtitle="`${CONNECTED_APPS.length} connected · ${APPS.length} available`"
-    />
+    >
+      <template #actions>
+        <!-- hide-details: a toolbar search with no message of its own, kept flush at control height. -->
+        <v-text-field
+          v-model="search"
+          placeholder="Search apps"
+          aria-label="Search apps"
+          prepend-inner-icon="search"
+          clearable
+          hide-details
+          class="app-search"
+        />
+      </template>
+    </MpPageHeader>
 
-    <v-card variant="flat" border rounded="lg" class="flex-shrink-0">
-      <MpDataTableToolbar
-        v-model:search="search"
-        search-placeholder="Search integrations..."
-      />
-    </v-card>
-
-    <v-row v-if="filteredApps.length">
-      <v-col cols="12" sm="6" md="4" v-for="app in filteredApps" :key="app.name">
-        <v-card variant="flat" border rounded="lg" class="app-card h-100">
-          <div class="d-flex align-center justify-space-between">
-            <div class="app-card__disc" :class="{ 'app-card__disc--connected': app.connected }">
-              <v-icon size="20">{{ app.icon }}</v-icon>
+    <template v-for="section in sections" :key="section.title">
+      <section v-if="section.apps.length" :aria-label="section.title">
+        <h2 class="mp-section-title mb-3" :role="query ? 'status' : undefined">{{ section.title }}</h2>
+        <div class="app-grid">
+          <v-card
+            v-for="app in section.apps"
+            :id="`app-${app.id}`"
+            :key="app.id"
+            variant="flat"
+            border
+            rounded="lg"
+            class="app-card mp-card-inset"
+            :class="{ 'app-card--opened': app.id === opened }"
+          >
+            <AppMark :app="app" />
+            <div class="app-card__body">
+              <div class="app-card__name">
+                <h3 class="mp-section-title">{{ app.name }}</h3>
+                <MpStatusChip v-if="app.connected" status="Connected" type="connection" size="sm" />
+              </div>
+              <span class="app-card__category">{{ app.category }}</span>
+              <p>{{ app.desc }}</p>
             </div>
-            <MpStatusChip :status="app.connected ? 'Active' : 'Unconfigured'" size="sm" />
-          </div>
+          </v-card>
+        </div>
+      </section>
+    </template>
 
-          <div class="d-flex flex-column ga-1 flex-grow-1">
-            <h2 class="mp-section-title">{{ app.name }}</h2>
-            <p class="text-body-2 text-medium-emphasis mb-0">{{ app.desc }}</p>
-          </div>
-
-          <div class="app-card__foot">
-            <span class="mp-meta-label text-medium-emphasis">{{ app.category }}</span>
-          </div>
-        </v-card>
-      </v-col>
-    </v-row>
-
-    <v-card v-else variant="flat" border rounded="lg">
+    <v-card v-if="query && !found.length" variant="flat" border rounded="lg">
       <MpEmptyState
         icon="search-x"
-        title="No integrations match your search"
+        title="No apps match your search"
         :description="`Nothing in the directory matches “${search}”.`"
         action-label="Clear search"
         action-icon="x"
@@ -69,31 +91,47 @@ const filteredApps = computed(() => {
 </template>
 
 <style scoped>
-.app-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-component-card-gap);
-  padding: var(--mp-component-card-padding);
+.app-search {
+  width: var(--mp-component-toolbar-searchWidth);
+  max-width: 100%;
 }
 
-.app-card__disc {
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--mp-space-16);
+}
+
+.app-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mp-space-16);
+}
+
+.app-card--opened {
+  box-shadow: 0 0 0 2px var(--accent-default) !important; /* a flat v-card sets none with !important */
+}
+
+.app-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-card__name {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: var(--mp-space-40);
-  height: var(--mp-space-40);
-  border-radius: var(--mp-radius-12);
-  background: var(--surface-secondary);
+  justify-content: space-between;
+  gap: var(--mp-space-8);
+}
+
+.app-card__category {
+  font-size: var(--mp-fontSize-13);
   color: var(--on-surface-muted);
 }
 
-.app-card__disc--connected {
-  background: var(--accent-soft);
-  color: var(--accent-on-container);
-}
-
-.app-card__foot {
-  padding-top: var(--mp-component-card-gap);
-  border-top: 1px solid var(--border-subtle);
+.app-card__body p {
+  margin: var(--mp-space-8) 0 0;
+  font-size: var(--mp-fontSize-14);
+  line-height: var(--mp-lineHeight-normal);
 }
 </style>

@@ -203,3 +203,28 @@ export function storeReport(input: ReportInput): StoreReport | null {
     recommendationsReport: { rows: engines },
   }
 }
+
+/** A store's sales in the period, cut by what brought them. The parts add up to the revenue. */
+export interface RevenueSplit {
+  search: number
+  collections: number
+  recommendations: number
+  /** Merchandise Cloud's part that no listed row accounts for: the long tail of queries and shelves. */
+  other: number
+  /** What sold without Merchandise Cloud. */
+  without: number
+}
+
+export function revenueSplit({ snapshot, searchReport, collectionsReport, recommendationsReport }: StoreReport): RevenueSplit {
+  const total = (rows: { revenue: number }[]): number => rows.reduce((sum, row) => sum + row.revenue, 0)
+  const search = total(searchReport.queries)
+  const collections = total(collectionsReport.rows)
+  const recommendations = total(recommendationsReport.rows)
+  return {
+    search,
+    collections,
+    recommendations,
+    other: Math.max(0, snapshot.mcRevenue - search - collections - recommendations),
+    without: Math.max(0, snapshot.revenue - snapshot.mcRevenue),
+  }
+}

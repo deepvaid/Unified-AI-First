@@ -9,10 +9,12 @@ import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/ca
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { formatStorePrice } from '@/storefront/price'
+import { packShot } from '@/storefront/packShot'
 import { canSearch } from '@/storefront/storeSearch'
 import type { SearchableProduct, SearchRules } from '@/storefront/search'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { CATALOGUE } from '@/business/catalogue'
+import { productArt } from '@/business/productArt'
 import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
 import { formatSyncTime, merchandisingHealth } from '@/utils/merchandisingChannels'
@@ -349,7 +351,7 @@ const merchProducts: MerchProduct[] = CATALOGUE.map((item, i) => {
     id: `p${i + 1}`,
     channelId: DEFAULT_CHANNEL_ID,
     title: item.name,
-    image: `https://picsum.photos/seed/merch${i + 1}/400/500`,
+    image: productArt(item),
     price: item.price,
     compareAt: discounted ? Math.round(item.price * 1.2) : undefined,
     qty: 1 + ((i * 7) % 40),
@@ -435,13 +437,17 @@ const fashionCollections: SmartCollection[] = withChannel<SmartCollection>(FASHI
   { id: 'fc4', name: 'collections/sale', status: 'inactive', filterType: 'synced', updatedAt: 'Apr 30, 2026 at 4:18 PM' },
 ])
 
+/** The fashion store's samples have no photographs either: a garment in the piece's own colour. */
+const GARMENT_INKS: Record<string, string> = { Green: '#2f6b57', Black: '#2b2e33', Cream: '#d8c7a3', Gold: '#b98f5a', White: '#c9c4b8' }
+const garment = (color: string): string => packShot({ name: '', shape: 'garment', ink: GARMENT_INKS[color] ?? '#4b5563', surface: '#f2f4f7', accent: GARMENT_INKS[color] ?? '#4b5563' })
+
 const fashionProducts: MerchProduct[] = withChannel<MerchProduct>(FASHION_CHANNEL_ID, [
-  { id: 'fp1', title: 'Wrap Midi Dress in Emerald', image: 'https://picsum.photos/seed/fashion1/400/500', price: 128, qty: 18, brand: 'Maison Rue', color: 'Green', size: 'M', category: "Women's Dresses", tags: ['new'], popularity: 88, createdAt: new Date(Date.now() - 4 * 86400000).toISOString() },
-  { id: 'fp2', title: 'Double-Breasted Wool Blazer', image: 'https://picsum.photos/seed/fashion2/400/500', price: 245, compareAt: 320, qty: 9, brand: 'Atelier North', color: 'Black', size: 'S', category: 'Outerwear', tags: ['sale'], popularity: 74, createdAt: new Date(Date.now() - 21 * 86400000).toISOString() },
-  { id: 'fp3', title: 'Pleated Satin Slip Skirt', image: 'https://picsum.photos/seed/fashion3/400/500', price: 98, qty: 26, brand: 'Maison Rue', color: 'Cream', size: 'M', category: 'Skirts', tags: ['new'], popularity: 69, createdAt: new Date(Date.now() - 8 * 86400000).toISOString() },
-  { id: 'fp4', title: 'Oversized Trench Coat in Camel', image: 'https://picsum.photos/seed/fashion4/400/500', price: 320, qty: 6, brand: 'Atelier North', color: 'Gold', size: 'L', category: 'Outerwear', tags: [], popularity: 91, createdAt: new Date(Date.now() - 34 * 86400000).toISOString() },
-  { id: 'fp5', title: 'Silk Camisole in Ivory', image: 'https://picsum.photos/seed/fashion5/400/500', price: 75, compareAt: 95, qty: 31, brand: 'Velle', color: 'White', size: 'XS', category: 'Tops', tags: ['sale'], popularity: 57, createdAt: new Date(Date.now() - 15 * 86400000).toISOString() },
-  { id: 'fp6', title: 'Wide-Leg Linen Trousers', image: 'https://picsum.photos/seed/fashion6/400/500', price: 110, qty: 14, brand: 'Velle', color: 'Cream', size: 'M', category: 'Trousers', tags: ['new'], popularity: 63, createdAt: new Date(Date.now() - 2 * 86400000).toISOString() },
+  { id: 'fp1', title: 'Wrap Midi Dress in Emerald', image: garment('Green'), price: 128, qty: 18, brand: 'Maison Rue', color: 'Green', size: 'M', category: "Women's Dresses", tags: ['new'], popularity: 88, createdAt: new Date(Date.now() - 4 * 86400000).toISOString() },
+  { id: 'fp2', title: 'Double-Breasted Wool Blazer', image: garment('Black'), price: 245, compareAt: 320, qty: 9, brand: 'Atelier North', color: 'Black', size: 'S', category: 'Outerwear', tags: ['sale'], popularity: 74, createdAt: new Date(Date.now() - 21 * 86400000).toISOString() },
+  { id: 'fp3', title: 'Pleated Satin Slip Skirt', image: garment('Cream'), price: 98, qty: 26, brand: 'Maison Rue', color: 'Cream', size: 'M', category: 'Skirts', tags: ['new'], popularity: 69, createdAt: new Date(Date.now() - 8 * 86400000).toISOString() },
+  { id: 'fp4', title: 'Oversized Trench Coat in Camel', image: garment('Gold'), price: 320, qty: 6, brand: 'Atelier North', color: 'Gold', size: 'L', category: 'Outerwear', tags: [], popularity: 91, createdAt: new Date(Date.now() - 34 * 86400000).toISOString() },
+  { id: 'fp5', title: 'Silk Camisole in Ivory', image: garment('White'), price: 75, compareAt: 95, qty: 31, brand: 'Velle', color: 'White', size: 'XS', category: 'Tops', tags: ['sale'], popularity: 57, createdAt: new Date(Date.now() - 15 * 86400000).toISOString() },
+  { id: 'fp6', title: 'Wide-Leg Linen Trousers', image: garment('Cream'), price: 110, qty: 14, brand: 'Velle', color: 'Cream', size: 'M', category: 'Trousers', tags: ['new'], popularity: 63, createdAt: new Date(Date.now() - 2 * 86400000).toISOString() },
 ])
 
 const fashionSynonyms: Synonym[] = withChannel<Synonym>(FASHION_CHANNEL_ID, [
