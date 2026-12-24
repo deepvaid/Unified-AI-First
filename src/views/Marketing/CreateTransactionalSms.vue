@@ -136,7 +136,8 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional SMS
 <template>
   <div v-if="notFound" class="pa-10">
     <MpErrorState
-      icon="message-square-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Transactional SMS not found"
       description="This flow may have been deleted, or the link is incorrect."
       action-label="Back to Transactional SMS"

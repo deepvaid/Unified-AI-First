@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
-import { cloudRenewals, cloudsHeld, endCancelled, packagesAfterPurchase, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
+import { cloudRenewals, cloudsHeld, cloudsOnTrial, endCancelled, packagesAfterPurchase, renewals, termsAfterPurchase, trialOver, type PlanTerm } from '@/plg/plan'
 import { merchPlanOf, type MerchPlan, type MerchTier } from '@/plg/merchandising'
 import type { PackageCart } from '@/plg/merchPlans'
 
@@ -498,6 +498,9 @@ const freshTrial = (): PlgAccountState => ({
  * Trial limits per the PLG PRD (MMC: no SMS + capped sends/AI, MSC: 1 chatbot, MCC: store/SKU caps).
  * Retail Cloud has no free trial, so its meters stay at zero.
  */
+/** The larger of two limits; -1 is no limit. */
+const larger = (a: number, b: number): number => (a === -1 || b === -1 ? -1 : Math.max(a, b))
+
 function trialUsage(): PlgUsage {
   return {
     aiTokens: { used: 12_400, limit: 50_000 },
@@ -690,6 +693,9 @@ export const usePlgStore = defineStore('plg', () => {
   accounts.followPlans((account) => {
     const state = states.value[account.id]
     return state ? cloudsHeld(state, !!account.owner) : null
+  }, (account) => {
+    const state = states.value[account.id]
+    return !!account.owner && !!state && trialOver(state)
   })
 
   /** Takes in the plans of accounts another tab has made since this one was opened. */
@@ -732,10 +738,30 @@ export const usePlgStore = defineStore('plg', () => {
   const isExpired = computed(
     () => isTrial.value && (active.value.status === 'trial_expired' || daysLeft.value <= 0),
   )
-  const isExpiring = computed(() => isTrial.value && !isExpired.value && daysLeft.value <= 3)
+  /** The trial ends within three days: the whole of it, or what is left beside a cloud bought early. */
+  const isExpiring = computed(() => (isTrial.value ? !isExpired.value : trialClouds.value.length > 0) && daysLeft.value <= 3)
 
   /** True only for accounts with explicit PLG state (trial or demo-overridden). */
   const hasExplicitState = computed(() => !!states.value[accounts.activeId])
+
+  /** The clouds still on the free trial: all of it, or what is left when one was bought early. */
+  const trialClouds = computed(() => cloudsOnTrial(active.value, !!accounts.activeAccount.owner))
+
+  /** The plan's meters. A cloud still on trial beside a bought one keeps the trial's own limit. */
+  const usage = computed<PlgUsage>(() => {
+    const meters = active.value.usage
+    if (isTrial.value || !trialClouds.value.length) return meters
+    const trial = trialUsage()
+    const limited = (key: keyof PlgUsage, cloud: PlgCloud) => (trialClouds.value.includes(cloud) ? { ...meters[key], limit: trial[key].limit } : meters[key])
+    return {
+      ...meters,
+      aiTokens: { ...meters.aiTokens, limit: larger(meters.aiTokens.limit, trial.aiTokens.limit) },
+      chatbots: limited('chatbots', 'service'),
+      emailSends: limited('emailSends', 'marketing'),
+      stores: limited('stores', 'commerce'),
+      skus: active.value.tiers.retail ? meters.skus : limited('skus', 'commerce'),
+    }
+  })
 
   const entitlements = computed<PlgEntitlements>(() => {
     const s = active.value
@@ -775,14 +801,17 @@ export const usePlgStore = defineStore('plg', () => {
     const catalog = bestOf(c, r)
     const extraRegisters = s.addOns.filter(a => a === 'register').length
     const baseRegisters = r ? TIER_REGISTERS[r] : 0
+    // A cloud still on trial beside a bought one keeps what the trial gives.
+    const trial = trialUsage()
+    const onTrial = (cloud: PlgCloud, limit: number) => (trialClouds.value.includes(cloud) ? limit : 0)
     return {
       sms: !!m && (m !== 'build' || s.addOns.includes('sms_usage')),
-      davinciAi: !!best && best !== 'build',
-      chatbotLimit: svc ? TIER_CHATBOTS[svc] : 0,
-      emailSendLimit: m ? TIER_EMAIL_SENDS[m] : 0,
-      storeLimit: c ? TIER_STORES[c] : 0,
-      skuLimit: catalog && catalog !== 'build' ? -1 : 10_000,
-      aiTokenLimit: best ? TIER_AI_TOKENS[best] : 0,
+      davinciAi: (!!best && best !== 'build') || trialClouds.value.length > 0,
+      chatbotLimit: svc ? TIER_CHATBOTS[svc] : onTrial('service', trial.chatbots.limit),
+      emailSendLimit: m ? TIER_EMAIL_SENDS[m] : onTrial('marketing', trial.emailSends.limit),
+      storeLimit: c ? TIER_STORES[c] : onTrial('commerce', trial.stores.limit),
+      skuLimit: catalog ? (catalog !== 'build' ? -1 : 10_000) : onTrial('commerce', trial.skus.limit) || 10_000,
+      aiTokenLimit: larger(best ? TIER_AI_TOKENS[best] : 0, trialClouds.value.length ? trial.aiTokens.limit : 0),
       registerLimit: baseRegisters === -1 ? -1 : baseRegisters + extraRegisters,
       posChannelLimit: r ? TIER_POS_CHANNELS[r] : 0,
     }
@@ -966,6 +995,7 @@ export const usePlgStore = defineStore('plg', () => {
         base.status = 'active'
         base.tiers = { marketing: tier, commerce: tier, retail: tier, service: tier }
         base.startedAt = isoIn(-45)
+        base.trialEndsAt = isoIn(-45)
         base.renewsAt = isoIn(21)
         base.usage = paidUsage(base.tiers)
         break
@@ -975,6 +1005,7 @@ export const usePlgStore = defineStore('plg', () => {
         base.status = 'grace'
         base.tiers = { marketing: 'professional', commerce: 'professional', retail: 'professional', service: 'professional' }
         base.startedAt = isoIn(-75)
+        base.trialEndsAt = isoIn(-75)
         base.renewsAt = isoIn(-4)
         base.gracePaymentFailedAt = isoIn(-4)
         base.usage = paidUsage(base.tiers)
@@ -1040,6 +1071,8 @@ export const usePlgStore = defineStore('plg', () => {
     isExpired,
     isExpiring,
     hasExplicitState,
+    trialClouds,
+    usage,
     entitlements,
     createTrialAccount,
     activatePaidPlan,

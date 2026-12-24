@@ -236,7 +236,8 @@ const subtitle = computed(() => (record.value ? `Record ID · ${String(record.va
   <!-- Not found — every detail route needs this branch, a bad id must land here -->
   <div v-else class="pa-10">
     <MpErrorState
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Record not found"
       description="This record may have been removed, or the link is incorrect."
       action-label="Back to records"

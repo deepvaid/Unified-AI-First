@@ -5,6 +5,7 @@
 // runs them in Node.
 
 import { addressProblems } from '../storefront/addressRules.ts'
+import { localDateKey } from '../utils/localDate.ts'
 
 export interface EditedAddress {
   name: string
@@ -60,7 +61,7 @@ export function withEntries<T extends TimelineLine>(timeline: readonly T[], entr
   let id = timeline.reduce((max, line) => Math.max(max, line.id), 0)
   const missing = entries
     .filter((entry) => !timeline.some((line) => line.at === entry.at && line.text === entry.text))
-    .map((entry): TimelineLine => ({ id: ++id, kind: entry.kind, text: entry.text, date: entry.at.split('T')[0]!, at: entry.at }))
+    .map((entry): TimelineLine => ({ id: ++id, kind: entry.kind, text: entry.text, date: localDateKey(new Date(entry.at)), at: entry.at }))
   return [...timeline, ...missing].sort((a, b) => (a.at ?? '').localeCompare(b.at ?? ''))
 }
 

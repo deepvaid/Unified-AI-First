@@ -427,6 +427,12 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     }
   }
 
+  /** Why the next renewal could not be sent if it were charged now ("Unwind Refill is out of stock"); empty when it can. */
+  function sendProblem(contract: SubscriptionContract): string {
+    const { blocked } = rules.renewalLine(contract, storeProducts(contract.channelId))
+    return blocked ? rules.failureText({ reason: blocked }, contract) : ''
+  }
+
   /**
    * Charges the next delivery now (the merchant's Charge now, the shopper's Order
    * now), or retries a failed one, on the saved payment method. It first checks the
@@ -476,6 +482,6 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, activeSubscribers, subscribersOn, attachDemo, reseedDemo, restoreDemoHistory,
     selfServiceFor, saveSelfService, promiseOn, shopperActions,
     contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo, onPlan,
-    skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, chargeNow,
+    skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, sendProblem, chargeNow,
   }
 })

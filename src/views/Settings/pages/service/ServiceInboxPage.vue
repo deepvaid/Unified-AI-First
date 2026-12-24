@@ -107,7 +107,8 @@ const listRoute = computed(() => links.inboxes(accountId.value))
 
     <v-card v-else flat border rounded="lg">
       <MpEmptyState
-        icon="inbox"
+        emphasis="prominent"
+        illustration="not-found"
         title="Inbox not found"
         description="It may have been deleted. Its tickets moved to another inbox."
         action-label="Back to inboxes"

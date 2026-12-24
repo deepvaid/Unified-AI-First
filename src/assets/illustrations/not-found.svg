@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <g fill="var(--il-shade)" fill-opacity=".5"><ellipse cx="74" cy="105" rx="48" ry="3.5"/><ellipse cx="74" cy="105" rx="43.2" ry="3.1"/><ellipse cx="74" cy="105" rx="37.9" ry="2.8"/><ellipse cx="74" cy="105" rx="32.2" ry="2.3"/><ellipse cx="74" cy="105" rx="25.9" ry="1.9"/><ellipse cx="74" cy="105" rx="19.2" ry="1.4"/></g>
+  <g stroke="var(--il-edge)" stroke-width=".75" stroke-linejoin="round"><path d="M30 46 57 36V94L30 104Z" fill="var(--il-paper)"/><path d="M57 36 84 46V104L57 94Z" fill="var(--il-soft)"/><path d="M84 46 111 36V94L84 104Z" fill="var(--il-paper)"/></g>
+  <path d="M30 80Q44 68 57 74V94L30 104ZM84 86Q98 88 111 74V94L84 104Z" fill="var(--il-mid)"/><path d="M57 74Q72 82 84 86V104L57 94Z" fill="var(--il-mid)"/><path d="M57 36 84 46V104L57 94Z" fill="var(--il-shade)"/>
+  <g fill="var(--il-accent)"><circle cx="38" cy="63" r="1.8"/><circle cx="45.5" cy="59" r="1.8"/><circle cx="53" cy="57" r="1.8"/><circle cx="61" cy="58.5" r="1.8"/><circle cx="68.5" cy="62" r="1.8"/><circle cx="76" cy="65" r="1.8"/><circle cx="84" cy="65.5" r="1.8"/><circle cx="91.5" cy="63" r="1.8"/><circle cx="98.5" cy="59.5" r="1.8"/><circle cx="105.5" cy="57" r="1.8"/><circle cx="113" cy="56.5" r="1.8"/><circle cx="120.5" cy="58" r="1.8"/></g>
+  <ellipse cx="128" cy="65" rx="8" ry="2.2" fill="var(--il-shade)"/>
+  <path d="M128 59.5S112.5 44 112.5 32a15.5 15.5 0 0 1 31 0C143.5 44 128 59.5 128 59.5Z" fill="var(--il-accent)"/><path d="M128 59.5V16.5a15.5 15.5 0 0 1 15.5 15.5C143.5 44 128 59.5 128 59.5Z" fill="var(--il-side)"/><circle cx="128" cy="32" r="5.8" fill="var(--il-paper)"/>
+</svg>

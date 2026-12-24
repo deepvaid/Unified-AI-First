@@ -24,7 +24,8 @@ In the app the shell fills the rounded content frame edge-to-edge
 these stories all do.
 
 ### Small screens
-At 768px and below there is no room for the panels beside the canvas. A builder that fills
+Under 960px (a tablet held upright) the two panels share one column, \`#left\` over \`#right\`;
+under 744px there is no room for them beside the canvas. A builder that fills
 \`#left\` or \`#right\` shows a "Use a larger screen" notice with the way back in place of its
 body; the toolbar stays, so work can still be saved. A page that draws its own panels in the
 default slot sets \`wide-only\` to get the same notice.
@@ -56,7 +57,7 @@ See \`docs/design-system/builder-persistence.md\`.
     standalone: { control: 'boolean', description: 'Fills the parent at height 100% instead of sitting inside the app content frame. Set it when the shell is not mounted in the normal app chrome.' },
     leftWidth: { control: 'number', description: 'Left panel width in px. Viewports at or below 1024px render it 20px narrower. Defaults to 220.' },
     rightWidth: { control: 'number', description: 'Right panel width in px. Viewports at or below 1024px render it 40px narrower. Defaults to 300.' },
-    wideOnly: { control: 'boolean', description: 'For a page that draws its panels itself in the default slot: at 768px and below the "Use a larger screen" notice takes the place of the body, as it does for a builder with `#left` or `#right`.' },
+    wideOnly: { control: 'boolean', description: 'For a page that draws its panels itself in the default slot: under 744px the "Use a larger screen" notice takes the place of the body, as it does for a builder with `#left` or `#right`.' },
     persistenceMode: {
       control: 'select',
       options: ['explicit', 'autosave', 'live'],

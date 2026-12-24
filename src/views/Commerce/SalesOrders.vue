@@ -22,6 +22,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
 import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
 import type { OrderKind } from '@/subscriptions/orders'
@@ -49,6 +50,7 @@ const accountId = computed(() => route.params.accountId as string)
 const posMode = computed(() => route.name === 'RetailTransactions')
 /** The channels to filter by: the shop's usual ones, then the web stores with products of their own and the marketplaces connected here, by id. */
 const salesChannels = useSalesChannelsStore()
+const channelLabel = useChannelLabel()
 const webStores = useProductStores(accountId).stores
 const channelOptions = computed(() => [
   ...SALES_CHANNELS.map((name) => ({ title: name, value: name })),
@@ -101,15 +103,15 @@ const tabs = computed(() =>
 )
 
 const posHeaders = [
-  { title: 'Sale', key: 'orderNumber', sortable: true, width: 120 },
+  { title: 'Sale', key: 'orderNumber', sortable: true, width: 120, nowrap: true },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
-  { title: 'Customer', key: 'customer.name' },
-  { title: 'Location', key: 'pos.locationId', hideBelow: 'md' as const },
-  { title: 'Staff', key: 'pos.staffId', hideBelow: 'lg' as const },
+  { title: 'Customer', key: 'customer.name', hideBelow: 'sm' as const },
+  { title: 'Location', key: 'pos.locationId', value: (o: Order) => (o.pos ? retail.locationName(o.pos.locationId) : ''), hideBelow: 'lg' as const },
+  { title: 'Staff', key: 'pos.staffId', value: (o: Order) => (o.pos ? retail.staffName(o.pos.staffId) : ''), hideBelow: 'lg' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
-  { title: 'Tender', key: 'paymentMethod', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', value: orderStatusOf },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
+  { title: 'Tender', key: 'paymentMethod', hideBelow: 'lg' as const },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
@@ -120,13 +122,13 @@ const fulfillmentStatusOf = (o: Order): string => store.shownFulfillmentOf(o).st
 const headers = [
   { title: 'Order', key: 'orderNumber', sortable: true, width: 110 },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
-  { title: 'Customer', key: 'customer.name' },
+  { title: 'Customer', key: 'customer.name', hideBelow: 'sm' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
-  { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
+  { title: 'Total', key: 'total', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Fulfillment', key: 'fulfillmentStatus', value: (o: Order) => fulfillmentStatusOf(o), hideBelow: 'md' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', value: orderStatusOf },
-  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'sm' as const },
+  { title: 'Sales Channel', key: 'salesChannel', value: (o: Order) => channelLabel(o), hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
@@ -134,10 +136,12 @@ const headers = [
 // Payment + Sales Channel are demoted from the default scan (both surface in the
 // expanded row / order detail); users can re-enable them via the column menu.
 // Keeps the table free of horizontal scroll at common widths.
-const hiddenColumns = ref<string[]>(channelFromRoute ? ['paymentStatus'] : ['paymentStatus', 'salesChannel'])
-const { visibleHeaders: webHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
-const { visibleHeaders: posVisibleHeaders } = useResponsiveTableHeaders(posHeaders, ref<string[]>([]))
-const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value : webHeaders.value))
+// The register's list starts without Staff and Items for the same reason: the Retail rail narrows it.
+const hiddenColumns = ref<string[]>(posMode.value ? ['pos.staffId', 'itemCount'] : channelFromRoute ? ['paymentStatus'] : ['paymentStatus', 'salesChannel'])
+const tableHeaders = computed<((typeof headers)[number] | (typeof posHeaders)[number])[]>(() => (posMode.value ? posHeaders : headers))
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders, hiddenColumns)
+/** The table is too narrow for this column, which then reads under the order number. One turned off in the column menu stays off. */
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 
 // Quiet dot+label treatment for secondary statuses (order status keeps the chip)
@@ -160,6 +164,9 @@ const paymentDots: Record<string, string> = {
   'Pending': 'var(--warn)',
   'Voided': 'var(--text-disabled)',
 }
+
+/** Some of its money is back while the order's own status stays as it was: said beside it, unless the Payment column does. */
+const partlyRefunded = (o: Order) => o.paymentStatus === 'Partially Refunded' && !isVisible('paymentStatus')
 
 // Orders whose total should read as struck-through (money no longer collected)
 const isVoidedTotal = (o: Order) => ['Cancelled', 'Refunded'].includes(orderStatusOf(o))
@@ -197,7 +204,7 @@ const filteredOrders = computed(() => {
   return orders
 })
 /** The rows the search leaves: what is counted, exported and added by Select all. Worked out once per search: the list holds tens of thousands of orders. */
-const shownOrders = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+const shownOrders = computed(() => matchingRows(filteredOrders.value, tableHeaders.value, search.value))
 
 /** The chip a subscription order carries in the order cell; none on a one-time order. */
 const ORDER_KIND_CHIPS: Partial<Record<OrderKind, string>> = {
@@ -363,7 +370,7 @@ function exportOrders() {
     { title: 'Fulfillment Status', value: fulfillmentStatusOf },
     { title: 'Payment Status', value: 'paymentStatus' },
     { title: 'Status', value: orderStatusOf },
-    { title: 'Sales Channel', value: 'salesChannel' },
+    { title: 'Sales Channel', value: channelLabel },
     { title: 'Tags', value: (o) => o.tags.join('; ') },
   ])
   notify(`Exported ${ordersText(shownOrders.value.length)}`)
@@ -377,7 +384,7 @@ function exportOrders() {
       :eyebrow="posMode ? 'Retail · Sell' : 'Commerce · Orders'"
       :title="posMode ? 'Transactions' : 'Sales Orders'"
       :subtitle="posMode
-        ? `${baseOrders.length} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
+        ? `${baseOrders.length.toLocaleString('en-US')} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
         : `${accountOrders.length.toLocaleString('en-US')} ${accountOrders.length === 1 ? 'order' : 'orders'} on record · Gross sales $${Math.round(accountOrders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
     >
       <template #actions>
@@ -397,7 +404,7 @@ function exportOrders() {
         :quick-filter="statusQuickFilter"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
-        :headers="headers"
+        :headers="tableHeaders"
         :active-filters="activeFilterEntries"
         :total-count="shownOrders.length"
         @remove-filter="removeFilter"
@@ -438,8 +445,9 @@ function exportOrders() {
         v-model="selected"
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="filteredOrders"
+        :items="shownOrders"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         show-expand
@@ -476,6 +484,16 @@ function exportOrders() {
               @click.stop
             >{{ item.orderNumber }}</router-link>
             <v-chip v-if="!posMode && ORDER_KIND_CHIPS[orderKind(item.tags)]" size="x-small" variant="tonal" label prepend-icon="repeat">{{ ORDER_KIND_CHIPS[orderKind(item.tags)] }}</v-chip>
+            <!-- What has no room for its own column is said here. -->
+            <span v-if="folded('customer.name')" class="ord-customer">{{ item.customer.name }}</span>
+            <span v-if="folded('date')" class="text-caption text-medium-emphasis">{{ calendarDay(item.date) }}</span>
+            <span v-if="posMode && item.pos && folded('pos.locationId')" class="text-caption text-medium-emphasis">{{ retail.locationName(item.pos.locationId) }}</span>
+            <span v-if="folded('total')" class="mp-money text-body-2" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total, item.currency).formatted }}</span>
+            <MpStatusChip v-if="folded('status')" :status="orderStatusOf(item)" type="order" size="sm" />
+            <span v-if="folded('status') && partlyRefunded(item)" class="ord-dot-label">
+              <span class="ord-dot" :style="{ background: paymentDots[item.paymentStatus] }" />
+              {{ item.paymentStatus }}
+            </span>
           </div>
         </template>
 
@@ -484,9 +502,9 @@ function exportOrders() {
           <span class="text-medium-emphasis text-body-2 text-no-wrap">{{ calendarDay(item.date) }}</span>
         </template>
 
-        <!-- Customer — ink-strong name; email lives in the expanded row -->
+        <!-- Customer — ink-strong name; email lives in the expanded row. A narrow table lets it wrap. -->
         <template v-slot:item.customer.name="{ item }">
-          <span class="ord-customer text-no-wrap">{{ item.customer.name }}</span>
+          <span class="ord-customer" :class="{ 'text-no-wrap': !posMode && isVisible('date') }">{{ item.customer.name }}</span>
         </template>
 
         <!-- Items count — right-aligned tabular figure -->
@@ -497,13 +515,13 @@ function exportOrders() {
         <!-- Total — .mp-money with demoted cents; struck through when no longer collected -->
         <template v-slot:item.total="{ item }">
           <span class="mp-money font-weight-semibold text-no-wrap" :class="{ 'mp-strike': isVoidedTotal(item) }">
-            {{ money(item.total, item.currency).symbol }}{{ money(item.total, item.currency).integer }}<span v-if="money(item.total, item.currency).cents !== '00'" class="mp-money__cents">.{{ money(item.total, item.currency).cents }}</span>
+            {{ money(item.total, item.currency).symbol }}{{ money(item.total, item.currency).integer }}<span class="mp-money__cents">.{{ money(item.total, item.currency).cents }}</span>
           </span>
         </template>
 
         <!-- Fulfillment — quiet dot + label (order status keeps the chip) -->
         <template v-slot:item.fulfillmentStatus="{ item }">
-          <span class="ord-dot-label text-no-wrap">
+          <span class="ord-dot-label">
             <span class="ord-dot" :style="{ background: fulfillmentDots[fulfillmentStatusOf(item)] ?? 'var(--text-disabled)' }" />
             {{ fulfillmentStatusOf(item) }}
           </span>
@@ -519,12 +537,18 @@ function exportOrders() {
 
         <!-- Order Status -->
         <template v-slot:item.status="{ item }">
-          <MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" />
+          <div class="d-flex flex-column align-start ga-1">
+            <MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" />
+            <span v-if="partlyRefunded(item)" class="ord-dot-label">
+              <span class="ord-dot" :style="{ background: paymentDots[item.paymentStatus] }" />
+              {{ item.paymentStatus }}
+            </span>
+          </div>
         </template>
 
         <!-- Sales Channel -->
         <template v-slot:item.salesChannel="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ item.salesChannel }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ channelLabel(item) }}</span>
         </template>
 
         <!-- POS register context -->
@@ -598,7 +622,7 @@ function exportOrders() {
                     </div>
                   </div>
                   <v-spacer />
-                  <div class="d-flex gap-2 flex-shrink-0">
+                  <div class="d-flex gap-2 flex-sm-shrink-0">
                     <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="package-check" :disabled="!store.fulfillStateOf(item).allowed" @click="markFulfilled(item)">Mark Fulfilled</v-btn>
                     <v-btn variant="flat" color="surface" size="small" class="text-none" prepend-icon="printer" @click="printInvoice(item)">Print Invoice</v-btn>
                     <v-btn variant="text" color="primary" size="small" class="text-none" append-icon="arrow-right" @click="goToOrder(item.id)">Open</v-btn>
@@ -624,10 +648,10 @@ function exportOrders() {
                         </td>
                         <td class="ord-num text-medium-emphasis">{{ li.qty }}</td>
                         <td class="ord-num text-medium-emphasis">
-                          <span class="mp-money">{{ money(li.price, item.currency).symbol }}{{ money(li.price, item.currency).integer }}<span v-if="money(li.price, item.currency).cents !== '00'" class="mp-money__cents">.{{ money(li.price, item.currency).cents }}</span></span>
+                          <span class="mp-money">{{ money(li.price, item.currency).symbol }}{{ money(li.price, item.currency).integer }}<span class="mp-money__cents">.{{ money(li.price, item.currency).cents }}</span></span>
                         </td>
                         <td class="ord-num ord-exp__linetotal">
-                          <span class="mp-money">{{ lineTotal(li.qty, li.price, item.currency).symbol }}{{ lineTotal(li.qty, li.price, item.currency).integer }}<span v-if="lineTotal(li.qty, li.price, item.currency).cents !== '00'" class="mp-money__cents">.{{ lineTotal(li.qty, li.price, item.currency).cents }}</span></span>
+                          <span class="mp-money">{{ lineTotal(li.qty, li.price, item.currency).symbol }}{{ lineTotal(li.qty, li.price, item.currency).integer }}<span class="mp-money__cents">.{{ lineTotal(li.qty, li.price, item.currency).cents }}</span></span>
                         </td>
                       </tr>
                     </tbody>
@@ -638,7 +662,7 @@ function exportOrders() {
                     <div v-for="(row, i) in totalRows(item)" :key="i" class="ord-exp__total-line"><span>{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount), item.currency).formatted }}</span></div>
                     <div class="ord-exp__total-line ord-exp__total-line--grand">
                       <span>Order total</span>
-                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(String(orderTotal(item)), item.currency).symbol }}{{ money(String(orderTotal(item)), item.currency).integer }}<span v-if="money(String(orderTotal(item)), item.currency).cents !== '00'" class="mp-money__cents">.{{ money(String(orderTotal(item)), item.currency).cents }}</span></span>
+                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(String(orderTotal(item)), item.currency).symbol }}{{ money(String(orderTotal(item)), item.currency).integer }}<span class="mp-money__cents">.{{ money(String(orderTotal(item)), item.currency).cents }}</span></span>
                     </div>
                   </div>
 
@@ -653,10 +677,10 @@ function exportOrders() {
         </template>
         <template #no-data>
           <MpEmptyState
-            v-if="search || activeFilterEntries.length"
+            v-if="search || activeFilterEntries.length || activeTab !== 'all'"
             icon="search"
-            title="No orders match your search"
-            description="Adjust your search or filters to see more."
+            title="No orders match"
+            description="Try another status, search or filter to see more."
           />
           <MpEmptyState
             v-else
@@ -706,9 +730,14 @@ function exportOrders() {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 :deep(.v-data-table thead th) {
   white-space: nowrap;
+}
+
+/* The opened row wraps by the table's own width: Da Vinci docked beside it narrows it and not the window. */
+.orders-table {
+  container-type: inline-size;
 }
 
 /* Row click navigates to the order detail */
@@ -872,5 +901,38 @@ function exportOrders() {
   background: var(--surface-primary);
   font-size: var(--mp-fontSize-12);
   color: var(--on-surface-muted);
+}
+
+/* In a narrow table the opened row stays inside it: what stood side by side wraps. */
+@container (max-width: #{$mp-layout-tableColumnsLg}) {
+  .ord-exp__bar,
+  .ord-exp__bar > .d-flex,
+  .ord-exp__meta {
+    flex-wrap: wrap;
+  }
+  .ord-exp__bar {
+    gap: var(--mp-space-12);
+  }
+  .ord-exp__meta {
+    gap: var(--mp-space-12) var(--mp-space-20);
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* On a phone it is drawn tighter as well. */
+@container (max-width: #{$mp-layout-breakpointCompact}) {
+  .ord-exp__bar,
+  .ord-exp__items {
+    padding-inline: var(--mp-component-card-paddingCompact);
+  }
+  .ord-exp__table th,
+  .ord-exp__table td {
+    padding-inline: var(--mp-space-4);
+  }
+  .ord-exp__sku {
+    display: block;
+    margin-left: 0;
+  }
 }
 </style>

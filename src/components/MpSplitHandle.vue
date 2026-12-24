@@ -157,6 +157,23 @@ function onKeydown(event: KeyboardEvent) {
   background: var(--focus-ring);
 }
 
+/* No pointer to hover with: the grip shows where to drag. */
+@media (hover: none) {
+  .mp-split-handle__grip { opacity: 1; }
+}
+/* A finger's width to catch, over the panes' edges, without moving them apart. */
+@media (pointer: coarse) {
+  .mp-split-handle { z-index: 1; }
+  .mp-split-handle::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: var(--mp-component-control-height);
+    transform: translateX(-50%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mp-split-handle__grip { transition: none; }
 }

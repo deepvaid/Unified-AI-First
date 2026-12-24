@@ -84,7 +84,7 @@ const { barGradient } = useBarGradients(resolvedTheme)
 .barlist-widget__rows {
   display: flex;
   flex-direction: column;
-  gap: var(--mp-space-14);
+  gap: var(--mp-space-12);
   /* Absorb the fixed grid row's spare height evenly between rows. */
   flex: 1 1 auto;
   justify-content: space-evenly;

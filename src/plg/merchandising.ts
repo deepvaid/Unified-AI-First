@@ -8,7 +8,7 @@
  * trial does. This is the one place that knows; pages ask `includes` and `limitOf`.
  */
 import type { PlanTier, PlgAccountState } from '../stores/usePlg.ts'
-import { trialOver } from './plan.ts'
+import { cloudsOnTrial } from './plan.ts'
 
 export type MerchTier = 'basic' | PlanTier
 /** What a store runs on: a package, or the account's free trial. */
@@ -233,5 +233,6 @@ export function merchPlanOf(state: PlgAccountState | undefined, signedUp: boolea
   const bought = state?.merchandising?.[channelId]?.tier
   if (bought) return bought
   if (!signedUp || !state) return 'enterprise'
-  return state.mode === 'trial' && !trialOver(state, now) ? 'trial' : 'basic'
+  // The trial is Commerce's: it goes on when another cloud was bought early, and ends with the trial or a Commerce plan.
+  return cloudsOnTrial(state, signedUp, now).includes('commerce') ? 'trial' : 'basic'
 }

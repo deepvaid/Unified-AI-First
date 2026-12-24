@@ -5,7 +5,7 @@ import { useSalesChannelsStore, type MarketplaceChoices, type SalesChannel } fro
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { marketplaceFor, type Marketplace } from '@/marketplace/catalog'
 import { channelStatusFor, connectionStateOf, type ConnectionState, type MarketplaceConnection } from '@/marketplace/connection'
-import { countListings, listedIndexes, listingsFor, type Listing } from '@/marketplace/listings'
+import { RETRY_SETTLE_MS, countListings, listedIndexes, listingsFor, neededDetail, type Listing, type NeededDetail } from '@/marketplace/listings'
 import {
   cancellationsFor, fulfilmentUpdatesFor, placedAt, returnsFor,
   type FulfilmentUpdate, type MarketplaceCancellation, type MarketplaceReturn,
@@ -34,18 +34,32 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
 
   const stored = readMarketplaceRecord(browserStorage())
   const retried = ref<Record<string, Record<number, string>>>(stored.retried)
+  const refused = ref<Record<string, Record<number, string>>>(stored.refused)
   const events = ref<Record<string, ActivityEntry[]>>(stored.events)
 
   /** Keeps retries and events; the channels connected here are kept by useSalesChannels. */
   function save(): void {
     const record = readMarketplaceRecord(browserStorage())
-    writeMarketplaceRecord(browserStorage(), { ...record, retried: retried.value, events: events.value })
+    writeMarketplaceRecord(browserStorage(), { ...record, retried: retried.value, refused: refused.value, events: events.value })
   }
 
   const marketplaceOf = (channel: MarketplaceChannel): Marketplace => marketplaceFor(channel.marketplace.marketplaceId)!
 
+  /** Whether a product has what a marketplace asks for: a weight above 0, a country of origin. */
+  function hasDetail(productIndex: number, detail: NeededDetail): boolean {
+    const value = commerce.products.find((product) => product.id === 1000 + productIndex)?.detail?.[detail] ?? ''
+    return detail === 'weight' ? Number(value) > 0 : value.trim() !== ''
+  }
+
   function listings(channel: MarketplaceChannel, now: number): Listing[] {
-    return listingsFor({ channelId: channel.id, marketplace: marketplaceOf(channel), connection: channel.marketplace, retriedAt: retried.value[channel.id] }, now)
+    return listingsFor({
+      channelId: channel.id,
+      marketplace: marketplaceOf(channel),
+      connection: channel.marketplace,
+      retriedAt: retried.value[channel.id],
+      refusedAt: refused.value[channel.id],
+      hasDetail,
+    }, now)
   }
 
   /** The marketplaces that list a product, by its id in the shop's catalogue: what the Products filter and the product's page say. */
@@ -54,8 +68,9 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
       isMarketplaceChannel(channel) && listedIndexes(channel.marketplace).includes(productId - 1000))
   }
 
+  /** By the answers a retry is waiting for: a sync issue does not go and come back while a listing that is still wrong is sent. */
   function connectionState(channel: MarketplaceChannel, now: number): ConnectionState {
-    return connectionStateOf(channel.marketplace, countListings(listings(channel, now)).failed, now)
+    return connectionStateOf(channel.marketplace, countListings(listings(channel, now + RETRY_SETTLE_MS)).failed, now)
   }
 
   /** The channel's orders, newest first (the order store keeps them newest first). */
@@ -95,6 +110,7 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
       fulfilments: fulfilmentUpdatesFor(channelOrders, marketplace, now),
       returns: returnsFor(channelOrders, marketplace, now),
       cancellations: cancellationsFor(channelOrders, marketplace, now),
+      refusedAt: refused.value[channel.id],
       extra: events.value[channel.id],
     }, now)
   }
@@ -109,11 +125,20 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
     salesChannels.setMarketplaceState(channel.id, { ...channelStatusFor(connectionState(channel, now)), ...(lastSyncAt ? { lastSyncAt } : {}) })
   }
 
-  /** Sends rejected listings to the marketplace again; each waits for its answer (RETRY_SETTLE_MS). */
+  /**
+   * Sends rejected listings to the marketplace again; each waits for its answer (RETRY_SETTLE_MS). It is
+   * accepted when its product has the missing detail by now, else rejected again. An accepted one stays so.
+   */
   function retry(channel: MarketplaceChannel, productIndexes: readonly number[]): void {
     if (!productIndexes.length) return
     const at = new Date().toISOString()
-    retried.value = { ...retried.value, [channel.id]: { ...retried.value[channel.id], ...Object.fromEntries(productIndexes.map((index) => [index, at])) } }
+    // The feed works rejections out from the listings that are rejected now: those of these listings are kept as they were.
+    const rejected = activity(channel, Date.parse(at)).filter((entry) => productIndexes.some((index) => entry.id === `failure:${index}` || entry.id.startsWith(`failure:${index}:`)))
+      .filter((entry) => !events.value[channel.id]?.some((kept) => kept.id === entry.id))
+    if (rejected.length) events.value = { ...events.value, [channel.id]: [...rejected, ...(events.value[channel.id] ?? [])] }
+    const sent = (fixed: boolean) => Object.fromEntries(productIndexes.filter((index) => hasDetail(index, neededDetail(channel.id, index)) === fixed).map((index) => [index, at]))
+    retried.value = { ...retried.value, [channel.id]: { ...retried.value[channel.id], ...sent(true) } }
+    refused.value = { ...refused.value, [channel.id]: { ...refused.value[channel.id], ...sent(false) } }
     const count = productIndexes.length
     addEvent(channel.id, { at, kind: 'products', text: `Sent ${count} ${count === 1 ? 'listing' : 'listings'} to ${marketplaceOf(channel).label} again` })
     save()
@@ -140,8 +165,10 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
   /** Clears what this browser kept for a channel that was disconnected. */
   function forget(channelId: string): void {
     const { [channelId]: _retried, ...otherRetries } = retried.value
+    const { [channelId]: _refused, ...otherRefusals } = refused.value
     const { [channelId]: _events, ...otherEvents } = events.value
     retried.value = otherRetries
+    refused.value = otherRefusals
     events.value = otherEvents
     save()
   }

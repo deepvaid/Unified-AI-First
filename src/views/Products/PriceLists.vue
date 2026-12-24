@@ -51,7 +51,7 @@ const headers = [
   { title: 'Sales channel', key: 'salesChannel', sortable: true, hideBelow: 'lg' as const },
   { title: 'Audience', key: 'audienceValue', hideBelow: 'lg' as const },
   { title: 'Schedule', key: 'startDate', sortable: true, hideBelow: 'md' as const },
-  { title: 'Adjustment', key: 'percentage', align: 'end' as const, sortable: true },
+  { title: 'Adjustment', key: 'percentage', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true, hideBelow: 'md' as const },
   { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
@@ -60,7 +60,8 @@ const headers = [
 // Manual hides from the toolbar's column menu, merged with the responsive
 // tiers above so the two cannot fight. Without this the menu was inert.
 const hiddenColumns = ref<string[]>([])
-const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes(key)
 
 const channels = computed(() => {
   const fromStore = salesChannels.channelsForAccount(accountId.value).map((c) => c.name)
@@ -190,6 +191,9 @@ function doDelete() {
           <div class="py-1">
             <router-link :to="`${basePath}/${item.id}`" class="mp-link text-body-2">{{ item.title }}</router-link>
             <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate pl-desc">{{ item.description }}</div>
+            <!-- Said here where there is no room for the column; one turned off in the column menu stays off. -->
+            <div v-if="folded('percentage')" class="text-body-2">{{ item.adjustment === 'Decrease' ? '−' : '+' }}{{ item.percentage }}%</div>
+            <div v-if="folded('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
           </div>
         </template>
         <template #item.audienceValue="{ item }">
@@ -221,6 +225,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="tag"
             :title="hasFilters ? 'No price lists match your filters' : 'No price lists yet'"
             :description="hasFilters ? 'Try a different search term or clear your filters.' : 'A price list adjusts prices for a sales channel and audience over a scheduled window.'"

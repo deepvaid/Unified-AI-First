@@ -49,7 +49,7 @@ const trendUp = computed(() => props.trendPositive !== false)
 
     <div class="d-flex align-start ga-3 flex-grow-1">
       <div class="min-width-0 flex-grow-1">
-        <div class="mp-kpi-card__value">
+        <div class="mp-kpi-card__value" :style="{ '--mp-kpi-chars': String(value).length }">
           <slot name="value">
             <span :class="emphasis === 'prominent' ? 'mp-kpi-value--hero' : 'mp-kpi-value'">{{ value }}</span>
           </slot>
@@ -124,6 +124,13 @@ const trendUp = computed(() => props.trendPositive !== false)
 /* Wrapper owns the ink color; the .mp-kpi-value / --hero utility owns size + tabular figures. */
 .mp-kpi-card__value {
   color: rgb(var(--v-theme-on-surface));
+  container-type: inline-size;
+}
+
+/* A long figure in a narrow card is set smaller, to its line: a character is about 0.64 of the type size.
+   It never goes under a size that can be read; past that it wraps. */
+.mp-kpi-card__value .mp-kpi-value {
+  font-size: clamp(var(--mp-fontSize-16), calc(100cqi / (var(--mp-kpi-chars) * 0.64)), var(--mp-text-kpiValue-fontSize));
 }
 
 .mp-kpi-card__trend--positive,

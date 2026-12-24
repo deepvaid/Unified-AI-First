@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import { useElementSize } from '@/composables/useElementSize'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
@@ -39,7 +40,7 @@ import { useCheckoutSettings } from './storefrontCheckoutSettings'
 // centre or end, the merchant's own logo picture, or no logo there (it may be in the order
 // summary or the form instead).
 
-defineProps<{ torqline?: boolean }>()
+const props = defineProps<{ torqline?: boolean }>()
 const storefront = inject(STOREFRONT)!
 const route = useRoute()
 const router = useRouter()
@@ -76,6 +77,8 @@ watch(() => route.fullPath, () => {
 const openPanel = ref<number | null>(null)
 const pinned = ref(false)
 const navEl = ref<HTMLElement | null>(null)
+/** The sections drawing's menu is drawn in a list of parts, where a plain ref would be a list too. */
+const setNav = (el: unknown): void => { navEl.value = el as HTMLElement | null }
 let leaving: ReturnType<typeof setTimeout> | undefined
 
 function closePanel(): void {
@@ -178,6 +181,17 @@ const wishLabel = computed(() => wishlistLinkLabel(wishCount.value))
 const sellsParts = computed(() => storefront.sellsParts.value)
 const vehicleText = computed(() => (storefront.vehicle.value ? vehicleLabel(storefront.vehicle.value) : 'Select vehicle'))
 const vehicleName = computed(() => (storefront.vehicle.value ? `${vehicleText.value}, change vehicle` : undefined))
+
+/**
+ * The bar's parts after the wordmark, in the order the eye reads them, so Tab does too. Torqline has
+ * its menu in a second row under the rest; on a phone, search and the vehicle are that second row.
+ */
+const { width } = useDisplay()
+const barParts = computed(() => (!props.torqline
+  ? ['menu', 'trade', 'vehicle', 'search', 'tools']
+  : width.value <= 900
+    ? ['trade', 'tools', 'search', 'vehicle', 'menu']
+    : ['search', 'vehicle', 'trade', 'tools', 'menu']))
 
 /**
  * The drawer's links: the store's phone menu, the shop's own links (those the
@@ -326,100 +340,102 @@ function onMenuClosed(): void {
             <span>{{ chrome.wordmark }}</span>
           </StorefrontAnchor>
 
-          <!-- One menu for Inline and Centered: Centered puts it in a second row, under the wordmark. -->
-          <nav
-            v-if="menuStyle !== 'minimal' && chrome.nav.length"
-            ref="navEl"
-            class="sfh__nav"
-            :class="{ 'sfh__nav--panels': hasPanels }"
-            aria-label="Main"
-            @keydown.esc="onNavEscape"
-          >
-            <template v-for="(item, index) in chrome.nav" :key="item.label">
-              <div
-                v-if="item.menu"
-                class="sf-nav__group"
-                @pointerenter="$event.pointerType === 'mouse' && onPointerEnter(index)"
-                @pointerleave="$event.pointerType === 'mouse' && onPointerLeave()"
-                @focusout="onGroupFocusOut"
-              >
-                <button
-                  type="button"
-                  class="sf-nav__trigger sfh__trigger"
-                  :aria-expanded="openPanel === index"
-                  :aria-controls="`sf-mega-${index}`"
-                  @click="onTrigger(index)"
+          <template v-for="part in barParts" :key="part">
+            <!-- One menu for Inline and Centered: Centered puts it in a second row, under the wordmark. -->
+            <nav
+              v-if="part === 'menu' && menuStyle !== 'minimal' && chrome.nav.length"
+              :ref="setNav"
+              class="sfh__nav"
+              :class="{ 'sfh__nav--panels': hasPanels }"
+              aria-label="Main"
+              @keydown.esc="onNavEscape"
+            >
+              <template v-for="(item, index) in chrome.nav" :key="item.label">
+                <div
+                  v-if="item.menu"
+                  class="sf-nav__group"
+                  @pointerenter="$event.pointerType === 'mouse' && onPointerEnter(index)"
+                  @pointerleave="$event.pointerType === 'mouse' && onPointerLeave()"
+                  @focusout="onGroupFocusOut"
                 >
-                  <span class="sfh__link-text">{{ item.label }}</span>
-                  <v-icon size="16" aria-hidden="true">chevron-down</v-icon>
-                </button>
-                <StorefrontMegaPanel :menu="item.menu" :panel-id="`sf-mega-${index}`" :open="openPanel === index" />
-              </div>
-              <StorefrontAnchor v-else :href="item.href" class="sfh__link">{{ item.label }}</StorefrontAnchor>
-            </template>
-          </nav>
+                  <button
+                    type="button"
+                    class="sf-nav__trigger sfh__trigger"
+                    :aria-expanded="openPanel === index"
+                    :aria-controls="`sf-mega-${index}`"
+                    @click="onTrigger(index)"
+                  >
+                    <span class="sfh__link-text">{{ item.label }}</span>
+                    <v-icon size="16" aria-hidden="true">chevron-down</v-icon>
+                  </button>
+                  <StorefrontMegaPanel :menu="item.menu" :panel-id="`sf-mega-${index}`" :open="openPanel === index" />
+                </div>
+                <StorefrontAnchor v-else :href="item.href" class="sfh__link">{{ item.label }}</StorefrontAnchor>
+              </template>
+            </nav>
 
-          <StorefrontAnchor v-if="torqline && storefront.trade.settings.value.enabled"
-            class="sfh__trade" :href="storefront.trade.buyer.value ? '/quick-order' : '/trade/apply'">
-            <v-icon size="18" aria-hidden="true">briefcase-business</v-icon>
-            {{ storefront.trade.buyer.value ? 'Quick order' : 'Business accounts' }}
-          </StorefrontAnchor>
-          <button
-            v-if="sellsParts"
-            type="button"
-            class="sfh__vehicle sfh__vehicle--inline"
-            aria-haspopup="dialog"
-            :aria-label="vehicleName"
-            @click="storefront.chooseVehicle()"
-          >
-            <v-icon size="18" aria-hidden="true">car-front</v-icon>
-            <span class="sfh__vehicle-text">{{ torqline && !storefront.vehicle.value ? 'Vehicle' : vehicleText }}</span>
-            <v-icon size="16" aria-hidden="true">chevron-down</v-icon>
-          </button>
-
-          <form v-if="searchField" class="sfh__search sfh__search--bar" role="search" @submit.prevent="search">
-            <span class="sfh__field">
-              <input
-                v-model="query"
-                type="search"
-                class="sfh__field-input"
-                :placeholder="chrome.searchPlaceholder"
-                aria-label="Search the store"
-                enterkeyhint="search"
-                autocomplete="off"
-              >
-              <button type="submit" class="sfh__field-go" aria-label="Search">
-                <v-icon size="20" aria-hidden="true">search</v-icon>
-              </button>
-            </span>
-          </form>
-
-          <div class="sfh__tools">
-            <StorefrontAnchor v-if="searchable && !searchField" href="/search" class="sfh__icon" aria-label="Search" @click="onSearchIcon">
-              <v-icon size="22" aria-hidden="true">search</v-icon>
-            </StorefrontAnchor>
-            <StorefrontAnchor v-if="hasAccount" :href="chrome.accountHref ?? '/user/login'" class="sfh__icon sfh__icon--account" aria-label="Account">
-              <v-icon size="22" aria-hidden="true">user-round</v-icon>
-            </StorefrontAnchor>
-            <StorefrontAnchor v-if="storefront.wishlist.value" href="/wishlist" class="sfh__icon sfh__wish" :aria-label="wishLabel">
-              <v-icon size="22" aria-hidden="true">heart</v-icon>
-              <span v-if="wishCount" class="sfh__count" aria-hidden="true">{{ wishCount > 99 ? '99+' : wishCount }}</span>
-            </StorefrontAnchor>
-            <StorefrontAnchor href="/cart-page" class="sfh__icon sfh__cart" :aria-label="cartLabel">
-              <v-icon size="22" aria-hidden="true">shopping-bag</v-icon>
-              <span v-if="cartCount" class="sfh__count" aria-hidden="true">{{ cartCount > 99 ? '99+' : cartCount }}</span>
+            <StorefrontAnchor v-if="part === 'trade' && torqline && storefront.trade.settings.value.enabled"
+              class="sfh__trade" :href="storefront.trade.buyer.value ? '/quick-order' : '/trade/apply'">
+              <v-icon size="18" aria-hidden="true">briefcase-business</v-icon>
+              {{ storefront.trade.buyer.value ? 'Quick order' : 'Business accounts' }}
             </StorefrontAnchor>
             <button
+              v-if="part === 'vehicle' && sellsParts"
               type="button"
-              class="sfh__icon sfh__menu"
-              aria-label="Menu"
+              class="sfh__vehicle sfh__vehicle--inline"
               aria-haspopup="dialog"
-              :aria-expanded="menuOpen"
-              @click="menuOpen = true"
+              :aria-label="vehicleName"
+              @click="storefront.chooseVehicle()"
             >
-              <v-icon size="24" aria-hidden="true">menu</v-icon>
+              <v-icon size="18" aria-hidden="true">car-front</v-icon>
+              <span class="sfh__vehicle-text">{{ torqline && !storefront.vehicle.value ? 'Vehicle' : vehicleText }}</span>
+              <v-icon size="16" aria-hidden="true">chevron-down</v-icon>
             </button>
-          </div>
+
+            <form v-if="part === 'search' && searchField" class="sfh__search sfh__search--bar" role="search" @submit.prevent="search">
+              <span class="sfh__field">
+                <input
+                  v-model="query"
+                  type="search"
+                  class="sfh__field-input"
+                  :placeholder="chrome.searchPlaceholder"
+                  aria-label="Search the store"
+                  enterkeyhint="search"
+                  autocomplete="off"
+                >
+                <button type="submit" class="sfh__field-go" aria-label="Search">
+                  <v-icon size="20" aria-hidden="true">search</v-icon>
+                </button>
+              </span>
+            </form>
+
+            <div v-if="part === 'tools'" class="sfh__tools">
+              <StorefrontAnchor v-if="searchable && !searchField" href="/search" class="sfh__icon" aria-label="Search" @click="onSearchIcon">
+                <v-icon size="22" aria-hidden="true">search</v-icon>
+              </StorefrontAnchor>
+              <StorefrontAnchor v-if="hasAccount" :href="chrome.accountHref ?? '/user/login'" class="sfh__icon sfh__icon--account" aria-label="Account">
+                <v-icon size="22" aria-hidden="true">user-round</v-icon>
+              </StorefrontAnchor>
+              <StorefrontAnchor v-if="storefront.wishlist.value" href="/wishlist" class="sfh__icon sfh__wish" :aria-label="wishLabel">
+                <v-icon size="22" aria-hidden="true">heart</v-icon>
+                <span v-if="wishCount" class="sfh__count" aria-hidden="true">{{ wishCount > 99 ? '99+' : wishCount }}</span>
+              </StorefrontAnchor>
+              <StorefrontAnchor href="/cart-page" class="sfh__icon sfh__cart" :aria-label="cartLabel">
+                <v-icon size="22" aria-hidden="true">shopping-bag</v-icon>
+                <span v-if="cartCount" class="sfh__count" aria-hidden="true">{{ cartCount > 99 ? '99+' : cartCount }}</span>
+              </StorefrontAnchor>
+              <button
+                type="button"
+                class="sfh__icon sfh__menu"
+                aria-label="Menu"
+                aria-haspopup="dialog"
+                :aria-expanded="menuOpen"
+                @click="menuOpen = true"
+              >
+                <v-icon size="24" aria-hidden="true">menu</v-icon>
+              </button>
+            </div>
+          </template>
         </div>
       </div>
 

@@ -13,7 +13,8 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/image_groups — "Optimize On Open" image groups
 // (open-time image swaps). List with folders + bulk select; groups are built
@@ -58,10 +59,12 @@ const activeFilterEntries = computed(() => {
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Created At', key: 'createdAt', sortable: true },
-  { title: 'Updated At', key: 'updatedAt', sortable: true },
+  { title: 'Created At', key: 'createdAt', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const shownGroups = computed(() => matchingRows(visibleGroups.value, headers, search.value))
 
 function openEditor(group?: ImageGroup) {
   router.push(group
@@ -101,7 +104,7 @@ function doDelete() {
         v-model:search="search"
         title="Image groups"
         search-placeholder="Search image groups"
-        :total-count="matchingCount(visibleGroups, headers, search)"
+        :total-count="shownGroups.length"
         :active-filters="activeFilterEntries"
         @remove-filter="selectedFolderId = null"
         @clear-filters="selectedFolderId = null"
@@ -119,9 +122,10 @@ function doDelete() {
 
       <v-data-table
         v-model="selected"
-        :headers="headers"
-        :items="visibleGroups"
+        :headers="visibleHeaders"
+        :items="shownGroups"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover
@@ -152,6 +156,9 @@ function doDelete() {
           <div v-if="item.folderId" class="text-caption text-medium-emphasis">
             {{ foldersStore.getFolder(item.folderId)?.name }}
           </div>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">Created {{ item.createdAt }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
         <template v-slot:item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Image group actions" :itemLabel="item.name">
@@ -162,6 +169,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="images"
             :title="search || selectedFolderId ? 'No image groups match your filters' : 'No image groups yet'"
             :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Swap an email image at open time — a default image until it expires, then the expiry image.'"

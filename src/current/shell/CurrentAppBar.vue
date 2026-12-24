@@ -3,13 +3,14 @@
 // Find or Ask, Quick create, the notification centre, Settings, the DaVinci pill and the user menu.
 // Its parts wear the same classes as this app's AppBar (styles/_appbar-parts.scss), so the shell
 // skins dress both alike. Every link stays inside /current.
-import { computed, defineAsyncComponent, mergeProps, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, mergeProps, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpHeader from '@/components/layout/MpHeader.vue'
 import MpSearchBar from '@/components/MpSearchBar.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
 import PlgTrialChip from '@/components/plg/PlgTrialChip.vue'
 import { useTrialAccount } from '../kit/trialAccount'
@@ -26,6 +27,24 @@ const { account: trialAccount } = useTrialAccount()
 // captured (docs/current-app/gaps.md), so the panel stays closed.
 const searchQuery = ref('')
 const searchOpen = computed({ get: () => false, set: () => {} })
+
+// A phone has no room for the field beside the menu button: a search button opens it in place of the bar,
+// and it goes when the focus leaves it.
+const phoneSearch = ref(false)
+const searchGroup = ref<HTMLElement | null>(null)
+async function openPhoneSearch() {
+  phoneSearch.value = true
+  await nextTick()
+  searchGroup.value?.querySelector('input')?.focus()
+}
+async function closePhoneSearch() {
+  phoneSearch.value = false
+  await nextTick()
+  searchGroup.value?.querySelector<HTMLElement>('.appbar-search-btn')?.focus()
+}
+function onSearchFocusout(event: FocusEvent) {
+  if (!searchGroup.value?.contains(event.relatedTarget as Node | null)) phoneSearch.value = false
+}
 
 const a = (path: string) => cur(`/accounts/${props.accountId}${path}`)
 const createItems = computed(() => [
@@ -52,6 +71,8 @@ const chatPath = cur('/davinci/chat')
 const assistantOpen = ref(false)
 const assistantHover = ref(false)
 const dockOpen = defineModel<boolean>('dockOpen', { required: true })
+// The menu, where it is a drawer (a phone, an upright tablet).
+const mobileNav = useMobileNav()
 const { smAndDown } = useDisplay()
 // Vuetify reserves the visible panel plus the right gutter on desktop only.
 const dockWidth = Number.parseInt(mp_layout_copilotWidth, 10) + Number.parseInt(mp_space_12, 10)
@@ -77,9 +98,19 @@ function askDaVinci() {
 </script>
 
 <template>
-  <MpHeader class="current-bar">
+  <MpHeader class="current-bar" :class="{ 'current-bar--search': phoneSearch }">
     <template #start>
-      <div class="appbar-search-group">
+      <div ref="searchGroup" class="appbar-search-group" @focusout="onSearchFocusout" @keydown.esc="phoneSearch && closePhoneSearch()">
+        <button
+          type="button"
+          class="appbar-hamburger-btn"
+          aria-label="Open navigation menu"
+          aria-controls="app-sidebar"
+          :aria-expanded="mobileNav.mobileNavOpen.value"
+          @click="mobileNav.toggle()"
+        >
+          <v-icon size="20">menu</v-icon>
+        </button>
         <MpSearchBar
           v-model="searchQuery"
           v-model:open="searchOpen"
@@ -88,6 +119,13 @@ function askDaVinci() {
           ariaLabel="Search"
           shortcut="K"
         />
+        <button type="button" class="appbar-mobile-search-btn appbar-search-btn" aria-label="Search" @click="openPhoneSearch">
+          <v-icon size="20">search</v-icon>
+        </button>
+        <!-- The press must not take the focus from the field first: the field would go, and the press land on what is under it. -->
+        <button type="button" class="appbar-mobile-search-btn appbar-search-close" aria-label="Close search" @mousedown.prevent @click="closePhoneSearch">
+          <v-icon size="20">x</v-icon>
+        </button>
       </div>
     </template>
 
@@ -262,6 +300,39 @@ function askDaVinci() {
 
   .current-bar :deep(.cur-avatar) {
     flex-shrink: 0;
+  }
+}
+
+/* A phone: a search button in the field's place, and the field in place of the whole bar while it is open. */
+@media (max-width: $mp-layout-tableColumnsSm - 1px) {
+  /* Seven buttons fit a 320 window only this close. (The utility class of the inset is !important itself.) */
+  .current-bar :deep(.mp-appbar-shell) {
+    gap: var(--mp-space-4);
+    padding-inline: var(--mp-space-8) !important;
+  }
+
+  .current-bar .appbar-search-group {
+    gap: var(--mp-space-4);
+    max-width: none;
+  }
+
+  .current-bar:not(.current-bar--search) .appbar-search-group {
+    flex: 0 0 auto;
+    margin-inline-end: auto;
+  }
+
+  .current-bar:not(.current-bar--search) .appbar-search-btn,
+  .current-bar--search .appbar-search-close {
+    display: inline-flex;
+  }
+
+  .current-bar:not(.current-bar--search) :deep(.appbar-search),
+  .current-bar--search .appbar-hamburger-btn,
+  .current-bar--search .appbar-utilities,
+  .current-bar--search .assistant-pill,
+  .current-bar :deep(.v-spacer),
+  .current-bar--search :deep(.cur-avatar) {
+    display: none;
   }
 }
 </style>

@@ -43,25 +43,22 @@
   gap: 0 var(--mp-space-24);
   padding-block: var(--mp-space-12) 0;
 }
-.sf--torqline :deep(.sfh__search--bar) {
+/* Only the header with one bar: the Stacked one keeps its own places for search, the vehicle and the menu. */
+.sf--torqline :deep(:where(.sfh__row) .sfh__search--bar) {
   display: block;
-  order: 1;
   flex: 1 1 0;
   min-width: 0;
   max-width: none;
   margin: 0;
 }
-.sf--torqline :deep(.sfh__search--row),
-.sf--torqline :deep(.sfh__vehicle-row) { display: none; }
+.sf--torqline :deep(:where(.sfh:not(.sfh--stacked)) .sfh__search--row),
+.sf--torqline :deep(:where(.sfh:not(.sfh--stacked)) .sfh__vehicle-row) { display: none; }
 .sf--torqline :deep(.sfh__vehicle--inline) {
   display: inline-flex;
-  order: 2;
   margin-inline: auto 0;
 }
-.sf--torqline :deep(.sfh__trade) { order: 3; }
-.sf--torqline :deep(.sfh__tools) { order: 4; margin: 0; }
-.sf--torqline :deep(.sfh__nav) {
-  order: 5;
+.sf--torqline :deep(.sfh__tools) { margin: 0; }
+.sf--torqline :deep(:where(.sfh__row) .sfh__nav) {
   flex: 1 0 100%;
   margin: var(--mp-space-12) 0 0;
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
@@ -105,7 +102,9 @@
   padding-inline-start: var(--mp-space-12);
   letter-spacing: -.015em;
   line-height: 1.1;
+  text-align: start;
 }
+.sf--torqline :deep(:is(.sf-ta__head,.sf-qo__head)) { margin-inline: 0; text-align: start; }
 .sf--torqline :deep(.sfc__grid) { gap: var(--mp-space-16); }
 .sf--torqline :deep(.sfc__media) { aspect-ratio: 2 / 1; }
 .sf--torqline :deep(.sfc__label) { border-bottom: var(--tq-stripe); }
@@ -157,8 +156,8 @@
   .storefront.sf--torqline { --sf-gutter: var(--mp-space-16); }
   .sf--torqline :deep(.sfh__row) { gap: var(--mp-space-8); padding-block: var(--mp-space-8); }
   .sf--torqline :deep(.sfh__trade) { margin-left: auto; font-size: .9rem; }
-  .sf--torqline :deep(.sfh__search--bar) { order: 5; flex-basis: 60%; }
-  .sf--torqline :deep(.sfh__vehicle--inline) { order: 6; max-width: 40%; min-height: 44px; }
+  .sf--torqline :deep(.sfh__search--bar) { flex-basis: 60%; }
+  .sf--torqline :deep(.sfh__vehicle--inline) { max-width: 40%; min-height: 44px; }
   .sf--torqline :deep(.sfh__tools) { gap: 0; }
   .sf--torqline :deep(.sfvf__panel) { padding: var(--mp-space-16); }
   .sf--torqline :deep(.sfvf__part) { align-items: stretch; flex-direction: column; gap: var(--mp-space-4); }

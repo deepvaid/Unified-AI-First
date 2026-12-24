@@ -6,6 +6,7 @@ import {
   deliveryPriceText, finishedColour, freshCheckout, hasChanges, inOrder, isCheckoutImage, isKeptCheckout, moved, nextStep, readCheckout,
   readKeptCheckout, shownExpress, shownMethods, stepOfError, stepOfPart, stepsOf, switched, wholeColour,
 } from '../../src/storefront/checkoutSettings.ts'
+import { sectionDefaults } from '../../src/storefront/themeSections.ts'
 
 test('a store nobody has set keeps the checkout it always had', () => {
   const settings = DEFAULT_CHECKOUT
@@ -194,4 +195,10 @@ test('a short colour is written out once the merchant is done with it', () => {
   assert.equal(finishedColour('fed'), '#FFEEDD')
   assert.equal(finishedColour('1f4e8c'), '#1F4E8C')
   for (const text of ['', '#12', '#12345', '#1f4e8c0', 'blue']) assert.equal(finishedColour(text), null, text)
+})
+
+test('the announcement a theme starts with promises what the checkout does: standard delivery is free on any order', () => {
+  const standard = deliveryMethods('USD', { express: true, pickup: false }, 'none').find((m) => m.id === 'standard')!
+  assert.equal(standard.price.amount, 0)
+  assert.equal(sectionDefaults['announcement-bar']!.text, 'Free shipping on every order')
 })

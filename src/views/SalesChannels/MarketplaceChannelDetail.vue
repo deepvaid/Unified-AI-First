@@ -66,8 +66,11 @@ const returns = computed(() => marketplaces.returns(props.channel, slowNow.value
 const cancellations = computed(() => marketplaces.cancellations(props.channel, slowNow.value))
 const activity = computed(() => marketplaces.activity(props.channel, slowNow.value))
 
-// The list's status follows: a sync issue clears once every rejected listing is retried.
+// The list's status follows: a sync issue clears once every rejected listing is fixed and sent again.
 watch(state, () => salesChannels.setMarketplaceState(props.channel.id, channelStatusFor(state.value)))
+
+// The feed moves by the half minute: a marketplace's answers are in it as they arrive.
+watch(() => counts.value.pending, () => { slowNow.value = now.value })
 
 const money = (amount: number) => formatMoney(amount, marketplace.value.currency)
 const orderMoney = (total: string) => formatMoney(Number(total), 'USD')
@@ -91,7 +94,8 @@ watch(() => [route.query.tab, route.query.status], ([tab, status]) => {
 }, { immediate: true })
 function show(tab: Tab, statuses: string[] = []) {
   const { tab: _tab, status: _status, ...query } = route.query
-  router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } })
+  // Review listings, View all and Retry all go with the view they were on.
+  void router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } }).then(keepFocusOnPage)
 }
 const tabs = computed(() => [
   { label: 'Overview', key: 'overview' },
@@ -138,11 +142,16 @@ const failedIndexes = computed(() => listings.value.filter((listing) => listing.
 function retry(indexes: number[]) {
   marketplaces.retry(props.channel, indexes)
   refresh()
-  // Retried listings are Pending now: a Failed-only view would show nothing.
-  if (indexes.length > 1) show('products')
   toast.success(`${marketplace.value.brandLabel} usually answers within a few minutes.`, {
     title: indexes.length === 1 ? 'Listing sent again' : `${indexes.length} listings sent again`,
   })
+}
+
+function retryAll() {
+  const allFixed = listings.value.every((listing) => listing.status !== 'failed' || listing.fixed)
+  retry(failedIndexes.value)
+  // Retried listings are Pending now: a Failed-only view would show nothing. Those that come back rejected stay in view.
+  show('products', allFixed ? [] : ['pending', 'failed'])
 }
 
 /** A row's own Retry goes with the press: a keyboard goes on to the next one, or to the heading after the last. */
@@ -178,7 +187,7 @@ const orderHeaders = [
   { title: 'Status', key: 'status', sortable: true, width: 130, hideBelow: 'sm' as const },
   { title: 'Fulfilment', key: 'fulfillmentStatus', sortable: true, width: 170, hideBelow: 'md' as const },
 ]
-const { visibleHeaders: orderColumns } = useResponsiveTableHeaders(orderHeaders)
+const { visibleHeaders: orderColumns, isVisible: orderColumnShows } = useResponsiveTableHeaders(orderHeaders)
 const orderRows = computed(() => found(
   orders.value.map((order) => ({
     id: order.id,
@@ -229,7 +238,7 @@ const { visibleHeaders: cancellationColumns } = useResponsiveTableHeaders(cancel
 function syncNow() {
   marketplaces.syncNow(props.channel)
   refresh()
-  toast.success(`Stock, prices and listings went out to ${marketplace.value.label}; new orders came in.`, { title: 'Synced' })
+  toast.success(`Stock, prices and listings went out to ${marketplace.value.label}. There were no new orders.`, { title: 'Synced' })
 }
 
 const canDisconnect = computed(() => salesChannels.isConnectedHere(props.channel.id))
@@ -326,7 +335,7 @@ function disconnect() {
           @update:quick-filter-value="show('products', $event)"
         >
           <template v-if="failedIndexes.length" #actions>
-            <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retry(failedIndexes)">
+            <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retryAll">
               Retry {{ failedIndexes.length }} failed
             </v-btn>
           </template>
@@ -334,10 +343,11 @@ function disconnect() {
         <v-data-table :headers="productColumns" :items="productRows" item-value="productIndex" :items-per-page="10">
           <template #item.name="{ item }">
             <div class="py-2">
-              <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) } }">{{ item.name }}</RouterLink>
+              <RouterLink v-if="stockById.has(item.productId)" class="mp-link text-body-2 font-weight-medium" :to="{ name: 'ProductEdit', params: { accountId, productId: String(item.productId) }, query: { marketplace: channel.id, ...(statusFilter.length ? { status: statusFilter.join(',') } : {}) } }">{{ item.name }}</RouterLink>
               <div v-else class="text-body-2 font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
-              <div v-if="item.reason" class="marketplace-detail__reason text-caption">{{ item.reason }}</div>
+              <div v-if="item.fixed" class="marketplace-detail__note text-caption text-medium-emphasis">{{ item.fixed }}</div>
+              <div v-else-if="item.reason" class="marketplace-detail__note marketplace-detail__reason text-caption">{{ item.reason }}</div>
             </div>
           </template>
           <template #item.price="{ item }">{{ money(item.price) }}</template>
@@ -370,6 +380,8 @@ function disconnect() {
         <v-data-table :headers="orderColumns" :items="orderRows" item-value="id" :items-per-page="10" hover @click:row="(_e: Event, { item }: { item: { id: number } }) => openOrder(item.id)">
           <template #item.orderNumber="{ item }">
             <RouterLink class="mp-link" :to="orderRoute(item.id)" @click.stop>{{ item.orderNumber }}</RouterLink>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!orderColumnShows('status')" class="mt-1"><MpStatusChip :status="item.status" type="order" size="sm" /></div>
           </template>
           <template #item.date="{ item }">{{ formatDay(item.date) }}</template>
           <template #item.total="{ item }">{{ orderMoney(item.total) }}</template>
@@ -465,8 +477,10 @@ function disconnect() {
 </template>
 
 <style scoped>
-.marketplace-detail__reason {
+.marketplace-detail__note {
   margin-top: var(--mp-space-2);
+}
+.marketplace-detail__reason {
   color: var(--neg-ink);
 }
 </style>

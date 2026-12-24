@@ -17,9 +17,10 @@ import MaropayStoreMark from '@/components/maropay/MaropayStoreMark.vue'
 import MaropayStoreNag from '@/components/maropay/MaropayStoreNag.vue'
 import MaropaySupportAlert from '@/components/maropay/MaropaySupportAlert.vue'
 import MaropayTaskList from '@/components/maropay/MaropayTaskList.vue'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { useMaropayStore } from '@/stores/useMaropay'
-import { toDecimal } from '@/maropay/money'
+import { isPositive, parseDecimal, toDecimal } from '@/maropay/money'
 import { MAROPAY_BENEFITS } from '@/maropay/benefits'
 import { markFor } from '@/maropay/methodMarks'
 import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, STORE_ACTIVATION_LABELS } from '@/maropay/model'
@@ -52,9 +53,6 @@ const dismissed = computed(() => maropay.discoveryDismissedAt !== null)
 
 // ── Discovery ──────────────────────────────────────────────────────
 
-// The same list the store's Payments page sells from (src/maropay/benefits.ts).
-const BENEFITS = MAROPAY_BENEFITS
-
 /** "Pays through Stripe, Bank deposit today" — what each store runs on before Maropay. */
 function storeProviderNote(channelId: string): string {
   const setup = maropay.storeProvidersFor(channelId)
@@ -62,11 +60,26 @@ function storeProviderNote(channelId: string): string {
   return names.length ? `Pays through ${names.join(', ')} today` : 'No payment provider yet'
 }
 
-const NEEDS = [
-  { icon: 'building-2', title: 'Business details', desc: 'Legal name, registration number and address.' },
-  { icon: 'id-card', title: 'An owner or authorised representative', desc: 'Their contact details and a photo ID.' },
-  { icon: 'landmark', title: 'A bank account for payouts', desc: 'Only the last four digits are shown once it’s saved.' },
+/** What a merchant hands over, in the order the setup asks for it, and what happens after. */
+const STEPS = [
+  { title: 'Business details', desc: 'Legal name, registration number and address.' },
+  { title: 'An owner or authorised representative', desc: 'Their contact details and a photo ID.' },
+  { title: 'A bank account for payouts', desc: 'Only the last four digits are shown once it’s saved.' },
+  { title: 'We verify, you choose when to switch', desc: 'Our payments partner checks your business and its owners. Submitting isn’t approval.' },
 ]
+
+/** The order the rate table works out: a merchant's own typical order says more than a percentage. */
+const orderTotal = ref('100')
+const sampleOrder = computed(() => {
+  const amount = parseDecimal(orderTotal.value || '0', 'USD')
+  return amount && isPositive(amount) ? amount : undefined
+})
+/** What a shopper could pay with, as the checkout would show it. */
+const offered = computed(() => maropay.methods.filter((m) => m.availability !== 'unavailable'))
+
+const STORES_SHOWN = 4
+const allStores = ref(false)
+const shownStores = computed(() => (allStores.value ? maropay.eligibleChannels : maropay.eligibleChannels.slice(0, STORES_SHOWN)))
 
 function scrollToRates(): void {
   const el = document.getElementById('maropay-rates')
@@ -176,11 +189,12 @@ const recentPayments = computed(() => {
 const PAYMENT_HEADERS = [
   { title: 'Customer', key: 'customer', sortable: false },
   { title: 'Amount', key: 'amount', align: 'end' as const, sortable: false },
-  { title: 'Paid with', key: 'method', sortable: false },
-  { title: 'Status', key: 'status', sortable: false },
-  { title: 'Store', key: 'store', sortable: false },
-  { title: 'Date', key: 'date', align: 'end' as const, sortable: false },
+  { title: 'Paid with', key: 'method', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Store', key: 'store', sortable: false, hideBelow: 'md' as const },
+  { title: 'Date', key: 'date', align: 'end' as const, sortable: false, hideBelow: 'md' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(PAYMENT_HEADERS)
 const DATE_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 function openStore(): void {
@@ -252,104 +266,111 @@ function openPayout(payoutId: string): void {
 </script>
 
 <template>
-  <!-- ── Discovery: before setup starts ─────────────────────────── -->
   <div v-if="discovering" class="d-flex flex-column gap-5">
+    <!-- ── Discovery: before setup starts ─────────────────────────── -->
     <MpPageHeader
       title="Maropay"
-      :emphasis="dismissed ? 'default' : 'prominent'"
-      :subtitle="dismissed
-        ? 'You’re keeping your current payment setup. Maropay is here whenever you want it.'
-        : 'Accept payments and manage your money from Maropost.'"
+      :subtitle="dismissed ? 'You’re keeping your current payment setup. Maropay is here whenever you want it.' : undefined"
     >
-      <template #actions>
-        <v-tooltip :disabled="maropay.can('edit_onboarding')" text="Only owners and finance users can set up Maropay" location="bottom">
-          <template #activator="{ props: tip }">
-            <span v-bind="tip">
-              <v-btn
-                color="primary"
-                :variant="dismissed ? 'outlined' : 'flat'"
-                class="text-none"
-                prepend-icon="wallet"
-                :disabled="!maropay.can('edit_onboarding')"
-                :to="{ name: 'MaropaySetup', params }"
-              >
-                Set up Maropay
-              </v-btn>
-            </span>
-          </template>
-        </v-tooltip>
-        <template v-if="!dismissed">
-          <v-btn variant="outlined" class="text-none" @click="scrollToRates">View rates</v-btn>
-          <v-btn variant="text" class="text-none" @click="keepCurrentProvider">Keep my current provider</v-btn>
-        </template>
+      <template v-if="dismissed" #actions>
+        <v-btn color="primary" variant="outlined" class="text-none" prepend-icon="wallet" :disabled="!maropay.can('edit_onboarding')" :to="{ name: 'MaropaySetup', params }">Set up Maropay</v-btn>
       </template>
     </MpPageHeader>
 
-    <div class="maropay-overview__split">
-      <v-card flat border rounded="lg" class="mp-card-inset">
-        <MpSectionHeader title="What you get" :heading-level="2" />
-        <MpListRow v-for="item in BENEFITS" :key="item.title" variant="divided" :title="item.title" :subtitle="item.desc">
-          <template #lead><v-icon size="16" class="maropay-overview__icon">{{ item.icon }}</v-icon></template>
-        </MpListRow>
-      </v-card>
-
-      <v-card flat border rounded="lg" class="mp-card-inset">
-        <MpSectionHeader title="What you’ll need" description="About 10 minutes. Your progress is saved as you go." :heading-level="2" />
-        <MpListRow v-for="item in NEEDS" :key="item.title" variant="divided" :title="item.title" :subtitle="item.desc">
-          <template #lead><v-icon size="16" class="maropay-overview__icon">{{ item.icon }}</v-icon></template>
-        </MpListRow>
-      </v-card>
-    </div>
-
-    <v-card id="maropay-rates" flat border rounded="lg" class="mp-card-inset" tabindex="-1">
-      <MpSectionHeader title="What it costs" description="You pay per transaction. There’s no monthly Maropay fee." :heading-level="2" />
-      <MaropayRatesTable :methods="maropay.methods" hide-unavailable />
+    <v-card v-if="!dismissed" flat border rounded="lg" class="mp-card-inset maropay-lead">
+      <div>
+        <h2 class="maropay-lead__title">Accept payments and manage your money from Maropost</h2>
+        <p class="maropay-lead__line">About 10 minutes to set up. Your progress is saved as you go.</p>
+        <div class="maropay-lead__actions">
+          <v-tooltip :disabled="maropay.can('edit_onboarding')" text="Only owners and finance users can set up Maropay" location="bottom">
+            <template #activator="{ props: tip }">
+              <span v-bind="tip">
+                <v-btn color="primary" variant="flat" class="text-none" prepend-icon="wallet" :disabled="!maropay.can('edit_onboarding')" :to="{ name: 'MaropaySetup', params }">Set up Maropay</v-btn>
+              </span>
+            </template>
+          </v-tooltip>
+          <v-btn variant="text" class="text-none" @click="keepCurrentProvider">Keep my current provider</v-btn>
+        </div>
+      </div>
+      <div>
+        <h3 class="maropay-lead__label">Shoppers can pay with</h3>
+        <ul class="maropay-lead__methods">
+          <li v-for="m in offered" :key="m.id"><MaropayMethodMark :mark="markFor(m.id)" size="sm" decorative />{{ m.label }}</li>
+        </ul>
+      </div>
     </v-card>
 
-    <div class="maropay-overview__split">
-      <v-card flat border rounded="lg" class="mp-card-inset">
-        <MpSectionHeader
-          title="Your stores"
-          description="Each store keeps its current payment setup until you activate Maropay on it."
-          :heading-level="2"
-        />
-        <template v-if="maropay.eligibleChannels.length">
-          <MpListRow
-            v-for="store in maropay.eligibleChannels"
-            :key="store.id"
-            variant="divided"
-            :title="store.name"
-            :subtitle="storeProviderNote(store.id)"
-            meta="Keeps its current setup"
-            :to="{ name: 'StorePayments', params: { ...params, channelId: store.id } }"
-          >
-            <template #lead><v-icon size="16" class="maropay-overview__icon">globe</v-icon></template>
-          </MpListRow>
-        </template>
-        <MpEmptyState
-          v-else
-          icon="store"
-          title="No Maropost web stores yet"
-          description="Maropay takes payments for Maropost web stores. Add one when you’re ready to sell online."
-          :heading-level="3"
-          action-label="Go to sales channels"
-          @action="router.push({ name: 'SalesChannels', params })"
-        />
-      </v-card>
+    <v-card flat border rounded="lg" class="mp-card-inset">
+      <MpSectionHeader title="What you get" :heading-level="2" />
+      <ul class="maropay-overview__benefits">
+        <li v-for="item in MAROPAY_BENEFITS" :key="item.title">
+          <v-icon size="20" class="maropay-overview__benefit-icon">{{ item.icon }}</v-icon>
+          <div>
+            <strong>{{ item.title }}</strong>
+            <p>{{ item.desc }}</p>
+          </div>
+        </li>
+      </ul>
+    </v-card>
 
-      <v-card flat border rounded="lg" class="mp-card-inset">
-        <MpSectionHeader
-          icon="shield-check"
-          title="How verification works"
-          description="Our payments partner verifies your business and the people behind it, and you’ll review their agreement before you submit. Submitting isn’t approval — once you’re verified, you choose when each store switches."
-          :heading-level="2"
-        />
-      </v-card>
-    </div>
+    <v-card id="maropay-rates" flat border rounded="lg" class="mp-card-inset" tabindex="-1">
+      <MpSectionHeader title="What it costs" description="You pay per transaction. There’s no monthly Maropay fee." :heading-level="2">
+        <template #actions>
+          <!-- hide-details: it sits in the heading's row, and an empty amount only empties the column. -->
+          <label class="maropay-overview__order">On an order of <v-text-field v-model="orderTotal" prefix="$" inputmode="decimal" density="compact" hide-details /></label>
+        </template>
+      </MpSectionHeader>
+      <MaropayRatesTable :methods="maropay.methods" hide-unavailable :order="sampleOrder" />
+    </v-card>
+
+    <v-card flat border rounded="lg" class="mp-card-inset">
+      <MpSectionHeader title="What you’ll need" :heading-level="2" />
+      <ol class="maropay-overview__steps">
+        <li v-for="(item, index) in STEPS" :key="item.title">
+          <span class="maropay-overview__step" aria-hidden="true">{{ index + 1 }}</span>
+          <strong>{{ item.title }}</strong>
+          <p>{{ item.desc }}</p>
+        </li>
+      </ol>
+    </v-card>
+
+    <v-card flat border rounded="lg" class="mp-card-inset">
+      <MpSectionHeader
+        title="Your stores"
+        description="Each store keeps its current payment setup until you activate Maropay on it."
+        :heading-level="2"
+      >
+        <template v-if="maropay.eligibleChannels.length > STORES_SHOWN" #actions>
+          <v-btn variant="text" size="small" color="primary" class="text-none" :aria-expanded="allStores" @click="allStores = !allStores">{{ allStores ? 'Show fewer' : `Show all ${maropay.eligibleChannels.length}` }}</v-btn>
+        </template>
+      </MpSectionHeader>
+      <div v-if="maropay.eligibleChannels.length" class="maropay-overview__stores">
+        <MpListRow
+          v-for="store in shownStores"
+          :key="store.id"
+          :title="store.name"
+          :subtitle="storeProviderNote(store.id)"
+          :to="{ name: 'StorePayments', params: { ...params, channelId: store.id } }"
+        >
+          <template #lead><MaropayStoreMark :name="store.name" /></template>
+          <template #trailing><v-icon size="16" class="maropay-overview__icon">chevron-right</v-icon></template>
+        </MpListRow>
+      </div>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="start-here"
+        title="No Maropost web stores yet"
+        description="Maropay takes payments for Maropost web stores. Add one when you’re ready to sell online."
+        :heading-level="3"
+        action-label="Go to sales channels"
+        @action="router.push({ name: 'SalesChannels', params })"
+      />
+    </v-card>
   </div>
 
-  <!-- ── Set up or live ─────────────────────────────────────────── -->
   <div v-else class="d-flex flex-column gap-5">
+    <!-- ── Set up or live ─────────────────────────────────────────── -->
     <MpPageHeader title="Maropay" :subtitle="subtitle">
       <template #actions>
         <!-- hide-details: a toolbar control with no message of its own, kept flush at control height. -->
@@ -522,14 +543,21 @@ function openPayout(payoutId: string): void {
       </MpSectionHeader>
       <v-data-table
         v-if="recentPayments.length"
-        :headers="PAYMENT_HEADERS"
+        :headers="visibleHeaders"
         :items="recentPayments"
         item-value="id"
         hide-default-footer
         class="maropay-overview__payments"
         @click:row="(_: unknown, row: { item: (typeof recentPayments)[number] }) => openPayment(row.item.id)"
       >
-        <template #item.customer="{ item }"><span class="font-weight-medium">{{ item.customer.name }}</span></template>
+        <template #item.customer="{ item }">
+          <span class="font-weight-medium" :class="{ 'text-break': !isVisible('status') }">{{ item.customer.name }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('method')" class="text-caption text-medium-emphasis">{{ item.methodLabel }}</div>
+          <div v-if="!isVisible('store')" class="text-caption text-medium-emphasis">{{ maropay.channelName(item.channelId) }}</div>
+          <div v-if="!isVisible('date')" class="text-caption text-medium-emphasis">{{ DATE_TIME.format(new Date(item.createdAt)) }}</div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="PAYMENT_STATUS_LABELS[item.status]" type="payment" size="sm" /></div>
+        </template>
         <template #item.amount="{ item }">
           <MaropayMoney :amount="item.amount" :class="{ 'mp-strike': item.status === 'refunded' }" />
         </template>
@@ -567,6 +595,131 @@ function openPayout(payoutId: string): void {
   .maropay-overview__split {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ── Discovery ── */
+.maropay-lead {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(320px, 40%)), 1fr));
+  gap: var(--mp-space-24) var(--mp-space-48);
+  align-items: center;
+  background: linear-gradient(100deg, var(--surface-primary) 45%, var(--accent-soft));
+}
+
+.maropay-lead__title {
+  margin: 0;
+  max-width: 24ch;
+  font-size: var(--mp-fontSize-24);
+  font-weight: var(--mp-fontWeight-bold);
+  line-height: var(--mp-lineHeight-snug);
+  letter-spacing: -0.01em;
+}
+
+.maropay-lead__line {
+  margin: var(--mp-space-8) 0 var(--mp-space-20);
+  color: var(--on-surface-muted);
+}
+
+.maropay-lead__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-8);
+}
+
+.maropay-lead__label {
+  margin: 0 0 var(--mp-space-12);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
+  color: var(--on-surface-muted);
+}
+
+.maropay-lead__methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mp-space-10) var(--mp-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mp-fontSize-13);
+}
+
+.maropay-lead__methods li {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+}
+
+.maropay-overview__order {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+  font-size: var(--mp-fontSize-13);
+  color: var(--on-surface-muted);
+}
+
+.maropay-overview__order .v-text-field {
+  color: var(--on-surface);
+  width: calc(var(--mp-space-80) * 1.4);
+}
+
+.maropay-overview__benefits,
+.maropay-overview__steps {
+  display: grid;
+  gap: var(--mp-space-20) var(--mp-space-32);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mp-fontSize-14);
+}
+
+/* As many columns as have room, up to three and four. */
+.maropay-overview__benefits {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, 28%)), 1fr));
+}
+
+.maropay-overview__benefits li {
+  display: flex;
+  gap: var(--mp-space-12);
+}
+
+.maropay-overview__benefit-icon {
+  flex: none;
+  color: var(--accent-default);
+}
+
+.maropay-overview__benefits p,
+.maropay-overview__steps p {
+  margin: var(--mp-space-4) 0 0;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-normal);
+  color: var(--on-surface-muted);
+}
+
+.maropay-overview__benefits strong,
+.maropay-overview__steps strong {
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.maropay-overview__steps {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(180px, 20%)), 1fr));
+}
+
+.maropay-overview__step {
+  display: grid;
+  place-items: center;
+  width: var(--mp-space-32);
+  height: var(--mp-space-32);
+  margin-bottom: var(--mp-space-12);
+  border-radius: var(--mp-radius-full);
+  background: var(--accent-container);
+  color: var(--accent-on-container);
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.maropay-overview__stores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 40%)), 1fr));
+  gap: var(--mp-space-4) var(--mp-space-24);
 }
 
 /* The window select is a toolbar control: control height, searchWidth-ish, no message headroom. */

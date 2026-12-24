@@ -5,14 +5,13 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import { useMerchLinks } from '@/composables/useMerchLinks'
-import { explainStorefront, rankProducts, type RankedProduct } from '@/merchandising/searchPreview'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useMerchSearch } from '@/composables/useMerchSearch'
+import type { RankedProduct } from '@/merchandising/searchPreview'
 import { useMerchandisingStore, type MerchProduct } from '@/stores/useMerchandising'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
-import { catalogFor } from '@/storefront/catalog'
 import { sellsParts } from '@/storefront/fitment'
-import { partNumberSearch, partNumberTarget, searchStore, type SearchRules } from '@/storefront/search'
+import { partNumberSearch, partNumberTarget } from '@/storefront/search'
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import SearchPreviewPanel from './SearchPreviewPanel.vue'
 
@@ -30,7 +29,6 @@ import SearchPreviewPanel from './SearchPreviewPanel.vue'
  * synonyms and blacklisted products, with sample figures.
  */
 const store = useMerchandisingStore()
-const commerce = useCommerceStore()
 const themes = useStoreThemesStore()
 const links = useMerchLinks()
 
@@ -39,35 +37,13 @@ const asked = useRoute().query.q
 const search = ref<string | null>(typeof asked === 'string' ? asked : '')
 const query = computed(() => search.value ?? '')
 
-const catalog = computed(() => (store.ownData ? catalogFor(commerce.products, store.activeChannelId) : []))
-/** A store of its own reads only its own rules; the others share the sample rows the rest of Merchandising lists. */
-const rules = computed<SearchRules>(() => (store.ownData
-  ? store.searchRulesFor(store.activeChannelId)
-  : {
-      synonyms: store.synonymList,
-      redirects: store.redirectList,
-      pins: store.searchPinList,
-      hiddenProductIds: store.blacklistedProductList.filter((row) => row.active).map((row) => row.productId),
-    }))
-/** The storefront's search. On a channel without one it still says how the query reads and whether a redirect takes it. */
-const result = computed(() => searchStore(query.value, catalog.value, rules.value))
+const { catalog, rules, search: searchFor, rowsFor } = useMerchSearch()
+const result = computed(() => searchFor(query.value))
 /** The storefront looks up part numbers where the store sells parts on the sections drawing (StorefrontLayout's `sellsParts`). */
 const parts = computed(() => themes.publishedThemeFor(store.activeChannelId)?.styles.drawing === 'sections' && sellsParts(catalog.value))
 const part = computed(() => (parts.value ? partNumberSearch(query.value, catalog.value, rules.value) : undefined))
 
-const rows = computed<RankedProduct<MerchProduct>[]>(() => {
-  if (!store.ownData) return rankProducts({ products: store.merchProductList, rules: rules.value, merchRules: store.searchRuleList }, query.value)
-  // The same products as Merchandising lists them (photo, and the price the store's way), with what else the storefront's search reads.
-  const products = store.merchProductList.map((product) => {
-    const detail = catalog.value.find((p) => String(p.id) === product.id)?.detail
-    return { ...product, subtitle: detail?.subtitle, description: detail?.description }
-  })
-  // Nothing typed is no search: the store's products in its own order, without the blacklisted ones.
-  const ids = result.value.query
-    ? result.value.products.map((p) => String(p.id))
-    : products.map((p) => p.id).filter((id) => !rules.value.hiddenProductIds.includes(id))
-  return explainStorefront(products, query.value, { ids, pinnedIds: result.value.pinnedIds.map(String), alsoSearched: result.value.alsoSearched })
-})
+const rows = computed(() => rowsFor(query.value))
 const pinnedCount = computed(() => rows.value.filter((row) => row.pinnedTo).length)
 const tried = computed(() => [...new Set(store.searchPinList.map((pin) => pin.query).filter(Boolean))].slice(0, 4))
 
@@ -177,7 +153,7 @@ function open(row: RankedProduct<MerchProduct>) {
     </v-card>
 
     <v-card v-else flat border rounded="lg" class="mp-card-inset">
-      <MpEmptyState icon="package-search" title="No products to search yet" description="Products show here once this store has a catalog." :heading-level="2" />
+      <MpEmptyState emphasis="prominent" illustration="empty-products" title="No products to search yet" description="Products show here once this store has a catalog." :heading-level="2" />
     </v-card>
 
     <SearchPreviewPanel v-model="panel" :row="opened" :query="result.query" />

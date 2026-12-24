@@ -45,6 +45,13 @@ function onDone(): void {
   if (colour !== props.modelValue) emit('update:modelValue', colour)
 }
 
+/** Back to the theme's colour. The button goes with the colour, so the keyboard goes on in the field. */
+const field = ref<{ focus: () => void } | null>(null)
+function onClear(): void {
+  emit('update:modelValue', '')
+  field.value?.focus()
+}
+
 function onPick(event: Event): void {
   const colour = wholeColour((event.target as HTMLInputElement).value)
   if (colour) emit('update:modelValue', colour)
@@ -53,6 +60,7 @@ function onPick(event: Event): void {
 
 <template>
   <v-text-field
+    ref="field"
     :model-value="typed"
     :label="label"
     :hint="hint"
@@ -74,7 +82,7 @@ function onPick(event: Event): void {
       </label>
     </template>
     <template v-if="modelValue" #append-inner>
-      <v-btn icon="x" variant="text" size="small" density="comfortable" :aria-label="`${label}: use the theme’s colour`" @click="emit('update:modelValue', '')" />
+      <v-btn icon="x" variant="text" size="small" density="comfortable" :aria-label="`${label}: use the theme’s colour`" @click="onClear" />
     </template>
   </v-text-field>
 </template>

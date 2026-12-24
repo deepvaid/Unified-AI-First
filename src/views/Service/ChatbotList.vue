@@ -141,7 +141,8 @@ function doCreate() {
 
     <v-card v-if="!hasChatbotAccess" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
-        icon="sparkles"
+        emphasis="prominent"
+        illustration="no-access"
         title="Not included in your plan"
         description="Chatbot is part of Service Cloud and Commerce Cloud. Upgrade your plan to build assistants for your stores."
         action-label="View plans"
@@ -248,7 +249,8 @@ function doCreate() {
 
       <MpEmptyState
         v-else
-        icon="bot-message-square"
+        emphasis="prominent"
+        illustration="empty-messages"
         title="No chatbots yet"
         :description="limitReached ? 'You’ve reached the chatbot limit on your plan. Upgrade to create another.' : 'Create a chatbot for a store to start assisting and converting shoppers.'"
         :action-label="limitReached ? 'View plans' : 'Create New Chatbot'"

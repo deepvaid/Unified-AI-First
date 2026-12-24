@@ -1127,7 +1127,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
       id: 'retail_gross_profit',
       dataSource: 'retail',
       label: 'Gross Profit',
-      description: 'Revenue minus cost of goods sold.',
+      description: 'Register sales after refunds and sales tax, less the cost of goods. The same figure as in-store sales on the Profit report.',
       defaultTitle: 'Gross Profit',
       defaultWidgetType: 'kpi',
       supportedWidgetTypes: ['kpi'],

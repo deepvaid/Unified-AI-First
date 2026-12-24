@@ -128,6 +128,8 @@ const hasIllustration = computed(
 .mp-empty-state--prominent {
   min-height: var(--mp-component-state-minHeightProminent);
   padding: var(--mp-component-state-paddingProminent);
+  /* By its own width: in a narrow card the wide inset would squeeze the action until its label is cut. */
+  padding-inline: clamp(var(--mp-space-16), 8%, var(--mp-component-state-paddingProminent));
 }
 
 .mp-empty-state--prominent .mp-empty-state__title {

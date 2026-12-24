@@ -145,7 +145,8 @@ watch(channelId, () => {
 <template>
   <div v-if="!channel || !theme" class="tc-missing d-flex align-center justify-center">
     <MpEmptyState
-      icon="code"
+      emphasis="prominent"
+      illustration="not-found"
       :title="channel ? 'No theme for this channel' : 'Sales channel not found'"
       :description="channel
         ? 'This channel doesn\'t have a store theme yet, so there\'s no code to edit.'
@@ -424,6 +425,7 @@ watch(channelId, () => {
 .tc-file-row:hover .tc-file-row__close,
 .tc-file-row--active .tc-file-row__close,
 .tc-file-row:focus-within .tc-file-row__close { opacity: 1; }
+@media (hover: none) { .tc-file-row__close { opacity: 1; } }
 
 .tc-dot {
   width: var(--mp-space-8);

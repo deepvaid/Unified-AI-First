@@ -2,9 +2,10 @@
 // The live app's user menu (docs/current-app/specs/shell.md › Top bar › Avatar): identity, Personal,
 // Account with the account switcher, the help links, Theme and Sign Out. The rows are this app's
 // user-menu rows (_user-menu-rows.scss). Sample identity; the accounts are the live switcher's.
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAppTheme } from '@/composables/useAppTheme'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { cur } from '../paths'
 import { SAMPLE_USER } from '../kit/seed'
 import { useTrialAccount } from '../kit/trialAccount'
@@ -69,6 +70,17 @@ function close() {
   open.value = false
   switcherOpen.value = false
 }
+
+// On a narrow screen the account list takes the menu's place, so the focus goes with it: to Back when
+// the list opens, and to the account's row on the way back. Side by side, Back is hidden and the focus stays.
+const accountRow = ref<HTMLButtonElement | null>(null)
+const backButton = ref<HTMLButtonElement | null>(null)
+async function toggleSwitcher() {
+  switcherOpen.value = !switcherOpen.value
+  await nextTick()
+  const target = switcherOpen.value ? backButton.value : accountRow.value
+  if (target?.offsetParent) target.focus()
+}
 function go(to: string) {
   close()
   void router.push(to)
@@ -87,8 +99,14 @@ function switchTo(id: string) {
       </button>
     </template>
 
-    <div class="cur-user-wrap">
+    <div class="cur-user-wrap" :class="{ 'cur-user-wrap--switching': switcherOpen }">
       <div v-if="switcherOpen" class="cur-user-card cur-user-card--switcher">
+        <div class="um-section cur-user-back">
+          <button ref="backButton" type="button" class="um-item" @click="toggleSwitcher">
+            <v-icon class="um-item__icon" size="20">chevron-left</v-icon>
+            <div class="um-item__body"><div class="um-item__title">Back</div></div>
+          </button>
+        </div>
         <div class="um-subheader">All accounts</div>
         <div class="px-3 pb-2">
           <v-text-field
@@ -121,7 +139,7 @@ function switchTo(id: string) {
         </div>
       </div>
 
-      <div class="cur-user-card">
+      <div class="cur-user-card cur-user-card--menu">
         <div class="cur-user-head">
           <span class="cur-avatar cur-avatar--lg" aria-hidden="true">{{ user.initials }}</span>
           <div class="min-width-0">
@@ -146,7 +164,7 @@ function switchTo(id: string) {
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
             <div class="um-item__body"><div class="um-item__title">{{ row.title }}</div><div class="um-item__sub">{{ row.sub }}</div></div>
           </button>
-          <button type="button" class="um-item" :aria-expanded="switcherOpen" @click="switcherOpen = !switcherOpen">
+          <button ref="accountRow" type="button" class="um-item" :aria-expanded="switcherOpen" @click="toggleSwitcher">
             <v-avatar size="28" variant="tonal" color="primary" rounded="lg" class="um-item__avatar flex-shrink-0">{{ initials(account.name) }}</v-avatar>
             <div class="um-item__body"><div class="um-item__title">{{ account.name }}</div><div class="um-item__sub">Account #{{ account.id }}</div></div>
             <v-icon size="16" class="ml-auto">chevron-right</v-icon>
@@ -166,13 +184,15 @@ function switchTo(id: string) {
           <div class="um-item">
             <v-icon class="um-item__icon" size="20">sun-moon</v-icon>
             <div class="um-item__body"><div class="um-item__title">Theme</div><div class="um-item__sub">Toggle light or dark mode</div></div>
-            <v-switch
-              :model-value="mode === 'dark'"
-              aria-label="Dark mode"
-              hide-details
-              density="compact"
-              class="ml-auto flex-grow-0"
-              @update:model-value="setMode($event ? 'dark' : 'light')"
+            <MpSegmentedControl
+              :model-value="mode"
+              ariaLabel="Theme"
+              class="ml-auto"
+              :items="[
+                { value: 'light', icon: 'sun', label: 'Light theme' },
+                { value: 'dark', icon: 'moon', label: 'Dark theme' },
+              ]"
+              @update:model-value="(v) => { if (v) setMode(v as ThemeMode) }"
             />
           </div>
         </div>
@@ -235,7 +255,8 @@ function switchTo(id: string) {
 }
 
 .cur-user-card {
-  width: var(--mp-component-toolbar-searchWidth);
+  width: var(--mp-component-menu-panelWidth);
+  max-width: 100%;
   max-height: calc(100vh - var(--mp-space-80));
   overflow-y: auto;
   background: var(--surface-primary);
@@ -246,7 +267,27 @@ function switchTo(id: string) {
 }
 
 .cur-user-card--switcher {
+  width: var(--mp-component-toolbar-searchWidth);
   padding-top: var(--mp-space-8);
+}
+
+.cur-user-back {
+  display: none;
+}
+
+/* No room for both side by side: the account list takes the menu's place, with a way back. */
+@media (max-width: $mp-layout-breakpointCompact) {
+  .cur-user-card--switcher {
+    width: var(--mp-component-menu-panelWidth);
+  }
+
+  .cur-user-back {
+    display: block;
+  }
+
+  .cur-user-wrap--switching .cur-user-card--menu {
+    display: none;
+  }
 }
 
 .cur-user-head {

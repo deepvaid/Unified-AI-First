@@ -22,8 +22,6 @@ export interface CheckoutProfile {
   /** What the region field is called ("State"), or null where addresses have none. */
   regionLabel: string | null
   shopper: ShopperAddress & { email: string }
-  /** The order in the admin carries the address typed here, not a made-up one. */
-  keepsAddress: boolean
 }
 
 const DEFAULT_PROFILE: CheckoutProfile = {
@@ -39,7 +37,6 @@ const DEFAULT_PROFILE: CheckoutProfile = {
     postcode: '94105',
     country: 'United States',
   },
-  keepsAddress: false,
 }
 
 /** Sweden, then the Nordics, then the rest of the EU a Swedish store usually ships to. */
@@ -59,7 +56,6 @@ const SEK_PROFILE: CheckoutProfile = {
     postcode: '114 51',
     country: 'Sweden',
   },
-  keepsAddress: true,
 }
 
 const BY_CURRENCY: Readonly<Record<string, CheckoutProfile>> = { SEK: SEK_PROFILE }

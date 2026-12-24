@@ -16,7 +16,8 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
-import { matchingCount } from '@/utils/matchingCount'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/content_feeds — feed list whose one row action is
 // Edit; Single feeds edit one URL, Merge feeds edit key → URL pairs. UAT's
@@ -66,10 +67,12 @@ function removeFilter(key: string) {
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Updated At', key: 'updatedAt', sortable: true },
-  { title: 'Created At', key: 'createdAt', sortable: true },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Created At', key: 'createdAt', sortable: true, hideBelow: 'sm' as const },
   { title: 'Action', key: 'actions', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+const shownFeeds = computed(() => matchingRows(visibleFeeds.value, headers, search.value))
 
 // ── Create / edit drawer ─────────────────────────────────────────────────
 const drawer = ref(false)
@@ -170,7 +173,7 @@ function saveFeed() {
         v-model:search="search"
         title="Feeds"
         search-placeholder="Search feeds"
-        :total-count="matchingCount(visibleFeeds, headers, search)"
+        :total-count="shownFeeds.length"
         :active-filters="activeFilterEntries"
         @remove-filter="removeFilter"
         @clear-filters="selectedFolderId = null"
@@ -186,7 +189,7 @@ function saveFeed() {
         </template>
       </MpDataTableToolbar>
 
-      <v-data-table :headers="headers" :items="visibleFeeds" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownFeeds" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center ga-2">
             <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
@@ -195,6 +198,9 @@ function saveFeed() {
           <div v-if="item.folderId" class="text-caption text-medium-emphasis">
             {{ foldersStore.getFolder(item.folderId)?.name }}
           </div>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">Created {{ item.createdAt }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-tooltip text="Edit feed" location="bottom">
@@ -212,6 +218,8 @@ function saveFeed() {
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="rss"
             :title="search || selectedFolderId ? 'No feeds match your filters' : 'No content feeds yet'"
             :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Stream RSS, JSON, or product feeds into your email content.'"

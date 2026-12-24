@@ -32,6 +32,8 @@ export interface CountLine {
   settled?: number
   /** More of it sold than the system had, so what the count found no longer adds up. */
   oversold?: true
+  /** A count that found it all there was approved while this waited. */
+  recounted?: true
   /** Its product was gone when the count was posted, so it was not. */
   leftOut?: true
   /** What earlier submissions said, oldest first, for whoever approves. */
@@ -39,6 +41,8 @@ export interface CountLine {
 }
 export interface Stocktake {
   id: string
+  /** One item somebody took off by hand and may not approve themselves (stockAdjustment.ts). Absent: a count. */
+  kind?: 'adjustment'
   name?: string
   location: string
   scope: string
@@ -55,6 +59,9 @@ export interface Stocktake {
   submitted?: { by: string; at: string }
   /** The approver asked for some lines to be counted again, until it is submitted again. */
   recount?: { by: string; at: string; message: string }
+  /** An adjustment: what the sender added to their reason (`note`), and what the approver said on declining it. */
+  comment?: string
+  answer?: string
 }
 export interface Movement {
   at: string
@@ -94,10 +101,11 @@ export function snapshot(rows: InventoryItem[], location: string): CountLine[] {
 
 export const isOpen = (take: Stocktake) => take.status !== 'Completed' && take.status !== 'Cancelled'
 
-// Only one open count may reconcile a given balance at this location.
+// Only one open count may reconcile a given balance at this location. A request to take units off is
+// no reason not to count: nothing has come off yet, and whichever is approved first holds the other.
 export function overlappingCounts(counts: Stocktake[], location: string, rows: InventoryItem[]) {
   const ids = new Set(rows.map(row => row.id))
-  return counts.filter(t => t.location === location && isOpen(t)
+  return counts.filter(t => t.location === location && isOpen(t) && t.kind !== 'adjustment'
     && t.lines.some(line => ids.has(line.id)))
 }
 
@@ -151,7 +159,7 @@ export function movedSince(line: CountLine, location: string, history: Movement[
 export function conflicts(take: Stocktake, rows: Rows, history: Movement[] = []) {
   return linesToPost(take, rows).filter(line => {
     const now = rows.get(line.id)?.stockByLocation[take.location] ?? 0
-    if (line.oversold) return true
+    if (line.oversold || line.recounted) return true
     if (line.settled === undefined) return isGone(line, rows) || now !== line.expected
     // Someone counted it again, even if their figures end where they began.
     if (since(line, take.location, history).some(move => move.counted)) return true
@@ -161,6 +169,8 @@ export function conflicts(take: Stocktake, rows: Rows, history: Movement[] = [])
 
 const readyToClose = (take: Stocktake, rows: Rows, history: Movement[]) => progress(take.lines).complete
   && new Set(take.lines.map(l => l.id)).size === take.lines.length && !conflicts(take, rows, history).length
+  // A count goes on without a product that has gone. A request is about that one product.
+  && (take.kind !== 'adjustment' || linesToPost(take, rows).length > 0)
 
 export function canSubmit(take: Stocktake, rows: Rows, history: Movement[] = []) {
   return take.status === 'In review' && readyToClose(take, rows, history)
@@ -189,6 +199,7 @@ export function reopen(take: Stocktake, lines: CountLine[], rows: Rows) {
     line.counted = null
     delete line.settled
     delete line.oversold
+    delete line.recounted
   }
   take.status = 'In progress'
 }

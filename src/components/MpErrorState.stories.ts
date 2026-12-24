@@ -51,6 +51,8 @@ All props have sensible defaults (\`alert-triangle\` icon, "Something went wrong
   },
   argTypes: {
     headingLevel: { control: 'number', description: 'Heading level announced to assistive tech (`role="heading"` + `aria-level`). Passed through to MpEmptyState, which this composes.' },
+    emphasis: { control: 'inline-radio', options: ['default', 'prominent'], description: "'prominent' with an `illustration` when the whole page is the error." },
+    illustration: { control: 'inline-radio', options: ['error', 'not-found'], description: 'MpIllustration shown when prominent: `error` for a failure, `not-found` for a missing record.' },
     icon: { control: 'text', description: 'Lucide icon name in the error-tinted circle. Default: alert-triangle.' },
     title: { control: 'text', description: 'Headline. Default: "Something went wrong".' },
     description: { control: 'text', description: 'Supporting copy (max-width 420px, wraps).' },
@@ -113,6 +115,18 @@ export const States: Story = {
       args: { icon: 'wifi-off', title: 'You’re offline', description: 'Reconnect to load this page.', actionLabel: 'Retry now' },
     },
   ]),
+}
+
+/** A whole page that is missing or failed: the drawing takes the icon's place. */
+export const WholePage: Story = {
+  args: {
+    emphasis: 'prominent',
+    illustration: 'not-found',
+    title: 'Order not found',
+    description: 'This order may have been removed, or the link is incorrect.',
+    actionLabel: 'Back to Sales Orders',
+    actionIcon: 'arrow-left',
+  },
 }
 
 export const NoRetry: Story = {

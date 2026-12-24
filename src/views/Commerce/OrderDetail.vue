@@ -18,14 +18,16 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MaropayRefundDrawer from '@/components/maropay/MaropayRefundDrawer.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { useChannelLabel } from '@/composables/useChannelLabel'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { formatMoney, isPositive } from '@/maropay/money'
-import { PROVIDER_LABELS, refundMessage } from '@/maropay/model'
+import { refundMessage, takenBy } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
-import { deliverySummary, intervalLabel } from '@/subscriptions/plans'
-import { allowedActions, dayLabel, orderSequence, sendsText } from '@/subscriptions/contracts'
+import { intervalLabel } from '@/subscriptions/plans'
+import { allowedActions, deliveryText, orderSequence, sendsText, statusLabel } from '@/subscriptions/contracts'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
@@ -46,6 +48,7 @@ import { regionRequired } from '@/storefront/addressRules'
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const channelLabel = useChannelLabel()
 const retail = useRetailStore()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -80,7 +83,7 @@ const paymentBreakdown = computed(() => (payment.value ? maropay.breakdownFor(pa
 const paymentRoute = computed(() => (payment.value ? { name: 'MaropayPaymentDetail', params: { accountId: accountId.value, paymentId: payment.value.id } } : null))
 const paymentProviderLabel = computed(() => {
   if (!payment.value) return null
-  const label = PROVIDER_LABELS[payment.value.provider]
+  const label = takenBy(payment.value)
   // "Original provider" only for history taken before the store used Maropay; a current provider is simply named.
   return payment.value.provider === 'maropay' ? 'Maropay' : payment.value.legacy ? `${label} (original provider)` : label
 })
@@ -109,8 +112,9 @@ function voidPayment() {
 function recordManual(outcome: 'received' | 'not_received') {
   if (!payment.value) return
   const result = maropay.markManualPayment(payment.value.id, outcome, `manual_${payment.value.id}_${outcome}`)
-  if (result.ok) notify(outcome === 'received' ? `Marked as paid — ${formatMoney(payment.value.amount)} received` : 'Marked as not received')
-  else toast.error(result.error.message)
+  if (!result.ok) return toast.error(result.error.message)
+  notify(outcome === 'received' ? `Marked as paid — ${formatMoney(payment.value.amount)} received` : 'Marked as not received')
+  void keepFocusOnPage()
 }
 
 function onMaropayRefunded({ refund }: RefundResult) {
@@ -167,7 +171,7 @@ const infoGrid = computed(() => order.value ? [
   { label: 'Currency', value: order.value.currency },
   { label: 'Payment Method', value: order.value.paymentMethod },
   { label: 'Email', value: order.value.customer.email },
-  { label: 'Sales Channel', value: order.value.salesChannel },
+  { label: 'Sales Channel', value: channelLabel(order.value) },
   // A register sale says where it was rung up; it has no address or phone.
   ...(order.value.pos ? [
     { label: 'Store', value: order.value.pos.locationName ?? retail.locationName(order.value.pos.locationId) },
@@ -219,8 +223,8 @@ const orderSubscriptions = computed(() => (order.value?.lineItems.some((li) => l
 
 function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
   const n = order.value ? orderSequence(contract, order.value.id) : null
-  const next = contract.status === 'Active' && contract.nextChargeOn ? dayLabel(contract.nextChargeOn)
-    : contract.status === 'Payment failed' ? 'On hold' : contract.status === 'Paused' ? 'Paused' : 'None'
+  const next = contract.status === 'Active' && contract.nextChargeOn ? calendarDay(contract.nextChargeOn)
+    : contract.status === 'Payment failed' || contract.status === 'Paused' ? statusLabel(contract) : 'None'
   const frequency = intervalLabel(contract.plan)
   return [
     { label: 'Plan', value: contract.plan.name },
@@ -325,7 +329,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
-          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ order.salesChannel }}</span>
+          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ channelLabel(order) }}</span>
         </div>
       </template>
     </MpPageHeader>
@@ -417,17 +421,17 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                       <div class="text-caption text-medium-emphasis">{{ li.sku }}</div>
                       <div v-if="li.plan" class="text-caption d-flex align-center ga-1">
                         <v-icon size="12">repeat</v-icon>
-                        Subscription: {{ li.plan.name }} ({{ deliverySummary(li.plan) }})
+                        Subscription: {{ li.plan.name }} ({{ deliveryText({ qty: li.qty, plan: li.plan }) }})
                       </div>
                     </div>
                   </div>
                 </td>
                 <td><MpStatusChip :status="shown.lineStatus ?? li.status" type="fulfillment" size="sm" /></td>
-                <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span v-if="money(li.price).cents !== '00'" class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
+                <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
                 <td class="text-center text-medium-emphasis">{{ li.qty }}</td>
                 <td class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
                 <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${+li.discountPct.toFixed(1)}%` : '—' }}</td>
-                <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span v-if="money(lineTotal(li.qty, li.price, li.discountPct)).cents !== '00'" class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
+                <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
               </tr>
             </tbody>
           </v-table>
@@ -435,7 +439,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             <div v-for="(row, i) in totalRows(order)" :key="i" class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div class="d-flex justify-space-between align-baseline pt-3 mt-1 od-total-row">
               <span class="text-body-2 text-medium-emphasis">Net payable</span>
-              <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
+              <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
             <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div v-if="order.pos?.totals.tip" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Tip, paid on top</span><span class="mp-money">{{ money(String(order.pos.totals.tip)).formatted }}</span></div>
@@ -452,7 +456,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           </MpSectionHeader>
           <TradePaymentDrawer v-model="selectedInvoice" />
           <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
-            {{ invoiceStanding(invoice, invoiceDay(Date.now())) }}
+            {{ invoiceStanding(invoice, invoiceDay(Date.now()), order.paymentStatus === 'Refunded') }}
             <template #actions>
               <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : isUnpaid(invoice) ? 'Record payment' : 'View invoice' }}</v-btn>
             </template>
@@ -496,7 +500,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Amount</dt>
-              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
+              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
             </div>
             <div v-if="paymentBreakdown && isPositive(paymentBreakdown.refunded)">
               <dt>Refunded</dt>
@@ -523,7 +527,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
-              <dd>{{ order.fulfilledFromLocation }}</dd>
+              <dd>{{ store.pickedFrom(order) }}</dd>
             </div>
             <div v-if="linkedFulfillment">
               <dt>Fulfillment</dt>
@@ -545,7 +549,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       <div class="od-sidebar d-flex flex-column gap-4">
         <v-card flat border rounded="lg" class="pa-5">
           <div class="mp-meta-label od-hero-label">Net payable</div>
-          <div class="od-hero-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></div>
+          <div class="od-hero-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></div>
           <v-divider class="my-4" style="opacity: 0.5" />
           <div class="d-flex flex-column gap-3">
             <div class="d-flex align-center justify-space-between">
@@ -567,7 +571,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-card v-for="sub in orderSubscriptions" :key="sub.id" flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader icon="repeat" :title="`Subscription ${sub.number}`">
             <template #actions>
-              <MpStatusChip :status="sub.status" type="subscription" size="sm" />
+              <MpStatusChip :status="statusLabel(sub)" type="subscription" size="sm" />
             </template>
           </MpSectionHeader>
           <dl class="mp-label-value mp-label-value--inline">
@@ -734,7 +738,8 @@ function timelineIcon(entry: { kind: string; text: string }): string {
   <!-- ── Not found ─────────────────────────────────────────────────── -->
   <div v-else class="pa-10">
     <MpErrorState
-      icon="package-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Order not found"
       description="This order may have been removed, or the link is incorrect."
       action-label="Back to Sales Orders"

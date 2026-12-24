@@ -560,3 +560,30 @@ test('the demo chatbot’s knowledge and earlier chats point at real store pages
   }
   assert.doesNotMatch(JSON.stringify([VITAHEAL_CHATBOT, VITAHEAL_CONVERSATIONS]), /bkm|maropost/i)
 })
+
+// ── What was given back, and what a changed subscription sends ───────────────
+
+test('a part refund is told with the order, and when asked how much came back', () => {
+  const context = ctx({ email: LINNEA, orders: [order({ ...standing({ status: 'Completed', fulfillmentStatus: 'Shipped', paymentStatus: 'Partially Refunded' }), refunded: '$10.00' })] })
+  const told = chat(['Has my refund for order #20007 been sent?'], context)
+  assert.match(told.replies[0]!.text, /This order has been delivered\. \$10\.00 of it has been refunded\.$/)
+  for (const question of ['How much was refunded?', 'Where is my refund?']) {
+    const next = chat([question], context, told.state).replies[0]!
+    assert.equal(next.kind, 'order', question)
+    assert.match(next.text, /\$10\.00 of it has been refunded/)
+  }
+  // How refunds work is still the store's pages' to answer, and so is it on an order with none.
+  assert.equal(chat(['How do I get refunded?'], context, told.state).replies[0]!.kind, 'answer')
+  assert.equal(chat(['Where is order #20007?', 'How much was refunded?'], ctx({ email: LINNEA })).replies[0]!.kind, 'answer')
+})
+
+test('after a swap the chat names what the next delivery sends, and stops asking to wait for the old product', () => {
+  const swapped = { delivery: 'delivery of 2 × Clear Focus (Original)' }
+  const asked = (over: Partial<AssistantSubscription>, message = 'When is my next delivery?') =>
+    chat([message], ctx({ email: LINNEA, subscriptions: [subscription(over)] })).replies[0]!.text
+  assert.equal(asked({}), 'Your next Vitaheal Electrolytes delivery is on 18 Feb 2027, $58.77 with your 3-month supply.')
+  assert.equal(asked(swapped), 'Your next delivery of 2 × Clear Focus (Original) is on 18 Feb 2027, $58.77 with your 3-month supply.')
+  assert.match(asked(swapped, 'Can I skip my next delivery?'), /^Your next delivery of 2 × Clear Focus \(Original\) is on 18 Feb 2027\./)
+  const held = asked({ ...swapped, status: 'Payment failed', failure: { reason: 'out_of_stock', says: 'Clear Focus Refill is out of stock', swapped: true } })
+  assert.equal(held, 'Clear Focus Refill is out of stock, so we changed the product: your next delivery of 2 × Clear Focus (Original) is on hold, and nothing has been charged yet.')
+})

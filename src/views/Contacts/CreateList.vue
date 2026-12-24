@@ -150,7 +150,8 @@ function save() {
 <template>
   <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
     <MpErrorState
-      icon="list-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="List not found"
       description="This list may have been deleted, or the link is incorrect."
       action-label="Back to Lists"
@@ -199,7 +200,7 @@ function save() {
               v-model="brand"
               label="Brand"
               :items="[...LIST_BRANDS]"
-              clearable
+              :clearable="!!brand"
             />
           </MpFormGrid>
         </v-card>

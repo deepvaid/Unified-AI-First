@@ -335,3 +335,16 @@ test('with nothing to say there is still one line, and never more than three', (
   assert.deepEqual(quiet.categories, [])
   assert.equal(kpi(quiet, 'revenue').value, '$0')
 })
+
+test('a category whose only sales were refunded shows what its goods cost, and no fallen margin', () => {
+  const view = buildOwnerView([
+    sale(1), sale(2),
+    sale(31), sale(32),
+    sale(33, { lines: [line(2000, 1200, 'E-Bikes', 'SKU-EBIKE')] }),
+    sale(3, { counts: false, refunded: true, booked: 2000, lines: [], lost: [{ ...line(0, 1200, 'E-Bikes', 'SKU-EBIKE'), sold: 2000 }] }),
+  ], [], none, TODAY)
+  const bikes = view.categories.find((row) => row.label === 'E-Bikes')!
+  assert.deepEqual([bikes.revenue, bikes.grossProfit, bikes.marginChange], [0, -1200, null])
+  assert.ok(view.alerts.every((alert) => !alert.title.includes('E-Bikes')))
+  assert.deepEqual(categoryBarList(view).rows.find((row) => row.label === 'E-Bikes'), { label: 'E-Bikes', value: '-$1,200', pct: 0, meta: 'Refunded; the goods did not go back into stock' })
+})

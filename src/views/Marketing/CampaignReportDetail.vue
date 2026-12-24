@@ -162,7 +162,7 @@ const details = computed(() => {
 
       <div class="flex-grow-1 overflow-y-auto">
         <v-card v-if="!hasResults && tab !== 'details'" flat border rounded="lg">
-          <MpEmptyState icon="bar-chart-2" title="No results yet" :description="noResults" />
+          <MpEmptyState emphasis="prominent" illustration="empty-reports" title="No results yet" :description="noResults" />
         </v-card>
 
         <!-- Dashboard -->
@@ -277,7 +277,8 @@ const details = computed(() => {
 
     <MpEmptyState
       v-else
-      icon="bar-chart-2"
+      emphasis="prominent"
+      illustration="not-found"
       title="Campaign not found"
       description="This campaign report doesn’t exist or hasn’t been sent yet."
       action-label="Back to Campaign Reports"

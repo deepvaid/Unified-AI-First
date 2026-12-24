@@ -16,6 +16,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
+import { selectedWith } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -61,8 +62,8 @@ const filteredQueries = computed(() => {
 // with a thousands separator, matching the legacy `currency` filter.
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Status', key: 'status', sortable: true },
-  { title: 'Records', key: 'records', align: 'end' as const, sortable: true },
+  { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Records', key: 'records', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
   { title: 'Created At', key: 'createdAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Updated At', key: 'updatedAt', sortable: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -71,14 +72,13 @@ const headers = [
 // Row identity, its status and its headline count always show; the two timestamps
 // drop out progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
 // ── Bulk selection ────────────────────────────────────────────────────────────
 const selected = ref<number[]>([])
-function selectAll() {
-  selected.value = filteredQueries.value.map(q => q.id)
-}
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, filteredQueries.value))
 
 // ── Create / edit ─────────────────────────────────────────────────────────────
 // The source is a centred 670px modal, not a drawer. `size="md"` (640) is the
@@ -314,7 +314,10 @@ function confirmBulkDelete() {
         <template v-slot:item.name="{ item }">
           <!-- DEFECT FIX (audit F3): the source renders the name as an <a href=null>
                with no click handler, and Edit is reachable only from the kebab. -->
-          <button type="button" class="mp-query-name" @click="openDialog(item)">{{ item.name }}</button>
+          <button type="button" class="mp-query-name" :class="{ 'text-break': !isVisible('status') }" @click="openDialog(item)">{{ item.name }}</button>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('records') && item.records != null" class="text-caption text-medium-emphasis">{{ item.records.toLocaleString() }} {{ item.records === 1 ? 'record' : 'records' }}</div>
+          <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
         </template>
 
         <template v-slot:item.status="{ item }">
@@ -352,6 +355,8 @@ function confirmBulkDelete() {
           <!-- DEFECT FIX (audit F14): the source's empty state is a bare, centred
                "No data available" cell — no icon, no explanation, no CTA. -->
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="database"
             :title="search ? 'No queries match your search' : 'No saved queries'"
             :description="search
@@ -368,9 +373,9 @@ function confirmBulkDelete() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredQueries.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn
         size="small"

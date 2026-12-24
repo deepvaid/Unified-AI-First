@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useLayout } from 'vuetify'
+import { useDisplay, useLayout } from 'vuetify'
+import { useCopilotStore } from '@/stores/useCopilot'
 import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 import DemoTourCard from './DemoTourCard.vue'
 
@@ -13,18 +14,31 @@ import DemoTourCard from './DemoTourCard.vue'
  * store's chat button and the copilot drawer, which are at the sides it is not on. A store's
  * checkout has its form down that edge and nothing at the other, so there it sits at the end,
  * still clear of the drawer.
- * On the Da Vinci page an offered tour is that page's own button, so the card waits.
+ * On the Da Vinci page an offered tour is that page's own button, so the card waits. It also waits
+ * where it would lie on Da Vinci's message box, at the foot of the window: on the full conversation,
+ * on the Da Vinci page below desktop, and on a phone while Da Vinci is open over the page.
  */
 const tour = useDemoTourStore()
 const nav = useDemoTourNav()
 const route = useRoute()
 const { mainRect } = useLayout()
 onMounted(() => nav.tidy())
+const { width, mdAndDown } = useDisplay()
+const copilot = useCopilotStore()
 
 /** The plans page has its packages at the start and the order at the end, and checkout its form: there it sits over the order. */
 const ORDER_AT_END = new Set(['Plans', 'Checkout'])
 const atEnd = computed(() => !!route.meta.minimalChrome || ORDER_AT_END.has(String(route.name)))
-const shown = computed(() => !!tour.progress && !(tour.isOffered && route.name === 'DaVinciExperience'))
+// Narrower than an upright tablet, the card and Da Vinci's drawer do not fit side by side.
+const narrow = computed(() => width.value < 744)
+const waits = computed(() => route.name === 'DaVinciCopilot'
+  || (route.name === 'DaVinciExperience' && (tour.isOffered || mdAndDown.value))
+  || (narrow.value && copilot.isOpen))
+const shown = computed(() => !!tour.progress && !waits.value)
+// A tour started from Da Vinci there: its drawer makes way for the first step.
+watch(() => tour.progress, (progress) => {
+  if (progress && narrow.value) copilot.close()
+})
 const mode = computed(() => (tour.progress?.status === 'offered' ? 'offer' : tour.progress?.status === 'finished' ? 'closing' : 'step'))
 const title = computed(() => (mode.value === 'offer' ? `Take the ${tour.tour!.name}` : mode.value === 'closing' ? tour.tour!.closing.title : tour.step!.title))
 const actor = computed(() => {
@@ -88,5 +102,11 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 /* A page's bulk bar takes the foot of the window while rows are selected: the card moves up. */
 body:has(.mp-floating-bulk-bar.is-visible) .demo-tour-host {
   inset-block: var(--mp-space-12) auto;
+}
+
+/* The menu open over the page (a phone, an upright tablet) is as tall as the window: the card would lie on
+   its last modules, so it waits until the menu closes. */
+body:has(.mp-sidebar.v-navigation-drawer--temporary.v-navigation-drawer--active) .demo-tour-host {
+  visibility: hidden;
 }
 </style>

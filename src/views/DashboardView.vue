@@ -18,7 +18,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { accentToVuetifyColor } from '@/components/dashboards/dashboardOptions'
 import type { WidgetSize } from '@/components/dashboards/widgetSizePresets'
 import { BUSINESS } from '@/business/profile'
-import { canCompare } from '@/stores/dashboards/period'
+import { canCompare, rangeText } from '@/stores/dashboards/period'
 import type {
   Dashboard,
   DashboardComparisonMode,
@@ -295,7 +295,8 @@ function selectGoalPeriod(period: GoalPeriod) {
   dashboardsStore.updateDashboardFilters(accountId.value, activeDashboard.value.id,
     withPresetDates({ ...activeFilters.value, rangePreset: goalPresets[period] }))
 }
-watch(() => activeFilters.value.rangePreset, preset => {
+// With the account: another one can be on the same dates, and its goals come with the period kept for it.
+watch([accountId, () => activeFilters.value.rangePreset], ([, preset]) => {
   const period = (Object.keys(goalPresets) as GoalPeriod[]).find(key => goalPresets[key] === preset)
   if (period) profit.goalPeriod = period
 }, { immediate: true })
@@ -303,7 +304,12 @@ watch(() => activeFilters.value.rangePreset, preset => {
 const selectedPresetOption = computed(() =>
   datePresetOptions.find((option) => option.value === activeFilters.value.rangePreset) ?? datePresetOptions[3],
 )
-const dateRangeLabel = computed(() => selectedPresetOption.value?.title ?? 'Last 30 days')
+/** A custom range is named by its dates. */
+const dateRangeLabel = computed(() => {
+  if (activeFilters.value.rangePreset !== 'custom') return selectedPresetOption.value?.title ?? 'Last 30 days'
+  const { currentStart, currentEnd } = getDateWindow(activeFilters.value)
+  return rangeText(currentStart, currentEnd)
+})
 /** A local calendar date as the date field reads it (yyyy-mm-dd); toISOString would shift it to UTC. */
 function isoDate(date: Date) {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -329,16 +335,6 @@ function updateDateDraftPreset(nextPreset: DashboardDatePreset) {
 /** Picking a date makes the range a custom one. */
 function updateDraftDate(field: 'startDate' | 'endDate', value: string) {
   dateDraft.value = { ...dateDraft.value, [field]: value, rangePreset: 'custom' }
-}
-
-const RANGE_DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const RANGE_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-
-/** "Nov 9 – Dec 8, 2026", "Dec 8, 2026", or both years when the range crosses one. */
-function rangeText(start: Date, end: Date) {
-  if (isoDate(start) === isoDate(end)) return RANGE_DATE.format(end)
-  const from = start.getFullYear() === end.getFullYear() ? RANGE_DAY.format(start) : RANGE_DATE.format(start)
-  return `${from} – ${RANGE_DATE.format(end)}`
 }
 
 const draftWindow = computed(() => getDateWindow(dateDraft.value))
@@ -385,6 +381,8 @@ function handleRemoveWidget(widgetId: string) {
   const putBack = dashboardsStore.removeWidget(accountId.value, activeDashboard.value.id, widgetId)
   if (!putBack) return
   toast.success(`${title} removed.`, {
+    // Undo is a long way by keyboard.
+    durationMs: 10000,
     action: {
       label: 'Undo',
       onClick: () => {
@@ -1278,7 +1276,7 @@ function toggleFavoriteActive() {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-@media (max-width: $mp-layout-breakpointSplit) {
+@media (max-width: $mp-layout-breakpointCompact) {
   .dashboard-page-header__top {
     flex-direction: column;
     align-items: stretch;
@@ -1295,7 +1293,9 @@ function toggleFavoriteActive() {
     align-items: stretch;
     gap: var(--mp-space-6);
   }
+}
 
+@media (max-width: $mp-layout-breakpointSplit) {
   .dashboard-date-menu {
     grid-template-columns: 1fr;
     width: min(92vw, 760px);
