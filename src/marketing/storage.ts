@@ -96,7 +96,7 @@ export const isSmsCampaign = shape<SmsCampaign>({
 
 const isEmailBlock = shape<EmailBlock>({
   id: text, type: oneOf(...EMAIL_BLOCK_TYPES), text, items: listOf(text), alt: text, label: text, url: text,
-  height: number, align: oneOf('left', 'center', 'right'),
+  height: number, align: oneOf('left', 'center', 'right'), src: optional(text),
 })
 
 /** What a content says, when it can be read. */

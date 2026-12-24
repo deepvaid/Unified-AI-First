@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useAnalyticsStore } from '@/stores/useAnalytics'
+import MpColumnChart from '@/components/MpColumnChart.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
@@ -33,6 +36,36 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 // and nothing else.)
 const rows = computed(() => store.chartData)
 
+/* ── The chart: one measure at a time, month by month ─────────── */
+type Measure = 'revenue' | 'orders' | 'subscribers' | 'sends'
+const MEASURES = [
+  { value: 'revenue', label: 'Revenue' },
+  { value: 'orders', label: 'Orders' },
+  { value: 'subscribers', label: 'Subscribers' },
+  { value: 'sends', label: 'Sends' },
+]
+const measure = ref<Measure>('revenue')
+const write = (value: number) => `${measure.value === 'revenue' ? '$' : ''}${Math.round(value).toLocaleString('en-US')}`
+const columns = computed(() => rows.value.map((row) => ({ label: row.date.split(' ')[0]!, month: row.date, value: row[measure.value] })))
+const last = computed(() => columns.value[columns.value.length - 1])
+const change = computed(() => {
+  const before = columns.value[columns.value.length - 2]?.value
+  return before && last.value ? Math.round(((last.value.value - before) / before) * 1000) / 10 : null
+})
+const chartStats = computed(() => {
+  if (!columns.value.length) return []
+  const total = columns.value.reduce((sum, column) => sum + column.value, 0)
+  const best = columns.value.reduce((top, column) => (column.value > top.value ? column : top))
+  return [
+    { label: 'Best month', value: `${best.month}, ${write(best.value)}` },
+    // Subscribers are the same people month after month: they have no twelve-month total.
+    measure.value === 'subscribers'
+      ? { label: `Gained since ${columns.value[0]!.month}`, value: write(last.value!.value - columns.value[0]!.value) }
+      : { label: '12-month total', value: write(total) },
+    { label: 'Average month', value: write(total / columns.value.length) },
+  ]
+})
+
 /** The rows the search leaves: what is counted and exported. */
 const shownRows = computed(() => matchingRows(rows.value, headers, search.value))
 
@@ -49,7 +82,7 @@ function exportCsv() {
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
+  <div class="d-flex flex-column gap-5">
     <MpPageHeader
       title="Monthly Analytics"
       subtitle="High-level overview of revenue and audience growth over time."
@@ -59,7 +92,22 @@ function exportCsv() {
       </template>
     </MpPageHeader>
 
-    <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
+    <MpWidgetCard
+      v-if="last"
+      :title="last.month"
+      :value="write(last.value)"
+      :trend="change === null ? undefined : `${change >= 0 ? '+' : ''}${change}% on the month before`"
+      :trend-positive="(change ?? 0) >= 0"
+      :stats="chartStats"
+      class="monthly-chart"
+    >
+      <template #actions>
+        <MpSegmentedControl :model-value="measure" :items="MEASURES" size="sm" ariaLabel="What the chart shows" @update:model-value="(value) => { measure = value as Measure }" />
+      </template>
+      <MpColumnChart :columns="columns" :format="write" :ariaLabel="`${MEASURES.find((one) => one.value === measure)!.label} by month`" />
+    </MpWidgetCard>
+
+    <v-card variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:search="search"
         :title="'Historical Performance · last 12 months'"
@@ -76,8 +124,6 @@ function exportCsv() {
         hover
         density="comfortable"
         :items-per-page="12"
-        fixed-header
-        class="flex-grow-1"
       >
         <template v-slot:item.revenue="{ item }">
           <span class="font-weight-medium">${{ item.revenue.toLocaleString() }}</span>
@@ -98,3 +144,10 @@ function exportCsv() {
     </v-card>
   </div>
 </template>
+
+<style scoped>
+/* As tall as it needs: the card's own 100% is for a row of cards. */
+.monthly-chart {
+  height: auto;
+}
+</style>
