@@ -6,7 +6,6 @@
 // wordings come back as one these rules read), and its card and action in useDaVinciJobs.ts.
 
 import { isoDate } from '../../segments/describedDates.ts'
-import { isQuestion } from '../promptRouting.ts'
 
 /** Which order, as it was named: its number, the latest one, or a customer's. */
 export type OrderNamed = { by: 'number'; number: string } | { by: 'latest' } | { by: 'customer'; name: string }
@@ -41,8 +40,9 @@ export function orderNamed(text: string): OrderNamed | null {
   const number = ORDER_NUMBER.exec(t)
   if (number) return { by: 'number', number: (number[1] ?? number[2] ?? number[3])!.toUpperCase().replace(' ', '-') }
   if (LATEST.test(t)) return { by: 'latest' }
+  const rest = t.replace(/^(?:please |can you |could you )*(?:show me|find|open|look up|pull up|where (?:is|are)|show|see|get|list|check|refund|cancel) /i, '')
   for (const pattern of OF_CUSTOMER) {
-    const name = pattern.exec(t)?.[1]?.replace(/^(?:show me|find|open|where (?:is|are)|show|see|get|list|check) /i, '').trim()
+    const name = pattern.exec(rest)?.[1]?.trim()
     if (name && !NO_NAME.test(name)) return { by: 'customer', name }
   }
   return null
@@ -143,6 +143,6 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
     return { job: /cancel/i.test(undoes[1]!) ? 'cancel-order' : 'refund-order', order, amount: money ? Number((money[1] ?? money[2])!.replace(/,/g, '')) : null }
   }
   // "Orders from Amazon last month" is a figure, "How many orders…" a count: an order is found by its number or its customer.
-  if (order && !/\bhow (?:many|much)\b/i.test(t) && (FIND.test(t) || (order.by === 'number' && !isQuestion(t)))) return { job: 'find-order', order }
+  if (order && !/\bhow (?:many|much)\b/i.test(t) && (FIND.test(t) || order.by === 'number' || /^(?:the |all )?orders? (?:from|by|of|for)\b/i.test(t))) return { job: 'find-order', order }
   return null
 }

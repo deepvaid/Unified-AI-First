@@ -4,7 +4,7 @@ import { invoiceStanding, isUnpaid } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, FULFILLMENT_STAGES, TENDER_LABELS, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -165,6 +165,19 @@ const canRefund = computed(() => {
   if (p) return p.status !== 'disputed' && maropay.can('refund', p.channelId) && isPositive(paymentBreakdown.value?.remainingRefundable ?? { amount: 0, currency: p.amount.currency })
   return !!order.value && refundState(order.value).allowed
 })
+
+// Da Vinci sends the merchant here to finish a refund or a cancellation (`?start=refund&amount=25`): the form
+// opens filled in, and nothing happens until it is confirmed here. Once, so a reload does not open it again.
+watch(() => route.query.start, async (start) => {
+  if (!start || !order.value) return
+  const amount = Number(route.query.amount)
+  const { start: _start, amount: _amount, ...query } = route.query
+  await router.replace({ query })
+  if (start === 'refund' && canRefund.value) {
+    openRefund()
+    if (amount > 0 && amount <= refundable.value) refundAmount.value = amount.toFixed(2)
+  } else if (start === 'cancel' && canCancel.value) cancelDialog.value = true
+}, { immediate: true })
 
 // ── Info grid (legacy parity) ─────────────────────────────────────
 const infoGrid = computed(() => order.value ? [

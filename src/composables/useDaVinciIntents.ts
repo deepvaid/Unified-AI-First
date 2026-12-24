@@ -5,6 +5,9 @@ import { goalOptions, type JourneyGoal } from '@/composables/useJourneyGenerator
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
+import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
+import { jobAsked } from '@/davinci/jobs/ask'
+import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
@@ -135,6 +138,8 @@ export type DvCardDescriptor =
   | { type: 'place'; props: { places: DvPlaceRef[] } }
   /** Guided tours to start: the one asked about, or all of them. */
   | { type: 'tours'; props: { tours: DvTourRef[] } }
+  /** Something found, or something to do in the account, with its one button (DvJobCard). */
+  | { type: 'job'; props: JobCardProps }
 
 /** A place as a card shows it. Plain data, so it reads the same after the conversation is restored. */
 export interface DvPlaceRef {
@@ -190,6 +195,8 @@ export interface DvIntentResult {
   bound?: boolean
   /** The message written out by the advisor as a request for one of Da Vinci's own skills. */
   request?: string
+  /** What it is about, for a short message after it (src/davinci/followOn.ts). */
+  about?: string
 }
 
 /** What a segment can be made of, for a request that named nothing it can use. */
@@ -211,6 +218,7 @@ export const INTENT_STEPS: Record<DvIntentKind, string[]> = {
   segment: ['Scan contacts', 'Assemble rules'],
   engine: ['Match engine to page'],
   journey: ['Match journey template'],
+  job: ['Look it up'],
   fallback: ['Consult Da Vinci brain'],
 }
 
@@ -226,6 +234,7 @@ export function useDaVinciIntents() {
   // full-page experience share one thread, so they share one slot.
   const { pendingSlot: pending } = storeToRefs(useCopilotStore())
   const campaignOnboarding = useDaVinciCampaignOnboarding()
+  const jobs = useDaVinciJobs()
   const commerce = useCommerceStore()
   const contacts = useContactsStore()
   const accounts = useAccountsStore()
@@ -822,6 +831,7 @@ export function useDaVinciIntents() {
       : slot.intent === 'journey'
         ? 'No problem. Tell me what the journey should do whenever you’re ready.'
         : slot.intent === 'segment' ? 'No problem. Tell me who the segment is for whenever you’re ready.'
+        : slot.intent === 'job' ? 'No problem. Nothing was changed.'
         : 'No problem — ask me about recommendation engines any time.'
     return { intent: slot.intent, reply, speech: reply, cards: [], quickReplies: SUGGESTION_CHIPS, pending: null }
   }
@@ -840,6 +850,7 @@ export function useDaVinciIntents() {
     if (verdict === 'decline') return acknowledgeDecline(slot)
     if (slot.intent === 'engine') return buildEngineAdvice(text, slot.context)
     if (slot.intent === 'segment') return buildSegment(text)
+    if (slot.intent === 'job') return doJob(jobs.complete(slot.slot, slot.context.said ?? '', text))
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
       if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
@@ -866,6 +877,15 @@ export function useDaVinciIntents() {
       return false
     }
     return true
+  }
+
+  /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
+  function doJob(text: string): DvIntentResult {
+    const ask = jobAsked(text, new Date())
+    if (!ask) return buildFallback()
+    const page = ask.job === 'new-coupon' ? 'commerce/promotions/promotions' : 'commerce/orders/sales-orders'
+    if (refusal(ask.job === 'new-coupon' ? 'Coupons' : 'SalesOrders')) return placeAnswer([page])
+    return { steps: INTENT_STEPS.job, ...jobs.prepare(ask, text) }
   }
 
   function handle(text: string): DvIntentResult {
@@ -1095,6 +1115,11 @@ export function useDaVinciIntents() {
    */
   function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; prompt?: string } | { refused: DaVinciToastInput } | null {
     const accountId = currentAccountId()
+    if (card.type === 'job') {
+      const act = action.startsWith('job:') ? (JSON.parse(action.slice('job:'.length)) as JobAct) : null
+      if (act?.kind !== 'open-order') return null
+      return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
+    }
     if (card.type === 'insight' && card.props.newProduct) {
       const refused = refusal('Products')
       return refused ? { refused } : { to: { name: 'Products', params: { accountId } }, line: '', prompt: card.props.newProduct }
@@ -1152,6 +1177,8 @@ export function useDaVinciIntents() {
    */
   async function performCardAction(card: DvCardDescriptor, action: string): Promise<DaVinciToastInput | null> {
     const accountId = currentAccountId()
+    if (card.type === 'job' && action === 'confirm') return jobs.confirm(card.props)
+    if (card.type === 'job' && action === 'undo') return jobs.undo(card.props)
     if (card.type === 'segment') {
       const openSegments = () => {
         void router.push({ name: 'Segments', params: { accountId } })
@@ -1256,6 +1283,7 @@ export function useDaVinciIntents() {
     claimsPendingSlot,
     offline: () => buildFallback('offline'),
     handle,
+    doJob,
     placeAnswer,
     productHandOver,
     tourAnswer,

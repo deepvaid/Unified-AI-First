@@ -7,6 +7,7 @@ import DvSegmentCard from '../DvSegmentCard.vue'
 import DvInsightCard from '../DvInsightCard.vue'
 import DvPlaceCard from '../DvPlaceCard.vue'
 import DvTourListCard from '../DvTourListCard.vue'
+import DvJobCard from '../DvJobCard.vue'
 import type { DvCardDescriptor } from '@/composables/useDaVinciIntents'
 import { useCopilotStore } from '@/stores/useCopilot'
 
@@ -79,6 +80,13 @@ function onAction(card: DvCardDescriptor, action: string) {
         v-else-if="card.type === 'tours'"
         :tours="card.props.tours"
         @start="onAction(card, `tour:${$event}`)"
+      />
+      <DvJobCard
+        v-else-if="card.type === 'job'"
+        v-bind="card.props"
+        @confirm="onAction(card, 'confirm')"
+        @undo="onAction(card, 'undo')"
+        @open="onAction(card, `job:${JSON.stringify($event)}`)"
       />
     </template>
   </div>

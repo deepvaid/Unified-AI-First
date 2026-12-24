@@ -15,11 +15,12 @@ import type { TourId } from '../tour/tour.ts'
 import { isSignOff } from './phrases.ts'
 import { moneyAsked } from './moneyAsked.ts'
 import { matchPlaces, placesAsked } from './places.ts'
+import { jobAsked, type JobAsk } from './jobs/ask.ts'
 import { NAMES_DATES } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
-export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'fallback'
+export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'job' | 'fallback'
 
 // ── Question shapes ──────────────────────────────────────────────────────────
 
@@ -158,7 +159,7 @@ const SEGMENT_MAKE = /\b(?:build|create|make|set ?up|define|save|draft|generate)
 const SEGMENT_FIRST = /^(?:(?:please|now|then)\s+)*(?:(?:can|could|would|will) (?:you|u)\s+)?(?:please\s+)?(?:(?:i(?:'d| would)? (?:want|need|like)(?: to)?|let'?s)\s+)?(?:(?:build|create|make|set ?up|define|save|draft|generate|need|want)\s+)?(?:me\s+)?(?:an?|the|my|new|another)\s+(?:(?!campaign|newsletter|promo)[\w-]+\s+){0,3}(?:segments?|audiences?|cohorts?)\b(?!\s+(?:campaign|newsletter))/
 const isSegmentCreate = (t: string): boolean => (SEGMENT_NOUN.test(t) || (PEOPLE_WHO.test(t) && !CONTENT.test(t.replace(/\b(?:an? )?e-?mails?\b/g, '')))) && SEGMENT_VERB.test(t) && !isQuestion(t)
 
-export function classifyIntent(text: string): DvIntentKind {
+export function classifyIntent(text: string): Exclude<DvIntentKind, 'job'> {
   const t = prepare(text)
   if (isExplainQuestion(t)) return 'fallback'
 
@@ -246,7 +247,9 @@ export interface RouteContext {
 export type RouteDecision =
   | { lane: 'widget'; resolution: WidgetResolution }
   | { lane: 'widget-hint' }
-  | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback'> }
+  | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback' | 'job'> }
+  /** Something to look up or do in the account (src/davinci/jobs/ask.ts). */
+  | { lane: 'job'; ask: JobAsk }
   /** The way to a page: one place id, or the two that fit as well as each other (src/davinci/places.ts). */
   | { lane: 'navigate'; places: string[]; /** What Da Vinci cannot do itself, said before the way there. */ cannot?: string }
   /** A guided tour: the one the request names, or `null` for "show me around" (all of them are offered). */
@@ -264,6 +267,8 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   if (REMOVES_WIDGET.test(prepare(text))) {
     return { lane: 'navigate', places: ['dashboards/home'], cannot: 'I can’t take a widget off a dashboard. There, open the widget’s menu and choose Remove.' }
   }
+  const ask = jobAsked(text, new Date())
+  if (ask) return { lane: 'job', ask }
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
   const way = asksTheWay(text)
@@ -286,7 +291,7 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
 export function isAside(text: string): boolean {
   const t = prepare(text)
   if (/^(?:how|what) about\b/.test(t)) return false // "How about a funnier tone?"
-  return !!tourAsked(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
+  return !!jobAsked(text, new Date()) || !!tourAsked(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
 }
 
 const AS_A_PAGE = /\b(?:page|screen|settings)\b|\blist$|^open\b.*\breports?$/

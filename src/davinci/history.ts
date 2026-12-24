@@ -8,6 +8,7 @@
 
 import type { ChatComponent, ChatMessage, DraftSetProps } from '../stores/useCopilot.ts'
 import type { PendingSlot } from './pendingSlot.ts'
+import { settleJob, type JobCardProps } from './jobs/card.ts'
 
 export interface HistoryConversation {
   /** The copilot `conversationId` — the live thread and its record are the same id. */
@@ -135,8 +136,9 @@ export function settle(messages: ChatMessage[]): void {
       const draft = component.props as { status: string }
       if (draft.status === 'draft') draft.status = 'inactive'
     } else if (component.type === 'intentCards') {
-      const cards = component.props as { layout?: string; retired?: boolean }
-      if (cards.layout === 'list') cards.retired = true
+      const held = component.props as { layout?: string; retired?: boolean; cards?: { type: string; props: unknown }[] }
+      if (held.layout === 'list') held.retired = true
+      for (const card of held.cards ?? []) if (card.type === 'job') settleJob(card.props as JobCardProps)
     }
   }
 }
