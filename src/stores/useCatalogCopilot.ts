@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { leaveAnswer } from '@/composables/useDirtyLeaveGuard'
 import router from '@/router'
 import { useAccountsStore } from './useAccounts'
 import { usePlgStore } from './usePlg'
@@ -72,8 +73,12 @@ export interface CatalogContext {
   snapshot?: ProductSnapshot
   /** Where Apply lands. */
   target: CatalogTarget
+  /** The page it was opened on (see `page`): staying there keeps it, whatever is filtered or searched on it. */
+  openedOn?: string
   /** Create mode: the brief so far, so a follow-up refines it instead of starting over. */
   brief?: string
+  /** Create mode: which product that brief is about. The same through every change to it. */
+  product?: string
 }
 
 export interface CatalogApplyPayload {
@@ -85,6 +90,8 @@ export interface CatalogApplyPayload {
   target: CatalogTarget
   fields: CatalogDraft
   keys: CatalogFieldKey[]
+  /** Create mode: the product the draft is for, the same through every change to it. */
+  product?: string
   appliedAt: number
 }
 
@@ -349,6 +356,20 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     })
   }
 
+  /**
+   * The page on screen, as a merchant sees it: another tab, filter or search is the same page. Nor does the
+   * conversation in the full-page copilot's address count: it gets one with the first message, which used to
+   * end the draft that message had asked for.
+   */
+  function page(): string {
+    const { name, params } = router.currentRoute.value
+    const { conversationId: _conversation, ...rest } = params
+    return JSON.stringify([name, rest])
+  }
+  /** The full-page conversations show the thread themselves: no drawer beside them, nor one waiting to open on leaving. */
+  const HOSTS_CONVERSATION = new Set(['DaVinciCopilot', 'DaVinciExperience'])
+  const onConversationPage = () => HOSTS_CONVERSATION.has(String(router.currentRoute.value.name ?? ''))
+
   function sameContext(a: CatalogContext, b: CatalogContext) {
     return a.mode === b.mode && a.field === b.field && a.productId === b.productId && a.target.name === b.target.name
   }
@@ -367,12 +388,12 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     } else {
       closeOpenDrafts('inactive')
       retireStartingPoints()
-      context.value = next
+      context.value = { ...next, openedOn: page() }
     }
     const wasOpen = copilot.isOpen
     if (copilot.widthMode === 'full') copilot.setWidthMode('panel')
     opening = true
-    copilot.open()
+    if (!onConversationPage()) copilot.open()
     opening = false
     if (!already || !wasOpen) {
       track('MCC - Da Vinci Catalog - Drawer Opened', {
@@ -408,12 +429,26 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     )
   }
 
-  function openEnrich(input: { productId: number; productName: string; snapshot: ProductSnapshot }) {
-    return begin({ mode: 'enrich', surface: 'edit', ...input, target: routeTarget() }, true)
+  /**
+   * The product as the form on screen holds it now. Read again for every request: suggestions were made for the
+   * form as it was when the drawer opened, and took out a category added since.
+   */
+  let readForm: (() => ProductSnapshot) | null = null
+
+  function openEnrich({ read, ...input }: { productId: number; productName: string; read: () => ProductSnapshot }) {
+    readForm = read
+    return begin({ mode: 'enrich', surface: 'edit', ...input, snapshot: read(), target: routeTarget() }, true)
   }
 
-  function openField(input: { field: CatalogField; snapshot: ProductSnapshot; productId?: number; productName?: string }) {
-    return begin({ mode: 'field', surface: 'field', ...input, target: routeTarget() }, true)
+  function openField({ read, ...input }: { field: CatalogField; read: () => ProductSnapshot; productId?: number; productName?: string }) {
+    readForm = read
+    return begin({ mode: 'field', surface: 'field', ...input, snapshot: read(), target: routeTarget() }, true)
+  }
+
+  /** The draft was discarded, or its product saved: the next request is about another product. */
+  function finishDraft() {
+    if (context.value) context.value.brief = undefined
+    lastDraft = null
   }
 
   /** Ends the catalog context. A merchant leaving it ("start over") counts as Discarded. */
@@ -428,6 +463,8 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     closeOpenDrafts('inactive')
     retireStartingPoints()
     context.value = null
+    readForm = null
+    finishDraft()
   }
 
   // ── Generation ─────────────────────────────────────────────────────────────
@@ -450,12 +487,37 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     }
     if (ctx.mode === 'create') {
       const brief = mergeBrief(ctx.brief, prompt)
+      // Read together with the one before: a change to that product. On its own: another one.
+      const refines = !!ctx.brief && brief.length > prompt.trim().length
       const outcome = generateCreateDraft(brief, vocab())
-      if (outcome.ok) ctx.brief = brief
+      if (!outcome.ok) return outcome
+      // Read together with the brief it changed nothing: said, rather than the same draft shown as if it had.
+      const drafted = JSON.stringify(outcome.draft)
+      if (refines && drafted === lastDraft) {
+        return { ok: false, code: 'no_changes', message: 'I couldn’t find a change in that, so the draft stays as it is. I can change the name, price, brand, sizes, colours, categories, tag and tone.', steps: outcome.steps }
+      }
+      waiting = { brief, drafted, product: (refines && ctx.product) || makeId('product') }
       return outcome
     }
     const ask = ctx.mode === 'field' ? (ctx.field ?? 'description') : 'all'
+    if (readForm) {
+      ctx.snapshot = readForm()
+      ctx.productName = ctx.snapshot.name || undefined
+    }
     return generateEnrichDraft(ctx.snapshot ?? EMPTY_SNAPSHOT, ask, prompt, vocab())
+  }
+
+  /** The brief behind the draft on its way, and the last draft shown. */
+  let waiting: { brief: string; drafted: string; product: string } | null = null
+  let lastDraft: string | null = null
+
+  /** The draft is on screen: its brief is what the next request changes. One that was stopped changes nothing. */
+  function draftShown() {
+    if (!waiting || !context.value) return
+    context.value.brief = waiting.brief
+    context.value.product = waiting.product
+    lastDraft = waiting.drafted
+    waiting = null
   }
 
   // ── Apply bridge ───────────────────────────────────────────────────────────
@@ -474,11 +536,16 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     const payload: CatalogApplyPayload = { ...input, id: makeId('apply'), appliedAt: Date.now() }
     pendingApply.value = payload
     if (!isOnTarget(input.target)) {
+      const fromConversation = onConversationPage()
       const failure = await router.push({ name: input.target.name, params: input.target.params })
-      if (failure) {
+      // The page has unsaved changes and asks about them first: the draft waits for the answer. Discard goes on to
+      // the form, which takes it; Cancel drops it.
+      const left = failure ? await leaveAnswer() : true
+      if (!left) {
         if (pendingApply.value?.id === payload.id) pendingApply.value = null
         return { ok: false, reason: 'navigation' }
       }
+      if (fromConversation) copilot.open() // the conversation goes along, beside the form it filled
     }
     return { ok: true }
   }
@@ -520,6 +587,8 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
       product_id: payload.productId ?? null,
       fields_applied: payload.keys,
     })
+    // The last action is used: what comes next is said now, not after the message box has locked without a word.
+    if (context.value && gateReason.value) pushGate()
   }
 
   // ── Demo controls ──────────────────────────────────────────────────────────
@@ -551,7 +620,7 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     const ctx = context.value
     if (!ctx) return
     const name = String(router.currentRoute.value.name ?? '')
-    const keep = ctx.mode === 'create' ? CREATE_ROUTES.has(name) || isOnTarget(ctx.target) : isOnTarget(ctx.target)
+    const keep = isOnTarget(ctx.target) || (ctx.mode === 'create' && (CREATE_ROUTES.has(name) || page() === ctx.openedOn))
     if (!keep) exit()
   })
 
@@ -590,8 +659,10 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     openCreate,
     openEnrich,
     openField,
+    finishDraft,
     exit,
     generate,
+    draftShown,
     pushGate,
     closeOpenDrafts,
     markDraft,

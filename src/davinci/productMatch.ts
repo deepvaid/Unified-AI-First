@@ -9,6 +9,16 @@ const words = (text: string): string[] => text.toLowerCase().replace(/[^a-z0-9]+
 /** "Halocap Kids Helmet - Sky Blue" → "Halocap Kids Helmet": the name without its variant suffix. */
 export const displayName = (name: string): string => name.split(/\s+[-–|]\s+/)[0]?.trim() || name
 
+/**
+ * The product a description request is for, as the merchant wrote it: "the Zephyr Moon Scooter" → "Zephyr Moon
+ * Scooter". Null when the request names none ("Draft a product description", "… for my best seller").
+ */
+export function productAsked(text: string): string | null {
+  const said = /\bdescriptions?\b.*?\b(?:for|of)\s+(.+)$/i.exec(text.trim())?.[1]?.replace(/[.!?]+$/, '').replace(/, in an? \w+ tone$/, '')
+  const name = said?.replace(/^(?:(?:the|my|our|a|an|this|that)\s+)+/i, '').replace(/\s+(?:please|product|item)$/i, '').trim()
+  return name && !/^(?:it|one|me|us|products?|items?|(?:best|top)[- ]?sell(?:er|ing)\w*.*|(?:new|latest|next) (?:products?|items?)|(?:my|our|the) (?:store|shop|website))$/i.test(name) ? name : null
+}
+
 /** How many of the name's leading words appear in the request, in order and together. */
 function leadingRun(nameWords: string[], requestWords: string[]): number {
   let best = 0

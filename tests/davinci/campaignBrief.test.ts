@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { campaignCopy, objectiveKey, readCampaignRequest } from '../../src/davinci/campaignBrief.ts'
+import { campaignCopy, isTextCampaign, objectiveKey, readCampaignDetails, readCampaignRequest } from '../../src/davinci/campaignBrief.ts'
 
 test('a request that names its occasion and goal is not asked for them again', () => {
   const table: Array<[string, string | null, string | null]> = [
@@ -44,4 +44,22 @@ test('wizard answers map to a goal', () => {
   assert.equal(objectiveKey('Reconnect with customers'), 'reconnect')
   assert.equal(objectiveKey('Share a newsletter'), 'newsletter')
   assert.equal(objectiveKey(''), 'generic')
+})
+
+test('what else a request says is read: its subject, its discount, its date', () => {
+  const none = { subject: null, offer: null, sendTime: null }
+  assert.deepEqual(readCampaignDetails('Draft a Black Friday campaign for my VIPs'), none)
+  assert.deepEqual(readCampaignDetails('Run a Good Friday sale campaign'), none)
+  assert.equal(readCampaignDetails('subject line "See you on Friday"').sendTime, null)
+  for (const [text, time] of [
+    ['send on January 5 at 9am', 'January 5 at 9am'], ['send it tomorrow morning', 'tomorrow morning'], ['next Friday at 10:30', 'next Friday at 10:30'],
+    ['at 9am on Monday', '9am on Monday'], ['send it on 12/28', '12/28'], ['next week', 'next week'],
+  ] as const) assert.equal(readCampaignDetails(text).sendTime, time, text)
+  assert.equal(readCampaignDetails('20 percent off everything').offer, '20% off')
+  assert.equal(readCampaignDetails('$10 off orders over $50').offer, '$10 off')
+})
+
+test('a text message is not an email campaign', () => {
+  for (const text of ['Draft an SMS campaign for my VIPs', 'send a text message to repeat buyers', 'a WhatsApp campaign']) assert.ok(isTextCampaign(text), text)
+  for (const text of ['Draft an email campaign', 'an email and SMS campaign', 'change the text of my campaign']) assert.ok(!isTextCampaign(text), text)
 })
