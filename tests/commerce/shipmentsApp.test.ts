@@ -1,6 +1,6 @@
 // Marking a sample order shipped, as the app runs it (src/stores/useCommerce.ts): it is still shipped after a
 // refresh that day, the order says who did it, and it can be taken back while the page is open.
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { setMaxListeners } from 'node:events'
@@ -25,6 +25,7 @@ Object.assign(globalThis, {
 const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 
+const { isSampleShipments } = await import('../../src/commerce/fulfillment.ts')
 const KEY = 'mp.commerce.sample-shipments.v1'
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 const openTab = () => { setActivePinia(createPinia()); return useCommerceStore() }
@@ -83,4 +84,75 @@ test('one refunded or delivered since is not taken back', () => {
   tab.markOrderFulfilled(id, PARCEL)
   tab.deliverFulfillment(tab.fulfillments.find((f) => f.orderId === id)!.id)
   assert.equal(tab.takeBackShipment(id), false)
+})
+
+/** What the browser tells the other tabs when one of them saved. */
+const tell = () => { const event = new Event('storage'); Object.assign(event, { key: KEY }); window.dispatchEvent(event) }
+
+test('two tabs follow each other, and neither undoes what the other had not heard of', async () => {
+  memory.clear()
+  const [a, b] = [openTab(), openTab()]
+  const [x, y] = a.orders.filter((o) => a.isToSend(o) && !o.companyId && !a.fulfillments.some((f) => f.orderId === o.id)).map((o) => o.id)
+  a.markOrderFulfilled(x!, PARCEL)
+  b.markOrderFulfilled(y!, PARCEL)
+  await settle() // both saved, the second over the first
+  tell()
+  await settle()
+  tell()
+  for (const tab of [a, b]) for (const id of [x!, y!]) assert.equal(shown(tab, id).status, 'Shipped')
+  await settle()
+  for (const id of [x!, y!]) assert.equal(shown(openTab(), id).status, 'Shipped')
+  // One takes it back: the other follows, and does not put it back.
+  b.takeBackShipment(x!)
+  await settle()
+  tell()
+  await settle()
+  for (const tab of [a, b, openTab()]) assert.notEqual(shown(tab, x!).status, 'Shipped')
+})
+
+test('an order made from a draft is not kept: another one gets its number after a refresh', async () => {
+  memory.clear()
+  const first = openTab()
+  const [draft, other] = first.draftOrders.map((d) => d.id)
+  const made = first.convertDraftToOrder(draft!)!
+  assert.equal(first.markOrderFulfilled(made.id, PARCEL), true)
+  await settle()
+  const later = openTab()
+  const next = later.convertDraftToOrder(other!)!
+  assert.equal(next.id, made.id)
+  tell()
+  assert.notEqual(later.shownFulfillmentOf(next).status, 'Shipped')
+  assert.ok(!next.trackingNumber)
+})
+
+test('taken back after midnight, its line is gone from the timeline too', () => {
+  memory.clear()
+  const tab = openTab()
+  const { id } = toSend(tab, false)
+  const before = shown(tab, id)
+  tab.markOrderFulfilled(id, PARCEL)
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 24 * 3600 * 1000 })
+  try {
+    assert.equal(tab.takeBackShipment(id), true)
+    assert.deepEqual(shown(tab, id), before)
+  } finally { mock.timers.reset() }
+})
+
+test('what is not a shipment is not taken from the browser', () => {
+  const good = { parcel: PARCEL, at: new Date().toISOString(), text: 'Marked fulfilled' }
+  const kept = (shipment: unknown) => isSampleShipments({ day: '2026-12-25', orders: { 5: shipment } })
+  assert.ok(kept(good) && kept({ ...good, by: 'Da Vinci' }) && kept(null))
+  for (const bad of [{ ...good, at: 'garbage' }, { ...good, at: 5 }, { ...good, parcel: {} }, { ...good, parcel: { ...PARCEL, trackingNumber: '' } }, { ...good, text: null }, { ...good, by: {} }, 'x', 7, undefined]) assert.equal(kept(bad), false, JSON.stringify(bad))
+  // And one that is damaged leaves every order as it was.
+  memory.clear()
+  memory.set(KEY, '{"day":')
+  assert.equal(openTab().orders.filter((o) => o.timeline.some((e) => /^Marked fulfilled/.test(e.text))).length, 0)
+})
+
+test('an order whose parcel has left cannot be marked again, whatever else it waits for', () => {
+  memory.clear()
+  const tab = openTab()
+  const left = tab.fulfillments.filter((f) => f.status === 'Shipped' || f.status === 'Delivered').map((f) => tab.getOrderById(f.orderId)!)
+  assert.ok(left.length)
+  for (const order of left) assert.equal(tab.fulfillStateOf(order).allowed, false, order.orderNumber)
 })

@@ -150,6 +150,9 @@ export function useDaVinciContext() {
       if (plg.trialClouds.length) lines.push(`Still on the free trial: ${plg.trialClouds.join(', ')} — ${plg.daysLeft} day${plg.daysLeft === 1 ? '' : 's'} left`)
     }
 
+    const tickets = due.rows.value.find(({ id }) => id === 'toAnswer')
+    if (tickets) lines.push(`Support tickets: ${count(tickets.count)} new or open, waiting for an answer (listed in Tickets)`)
+
     // Guided-setup grounding — lets Gemini anchor open questions to where the
     // merchant is in onboarding (PLG-journey accounts with work left only).
     if (plg.hasExplicitState && !guide.allResolved) {

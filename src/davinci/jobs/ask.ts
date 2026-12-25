@@ -5,40 +5,17 @@
 // To add a job: its reader in READERS, its words in the advisor's list (src/server/gemini.ts, so that other
 // wordings come back as one these rules read), and its card and action in useDaVinciJobs.ts.
 
-import { CARRIERS } from '../../commerce/fulfillment.ts'
 import { isoDate } from '../../segments/describedDates.ts'
 import { asksForToday } from '../shopQuestions.ts'
+import { shipAsked, type ShipAsk } from './ship.ts'
 
 /** Which order, as it was named: its number, the latest one, or a customer's (`latest`: the newest of theirs). */
 export type OrderNamed = { by: 'number'; number: string } | { by: 'latest' } | { by: 'customer'; name: string; latest?: true }
 
-/** Which orders to mark as shipped, as they were named. */
-export type OrdersNamed =
-  | { by: 'numbers'; numbers: string[] }
-  /** A customer's: `all` for "Olivia's orders", one for "her order" or "her last order". */
-  | { by: 'customer'; name: string; latest?: true; all?: true }
-  | { by: 'latest' }
-  /** "These", "all three", "the first two", "the second one": of the orders just shown. */
-  | { by: 'shown'; first?: number; nth?: number; count?: number }
-  /** Every order there is to send. That many are marked on their own page. */
-  | { by: 'all' }
-
 export type JobAsk =
   /** What is waiting in the shop, counted by the app. */
   | { job: 'today' }
-  | {
-      job: 'ship-orders'
-      orders: OrdersNamed | null
-      /** "All of them but 128873": the ones to leave alone. */
-      except?: string[]
-      carrier: string | null
-      /** One that was named and is not offered here: "Royal Mail". */
-      noCarrier?: string
-      tracking: string | null
-      /** Words that are not understood ("the wrist guards", "to her new address"), or "part of an order" and "two carriers": asked about, never passed over. */
-      unclear?: string
-      also?: string[]
-    }
+  | ShipAsk
   | { job: 'find-order'; order: OrderNamed; also?: string[] }
   | {
       job: 'refund-order' | 'cancel-order'
@@ -100,14 +77,14 @@ const LATEST_ORDER = /\b(?:last|latest|newest|most recent) (?:order|sale|one)\b/
 const SMALL = /^(?:has|have|had|did|do|does|is|are|was|were|will|can|could|would|please|pls|and|then|now|also|just|ok|okay|hey|hi|track|show|find|where|where's|what|what's|when|check|get|open|see|look|up|out|pull|tell|send|sent|refund(?:ed|ing)?|cancel(?:led|ing)?|void|give|back|status|happening|with|the|a|an|my|our|all|any|this|that|it|its|me|you|u|i|i'd|we|want|need|like|to|for|from|by|of|on|in|at|about|if|whether|orders?|receipts?|sales?|one|last|latest|newest|most|recent|first|customer|placed|made|go|gone|been|half|quarter|third|part|shipping|payment|money|whole|entire|full|total|her|his|their|him|them|she|he|they|no|not|but|only|or|so|as|whose|which|customers|people|person|everyone|everybody|anyone|anybody|someone|somebody|shoppers?|buyers?|subscribers?|vips?|members?|clients?|men|women|guys|folks|nobody|who|bought|buy|ordered|let|already|ship|deliver|pack|return|mark|update|print|email)$/i
 /** What is never the first word of a customer's name: days, months, holidays, and the places the shop sells. */
 const NO_NAME = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|june|july|august|september|october|november|december|christmas|xmas|easter|cyber|week|weekend|month|year|quarter|night|morning|afternoon|evening|noon|earlier|second|third|day|tomorrow|valentine|kid|kids|today|yesterday|tonight|amazon|ebay|instagram|google|facebook|tiktok|walmart|temu|online|store|stores|shop|web|website|pos|register|company|business|team|supplier|over|under|above|below|than|more|less|every|each|unpaid|paid|pending|big|biggest|largest|small|smallest|wrong|broken|damaged|late|lost|new|other|same|next|previous|usual|average)$/i
-const isName = (words: string[]): boolean => words.length > 0 && words.every((word) => /^\p{L}[\p{L}.'-]*$/u.test(word) && !SMALL.test(word)) && !NO_NAME.test(words[0]!)
+const isName = (words: string[]): boolean => words.length > 0 && words.every((word, i) => /^\p{L}[\p{L}.'-]*$/u.test(word) && (!SMALL.test(word) || (word === 'Mark' && i < words.length - 1))) && !NO_NAME.test(words[0]!)
 
 const wordsOf = (text: string): string[] => text.split(/[^\p{L}\p{N}'.$€£%@#-]+/u).map((word) => word.replace(/^[.'-]+|[.']+$/g, '')).filter(Boolean)
 /** The name that ends a text: its last two words, or three when they are written with capitals, as far back as they can be one. */
 function nameAtEnd(text: string): string | null {
   const words: string[] = []
   for (const word of wordsOf(text).reverse()) {
-    if (words.length >= (/^\p{Lu}/u.test(word) ? 3 : 2) || SMALL.test(word) || NO_NAME.test(word) && !words.length || !/^\p{L}[\p{L}.'-]*$/u.test(word)) break
+    if (words.length >= (/^\p{Lu}/u.test(word) ? 3 : 2) || (SMALL.test(word) && !(word === 'Mark' && words.length && /^\p{Lu}/u.test(words[0]!))) || NO_NAME.test(word) && !words.length || !/^\p{L}[\p{L}.'-]*$/u.test(word)) break
     words.unshift(word)
   }
   // "Show Sarah": a sentence begins with a capital too, and SMALL has taken that word.
@@ -164,7 +141,7 @@ export function orderNamed(text: string): OrderNamed | null {
 
 const FIND = /\b(?:where(?:'s| is| are)|find|look up|show(?: me)?|open|check|track|status|view|tell me about|bring up|what(?:'s| is| was) (?:in|the|my|our)|what(?:'s| is) happening with|what (?:did|has)|who|when|has|did|is|was|get|pull up|see|go to|take me to|details|search)\b/i
 /** Something is done to the order, or has happened to it: no look-up. */
-const DOES_MORE = /\b(?:ship|mark|edit|change|update|print|send|email|e-mail|text|write|draft|add|remove|delete|move|split|merge|duplicate|copy|return|replace|exchange|resend|arrived|broken|damaged|wrong|missing|complain\w*|angry|why|how do|how can|should)\b/i
+const DOES_MORE = /\b(?:ship|mark|buy|purchase|book|edit|change|update|print|send|email|e-mail|text|write|draft|add|remove|delete|move|split|merge|duplicate|copy|return|replace|exchange|resend|arrived|broken|damaged|wrong|missing|complain\w*|angry|why|how do|how can|should)\b/i
 
 /** A question about one order, or a look at it: "did order 128870 ship", "why hasn't …", "can you check …". */
 const ASKS_ABOUT = /^(?:(?:so|and|ok(?:ay)?|hey|hi|please)\b[, ]*)*(?:(?:can|could) you (?:check|find|show|see|look|track|open)|where|when|did|has|have|hasn't|is|isn't|was|will|why (?:hasn't|isn't|has|is)|what|who|which|how much|find|show|track|open|check|look)\b/i
@@ -562,9 +539,9 @@ const AND_ANOTHER = /\s*(?:,|;|\band\b|&|\bthen\b)+\s*(?=(?:(?:refund|cancell?|v
 /** A refund or a cancellation. Every word of it is accounted for: what is not is asked about, and nothing is prepared on a guess. */
 function undoAsked(text: string): JobAsk | null {
   const whole = wholeNumbers(text).replace(NOT_THIS, ' ').replace(/\s+/g, ' ').trim()
-  // "Cancel and refund order 128872" is one order.
+  // "Cancel and refund order 128872" is one order, "refund it and mark order 128873 as shipped" is two.
   const parts = whole.split(AND_ANOTHER)
-  const [head, ...rest] = /\d{4,}/.test(parts[0]!) || customerNamed(parts[0]!) ? parts : [whole]
+  const [head, ...rest] = /\d{4,}/.test(parts[0]!) || customerNamed(parts[0]!) || /\b(?:it|this|that)$/i.test(parts[0]!) ? parts : [whole]
   let t = withoutReason(head!)
   const cancels = CANCELS.test(t)
   if ((!cancels && !REFUNDS.test(t)) || /\b(?:policy|policies|rules?|report|settings?|subscriptions?|rate|campaigns?)\b/i.test(t)) return null
@@ -614,117 +591,6 @@ function undoAsked(text: string): JobAsk | null {
   return { job: cancels ? 'cancel-order' : 'refund-order', order, ...much, ...(own && !much.unclear ? { beside: own } : {}), ...(also.length ? { also } : {}) }
 }
 
-// ── Marking orders as shipped ────────────────────────────────────────────────
-
-const SENT = '(?:shipp?ed(?: out)?|sent(?: out)?|dispatched|fulfill?ed)'
-/** "Mark order 128874 as shipped", "set the status of these to fulfilled". */
-const MARKS = new RegExp(`^${UNDO_LEAD}(?:mark|set|flag|update|change|record)\\b(?=.*\\b${SENT}\\b)`, 'i')
-/** "Ship order 128874", "fulfil these". */
-const SHIPS = new RegExp(`^${UNDO_LEAD}(?:partial(?:ly)? |partly )?(?:ship|fulfill?|dispatch|send out)\\b (?=.*(?:\\borders?\\b|#?\\d{4,}|\\b(?:it|this|that|them|these|those|both|everything)\\b))`, 'i')
-/** "I've shipped order 128874", "send order 128874": meant so only with nothing more in it. "Send order 128874 a reminder" is not. */
-const SAYS_SENT = new RegExp(`^${UNDO_LEAD}(?:(?:i|we)(?:'ve| have)? (?:just |already |now )*${SENT}|send) (?=(?:the |my )?(?:orders? )?#?\\d{4,}|(?:the |my )?orders? (?:for|from) )(?!.*\\?)`, 'i')
-const NOT_SENT = /\b(?:not|un)[- ]?(?:yet )?(?:shipp?ed|sent|fulfill?ed|dispatched)\b/i
-const PARTLY = /\b(?:half|part(?:ial(?:ly)?|ly)?|some)\b/i
-const FEW: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
-const NTH: Record<string, number> = { first: 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5 }
-const SOME = `(?:${Object.keys(FEW).join('|')}|\\d{1,2})`
-const howMany = (word: string): number => FEW[word.toLowerCase()] ?? Number(word)
-/** "It", "these three", "all four", "both", "the first two", "the second one". */
-const SHOWN = new RegExp([
-  `\\bthe (?:first|top) (${SOME})\\b(?: (?:orders|ones))?`,
-  `\\bthe (${Object.keys(NTH).join('|')}) (?:order|one)\\b`,
-  '\\b(both)\\b(?: of (?:them|these|those))?(?: orders)?',
-  `\\b(?:all|these|those|the) (${SOME})\\b(?: of (?:them|these|those)| orders| ones)?`,
-  '\\ball (?:of )?(?:them|these|those)\\b(?: orders)?|\\b(?:it|this|that|them|these|those)\\b(?: all\\b)?(?: (?:orders?|ones?)\\b)?|^all$',
-].join('|'), 'i')
-/** "The other two", "the rest": of what is not said. */
-const OTHERS = /\bthe (?:rest|others?)\b/i
-
-/** The carrier and the tracking number that were said, and the request without them. Digits of a tracking number are no order. */
-function parcelSaid(text: string): { carrier: string | null; tracking: string | null; rest: string } {
-  let rest = text
-  let tracking: string | null = null
-  const carrier = new RegExp(`\\b(${CARRIERS.join('|')})\\b`, 'i').exec(rest)?.[1] ?? null
-  // Dictated, a tracking number comes in pieces: "1Z 999 AA1 0123".
-  const PIECES = '((?:[a-z]{0,4}\\d[a-z0-9-]*|[A-Z]{1,4}(?= ?\\d))(?: (?:[a-z]{0,4}\\d[a-z0-9-]*|[A-Z]{2,4}(?=\\b)))*)'
-  const said = new RegExp(`,? *\\b(?:(?:and|with|the|its|a|using) )*(?:tracking|consignment|waybill)(?: (?:number|code|no\\.?|nr\\.?|id))?(?: is)? ?:? ?#?${PIECES}`, 'i').exec(rest)
-    ?? (carrier ? new RegExp(`\\b${carrier}\\b,? #?((?=[a-z0-9-]*\\d{4})[a-z0-9-]{8,})\\b`, 'i').exec(rest) : null)
-  if (said) {
-    tracking = said[1]!.replace(/ /g, '').toUpperCase()
-    rest = rest.replace(said[0], carrier && said[0].toLowerCase().startsWith(carrier.toLowerCase()) ? ` ${carrier} ` : ' ')
-  }
-  if (carrier) rest = rest.replace(new RegExp(`,? *(?:\\b(?:and|with|via|by|using|through|on|carrier(?: is)?)\\b ?:? ?)*\\b${carrier}\\b`, 'i'), ' ')
-  rest = rest.replace(/,? *\b(?:(?:and|but|with|has|there's|there is) )*(?:no|without|with)(?: (?:a|any|the))? tracking(?: (?:number|code|info(?:rmation)?))?\b/i, ' ')
-  return { carrier: carrier && CARRIERS.find((name) => name.toLowerCase() === carrier.toLowerCase())!, tracking, rest: rest.replace(/\s+/g, ' ').replace(/ ,/g, ',').trim() }
-}
-
-const EXCEPT = /,? *\b(?:except(?: for)?|but not|excluding|without|apart from|other than|not|but) (?:orders? )?(#?\d{4,}(?:(?:,| and|, and| or) #?\d{4,})*)/i
-const SPAN = /#?\b(\d{4,}) ?(?:to|through|thru|until|till|-|–) ?#?(\d{4,})\b/i
-const NUMBERS = /(\borders? (?:numbers? )?#?|#)?\b((?:[a-z]{2,5}-)?\d{4,})\b/gi
-/** The order numbers of a request: listed, or from the one to the other. Null for a span that makes no sense. */
-function numbersIn(t: string): string[] | null {
-  const span = SPAN.exec(t)
-  const between: string[] = []
-  if (span) {
-    const [from, to] = [Number(span[1]), Number(span[2])]
-    if (to < from || to - from > 200) return null
-    for (let number = from; number <= to; number++) between.push(String(number))
-  }
-  const named = [...(span ? t.replace(span[0], ' ') : t).matchAll(NUMBERS)].filter(([, lead, number]) => lead || !/^20\d\d$/.test(number!)).map(([, , number]) => number!.toUpperCase())
-  const first = ORDER_NUMBER.exec(t)
-  const short = !named.length && !between.length && first ? [(first[1] ?? first[2] ?? first[3])!.toUpperCase()] : []
-  return [...new Set([...between, ...named, ...short])]
-}
-
-/** What a request to ship says beside its orders: "the wrist guards", "tomorrow", "half". */
-function besideShipment(text: string, orders: OrdersNamed | null): string {
-  let t = text
-  if (orders?.by === 'customer') t = t.replace(new RegExp(`${orders.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:'s?)?`, 'i'), ' ').replace(new RegExp(`\\b(?:${LAST} )?(?:orders?|one)\\b`, 'i'), ' ')
-  if (orders?.by === 'latest') t = t.replace(new RegExp(`\\b${LAST} (?:order|sale|one)\\b`, 'i'), ' ')
-  if (orders?.by === 'shown') t = t.replace(SHOWN, ' ')
-  if (orders?.by === 'numbers') t = t.replace(SPAN, ' ').replace(NUMBERS, ' ').replace(ORDER_NUMBER, ' ').replace(/\b(?:both|all)\b/gi, ' ')
-  if (orders?.by === 'all') t = t.replace(/\b(?:all|every|each|everything|any|open|unshipp?ed|unfulfilled|pending|remaining|outstanding|waiting|ready)\b/gi, ' ').replace(/\bto (?:be )?(?:ship(?:ped)?|sent?|fulfill?(?:ed)?)\b/gi, ' ')
-  return t.replace(COURTESY, ' ').replace(/\b(?:mark|ship|status(?:es)?|parcels?|packages?|shipments?|numbers?|items? (?:in|on|of|from)(?= *$))\b/gi, ' ').replace(/[,–&+/-]+/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-/** "Mark orders 128874 and 128873 as shipped": which ones, and how they went. Nothing is taken to be all of them. */
-function shipAsked(text: string): JobAsk | null {
-  const told = SAYS_SENT.test(text)
-  if (!told && !MARKS.test(text) && !SHIPS.test(text)) return null
-  if (NOT_SENT.test(text) || OTHER_THING.test(text) || /\b(?:tickets?|messages?|settings?|rates?|labels?|invoices?|quotes?)\b/i.test(text)) return null
-  const [head, ...others] = wholeNumbers(text).split(/\s*(?:,|;|\band\b|&|\bthen\b)+\s*(?=(?:refund|cancell?|void)\b)/i)
-  const { carrier, tracking, rest } = parcelSaid(head!)
-  const asked = withoutReason(rest.replace(told ? SAYS_SENT : MARKS, ' ').replace(SHIPS, ' ').replace(new RegExp(`\\b(?:(?:as|to|is|are|be|been|being|having|has|have) )*(?:now |already )?${SENT}\\b`, 'gi'), ' ').replace(/\s+/g, ' ').trim())
-  const except = EXCEPT.exec(asked)?.[1]?.match(/\d{4,}/g) ?? undefined
-  const t = asked.replace(EXCEPT, ' ').replace(/\s+/g, ' ').trim()
-  const numbers = numbersIn(t)?.filter((number) => !except?.includes(number)) ?? null
-  const shown = SHOWN.exec(t)
-  const name = customerNamed(t) ?? customerNamed(`refund ${t}`)
-  let orders: OrdersNamed | null = null
-  if (numbers?.length) orders = { by: 'numbers', numbers }
-  else if (numbers && name) orders = { by: 'customer', name, ...(LATEST_ORDER.test(t) ? { latest: true as const } : /\borders\b/i.test(t) ? { all: true as const } : {}) }
-  else if (LATEST_ORDER.test(t) && !LAST_OF.test(t)) orders = { by: 'latest' }
-  else if (numbers && shown) {
-    const [, first, nth, both, count] = shown
-    orders = { by: 'shown', ...(first ? { first: howMany(first) } : nth ? { nth: NTH[nth.toLowerCase()]! } : both ? { count: 2 } : count ? { count: howMany(count) } : {}) }
-  } else if (/\b(?:all|every|each|any)\b.*\borders?\b|\beverything\b/i.test(t)) orders = { by: 'all' }
-  // "Mark it as sent" may be a campaign: only "shipped" says a parcel by itself. "Can we ship to Canada?" names no order.
-  if ((!orders || orders.by === 'shown') && !/\border/i.test(text)) {
-    if (/\bsent\b/i.test(text)) return null
-    if (!orders && !OTHERS.test(t) && !new RegExp(`^${UNDO_LEAD}mark (?:as )?(?:shipp?ed|fulfill?ed|dispatched)`, 'i').test(text)) return null
-  }
-  if (!orders && /^\W*(?:can|could|do|should) (?:i|we)\b/i.test(text)) return null
-  const left = besideShipment(t, orders)
-  const by = !!orders && says(left) && new RegExp(`\\b(?:via|by|using|through|with(?! (?:the|a|an|her|his|their|my|our)\\b)) ${tidy(left).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.!]*$`, 'i').test(t)
-  const two = CARRIERS.some((name) => tidy(left).toLowerCase().endsWith(name.toLowerCase()))
-  const unclear = numbers === null ? 'that span of orders' : PARTLY.test(head!) ? 'part of an order' : two ? 'two carriers' : by || !says(left) ? undefined : orders ? tidy(left) : tidy(t)
-  if (told && (unclear || !orders)) return null
-  return {
-    job: 'ship-orders', orders, ...(except && orders?.by !== 'numbers' ? { except } : {}), carrier, ...(by && !two ? { noCarrier: tidy(left) } : {}), tracking,
-    ...(unclear ? { unclear } : {}), ...(others.length ? { also: others } : {}),
-  }
-}
-
 // ── The answer to "Which order?" and "How much off?" ─────────────────────────
 
 const NOT_A_NAME = /\b(?:don't|know|hold|wait|sales|revenue|today|yesterday|tomorrow|moment|minute|second|sorry|never ?mind|forget|nothing|yes|yeah|no|nope|ok(?:ay)?|help|hello|hi|hey|thanks?|later|maybe|sure|stop|skip|none|all|any|policy|refunds?|cancel|orders?|what|why|how|who|when|where|which|show|take|open|the|my|a|an|it|that|this)\b/i
@@ -738,10 +604,15 @@ export function answerJob(said: string, slot: string, answer: string, now: Date)
   if (!ask || ABOUT_ONE.test(t)) return null
   if (ask.job === 'new-coupon') return answerCoupon(ask, slot, t, now)
   if (ask.job === 'ship-orders') {
-    const person = BARE_NAME.exec(t)?.[1]
-    const named = /^#?(?:[a-z]{2,5}-)?\d{3,}\b/i.test(t) ? `orders ${t}` : person && !NOT_A_NAME.test(t) && isName(person.replace(/'s$/, '').split(' ')) ? `${person.replace(/'s$/, '')}'s order` : t
-    const next = shipAsked(`mark ${named} as shipped`)
-    return next?.job === 'ship-orders' && next.orders ? { ...next, carrier: next.carrier ?? ask.carrier, tracking: next.tracking ?? ask.tracking } : null
+    // An answer that is a request of its own wins: "refund 128873", "actually, cancel order 128873".
+    if (/\b(?:refund|cancell?|void|find|show|open|paid|delivered)\b/i.test(t)) return null
+    const it = t.replace(/^(?:(?:it's|its|it is|it was|that's|that is|make (?:it|that)|the one with|number|no\.?) )+/i, '')
+    const person = BARE_NAME.exec(it)?.[1]?.replace(/'s?$/, '')
+    const named = /^(?:all|everything|all of them)$/i.test(it) ? 'all orders' : /^#?(?:[a-z]{2,5}-)?\d{3,}\b/i.test(it) ? `orders ${it}` : person && !NOT_A_NAME.test(it) ? `${person}'s order` : it
+    const next = shipAsked(`mark ${named} as shipped`) ?? shipAsked(t)
+    if (!next?.orders) return null
+    const noCarrier = next.noCarrier ?? (next.carrier ? undefined : ask.noCarrier)
+    return { ...next, carrier: next.carrier ?? ask.carrier, tracking: next.tracking ?? ask.tracking, ...(noCarrier ? { noCarrier } : {}) }
   }
   if (!('order' in ask) || ask.job === 'find-order') return null
   // An answer that is a request of its own wins: "actually cancel order 128873", said to "Which order should I refund?".

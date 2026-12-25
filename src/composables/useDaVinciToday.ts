@@ -17,15 +17,15 @@ export function useDaVinciToday() {
   const commerce = useCommerceStore()
   const rbac = useRbacStore()
   /** The account's own orders and products: a new trial has none, whatever the demo company holds. */
-  const { orders: records, products } = useAccountRecords(() => String(router.currentRoute.value.params.accountId ?? accounts.activeId))
+  const { own, orders: records, products } = useAccountRecords(() => String(router.currentRoute.value.params.accountId ?? accounts.activeId))
   const may = (permission: string) => rbac.effectivePermissions(rbac.currentUserId).has(permission)
 
   const toSend = computed(() => records.value.filter(commerce.isToSend).length)
   const paymentDue = computed(() => records.value.filter((order) => ['Pending', 'Requires Action', 'Not Paid'].includes(order.paymentStatus)).length)
   const returns = computed(() => records.value.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length)
   const low = computed(() => lowOnStock(products.value).length)
-  // The list the Tickets page opens on for `?status=New&status=Open`.
-  const toAnswer = computed(() => useTicketsStore().visibleTickets.filter((ticket) => ticket.status === 'New' || ticket.status === 'Open').length)
+  // The list the Tickets page opens on for `?status=New&status=Open`. Those tickets are the demo company's.
+  const toAnswer = computed(() => own.value ? 0 : useTicketsStore().visibleTickets.filter((ticket) => ticket.status === 'New' || ticket.status === 'Open').length)
   /** The day of the order that has waited longest, as yyyy-mm-dd. */
   const oldestToSend = computed(() => records.value.reduce<string | null>((oldest, order) => ((oldest === null || order.date < oldest) && commerce.isToSend(order) ? order.date : oldest), null))
 

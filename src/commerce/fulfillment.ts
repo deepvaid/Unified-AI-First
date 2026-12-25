@@ -323,12 +323,18 @@ export interface Shipment {
  */
 export interface SampleShipments {
   day: string
-  orders: Record<string, Shipment>
+  /** Null: marked, and taken back. */
+  orders: Record<string, Shipment | null>
 }
 
 export function isSampleShipments(value: unknown): value is SampleShipments {
   if (typeof value !== 'object' || value === null) return false
   const { day, orders } = value as Record<string, unknown>
   return typeof day === 'string' && typeof orders === 'object' && orders !== null && !Array.isArray(orders)
-    && Object.values(orders).every((s) => typeof s === 'object' && s !== null && isParcel((s as Shipment).parcel) && typeof (s as Shipment).at === 'string' && typeof (s as Shipment).text === 'string')
+    && Object.values(orders).every((shipment) => shipment === null || isShipment(shipment))
+}
+function isShipment(value: unknown): value is Shipment {
+  if (typeof value !== 'object' || value === null) return false
+  const { parcel, at, text, by } = value as Partial<Shipment>
+  return isParcel(parcel) && !!parcel.carrier && !!parcel.trackingNumber && typeof at === 'string' && !Number.isNaN(Date.parse(at)) && typeof text === 'string' && (by === undefined || typeof by === 'string')
 }

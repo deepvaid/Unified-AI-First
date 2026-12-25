@@ -1,0 +1,174 @@
+// "Mark order 128874 as shipped" as the app runs it (src/composables/useDaVinciJobs.ts): what the card says, that nothing
+// changes before its button is pressed, what the order says afterwards, and that Undo brings back exactly what was there.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { register } from 'node:module'
+
+register('../support/appImports.mjs', import.meta.url)
+register('../support/bareRouter.mjs', import.meta.url)
+
+const memory = new Map<string, string>()
+const localStorage = {
+  getItem: (key: string) => memory.get(key) ?? null,
+  setItem: (key: string, value: string) => { memory.set(key, String(value)) },
+  removeItem: (key: string) => { memory.delete(key) },
+  key: (index: number) => [...memory.keys()][index] ?? null,
+  get length() { return memory.size },
+  clear: () => memory.clear(),
+}
+Object.assign(globalThis, { localStorage, sessionStorage: localStorage, window: Object.assign(new EventTarget(), { localStorage, sessionStorage: localStorage }) })
+
+const { createApp } = await import('vue')
+const { createPinia } = await import('pinia')
+const { default: router } = await import('@/router')
+const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useCopilotStore } = await import('@/stores/useCopilot')
+const { useRbacStore } = await import('@/stores/useRbac')
+const { useAccountsStore } = await import('@/stores/useAccounts')
+const { useDemoStores } = await import('@/stores/useDemoStores')
+const { usePlgStore } = await import('@/stores/usePlg')
+const { useDaVinciJobs } = await import('@/composables/useDaVinciJobs')
+const { useDaVinciToday } = await import('@/composables/useDaVinciToday')
+const { jobAsked } = await import('../../src/davinci/jobs/ask.ts')
+
+async function open(account = '2000290') {
+  memory.clear()
+  const app = createApp({})
+  app.use(createPinia()).use(router)
+  await router.push({ name: 'SalesOrders', params: { accountId: account } })
+  return app.runWithContext(() => {
+    const jobs = useDaVinciJobs()
+    const commerce = useCommerceStore()
+    const copilot = useCopilotStore()
+    const ask = (said: string) => {
+      const job = jobAsked(said, new Date())
+      assert.ok(job && job.job !== 'today', said)
+      return jobs.prepare(job, said)
+    }
+    const cardOf = (answer: ReturnType<typeof ask>) => {
+      const card = answer.cards[0]
+      assert.equal(card?.type, 'job', answer.reply)
+      return (card as { props: import('../../src/davinci/jobs/card.ts').JobCardProps }).props
+    }
+    /** An answer as it stands in the conversation, for "these" and "it" after it. */
+    const showInChat = (answer: ReturnType<typeof ask>) => {
+      copilot.messages.push({ id: `a${copilot.messages.length}`, role: 'assistant', text: answer.reply, componentData: [{ type: 'intentCards', props: { cards: answer.cards } }] } as never)
+    }
+    return { jobs, commerce, copilot, rbac: useRbacStore(), today: useDaVinciToday(), ask, cardOf, showInChat }
+  })
+}
+type App = Awaited<ReturnType<typeof open>>
+const waiting = ({ commerce }: App, count: number) => commerce.orders.filter((o) => commerce.isToSend(o) && !o.trackingNumber && !commerce.fulfillments.some((f) => f.orderId === o.id)).slice(0, count)
+const bare = (number: string) => number.replace('#', '')
+/** Everything an order and its fulfillment say. */
+const all = ({ commerce }: App, id: number) => JSON.stringify([commerce.getOrderById(id), commerce.fulfillments.find((f) => f.orderId === id) ?? null])
+
+test('nothing changes until the button is pressed, then the order is as the card said, and Undo brings back what was there', async () => {
+  const app = await open()
+  const [order] = waiting(app, 1)
+  // One in the fulfillment queue, one that was completed, and one of today's.
+  const queued = app.commerce.fulfillments.map((f) => app.commerce.getOrderById(f.orderId)!).filter((o) => app.commerce.fulfillStateOf(o).allowed && !app.commerce.shownFulfillmentOf(o).tracking)
+  assert.ok(queued.length >= 2)
+  for (const { id, orderNumber } of [order!, ...queued]) {
+    const before = all(app, id)
+    const card = app.cardOf(app.ask(`Mark order ${bare(orderNumber)} as shipped with FedEx, tracking FX123456789`))
+    assert.equal(all(app, id), before, 'asking changes nothing')
+    assert.deepEqual(card.rows, [{ label: 'Carrier', value: 'FedEx' }, { label: 'Tracking', value: 'FX123456789' }])
+    assert.equal(app.jobs.confirm(card), null)
+    assert.equal(card.state, 'done')
+    const { status, tracking } = app.commerce.shownFulfillmentOf(app.commerce.getOrderById(id)!)
+    assert.deepEqual([status, tracking?.courier, tracking?.number], ['Shipped', 'FedEx', 'FX123456789'], orderNumber)
+    assert.match(app.commerce.getOrderById(id)!.timeline.at(-1)!.text, /by Da Vinci for \S/)
+    assert.equal(app.jobs.confirm(card), null, 'only once')
+    assert.equal(app.jobs.undo(card), null)
+    assert.equal(all(app, id), before, `${orderNumber} is as it was`)
+  }
+})
+
+test('an order that changed since the card was made is left alone and named, also when it got another label', async () => {
+  const app = await open()
+  const [first, second, third] = waiting(app, 3)
+  const several = app.cardOf(app.ask(`Mark orders ${[first, second, third].map((o) => bare(o!.orderNumber)).join(', ')} as shipped`))
+  app.commerce.cancelOrder(second!.id)
+  Object.assign(app.commerce.getOrderById(third!.id)!, { trackingNumber: 'DHL999', courier: 'DHL', fulfillmentStage: 'Label Created' })
+  app.jobs.confirm(several)
+  assert.equal(app.commerce.shownFulfillmentOf(first!).status, 'Shipped')
+  assert.notEqual(app.commerce.shownFulfillmentOf(app.commerce.getOrderById(third!.id)!).status, 'Shipped')
+  assert.match(several.result!, new RegExp(`${second!.orderNumber} \\(cancelled\\)`))
+  assert.match(several.result!, new RegExp(`${third!.orderNumber} \\(has a dhl label now\\)`, 'i'))
+  assert.deepEqual(several.undo, { kind: 'ship-orders', orders: [{ orderId: first!.id, number: first!.orderNumber }] })
+})
+
+test('the role is asked at every step: preparing, confirming and taking back', async () => {
+  const app = await open()
+  const [order] = waiting(app, 1)
+  const owner = app.rbac.currentUserId
+  const other = app.rbac.users.find((user) => !app.rbac.effectivePermissions(user.id).has('commerce.fulfillment.manage'))!
+  const card = app.cardOf(app.ask(`Mark order ${bare(order!.orderNumber)} as shipped`))
+  app.rbac.currentUserId = other.id
+  assert.match(app.jobs.confirm(card)!.title, /Your role can’t/)
+  assert.ok(app.commerce.isToSend(order!))
+  assert.match(app.ask('Mark an order as shipped').reply, /Your role can’t/)
+  app.rbac.currentUserId = owner
+  app.jobs.confirm(card)
+  app.rbac.currentUserId = other.id
+  assert.match(app.jobs.undo(card)!.title, /Your role can’t/)
+  assert.equal(app.commerce.shownFulfillmentOf(order!).status, 'Shipped')
+})
+
+test('"it", "these" and "the second one" are of the answer before; "it" after several is asked about', async () => {
+  const app = await open()
+  const orders = waiting(app, 3)
+  app.showInChat(app.ask(`Mark orders ${orders.map((o) => bare(o.orderNumber)).join(', ')} as shipped`))
+  const numbers = (said: string) => { const card = app.cardOf(app.ask(said)); return card.items?.map((item) => item.title.split(' ')[0]) ?? [card.title.replace('Order ', '')] }
+  assert.deepEqual(numbers('mark these as shipped'), orders.map((o) => o.orderNumber))
+  assert.deepEqual(numbers('mark the first two as shipped'), orders.slice(0, 2).map((o) => o.orderNumber))
+  assert.deepEqual(numbers('mark the second one as shipped'), [orders[1]!.orderNumber])
+  assert.match(app.ask('mark it as shipped').reply, /I showed 3 orders. Which one/)
+  assert.match(app.ask('mark both as shipped').reply, /Which 2/)
+  // With nothing shown, "them" is not the order whose page happens to be open. "It" is.
+  app.copilot.messages.length = 0
+  await router.push({ name: 'OrderDetail', params: { accountId: '2000290', orderId: String(orders[0]!.id) } })
+  Object.assign(router.currentRoute.value.params, { orderId: String(orders[0]!.id) })
+  assert.match(app.ask('mark them as shipped').reply, /Which orders/)
+  assert.deepEqual(numbers('mark it as shipped'), [orders[0]!.orderNumber])
+})
+
+test('what is said beside the order has to fit it', async () => {
+  const app = await open()
+  const [order] = waiting(app, 1)
+  const number = bare(order!.orderNumber)
+  assert.match(app.ask(`Mark order ${number} for Zebedee Quux as shipped`).reply, new RegExp(`is from ${order!.customer.name}, and you said “Zebedee Quux”`))
+  assert.equal(app.cardOf(app.ask(`Mark ${order!.customer.name}'s order ${number} as shipped`)).title, `Order ${order!.orderNumber}`)
+  assert.match(app.ask(`Mark order ${number} as shipped with Royal Mail`).reply, /I don’t have Royal Mail as a carrier/)
+  const american = app.commerce.orders.find((o) => app.commerce.isToSend(o) && o.country === 'United States' && !o.trackingNumber)!
+  assert.match(app.ask(`Mark order ${bare(american.orderNumber)} as shipped with Budbee`).reply, /Budbee doesn’t deliver there/)
+  const half = app.ask(`ship half of order ${number}`)
+  assert.match(half.reply, /only mark a whole order/)
+  assert.deepEqual(half.cards, [])
+})
+
+test('customers who share a first name are not called by one full name', async () => {
+  const app = await open()
+  const people = new Map<string, Set<string>>()
+  for (const { customer } of app.commerce.orders.filter(app.commerce.isToSend)) { const first = customer.name.split(' ')[0]!; people.set(first, (people.get(first) ?? new Set()).add(customer.name)) }
+  const [first, names] = [...people].find(([, all]) => all.size > 1)!
+  const { reply } = app.ask(`Mark ${first}'s order as shipped`)
+  assert.match(reply, new RegExp(`customers called ${first} have`))
+  for (const name of names) assert.ok(!reply.includes(name), reply)
+})
+
+test('more than ten are marked on their page', async () => {
+  const app = await open()
+  const card = app.cardOf(app.ask('mark all orders as shipped'))
+  assert.deepEqual(card.button?.act, { kind: 'open-page', routeName: 'SalesOrders', query: { show: 'to-ship' } })
+})
+
+test('a new trial has nothing of the demo company waiting, tickets included', async () => {
+  await open()
+  const id = usePlgStore().createTrialAccount({ firstName: '', lastName: '', email: 'sam@example.com', companyName: 'Birch Supply', ownerName: null })
+  useAccountsStore().switchTo(id)
+  useDemoStores().createTrialStore(id, 'Birch Supply')
+  await router.push({ name: 'SalesOrders', params: { accountId: id } })
+  assert.deepEqual(useDaVinciToday().rows.value, [])
+})

@@ -1,23 +1,33 @@
-// Two questions about the shop whose answer is better shown than told: what needs doing today, and what sells
-// best. The advisor still answers them; these only say which card stands under its words. Whole questions only:
+// Two questions about the shop whose answer is better shown than told: what needs doing today, which the app answers
+// itself, and what sells best, where the advisor answers and the card stands under its words. Whole questions only:
 // anything more specific ("top sellers on Amazon last week") keeps the advisor's own card, since ours would show
 // other figures than were asked for. Pure — tests/davinci/shopQuestions.test.ts.
 
 const plain = (text: string): string =>
   text.toLowerCase().replace(/[’`]/g, "'").replace(/[^\p{L}\p{N}'\s-]/gu, ' ').replace(/\s+/g, ' ').trim()
-    .replace(/^(?:(?:hi|hey|hello|ok|okay|so|and|da vinci|please|can you|could you|tell me|show me) )+/, '')
+    .replace(/^(?:(?:hi|hey|hello|good morning|morning|ok|okay|right|so|and|da vinci|please|can you|could you|tell me|show me|i(?:'d like| want| need) to know) )+/, '')
     .replace(/ (?:please|thanks|thank you)$/, '')
 
-const TODAY = '(?: (?:today|right now|now|first|this morning|at the moment|in (?:my|the) (?:shop|store)))*'
+const IN_SHOP = 'in (?:my|our|the) (?:shop|store|business)'
+const WHEN = `(?: (?:today|right now|now|first|this (?:morning|afternoon)|at the moment|then|${IN_SHOP}))*`
+/** "What should I do?" alone can be about anything that was just said. */
+const WHEN_SAID = `(?: (?:first|now))?(?: (?:today|first|this (?:morning|afternoon)|${IN_SHOP}))+(?: first)?`
+const WHAT_IS = "(?:what(?:'s| is)?|whats|wat)"
 const ATTENTION = [
-  `(?:what|which orders and products)(?:'s| is)? (?:needs?|needing|requires?|wants?) (?:my|our) attention${TODAY}`,
-  `(?:does )?anything (?:that )?(?:needs?|requires?) (?:my|our) attention${TODAY}`,
-  `(?:is there )?anything (?:that )?(?:needs?|requires?|needing) (?:my|our) attention${TODAY}`,
-  `what (?:should|do|must) i (?:need to )?(?:do|work on|look at|focus on|take care of|deal with|start with)${TODAY}`,
-  `what(?:'s| is) (?:on my plate|on my list|waiting for me|urgent)${TODAY}`,
-  `what(?:'s| is)? (?:needs doing|to do)${TODAY}`,
-  `(?:is there |do i have |have i got )?anything (?:urgent|pressing|important|to do|waiting(?: for (?:me|us))?|(?:i|we) (?:should|need to|must|have to) (?:do|know|look at|deal with|take care of))${TODAY}`,
-].map((words) => new RegExp(`^${words}$`))
+  `(?:${WHAT_IS}|which orders and products) (?:needs?|needing|requires?|wants?) (?:(?:my|our) )?at+ention${WHEN}`,
+  `(?:(?:does|is there) )?anything (?:that )?(?:needs?|requires?|needing) (?:(?:my|our) )?at+ention${WHEN}`,
+  `what (?:should|do|must|have) (?:i|we) (?:(?:need|have|got) to )?(?:do|work on|look at|focus on|take care of|deal with|tackle|handle|get done)${WHEN_SAID}`,
+  `what (?:should|do|must) (?:i|we) (?:(?:need|have) to )?start with${WHEN}`,
+  `where (?:should|do) (?:i|we) (?:start|begin)${WHEN_SAID}`,
+  `${WHAT_IS} (?:there |still |left )*(?:to do|needs? doing|needs? sorting|(?:needs?|has) to (?:be|get) (?:done|sorted))${WHEN}`,
+  `${WHAT_IS} (?:on (?:my|our|the) (?:plate|list|agenda|to-? ?do(?: list)?)|on(?: for)? today|waiting(?: for (?:me|us))?|(?:the )?(?:most )?urgent(?: thing)?|outstanding|(?:my |the |our |top )*priority)${WHEN}`,
+  `what (?:are (?:my|our|the) (?:tasks|priorities|to-? ?dos|jobs)|(?:tasks|jobs) (?:do|have) (?:i|we)(?: have| got)?)(?: for)?${WHEN}`,
+  `(?:(?:is|do (?:i|we) have|have (?:i|we) got|is there|are there) )?(?:anything|any) (?:urgent|pressing|important|outstanding|to do|to-? ?dos?|for me|waiting(?: for (?:me|us))?|(?:i|we) (?:should|need to|must|have to) (?:do|know(?: about)?|look at|deal with|take care of))${WHEN}`,
+  `do (?:i|we) (?:need|have) to do anything${WHEN_SAID}`,
+  `(?:(?:my|our|the|today's|todays) )*(?:to-? ?do(?:s| list)?|tasks|task list)(?: for)?${WHEN}`,
+  `(?:give (?:me|us) )?(?:(?:a|my|our|the|quick|daily|morning) )*(?:briefing|run-?down)(?: (?:for today|for the day|of what needs doing))?${WHEN}|brief me${WHEN}`,
+  "what does (?:today|my day) look like|how does (?:today|my day) look|what(?:'s|s| is) my day look(?:ing)? like|plan my day",
+].map((words) => new RegExp(`^(?:${words})$`))
 
 /** "What needs my attention today?" */
 export const asksForToday = (text: string): boolean => ATTENTION.some((ask) => ask.test(plain(text)))

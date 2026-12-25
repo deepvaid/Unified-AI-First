@@ -6,6 +6,7 @@
 
 import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked, withoutReason } from './jobs/ask.ts'
+import { shipAsked } from './jobs/ship.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
 import { beyondTotal } from './figureScope.ts'
@@ -75,6 +76,7 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
  * request ("How's revenue this week?", "Show open rate over time", "Create a segment of…"); null when it was
  * something nothing can be changed about.
  */
+const HER_LAST = /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i
 export function followOn(text: string, about: string | null): string {
   if (!about) return text
   // "Refund it" after an order was looked up.
@@ -83,9 +85,9 @@ export function followOn(text: string, about: string | null): string {
     // "Cancel that", after a refund was prepared: the refund, never the order.
     if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
     // "Mark it as shipped", "ship it with UPS": the order just shown.
-    const ship = jobAsked(text, new Date())
-    if (ship?.job === 'ship-orders') {
-      const it = !ship.unclear && !ship.noCarrier && !ship.also && (ship.orders === null ? !/\borders?\b/i.test(text) : ship.orders.by === 'shown' && !ship.orders.first && !ship.orders.nth && !ship.orders.count && !/\b(?:them|these|those)\b/i.test(text))
+    const ship = shipAsked(text, true)
+    if (ship) {
+      const it = !ship.unclear && !ship.noCarrier && !ship.also && (ship.orders === null ? !/\borders\b|\b(?:an?|another|any|his|her|their) (?:\w+ )?order\b/i.test(text) : ship.orders.by === 'shown' && !!ship.orders.one)
       return it ? `Mark order ${order} as shipped${ship.carrier ? ` with ${ship.carrier}` : ''}${ship.tracking ? `, tracking ${ship.tracking}` : ''}` : text
     }
     const request = text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()
@@ -103,7 +105,7 @@ export function followOn(text: string, about: string | null): string {
   const customer = /^Orders from (.+)$/.exec(about)?.[1]
   if (customer) {
     const ask = jobAsked(text, new Date())
-    const theirLast = ask?.job === 'ship-orders' ? ask.orders?.by === 'latest' : ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i.test(text))
+    const theirLast = ask?.job === 'ship-orders' && ask.orders ? ask.orders.by === 'latest' : ask?.job === 'ship-orders' ? HER_LAST.test(text) : ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : HER_LAST.test(text))
     return theirLast ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
   }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
@@ -170,6 +172,9 @@ const IN_REVENUE = /^(?:my |the )?(?:orders?|sales|revenue|average order value|a
  * the first is something Da Vinci does itself; "customers who ordered twice and opened an email" is one brief.
  */
 export function splitRequests(text: string, ctx: RouteContext): { first: string; next: string | null } {
+  // "Mark order 128874 as shipped and add tracking number 1Z…" is one request.
+  const ship = shipAsked(text)
+  if (ship && !ship.unclear && !ship.also) return { first: text, next: null }
   const whole = { first: text, next: null }
   if (/["“”]/.test(text)) return whole
   const two = TWO_FIGURES.exec(text.trim().replace(/[?!.]+$/, ''))
