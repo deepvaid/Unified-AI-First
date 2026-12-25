@@ -5,6 +5,7 @@
 // go to the advisor, which has no figures by date and answered for other dates.
 
 import { MONTH } from '../segments/describedDates.ts'
+import { jobAsked } from './jobs/ask.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
 import { NAMES_DATES, revenuePeriod } from './revenuePeriod.ts'
 import { revenueSource } from './revenueSource.ts'
@@ -71,6 +72,12 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
  */
 export function followOn(text: string, about: string | null): string {
   if (!about) return text
+  // "Refund it" after an order was looked up.
+  const order = /^Order (\S+)$/.exec(about)?.[1]
+  if (order) {
+    const ask = jobAsked(text, new Date())
+    return ask && 'order' in ask && !ask.order ? `${text.replace(/[?!.]+$/, '')} order ${order}` : text
+  }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
   const ofRevenue = classifyIntent(about) === 'revenue'
 

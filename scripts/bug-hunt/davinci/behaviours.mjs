@@ -284,6 +284,43 @@ const CASES = {
       if (!seen) bad(`${surface}: the answer is not in sight`)
     }
   },
+  // ── Jobs ──
+  'jobs: a coupon is made on Confirm, as the card says, and Undo takes it back': async (page, bad) => {
+    const coupons = () => store(page, 'commerce', (s) => s.promotions.map((c) => ({ id: c.id, code: c.code, value: c.value, type: c.discountType, from: c.startDate, to: c.endDate, status: c.status })))
+    await drawer(page)
+    const before = await coupons()
+    await ask(page, 'drawer', 'Create a coupon, 20% off until Sunday')
+    if ((await coupons()).length !== before.length) bad('it was created before anyone confirmed it')
+    const card = await page.locator('.copilot-drawer .dv-job-card').last().innerText()
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Create coupon' }).last().dblclick()
+    await settle(page)
+    const made = (await coupons()).filter((c) => !before.some((b) => b.id === c.id))
+    if (made.length !== 1) return bad(`${made.length} coupons were made`)
+    if (!card.includes(made[0].code) || made[0].value !== 20 || !made[0].to?.startsWith('2026-12-27')) bad(`the card says one thing and the coupon another: ${JSON.stringify(made[0])}`)
+    await settle(page, 500)
+    await press(page, 'Undo')
+    await settle(page)
+    if ((await coupons()).length !== before.length) bad('Undo leaves it there')
+  },
+  'jobs: a refund is only prepared, and filled in on the order’s page': async (page, bad) => {
+    await drawer(page)
+    const order = await store(page, 'commerce', (s) => { const o = s.orders.find((o) => o.paymentStatus === 'Paid' && o.channelType !== 'offline_store' && o.status !== 'Cancelled'); return { id: o.id, number: o.orderNumber, total: o.total } })
+    await ask(page, 'drawer', `Refund order ${order.number}`)
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Review the refund' }).last().click()
+    await page.waitForURL(/orders\/\d+/)
+    await settle(page, 1200)
+    const filled = await page.evaluate(() => [...document.querySelectorAll('.v-navigation-drawer--active:not(.copilot-drawer) input')].map((el) => el.value))
+    if (!filled.some((v) => Number(v.replace(/,/g, '')) === Number(order.total))) bad(`the form does not hold ${order.total}: ${filled.join(' | ')}`)
+    if ((await store(page, 'commerce', (s, id) => s.orders.find((o) => o.id === id).paymentStatus, order.id)) !== 'Paid') bad('it was refunded without anyone confirming it')
+  },
+  'jobs: without the right role nothing is offered': async (page, bad) => {
+    await drawer(page)
+    await store(page, 'rbac', (s) => { const viewer = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.manage') && !s.effectivePermissions(u.id).has('commerce.products.edit')); if (viewer) s.currentUserId = viewer.id; return viewer?.id })
+    for (const said of ['Refund my last order', 'Create a coupon, 20% off']) {
+      const { answers } = await ask(page, 'drawer', said)
+      if (!/your role can’t/i.test(answers.map((m) => m.text).join(' '))) bad(`“${said}”: ${answers.at(-1).text.slice(0, 90)}`)
+    }
+  },
   // ── A product draft ──
   'product: a second draft starts clean': async (page, bad) => {
     await drawer(page, `/commerce/${2000290}/products`)

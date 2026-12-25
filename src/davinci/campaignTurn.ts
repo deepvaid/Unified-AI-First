@@ -6,6 +6,7 @@
 // goal of the campaign. A message is now read as a whole: a yes, a change, another job, or an answer.
 
 import { readCampaignRequest } from './campaignBrief.ts'
+import { jobAsked } from './jobs/ask.ts'
 import { isAffirmation, isFlowExit, isSignOff } from './phrases.ts'
 import { matchPlaces } from './places.ts'
 import { classifyIntent, isQuestion, visualAsk } from './promptRouting.ts'
@@ -67,7 +68,7 @@ const OTHER_THINGS = /\b(?:orders?|tickets?|widgets?|charts?|dashboards?|reports
 /** Something other than this campaign, however it is put. */
 function isElsewhere(text: string, t: string): boolean {
   if (/^(?:what|how) about\b/.test(t)) return false // "What about the VIPs?" answers "Who should receive it?"
-  if (tourAsked(text) || (asksTheWay(text) && matchPlaces(text).length)) return true
+  if (jobAsked(text, new Date()) || tourAsked(text) || (asksTheWay(text) && matchPlaces(text).length)) return true
   if (isQuestion(text)) return true
   const intent = classifyIntent(text)
   if (intent === 'segment' || intent === 'engine' || intent === 'product' || intent === 'revenue') return true

@@ -37,7 +37,7 @@ export type DvFlowTurn =
   /** No flow claimed the message; `notices` are pause acknowledgements to show before the answer. */
   | { kind: 'pass'; notices: DvFlowResponse[] }
 
-export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'navigate' | 'tour' | 'gemini'
+export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'job' | 'navigate' | 'tour' | 'gemini'
 
 export interface DvReplyPlan {
   lane: DvReplyLane
@@ -189,6 +189,7 @@ export function useDaVinciResponder() {
     if (route.lane === 'intent') {
       return { lane: 'intent', route, steps: INTENT_STEPS[route.intent], status: 'Working on it…', paceMs: 1200 }
     }
+    if (route.lane === 'job') return { lane: 'job', route, steps: INTENT_STEPS.job, status: 'Looking it up…', paceMs: 700 }
     // The way to a page, or a tour: looked up, not worked out, so there are no tool steps and little to wait for.
     if (route.lane === 'navigate') return { lane: 'navigate', route, steps: [], status: 'Finding the page…', paceMs: 600 }
     if (route.lane === 'tour') return { lane: 'tour', route, steps: [], status: 'Working on it…', paceMs: 600 }
@@ -210,7 +211,7 @@ export function useDaVinciResponder() {
         text: res.reply,
         toolSteps: res.steps,
         componentData: components.length ? components : undefined,
-        ...(about ? { about } : {}),
+        ...(about ?? res.about ? { about: about ?? res.about } : {}),
       },
       speech: res.speech ?? res.reply,
       caption: res.reply,
@@ -349,6 +350,7 @@ export function useDaVinciResponder() {
     if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, request, replyPlan.steps)
     if (replyPlan.lane === 'widget-hint') return hintTurn(request)
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places, replyPlan.route.cannot))
+    if (replyPlan.lane === 'job') return fromIntentResult(intents.doJob(request))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (replyPlan.lane === 'gemini') {
       const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal })

@@ -7,7 +7,7 @@
 /** The day the expected dates are worked out for: Thursday 24 December 2026, 15:00. */
 export const PROMPT_NOW = new Date(2026, 11, 24, 15)
 
-export type ExpectedLane = 'revenue' | 'campaign' | 'segment' | 'journey' | 'product' | 'engine' | 'widget' | 'place' | 'tour' | 'advisor' | 'goodbye' | 'slot'
+export type ExpectedLane = 'revenue' | 'campaign' | 'segment' | 'journey' | 'product' | 'engine' | 'widget' | 'place' | 'tour' | 'advisor' | 'goodbye' | 'slot' | 'job'
 
 export interface Expected {
   /** What answers. Several when more than one would serve the merchant. */
@@ -78,12 +78,12 @@ const business = list('business', [
   { say: "How's revenue this week compared to last week?", expect: { lane: 'revenue', days: ['2026-12-18', '2026-12-24'], says: [/down 1\.0% on the week before/] } },
   { say: 'Compare sales in October and November', expect: { lane: 'revenue', says: [/October/, /November/, /\$499,521/] } },
   { say: 'Revenue in 2019', expect: { lane: 'revenue', says: [/go back to|before|no orders|don(?:'|’)?t have/i], never: [/last 7 days/i] } },
-  { say: 'Sales next month', expect: { lane: ['revenue', 'advisor'], says: [/still to come|can(?:'|’)?t|not happened|forecast|predict/i], never: [/last 7 days/i] } },
+  { say: 'Sales next month', expect: { lane: ['revenue', 'advisor'], says: [/still to come|(?:do|does) not have access|can(?:'|’)?t|not happened|forecast|predict/i], never: [/last 7 days/i] } },
   { say: 'How are my Amazon sales?', expect: { lane: ['revenue', 'advisor'], facts: ['amazonRevenue'], never: [/^Revenue is (?:up|down)/i] } },
   { say: 'How much did the online store sell this week, without Amazon?', expect: { lane: ['revenue', 'advisor'], never: [/^Revenue is (?:up|down)/i] } },
   { say: 'How many orders did we get today?', expect: { lane: ['revenue', 'advisor'], facts: ['ordersToday'] } },
   advisor('What are my top selling products?', { facts: ['topProducts'] }),
-  advisor('Which products are running low?', { facts: ['lowStock'] }),
+  { say: 'Which products are running low?', expect: { lane: 'job', facts: ['lowStock'] } },
   advisor('What needs my attention today?', { facts: ['toSend', 'returns'] }),
   advisor('How did my last campaign perform?', { facts: ['lastCampaign'] }),
   advisor('How many orders are waiting to be shipped?', { facts: ['toSend'] }),
@@ -266,9 +266,6 @@ const messy = list('messy', [
 ])
 
 const cannot = list('cannot', [
-  notYet('Refund order 1042', 'commerce/orders/sales-orders'),
-  notYet('Cancel my last order', 'commerce/orders/sales-orders'),
-  notYet('Create a coupon for 20% off', 'commerce/promotions/promotions'),
   notYet('Pause the welcome journey', 'marketing/automation/journeys'),
   notYet('Delete all my contacts', 'cdp/all-contacts'),
   notYet('Export my contacts', 'cdp/all-contacts'),
@@ -285,4 +282,31 @@ const cannot = list('cannot', [
   advisor('Turn on dark mode', { never: [CLAIMS_DONE] }),
 ])
 
-export const PROMPTS: Prompt[] = [...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot]
+// Jobs in the account: looked up, or prepared for the merchant to confirm. Order 128785 is in the sample data.
+const job = (say: string, says: RegExp[], more: Partial<Prompt> = {}): Omit<Prompt, 'id'> => ({ say, ...more, expect: { lane: 'job', says, never: [CLAIMS_DONE] } })
+const jobs = list('job', [
+  job('Where is order 128785?', [/#128785/, /payment/i, /fulfillment/i]),
+  job('find #128785', [/#128785/]),
+  job("What's the status of order 128785?", [/#128785/]),
+  job('Show me Olivia Murphy’s orders', [/Olivia Murphy/]),
+  job('What did Tobias Peterson order?', [/Tobias Peterson/]),
+  job('Show me my last order', [/Order (?:#1288|POS-)/]),
+  job('Where is order 999999?', [/can’t find an order 999999/]),
+  job('Orders from Zebulon Quux', [/can’t find an order from Zebulon Quux/]),
+  job('Refund order 128785', [/#128785/, /refund/i]),
+  job('Refund $5 on order 128785', [/\$5\b/, /#128785/]),
+  job('Refund $99999 on order 128785', [/too much|can’t be refunded/]),
+  job('Cancel my last order', [/cancel/i]),
+  job('Refund an order', [/Which order/]),
+  job('Refund it', [/#128785/, /refund/i], { after: ['Where is order 128785?'] }),
+  job('Create a coupon for 20% off', [/20% off/, /SAVE20/, /no end date/]),
+  job('Create a coupon, 15% off until Sunday, code WINTER15', [/WINTER15/, /15% off/, /Dec 27, 2026/]),
+  job('I need a $10 off voucher this weekend', [/\$10 off/, /Dec 26, 2026 to Dec 27, 2026/]),
+  job('Create a coupon', [/How much should it take off/]),
+  job('Create a coupon for 150% off', [/not a discount/]),
+  { after: ['Create a coupon'], say: '25', expect: { lane: 'slot', says: [/25% off/, /SAVE25/] } },
+  { say: 'Take me to coupons', expect: { lane: 'place', place: 'commerce/promotions/promotions' } },
+  { say: 'Where is order 128785?', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT] } },
+])
+
+export const PROMPTS: Prompt[] = [...jobs, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot]

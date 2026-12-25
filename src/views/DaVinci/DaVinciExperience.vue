@@ -302,6 +302,32 @@ function scrollThread() {
   })
 }
 
+// An answer shows from its first line, so a tall card's button ("Select Add widget…") can be under the fold of the
+// thread: said, and one press away.
+const moreBelow = ref(false)
+function lookBelow() {
+  const thread = threadEl.value
+  moreBelow.value = !!thread && thread.scrollHeight - thread.clientHeight - thread.scrollTop > 48
+}
+function showMore() {
+  const thread = threadEl.value
+  thread?.scrollBy({ top: thread.clientHeight * 0.8, behavior: 'smooth' })
+}
+let threadSize: ResizeObserver | null = null
+watch(threadEl, (thread) => {
+  threadSize?.disconnect()
+  if (!thread || typeof ResizeObserver === 'undefined') return lookBelow()
+  threadSize = new ResizeObserver(lookBelow) // a chart draws itself after the answer has landed
+  threadSize.observe(thread)
+  for (const turn of thread.children) threadSize.observe(turn)
+})
+watch(() => messages.value.length, () => nextTick(() => {
+  const last = threadEl.value?.lastElementChild
+  if (last) threadSize?.observe(last)
+  lookBelow()
+}))
+onBeforeUnmount(() => threadSize?.disconnect())
+
 type ExperienceResponse = CampaignOnboardingResponse | DvIntentResult | SetupOnboardingResponse
 
 function appendAssistantResponse(response: ExperienceResponse) {
@@ -1579,7 +1605,7 @@ onBeforeUnmount(() => {
 
       <!-- Conversation thread -->
       <div v-if="!welcomeVisible && !namePromptOpen && hasThread" class="dvx__thread-shell dv-glass-field">
-        <section ref="threadEl" class="dvx__thread" aria-live="polite">
+        <section ref="threadEl" class="dvx__thread" :class="{ 'dvx__thread--more': moreBelow }" aria-live="polite" @scroll.passive="lookBelow">
         <div
           v-for="msg in messages"
           :key="msg.id"
@@ -1641,6 +1667,10 @@ onBeforeUnmount(() => {
           </div>
         </div>
         </section>
+        <button v-if="moreBelow" type="button" class="dvx__live-btn dvx__more" @click="showMore">
+          <v-icon size="16">chevron-down</v-icon>
+          More below
+        </button>
       </div>
 
       <!-- Focal voice control — small mic centered in the orb -->
@@ -1956,6 +1986,19 @@ onBeforeUnmount(() => {
   min-height: 0;
   max-height: 52vh;
   display: flex;
+  position: relative;
+}
+
+/* More of the thread is under its lower edge: it fades out there, with the way down on top. */
+.dvx__thread--more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mp-space-64)), transparent);
+}
+
+.dvx__more {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
 }
 
 .dvx__thread {
@@ -2198,6 +2241,10 @@ onBeforeUnmount(() => {
   color: var(--dv-text-secondary);
   min-height: 14px;
   max-width: min(440px, 88vw);
+  /* The caption's soft wash, because the orb's ring runs behind it on a phone. */
+  padding: var(--mp-space-4) var(--mp-space-10);
+  border-radius: var(--mp-radius-full);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
   transition: color 0.3s;
 }
 

@@ -30,7 +30,8 @@ const laneOf = (decision: RouteDecision): ExpectedLane => {
 }
 
 /** What is wrong with how the prompt is read, or null. */
-function misread({ say, onDashboard, expect }: Prompt): string | null {
+function misread({ say, onDashboard, account, expect }: Prompt): string | null {
+  if (account) return null // what the account's plan has is the app's to say
   const lanes = [expect.lane].flat()
   if (lanes.includes('goodbye')) return isSignOff(say) ? null : 'not heard as a goodbye'
   const decision = routePrompt(say, ctx({ onDashboard: !!onDashboard }))

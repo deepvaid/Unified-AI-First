@@ -21,7 +21,7 @@ export const factsOf = (page) => store(page, 'commerce', (s, _more, stores) => {
   return {
     ordersToday: [String(between(back(0), back(0)).length)],
     topProducts: top.map((name) => name.split(/\s+-\s+/)[0].split(' ').slice(0, 3).join(' ')),
-    lowStock: [String(low.length), ...low.slice(0, 1).map((p) => p.name.split(' ').slice(0, 2).join(' '))],
+    lowStock: [String(low.length), ...[...low].sort((a, b) => a.inventory - b.inventory).slice(0, 1).map((p) => p.name.split(' ').slice(0, 2).join(' '))],
     toSend: [s.orders.filter(s.isToSend).length.toLocaleString('en-US')],
     returns: [String(s.orders.filter((o) => o.fulfillmentStatus === 'Return Requested' && o.status !== 'Refunded' && o.paymentStatus !== 'Refunded').length)],
     lastCampaign: [sent[0]?.name ?? 'no campaign'],

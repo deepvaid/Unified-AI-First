@@ -205,16 +205,19 @@ export async function newChat(page, surface) {
   await page.waitForFunction(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('copilot').messages.length === 0)
 }
 
-const STEPS = { 'Pick audience': 'campaign', 'Scan catalog tone': 'product', 'Query revenue': 'revenue', 'Scan contacts': 'segment', 'Match engine to page': 'engine', 'Match journey template': 'journey', 'Consult Da Vinci brain': 'advisor' }
+const STEPS = { 'Pick audience': 'campaign', 'Scan catalog tone': 'product', 'Query revenue': 'revenue', 'Scan contacts': 'segment', 'Match engine to page': 'engine', 'Match journey template': 'journey', 'Consult Da Vinci brain': 'advisor', 'Look it up': 'job' }
 /** Which lane an answer came from, read off what it holds. */
 export function laneOf(answers) {
   // The advisor's own words, whatever page or takeaway comes with them.
   if (answers.at(-1)?.toolSteps?.[0] === 'Consult Da Vinci brain') return 'advisor'
+  // A figure of the Profit report comes with the button to the report.
+  if (answers.at(-1)?.toolSteps?.[0] === 'Query revenue') return 'revenue'
   for (const m of [...answers].reverse()) {
     const parts = m.componentData ?? []
     const cards = parts.flatMap((p) => p.props.cards ?? [])
     if (cards.some((c) => c.type === 'place')) return 'place'
     if (cards.some((c) => c.type === 'tours')) return 'tour'
+    if (cards.some((c) => c.type === 'job')) return 'job'
     if (parts.some((p) => p.type === 'widgetDraftSet')) return 'widget'
     if (parts.some((p) => p.type === 'campaignOnboarding')) return 'campaign'
     if (parts.some((p) => p.type.startsWith('catalog')) || cards.some((c) => c.type === 'content')) return 'product'

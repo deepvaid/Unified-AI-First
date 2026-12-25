@@ -38,6 +38,14 @@ class Walk {
     await this.press(this.page.locator('.um-item', { hasText: 'Co-pilot' }), 'Co-pilot in the menu')
     await this.page.waitForSelector('.copilot-drawer .dv-composer__input', { state: 'visible' })
   }
+  /** A page Da Vinci opened: beside it where there is room, and on its own where the panel would cover it. */
+  async arrive(part) {
+    await this.at(part)
+    const narrow = await store(this.page, 'copilot', (s) => s.overlays)
+    await this.until(async () => (await store(this.page, 'copilot', (s) => s.isOpen)) !== narrow, narrow ? 'the page is behind the panel' : 'Da Vinci does not come along')
+    await this.page.waitForTimeout(400)
+    await this.openDrawer()
+  }
   /** Asks, waits for the whole answer and returns it. */
   async ask(text) {
     const { box, busy } = SURFACES[this.on]
@@ -102,7 +110,7 @@ const FLOWS = {
     await w.expect('What are my top selling products?', 'advisor', ...facts.topProducts)
     await w.expect('What needs my attention today?', 'advisor', facts.toSend[0])
     await w.press(w.page.locator('.copilot-drawer .dv-msg-bot').last().getByRole('button', { name: /Review|Open|See|View/ }), 'the button of the answer')
-    await w.at('/commerce/')
+    await w.arrive('/commerce/')
     await w.expect('How did my last campaign perform?', 'advisor', facts.lastCampaign[0])
   } },
   create: { async run(w) {
@@ -118,6 +126,7 @@ const FLOWS = {
     await w.press(w.button('Open segments'), 'Open segments')
     await w.at('/segments')
     await w.see(card.name, 'the saved segment is not in the list')
+    await w.arrive('/segments')
     await w.expect('Add a revenue chart to my dashboard', 'widget')
     await w.press(w.button('Add widget'), 'Add widget')
     await w.press(w.button('Add to dashboard'), 'Add to dashboard')
@@ -157,13 +166,10 @@ const FLOWS = {
     await w.expect('Take me to orders', 'place', /Sales Orders/)
     if (!w.page.url().includes('da-vinci')) w.wrong('it left before Open was pressed')
     await w.press(w.button('Open Sales Orders'), 'Open Sales Orders')
-    await w.at('/orders')
-    await w.until(() => store(w.page, 'copilot', (s) => s.isOpen), 'Da Vinci does not come along')
-    w.on = 'drawer'
+    await w.arrive('/orders')
     await w.expect('Where is the audit log?', 'place')
     await w.press(w.button('Open Audit Log'), 'Open Audit Log')
-    await w.at('/audit')
-    await w.openDrawer()
+    await w.arrive('/audit')
     await w.expect('Show me the profit tour', 'tour')
     await w.press(w.button('Start the Profit tour'), 'Start the Profit tour')
     await w.see(/1 of 5|Step 1/i, 'the tour does not start')

@@ -14,7 +14,8 @@ import { factsOf, madeUp, revenueOf } from './facts.mjs'
 const surface = arg('on', 'drawer')
 const only = arg('only', '').split(',')
 const take = Number(arg('take', 0))
-const asked = PROMPTS.filter((p) => only.some((part) => p.id.includes(part)))
+// What a bare "orders" means depends on the dashboard being on screen, which only the drawer can be beside.
+const asked = PROMPTS.filter((p) => only.some((part) => p.id.includes(part)) && (surface === 'drawer' || !p.onDashboard))
 const pageFor = (p) => {
   const where = surface === 'drawer' ? (p.onDashboard ? 'dashboard' : 'page') : SURFACES[surface].where
   return pathFor[where](p.account ?? MAIN)
