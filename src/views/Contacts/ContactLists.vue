@@ -16,6 +16,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { matchingRows } from '@/utils/matchingCount'
+import { calendarDay } from '@/utils/displayDate'
 
 const store = useCdpEntitiesStore()
 const contactsStore = useContactsStore()
@@ -27,6 +28,7 @@ const search = ref('')
 const headers = [
   { title: 'List Name', key: 'name', sortable: true },
   { title: 'Contacts', key: 'count', align: 'end' as const },
+  { title: 'Brand', key: 'brand', hideBelow: 'lg' as const },
   { title: 'Type', key: 'type', hideBelow: 'sm' as const },
   { title: 'Created', key: 'created', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -36,7 +38,9 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
-const shownLists = computed(() => matchingRows(store.lists, headers, search.value))
+// What a row says is found too: what the list is for, and the date as it is written.
+const searched = [...headers, { value: 'description' }, { value: (list: CdpList) => calendarDay(list.created) }]
+const shownLists = computed(() => matchingRows(store.lists, searched, search.value))
 const { loading } = useInitialLoad()
 
 const contactCsvColumns: CsvColumn<Contact>[] = [
@@ -97,7 +101,7 @@ function confirmDelete() {
         :total-count="shownLists.length"
       />
 
-      <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpTableSkeleton v-if="loading" :rows="7" :columns="6" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
@@ -110,6 +114,18 @@ function confirmDelete() {
         fixed-header
         class="flex-grow-1"
       >
+        <template v-slot:item.name="{ item }">
+          <div>
+            <RouterLink :to="editRoute(item)" class="mp-link text-break">{{ item.name }}</RouterLink>
+            <div v-if="item.description" class="list-cell__about" :title="item.description">{{ item.description }}</div>
+          </div>
+        </template>
+        <template v-slot:item.brand="{ item }">
+          <span :class="{ 'text-medium-emphasis': !item.brand }">{{ item.brand || 'No brand' }}</span>
+        </template>
+        <template v-slot:item.created="{ item }">
+          <span class="text-no-wrap">{{ calendarDay(item.created) }}</span>
+        </template>
         <template v-slot:item.count="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.count.toLocaleString() }}</span>
         </template>
@@ -150,3 +166,23 @@ function confirmDelete() {
     />
   </div>
 </template>
+
+<style scoped lang="scss">
+.list-cell__about {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--mp-space-2);
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-snug);
+  color: var(--on-surface-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A phone shows no title on hover, so there it has the lines it needs. */
+@media (max-width: $mp-layout-breakpointCompact) {
+  .list-cell__about {
+    -webkit-line-clamp: 4;
+  }
+}
+</style>

@@ -418,7 +418,7 @@ export const ADD_ON_CATALOG: AddOnDef[] = [
   {
     key: 'davinci_tokens',
     name: 'Da Vinci AI tokens',
-    description: 'Extra AI token allocation for copilot and generation.',
+    description: 'A pack of 500 Da Vinci credits, enough for 50 product drafts, and more room for the copilot.',
     icon: 'sparkles',
     monthly: 49,
   },

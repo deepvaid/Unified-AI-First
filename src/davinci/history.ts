@@ -7,6 +7,8 @@
 // (capped), keyed by the copilot `conversationId`. Pure — see tests/davinci/history.test.ts.
 
 import type { ChatComponent, ChatMessage, DraftSetProps } from '../stores/useCopilot.ts'
+import type { PendingSlot } from './pendingSlot.ts'
+import { settleJob, type JobCardProps } from './jobs/card.ts'
 
 export interface HistoryConversation {
   /** The copilot `conversationId` — the live thread and its record are the same id. */
@@ -22,6 +24,8 @@ export interface HistoryConversation {
   questions: number
   /** The transcript, newest `HISTORY_LIMITS.messages` only. */
   messages: ChatMessage[]
+  /** The question of Da Vinci's that was waiting for an answer. */
+  pending?: PendingSlot
 }
 
 export interface GroupedHistory {
@@ -42,7 +46,11 @@ export interface HistoryLimits {
 
 export const HISTORY_LIMITS: HistoryLimits = { messages: 40, conversations: 30, bytes: 600_000 }
 
-export const HISTORY_KEY = 'davinci-history-v2'
+/** Each account's conversations are kept on their own: figures of one never show under another's name. */
+export const historyKey = (accountId: string): string => `davinci-history-v3:${accountId}`
+
+/** The one list all accounts shared before. It goes to the account in use when it is found (`adoptShared`). */
+export const SHARED_HISTORY_KEY = 'davinci-history-v2'
 
 /** Keys of earlier layouts — title-only history and a snapshot nothing ever wrote. Removed on load. */
 export const LEGACY_HISTORY_KEYS = ['davinci-history-v1', 'davinci-active-conversation-v1']
@@ -62,10 +70,19 @@ const ICON_BY_KEYWORD: Array<{ match: RegExp; icon: string }> = [
   { match: /(funnel|conversion|drop)/i, icon: 'filter' },
 ]
 
-const COMPONENT_TYPES = new Set(['widgetDraftSet', 'intentCards', 'campaignOnboarding', 'setupOnboarding'])
+/** Every part a message can hold. One that is missing here makes its whole conversation unreadable after a reload. */
+const COMPONENT_TYPES = new Set<string>(
+  Object.keys({
+    widgetDraftSet: 1, intentCards: 1, campaignOnboarding: 1, setupOnboarding: 1, catalogDraft: 1, catalogGate: 1, catalogNotice: 1,
+  } satisfies Record<ChatComponent['type'], 1>),
+)
 
-/** Guided-flow cards are live controls over a session that has since moved on — the transcript keeps their words, not their buttons. */
-const SESSION_BOUND = new Set(['campaignOnboarding', 'setupOnboarding'])
+/**
+ * Guided-flow cards are live controls over a session that has since moved on — the transcript keeps their words,
+ * not their buttons. A campaign's readiness card carries its own brief, so its buttons go on working.
+ */
+const isSessionBound = (component: ChatComponent): boolean =>
+  component.type === 'setupOnboarding' || (component.type === 'campaignOnboarding' && !(component.props as { brief?: unknown }).brief)
 
 export function inferIcon(title: string): string {
   for (const entry of ICON_BY_KEYWORD) {
@@ -82,7 +99,7 @@ export function titleFrom(messages: ChatMessage[]): string {
 }
 
 /**
- * What a restored message keeps. Guided-flow cards go (see SESSION_BOUND), and so do the quick-reply chips
+ * What a restored message keeps. Guided-flow cards go (see isSessionBound), and so do the quick-reply chips
  * that are bound to a wizard or an open clarification ("Use VIP…", "Open in journey wizard"): that session is
  * gone by the time the conversation is reopened, so clicked they would be sent as an ordinary prompt and do
  * nothing they promised. Chips that are just prompts to send ("Try one of these:") stay — the message text
@@ -92,7 +109,7 @@ function persistable(message: ChatMessage): ChatMessage {
   const text = message.text.length > MESSAGE_TEXT_MAX ? `${message.text.slice(0, MESSAGE_TEXT_MAX - 1).trimEnd()}…` : message.text
   const kept: ChatComponent[] = []
   for (const component of message.componentData ?? []) {
-    if (SESSION_BOUND.has(component.type)) continue
+    if (isSessionBound(component)) continue
     if (component.type === 'intentCards') {
       const props = component.props as { cards?: unknown[]; quickReplies?: unknown[]; bound?: boolean }
       if (!props.bound) {
@@ -107,6 +124,23 @@ function persistable(message: ChatMessage): ChatMessage {
   }
   const { componentData: _components, ...rest } = message
   return kept.length ? { ...rest, text, componentData: kept } : { ...rest, text }
+}
+
+/**
+ * A conversation nobody is working in any more — opened from the history, or left by changing account. The
+ * product form its drafts were for is gone, so an open draft reads as inactive and starting points are put away.
+ */
+export function settle(messages: ChatMessage[]): void {
+  for (const component of messages.flatMap((message) => message.componentData ?? [])) {
+    if (component.type === 'catalogDraft') {
+      const draft = component.props as { status: string }
+      if (draft.status === 'draft') draft.status = 'inactive'
+    } else if (component.type === 'intentCards') {
+      const held = component.props as { layout?: string; retired?: boolean; cards?: { type: string; props: unknown }[] }
+      if (held.layout === 'list') held.retired = true
+      for (const card of held.cards ?? []) if (card.type === 'job') settleJob(card.props as JobCardProps)
+    }
+  }
 }
 
 /** What a conversation did: widgets drafted, widgets added (drafts added + charts saved), questions asked. */
@@ -141,12 +175,14 @@ export function buildRecord(
   previous?: HistoryConversation,
   now: number = Date.now(),
   limits: HistoryLimits = HISTORY_LIMITS,
+  pending?: PendingSlot | null,
 ): HistoryConversation | null {
   if (!messages.some((message) => message.role === 'user')) return null
   // A snapshot, not a view: the live thread keeps mutating its messages (a draft is added, a chart saved),
   // and a record sharing those objects would never look changed — or keep changing behind the list's back.
-  const kept: ChatMessage[] = JSON.parse(JSON.stringify(messages.map(persistable).slice(-limits.messages)))
-  if (previous && JSON.stringify(previous.messages) === JSON.stringify(kept)) return previous
+  const mine: ChatMessage[] = JSON.parse(JSON.stringify(messages.map(persistable)))
+  const kept = withOtherTab(previous?.messages ?? [], mine).slice(-limits.messages)
+  if (previous && JSON.stringify(previous.messages) === JSON.stringify(kept) && JSON.stringify(previous.pending ?? null) === JSON.stringify(pending ?? null)) return previous
   const stats = summarize(messages)
   const title = previous?.title ?? titleFrom(messages)
   return {
@@ -160,7 +196,26 @@ export function buildRecord(
     addedCount: Math.max(previous?.addedCount ?? 0, stats.added),
     questions: Math.max(previous?.questions ?? 0, stats.questions),
     messages: kept,
+    ...(pending ? { pending: { ...pending, context: { ...pending.context } } } : {}),
   }
+}
+
+/**
+ * The same conversation can be open in two tabs, and each records its own copy: what the other tab said since is
+ * kept, where it was said. It used to be written over.
+ */
+function withOtherTab(recorded: ChatMessage[], mine: ChatMessage[]): ChatMessage[] {
+  const known = new Set(mine.map((message) => message.id))
+  // Before the first message both have: the older part of a long conversation, which this tab was not given.
+  const first = recorded.findIndex((message) => known.has(message.id))
+  if (first < 0) return mine
+  const theirs = new Map<string, ChatMessage[]>()
+  let after = recorded[first]!.id
+  for (const message of recorded.slice(first)) {
+    if (known.has(message.id)) after = message.id
+    else theirs.set(after, [...(theirs.get(after) ?? []), message])
+  }
+  return mine.flatMap((message) => [message, ...(theirs.get(message.id) ?? [])])
 }
 
 const noun = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
@@ -215,6 +270,16 @@ export interface StorageLike {
   setItem(key: string, value: string): void
 }
 
+/** The list all accounts shared, taken over by `accountId` once: it keeps what it has of its own as well. */
+export function adoptShared(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, accountId: string): void {
+  const shared = parseHistory(storage.getItem(SHARED_HISTORY_KEY))
+  if (shared.length) {
+    const own = parseHistory(storage.getItem(historyKey(accountId)))
+    persistList(storage, shared.reduce((list, record) => (list.some(({ id }) => id === record.id) ? list : upsert(list, record)), own), historyKey(accountId))
+  }
+  storage.removeItem(SHARED_HISTORY_KEY)
+}
+
 /** True for the errors browsers throw when storage is FULL — and only those. */
 export function isQuotaError(error: unknown): boolean {
   const e = error as { name?: string; code?: number } | null
@@ -231,22 +296,31 @@ export function isQuotaError(error: unknown): boolean {
 export function persistList(
   storage: StorageLike | null,
   list: HistoryConversation[],
+  key: string,
   keepId?: string,
   bytes: number = HISTORY_LIMITS.bytes,
+  /** The write was given up: what is held is in memory only. */
+  onRefused?: () => void,
 ): HistoryConversation[] {
   const fitted = fitToBudget(list, bytes, keepId)
   if (!storage) return fitted
   let attempt = fitted
   for (;;) {
     try {
-      storage.setItem(HISTORY_KEY, JSON.stringify(attempt))
+      storage.setItem(key, JSON.stringify(attempt))
       return attempt
     } catch (error) {
-      if (!isQuotaError(error)) return fitted
+      if (!isQuotaError(error)) {
+        onRefused?.()
+        return fitted
+      }
       const dropped = dropOldest(attempt, keepId)
       // Nothing fits even alone: the write never happened, so nothing is forgotten — the next write that
       // does succeed must not erase conversations that were only evicted from an attempt.
-      if (!dropped) return fitted
+      if (!dropped) {
+        onRefused?.()
+        return fitted
+      }
       attempt = dropped
     }
   }
@@ -259,10 +333,29 @@ function isMessage(value: unknown): value is ChatMessage {
     typeof message.id === 'string'
     && (message.role === 'user' || message.role === 'assistant')
     && typeof message.text === 'string'
-    && (message.componentData === undefined
-      || (Array.isArray(message.componentData)
-        && message.componentData.every((component: ChatComponent) => COMPONENT_TYPES.has(component?.type))))
   )
+}
+
+const isPlain = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const isCard = (value: unknown): boolean => isPlain(value) && typeof value.type === 'string' && isPlain(value.props)
+
+/** A part that can be drawn: of a kind there is, and holding what that kind reads. */
+function isSound(component: ChatComponent): boolean {
+  if (!isPlain(component) || !COMPONENT_TYPES.has(component.type) || !isPlain(component.props)) return false
+  const props = component.props as Record<string, unknown>
+  if (component.type === 'widgetDraftSet') return Array.isArray(props.drafts) && props.drafts.every((draft) => isPlain(draft) && typeof draft.metricId === 'string')
+  if (component.type === 'intentCards') return (props.cards === undefined || (Array.isArray(props.cards) && props.cards.every(isCard))) && (props.quickReplies === undefined || (Array.isArray(props.quickReplies) && props.quickReplies.every(isPlain)))
+  if (component.type === 'catalogDraft') return isPlain(props.draft) && Array.isArray(props.keys) && isPlain(props.target)
+  if (component.type === 'catalogGate') return isPlain(props.wallet)
+  return true
+}
+
+/** A message with the parts of it that can be drawn. One damaged part used to empty the whole panel, its Close button included. */
+function sound(message: ChatMessage): ChatMessage {
+  if (message.componentData === undefined) return message
+  const { componentData, ...rest } = message
+  const kept = Array.isArray(componentData) ? componentData.filter(isSound) : []
+  return kept.length ? { ...rest, componentData: kept } : rest
 }
 
 function isConversation(value: unknown): value is HistoryConversation {
@@ -275,6 +368,7 @@ function isConversation(value: unknown): value is HistoryConversation {
     && typeof c.createdAt === 'number'
     && Array.isArray(c.messages)
     && c.messages.every(isMessage)
+    && (c.pending === undefined || (typeof c.pending === 'object' && c.pending !== null && typeof c.pending.intent === 'string' && typeof c.pending.slot === 'string' && typeof c.pending.context === 'object'))
   )
 }
 
@@ -286,7 +380,7 @@ export function parseHistory(raw: string | null): HistoryConversation[] {
     if (!Array.isArray(value)) return []
     return value
       .filter(isConversation)
-      .map((c) => ({ ...c, icon: c.icon ?? 'sparkles', draftedCount: c.draftedCount ?? 0, addedCount: c.addedCount ?? 0, questions: c.questions ?? 0 }))
+      .map((c) => ({ ...c, messages: c.messages.map(sound), icon: c.icon ?? 'sparkles', draftedCount: c.draftedCount ?? 0, addedCount: c.addedCount ?? 0, questions: c.questions ?? 0 }))
       .sort((a, b) => b.updatedAt - a.updatedAt)
   } catch {
     return []

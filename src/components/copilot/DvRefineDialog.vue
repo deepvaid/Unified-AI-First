@@ -75,7 +75,7 @@ const previewWidget = computed(() =>
 const nameValid = computed(() => name.value.trim().length > 0)
 
 function handleApply() {
-  if (!nameValid.value) return
+  if (!nameValid.value || props.error) return
   emit('apply', { title: draftName.value, type: selected.value.type, chartVariant: selected.value.chartVariant })
 }
 
@@ -101,6 +101,7 @@ function close() {
           label="Widget name *"
           :error="!nameValid"
           :error-messages="nameValid ? [] : ['Give the widget a name']"
+          @keydown.enter.prevent="handleApply"
         />
 
         <MpFormField label="Visualisation">
@@ -168,6 +169,13 @@ function close() {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: var(--mp-component-card-padding);
+}
+
+/* On a phone the preview goes under the fields: beside them its title broke letter by letter. */
+@media (max-width: #{$mp-layout-breakpointCompact - 0.02px}) {
+  .dv-refine__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .dv-refine__tiles {

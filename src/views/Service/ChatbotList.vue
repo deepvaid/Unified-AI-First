@@ -4,8 +4,10 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { demoChannelRecord } from '@/stores/useSalesChannels'
 import { storeToRefs } from 'pinia'
 import type { Chatbot } from '@/stores/useChatbot'
+import ChannelMark from '@/components/saleschannels/ChannelMark.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -65,19 +67,23 @@ const rows = computed(() => {
 
 const headers = [
   { title: 'Store', key: 'store' },
-  { title: 'Store URL', key: 'storeUrl', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', sortable: false },
+  { title: 'Store URL', key: 'storeUrl', hideBelow: 'lg' as const },
+  { title: 'Status', key: 'status', sortable: false, hideBelow: 'sm' as const },
   { title: 'Conversations', key: 'conversations', align: 'end' as const, hideBelow: 'sm' as const },
-  { title: 'Created on', key: 'createdOn', hideBelow: 'lg' as const },
-  { title: 'Last Modified', key: 'lastModified', hideBelow: 'md' as const },
+  { title: 'Created on', key: 'createdOn', cellProps: { class: 'text-no-wrap' }, hideBelow: 'lg' as const },
+  { title: 'Last Modified', key: 'lastModified', cellProps: { class: 'text-no-wrap' }, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+
+/** The store's mark, as Sales Channels draws it. A chatbot of a store that is no sales channel here has the store's initials. */
+const markOf = (c: Chatbot) => ({ id: `chatbot-${c.id}`, type: 'web_store' as const, ...(c.channelId ? demoChannelRecord(c.channelId) : undefined), name: c.store })
 
 // Editing lands on the Knowledge base — the part merchants keep coming back to.
 // Appearance is set once, during creation, which keeps its own flow (doCreate).
+const builderRoute = (c: Chatbot) => links.builder(accountId.value, c.id, 'knowledge')
 function openBuilder(c: Chatbot) {
-  router.push(links.builder(accountId.value, c.id, 'knowledge'))
+  router.push(builderRoute(c))
 }
 const conversationsRoute = (c: Chatbot) => links.conversations(accountId.value, c.id)
 function toggleActive(c: Chatbot, on: boolean) {
@@ -177,7 +183,28 @@ function doCreate() {
         @click:row="(_e: unknown, r: { item: Chatbot }) => openBuilder(r.item)"
       >
         <template #item.store="{ item }">
-          <span class="font-weight-medium">{{ item.store }}</span>
+          <div class="d-flex align-center ga-4 py-2 min-width-0">
+            <ChannelMark :channel="markOf(item)" />
+            <div class="min-width-0">
+              <RouterLink :to="builderRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.store }}</RouterLink>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('storeUrl')" class="text-caption text-medium-emphasis text-break">{{ item.storeUrl.replace(/^https?:\/\//, '') }}</div>
+              <RouterLink v-if="!isVisible('conversations')" :to="conversationsRoute(item)" class="mp-link text-caption" @click.stop>{{ cb.conversationCount(item.id).toLocaleString() }} conversations</RouterLink>
+              <div v-if="!isVisible('status')" class="d-flex align-center flex-wrap ga-2" @click.stop>
+                <v-switch
+                  :model-value="item.status === 'Active'"
+                  :aria-label="`${item.store} active`"
+                  :disabled="item.status === 'Disabled' || item.unpublished"
+                  density="compact"
+                  hide-details
+                  class="flex-grow-0"
+                  @update:model-value="(v: boolean | null) => toggleActive(item, !!v)"
+                />
+                <MpStatusChip :status="item.status" size="sm" />
+                <span v-if="item.unpublished" class="text-caption text-medium-emphasis">Not published</span>
+              </div>
+            </div>
+          </div>
         </template>
         <template #item.storeUrl="{ item }">
           <span class="text-medium-emphasis">{{ item.storeUrl }}</span>
@@ -194,7 +221,7 @@ function doCreate() {
               hide-details
               @update:model-value="(v: boolean | null) => toggleActive(item, !!v)"
             />
-            <MpStatusChip :status="item.status" size="sm" />
+            <MpStatusChip :status="item.status" size="sm" class="flex-shrink-0" />
             <span v-if="item.unpublished" class="text-caption text-medium-emphasis">Not published</span>
           </div>
         </template>

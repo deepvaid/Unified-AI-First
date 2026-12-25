@@ -1,7 +1,16 @@
-import { ref, type Ref, type ComputedRef } from 'vue'
+import { onBeforeUnmount, ref, watch, type Ref, type ComputedRef } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { onMounted, onUnmounted } from 'vue'
 import { opensAnotherRecord } from '@/router/pageKey'
+
+/** Who waits for the answer to an open "Discard your changes?". */
+let answered: Array<(left: boolean) => void> = []
+let asking = 0
+
+/** The answer to the leave question on screen: true once the page is being left. False at once when none is open. */
+export function leaveAnswer(): Promise<boolean> {
+  return asking ? new Promise((resolve) => answered.push(resolve)) : Promise.resolve(false)
+}
 
 /**
  * Shared unsaved-changes leave guard for full-page builders.
@@ -21,6 +30,18 @@ export function useDirtyLeaveGuard(
   const allowLeave = ref(false)
   const pendingTo = ref<string | null>(null)
   const router = useRouter()
+
+  // Told as the question closes, before the page is left: what waits for it is ready when the next page asks.
+  watch(confirmLeave, (open) => {
+    asking += open ? 1 : -1
+    if (open) return
+    answered.forEach((tell) => tell(allowLeave.value))
+    answered = []
+  }, { flush: 'sync' })
+  // Before, not after: by then the watcher above has stopped, and whoever waits would never be told.
+  onBeforeUnmount(() => {
+    if (confirmLeave.value) confirmLeave.value = false
+  })
 
   const leaveTitle = options?.title ?? 'Discard unsaved changes?'
   const leaveMessage =

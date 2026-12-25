@@ -59,7 +59,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Analytics › Sales by Order': { about: 'Sales listed order by order, with what each order came to.', words: ['sales by order', 'orders report', 'order report'] },
   'Analytics › Dispatched Orders': { about: 'The orders that have been sent out, and when.', words: ['dispatched orders', 'shipped orders report', 'dispatch report'] },
   'Analytics › Sales Summary': { about: 'Sales for a period: gross sales, discounts, returns and net sales, with where the orders came from.', words: ['sales summary', 'sales report', 'net sales', 'gross sales'] },
-  'Analytics › Refunds': { about: 'What was refunded, why, which items came back, and who gave each refund.', words: ['refunds', 'refunds report', 'refund report', 'returns report', 'refund reasons', 'faulty stock'] },
+  'Analytics › Refunds': { about: 'What was refunded, why, which items came back, and who gave each refund.', words: ['refunds', 'refunds report', 'refund report', 'returns', 'returns report', 'refund reasons', 'faulty stock'] },
   'Analytics › Profit': { about: 'From revenue to net income, with every cost on its own line, for the business and for each sales channel and store.', words: ['profit', 'profit report', 'profit and loss', 'p&l', 'net income', 'margin', 'margins', 'profit by channel', 'profit by store', 'profitability'], tour: 'profit' },
   'Analytics › eRFM Report': { about: 'Contacts grouped by how recently, how often and how much they engage and buy.', words: ['erfm', 'rfm', 'erfm report', 'rfm report'] },
   'Analytics › Campaign Reports': { about: 'How each email campaign did: sent, opened, clicked and what it earned.', words: ['campaign reports', 'campaign report', 'email reports', 'campaign results', 'campaign performance'] },
@@ -102,19 +102,19 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Marketing › Acquisition › Landing Pages': { about: 'Stand-alone pages for an offer or a sign-up.', words: ['landing pages', 'landing page'] },
   'Marketing › Acquisition › Landing Page Templates': { about: 'Ready-made designs to start a landing page from.', words: ['landing page templates'] },
   'Marketing › Acquisition › Lead Ads': { about: 'Leads collected by ads on social networks, brought into your contacts.', words: ['lead ads', 'lead ad', 'facebook leads'] },
-  'Marketing › Automation › Journeys': { about: 'Automated series of messages that start when something happens, such as a welcome series.', words: ['journeys', 'journey', 'automations', 'automation', 'drip campaigns', 'welcome series'] },
+  'Marketing › Automation › Journeys': { about: 'Automated series of messages that start when something happens, such as a welcome series.', words: ['journeys', 'journey', 'automations', 'automation', 'drip campaigns', 'welcome series', 'abandoned carts', 'cart recovery'] },
   'Marketing › Automation › Data Journeys': { about: 'Journeys that move and update data instead of sending messages.', words: ['data journeys', 'data journey'] },
   'Marketing › Content': { about: 'Email designs, images and saved blocks to reuse in campaigns.', words: ['content', 'email content', 'email templates', 'templates', 'email designs', 'images'] },
 
   // ── Commerce ─────────────────────────────────────────────────────────────
   'Commerce › Sales Channels': { about: 'Every place the business sells: web stores, shops and marketplaces. Open a store to edit it.', words: ['sales channels', 'sales channel', 'channels', 'stores', 'my stores', 'web stores', 'online store', 'store builder'] },
-  'Commerce › Orders › Sales Orders': { about: 'Every order from every channel: find one, open it, and see what still needs doing.', words: ['orders', 'sales orders', 'order list', 'my orders', 'all orders'] },
+  'Commerce › Orders › Sales Orders': { about: 'Every order from every channel: find one, open it, and see what still needs doing.', words: ['orders', 'sales orders', 'order list', 'my orders', 'all orders', 'returns', 'return requests'] },
   'Commerce › Orders › Draft Orders': { about: 'Orders you are putting together for a customer, not yet placed.', words: ['draft orders', 'drafts', 'draft order'] },
   'Commerce › Orders › Fulfillment': { about: 'Orders to pack and ship: pick a carrier, add tracking, mark as delivered.', words: ['fulfillment', 'fulfilment', 'fulfillments', 'shipping', 'shipments', 'pack and ship', 'to ship'] },
   'Commerce › Subscriptions › Subscribers': { about: 'Everyone on a subscription, with their next delivery and any renewal on hold or failed.', words: ['subscribers', 'subscriptions', 'subscription list', 'renewals'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Plans': { label: 'Subscription plans',  about: 'The plans shoppers subscribe on: how often they deliver and what they save.', words: ['subscription plans', 'plans', 'subscription plan', 'subscriptions'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Settings': { label: 'Subscription settings',  about: 'What subscribers may change themselves: skip, pause, quantity, address, cancel.', words: ['subscription settings', 'subscriber settings', 'self-service settings'], tour: 'subscriptions' },
-  'Commerce › B2B › Invoices': { label: 'B2B invoices', about: 'See outstanding trade invoices and record payments on account.', words: ['trade invoices', 'company invoices', 'overdue invoices', 'b2b invoices', 'invoice payments'] },
+  'Commerce › B2B › Invoices': { label: 'B2B invoices', about: 'See outstanding trade invoices and record payments on account.', words: ['invoices', 'trade invoices', 'company invoices', 'overdue invoices', 'b2b invoices', 'invoice payments'] },
   'Commerce › B2B › Companies': { about: 'The businesses you approved as trade customers, each with its buyers and the documents they sent.', words: ['companies', 'company accounts', 'business customers', 'approved businesses', 'trade customers'] },
   'Commerce › B2B › Business Applications': { about: 'Businesses that applied for a business account on a store: review, approve with a customer group, or reject.', words: ['business applications', 'business accounts', 'business account applications', 'wholesale applications', 'trade applications', 'trade accounts', 'trade account applications', 'b2b applications', 'wholesale', 'b2b'], tour: 'b2b' },
   'Commerce › B2B › Price Lists': { about: 'Prices for a group of customers, such as the trade discount the Wholesale group gets on a store.', words: ['price lists', 'price list', 'trade prices', 'wholesale prices', 'wholesale pricing', 'customer group pricing'], tour: 'b2b' },
@@ -149,7 +149,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Settings › Notifications': { about: 'Which notifications you get, and how.', words: ['notification settings', 'notification preferences'] },
   'Settings › Account Defaults': { about: 'The account’s defaults: company details, sender name and address used when nothing else is set.', words: ['account defaults', 'account settings', 'company details', 'default sender', 'sender name', 'from name', 'from address'] },
   'Settings › Account & Billing': { about: 'Your plan, invoices and payment method.', words: ['billing', 'account and billing', 'invoices', 'my plan', 'subscription plan and billing', 'payment method', 'upgrade'] },
-  'Settings › Users': { about: 'Who can sign in to this account: invite someone or change what they can do.', words: ['users', 'team', 'team members', 'invite a user', 'user management'] },
+  'Settings › Users': { about: 'Who can sign in to this account: invite someone or change what they can do.', words: ['users', 'team', 'team members', 'teammate', 'teammates', 'invite a user', 'a new user', 'a colleague', 'user management'] },
   'Settings › Roles & Permissions': { about: 'The roles users are given, and what each role may see and change.', words: ['roles', 'permissions', 'roles and permissions', 'access rights'] },
   'Settings › Audit Log': { about: 'A record of who changed what in the account, and when.', words: ['audit log', 'audit trail', 'activity log'] },
   'Settings › Connections': { about: 'API keys and webhooks for your own systems.', words: ['connections', 'connected services', 'api keys', 'api', 'webhooks'] },
@@ -186,6 +186,16 @@ const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
     words: ['marketplaces', 'marketplace', 'amazon', 'ebay', 'walmart', 'marketplace channels', 'marketplace maximizer'],
     to: (accountId) => ({ name: 'SalesChannels', params: { accountId }, query: { tab: 'marketplace' } }),
     needs: 'commerce', tour: 'marketplaces',
+  },
+  {
+    label: 'Store settings', trail: 'Commerce › Sales Channels › Your store',
+    about: 'Open a store to change its theme, pages, menus, shipping, payments and checkout.',
+    words: [
+      'my store', 'my shop', 'my online store', 'my web store', 'store settings', 'theme editor', 'theme builder', 'store theme', 'store themes', 'themes', 'checkout settings', 'checkout builder',
+      'shipping settings', 'shipping methods', 'delivery settings', 'store pages', 'store navigation', 'store menus', 'store payments', 'payment settings',
+    ],
+    to: (accountId) => ({ name: 'SalesChannels', params: { accountId }, query: { tab: 'web_store' } }),
+    needs: 'commerce',
   },
   {
     label: 'What’s new', trail: 'User menu › What’s new',
@@ -230,7 +240,8 @@ export const PLACES: readonly Place[] = [
     about: PLACE_NOTES[trail]?.about ?? '',
     words: PLACE_NOTES[trail]?.words ?? [],
     to: (accountId) => route.split(ACCOUNT).join(accountId),
-    needs,
+    // The menu lists these two for a plan with Da Vinci, but they open in every account, as the app bar's own menu does.
+    needs: /\/da-vinci\/(?:copilot|experience)$/.test(route) ? undefined : needs,
     tour: PLACE_NOTES[trail]?.tour,
   })),
   ...SETTINGS_GROUPS.flatMap((group) => group.items.map((item): Place => {
@@ -253,12 +264,31 @@ export function placeById(id: string): Place | undefined {
 
 const plain = (text: string): string => ` ${text.toLowerCase().replace(/[’']/g, '’').replace(/[^a-z0-9&/’ -]+/g, ' ').replace(/\s+/g, ' ').trim()} `
 
+/** One letter more, less, changed or two swapped: "setings" for "settings". Short words are too alike for it. */
+function nearly(a: string, b: string): boolean {
+  if (a === b) return true
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++
+  const restA = a.slice(i), restB = b.slice(i)
+  return restA.slice(1) === restB || restA === restB.slice(1) || restA.slice(1) === restB.slice(1) || (restA[0] === restB[1] && restA[1] === restB[0] && restA.slice(2) === restB.slice(2))
+}
+const one = (word: string): string => (word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word)
+const LEAD = /^.*?\b(?:to|too|into|open|find|where(?:’s| is| are))\b/
+const AROUND = new Set(['the', 'my', 'our', 'a', 'an', 'please', 'page', 'screen', 'section', 'tab', 'up', 'now'])
+/** What is asked for, all of it, is the name, give or take a plural or a slip of the keyboard. */
+function isRoughly(request: string, name: string): boolean {
+  const said = request.replace(LEAD, '').trim().split(' ').filter((word) => !AROUND.has(word)).map(one)
+  const wanted = name.trim().split(' ').map(one)
+  return said.length === wanted.length && wanted.every((word, i) => nearly(said[i]!, word))
+}
+
 /** How well a request names a place: the longest of its names found whole in the request, in words. */
-function nameScore(request: string, place: Place): number {
+function nameScore(request: string, place: Place, holds: (request: string, name: string) => boolean): number {
   let best = 0
   for (const name of [place.label, ...place.words]) {
     const phrase = plain(name)
-    if (!request.includes(phrase)) continue
+    if (!holds(request, phrase)) continue
     // A longer name is a surer match; the page's own label wins a tie with a nickname.
     const score = phrase.trim().split(' ').length * 10 + (name === place.label ? 1 : 0)
     if (score > best) best = score
@@ -273,11 +303,25 @@ function nameScore(request: string, place: Place): number {
  */
 export function matchPlaces(text: string, places: readonly Place[] = PLACES): Place[] {
   const request = plain(text)
-  const scored = places
-    .map((place, order) => ({ place, order, score: nameScore(request, place) }))
+  const score = (holds: (request: string, name: string) => boolean) => places
+    .map((place, order) => ({ place, order, score: nameScore(request, place, holds) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.order - b.order)
+  // As it is written first; roughly only when that finds nothing.
+  const exact = score((said, name) => said.includes(name))
+  const scored = exact.length ? exact : score(isRoughly)
   if (!scored.length) return []
   const [first, second] = scored
   return second && second.score === first!.score ? [first!.place, second.place] : [first!.place]
+}
+
+/**
+ * The places of a request that may list several: "orders, campaigns and tickets" are three pages, not the one
+ * with the longest name. Each part has to name a page by itself, so "terms and conditions" stays one.
+ */
+export function placesAsked(text: string, places: readonly Place[] = PLACES): Place[] {
+  const parts = text.split(/\s*,\s*(?:and\s+)?|\s+(?:and|plus)\s+(?:then\s+)?(?:to\s+)?/i).filter((part) => part.trim())
+  const found = parts.length > 1 && parts.length <= 4 ? parts.map((part) => matchPlaces(part, places)) : []
+  if (!found.length || found.some((places) => !places.length)) return matchPlaces(text, places)
+  return [...new Set(found.map(([first]) => first!))]
 }

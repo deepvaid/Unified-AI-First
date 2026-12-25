@@ -88,6 +88,25 @@ test('a refinement is read together with the brief it refines', () => {
   assert.equal(mergeBrief(FLAGSHIP, 'Add a ceramic mug called Morning Ritual'), 'Add a ceramic mug called Morning Ritual')
 })
 
+test('the words before another product are not its name', () => {
+  const shirt = 'Linen shirt, $45, sizes S to L'
+  for (const [said, title] of [['no, a leather wallet', 'Leather Wallet'], ['now a leather wallet', 'Leather Wallet'], ["Let's do a hoodie", 'Hoodie'], ['next one is a canvas tote bag', 'Canvas Tote Bag'], ['What about a ceramic mug?', 'Ceramic Mug']]) {
+    assert.equal(ok(generateCreateDraft(mergeBrief(shirt, said!), VOCAB)).draft.title, title, said)
+  }
+})
+
+test('a change keeps the sizes of a brief that ends in them', () => {
+  const sizes = (brief: string) => ok(generateCreateDraft(mergeBrief(brief, 'make it $50'), VOCAB)).draft.options?.find((option) => option.name === 'Size')?.values
+  assert.deepEqual(sizes('Linen shirt, $45, sizes S to L'), ['S', 'M', 'L'])
+  assert.deepEqual(sizes('Linen shirt, $45, sizes M and L'), ['M', 'L'])
+  assert.deepEqual(sizes('Trail running shoe, sizes 7, 8 and 9'), ['7', '8', '9'])
+  assert.deepEqual(sizes('Trail running shoe, sizes 7.5 and 8.5'), ['7.5', '8.5'])
+})
+
+test('a color, a size or a photo is a change to the draft, not another product', () => {
+  for (const said of ['a red one', 'some colours: red and blue', 'a size chart for women', 'a bigger size']) assert.match(mergeBrief('Linen shirt, $45', said), /^Linen shirt, \$45\. /, said)
+})
+
 test('"timeout" in a prompt simulates a gateway failure', () => {
   const outcome = generateCreateDraft(`${FLAGSHIP} timeout`, VOCAB)
   assert.equal(outcome.ok, false)
@@ -256,4 +275,69 @@ test('nothing to add says so, and asks for a category by name', () => {
   const unknown = generateEnrichDraft(snapshot({ name: 'Oura Ring Gen 3 - Gold' }), 'categories', 'Suggest categories for this product', VOCAB)
   assert.equal(unknown.ok, false)
   assert.match(unknown.ok ? '' : unknown.message, /^I can’t tell which category fits Oura Ring Gen 3/)
+})
+
+test('a size is not a name, and "description" is not a product', () => {
+  const mug = ok(generateCreateDraft('Create a product: ceramic mug, 350ml, matte black', VOCAB)).draft
+  assert.match(mug.title ?? '', /^Ceramic Mug$/)
+  const candle = ok(generateCreateDraft('Write a product description for my handmade candle', VOCAB)).draft
+  assert.match(candle.title ?? '', /^Handmade Candle$/)
+  const helmet = ok(generateCreateDraft('Write a description for a kids helmet', VOCAB)).draft
+  assert.doesNotMatch(helmet.title ?? '', /description/i)
+  const named = ok(generateCreateDraft('Create a trail shoe, Trail Runner 2 Pro, sizes 8 to 12', VOCAB)).draft
+  assert.equal(named.title, 'Trail Runner 2 Pro')
+})
+
+const draftOf = (brief: string, vocab = VOCAB) => ok(generateCreateDraft(brief, vocab)).draft
+
+test('a price is read as it is written, and never ends up in the name', () => {
+  for (const [brief, price] of [
+    ['Electric scooter called Volt X, $1,299', '1299.00'], ['A sofa called Ember, $12,499.50', '12499.50'], ['a scooter called Volt, 1,299 dollars', '1299.00'],
+    ['Bike bell $12.99', '12.99'], ['Folding electric scooter called Volt Y, $449. Change the price to 399', '399.00'], ['a mug called Dawn, priced at 24', '24.00'],
+  ] as const) assert.equal(draftOf(brief).price, price, brief)
+  assert.equal(draftOf('Bike bell $12.99').title, 'Bike Bell')
+  assert.equal(draftOf('Folding electric scooter called Volt Y, $449. Remove the price').price, undefined)
+})
+
+test('colours after a size list are colours', () => {
+  const both = [{ name: 'Size', values: ['S', 'M', 'L', 'XL'] }, { name: 'Colour', values: ['Black', 'Grey'] }]
+  assert.deepEqual(draftOf('Add a hoodie called Rider Hoodie in sizes S, M, L and XL, black and grey, $45').options, both)
+  assert.deepEqual(draftOf('Add a hoodie called Rider Hoodie, sizes S to XL, black and grey').options, both)
+  assert.deepEqual(draftOf('Add a hoodie called Rider Hoodie, sizes S and M').options, [{ name: 'Size', values: ['S', 'M'] }])
+})
+
+test('another product is not a change to the one on screen', () => {
+  const helmet = 'Create a commuter helmet called Halo Lite, sizes S to L, $79'
+  for (const text of ['Leather wallet, $45', 'a snow globe called Alps', 'a yoga mat, $30']) assert.equal(mergeBrief(helmet, text), text, text)
+  for (const text of ['Set the price to $129', 'make it for women', 'make it a bit more playful', 'add sizes S to XL', 'a bit shorter', 'in black and white', 'Change the name to Volt Z', 'for kids', 'cheaper']) {
+    assert.ok(mergeBrief(helmet, text).startsWith('Create a commuter helmet'), text)
+  }
+})
+
+test('a change to the name, brand or tag is made', () => {
+  const base = 'Folding electric scooter called Volt Y, $449'
+  const after = (change: string) => draftOf(mergeBrief(base, change))
+  assert.equal(after('Change the name to Volt Z').title, 'Volt Z')
+  assert.equal(after('Set the brand to Boltline').brand, 'Boltline')
+  assert.equal(after('Change the tag to Sale').tag, 'Sale')
+  assert.equal(after('Make it more playful').title, 'Volt Y')
+})
+
+test('on a saved product, what only the form changes is said, and a named tag is suggested', () => {
+  const product = snapshot({ name: 'Halocap Urban Helmet', description: 'A helmet.', tag: 'Helmets' })
+  const price = generateEnrichDraft(product, 'all', 'Set the price to $79', VOCAB)
+  assert.ok(!price.ok && /don’t change the price/.test(price.message))
+  assert.equal(ok(generateEnrichDraft(product, 'all', 'Change the tag to Sale', VOCAB)).draft.tag, 'Sale')
+})
+
+test('a category the shop does not have is said to be new', () => {
+  const shop = { ...VOCAB, categories: ['Home & Living', 'Apparel'] }
+  const { draft, notes } = ok(generateCreateDraft('Create a ceramic mug called Aurora Mug, $24', shop))
+  for (const category of draft.categories!) if (!shop.categories.includes(category)) assert.ok(notes.some((note) => note.includes(`“${category}” is a new category`)), category)
+})
+
+test('a dictated name gets its capitals, and stops where the product is described', () => {
+  assert.equal(draftOf('add a product called trail bell a bike bell for $15').title, 'Trail Bell')
+  assert.equal(draftOf('add a product called morning ritual a ceramic mug').title, 'Morning Ritual')
+  assert.equal(draftOf('Add a mug called iPhone Mug').title, 'iPhone Mug')
 })
