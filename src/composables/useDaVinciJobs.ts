@@ -114,6 +114,14 @@ export function useDaVinciJobs() {
       : named.by === 'customer' ? `I can’t find an order from a customer called ${named.name}. Check the spelling, or give me the order number.`
         : 'There are no orders in this account yet.'
 
+  /** "2 customers are called Olivia Murphy. ", when the orders are not all one person's. */
+  function sameName(orders: Order[], named: OrderNamed): string {
+    if (named.by !== 'customer' || new Set(orders.map(({ customer }) => customer.email)).size < 2) return ''
+    const names = new Set(orders.map(({ customer }) => customer.name))
+    const people = new Set(orders.map(({ customer }) => customer.email)).size
+    return `${people} customers are called ${names.size === 1 ? orders[0]!.customer.name : named.name.replace(/(^|[ -])\p{Ll}/gu, (letter) => letter.toUpperCase())}${named.latest ? ', here with the last order of each' : ''}. `
+  }
+
   function severalOrders(orders: Order[], reply: string, act: (order: Order) => JobAct, named?: string): DvIntentResult {
     // Two customers of one name are told apart by their address.
     const people = new Set(orders.map(({ customer }) => customer.email)).size
@@ -184,7 +192,7 @@ export function useDaVinciJobs() {
     // Orders that were sent free have no shipping to give back.
     const paidShipping = (order: Order) => !refund || ask.part !== 'shipping' || parseFloat(order.shipping) > 0
     const possible = orders.filter((order) => (refund ? refundState(order) : commerce.cancelStateOf(order)).allowed && (orders.length === 1 || paidShipping(order)))
-    if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `Which one should I ${verb}? These can still be ${refund ? 'refunded' : 'cancelled'}.${ask.unclear ? ` I refund an amount, not single items: you set it on the order’s page.` : ''}`, act, ask.order.by === 'customer' ? ask.order.name : undefined)
+    if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `${sameName(possible, ask.order)}Which one should I ${verb}? These can still be ${refund ? 'refunded' : 'cancelled'}.${ask.unclear ? ` I refund an amount, not single items: you set it on the order’s page.` : ''}`, act, ask.order.by === 'customer' ? ask.order.name : undefined)
     const order = possible[0] ?? orders[0]!
     const state = refund ? refundState(order) : commerce.cancelStateOf(order)
     if (!state.allowed) {
