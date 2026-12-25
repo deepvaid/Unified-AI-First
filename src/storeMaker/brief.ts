@@ -6,6 +6,7 @@ import type { Brand } from './brand.ts'
 import { suggestSet, withoutPhoto, withoutPrice, type CatalogItem, type Currency, type SetIdea } from './catalog.ts'
 import type { Feel, ShopKind } from './looks.ts'
 import type { MadeStoreId } from '../storefront/demoStores/types.ts'
+import type { Adding, StoreFeatures } from './features.ts'
 import { USUAL_LAYOUT, type HomeLayout, type StoreWords } from './home.ts'
 
 /** The three parts of a brief, in order. */
@@ -53,6 +54,8 @@ export interface StoreCore {
   currency: Currency
   words: StoreWords
   layout: HomeLayout
+  /** What it does beyond selling: bookings, subscriptions, business accounts. */
+  features: StoreFeatures
 }
 
 /** One change to the store, with what it was before. */
@@ -106,6 +109,9 @@ export interface StoreBrief {
   hero?: string
   words: StoreWords
   layout: HomeLayout
+  features: StoreFeatures
+  /** A feature Da Vinci is still asking about; null while there is none. */
+  adding: Adding | null
   /** Each product's own number in the store, given once: its address and its orders hang on it. */
   numbers: Record<string, number>
   /** What the store beside the conversation is drawn from now. Null until there is a store. */
@@ -133,18 +139,18 @@ export function nextQuestion(brief: StoreBrief): Question | null {
   return brief.done.includes('store') ? 'change' : 'launch'
 }
 
-export const coreOf = (brief: Pick<StoreBrief, 'brand' | 'catalog' | 'currency' | 'words' | 'layout'>): StoreCore =>
-  ({ brand: brief.brand!, catalog: brief.catalog, currency: brief.currency, words: brief.words, layout: brief.layout })
+export const coreOf = (brief: Pick<StoreBrief, 'brand' | 'catalog' | 'currency' | 'words' | 'layout' | 'features'>): StoreCore =>
+  ({ brand: brief.brand!, catalog: brief.catalog, currency: brief.currency, words: brief.words, layout: brief.layout, features: brief.features })
 
-const plain = (core: StoreCore) => JSON.stringify([core.brand, core.catalog.map(({ guess: _guess, ...item }) => item), core.currency, core.words, core.layout])
+const plain = (core: StoreCore) => JSON.stringify([core.brand, core.catalog.map(({ guess: _guess, ...item }) => item), core.currency, core.words, core.layout, core.features.booking, core.features.subscribe, core.features.trade])
 export const sameCore = (a: StoreCore, b: StoreCore): boolean => plain(a) === plain(b)
 
 /** The store is open and has changes shoppers do not see yet. */
 export const hasDraft = (brief: Pick<StoreBrief, 'live' | 'shown'>): boolean => !!brief.live && !!brief.shown && !sameCore(brief.live, brief.shown)
 
 /** What a new brief has of a store: nothing yet. */
-export const NO_STORE_YET: Pick<StoreBrief, 'store' | 'words' | 'layout' | 'numbers' | 'shown' | 'live' | 'changes'> =
-  { store: null, words: {}, layout: USUAL_LAYOUT, numbers: {}, shown: null, live: null, changes: [] }
+export const NO_STORE_YET: Pick<StoreBrief, 'store' | 'words' | 'layout' | 'features' | 'adding' | 'numbers' | 'shown' | 'live' | 'changes'> =
+  { store: null, words: {}, layout: USUAL_LAYOUT, features: {}, adding: null, numbers: {}, shown: null, live: null, changes: [] }
 
 /** The numbers with one for every product that has a price: the next free one for a new product, never one used before. */
 export function numbered(catalog: readonly CatalogItem[], numbers: Readonly<Record<string, number>>): Record<string, number> {

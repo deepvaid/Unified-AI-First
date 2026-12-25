@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { constrain } from '@/stories/decorators'
-import { grid } from '@/stories/storyTemplate'
-import { SAMPLE_IDEAS, sampleBranded } from './storeMakerStoryFixtures'
+import { sampleBranded } from './storeMakerStoryFixtures'
 import DvStoreOpened from './DvStoreOpened.vue'
 
 const manageTo = { name: 'SalesChannelDetail', params: { accountId: '2000290', channelId: 'softkiln' } }
@@ -17,7 +16,7 @@ const meta = {
       description: {
         component: `
 ## Overview
-The store is open: its name on its own color, with the two ways on from here, the store as shoppers see it (in a new
+The store is open: its name and address, with the two ways on from here, the store as shoppers see it (in a new
 tab) and its page in Maropost. Shown once in the conversation, after **Launch**.
 `,
       },
@@ -30,7 +29,5 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
-/** The card is the brand's: four of them. */
-export const Brands: Story = {
-  render: grid({ DvStoreOpened }, Object.entries(SAMPLE_IDEAS).map(([label, idea]) => ({ label, args: { brand: sampleBranded({ idea }).brand!, domain: `${label}.maropost.store`, storeHref: '#', manageTo } }))),
-}
+/** A long name wraps; the chip keeps its place. */
+export const LongName: Story = { args: { brand: { ...sampleBranded().brand!, name: 'The Little Workshop of Useful Things' }, domain: 'the-little-workshop-of-useful-things.maropost.store' } }

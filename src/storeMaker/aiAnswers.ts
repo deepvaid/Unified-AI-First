@@ -3,9 +3,12 @@
 // partial answer still gives a whole result. Nothing the AI says about price, stock, reviews or
 // health reaches the merchant from here. Pure.
 
+import { readWeek } from '../bookings/read.ts'
+import type { BookingSetup, WeekTime } from '../bookings/setup.ts'
 import { cleanHex, paletteFrom, readable } from './colors.ts'
 import type { Brand } from './brand.ts'
-import { DESCRIPTION_MAX, MAX_PRODUCTS, MAX_STOCK, PRODUCT_NAME_MAX, REMOVES, findProduct, numbersIn, productName, stems, type CatalogItem } from './catalog.ts'
+import { DESCRIPTION_MAX, MAX_PRODUCTS, MAX_STOCK, PRODUCT_NAME_MAX, REMOVES, findProduct, numbersIn, productName, stems, withDigits, type CatalogItem } from './catalog.ts'
+import { FEATURES, MAX_DISCOUNT, everyIn, whatFrom, type Feature, type FeatureSaid } from './features.ts'
 import { AUDIENCE_MAX, cleanName, type IdeaReading } from './idea.ts'
 import { KINDS, SHOP_KINDS, type Corner, type ShopKind } from './looks.ts'
 import { ART_SHAPES, shapeFor, shapeNamed } from './productArt.ts'
@@ -169,7 +172,7 @@ export function mergeCatalog(items: readonly CatalogItem[], raw: unknown, { mess
 
 /** What the AI made of a request in free words: what it is about, the changes to the page, and what it asks for that cannot be done. */
 export interface EditReading {
-  about: 'page' | 'brand' | 'products' | 'other'
+  about: 'page' | 'brand' | 'products' | 'feature' | 'other'
   edits: StoreEdit[]
   missing: string | null
 }
@@ -180,7 +183,7 @@ export interface EditReading {
  */
 export function mergeEdits(raw: unknown, { view, layout, own }: { view: PageView; layout: HomeLayout; own: string }): EditReading {
   if (!isRaw(raw)) return { about: 'other', edits: [], missing: null }
-  const about = oneOf(raw.about, ['page', 'brand', 'products', 'other'] as const) ?? 'other'
+  const about = oneOf(raw.about, ['page', 'brand', 'products', 'feature', 'other'] as const) ?? 'other'
   const known = [...view.parts, ...layout.hidden]
   const words = (value: unknown, place: string) => { const said = honest(value, limitOf(place), own); return said ? cleanWords(said, place) : '' }
   const edits = about !== 'page' || !Array.isArray(raw.edits) ? [] : raw.edits.slice(0, 4).flatMap((edit): StoreEdit[] => {
@@ -212,4 +215,53 @@ export function mergeEdits(raw: unknown, { view, layout, own }: { view: PageView
   })
   const missing = line(raw.missing, 40)?.replace(/[.!]+$/, '') ?? null
   return { about, edits, missing: missing && !/^none$/i.test(missing) ? missing : null }
+}
+
+/** What the AI made of a request about a feature, in the shape the rules read it in. */
+export interface FeatureReading { feature: Feature | null; off: boolean; said: FeatureSaid }
+
+/**
+ * The AI's reading of a feature, held to the merchant's message: a number, a day or a question that
+ * is not in it is left out, and asked for instead.
+ */
+export function mergeFeature(raw: unknown, { message, own, catalog, now }: { message: string; own: string; catalog: readonly CatalogItem[]; now?: BookingSetup }): FeatureReading {
+  const answer = isRaw(raw) && isRaw(raw.feature) ? raw.feature : {}
+  const feature = oneOf(answer.name, FEATURES)
+  const said: FeatureSaid = {}
+  if (!feature) return { feature, off: false, said }
+  const small = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+  const words = withDigits(message).replace(new RegExp(`\\b(?:${small.join('|')})\\b`, 'gi'), (word) => String(small.indexOf(word.toLowerCase()) + 1))
+  const numbers = numbersIn(words)
+  const week = readWeek(line(answer.when, 400) ?? '', { loose: true })
+  const there = (slot: WeekTime) => !!now?.week.some((each) => each.day === slot.day && each.time === slot.time)
+  // "Friday around six" is a time, so it is not how many people fit as well. A time that was there already is not from this message.
+  const hours = new Set(week.week.filter((slot) => !there(slot)).map(({ time }) => Number(time.slice(0, 2)) % 12 || 12))
+  const given = (value: unknown): number | undefined => (typeof value === 'number' && value > 0 && numbers.filter((number) => number === value).length > (hours.has(value) ? 1 : 0) ? value : undefined)
+
+  const what = whatFrom(line(answer.what, 40) ?? '')
+  if (what && stems(what).some((word) => stems(message).includes(word))) said.what = what
+  const about = honest(answer.about, 240, own)
+  if (about) said.about = about
+  const people = given(answer.people)
+  if (people && Number.isInteger(people)) said.seats = people
+  const price = given(answer.price)
+  if (price) said.price = price
+  else if (answer.price === 0 && /\b(?:free|charge|nothing|pay)\b/i.test(message)) said.price = null
+  if (typeof answer.minutes === 'number' && answer.minutes >= 5 && answer.minutes <= 1440 && (numbers.includes(answer.minutes) || /\bh(?:ou)?rs?\b/i.test(message))) said.minutes = Math.round(answer.minutes)
+  const phone = oneOf(answer.phone, ['off', 'optional', 'required'] as const)
+  if (phone && /\b(?:phone|mobile|number|call)\b/i.test(message)) said.phone = phone
+  const question = line(answer.question, 80)
+  if (question && /\b(?:ask|know|tell|question|form)\b/i.test(message)) said.question = question
+  const run = /\d\s*(?:-|–|to|until|till)\s*\d|\bbetween\b/i.test(words)
+  const spoken = ({ time }: { time: string }) => run || (time === '12:00' && /\b(?:noon|midday|12)\b/i.test(words)) || numbers.some((number) => Math.floor(number) % 12 === Number(time.slice(0, 2)) % 12)
+  const times = week.week.filter((slot) => there(slot) || spoken(slot))
+  if (times.length && !(now && times.length === now.week.length && times.every(there))) said.week = times
+  if (week.days.length) said.days = week.days
+  const discount = given(answer.discount)
+  if (discount && discount <= MAX_DISCOUNT) said.discount = discount
+  const every = everyIn(line(answer.every, 120) ?? '')
+  if (every.length && /\b(?:weeks?|months?|weekly|monthly|fortnight(?:ly)?|quarter(?:ly)?|year(?:ly)?)\b/i.test(message)) said.every = every
+  const named = Array.isArray(answer.products) ? catalog.filter((item) => !item.parts && (answer.products as unknown[]).some((name) => typeof name === 'string' && name.toLowerCase() === item.name.toLowerCase())) : []
+  if (named.length && named.length < catalog.filter((item) => !item.parts).length) said.itemIds = named.map((item) => item.id)
+  return { feature, off: answer.do === 'remove', said }
 }

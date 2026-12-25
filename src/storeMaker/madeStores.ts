@@ -11,6 +11,7 @@ import { madeBlueprint } from './blueprint.ts'
 import type { Brand } from './brand.ts'
 import type { BriefPhoto } from './brief.ts'
 import type { CatalogItem, Currency } from './catalog.ts'
+import type { StoreFeatures } from './features.ts'
 import type { HomeLayout, StoreWords } from './home.ts'
 import type { ShopKind } from './looks.ts'
 import type { DemoStoreBlueprint, MadeStoreId } from '../storefront/demoStores/types.ts'
@@ -32,6 +33,7 @@ export interface MadeStore {
   /** Absent on a store made before they could be changed: Da Vinci's words, the usual order, numbers in the catalog's order. */
   words?: StoreWords
   layout?: HomeLayout
+  features?: StoreFeatures
   numbers?: Record<string, number>
   /** The ways to pay, for an answer that names them. */
   payments?: string[]

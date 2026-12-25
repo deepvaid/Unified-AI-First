@@ -5821,6 +5821,23 @@ store itself (step 3).
 - **Store data:** `useStorefront` keeps a store's own name and menu words (`chrome.v1`), `useStoreThemes.redraw()` drops a
   draft that has come back to what is published, `useCommerce.changeStoreProducts()` changes a store's products in place.
 
+## Da Vinci makes a store, step 5: ask for a new feature — 2026-12-24
+
+- **New pages:** `StorefrontBooking` (`/book` and `/book/:bookingId` in a store) and `StoreBookings` (a store's page ›
+  Bookings), in the store's menu only while it takes bookings or has some.
+- **`STORE_EDITOR_ITEMS` has a conditional item** (`bookings`); `StoreEditorSidebar` decides.
+- **`StoreSnapshot.booking`** (a blueprint may take bookings) and **`StoreCore.features`**; briefs kept before are
+  given an empty one.
+- **The store maker looks like the rest of Da Vinci** (the product owner's note, the same day). It keeps the
+  experience's white page and aura on every step; it no longer paints the page in the shop's color. Replies have the orb
+  beside them, words first and the card under them; the merchant's messages are `MpChatBubble tone="solid"`; answers are
+  the chat's own light pills; the message box is the chat's rounded one with the gradient send. "Building" is Da Vinci's
+  orb with the steps, and `DvStoreOpened` a card like `DvPlaceCard`. The shop's colors stay on what is the shop's: its
+  brand card, its swatch and its store.
+- **`DvStoreBrief` and `DvStoreLaunch`** say what the store does beyond selling. `useStoreChanges.sectionId` is now
+  `placeOf`: a change can be on another page of the store, and the frame opens it.
+- **Store data:** `useSubscriptions.putPlan()` and `useProductExtras.putPriceList()` put a record in place by its id.
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising

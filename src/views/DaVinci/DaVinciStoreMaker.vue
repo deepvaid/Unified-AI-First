@@ -150,8 +150,7 @@ async function keepKeyboard() {
 const look = ref<{ section: string; at: number } | null>(null)
 watch(() => brief.value?.turns[brief.value.turns.length - 1], (turn, before) => {
   if (!turn?.at || !brief.value || turn.id === before?.id) return
-  const section = turn.at === 'top' || turn.at === 'bottom' ? turn.at : useStoreChangesStore().sectionId(brief.value, turn.at)
-  look.value = { section, at: (look.value?.at ?? 0) + 1 }
+  look.value = { section: useStoreChangesStore().placeOf(brief.value, turn.at), at: (look.value?.at ?? 0) + 1 }
 })
 const payments = computed(() => (channel.value ? storefrontOffer(useMaropayStore().state, channel.value.id, money(10000, brief.value?.currency ?? 'USD')).methods.map((method) => method.label) : []))
 function launch() {
@@ -171,7 +170,12 @@ watch(view, (now) => { if (now === 'chat') void showNewest('auto') })
 const turnCount = computed(() => brief.value?.turns.length ?? 0)
 async function showNewest(behavior: ScrollBehavior) {
   await nextTick()
-  thread.value?.scrollTo({ top: thread.value.scrollHeight, behavior })
+  const box = thread.value
+  if (!box) return
+  // A reply taller than the view starts at its words, not at the foot of its card.
+  const reply = working.value ? undefined : [...box.querySelectorAll('.dvs__reply')].pop()
+  const start = reply ? box.scrollTop + reply.getBoundingClientRect().top - box.getBoundingClientRect().top - 16 : Infinity
+  box.scrollTo({ top: Math.min(box.scrollHeight - box.clientHeight, start), behavior })
 }
 watch([turnCount, working], ([count], [before]) => {
   void showNewest('smooth')
@@ -228,11 +232,8 @@ const progress = computed(() => {
 
 <template>
   <div class="dvs" :class="{ 'dvs--asking': !brief }">
-    <!-- The page takes the brand's color, spreading from where the card appears. -->
-    <Transition name="dvs-tint">
-      <div v-if="brand" :key="brand.palette.main" class="dvs__tint" :style="brandVars(brand)" aria-hidden="true" />
-    </Transition>
-    <div v-if="!brand" class="dv-aura" aria-hidden="true">
+    <!-- Da Vinci's own light, on every step: the shop's colors are on its cards and in its store. -->
+    <div class="dv-aura" aria-hidden="true">
       <div class="dv-aura__blob dv-aura__blob--violet" />
       <div class="dv-aura__blob dv-aura__blob--blue" />
       <div class="dv-aura__blob dv-aura__blob--cyan" />
@@ -244,12 +245,12 @@ const progress = computed(() => {
         <span>Da Vinci</span>
       </div>
       <div class="dvs__actions">
-        <v-btn v-if="brief" variant="text" size="small" prepend-icon="plus" :to="open()" class="dvs__new">New store</v-btn>
+        <v-btn v-if="brief" variant="outlined" size="small" prepend-icon="plus" :to="open()" class="dvs__ghost dvs__new">New store</v-btn>
         <v-btn icon size="small" variant="text" :aria-label="voice.muted.value ? 'Turn voice on' : 'Turn voice off'" :aria-pressed="!voice.muted.value" @click="voice.setMuted(!voice.muted.value)">
           <v-icon size="18">{{ voice.muted.value ? 'volume-x' : 'volume-2' }}</v-icon>
           <v-tooltip activator="parent" location="bottom">{{ voice.muted.value ? 'Voice is off' : 'Voice is on' }}</v-tooltip>
         </v-btn>
-        <v-btn variant="outlined" size="small" class="dvs__leave" :to="{ name: 'Dashboard', params: { accountId } }">{{ brief ? 'Save and close' : 'Not now' }}</v-btn>
+        <v-btn variant="outlined" size="small" class="dvs__ghost" :to="{ name: 'Dashboard', params: { accountId } }">{{ brief ? 'Save and close' : 'Not now' }}</v-btn>
       </div>
     </header>
 
@@ -260,7 +261,7 @@ const progress = computed(() => {
       <p class="dvs__intro">One sentence is enough. You shape the brand together, then the catalog, then the store.</p>
       <DvStoreComposer ref="composer" v-model="idea" size="lg" label="What you sell" placeholder="Soy candles in three scents, for quiet evenings" :photo-room="MAX_BRIEF_PHOTOS" class="dvs__first" @send="begin" />
       <div class="dvs__examples" role="group" aria-label="Examples">
-        <v-btn v-for="example in EXAMPLES" :key="example.text" variant="outlined" :prepend-icon="example.icon" class="dvs__choice" @click="tryExample(example)">{{ example.label ?? example.text }}</v-btn>
+        <button v-for="example in EXAMPLES" :key="example.text" type="button" class="dvs__pill" @click="tryExample(example)"><v-icon size="16" aria-hidden="true">{{ example.icon }}</v-icon>{{ example.label ?? example.text }}</button>
       </div>
       <section v-if="unfinished.length" class="dvs__earlier" aria-label="Stores you started">
         <h2>Pick up where you left off</h2>
@@ -295,40 +296,45 @@ const progress = computed(() => {
         <section class="dvs__talk" aria-label="Conversation with Da Vinci">
           <div ref="thread" class="dvs__thread" role="log" tabindex="0" aria-label="Messages">
             <template v-for="turn in brief.turns" :key="turn.id">
-              <MpChatBubble v-if="turn.by === 'merchant'" side="end" class="dvs__mine">
+              <MpChatBubble v-if="turn.by === 'merchant'" side="end" tone="solid">
                 <template v-if="photosOf(brief, turn.photoIds).length">
                   <span class="dvs__sent"><img v-for="photo in photosOf(brief, turn.photoIds)" :key="photo.id" :src="photo.url" :alt="photo.name"></span>
                 </template>
                 <template v-if="turn.text">{{ turn.text }}</template>
               </MpChatBubble>
               <div v-else class="dvs__reply">
-                <DvBrandCard v-if="turn.brand" :brand="turn.brand" @open="openBook(turn.brand)" />
-                <DvStoreCatalog
-                  v-if="turn.catalog && brand"
-                  :items="turn.id === liveCatalogTurn ? brief.catalog : turn.catalog"
-                  :size="turn.id === liveCatalogTurn ? 'md' : 'sm'"
-                  :class="{ 'dvs__was': turn.id !== liveCatalogTurn }"
-                  :photos="brief.photos"
-                  :brand="brand"
-                  :currency="brief.currency"
-                  :editable="turn.id === liveCatalogTurn && !working"
-                  @edit="editProduct"
-                  @add="editProduct(null)"
-                />
-                <DvStoreOpened v-if="turn.opened && brand && channel" :brand="brand" :domain="channel.webStore!.domain" :store-href="storefront('StorefrontHome')" :manage-to="{ name: 'SalesChannelDetail', params: { accountId, channelId: channel.id } }" />
-                <p>{{ turn.text }}</p>
+                <DvOrbitOrb :size="28" class="dvs__orb" aria-hidden="true" />
+                <!-- Its words, then the card, as in every Da Vinci reply. Beside the store the cards are small: the store shows the rest. -->
+                <div class="dvs__said">
+                  <p>{{ turn.text }}</p>
+                  <DvBrandCard v-if="turn.brand" :brand="turn.brand" :size="storeStage || !mdAndUp ? 'sm' : 'md'" @open="openBook(turn.brand)" />
+                  <DvStoreCatalog
+                    v-if="turn.catalog && brand"
+                    :items="turn.id === liveCatalogTurn ? brief.catalog : turn.catalog"
+                    :size="turn.id === liveCatalogTurn && !storeStage ? 'md' : 'sm'"
+                    :class="{ 'dvs__was': turn.id !== liveCatalogTurn || storeStage }"
+                    :photos="brief.photos"
+                    :brand="brand"
+                    :currency="brief.currency"
+                    :editable="turn.id === liveCatalogTurn && !working"
+                    @edit="editProduct"
+                    @add="editProduct(null)"
+                  />
+                  <DvStoreOpened v-if="turn.opened && brand && channel" :brand="brand" :domain="channel.webStore!.domain" :store-href="storefront('StorefrontHome')" :manage-to="{ name: 'SalesChannelDetail', params: { accountId, channelId: channel.id } }" />
+                </div>
               </div>
             </template>
 
-            <p v-if="working" class="dvs__working" role="status"><DvOrbitOrb :size="22" :speed="2.2" />{{ WORKING[working] }}…</p>
+            <p v-if="working" class="dvs__working" role="status"><DvOrbitOrb :size="28" :speed="2.2" />{{ WORKING[working] }}…</p>
             <div v-else-if="choices.length" class="dvs__choices" role="group" aria-label="Answers to choose from">
-              <v-btn v-for="answer in choices" :key="answer.label" variant="outlined" :prepend-icon="answer.icon" class="dvs__choice" @click="choose(answer)">{{ answer.label }}</v-btn>
+              <button v-for="answer in choices" :key="answer.label" type="button" class="dvs__pill" @click="choose(answer)"><v-icon v-if="answer.icon" size="16" aria-hidden="true">{{ answer.icon }}</v-icon>{{ answer.label }}</button>
             </div>
           </div>
 
           <div class="dvs__write">
             <MpAlert v-if="!maker.kept" tone="warning" class="mb-2">This browser has no room left, so this store will be gone after a reload. Remove a photo, or delete a store you started earlier.</MpAlert>
             <DvStoreComposer ref="composer" v-model="message" label="Message Da Vinci" placeholder="Reply to Da Vinci" :busy="!!working" :photo-room="MAX_BRIEF_PHOTOS - brief.photos.length" @send="say" />
+            <p class="dvs__note">Da Vinci can make mistakes. Check important info.</p>
           </div>
         </section>
       </div>
@@ -388,40 +394,6 @@ const progress = computed(() => {
   overflow-y: auto;
 }
 
-/* The brand's quiet color with a little of its own; mixed into the canvas instead in the dark theme. */
-.dvs__tint {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in oklab, var(--bk-main) 14%, var(--bk-soft));
-}
-
-[data-theme='dark'] .dvs__tint {
-  background: color-mix(in oklab, var(--bk-main) 26%, var(--surface-canvas));
-}
-
-.dvs-tint-enter-active {
-  transition: clip-path 900ms var(--ease);
-}
-
-.dvs-tint-leave-active {
-  transition: opacity 900ms linear;
-}
-
-.dvs-tint-enter-from {
-  clip-path: circle(0 at 40% 70%);
-}
-
-.dvs-tint-enter-to {
-  clip-path: circle(150% at 40% 70%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dvs-tint-enter-active,
-  .dvs-tint-leave-active {
-    transition: none;
-  }
-}
-
 .dvs__bar {
   position: relative;
   z-index: 1;
@@ -430,7 +402,7 @@ const progress = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--mp-space-12);
-  min-height: var(--mp-component-toolbar-minHeight);
+  min-height: calc(var(--mp-component-toolbar-minHeight) + var(--mp-space-8));
   padding: 0 clamp(var(--mp-space-16), 4vw, var(--mp-space-48));
 }
 
@@ -448,9 +420,13 @@ const progress = computed(() => {
   gap: var(--mp-space-8);
 }
 
-.dvs__leave {
+/* The quiet pills of the Da Vinci experience's own top bar. */
+.dvs__ghost {
+  border-color: var(--dv-border);
   background: var(--surface-primary);
-  color: var(--on-surface);
+  color: var(--dv-text-secondary);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
 }
 
 /* ── The one question ── */
@@ -498,21 +474,39 @@ const progress = computed(() => {
   margin-top: var(--mp-space-20);
 }
 
-/* A choice is a sentence at times: it wraps, and grows with its words. */
-.dvs__choice {
-  height: auto;
-  min-height: var(--mp-component-control-height);
+/* Da Vinci's own suggestion pill (MpDaVinciBot). A choice is a sentence at times: it wraps, and grows with its words. */
+.dvs__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mp-space-8);
   max-width: 100%;
-  padding-block: var(--mp-space-8);
-  border-color: var(--border-default);
+  min-height: var(--mp-component-control-height);
+  padding: var(--mp-space-8) var(--mp-space-14);
+  border: 1px solid var(--dv-border);
+  border-radius: var(--mp-radius-20);
   background: var(--surface-primary);
   color: var(--on-surface);
+  font: inherit;
+  font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
-.dvs__choice :deep(.v-btn__content) {
-  white-space: normal;
-  text-align: start;
+.dvs__pill:hover {
+  border-color: var(--dv-accent);
+  background: var(--dv-accent-soft);
+}
+
+.dvs__pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dvs__pill .v-icon {
+  flex-shrink: 0;
+  color: var(--dv-accent);
 }
 
 .dvs__earlier {
@@ -597,11 +591,6 @@ const progress = computed(() => {
   outline-offset: -2px;
 }
 
-.dvs__mine {
-  --mp-bubble-bg: var(--surface-secondary);
-  --mp-bubble-border: transparent;
-}
-
 .dvs__sent {
   display: flex;
   flex-wrap: wrap;
@@ -618,8 +607,19 @@ const progress = computed(() => {
 }
 
 .dvs__reply {
+  display: flex;
+  gap: var(--mp-space-10);
+}
+
+.dvs__orb {
+  flex-shrink: 0;
+}
+
+.dvs__said {
   display: grid;
-  gap: var(--mp-space-14);
+  flex: 1;
+  gap: var(--mp-space-12);
+  min-width: 0;
 }
 
 /* An earlier catalog is a strip of pictures: the newest card is the one to read. */
@@ -627,11 +627,13 @@ const progress = computed(() => {
   max-width: var(--mp-layout-storeMakerBriefWidth);
 }
 
-.dvs__reply > p {
+.dvs__said > p {
   max-width: 60ch;
   margin: 0;
-  font-size: var(--mp-fontSize-15);
-  line-height: 1.6;
+  padding-block: var(--mp-space-4);
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-medium);
+  line-height: var(--mp-lineHeight-normal);
   text-wrap: pretty;
 }
 
@@ -644,14 +646,24 @@ const progress = computed(() => {
   font-size: var(--mp-fontSize-14);
 }
 
+/* Under the reply's words, past the orb. */
 .dvs__choices {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mp-space-8);
+  padding-inline-start: calc(var(--mp-space-40) + var(--mp-space-10));
 }
 
 .dvs__write {
-  padding: 0 var(--mp-space-16) var(--mp-space-16);
+  padding: var(--mp-space-12) var(--mp-space-16);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dvs__note {
+  margin: var(--mp-space-8) 0 0;
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-12);
+  text-align: center;
 }
 
 .dvs__brief {
@@ -757,7 +769,16 @@ const progress = computed(() => {
   }
 
   .dvs__write {
-    padding: 0 var(--mp-space-8) var(--mp-space-8);
+    padding: var(--mp-space-8);
+  }
+
+  .dvs__choices {
+    padding-inline-start: 0;
+  }
+
+  /* A card takes the width of the screen, under the orb: two products fit side by side. */
+  .dvs__said > :not(p) {
+    margin-inline-start: calc(-1 * (var(--mp-space-40) + var(--mp-space-10)));
   }
 }
 

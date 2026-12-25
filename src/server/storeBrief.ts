@@ -97,11 +97,11 @@ You keep the product list of this shop. "products" is the list as it is, "messag
     },
   },
   edit: {
-    tokens: 700,
+    tokens: 900,
     temperature: 0.5,
     instruction: `${RULES}
 The shop has a store. The merchant asks for a change to it in "message". Say what the change is.
-- "about": "page" when it is about words on the home page or its parts (adding, removing, moving one). "brand" when it is about colors, lettering, the look or the shop's name. "products" when it is about what is sold, prices, stock or a product's description. "other" for anything else.
+- "about": "feature" when it is about people booking a time, class, table or visit; about shoppers subscribing to or getting a product again and again; or about selling to businesses. "page" when it is about words on the home page or its parts (adding, removing, moving one). "brand" when it is about colors, lettering, the look or the shop's name. "products" when it is about what is sold, prices, stock or a product's description. "other" for anything else.
 - "edits": only for "page": the changes, at most four, in order. Use only parts in "page" (by "key") and places in "words" (by name). Change nothing the message does not ask for.
   - do "words": new text for one "place". If the message gives the words, use them exactly. If it asks for something shorter, warmer and so on, write it in the shop's "voice", keeping the meaning. A headline has at most eight words, a button at most three.
   - do "add": a new part. "kind" is "story" (a picture beside a heading and text), "text" (a heading and text), "questions", "promises" or "newsletter". For a story or text write "title" (at most six words) and "text" (one to three short sentences) only from what the merchant said here: say it well, and stop there. Never add a fact, date, place, person or number of your own, nor what it is good for: not "better", "stronger" or "lasts longer" unless the merchant said so.
@@ -109,11 +109,16 @@ The shop has a store. The merchant asks for a change to it in "message". Say wha
   - Leave every field that does not apply as an empty string.
 - If "place" is given, the message is about that place.
 - Reviews, ratings or what customers say must come from real customers: make no edit for them, and set "missing" to "customer reviews".
-- "missing": when the merchant asks for a feature none of this can make (a booking page, a blog, a map, a chat, a quiz), name it in at most four words with its article, such as "a booking page"; otherwise "none".`,
+- "feature": only for "feature", with what the message says; leave out what it does not say: an empty string, an empty list or -1. Never fill in a day, time, price or number yourself.
+  - "name": "booking", "subscribe" (deliveries again and again) or "trade" (accounts for businesses). "do": "add" when the shop should have it or it changes, "remove" when it should go.
+  - "what": what people book, one of them, in one to three words: "class". "when": every day and time in full, such as "Saturdays at 10:00 and 14:00, Sundays at 11:00", as it should be after the change ("bookings" has what there is now). "people": how many fit at one time. "price": for one person, 0 when it is free. "minutes": how long it takes. "phone": "required", "optional" or "off". "question": one question to ask on the form, as the shopper reads it. "about": one or two sentences about it, only when the merchant said something about it.
+  - "discount": percent. "every": such as "every 2 weeks, every month". "products": the names of the products it is for, when only some.
+- "asked": when given, it is what you asked last about the feature, and the message is the answer.
+- "missing": when the merchant asks for something none of this can make (a blog, a map, a quiz, a forum), name it in at most four words with its article, such as "a blog"; otherwise "none".`,
     schema: {
       type: 'object',
       properties: {
-        about: { type: 'string', enum: ['page', 'brand', 'products', 'other'] },
+        about: { type: 'string', enum: ['page', 'brand', 'products', 'feature', 'other'] },
         edits: {
           type: 'array',
           items: {
@@ -126,9 +131,19 @@ The shop has a store. The merchant asks for a change to it in "message". Say wha
             required: ['do', 'place', 'part', 'kind', 'title', 'text', 'to', 'other'],
           },
         },
-        missing: text('A feature that cannot be made, or "none".'),
+        feature: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', enum: ['booking', 'subscribe', 'trade', 'none'] }, do: { type: 'string', enum: ['add', 'remove', 'none'] },
+            what: text('What people book.'), when: text('Days and times.'), people: { type: 'number' }, price: { type: 'number' }, minutes: { type: 'number' },
+            phone: { type: 'string', enum: ['required', 'optional', 'off', 'none'] }, question: text('A question on the form.'), about: text('About it, in the merchant’s words.'),
+            discount: { type: 'number' }, every: text('How often.'), products: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['name', 'do', 'what', 'when', 'people', 'price', 'minutes', 'phone', 'question', 'about', 'discount', 'every', 'products'],
+        },
+        missing: text('Something that cannot be made, or "none".'),
       },
-      required: ['about', 'edits', 'missing'],
+      required: ['about', 'edits', 'feature', 'missing'],
     },
   },
 }

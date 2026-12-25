@@ -4,14 +4,16 @@ import { askStoreBrief } from '@/services/storeBriefClient'
 import { makeId } from '@/davinci/conversation'
 import { aboutBrand, brandFor, changeBrand, wantsAnotherLook, type Brand } from '@/storeMaker/brand'
 import { MAX_CHANGES, NO_STORE_YET, coreOf, hasDraft, nextQuestion, numbered, sameCore, type BriefPhoto, type Question, type StoreBrief, type StoreCore, type Turn } from '@/storeMaker/brief'
-import { readCatalog, type CatalogItem } from '@/storeMaker/catalog'
+import { readCatalog, stems, type CatalogItem } from '@/storeMaker/catalog'
 import { afterEdit, answerCatalog, beginCatalog, type CatalogHelp } from '@/storeMaker/catalogReplies'
 import { applyEdit, cleanWords, placeAsked, readEdit, wantsPart, wantsReviews, type EditResult, type StoreEdit } from '@/storeMaker/storeEdits'
-import { mergeBrand, mergeChange, mergeEdits, mergeIdea, line } from '@/storeMaker/aiAnswers'
+import { FEATURES, aboutBooking, asksWhoBooked, changeBooking, changeSubscribe, changeTrade, featureFrom, featureNamed, missing, readSaid, together, wantsFeature, wantsOff, type Adding, type Feature, type FeatureQuestion, type FeatureSaid } from '@/storeMaker/features'
+import { FEATURE_AGAIN, FEATURE_NAMES, FEATURE_OFF, NOT_THEN, NO_TIMES_LEFT, OTHER_MONEY, WHICH_FEATURE, WHO_BOOKED, askFeature, featureAdded, featureChanged, featureLines, notOn, onAlready } from '@/storeMaker/featureReplies'
+import { mergeBrand, mergeChange, mergeEdits, mergeFeature, mergeIdea, line } from '@/storeMaker/aiAnswers'
 import { colorsNamedIn, colorsTogether } from '@/storeMaker/colors'
 import {
   AGAIN, ASK_PART, CATALOG_NOT_FOLLOWED, CHANGE_WHAT, DRAFT_FIRST, DRAFT_MORE, HOW_TO_LAUNCH, NAME_NOTE, NOTHING_TO_PUBLISH, NOTHING_TO_UNDO, NOT_FOLLOWED, NO_REVIEWS, NO_ROOM, ONLY_PRODUCT, RESTORED, SAME_CURRENCY, STORE_FOLLOWS, STORE_GONE, WORKING,
-  anotherTheme, approves, ask, askAfterChange, askWords, cannot, heard, leavesIt, notNow, published, quoted, reasonFor, storeOpened, storeReady, undone, undoneAll, wantsLaunch, wantsPublish, wantsUndo, wantsUndoAll,
+  anotherTheme, approves, ask, askAfterChange, askWords, cannot, foundElsewhere, heard, leavesIt, notNow, published, quoted, reasonFor, storeOpened, storeReady, undone, undoneAll, wantsLaunch, wantsPublish, wantsUndo, wantsUndoAll,
 } from '@/storeMaker/conversation'
 import { AUDIENCE_MAX, NAME_MAX, cleanName, feelIn, nameIn, readIdea } from '@/storeMaker/idea'
 import { KINDS, looksFor } from '@/storeMaker/looks'
@@ -255,14 +257,15 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
 
   // ── The store, and changing it ──
 
-  const answered = (brief: StoreBrief, text: string, over: Partial<StoreBrief> = {}) => withTurn({ ...brief, wordsFor: null, ...over }, { by: 'davinci', text })
+  const answered = (brief: StoreBrief, text: string, over: Partial<StoreBrief> = {}) => withTurn({ ...brief, wordsFor: null, adding: null, ...over }, { by: 'davinci', text })
 
   /**
-   * What the merchant says once there is a store. In order: taking back and publishing, the page
-   * itself (its words and parts), what it sells, how it looks; and for words no rule follows, the
-   * AI says which of these it is.
+   * What the merchant says once there is a store. In order: taking back and publishing, what the
+   * store can do (bookings, subscriptions, business accounts), the page itself (its words and parts),
+   * what it sells, how it looks; and for words no rule follows, the AI says which of these it is.
    */
-  async function changedStore(brief: StoreBrief, brand: Brand, turn: Turn): Promise<StoreBrief> {
+  async function changedStore(asked: StoreBrief, brand: Brand, turn: Turn): Promise<StoreBrief> {
+    let brief = asked
     const { text } = turn
     const changes = useStoreChangesStore()
     const open = !!brief.live
@@ -270,6 +273,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     if (other) return answered(brief, anotherTheme(other))
     // Asked for words, and they would rather not: that is what is dropped, not the last change.
     if (brief.wordsFor && (notNow(text) || leavesIt(text) || /\b(?:never ?mind|cancel|forget it|leave it|no,? thanks)\b/i.test(text))) return answered(brief, 'Then it stays as it is.')
+    if (brief.adding && /\b(?:never ?mind|cancel|forget it|leave it|not now|later|skip|undo|no,? thanks|stop)\b/i.test(text)) return answered(brief, NOT_THEN)
     if (wantsUndoAll(text) && brief.changes.length) return takenBack(brief, brief.changes.length)
     if (wantsUndo(text)) return brief.changes.length ? takenBack(brief, 1) : answered(brief, NOTHING_TO_UNDO)
     if (open && wantsPublish(text)) return hasDraft(brief) ? putLive(brief) : answered(brief, NOTHING_TO_PUBLISH)
@@ -278,6 +282,11 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const core = coreOf(brief)
     const view = changes.view(brief)
     const edit = readEdit(text, core, view)
+    // Not while words were asked for: "Book a class" may be the headline.
+    const feature = brief.wordsFor ? null : await featured(brief, text, !!edit)
+    if (feature) return feature
+    // Asked about a feature, the merchant went on to something else: that is dropped.
+    brief = { ...brief, adding: null }
     // The words Da Vinci asked for, unless the merchant went on to something else.
     const priced = /^\W*(?:the|our|my)\b.+\b(?:is|are|costs?)\b\D{0,4}\d/i.test(text)
     if (brief.wordsFor && !edit && !priced) {
@@ -289,22 +298,32 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     if (/\bchange (?:something|a few things)\b/i.test(text)) return answered(brief, CHANGE_WHAT)
     if (wantsPart(text)) return answered(brief, ASK_PART, { wordsFor: 'part' })
 
+    const elsewhere = foundElsewhere(text)
+    if (elsewhere) return answered(brief, elsewhere)
+
     // In the middle of something about the products, a photo, or words the catalog's rules follow.
     const midway = !brief.done.includes('catalog')
     const reading = readCatalog(text, brief.catalog, { kind: brief.kind, asking: 'other', id: () => makeId('p') })
     const products = midway || !!turn.photoIds?.length || /\d/.test(text) || [reading.added, reading.removed, reading.priced, reading.counted, reading.renamed].some((some) => some.length)
-    if (!aboutBrand(text) && products) return sold(brief, turn)
+    if (!aboutBrand(text) && products) {
+      // A long message about nothing the store sells may not be about a new product either: the AI says which.
+      const known = reading.removed.length > 0 || [...reading.priced, ...reading.counted, ...reading.renamed].some((id) => brief.catalog.some((item) => item.id === id))
+      const unsure = !midway && !turn.photoIds?.length && !known && text.split(/\s+/).length > PLAIN_WORDS * 2
+      const told = unsure ? await askEdit(brief, text) : null
+      const other = told && mergeEdits(told, { view, layout: brief.layout, own: ownWords(brief) }).about === 'feature' ? mergeFeature(told, { message: text, own: ownWords(brief), catalog: brief.catalog, now: brief.features.booking }) : null
+      if (other?.feature) return onFeature(brief, other.feature, other.said, other.off, '')
+      return sold(brief, turn)
+    }
     if (aboutBrand(text)) return rebranded(brief, brand, text)
 
-    doing(brief, 'page')
     const place = placeAsked(text, view)
-    const raw = await askAi(brief, 'edit', {
-      message: text, shop: brand.name, sells: brief.product, audience: brand.audience, voice: brand.voice,
-      page: view.parts.map((key) => ({ key, title: view.words[`${key}.title`] ?? view.words[`${key}.headline`], text: view.words[`${key}.text`] ?? view.words[`${key}.line`] })),
-      words: view.words, products: brief.catalog.map((item) => item.name), ...(place && { place: place.place }),
-    })
+    const raw = await askEdit(brief, text, place && { place: place.place })
     const read = mergeEdits(raw, { view, layout: brief.layout, own: ownWords(brief) })
     if (read.edits.length) return edited(brief, read.edits)
+    if (read.about === 'feature') {
+      const told = mergeFeature(raw, { message: text, own: ownWords(brief), catalog: brief.catalog, now: brief.features.booking })
+      if (told.feature) return onFeature(brief, told.feature, told.said, told.off, '')
+    }
     if (read.about === 'brand') return rebranded(brief, brand, text)
     if (read.about === 'products') return sold(brief, turn)
     if (place) return answered(brief, askWords(place.label, view.words[place.place] ?? ''), { wordsFor: place.place })
@@ -312,6 +331,82 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     // Without the AI: it may still be about the look ("something for the winter").
     const look = await anotherBrand(brief, brand, text)
     return look ? rebranded(brief, brand, text) : answered(brief, cannot(null))
+  }
+
+  /** Asks the AI what a change is, with the page and what the store does now. */
+  function askEdit(brief: StoreBrief, message: string, more: object = {}): Promise<unknown> {
+    doing(brief, 'page')
+    const view = useStoreChangesStore().view(brief)
+    const { name, audience, voice } = brief.brand!
+    return askAi(brief, 'edit', {
+      message, shop: name, sells: brief.product, audience, voice,
+      page: view.parts.map((key) => ({ key, title: view.words[`${key}.title`] ?? view.words[`${key}.headline`], text: view.words[`${key}.text`] ?? view.words[`${key}.line`] })),
+      words: view.words, products: brief.catalog.map((item) => item.name),
+      ...(brief.features.booking && { bookings: { ...brief.features.booking, week: factsOf(brief, 'booking') } }), ...more,
+    })
+  }
+
+  // ── What the store can do ──
+
+  /** What a feature is set to now, in a line. */
+  const factsOf = (brief: StoreBrief, feature: Feature): string => featureLines(brief.features, brief.catalog, brief.currency).find((each) => each.feature === feature)?.value ?? ''
+
+  /**
+   * A message about bookings, subscriptions or business accounts: the answer to what Da Vinci asked
+   * about one, or a request. Null when it is about something else. `edits`: it reads as a change to the page.
+   */
+  async function featured(brief: StoreBrief, text: string, edits: boolean): Promise<StoreBrief | null> {
+    const { adding, features: { booking } } = brief
+    const reading = (asking: FeatureQuestion | null) => ({ asking, currency: brief.currency, catalog: brief.catalog, ...(booking && { now: booking }) })
+    if (adding?.feature) {
+      const question = missing(adding)!
+      const ask = (reply: string) => answered(brief, reply, { adding })
+      if (leavesIt(text)) return ask(`That one is yours to say. ${FEATURE_AGAIN[question]}`)
+      const said = readSaid(adding.feature, text, reading(question))
+      if (said.otherMoney) return ask(OTHER_MONEY)
+      if (Object.keys(said).length) return goOn(brief, { feature: adding.feature, said: together(adding.said, said) })
+      if (edits || aboutBrand(text) || (featureNamed(text) ?? adding.feature) !== adding.feature) return edits || aboutBrand(text) ? null : featured({ ...brief, adding: null }, text, false)
+      const told = mergeFeature(await askEdit(brief, text, { asked: FEATURE_AGAIN[question] }), { message: text, own: ownWords(brief), catalog: brief.catalog, now: brief.features.booking })
+      return told.feature === adding.feature && Object.keys(told.said).length ? goOn(brief, { feature: adding.feature, said: together(adding.said, told.said) }) : ask(FEATURE_AGAIN[question])
+    }
+    if (booking && asksWhoBooked(text)) return answered(brief, WHO_BOOKED)
+    // "The Saturday mug is $30": a product named outright is what it is about.
+    const words = stems(text)
+    const product = brief.catalog.some((item) => stems(item.name).every((word) => words.includes(word)))
+    const feature = featureNamed(text) ?? (booking && !edits && !product && aboutBooking(text, booking) ? 'booking' : null)
+    if (!feature) return !edits && wantsFeature(text) ? answered(brief, WHICH_FEATURE, { adding: { feature: null, said: {} } }) : null
+    const said = readSaid(feature, text, reading(null))
+    if (said.otherMoney) return answered(brief, OTHER_MONEY, brief.features[feature] ? {} : { adding: { feature, said: together({}, said) } })
+    // It is on, and the rules found nothing in the message to change: the AI may.
+    if (brief.features[feature] && !Object.keys(said).length && !wantsOff(text) && text.split(/\s+/).length > PLAIN_WORDS) {
+      const told = mergeFeature(await askEdit(brief, text), { message: text, own: ownWords(brief), catalog: brief.catalog, now: brief.features.booking })
+      if (told.feature === feature) return onFeature(brief, feature, told.said, told.off, '')
+    }
+    return onFeature(brief, feature, said, wantsOff(text), text)
+  }
+
+  /** Adds, changes or takes out a feature. `text`: the message the rules read `said` from; empty when the AI did, which says how things should be, not what to add. */
+  function onFeature(brief: StoreBrief, feature: Feature, said: FeatureSaid, off: boolean, text: string): StoreBrief {
+    const { booking, subscribe, trade } = brief.features
+    if (!brief.features[feature]) return off ? answered(brief, notOn(feature)) : goOn(brief, { feature, said: together({}, said) }, true)
+    const next = feature === 'booking' ? changeBooking(booking!, said, text) : feature === 'subscribe' ? changeSubscribe(subscribe!, said, text) : changeTrade(trade!, said)
+    if (next === 'empty') return answered(brief, NO_TIMES_LEFT)
+    if (next) {
+      const features = { ...brief.features, [feature]: next }
+      return withTurn({ ...brief, features, wordsFor: null, adding: null }, { by: 'davinci', at: `feature:${feature}`, text: featureChanged(feature, brief.features, features, brief.catalog, brief.currency) })
+    }
+    if (!off) return answered(brief, onAlready(feature, factsOf(brief, feature)))
+    const { [feature]: _gone, ...features } = brief.features
+    return withTurn({ ...brief, features, wordsFor: null, adding: null }, { by: 'davinci', at: 'top', text: FEATURE_OFF[feature] })
+  }
+
+  /** Asks the next thing about a feature, or adds it when nothing is missing. */
+  function goOn(brief: StoreBrief, adding: Adding, first = false): StoreBrief {
+    if (missing(adding)) return answered(brief, askFeature(adding, first), { adding })
+    const feature = adding.feature!
+    const features = { ...brief.features, ...featureFrom(adding) }
+    const layout = { ...brief.layout, hidden: brief.layout.hidden.filter((key) => key !== feature) }
+    return withTurn({ ...brief, features, layout, wordsFor: null, adding: null }, { by: 'davinci', at: `feature:${feature}`, text: featureAdded(feature, features, brief.catalog, brief.currency) })
   }
 
   /** Everything the merchant has written, for telling their claims from invented ones. */
@@ -384,7 +479,10 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     if (!drawn) return full(before, after)
     if (undoing) return drawn
     const first = !hasDraft(before)
-    const done = { ...drawn, changes: [...after.changes, { id: makeId('c'), asked, before: before.shown! }].slice(-MAX_CHANGES) }
+    // Adding a feature takes a few answers: it is taken back as one thing, by its name.
+    const [added, gone] = [FEATURES.find((each) => core.features[each] && !before.shown!.features[each]), FEATURES.find((each) => !core.features[each] && before.shown!.features[each])]
+    const label = added ? `adding ${FEATURE_NAMES[added]}` : gone ? `taking out ${FEATURE_NAMES[gone]}` : asked
+    const done = { ...drawn, changes: [...after.changes, { id: makeId('c'), asked: label, before: before.shown! }].slice(-MAX_CHANGES) }
     const turns = [...done.turns]
     const last = turns[turns.length - 1]!
     // Changed by hand, in the product's form: the store shows it, and nobody has to say so.
@@ -418,7 +516,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const kept = saveMade({
       id: madeId, version: (madeStoreOf(madeId)?.version ?? 0) + 1, madeAt: new Date().toISOString(),
       brand, kind: brief.kind, product: brief.product ?? '', catalog: brief.catalog, currency: brief.currency, photos: brief.photos,
-      words: brief.words, layout: brief.layout, numbers: brief.numbers, ...(brief.hero && { hero: brief.hero }),
+      words: brief.words, layout: brief.layout, features: brief.features, numbers: brief.numbers, ...(brief.hero && { hero: brief.hero }),
     })
     if (!kept) return null
     const channels = useSalesChannelsStore()

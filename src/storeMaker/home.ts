@@ -2,8 +2,8 @@
 // and the words in them. The merchant changes these by talking ("the headline should say …",
 // "move the set above the products"); blueprint.ts draws the page from them. Pure.
 
-/** The parts every store starts from; the strip of names and the set only when the shop has them. */
-export const HOME_PARTS = ['hero', 'names', 'products', 'set', 'about'] as const
+/** The parts every store starts from; the strip of names, the set and the bookings only when the shop has them. */
+export const HOME_PARTS = ['hero', 'names', 'products', 'set', 'booking', 'about'] as const
 
 /** Parts that can be added. Each says only what is true of the store, or what the merchant said. */
 export const ADDED_KINDS = ['story', 'text', 'questions', 'promises', 'newsletter'] as const
@@ -79,6 +79,7 @@ export const PLACES_FOR_WORDS: readonly Place[] = [
 export const PART_NAMES: readonly { key: string; label: string; words: RegExp }[] = [
   { key: 'names', label: 'moving strip', words: /\b(?:(?:moving|scrolling|running|sliding) (?:strip|text|names?|line|banner|words?|band)|ticker|marquee)\b/i },
   { key: 'set', label: 'part about the set', words: /\b(?:set|bundle) (?:section|part|block|picture)\b|\b(?:section|part|block) (?:about|with|for) the (?:set|bundle)\b/i },
+  { key: 'booking', label: 'part about booking', words: /\bbookings? (?:section|part|block|picture)\b|\b(?:section|part|block) (?:about|for|with) (?:the )?bookings?\b/i },
   { key: 'newsletter', label: 'sign-up part', words: /\b(?:newsletter|(?:e-?mail )?sign-?up|mailing list)\b/i },
   { key: 'questions', label: 'questions', words: /\b(?:faqs?|frequently asked questions|questions(?: (?:and|&) answers)?|q ?(?:&|and) ?a)\b/i },
   { key: 'promises', label: 'promises', words: /\b(?:promises|icon row|row of icons|icons|reasons to buy|why (?:buy|shop)(?: with us| from us| here)?)\b/i },

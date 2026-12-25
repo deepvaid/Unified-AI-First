@@ -16,6 +16,10 @@ presses **Launch**.
 6. Open the store in a second tab, as a shopper. Back in the conversation say "Change the headline to Color for
    breakfast", "the mug is $30 now" or "add questions below the products". The store beside the conversation changes and
    says **Draft**; the shopper's tab does not. **Undo** takes the last one back, **Publish** changes the shopper's tab.
+7. Ask "Can people book a class?" and press the first answer three times. The booking page opens beside the
+   conversation. Press **Make the phone number required**, then **Publish**.
+8. As the shopper, open **Book a class** in the menu and book a place. *Run the store*, then **Bookings**, shows who is
+   coming.
 
 Any other idea works the same way: type it in your own words, with or without photos.
 
@@ -31,8 +35,7 @@ Any other idea works the same way: type it in your own words, with or without ph
 
 | The store's own page, once it is open | **Change with Da Vinci**, above the storefront preview |
 
-New trial merchants do not land here yet. Asking for a new feature (a booking page) is not built yet either; Da Vinci
-says so.
+New trial merchants do not land here yet.
 
 ## Changing it by talking
 
@@ -47,6 +50,21 @@ says so.
 "Undo", "undo everything" and "publish" work when typed too. The rules read all of this with the AI off; the AI reads
 what they cannot, and writes only what was asked for. Reviews are never written, and another currency is refused once
 the store is open.
+
+## Asking for a new feature
+
+| Feature | Asked for as | What Da Vinci asks | Where it shows |
+|---|---|---|---|
+| Bookings | "Can people book a class?", "people keep asking to come for a tasting" | What, when, how many people, the price | `/book` in the store, its menu and its home page. The merchant's list: the store's page › **Bookings** |
+| Subscribe and save | "let people subscribe", "a bag every 2 weeks without ordering again" | The discount | On every product page. Commerce › Subscriptions |
+| Business accounts | "I want to sell to cafes" | The discount | `/trade/apply` in the store. Commerce › B2B, and the store's page › Business accounts |
+
+Everything can be in one message ("Saturdays at 10 and 2, $45 each, 8 people"): only what is missing is asked for. A
+feature that is on is changed the same way: "add Sundays at 11", "pause the bookings for now", "make subscriptions 15%
+off", "take out the bookings". For anything else (a blog, a map) Da Vinci says it can't build that yet, and what it can.
+
+Shoppers do not pay for a booking online: the page says what it costs and that it is paid when they come. No email is
+sent; the shopper keeps the booking's own link.
 
 ## How it is put together
 
@@ -70,6 +88,13 @@ the store is open.
 - **Draft and Publish** (`src/stores/useStoreChanges.ts`): on an open store the look, words and parts go into the
   theme's own draft, the one the theme builder shows. Products, the name, menus and the About page have no draft of
   their own, so they are applied at Publish. Before the store opens there is no draft: a change is simply made.
+- **A feature** (`features.ts`, words in `featureReplies.ts`) is part of the core too, so it has the same draft, Undo and
+  Publish. `brief.adding` holds what the merchant has said of it while something is still missing. Days, places, prices
+  and discounts come only from the merchant's own words, the AI's reading included.
+- **Bookings** are rules in `src/bookings/` (`setup.ts`, `bookings.ts`, and `read.ts`, which reads days and times out of a
+  sentence), kept per store by `src/stores/useBookings.ts`. Taking bookings out keeps the ones people made.
+- **Subscribe and save** is a plan with delivery options, **business accounts** the store's trade settings with one price
+  list: what the store builder already has.
 - **The frame** reads the browser's storage and never writes to it (`frameSandbox.ts`, installed first in `main.ts`).
   It lays the waiting products, name and pages over its own copy, and an order tried in it is nobody's order.
 - **Deleting:** deleting a brief takes its store along only while that never opened. Deleting the store from Sales
@@ -90,4 +115,4 @@ theme from the library is not changed from the conversation; Da Vinci says so. C
 cannot be undone. One browser can make 90 stores in all, deleted ones and
 those from Create sales channel included.
 
-Tests: `npm run test:store-maker` (`tests/store-maker/`). The words are in `conversation.ts` and `catalogReplies.ts`.
+Tests: `npm run test:store-maker` (`tests/store-maker/`) and `npm run test:bookings` (`tests/bookings/`). The words are in `conversation.ts` and `catalogReplies.ts`.

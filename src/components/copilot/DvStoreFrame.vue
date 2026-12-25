@@ -5,12 +5,13 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import type { Brand } from '@/storeMaker/brand'
 import { STORE_FRAME, STORE_SHOWN, type LookAt } from '@/storeMaker/frame'
 import { brandVars } from './brandVars'
+import DvOrbitOrb from './voice/DvOrbitOrb.vue'
 
 /**
  * DvStoreFrame — the store Da Vinci made, live: its own storefront in a frame, with its address,
  * a desktop / phone switch and Launch above it. The desktop view is drawn at a desktop's width
  * and scaled to the room there is, so the merchant sees the layout shoppers will, not a tablet's.
- * While the store is built, or its page is still loading, the brand covers the frame and says
+ * While the store is built, or its page is still loading, Da Vinci's orb covers the frame and says
  * what is being done.
  */
 const props = withDefaults(defineProps<{
@@ -127,7 +128,8 @@ watch(() => [props.look, covered.value] as const, ([look, hidden], before) => {
       </div>
       <Transition name="dv-store-cover">
         <div v-if="covered" class="dv-store-frame__cover">
-          <p class="dv-store-frame__name">{{ brand.name }}</p>
+          <DvOrbitOrb :size="96" :speed="2" aria-hidden="true" />
+          <p class="dv-store-frame__name">{{ steps.length ? `Building ${brand.name}` : brand.name }}</p>
           <ol v-if="steps.length" class="dv-store-frame__steps">
             <li v-for="(step, index) in steps" :key="step" :style="{ '--at': index }"><v-icon size="16" aria-hidden="true">check</v-icon>{{ step }}</li>
           </ol>
@@ -196,9 +198,9 @@ watch(() => [props.look, covered.value] as const, ([look, hidden], before) => {
   background: var(--bk-paper);
 }
 
-/* The phone stands on the brand's quiet color, so its edges show on a white store. */
+/* The phone stands on the app's own ground, so its edges show on a white store. */
 .dv-store-frame__stage--phone {
-  background: var(--bk-soft);
+  background: var(--surface-sunken);
 }
 
 .dv-store-frame__page {
@@ -223,16 +225,15 @@ watch(() => [props.look, covered.value] as const, ([look, hidden], before) => {
   align-items: center;
   justify-content: center;
   padding: var(--mp-space-24);
-  background: var(--bk-main);
-  color: var(--bk-on-main);
+  background: var(--surface-primary);
+  color: var(--on-surface);
 }
 
 .dv-store-frame__name {
   margin: 0;
-  font-family: var(--bk-heading);
-  font-size: clamp(var(--mp-fontSize-40), 8vw, var(--mp-space-80));
-  font-weight: var(--bk-heading-weight);
-  line-height: 1.05;
+  font-size: var(--mp-fontSize-24);
+  font-weight: var(--mp-fontWeight-semibold);
+  line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -242,8 +243,13 @@ watch(() => [props.look, covered.value] as const, ([look, hidden], before) => {
   gap: var(--mp-space-10);
   margin: 0;
   padding: 0;
-  font-size: var(--mp-fontSize-15);
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-14);
   list-style: none;
+}
+
+.dv-store-frame__steps .v-icon {
+  color: var(--dv-accent);
 }
 
 .dv-store-frame__steps li {

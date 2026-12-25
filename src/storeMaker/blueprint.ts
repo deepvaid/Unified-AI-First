@@ -15,6 +15,9 @@ import { checkoutProfile } from '../storefront/checkoutProfile.ts'
 import { toHandle } from '../storefront/handles.ts'
 import { createBlock, createSection } from '../storefront/themeSections.ts'
 import type { TemplateType, ThemeSection, ThemeStyles } from '../storefront/themeSections.ts'
+import { bookTitle } from '../bookings/setup.ts'
+import { DEFAULT_TRADE_SETTINGS, WHOLESALE_GROUP, copySettings, type TradeSettings } from '../b2b/settings.ts'
+import { planFromOptions, type SubscriptionPlan } from '../subscriptions/plans.ts'
 import type { DemoStoreBlueprint, InstallContext, StoreSnapshot } from '../storefront/demoStores/types.ts'
 import type { Brand } from './brand.ts'
 import { describePlainly, listed, singular, withArticle, type CatalogItem } from './catalog.ts'
@@ -197,6 +200,7 @@ function chromeOf(made: MadeStore): StorefrontChrome {
     account: { label: 'Your account', href: '/account' },
   }
   const sets = made.catalog.some((item) => item.parts && item.price !== null) ? [{ label: 'Sets', href: '/collections/sets' }] : []
+  const booking = made.features?.booking ? [{ label: bookTitle(made.features.booking.what), href: '/book' }] : []
   return {
     wordmark: name,
     wordmarkIcon: null,
@@ -205,11 +209,11 @@ function chromeOf(made: MadeStore): StorefrontChrome {
     accountHref: '/account',
     social: [],
     searchPlaceholder: `Search ${name}`,
-    nav: [links.all, ...sets, links.about],
-    mobileNav: [links.all, ...sets, links.about, links.account],
+    nav: [links.all, ...sets, ...booking, links.about],
+    mobileNav: [links.all, ...sets, ...booking, links.about, links.account],
     footerColumns: [
       { heading: { label: 'Shop', href: '/collections/all' }, items: [links.all, ...sets] },
-      { heading: { label: name, href: '/page/about' }, items: [links.about, links.account] },
+      { heading: { label: name, href: '/page/about' }, items: [...booking, links.about, links.account] },
     ],
     tagline,
     newsletter: {
@@ -291,6 +295,7 @@ function templatesOf(made: MadeStore, ctx: InstallContext): Record<TemplateType,
         buttonLabel: 'See the set', buttonLink: `/products/${toHandle(set.name)}-${ctx.ids.product(numberIn(made, set.id))}`, imageSide: 'Right', image: picturesOf(made, set)[0]!,
       }, id('home-set')),
     }),
+    ...(made.features?.booking && { booking: bookingSection(made, id('home-booking')) }),
     about: createSection('rich-text', { heading: word('about.title', `About ${brand.name}`), body: word('about.text', `${brand.name} sells ${made.product || 'things worth keeping'}, for ${buyersOf(made)}.`), alignment: 'Center' }, id('home-about')),
   }
   const added = Object.fromEntries(layout.added.map((part) => [part.key, addedSection(made, part, id(`home-${part.key}`))]))
@@ -319,6 +324,16 @@ function templatesOf(made: MadeStore, ctx: InstallContext): Record<TemplateType,
   }
 }
 
+/** The way to the booking page, with the merchant's own words about it. The days and the price are on that page only: they can be changed by hand, and must not be told twice. */
+function bookingSection(made: MadeStore, id: string): ThemeSection {
+  const setup = made.features!.booking!
+  const wares = made.catalog.filter((item) => !item.parts && item.price !== null)
+  return createSection('image-with-text', {
+    heading: wordsAt(made, 'booking.title', bookTitle(setup.what)), body: wordsAt(made, 'booking.text', setup.about || 'Pick a day and a time that suit you.'),
+    buttonLabel: 'See the times', buttonLink: '/book', imageSide: 'Left', image: wares.length ? picturesOf(made, wares[0]!).slice(-1)[0]! : heroOf(made),
+  }, id)
+}
+
 /** A part the merchant asked for. */
 function addedSection(made: MadeStore, part: AddedPart, id: string): ThemeSection {
   const title = wordsAt(made, `${part.key}.title`, part.title)
@@ -338,6 +353,43 @@ function addedSection(made: MadeStore, part: AddedPart, id: string): ThemeSectio
 /** In the order the promises are written (storeEdits.ts). */
 const PROMISE_ICONS = ['truck', 'clock', 'shield-check']
 
+// ── What it does beyond selling ──────────────────────────────────────────────
+
+/** "Subscribe and save", as the plan the storefront and Commerce know. */
+function plansOf(made: MadeStore, ctx: InstallContext): SubscriptionPlan[] {
+  const setup = made.features?.subscribe
+  if (!setup) return []
+  const wares = made.catalog.filter((item) => !item.parts && item.price !== null && (!setup.itemIds || setup.itemIds.includes(item.id)))
+  const name = setup.discount ? 'Subscribe and save' : 'Subscribe'
+  return [{
+    ...planFromOptions({
+      name, shopperLabel: name, status: 'Active', productIds: wares.map((item) => ctx.ids.product(numberIn(made, item.id))),
+      options: setup.every.map(({ count, unit }, index) => ({ id: `${unit}-${count}`, intervalCount: count, intervalUnit: unit, discountPct: setup.discount, isDefault: index === 0 })),
+    }),
+    id: `plan-${ctx.prefix}-subscribe`, channelId: ctx.channelId,
+  }]
+}
+
+/** Business accounts: the store's settings, and the price list an approved business buys from. */
+function tradeOf(made: MadeStore, ctx: InstallContext): StoreSnapshot['trade'] {
+  const setup = made.features?.trade
+  if (!setup) return undefined
+  const { name } = made.brand
+  const settings: TradeSettings = {
+    ...copySettings(DEFAULT_TRADE_SETTINGS), enabled: true, access: setup.approvedOnly ? 'approved' : 'everyone', minOrder: setup.minOrder,
+    // What the store does, and no more: the merchant can write their own under Business accounts.
+    terms: { version: made.madeAt.slice(0, 7), text: `Business accounts are for businesses that buy from ${name}. ${name} approves each account. Business prices apply to orders placed while signed in to an approved account.` },
+  }
+  return {
+    settings,
+    priceLists: setup.discount ? [{
+      id: ctx.ids.product(1), title: 'Business prices', description: `What approved businesses pay: ${setup.discount}% less than the store price.`, salesChannel: ctx.channelName, channelId: ctx.channelId,
+      audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: WHOLESALE_GROUP, startDate: made.madeAt.slice(0, 10), startTime: '00:00', endDate: '', endTime: '',
+      adjustment: 'Decrease', percentage: setup.discount, productCount: made.catalog.filter((item) => item.price !== null).length, status: 'Active',
+    }] : [],
+  }
+}
+
 /** The picture beside the headline: the first product's own photo, or the products drawn together. */
 function heroOf(made: MadeStore): string {
   const items = made.catalog.filter((item) => item.price !== null && !item.parts)
@@ -350,6 +402,7 @@ function heroOf(made: MadeStore): string {
 export function buildMade(made: MadeStore, ctx: InstallContext): StoreSnapshot {
   const chrome = chromeOf(made)
   const sets = made.catalog.filter((item) => item.parts && item.price !== null)
+  const trade = tradeOf(made, ctx)
   return {
     theme: {
       id: `theme-${ctx.prefix}`, name: made.brand.name, version: '1.0', publishedAt: made.madeAt,
@@ -366,9 +419,11 @@ export function buildMade(made: MadeStore, ctx: InstallContext): StoreSnapshot {
     merchandising: { synonyms: [], redirects: [], searchPins: [], engines: [] },
     // No assistant answers shoppers until the merchant sets one up: none of the ones there are knows this shop.
     chatbot: { config: { storeName: made.brand.name, brandName: made.brand.name, primaryColor: made.brand.palette.main }, assistantProfile: 'home', off: true },
-    plans: [],
+    plans: plansOf(made, ctx),
     sizeCharts: [],
     checkout: { ...checkoutProfile(made.currency), pickup: false, expressDelivery: false },
+    ...(trade && { trade }),
+    ...(made.features?.booking && { booking: { ...made.features.booking, week: made.features.booking.week.map((slot) => ({ ...slot })) } }),
   }
 }
 
@@ -386,7 +441,7 @@ export function madeBlueprint(made: MadeStore): DemoStoreBlueprint {
     homeChannel: NO_HOME,
     admin: { revenue: '$0', themeName: made.brand.name, business: [], timezone: 'America/New_York' },
     photoDir: '',
-    capabilities: { subscriptions: false, variantPicker: made.catalog.some((item) => item.option), sizeGuide: false, vehicleFitment: false },
+    capabilities: { subscriptions: !!made.features?.subscribe, variantPicker: made.catalog.some((item) => item.option), sizeGuide: false, vehicleFitment: false },
     card: { name: made.brand.name, version: '1.0', kind: 'Made with Da Vinci', description: made.brand.tagline, thumbnail: '' },
     industry: 'home',
     build: (ctx) => buildMade(made, ctx),

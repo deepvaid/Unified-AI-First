@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
+import MpListRow from '@/components/MpListRow.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
 import type { Brand } from '@/storeMaker/brand'
-import { brandVars } from './brandVars'
 
 /**
- * DvStoreOpened — the store is open: its name on its own color, with the two ways on from here,
- * the store as shoppers see it and its page in Maropost. Shown once in the conversation, after Launch.
+ * DvStoreOpened — the store is open: its name and address, with the two ways on from here, the
+ * store as shoppers see it and its page in Maropost. Drawn like Da Vinci's other cards. Shown once
+ * in the conversation, after Launch.
  */
 defineProps<{
   brand: Brand
@@ -19,66 +21,34 @@ defineProps<{
 </script>
 
 <template>
-  <article class="dv-store-opened" :style="brandVars(brand)" :aria-label="`${brand.name} is open`">
-    <div class="dv-store-opened__sign">
-      <span class="dv-store-opened__open">Open</span>
-      <p class="dv-store-opened__name">{{ brand.name }}</p>
-      <p class="dv-store-opened__address">{{ domain }}</p>
+  <v-card flat border rounded="lg" role="article" class="dv-store-opened" :aria-label="`${brand.name} is open`">
+    <MpListRow emphasis="prominent" :title="brand.name" :subtitle="domain" class="dv-store-opened__row">
+      <template #lead>
+        <v-avatar size="32" color="primary" variant="tonal"><v-icon size="18">store</v-icon></v-avatar>
+      </template>
+      <template #trailing><MpStatusChip status="Open" type="general" size="sm" /></template>
+    </MpListRow>
+    <div class="dv-store-opened__ways">
+      <v-btn color="primary" variant="flat" size="small" append-icon="arrow-up-right" :href="storeHref" target="_blank" rel="noopener">Visit the store</v-btn>
+      <v-btn variant="outlined" size="small" :to="manageTo">Run the store</v-btn>
     </div>
-    <footer class="dv-store-opened__ways">
-      <v-btn variant="text" size="small" append-icon="arrow-up-right" :href="storeHref" target="_blank" rel="noopener">Visit the store</v-btn>
-      <v-btn variant="text" size="small" append-icon="arrow-right" :to="manageTo">Run the store</v-btn>
-    </footer>
-  </article>
+  </v-card>
 </template>
 
 <style scoped>
-.dv-store-opened {
-  overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-component-card-radius);
-  background: var(--surface-primary);
-  color: var(--on-surface);
+.v-card.dv-store-opened {
+  border-radius: var(--mp-radius-12) !important;
 }
 
-.dv-store-opened__sign {
-  display: grid;
-  gap: var(--mp-space-8);
-  justify-items: start;
-  padding: var(--mp-component-card-padding);
-  background: var(--bk-main);
-  color: var(--bk-on-main);
-}
-
-/* A shop door's sign: the one thing on the card in the accent color. */
-.dv-store-opened__open {
-  padding: var(--mp-space-4) var(--mp-space-12);
-  border-radius: var(--bk-corner);
-  background: var(--bk-pop);
-  color: var(--bk-on-pop);
-  font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-semibold);
-}
-
-.dv-store-opened__name {
-  margin: 0;
-  font-family: var(--bk-heading);
-  font-size: var(--mp-fontSize-32);
-  font-weight: var(--bk-heading-weight);
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-
-.dv-store-opened__address {
-  margin: 0;
-  font-size: var(--mp-fontSize-14);
-  overflow-wrap: anywhere;
+.dv-store-opened__row {
+  width: auto;
+  margin: var(--mp-space-4) var(--mp-component-card-paddingCompact) 0;
 }
 
 .dv-store-opened__ways {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-8);
+  gap: var(--mp-space-8);
+  padding: var(--mp-space-4) var(--mp-component-card-paddingCompact) var(--mp-component-card-paddingCompact);
 }
 </style>

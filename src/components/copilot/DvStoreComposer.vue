@@ -149,7 +149,6 @@ defineExpose({
           <v-icon size="18">image-plus</v-icon>
           <v-tooltip activator="parent" location="top">Add photos</v-tooltip>
         </v-btn>
-        <v-spacer />
         <v-btn
           v-if="voice.sttSupported"
           icon
@@ -163,10 +162,11 @@ defineExpose({
           <v-icon size="18">{{ listening ? 'square' : 'mic' }}</v-icon>
           <v-tooltip activator="parent" location="top">{{ listening ? 'Stop listening' : 'Speak' }}</v-tooltip>
         </v-btn>
-        <v-btn type="submit" icon size="small" color="primary" variant="flat" :disabled="!ready" aria-label="Send">
-          <v-icon size="18">arrow-up</v-icon>
+        <v-spacer />
+        <button type="submit" class="dv-composer__send" :disabled="!ready" aria-label="Send">
+          <v-icon size="16" aria-hidden="true">arrow-up</v-icon>
           <v-tooltip activator="parent" location="top">Send</v-tooltip>
-        </v-btn>
+        </button>
       </div>
     </form>
     <p v-if="problem" :id="problemId" class="dv-composer__problem" role="alert">{{ problem }}</p>
@@ -174,40 +174,70 @@ defineExpose({
 </template>
 
 <style scoped>
+/* The message box of Da Vinci's own chat (MpDaVinciBot), with a place for photos. */
 .dv-composer {
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-4);
-  padding: var(--mp-space-8);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--mp-component-card-radius);
+  padding: var(--mp-space-8) var(--mp-space-10);
+  border: 1px solid var(--dv-border);
+  border-radius: var(--mp-radius-20);
   background: var(--surface-primary);
   color: var(--on-surface);
+  box-shadow: inset 0 0 0 1px var(--dv-border);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
 .dv-composer:focus-within {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 1px var(--focus-ring);
+  border-color: var(--dv-accent);
+  box-shadow: inset 0 0 0 1px var(--dv-accent);
 }
 
 .dv-composer__field :deep(textarea) {
-  padding: var(--mp-space-8);
-  font-size: var(--mp-fontSize-15);
+  padding: var(--mp-space-6) var(--mp-space-4) var(--mp-space-2);
+  font-size: var(--mp-fontSize-14);
   line-height: var(--mp-lineHeight-normal);
 }
 
-.dv-composer--lg {
-  padding: var(--mp-space-12);
-  box-shadow: var(--mp-shadow-lg);
+/* Vuetify fades the first line of a growing textarea: here it is the only one. */
+.dv-composer__field :deep(.v-field__input) {
+  mask-image: none;
 }
 
-.dv-composer--lg:focus-within {
-  box-shadow: 0 0 0 1px var(--focus-ring), var(--mp-shadow-lg);
+.dv-composer__field :deep(textarea)::placeholder {
+  color: var(--dv-text-secondary);
+  opacity: 1;
+}
+
+.dv-composer__send {
+  display: grid;
+  place-items: center;
+  width: var(--mp-space-32);
+  height: var(--mp-space-32);
+  border: 0;
+  border-radius: var(--mp-radius-full);
+  background: var(--dv-grad);
+  color: var(--dv-on-accent);
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.dv-composer__send:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dv-composer__send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dv-composer--lg {
+  padding: var(--mp-space-12) var(--mp-space-14);
 }
 
 .dv-composer--lg .dv-composer__field :deep(textarea) {
-  font-size: var(--mp-fontSize-18);
+  font-size: var(--mp-fontSize-16);
 }
 
 .dv-composer__tools {

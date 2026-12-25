@@ -196,8 +196,8 @@ test('what it will not do, it says', async () => {
   for (const text of ['remove the bowl', 'remove the vase']) await say(text)
   assert.equal(await say('remove the mug'), ONLY_PRODUCT)
   assert.deepEqual(now().catalog.map((item) => item.name), ['Mug'])
-  ai = { about: 'other', edits: [], missing: 'a booking page' }
-  assert.match(await say('let people book a class with us'), /^I can’t add a booking page yet\./)
+  ai = { about: 'other', edits: [], missing: 'a map' }
+  assert.match(await say('show where we are on a map'), /^I can’t build a map yet\./)
   useDemoStores().apply(channelId, 'northfold')
   assert.match(await say('make it bolder'), /^Your store runs the Northfold theme now/)
 })

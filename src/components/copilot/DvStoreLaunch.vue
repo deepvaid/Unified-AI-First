@@ -4,6 +4,8 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import type { StoreBrief } from '@/storeMaker/brief'
 import { catalogCount, listed } from '@/storeMaker/catalog'
+import { featureLines } from '@/storeMaker/featureReplies'
+import type { Feature } from '@/storeMaker/features'
 
 /**
  * DvStoreLaunch — the last look before a store Da Vinci made opens to shoppers: its address, what
@@ -27,6 +29,9 @@ const emit = defineEmits<{
   read: [handle: string]
 }>()
 
+const FEATURE_CHECKS: Readonly<Record<Feature, { icon: string; title: string }>> = {
+  booking: { icon: 'calendar-check', title: 'People can book' }, subscribe: { icon: 'repeat', title: 'Shoppers can subscribe' }, trade: { icon: 'briefcase-business', title: 'Businesses can ask for an account' },
+}
 const PAGES = [{ handle: 'about', label: 'About' }, { handle: 'terms-of-service', label: 'Terms' }, { handle: 'privacy-policy', label: 'Privacy' }]
 
 const uncounted = computed(() => props.brief.catalog.filter((item) => item.stock === null && !item.parts).length)
@@ -37,6 +42,7 @@ const checks = computed(() => [
     ? { icon: 'credit-card', title: 'Shoppers can pay', about: `By ${listed(props.payments.map((method) => method.replace(/^Credit/, 'credit')))}.` }
     : { icon: 'credit-card', title: 'Shoppers can’t pay yet', about: 'Set up payments on the store’s page before you share the address.' },
   { icon: 'truck', title: 'Delivery is free', about: 'It takes 3 to 5 business days, and the checkout says so.' },
+  ...featureLines(props.brief.features, props.brief.catalog, props.brief.currency).map(({ feature, value }) => ({ ...FEATURE_CHECKS[feature], about: `${value}.` })),
 ])
 
 function read(handle: string) {

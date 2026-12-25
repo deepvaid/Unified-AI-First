@@ -11,6 +11,7 @@ import type { BlogSeoSettings, ContentEntry } from '../../stores/useStoreContent
 import type { ChatbotConfig, ChatbotConversation } from '../../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../../stores/useMerchandising.ts'
 import type { PricingConfiguration } from '../../stores/useProductExtras.ts'
+import type { BookingSetup } from '../../bookings/setup.ts'
 import type { TradeApplication } from '../../b2b/applications.ts'
 import type { TradeSettings } from '../../b2b/settings.ts'
 import type { SubscriptionPlan } from '../../subscriptions/plans.ts'
@@ -166,6 +167,8 @@ export interface StoreSnapshot {
    * from the store's product block). Absent: business accounts are off.
    */
   trade?: { settings: TradeSettings; priceLists: PricingConfiguration[] }
+  /** What can be booked at the store. Absent: it takes no bookings. */
+  booking?: BookingSetup
 }
 
 /** What happened in a store before the demo: seeded on its home channel only, never cloned. */
