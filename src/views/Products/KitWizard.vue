@@ -84,7 +84,7 @@ function removeComponent(productId: number) {
 // ── Step 3 — Settings ───────────────────────────────────────────────────
 const ownStore = usePlgStore().signedUp(accountId.value) ? productStores.stores.value[0]?.name : undefined
 const salesChannels = ref<string[]>([ownStore ?? 'Online Store'])
-const salesChannelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map(s => s.name)])
+const salesChannelOptions = computed(() => [...(ownStore ? [] : PRODUCT_CHANNELS), ...productStores.stores.value.map(s => s.name)])
 
 // ── Derived ─────────────────────────────────────────────────────────────
 const titleValid = computed(() => title.value.trim().length > 0)
@@ -261,7 +261,10 @@ function save(publishStatus: PublishStatus) {
                     </td>
                   </tr>
                   <tr v-if="!searchResults.length">
-                    <td colspan="5" class="text-center text-body-2 text-medium-emphasis py-6">No products match your search.</td>
+                    <td colspan="5" class="text-center text-body-2 text-medium-emphasis py-6">
+                      <template v-if="products.length">No products match your search.</template>
+                      <template v-else>You have no products yet. <RouterLink :to="{ name: 'ProductNew', params: { accountId } }" class="mp-link">Add a product</RouterLink></template>
+                    </td>
                   </tr>
                 </tbody>
               </v-table>

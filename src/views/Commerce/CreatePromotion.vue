@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  SALES_CHANNELS,
   useCommerceStore,
   type PromotionMethod,
   type PromotionMechanism,
@@ -20,12 +21,13 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { usePlgStore } from '@/stores/usePlg'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
 
-const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 
 const MECHANISM_ITEMS = [
   { value: 'Code', label: 'Discount code' },
@@ -40,6 +42,11 @@ const accountId = computed(() => {
   const value = route.params.accountId
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
+
+/** The demo company's usual channels; an account someone signed up for has its own. One the promotion has already stays selectable. */
+const channelOptions = computed(() => (usePlgStore().signedUp(accountId.value)
+  ? [...new Set([...useSalesChannelsStore().channelsForAccount(accountId.value).map((channel) => channel.name), ...salesChannels.value])]
+  : SALES_CHANNELS))
 
 const promotionsRoute = computed(() => ({ name: 'Promotions', params: { accountId: accountId.value } }))
 
@@ -359,7 +366,7 @@ onMounted(() => {
             <v-select
               v-model="salesChannels"
               label="Sales channels *"
-              :items="SALES_CHANNELS"
+              :items="channelOptions"
               multiple
               chips
               closable-chips

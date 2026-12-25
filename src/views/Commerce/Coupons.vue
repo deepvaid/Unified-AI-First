@@ -31,6 +31,9 @@ const accountId = computed(() => {
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 
+/** Nothing to filter, export or count yet. */
+const none = computed(() => !store.promotions.length)
+
 // ── Tabs (All / Active / Inactive) ────────────────────────────────
 const activeTab = ref('all')
 const tabs = computed(() => [
@@ -228,19 +231,20 @@ onMounted(() => {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Promotions"
-      :subtitle="`${store.promotions.filter(p => p.status==='Active').length} active · ${store.promotions.reduce((a,p)=>a+p.usage,0).toLocaleString()} total uses`"
+      :subtitle="none ? undefined : `${store.promotions.filter(p => p.status==='Active').length} active · ${store.promotions.reduce((a,p)=>a+p.usage,0).toLocaleString()} total uses`"
     >
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
+        <v-btn v-if="!none" variant="outlined" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openNewPromotion">New Promotion</v-btn>
       </template>
     </MpPageHeader>
 
-    <MpFilterTabs v-model="activeTab" :tabs="tabs" />
+    <MpFilterTabs v-if="!none" v-model="activeTab" :tabs="tabs" />
 
     <!-- Table Card -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!none"
         v-model:quick-filter-value="methodFilter"
         :quick-filter="methodQuickFilter"
         v-model:search="search"
@@ -274,6 +278,8 @@ onMounted(() => {
         v-model="selected"
         :headers="visibleHeaders"
         :items="shownPromotions"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         :search="search"
         no-filter
         item-value="id"

@@ -83,7 +83,7 @@ const SETTINGS: { [K in keyof ServiceConfig]: Check } = {
   }),
   ticketTypes: shape<TicketTypeDef>({ id: text, name: text, description: text }),
   tags: shape<TicketTag>({ id: text, name: text, color: oneOf(TAG_COLORS), createdAt: date, updatedAt: date }),
-  agents: shape<ServiceAgent>({ id: text, name: text, email: text, nickname: text, jobTitle: text, phone: text }),
+  agents: shape<ServiceAgent>({ id: text, name: text, email: text, nickname: text, jobTitle: text, phone: text, userName: optional(text) }),
 }
 /** The app always has at least one of these. */
 const NEVER_EMPTY: (keyof ServiceConfig)[] = ['inboxes', 'agents']
@@ -139,6 +139,29 @@ export function readServiceConfig(storage: ServiceStorage | undefined, accountId
   return Object.fromEntries((Object.keys(SETTINGS) as (keyof ServiceConfig)[])
     .filter(key => listOf(SETTINGS[key])(settings[key]) && !(NEVER_EMPTY.includes(key) && !(settings[key] as unknown[]).length))
     .map(key => [key, settings[key]]))
+}
+
+/**
+ * The desk of an account someone signed up for: `start`, then what was made there. What such an account
+ * kept before 25 December 2026 has the sample desk in it: the sample rows nobody changed go, and with a
+ * sample inbox its addresses.
+ */
+export function ownConfig(kept: Partial<ServiceConfig>, samples: ServiceConfig, start: ServiceConfig): ServiceConfig {
+  const startRows = Object.values(start).flat().map(row => JSON.stringify(row))
+  const isSample = new Set(Object.values(samples).flat().map(row => JSON.stringify(row)).filter(row => !startRows.includes(row)))
+  const now: ServiceConfig = { ...start, ...kept }
+  const own = <T>(rows: T[]): T[] => rows.filter(row => !isSample.has(JSON.stringify(row)))
+  const inboxes = own(now.inboxes)
+  const there = new Set(inboxes.map(inbox => inbox.id))
+  const agents = own(now.agents)
+  return {
+    inboxes,
+    supportEmails: own(now.supportEmails).filter(email => there.has(email.inboxId)),
+    replyTemplates: own(now.replyTemplates).map(t => (t.inboxId === null || there.has(t.inboxId) ? t : { ...t, inboxId: null })),
+    ticketTypes: now.ticketTypes,
+    tags: own(now.tags),
+    agents: agents.length ? agents : start.agents,
+  }
 }
 
 /** Writes one half of the record and leaves the other as it is. */

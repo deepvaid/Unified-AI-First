@@ -182,7 +182,7 @@ function readStoredId(all: Account[], fallback: string): string {
 }
 
 export const useAccountsStore = defineStore('accounts', () => {
-  const known = ref<Account[]>([...DEFAULT_ACCOUNTS, ...readStoredCustomAccounts()])
+  const known = ref<Account[]>([...DEFAULT_ACCOUNTS.map((account) => ({ ...account })), ...readStoredCustomAccounts()])
 
   // What an account subscribes to follows its plan (usePlg gives the reader; null = no plan of its own,
   // so the account as listed above). One place, so the route gate, the menu and Da Vinci cannot disagree.

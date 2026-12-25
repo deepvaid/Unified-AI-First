@@ -11,6 +11,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders, type ResponsiveHeader } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useTicketsStore } from '@/stores/useTickets'
 import { formatSla, inboxReadiness, type Inbox } from '@/service/model'
@@ -20,6 +21,7 @@ const route = useRoute()
 const toast = useToast()
 const settings = useServiceSettingsStore()
 const tickets = useTicketsStore()
+const accounts = useAccountsStore()
 const accountId = computed(() => route.params.accountId as string)
 
 // MpDataTableToolbar's column menu needs a title on every header.
@@ -100,7 +102,7 @@ function performDelete() {
   deleteTarget.value = null
 }
 
-// Service is kept in the browser, so there is one way back to the samples.
+// Service is kept in the browser, so there is one way back to the samples. An account someone signed up for has none.
 const confirmRestore = ref(false)
 function restoreSampleData() {
   settings.restoreSampleData()
@@ -125,6 +127,7 @@ function restoreSampleData() {
 
     <v-card variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="rows.length"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         search-placeholder="Search inboxes or addresses"
@@ -133,6 +136,7 @@ function restoreSampleData() {
       />
 
       <v-data-table
+        v-if="rows.length"
         :headers="visibleHeaders"
         :items="filteredRows"
         item-value="id"
@@ -187,30 +191,30 @@ function restoreSampleData() {
 
         <template #no-data>
           <MpEmptyState
-            v-if="search.trim()"
             icon="search"
             :title="`No inboxes match “${search.trim()}”`"
             description="Try a different name or email address."
             action-label="Clear search"
             @action="search = ''"
           />
-          <MpEmptyState
-            v-else
-            emphasis="prominent"
-            illustration="empty-messages"
-            title="No inboxes yet"
-            description="Create one for each support address customers write to, like support@ or orders@."
-            action-label="Create inbox"
-            action-icon="plus"
-            @action="$router.push(createRoute)"
-          />
         </template>
       </v-data-table>
+
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-messages"
+        title="No inboxes yet"
+        description="Create one for each support address customers write to, like support@ or orders@."
+        action-label="Create inbox"
+        action-icon="plus"
+        @action="$router.push(createRoute)"
+      />
     </v-card>
 
     <p class="text-body-2 text-medium-emphasis">
       Tickets, replies and Service settings are kept in this browser.
-      <button type="button" class="mp-link" @click="confirmRestore = true">Restore sample data</button>
+      <button v-if="!accounts.signedUp" type="button" class="mp-link" @click="confirmRestore = true">Restore sample data</button>
     </p>
 
     <MpConfirmDialog

@@ -13,6 +13,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useChannelLabel } from '@/composables/useChannelLabel'
+import { useCustomerOrders } from '@/composables/useCustomerOrders'
 import { useToast } from '@/composables/useToast'
 import { leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
@@ -54,7 +55,8 @@ const trade = useTradeAccountsStore()
 const toast = useToast()
 
 const ticket = computed(() => tickets.find(props.ticketId))
-const orders = computed(() => (ticket.value ? commerce.ordersForCustomer(ticket.value.customerEmail) : []))
+const ordersOf = useCustomerOrders(() => route.params.accountId as string)
+const orders = computed(() => (ticket.value ? ordersOf(ticket.value.customerEmail) : []))
 const linkedId = computed(() => ticket.value?.linkedOrderId ?? null)
 
 // ── List ────────────────────────────────────────────────────────────────────

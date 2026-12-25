@@ -7,15 +7,17 @@ import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/busin
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import {
   clearOperating,
+  emptyInputs,
   readInputs,
+  startingInputs,
   withSample,
   writeInputs,
   type AccountingProvider,
   type OperatingCosts,
   type ProfitInputs,
 } from '@/profit/inputs'
-import { goalWindow, progressFor, readGoalPeriod, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
-import { buildOwnerView, type OwnerPeriod, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
+import { DEFAULT_GOALS, NO_GOALS, goalWindow, progressFor, readGoalPeriod, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
+import { buildOwnerView, type AdSpendFor, type OwnerPeriod, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
 import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
@@ -29,6 +31,13 @@ import { useRetailStore } from '@/stores/useRetail'
 export type ProfitWindow = 0 | 1
 export const WINDOW_DAYS = 30
 
+/** What a SKU's product costs the shop, where that is known, its category, and whether it is sent at all. */
+interface SkuFact {
+  cost?: number
+  category: string
+  sent: boolean
+}
+
 export interface ProfitGroup {
   label: string
   statement: Statement
@@ -40,24 +49,39 @@ export interface ProfitGroup {
 export const useProfitStore = defineStore('profit', () => {
   const accounts = useAccountsStore()
   const commerce = useCommerceStore()
-  // The demo company's, as its Sales Orders lists them: without those of an account signed up for in this browser.
-  const { orders: companyOrders } = useAccountRecords('')
+  // The account on screen: the demo company's orders, or its own when someone signed up for it. An account
+  // of someone's own starts with no costs, tax rate or goals given, and has no ad account connected.
+  const { own: isOwn, orders, products } = useAccountRecords(() => accounts.activeId)
+  const adSpend: AdSpendFor = (from, to) => (isOwn.value ? null : adSpendBetween(from, to))
   const analytics = useAnalyticsStore()
   const retail = useRetailStore()
 
   // ── Cost prices ────────────────────────────────────────────────────────────
   /** The shop's own catalogue as it is now. A product is known by its id, 1000 + its place in CATALOGUE, wherever it stands in the list. */
-  const catalogue = computed(() => commerce.products.filter((product) => CATALOGUE[product.id - 1000]))
+  const catalogue = computed(() => (isOwn.value ? products.value : commerce.products.filter((product) => CATALOGUE[product.id - 1000])))
 
   /** Each catalogue product's cost and category, and whether it is sent at all, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
   const catalogueBySku = computed(() => {
-    const facts = new Map<string, { cost?: number; category: string; sent: boolean }>(CATALOGUE.map((item, index) => [skuAt(index), { ...item, sent: isSent(item) }]))
+    if (isOwn.value) return ownBySku()
+    const facts = new Map<string, SkuFact>(CATALOGUE.map((item, index) => [skuAt(index), { ...item, sent: isSent(item) }]))
     for (const { id, sku, category } of catalogue.value) {
       const fact = { cost: CATALOGUE[id - 1000]!.cost, category, sent: isSent(CATALOGUE[id - 1000]!) }
       facts.set(skuAt(id - 1000), fact).set(sku, fact)
     }
     return facts
   })
+
+  /** The same for an account's own products, whose cost prices are on their variants. */
+  function ownBySku(): Map<string, SkuFact> {
+    const facts = new Map<string, SkuFact>()
+    for (const { sku, category, productType, detail } of products.value) {
+      const variants = detail?.variantsList ?? []
+      const factOf = (costPrice?: string): SkuFact => ({ cost: Number(costPrice) || undefined, category, sent: productType !== 'Digital' && productType !== 'Service' })
+      facts.set(sku, factOf(variants[0]?.costPrice))
+      for (const variant of variants) if (variant.sku) facts.set(variant.sku, factOf(variant.costPrice))
+    }
+    return facts
+  }
 
   const typeById = computed(() => new Map(commerce.products.map((product) => [product.id, product.productType])))
   /** Whether a line goes in a box: by its product's type, so also for a variant or a copy; by the catalogue once the product is deleted, and for an older order, which knows its SKU alone. */
@@ -76,7 +100,7 @@ export const useProfitStore = defineStore('profit', () => {
   const costBySku = computed(() => {
     const costs = new Map<string, number>()
     for (const [sku, { cost }] of catalogueBySku.value) if (cost !== undefined) costs.set(sku, cost)
-    for (const product of STORE_PRODUCTS) costs.set(product.sku, product.cost)
+    if (!isOwn.value) for (const product of STORE_PRODUCTS) costs.set(product.sku, product.cost)
     return costs
   })
 
@@ -110,7 +134,7 @@ export const useProfitStore = defineStore('profit', () => {
         revenue: sold * kept,
         ...(kept < 1 || back ? { sold: line.qty ? sold * gone / line.qty : 0 } : {}),
         cost: unitCost === undefined ? null : unitCost * gone,
-        category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
+        category: (own && catalogueBySku.value.get(line.sku)?.category) || null,
         sku: line.sku,
         qty: line.qty,
       }
@@ -148,7 +172,7 @@ export const useProfitStore = defineStore('profit', () => {
   /** Every sale the account's orders hold, each with how many days ago it was. */
   const sales = computed<OwnerSale[]>(() => {
     const held: OwnerSale[] = []
-    for (const order of companyOrders.value) {
+    for (const order of orders.value) {
       const daysAgo = daysAgoOf(order.date)
       if (daysAgo < 0 || daysAgo >= BUSINESS.historyDays) continue
       const source = analytics.orderSources.get(order.id)
@@ -164,9 +188,10 @@ export const useProfitStore = defineStore('profit', () => {
   ])
 
   // ── What the merchant has told the report ──────────────────────────────────
-  const inputs = ref<ProfitInputs>(readInputs(browserStorage(), accounts.activeId))
+  const inputsOf = (accountId: string) => readInputs(browserStorage(), accountId, isOwn.value ? emptyInputs : startingInputs)
+  const inputs = ref<ProfitInputs>(inputsOf(accounts.activeId))
   watch(() => accounts.activeId, (accountId) => {
-    inputs.value = readInputs(browserStorage(), accountId)
+    inputs.value = inputsOf(accountId)
   })
 
   function keep(next: ProfitInputs) {
@@ -210,7 +235,9 @@ export const useProfitStore = defineStore('profit', () => {
 
   const today = new Date()
   const goalKey = computed(() => `mp_goals_v1:${accounts.activeId}:${today.getFullYear()}`)
-  const targets = ref(readGoals(browserStorage(), goalKey.value))
+  const goalsOf = (key: string) => readGoals(browserStorage(), key, isOwn.value ? NO_GOALS : DEFAULT_GOALS)
+  const targets = ref(goalsOf(goalKey.value))
+  const hasGoals = computed(() => validGoals(targets.value))
   const goalPeriodKey = () => `mp_goal_period_v1:${accounts.activeId}`
   const goalPeriod = ref<GoalPeriod>(readGoalPeriod(browserStorage(), goalPeriodKey()))
   /** The period last chosen on the goals: the dashboard shows them for its own dates, which is not a choice. */
@@ -226,7 +253,7 @@ export const useProfitStore = defineStore('profit', () => {
     } catch { /* Kept for this session only. */ }
   }
   watch(goalKey, key => {
-    targets.value = readGoals(browserStorage(), key)
+    targets.value = goalsOf(key)
     showKeptGoalPeriod()
   }, { flush: 'sync' })
 
@@ -241,9 +268,16 @@ export const useProfitStore = defineStore('profit', () => {
     } catch { return false }
   }
 
+  /** The part of a period the business has been running for: an account of someone's own starts paying its costs with its first sale. */
+  function runningShare(from: number, to: number): number {
+    if (!isOwn.value) return 1
+    const firstSale = Math.max(-1, ...sales.value.map((sale) => sale.daysAgo))
+    return Math.max(0, Math.min(1, (firstSale + 1 - from) / (to - from)))
+  }
+
   function totalsFor(from: number, to: number, operatingMonths = (to - from) / WINDOW_DAYS) {
     const rows = sales.value.filter(sale => sale.daysAgo >= from && sale.daysAgo < to)
-    return buildStatement(rows, rows, inputs.value, { whole: true, operatingMonths, adSpend: adSpendBetween(from, to) })
+    return buildStatement(rows, rows, inputs.value, { whole: true, operatingMonths: operatingMonths * runningShare(from, to), adSpend: adSpend(from, to) })
   }
 
   const calendar = computed(() => goalWindow(today, goalPeriod.value))
@@ -255,15 +289,15 @@ export const useProfitStore = defineStore('profit', () => {
 
   // ── Statements ─────────────────────────────────────────────────────────────
   const wholeStatements = computed<[Statement, Statement]>(() => [
-    buildStatement(facts.value[0], facts.value[0], inputs.value, { whole: true, adSpend: adSpendBetween(0, WINDOW_DAYS) }),
-    buildStatement(facts.value[1], facts.value[1], inputs.value, { whole: true, adSpend: adSpendBetween(WINDOW_DAYS, WINDOW_DAYS * 2) }),
+    buildStatement(facts.value[0], facts.value[0], inputs.value, { whole: true, operatingMonths: runningShare(0, WINDOW_DAYS), adSpend: adSpend(0, WINDOW_DAYS) }),
+    buildStatement(facts.value[1], facts.value[1], inputs.value, { whole: true, operatingMonths: runningShare(WINDOW_DAYS, WINDOW_DAYS * 2), adSpend: adSpend(WINDOW_DAYS, WINDOW_DAYS * 2) }),
   ])
 
   function splitPeriod(rows: OwnerSale[], from: number, to: number, by: SplitBy): ProfitGroup[] {
-    const adSpend = adSpendBetween(from, to)
+    const spend = adSpend(from, to)
     return splitSales(rows, by).map(group => ({
       label: group.label,
-      statement: buildStatement(group.facts, rows, inputs.value, { whole: false, adSpend }),
+      statement: buildStatement(group.facts, rows, inputs.value, { whole: false, adSpend: spend }),
     }))
   }
 
@@ -284,7 +318,7 @@ export const useProfitStore = defineStore('profit', () => {
     unitCost: costBySku.value.get(product.sku) ?? null,
   })))
 
-  const ownerView = computed<OwnerView>(() => buildOwnerView(sales.value, stock.value, inputs.value, new Date()))
+  const ownerView = computed<OwnerView>(() => buildOwnerView(sales.value, stock.value, inputs.value, new Date(), undefined, undefined, adSpend))
 
   // Share one calculation across the dashboard's financial cards. Calendar
   // break-even, operational alerts and the watch list retain their own clocks.
@@ -307,7 +341,7 @@ export const useProfitStore = defineStore('profit', () => {
         compared: previous.to <= BUSINESS.historyDays ? { current, previous } : null,
       }
       // The line under each figure covers the range itself once it is longer than the usual 30 days.
-      const view = buildOwnerView(rows, inventory, costs, today, period, Math.max(days, WINDOW_DAYS))
+      const view = buildOwnerView(rows, inventory, costs, today, period, Math.max(days, WINDOW_DAYS), adSpend)
       if (cache.size >= 12) cache.clear()
       cache.set(key, view)
       return view
@@ -329,7 +363,7 @@ export const useProfitStore = defineStore('profit', () => {
   function grossProfitOn(orders: readonly Order[], period: readonly Order[]): number {
     const facts = new Map(period.map((order) => [order.id, toFact(order, 0)]))
     const rows = orders.map((order) => facts.get(order.id) ?? toFact(order, 0))
-    const { revenue, cogs } = buildStatement(rows, [...facts.values()], inputs.value, { whole: false, adSpend: adSpendBetween(0, 0) }).detail
+    const { revenue, cogs } = buildStatement(rows, [...facts.values()], inputs.value, { whole: false, adSpend: adSpend(0, 0) }).detail
     return revenue.net - cogs.known - cogs.estimated
   }
 
@@ -337,7 +371,7 @@ export const useProfitStore = defineStore('profit', () => {
     inputs,
     grossProfitOn,
     ownerView, viewFor,
-    targets, goalPeriod, showKeptGoalPeriod, chooseGoalPeriod, calendar, progress, saveGoals, totalsFor,
+    targets, hasGoals, goalPeriod, showKeptGoalPeriod, chooseGoalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,
     groupsFor,
     saveOperating,

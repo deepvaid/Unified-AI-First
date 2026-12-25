@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useProductStores } from '@/composables/useProductStores'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -49,11 +50,18 @@ const accountId = computed(() => {
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 
+const { own, subscriptionPlans: plans } = useAccountRecords(accountId)
+
 // Plans belong to a store that sells its own products. New ones only go to a store
 // whose theme sells on subscription; a plan of another store still shows its name.
 const productStores = useProductStores(accountId)
 const stores = computed(() => productStores.stores.value)
 const planStores = computed(() => stores.value.filter((s) => demoStores.blueprintOf(s.id)?.capabilities.subscriptions))
+/** Without a store that sells plans, the way to one: a theme that does. */
+const themesRoute = computed(() => {
+  const store = own.value && !planStores.value.length ? stores.value.find((s) => s.webStore) : undefined
+  return store && { name: 'StoreThemes', params: { accountId: accountId.value, channelId: store.id } }
+})
 const storeName = (channelId: string) => stores.value.find((s) => s.id === channelId)?.name ?? '—'
 const productsOf = (channelId: string) => commerce.products.filter((p) => p.channelIds?.includes(channelId))
 
@@ -95,7 +103,7 @@ const filtering = computed(() => !!search.value.trim() || statusFilter.value.len
 
 const rows = computed(() => {
   const q = search.value.trim().toLowerCase()
-  return subscriptions.plans.filter((plan) =>
+  return plans.value.filter((plan) =>
     (!statusFilter.value.length || statusFilter.value.includes(plan.status))
     && (!q || plan.name.toLowerCase().includes(q) || !!plan.shopperLabel?.toLowerCase().includes(q) || storeName(plan.channelId).toLowerCase().includes(q)))
 })
@@ -361,6 +369,7 @@ function doDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="plans.length"
         v-model:quick-filter-value="statusFilter"
         v-model:search="search"
         title="All plans"
@@ -372,7 +381,7 @@ function doDelete() {
         @clear-filters="statusFilter = []"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="rows" :items-per-page="15" hover density="comfortable" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="rows" :hide-default-header="!plans.length" :hide-default-footer="!plans.length" :items-per-page="15" hover density="comfortable" fixed-header class="flex-grow-1">
         <template #item.name="{ item }">
           <div class="py-2">
             <div class="d-flex align-center flex-wrap ga-2">
@@ -441,10 +450,12 @@ function doDelete() {
               ? 'Try a different search term or clear the status filter.'
               : planStores.length
                 ? 'Create a plan to let shoppers subscribe to a product at a discount.'
-                : 'Plans are sold by a store that has products of its own. This account has no such store yet.'"
-            :action-label="filtering || !planStores.length ? undefined : 'New plan'"
+                : themesRoute
+                  ? 'Plans need a store whose theme sells on subscription. Choose one that does, such as Vitaheal or Daybloom.'
+                  : 'Plans are sold by a store that has products of its own. This account has no such store yet.'"
+            :action-label="filtering ? undefined : themesRoute ? 'Choose a theme' : planStores.length ? 'New plan' : undefined"
             :action-icon="filtering || !planStores.length ? undefined : 'plus'"
-            @action="openCreate"
+            @action="themesRoute ? router.push(themesRoute) : openCreate()"
           />
         </template>
       </v-data-table>

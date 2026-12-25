@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useSocialLeadsStore, LEAD_CONTACT_LISTS, FACEBOOK_PAGES } from '@/stores/useSocialLeads'
+import { useSocialLeadsStore, LEAD_CONTACT_LISTS } from '@/stores/useSocialLeads'
 import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -62,7 +62,7 @@ watch(() => form.value.pageId, (next, prev) => {
 })
 
 const pageOptions = computed(() =>
-  FACEBOOK_PAGES.map(p => ({ value: p.id, title: p.name, connected: p.connected })),
+  store.facebookPages.map(p => ({ value: p.id, title: p.name, connected: p.connected })),
 )
 
 const leadFormOptions = computed(() =>
@@ -146,7 +146,7 @@ function cancel() {
   router.push(listPath.value)
 }
 
-const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value.pageId))
+const selectedPage = computed(() => store.facebookPages.find(p => p.id === form.value.pageId))
 </script>
 
 <template>
@@ -177,11 +177,11 @@ const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value
       variant="launcher"
       emphasis="prominent"
       illustration="connect"
-      title="Connect Meta to create a lead ad"
-      description="Lead ads sync leads from your Facebook Pages. Connect your Meta account under Apps to choose a Page and a lead form."
-      action-label="Go to Apps"
-      action-icon="arrow-right"
-      @action="router.push(`/accounts/${accountId}/app_store`)"
+      title="No Facebook Page is connected"
+      description="A lead ad takes its leads from a form on your Facebook Page. Until a Page is connected, a form on your website can collect sign-ups."
+      action-label="New website form"
+      action-icon="plus"
+      @action="router.push({ name: 'FormSelection', params: { accountId } })"
     />
 
     <v-card v-else variant="flat" border rounded="lg" class="pa-6">

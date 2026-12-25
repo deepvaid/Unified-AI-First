@@ -181,14 +181,15 @@ export function abCampaignGaps(input: CampaignDraftInput, reach: AudienceReach, 
 
 export type SmsCampaignInput = Pick<SmsCampaign, 'name' | 'message' | 'audience' | 'optOutConfirmed' | 'scheduleType' | 'scheduleDate' | 'scheduleTime'>
 
-/** Steps: 1 Message, 2 Compliance. */
-export function smsCampaignGaps(input: SmsCampaignInput, now: Date): CampaignGap[] {
+/** Steps: 1 Message, 2 Compliance. `contacts` is how many the audience holds. */
+export function smsCampaignGaps(input: SmsCampaignInput, now: Date, contacts = Infinity): CampaignGap[] {
   const gaps: CampaignGap[] = []
   const need = (step: number, missing: boolean, message: string) => { if (missing) gaps.push({ step, message }) }
 
   need(1, blank(input.name) || blank(input.message), 'Add a campaign name and message to continue.')
   need(2, !input.optOutConfirmed, 'Confirm the opt-out disclosure to continue.')
   need(2, blank(input.audience), 'Choose an audience to continue.')
+  need(2, contacts === 0, 'Nobody would receive this campaign. Choose an audience with at least 1 contact.')
   if (input.scheduleType === 'scheduled') {
     if (!input.scheduleDate || !input.scheduleTime) need(2, true, 'Pick a send date and time to continue.')
     else need(2, isPastSend(input.scheduleDate, input.scheduleTime, now), PAST_SEND)

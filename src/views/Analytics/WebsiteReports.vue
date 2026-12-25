@@ -88,6 +88,7 @@ function clearAllFilters() {
 }
 
 // Page rows are totals of the last 30 days with no dates of their own, so there is no range to choose.
+const empty = computed(() => !websiteReports.value.length)
 const filteredReports = computed(() =>
   websiteReports.value.filter(r => filterCategory.value.length === 0 || filterCategory.value.includes(r.category))
 )
@@ -112,15 +113,16 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Website Reports"
-      :subtitle="`Page-level traffic and engagement analytics. Shares are out of the ${allViews.toLocaleString('en-US')} views of the ${websiteReports.length} pages in this report.`"
+      :subtitle="empty ? undefined : `Page-level traffic and engagement analytics. Shares are out of the ${allViews.toLocaleString('en-US')} views of the ${websiteReports.length} pages in this report.`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterCategory"
         :quick-filter="filterCategoryQuickFilter"
         v-model:search="search"
@@ -131,6 +133,15 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No page views yet"
+        description="The pages people visit are listed here once web tracking is on your site."
+        action-label="Set up web tracking"
+        @action="$router.push({ name: 'WebTracking', params: $route.params })"
+      />
 
       <v-data-table v-else :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.path="{ item }">

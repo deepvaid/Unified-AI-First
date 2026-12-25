@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { keepOwnRows } from '@/stores/ownRows'
 import { pictureForSku } from '@/utils/productPicture'
 
 /**
@@ -128,10 +129,12 @@ export interface LandingPage {
   style: LandingPageStyle
 }
 
+// A kept page brings its blocks' ids back after a reload, so the ones made now carry this load's mark.
+const thisLoad = Date.now().toString(36)
 let blockSeq = 0
 function makeBlockId() {
   blockSeq += 1
-  return `lpb${blockSeq}`
+  return `lpb${thisLoad}-${blockSeq}`
 }
 
 export function defaultLandingBlock(type: LandingPageBlockType): LandingPageBlock {
@@ -592,6 +595,8 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
   function removeTemplates(ids: number[]) {
     savedTemplates.value = savedTemplates.value.filter(t => !ids.includes(t.id))
   }
+
+  keepOwnRows('landing-pages', { pages, savedTemplates })
 
   return {
     pages, savedTemplates,

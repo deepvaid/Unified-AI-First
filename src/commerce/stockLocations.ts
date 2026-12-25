@@ -1,5 +1,9 @@
 import type { RetailLocation } from '../stores/useRetail'
 
+/** Where stock is kept when nothing says otherwise: the one location an account someone signed up for starts with. */
+export const HOME_WAREHOUSE = 'Main Warehouse'
+
+/** The demo company's stores and warehouses. */
 export const locations: RetailLocation[] = [
   {
     id: 'loc-bondi',

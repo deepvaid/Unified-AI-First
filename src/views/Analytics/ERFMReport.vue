@@ -36,6 +36,7 @@ import {
 
 const store = useAnalyticsStore()
 const {
+  erfmReady,
   erfmBaseDate,
   erfmComparisonDate,
   erfmBaseMatrix,
@@ -390,7 +391,7 @@ function onSettingsSaved(next: ErfmSettings) {
   })
 }
 
-const hasData = computed(() => totalContacts.value.comparison > 0)
+const hasData = computed(() => erfmReady.value && totalContacts.value.comparison > 0)
 </script>
 
 <template>
@@ -399,7 +400,7 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
       title="eRFM Report"
       subtitle="Engagement, Recency, Frequency and Monetary"
     >
-      <template #actions>
+      <template v-if="erfmReady" #actions>
         <v-btn
           variant="outlined"
           prepend-icon="list"
@@ -420,7 +421,7 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
     </MpPageHeader>
 
     <!-- §A Date window -->
-    <v-card variant="flat" border rounded="lg" class="erfm-card">
+    <v-card v-if="erfmReady" variant="flat" border rounded="lg" class="erfm-card">
       <MpSectionHeader title="Compare RFM groups as of" />
       <p class="text-body-2 text-medium-emphasis mb-4">
         Pick two dates to see how many contacts sat in each group, and what moved between them.
@@ -661,6 +662,17 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
         />
       </v-card>
     </template>
+
+    <v-card v-else-if="!erfmReady" variant="flat" border rounded="lg">
+      <MpEmptyState
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="Not enough history yet"
+        description="This report groups your contacts by what they buy and open, and compares two dates. It needs a few months of orders and campaigns."
+        action-label="Go to contacts"
+        @action="router.push({ name: 'AllContacts', params: { accountId: route.params.accountId as string } })"
+      />
+    </v-card>
 
     <MpEmptyState
       v-else

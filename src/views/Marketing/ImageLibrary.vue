@@ -170,10 +170,10 @@ function doDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Image Library"
-      :subtitle="`${store.items.length} images`"
+      :subtitle="store.items.length ? `${store.items.length} ${store.items.length === 1 ? 'image' : 'images'}` : undefined"
     >
       <template #actions>
-        <MpSegmentedControl v-model="view" :items="VIEW_ITEMS" size="sm" ariaLabel="Library view" />
+        <MpSegmentedControl v-if="store.items.length" v-model="view" :items="VIEW_ITEMS" size="sm" ariaLabel="Library view" />
         <v-btn variant="text" prepend-icon="folder" class="text-none" @click="manageFoldersOpen = true">Manage Folders</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openUpload">Add New</v-btn>
       </template>
@@ -181,6 +181,7 @@ function doDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.items.length"
         v-model:search="search"
         title="Images"
         search-placeholder="Search images"
@@ -200,9 +201,20 @@ function doDelete() {
         </template>
       </MpDataTableToolbar>
 
+      <MpEmptyState
+        v-if="!store.items.length"
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No images yet"
+        description="Upload images to build your library."
+        action-label="Add New"
+        action-icon="plus"
+        @action="openUpload"
+      />
+
       <!-- List view -->
       <v-data-table
-        v-if="view === 'list'"
+        v-else-if="view === 'list'"
         v-model="selected"
         :headers="visibleHeaders"
         :items="visibleImages"
@@ -256,16 +268,7 @@ function doDelete() {
           </div>
         </template>
         <template #no-data>
-          <MpEmptyState
-            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
-            illustration="empty-content"
-            icon="image"
-            :title="search || selectedFolderId ? 'No images match your filters' : 'No images yet'"
-            :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Upload images to build your library.'"
-            :action-label="!search && !selectedFolderId ? 'Add New' : undefined"
-            action-icon="plus"
-            @action="openUpload"
-          />
+          <MpEmptyState icon="image" title="No images match your filters" description="Try a different search or clear the folder filter." />
         </template>
       </v-data-table>
 
@@ -316,17 +319,7 @@ function doDelete() {
             </v-card>
           </v-col>
         </v-row>
-        <MpEmptyState
-          v-else
-          :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
-          illustration="empty-content"
-          icon="image"
-          :title="search || selectedFolderId ? 'No images match your filters' : 'No images yet'"
-          :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Upload images to build your library.'"
-          :action-label="!search && !selectedFolderId ? 'Add New' : undefined"
-          action-icon="plus"
-          @action="openUpload"
-        />
+        <MpEmptyState v-else icon="image" title="No images match your filters" description="Try a different search or clear the folder filter." />
       </div>
     </v-card>
 

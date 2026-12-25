@@ -6,6 +6,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { visitsBetween } from '@/business/traffic'
 import { useAnalyticsStore } from '@/stores/useAnalytics'
 import { useToast } from '@/composables/useToast'
@@ -19,8 +20,10 @@ const reports = computed(() => ({ name: 'WebsiteReports', params: { accountId: a
 // Where the script loads from. DNS Setup's tracking domains are another thing: they are for links in emails.
 const domain = 'track.maropost.com'
 
+// An account someone signed up for has its own number in it, and has recorded nothing yet.
+const own = useAccountsStore().signedUp
 const script = `<script src="https://${domain}/js/track.js"><\/script>
-<script>mp.init('12345-ABCD');<\/script>`
+<script>mp.init('${own ? accountId.value : '12345-ABCD'}');<\/script>`
 
 const toast = useToast()
 
@@ -36,7 +39,7 @@ async function copyScript() {
 // What tracking has recorded: the dashboards' visits, and Website Reports' most viewed pages.
 const visits = visitsBetween(0, 30)
 const { websiteReports } = storeToRefs(useAnalyticsStore())
-const topPages = computed(() => [...websiteReports.value].sort((a, b) => b.views - a.views).slice(0, 5))
+const topPages = computed(() => own ? [] : [...websiteReports.value].sort((a, b) => b.views - a.views).slice(0, 5))
 const mostViews = computed(() => topPages.value[0]?.views ?? 1)
 </script>
 

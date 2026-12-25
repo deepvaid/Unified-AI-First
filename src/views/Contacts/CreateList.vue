@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountsStore } from '@/stores/useAccounts'
 import {
   useCdpEntitiesStore,
-  blankCarts,
-  LIST_BRANDS,
   LIST_LANGUAGES,
   type CdpListCart,
   type CdpListType,
@@ -26,8 +25,8 @@ const toast = useToast()
 const accountId = computed(() => route.params.accountId as string)
 const backTo = computed(() => ({ name: 'ContactLists', params: { accountId: accountId.value } }))
 
-/** The account's registered postal address, prefilled exactly as the source does. */
-const ACCOUNT_ADDRESS = '100 King St, Sydney NSW 2000, Australia'
+/** The account's registered postal address, prefilled exactly as the source does. A new account has none on record. */
+const ACCOUNT_ADDRESS = useAccountsStore().signedUp ? '' : '100 King St, Sydney NSW 2000, Australia'
 
 const editingId = computed(() => {
   const raw = route.params.id
@@ -50,7 +49,7 @@ const fromEmail = ref('')
 const replyTo = ref('')
 const language = ref<string>('English')
 const address = ref(ACCOUNT_ADDRESS)
-const carts = ref<CdpListCart[]>(blankCarts())
+const carts = ref<CdpListCart[]>(cdp.newCarts())
 
 if (isEdit.value) {
   const existing = cdp.lists.find(l => l.id === editingId.value)
@@ -199,7 +198,7 @@ function save() {
             <v-autocomplete
               v-model="brand"
               label="Brand"
-              :items="[...LIST_BRANDS]"
+              :items="cdp.brands"
               :clearable="!!brand"
             />
           </MpFormGrid>
@@ -288,7 +287,7 @@ function save() {
         </v-card>
 
         <!-- Carts -->
-        <v-card flat border rounded="lg" class="mp-card-inset">
+        <v-card v-if="carts.length" flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="Cart integrations"
             description="Bind this list to a connected cart. Each cart's field is enabled once you select it."

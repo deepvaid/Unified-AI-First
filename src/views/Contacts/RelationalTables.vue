@@ -75,7 +75,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Relational Tables"
-      :subtitle="`${store.tables.length} tables`"
+      :subtitle="store.tables.length ? `${store.tables.length} ${store.tables.length === 1 ? 'table' : 'tables'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">New Table</v-btn>
@@ -84,6 +84,7 @@ function confirmDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.tables.length"
         v-model:search="search"
         title="All Tables"
         :total-count="shownTables.length"
@@ -91,7 +92,7 @@ function confirmDelete() {
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
-      <v-data-table v-else
+      <v-data-table v-else-if="store.tables.length"
         :headers="visibleHeaders"
         :items="shownTables"
         :search="search"
@@ -113,11 +114,10 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-generic"
             icon="table"
-            :title="search ? 'No tables match your search' : 'No relational tables yet'"
-            :description="search ? 'Try a different search term.' : 'Create a relational table to store structured data linked to your contacts.'"
+            title="No tables match your search"
+            description="Try a different search term."
             action-label="New Table"
             action-icon="plus"
             class="py-10"
@@ -125,6 +125,17 @@ function confirmDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-generic"
+        title="No relational tables yet"
+        description="Create a relational table to store structured data linked to your contacts."
+        action-label="New Table"
+        action-icon="plus"
+        class="py-10"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Create table -->

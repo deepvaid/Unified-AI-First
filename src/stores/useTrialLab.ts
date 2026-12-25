@@ -4,7 +4,6 @@ import type { RouteLocationRaw } from 'vue-router'
 import { PLAN_CATALOG, usePlgStore, type BillingCycle, type PlanTier, type PlgCloud } from './usePlg'
 import { useAccountsStore } from './useAccounts'
 import { makeRecoveryCodes } from '@/plg/twoStep'
-import { briefsKey } from '@/storeMaker/storage'
 import { useCommerceStore } from './useCommerce'
 import { useContactsStore } from './useContacts'
 import { useDemoStores } from './useDemoStores'
@@ -856,11 +855,10 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     usePlgStore().resetAccount(accountId)
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(`mp.onboarding.v2:${accountId}`)
-        window.localStorage.removeItem(`mp.davinci.setup-onboarding.v1:${accountId}`)
-        window.localStorage.removeItem(`mp.maropay.v2:${accountId}`)
-        window.localStorage.removeItem(`mp.davinci.catalog.v1:${accountId}`)
-        window.localStorage.removeItem(briefsKey(accountId))
+        // What is kept for one account carries its number: its setup, lists, tickets, payments and briefs.
+        const its = new RegExp(`:${accountId}(?::|$)`)
+        const kept = Array.from({ length: window.localStorage.length }, (_, at) => window.localStorage.key(at) ?? '')
+        for (const key of kept) if (its.test(key)) window.localStorage.removeItem(key)
       } catch {
         /* ignore */
       }

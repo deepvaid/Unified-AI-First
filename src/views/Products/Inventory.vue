@@ -31,14 +31,14 @@ const { actor, mayApprove, approvers } = useStockApproval()
 const counts = ref<InstanceType<typeof Stocktakes>>()
 const store = useCommerceStore()
 const route = useRoute()
-const { inventory } = useAccountRecords(() => String(route.params.accountId ?? '2000290'))
+const { own, inventory, stocktakes, stockHistory, inventoryImports } = useAccountRecords(() => String(route.params.accountId ?? '2000290'))
 const router = useRouter()
 const search = ref('')
 const { loading } = useInitialLoad()
 const toast = useToast()
 
 type InventoryView = 'list' | 'locations' | 'stocktakes' | 'movements' | 'imports'
-const toApprove = computed(() => (mayApprove.value ? store.stocktakes.filter(t => t.status === 'Awaiting approval').length : 0))
+const toApprove = computed(() => (mayApprove.value ? stocktakes.value.filter(t => t.status === 'Awaiting approval').length : 0))
 const tabs = computed<{ label: string; key: InventoryView }[]>(() => [
   { label: 'All stock', key: 'list' },
   { label: 'By location', key: 'locations' },
@@ -50,7 +50,7 @@ const view = computed<InventoryView>(() => {
   const v = route.query.view
   return v === 'stocktakes' || v === 'movements' || v === 'locations' || v === 'imports' ? v : 'list'
 })
-const inCount = computed(() => view.value === 'stocktakes' && store.stocktakes.some(t => t.id === route.query.count))
+const inCount = computed(() => view.value === 'stocktakes' && stocktakes.value.some(t => t.id === route.query.count))
 function setView(next: string) {
   router.replace({ query: next === 'list' ? {} : { view: next } })
 }
@@ -73,10 +73,10 @@ const locationOptions = computed(() => {
 const locationName = (id: string) => retail.locationName(id)
 // A register sale is recorded under its staff id; a movement shows the person's name
 // (staffName gives back anything that is not a staff id as it is).
-const movements = computed(() => store.stockHistory.map(m => ({ ...m, actor: retail.staffName(m.actor), location: locationName(m.location), change: m.after - m.before })))
+const movements = computed(() => stockHistory.value.map(m => ({ ...m, actor: retail.staffName(m.actor), location: locationName(m.location), change: m.after - m.before })))
 const matchingMovements = computed(() => filterStockRows(movements.value, search.value,
   m => [m.sku, m.location, m.reason, m.reference, m.actor, m.before, m.after, m.change, stockDate(m.at)]))
-const matchingImports = computed(() => filterStockRows(store.inventoryImports, search.value,
+const matchingImports = computed(() => filterStockRows(inventoryImports.value, search.value,
   i => [i.fileName, i.reason, i.user, i.status, i.rowsChanged, stockDate(i.at)]))
 const movementHeaders = [
   { title: 'When', key: 'at', hideBelow: 'sm' as const }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location', hideBelow: 'sm' as const },
@@ -86,6 +86,13 @@ const movementHeaders = [
 const { visibleHeaders: movementVisibleHeaders, isVisible: movementColumnShows } = useResponsiveTableHeaders(movementHeaders)
 const { isVisible: countColumnShows } = useResponsiveTableHeaders(COUNT_HEADERS)
 watch(view, () => { search.value = ''; clearAllFilters() })
+/** An account someone signed up for starts with nothing in stock, counted or moved: no tiles, tabs or filters over nothing. */
+const none = computed(() => own.value && !inventory.value.length)
+const noRecords = computed(() => none.value && !stocktakes.value.length && !stockHistory.value.length && !inventoryImports.value.length)
+const unmoved = computed(() => own.value && !stockHistory.value.length)
+const unimported = computed(() => own.value && !inventoryImports.value.length)
+/** There is something on this tab to export. */
+const exportable = computed(() => !own.value || !!{ list: inventory.value, locations: inventory.value, stocktakes: stocktakes.value, movements: stockHistory.value, imports: inventoryImports.value }[view.value].length)
 
 // KPI breakdown — computed from live inventory slice
 const kpis = computed(() => [
@@ -245,7 +252,7 @@ function cellClass(qty: number): string {
 
 // ── Export ──────────────────────────────────────────────────────────
 function exportInventory() {
-  if (view.value === 'imports') return downloadCsv('stock-imports', matchingImports.value, importHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof store.inventoryImports[number] })))
+  if (view.value === 'imports') return downloadCsv('stock-imports', matchingImports.value, importHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof inventoryImports.value[number] })))
   if (view.value === 'stocktakes') return counts.value?.exportReport()
   if (view.value === 'movements') return downloadCsv('stock-movements', matchingMovements.value, movementHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof movements.value[number] })))
   downloadCsv('inventory', filteredInventory.value, [
@@ -265,19 +272,19 @@ function exportInventory() {
   <div class="d-flex flex-column gap-4">
     <MpPageHeader v-if="!inCount"
       title="Inventory"
-      :subtitle="`${stockQuantity(inventory.length, 'SKU')} across ${stockQuantity(locationOptions.length, 'location')}`"
+      :subtitle="none ? undefined : `${stockQuantity(inventory.length, 'SKU')} across ${stockQuantity(locationOptions.length, 'location')}`"
     >
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportInventory">Export</v-btn>
-        <v-btn color="primary" variant="flat" prepend-icon="clipboard-list" @click="counts?.create()">New stocktake</v-btn>
+        <v-btn v-if="exportable" variant="outlined" prepend-icon="download" class="text-none" @click="exportInventory">Export</v-btn>
+        <v-btn v-if="!none" color="primary" variant="flat" prepend-icon="clipboard-list" @click="counts?.create()">New stocktake</v-btn>
       </template>
-      <template #tabs>
+      <template v-if="!noRecords" #tabs>
         <MpFilterTabs :model-value="view" :tabs="tabs" aria-label="Inventory views" @update:model-value="setView" />
       </template>
     </MpPageHeader>
 
     <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" :shows="countColumnShows" />
-    <v-row v-if="view === 'list' || view === 'locations'" dense>
+    <v-row v-if="!none && (view === 'list' || view === 'locations')" dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
       </v-col>
@@ -285,6 +292,7 @@ function exportInventory() {
 
     <v-card v-if="view === 'list'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!none"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         title="Inventory items" search-placeholder="Search product or SKU"
@@ -318,6 +326,8 @@ function exportInventory() {
         v-else
         :headers="visibleHeaders"
         :items="filteredInventory"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         :items-per-page="15"
         hover
         density="comfortable"
@@ -375,6 +385,9 @@ function exportInventory() {
             icon="package"
             :title="search || activeFilterEntries.length ? 'No matching products' : 'No inventory items'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear your filters.' : 'Your product inventory will appear here once products are added to your store.'"
+            :action-label="none ? 'New product' : undefined"
+            action-icon="plus"
+            @action="router.push({ name: 'ProductNew', params: { accountId: route.params.accountId } })"
           />
         </template>
       </v-data-table>
@@ -383,6 +396,7 @@ function exportInventory() {
     <!-- Per-location pivot: what Retail called "Stock by location". -->
     <v-card v-else-if="view === 'locations'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!none"
         title="Stock by location" search-placeholder="Search product or SKU"
         v-model:search="search"
         :total-count="pivotRows.length"
@@ -392,6 +406,8 @@ function exportInventory() {
         v-else
         :headers="pivotHeaders"
         :items="pivotRows"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         item-value="id"
         density="comfortable"
         class="mp-table inventory-pivot"
@@ -431,8 +447,8 @@ function exportInventory() {
 
     <!-- Inventory history and count sheet imports. -->
     <v-card v-else-if="view === 'movements'" flat border rounded="lg">
-      <MpDataTableToolbar v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="matchingMovements.length" />
-      <v-data-table :headers="movementVisibleHeaders" :items="matchingMovements" class="mp-table" density="comfortable">
+      <MpDataTableToolbar v-if="!unmoved" v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="matchingMovements.length" />
+      <v-data-table :headers="movementVisibleHeaders" :items="matchingMovements" :hide-default-header="unmoved" :hide-default-footer="unmoved" class="mp-table" density="comfortable">
         <template #item.at="{ item }">{{ stockDate(item.at) }}</template>
         <template #item.sku="{ item }">
           {{ item.sku }}
@@ -453,7 +469,7 @@ function exportInventory() {
       </v-data-table>
     </v-card>
     <v-card v-else-if="view === 'imports'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
-      <MpDataTableToolbar title="Stock imports" v-model:search="search" search-placeholder="Search file, reason or user" :total-count="matchingImports.length">
+      <MpDataTableToolbar v-if="!unimported" title="Stock imports" v-model:search="search" search-placeholder="Search file, reason or user" :total-count="matchingImports.length">
         <template #actions>
           <v-btn color="primary" variant="outlined" prepend-icon="clipboard-list" @click="setView('stocktakes')">Go to stocktakes</v-btn>
         </template>
@@ -461,6 +477,8 @@ function exportInventory() {
       <v-data-table
         :headers="importVisibleHeaders"
         :items="matchingImports"
+        :hide-default-header="unimported"
+        :hide-default-footer="unimported"
         item-value="id"
         density="comfortable"
         class="mp-table"

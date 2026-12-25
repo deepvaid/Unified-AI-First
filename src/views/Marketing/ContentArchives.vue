@@ -109,6 +109,7 @@ function previewContent(item: ContentItem) {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="archivedItems.length"
         v-model:search="search"
         title="Archived records"
         search-placeholder="Search archived records"
@@ -127,6 +128,7 @@ function previewContent(item: ContentItem) {
       </MpDataTableToolbar>
 
       <v-data-table
+        v-if="archivedItems.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="items"
@@ -180,10 +182,8 @@ function previewContent(item: ContentItem) {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="search || archivedItems.length ? 'default' : 'prominent'"
-            illustration="empty-generic"
             :icon="search ? 'search-x' : 'archive'"
-            :title="search ? 'No archived records match your search' : archivedItems.length ? `No archived ${TYPE_NOUNS[recordType]}` : 'You have no archived items'"
+            :title="search ? 'No archived records match your search' : `No archived ${TYPE_NOUNS[recordType]}`"
             :description="search
               ? 'Try a different search term.'
               : `Archive outdated ${TYPE_NOUNS[recordType]} to keep your working lists tidy. Nothing is deleted — you can restore it whenever you need it.`"
@@ -193,6 +193,13 @@ function previewContent(item: ContentItem) {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-generic"
+        title="You have no archived items"
+        description="Archive an email from Email Content to keep that list tidy. Nothing is deleted, and you can restore it whenever you need it."
+      />
     </v-card>
 
     <MpFloatingBulkBar :count="selected.length" :total="items.length" @clear="selected = []">

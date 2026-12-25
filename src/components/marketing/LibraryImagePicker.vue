@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useImagesStore } from '@/stores/useImages'
 
 // Chooses a picture from the account's image library, for an image block in the email and landing
@@ -8,6 +9,7 @@ import { useImagesStore } from '@/stores/useImages'
 
 const src = defineModel<string>()
 const images = useImagesStore()
+const accounts = useAccountsStore()
 const own = ref<string[]>([])
 watch(src, (url) => {
   if (url && !own.value.includes(url) && !images.items.some((image) => image.url === url)) own.value.push(url)
@@ -19,13 +21,16 @@ const choices = computed(() => {
 </script>
 
 <template>
-  <ul class="image-picker">
+  <ul v-if="choices.length" class="image-picker">
     <li v-for="image in choices" :key="image.url">
       <button type="button" :aria-pressed="image.url === src" :aria-label="image.name" :title="image.name" @click="src = image.url">
         <img :src="image.url" alt="" loading="lazy">
       </button>
     </li>
   </ul>
+  <p v-else class="text-body-2 text-medium-emphasis mb-0">
+    No images yet. Add one in the <router-link class="mp-link" :to="{ name: 'ImageLibrary', params: { accountId: accounts.activeId } }">Image Library</router-link>.
+  </p>
 </template>
 
 <style scoped>

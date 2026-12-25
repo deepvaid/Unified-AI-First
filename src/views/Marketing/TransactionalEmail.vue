@@ -55,7 +55,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Transactional Email"
-      :subtitle="`${transactionalEmails.length} transactional flows`"
+      :subtitle="transactionalEmails.length ? `${transactionalEmails.length} transactional ${transactionalEmails.length === 1 ? 'flow' : 'flows'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" :to="{ name: 'CreateTransactional', params: { accountId: $route.params.accountId } }">New Flow</v-btn>
@@ -64,6 +64,7 @@ function confirmDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="transactionalEmails.length"
         v-model:search="search"
         title="Flows"
         search-placeholder="Search flows..."

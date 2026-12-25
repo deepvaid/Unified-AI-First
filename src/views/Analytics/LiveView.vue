@@ -11,9 +11,13 @@ import { useToast } from '@/composables/useToast'
 import { chartLegendOptions, useChartTheme } from '@/plugins/chartPalette'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { splitWhole } from '@/utils/splitWhole'
+import { useAccountsStore } from '@/stores/useAccounts'
+import OwnLiveView from './OwnLiveView.vue'
 
 const { palette, theme, applyChartTheme } = useChartTheme()
 const toast = useToast()
+// The visitors and sales below are the demo company's.
+const accounts = useAccountsStore()
 
 const ApexChart = defineAsyncComponent({
   loader: async () => (await import('vue3-apexcharts')).default,
@@ -104,6 +108,7 @@ async function refreshNow(): Promise<void> {
 }
 
 onMounted(() => {
+  if (accounts.signedUp) return
   countdownTimer = window.setInterval(() => {
     if (isRefreshing.value) return
     if (secondsLeft.value <= 1) {
@@ -433,7 +438,8 @@ const recentActivity = computed(() => [
 </script>
 
 <template>
-  <div ref="rootRef" class="live-view d-flex flex-column gap-5">
+  <OwnLiveView v-if="accounts.signedUp" />
+  <div v-else ref="rootRef" class="live-view d-flex flex-column gap-5">
     <!-- Header -->
     <MpPageHeader title="Live View" subtitle="Store activity over the last 30 minutes">
       <template #actions>

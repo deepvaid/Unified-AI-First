@@ -69,7 +69,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="SMS Campaigns"
-      :subtitle="hasSmsAccess ? `${smsCampaigns.length} SMS marketing campaigns` : undefined"
+      :subtitle="hasSmsAccess && smsCampaigns.length ? `${smsCampaigns.length} SMS marketing ${smsCampaigns.length === 1 ? 'campaign' : 'campaigns'}` : undefined"
     >
       <template v-if="hasSmsAccess" #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCompose">
@@ -95,6 +95,7 @@ function confirmDelete() {
 
     <v-card v-else variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="smsCampaigns.length"
         v-model:search="search"
         title="Campaigns"
         search-placeholder="Search SMS campaigns..."

@@ -3,10 +3,12 @@
 // 168 products and 38,000 orders of somebody else's. A record made in such an account carries its number
 // (`accountId`); one a store brought (a theme's products) is told by the store.
 import { computed, toRaw, toValue, type MaybeRefOrGetter } from 'vue'
+import { BRANDS, CATEGORIES } from '@/business/catalogue'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { usePlgStore } from '@/stores/usePlg'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 
 export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
@@ -47,10 +49,36 @@ export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
     return commerce.inventory.filter((row) => (row.productId === undefined ? !own.value : mine.has(row.productId)))
   })
 
-  /** Applications for a business account on the account's stores, and the companies approved there. */
+  /** The categories and brands the product forms offer: those of the account's own products, or the demo company's. */
+  const named = (names: string[]) => [...new Set(names)].filter((name) => name && name !== '—').sort()
+  const categories = computed<string[]>(() => (own.value ? named(products.value.flatMap((product) => [product.category, ...(product.detail?.categories ?? [])])) : [...CATEGORIES]))
+  const brands = computed<string[]>(() => (own.value ? named(products.value.map((product) => product.vendor)) : [...BRANDS]))
+
+  /** What the orders that have not shipped hold back from sale. */
+  const orderHolds = computed(() => {
+    if (!own.value && orders.value === commerce.orders) return commerce.orderHolds
+    const mine = new Set(orders.value.map((order) => order.id))
+    return commerce.orderHolds.filter((hold) => mine.has(hold.orderId))
+  })
+
+  // Counted, moved and imported stock carries the account's number. What a signed-up account did before it was marked is told by its product.
+  const productIds = computed(() => new Set(products.value.map((product) => product.id)))
+  const isMine = (row: { accountId?: string }, items: readonly (string | undefined)[]) => (row.accountId
+    ? row.accountId === toValue(accountId)
+    : !own.value || items.some((id) => productIds.value.has(Number(/^product-(\d+)-/.exec(id ?? '')?.[1]))))
+  const stocktakes = computed(() => commerce.stocktakes.filter((take) => isMine(take, take.lines.map((line) => line.id))))
+  const stockHistory = computed(() => commerce.stockHistory.filter((move) => isMine(move, [move.item])))
+  const inventoryImports = computed(() => commerce.inventoryImports.filter((file) => isMine(file, [])))
+
+  /** Applications for a business account on the account's stores, the companies approved there, and what they owe. */
   const onMyStores = ({ channelId }: { channelId: string }) => (own.value ? myStores.value.has(channelId) : !signedUpStores.value.has(channelId))
   const tradeApplications = computed(() => useTradeAccountsStore().applications.filter(onMyStores))
   const tradeCompanies = computed(() => useTradeAccountsStore().companies.filter(onMyStores))
+  const tradeInvoices = computed(() => useTradeAccountsStore().invoices.filter(onMyStores))
+
+  /** The subscription plans of the account's stores, and the subscriptions shoppers hold there. */
+  const subscriptionPlans = computed(() => useSubscriptionsStore().plans.filter(onMyStores))
+  const subscriptions = computed(() => useSubscriptionsStore().contracts.filter(onMyStores))
 
   // The contacts are read when a page asks for them: the app bar and the menu use this too, and need none.
   const contacts = computed(() => {
@@ -62,5 +90,8 @@ export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
     return everyone.length && toRaw(everyone).some((contact) => contact.accountId) ? everyone.filter((contact) => !contact.accountId) : everyone
   })
 
-  return { own, products, orders, drafts, fulfillments, inventory, tradeApplications, tradeCompanies, contacts }
+  return {
+    own, products, categories, brands, orders, drafts, fulfillments, orderHolds, inventory, stocktakes, stockHistory, inventoryImports,
+    tradeApplications, tradeCompanies, tradeInvoices, subscriptionPlans, subscriptions, contacts,
+  }
 }

@@ -10,12 +10,14 @@ import { formatCurrency } from '@/utils/formatCurrency'
  * ProfitOperatingCosts — the running costs no order can tell the Profit report: one figure a month for
  * each of six buckets, saved once and repeated every month. Shown beside the whole business's statement.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** What is saved, or null before anything has been. */
   operating: OperatingCosts | null
   /** The accounting software the saved figures came from, by name, if they did. */
   accounting?: string | null
-}>()
+  /** Whether "Fill sample figures" is offered: they are the demo company's. */
+  sample?: boolean
+}>(), { accounting: null, sample: true })
 
 const emit = defineEmits<{
   save: [operating: OperatingCosts]
@@ -87,7 +89,7 @@ defineExpose({ focus })
     </form>
 
     <div class="profit-costs__links">
-      <button type="button" class="mp-link profit-costs__link" @click="emit('fillSample')">Fill sample figures</button>
+      <button v-if="sample" type="button" class="mp-link profit-costs__link" @click="emit('fillSample')">Fill sample figures</button>
       <button v-if="operating" type="button" class="mp-link profit-costs__link" @click="emit('clear')">Clear</button>
     </div>
   </v-card>

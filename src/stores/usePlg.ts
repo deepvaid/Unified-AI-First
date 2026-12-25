@@ -503,12 +503,12 @@ const larger = (a: number, b: number): number => (a === -1 || b === -1 ? -1 : Ma
 
 function trialUsage(): PlgUsage {
   return {
-    aiTokens: { used: 12_400, limit: 50_000 },
+    aiTokens: { used: 0, limit: 50_000 },
     sms: { used: 0, limit: 0 },
-    chatbots: { used: 1, limit: 1 },
-    emailSends: { used: 2_350, limit: 10_000 },
+    chatbots: { used: 0, limit: 1 },
+    emailSends: { used: 0, limit: 10_000 },
     stores: { used: 1, limit: 1 },
-    skus: { used: 148, limit: 1_000 },
+    skus: { used: 0, limit: 1_000 },
     registers: { used: 0, limit: 0 },
     posChannels: { used: 0, limit: 0 },
   }

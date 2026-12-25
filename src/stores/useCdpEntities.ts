@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore } from '@/stores/useContacts'
+import { keepOwnRows } from '@/stores/ownRows'
 
 // ── Contact Lists ──────────────────────────────────────────────────────────────
 
@@ -38,7 +41,7 @@ export interface CdpList {
   created: string
 }
 
-/** Brand options, seeded from the source account. */
+/** Brand options, seeded from the source account. An account someone signed up for has its own: the store's `brands`. */
 export const LIST_BRANDS: string[] = [
   'Scooter Village — SMS', 'Village Workshop — SMS', 'Scooter Village', 'Village Workshop', 'Village Rentals',
   'Village Trade', 'Village Rewards', 'Village Events', 'Village Kids', 'Village Outlet',
@@ -174,9 +177,18 @@ export const HALLONVIK_CUSTOMERS_LIST_ID = 908
 export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   // ── Lists ────────────────────────────────────────────────────────────────────
   // The Master list is every subscribed contact, counted (it said 125,000 beside a list of 45,231).
-  const masterSubscribers = useContactsStore().contacts.filter((c) => c.status === 'Subscribed').length
+  const contacts = useContactsStore()
+  const masterSubscribers = contacts.contacts.filter((c) => c.status === 'Subscribed' && !c.accountId).length
 
-  const lists = ref<CdpList[]>([
+  const accounts = useAccountsStore()
+  /** `own`: someone signed up for the account, so its lists and tags count its own contacts (`mine`). */
+  const { own, contacts: mine } = useAccountRecords(() => accounts.activeId)
+
+  /** What a list can be for, and the carts it can be bound to. A new account has its own name and no cart yet. */
+  const brands = computed(() => (own.value ? [accounts.activeAccount.name] : LIST_BRANDS))
+  const newCarts = () => (own.value ? [] : blankCarts())
+
+  const listRows = ref<CdpList[]>([
     { id: 1, name: 'Master Subscriber List', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Master Subscribers', description: 'Every opted-in subscriber.', postUrl: 'https://hooks.maropost.com/lists/master', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: masterSubscribers, created: '2023-01-15' },
     { id: 2, name: 'Newsletter Subscribers', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Newsletter', description: 'Weekly newsletter opt-ins.', postUrl: '', fromName: 'Maropost News', fromEmail: 'news@maropost.com', replyTo: 'news@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 18432, created: '2023-02-01' },
     { id: 3, name: 'VIP Customer Circle', type: 'Normal', addToManageSubscription: false, brand: 'Village Rewards', displayName: 'VIP Circle', description: 'Top-tier loyalty members.', postUrl: '', fromName: 'Maropost VIP', fromEmail: 'vip@maropost.com', replyTo: 'vip@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 312, created: '2023-06-15' },
@@ -199,20 +211,24 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     { id: HALLONVIK_CUSTOMERS_LIST_ID, name: 'Hallonvik trade buyers', type: 'Normal', addToManageSubscription: true, brand: 'Hallonvik', displayName: 'Hallonvik Candy', description: 'Every business with a business account at the Hallonvik Candy (demo) store.', postUrl: '', fromName: 'Hallonvik Candy', fromEmail: 'trade@hallonvik.example.com', replyTo: 'trade@hallonvik.example.com', language: 'English', address: '400 North 1st Street, Suite 210, Minneapolis, MN 55401', carts: blankCarts(), count: 412, created: '2026-12-07' },
   ])
 
+  const lists = computed(() => (own.value
+    ? listRows.value.map((list) => ({ ...list, count: mine.value.filter((c) => c.listId === list.id).length }))
+    : listRows.value))
+
   function addList(input: Omit<CdpList, 'id' | 'count' | 'created'>): CdpList {
-    const id = lists.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
+    const id = listRows.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
     const list: CdpList = { ...input, id, count: 0, created: today() }
-    lists.value.unshift(list)
+    listRows.value.unshift(list)
     return list
   }
   function updateList(id: number, patch: Partial<Omit<CdpList, 'id'>>): void {
-    const list = lists.value.find(l => l.id === id)
+    const list = listRows.value.find(l => l.id === id)
     if (list) Object.assign(list, patch)
   }
   function duplicateList(id: number): CdpList | undefined {
-    const source = lists.value.find(l => l.id === id)
+    const source = listRows.value.find(l => l.id === id)
     if (!source) return undefined
-    const newId = lists.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
+    const newId = listRows.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
     // carts must be cloned — a shared array would let edits on the copy mutate the original.
     const copy: CdpList = {
       ...source,
@@ -222,12 +238,14 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
       count: 0,
       created: today(),
     }
-    lists.value.unshift(copy)
+    listRows.value.unshift(copy)
     return copy
   }
   function deleteList(id: number): void {
-    const ix = lists.value.findIndex(l => l.id === id)
-    if (ix !== -1) lists.value.splice(ix, 1)
+    const ix = listRows.value.findIndex(l => l.id === id)
+    if (ix !== -1) listRows.value.splice(ix, 1)
+    // The next list can get this one's number, and must not get its contacts.
+    if (own.value) for (const c of mine.value.filter((c) => c.listId === id)) contacts.updateContact(c.id, { listId: undefined })
   }
 
   // ── Fields ───────────────────────────────────────────────────────────────────
@@ -294,17 +312,18 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   /** Built-in fields — name and type are fixed; only the default value is editable. */
-  const defaultFields = ref<CdpDefaultField[]>([
+  const builtInFields = (): CdpDefaultField[] => [
     { name: 'First Name', type: 'String', defaultValue: '' },
     { name: 'Last Name', type: 'String', defaultValue: '' },
-  ])
+  ]
+  const defaultFields = ref(builtInFields())
   function updateDefaultField(name: string, defaultValue: string): void {
     const field = defaultFields.value.find(f => f.name === name)
     if (field) field.defaultValue = defaultValue
   }
 
   // ── Tags ─────────────────────────────────────────────────────────────────────
-  const tags = ref<CdpTag[]>([
+  const tagRows = ref<CdpTag[]>([
     { id: 1, name: 'VIP', count: 1250 },
     { id: 2, name: 'Tradeshow_2026', count: 450 },
     { id: 3, name: 'Abandoned_Cart', count: 3200 },
@@ -327,19 +346,35 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     { id: 20, name: 'Press_List', count: 130 },
   ])
 
+  const tags = computed(() => (own.value
+    ? tagRows.value.map((tag) => ({ ...tag, count: mine.value.filter((c) => c.tags.includes(tag.name)).length }))
+    : tagRows.value))
+  /** In an account of someone's own the contacts carry the tag, so they follow a new name or a delete. */
+  function retagMine(from: string, to?: string): void {
+    if (!own.value) return
+    for (const c of mine.value.filter((c) => c.tags.includes(from))) {
+      contacts.updateContact(c.id, { tags: [...new Set(c.tags.flatMap((tag) => (tag !== from ? [tag] : to ? [to] : [])))] })
+    }
+  }
+
   function addTag(name: string): CdpTag {
-    const id = tags.value.reduce((m, t) => Math.max(m, t.id), 0) + 1
+    const id = tagRows.value.reduce((m, t) => Math.max(m, t.id), 0) + 1
     const tag: CdpTag = { id, name, count: 0 }
-    tags.value.unshift(tag)
+    tagRows.value.unshift(tag)
     return tag
   }
   function updateTag(id: number, name: string): void {
-    const tag = tags.value.find(t => t.id === id)
-    if (tag) tag.name = name
+    const tag = tagRows.value.find(t => t.id === id)
+    if (!tag) return
+    const before = tag.name
+    tag.name = name
+    retagMine(before, name)
   }
   function deleteTag(id: number): void {
-    const ix = tags.value.findIndex(t => t.id === id)
-    if (ix !== -1) tags.value.splice(ix, 1)
+    const ix = tagRows.value.findIndex(t => t.id === id)
+    if (ix === -1) return
+    const [gone] = tagRows.value.splice(ix, 1)
+    retagMine(gone!.name)
   }
 
   // ── Relational Tables ──────────────────────────────────────────────────────────
@@ -376,13 +411,14 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
    * Relational tables a query can load into — the source's Targets picker, which
    * pages 20 at a time on scroll and exposes no total. Seeded from account 116000.
    */
-  const relationalTargets = ref<string[]>([
+  const demoTargets = [
     'api_event_table', 'lapsed_buyers', 'vip_customers', 'benchmark_contacts',
     'customer_database', 'store_pickups', 'email_table', 'loyalty_points', 'loyalty_ledger',
     'maropost_users', 'ebike_orders', 'ebike_owners', 'new_subscribers',
     'service_bookings', 'newsletter_sendable', 'sku_reference', 'contact_preferences',
     'repeat_buyers', 'warranties', 'warranty_expiring', 'email_ids',
-  ])
+  ]
+  const relationalTargets = computed(() => (own.value ? tables.value.map((table) => table.name) : demoTargets))
 
   // Shaped like the source account's rows, under the shop's own names: the records mix
   // of 0 / 1 / 3 / null, and one failed run so the Status column has something to say
@@ -415,7 +451,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   function executeQuery(id: number): void {
     const query = queries.value.find(q => q.id === id)
     if (!query) return
-    query.records = Math.floor(Math.random() * 5000)
+    // The tables of a new account hold no rows to move.
+    query.records = own.value ? 0 : Math.floor(Math.random() * 5000)
     query.updatedAt = nowIso()
     query.failedAt = null
   }
@@ -449,7 +486,14 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     if (ix !== -1) secureLists.value.splice(ix, 1)
   }
 
+  keepOwnRows('contact-setup', { lists: listRows, fields, defaultFields, tags: tagRows, tables, queries, secureLists }, () => ({ defaultFields: builtInFields() }))
+  // A tag typed on a contact, or brought by an import, is one of the account's tags too.
+  watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : []), (used) => {
+    for (const name of new Set(used)) if (!tagRows.value.some((tag) => tag.name === name)) addTag(name)
+  }, { immediate: true })
+
   return {
+    brands, newCarts,
     lists, addList, updateList, duplicateList, deleteList,
     fields, addField, updateField, deleteField,
     defaultFields, updateDefaultField,

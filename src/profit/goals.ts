@@ -3,6 +3,8 @@ import { ANNUAL_REVENUE } from '../business/profile.ts'
 export type GoalPeriod = 'year' | 'quarter' | 'month'
 export interface GoalTargets { revenue: number; contribution: number }
 export const DEFAULT_GOALS: GoalTargets = { revenue: ANNUAL_REVENUE, contribution: ANNUAL_REVENUE / 4 }
+/** An account of someone's own has none until they set them. */
+export const NO_GOALS: GoalTargets = { revenue: 0, contribution: 0 }
 
 export function validGoals(value: unknown): value is GoalTargets {
   if (!value || typeof value !== 'object') return false
@@ -10,12 +12,12 @@ export function validGoals(value: unknown): value is GoalTargets {
   return [revenue, contribution].every(n => Number.isSafeInteger(n) && n > 0 && n < 1e12) && contribution <= revenue
 }
 
-export function readGoals(storage: Pick<Storage, 'getItem'> | undefined, key: string): GoalTargets {
+export function readGoals(storage: Pick<Storage, 'getItem'> | undefined, key: string, start = DEFAULT_GOALS): GoalTargets {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(key) ?? 'null')
     if (validGoals(parsed)) return parsed
   } catch { /* Storage is optional in the prototype. */ }
-  return { ...DEFAULT_GOALS }
+  return { ...start }
 }
 
 /** The period the goals were last shown for: the year until another is chosen. */

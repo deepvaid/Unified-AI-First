@@ -83,6 +83,7 @@ function clearAllFilters() {
 }
 
 // A journey's figures are its totals since it started, with no dates, so there is no range to choose.
+const empty = computed(() => !store.journeys.length)
 const filteredJourneys = computed(() =>
   store.journeys
     .filter(j => filterStatus.value.length === 0 || filterStatus.value.includes(j.status))
@@ -119,15 +120,16 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Journey Reports"
-      :subtitle="`${store.journeys.length} journeys. Open and click rates are out of the emails delivered.`"
+      :subtitle="empty ? undefined : `${store.journeys.length} ${store.journeys.length === 1 ? 'journey' : 'journeys'}. Open and click rates are out of the emails delivered.`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterStatus"
         :quick-filter="filterStatusQuickFilter"
         v-model:search="search"
@@ -138,6 +140,16 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="6" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No journeys yet"
+        description="Each journey is listed here with what its emails sent and earned."
+        action-label="New journey"
+        action-icon="plus"
+        @action="$router.push({ name: 'CreateJourney', params: $route.params })"
+      />
 
       <v-data-table
         v-else
@@ -209,11 +221,9 @@ function exportCsv() {
         </template>
         <template #no-data>
           <MpEmptyState
-            :emphasis="search || filterStatus.length ? 'default' : 'prominent'"
-            illustration="empty-reports"
             icon="waypoints"
-            :title="search || filterStatus.length ? 'No journeys match your filters' : 'No journeys yet'"
-            :description="search || filterStatus.length ? 'Try a different search or clear filters.' : 'Journeys will appear here once created.'"
+            title="No journeys match your filters"
+            description="Try a different search or clear filters."
           />
         </template>
       </v-data-table>

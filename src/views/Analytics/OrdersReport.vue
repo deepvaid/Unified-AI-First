@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { orderStatusOf } from '@/commerce/orderRules'
-import { useCommerceStore, type Order } from '@/stores/useCommerce'
+import type { Order } from '@/stores/useCommerce'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -12,13 +12,15 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
-const store = useCommerceStore()
+const { orders } = useAccountRecords(() => route.params.accountId as string)
+const empty = computed(() => !orders.value.length)
 const toast = useToast()
 const search = ref('')
 const filterStatus = ref<string[]>([])
@@ -60,7 +62,7 @@ function clearAllFilters() {
 }
 
 const filteredOrders = computed(() =>
-  store.orders.filter(
+  orders.value.filter(
     (o) =>
       isWithinRange(o.date, dateRange.value) &&
       (filterStatus.value.length === 0 || filterStatus.value.includes(orderStatusOf(o))),
@@ -91,9 +93,9 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Sales by Order"
-      :subtitle="`${store.orders.length.toLocaleString('en-US')} orders on record`"
+      :subtitle="empty ? undefined : `${orders.length.toLocaleString('en-US')} ${orders.length === 1 ? 'order' : 'orders'} on record`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
@@ -101,6 +103,7 @@ function exportCsv() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterStatus"
         :quick-filter="filterStatusQuickFilter"
         v-model:search="search"
@@ -111,6 +114,15 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-orders"
+        title="No orders yet"
+        description="Every order from your stores and sales channels is listed here, from the first one."
+        action-label="Go to sales channels"
+        @action="$router.push({ name: 'SalesChannels', params: $route.params })"
+      />
 
       <v-data-table
         v-else

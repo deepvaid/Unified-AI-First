@@ -23,8 +23,6 @@ import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } fr
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { BUSINESS } from '@/business/profile'
 import { describeModel, type SegmentBuilderModel } from '@/segments/model'
-import { countOwnContacts } from '@/segments/ownCount'
-import { seedSegments } from '@/segments/seeds'
 import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupValues, rangeText, startOfDay } from '@/stores/dashboards/period'
 import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
@@ -408,6 +406,9 @@ export function useDaVinciIntents() {
     return months
   }
 
+  /** The demo company's orders are kept a year back. An account's own begin with it: before that there were none, which is $0. */
+  const firstOrderDay = (now: Date) => (records.own.value ? new Date(0) : addDays(startOfDay(now), 1 - BUSINESS.historyDays))
+
   /**
    * A figure of the Profit report for the dates the question names: worked out by the report's own statement, so
    * it is the one the dashboard's Net revenue card and the report show.
@@ -429,7 +430,7 @@ export function useDaVinciIntents() {
     const window = getDateWindow(filters, now)
     const against = other && getDateWindow(other.filters, now)
     if (window.currentStart > now) return answer(`There is nothing to count ${phrase} yet: those dates are still to come.`)
-    const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
+    const firstDay = firstOrderDay(now)
     const early = window.currentStart < firstDay ? phrase : against && against.currentStart < firstDay ? other!.phrase : null
     if (early) {
       const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -529,13 +530,8 @@ export function useDaVinciIntents() {
     const now = new Date()
     const figure = moneyAsked(text)
     const source = revenueSource(text)
-    // The Profit report and Sales Summary work from the demo company's orders, whichever account is on screen.
-    const notYet = () => {
-      const worth = records.orders.value.reduce((sum, order) => sum + parseFloat(order.total), 0)
-      const sold = `${records.orders.value.length} ${records.orders.value.length === 1 ? 'order' : 'orders'}`
-      return answer(`I can’t work that out for this account yet. So far it has ${sold}, worth ${worth.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.`, { cards: [placeCard([placeById('commerce/orders/sales-orders')!])] })
-    }
-    if (records.own.value && (figure || source.elsewhere)) return notYet()
+    // Ads are connected nowhere in the prototype: the demo company's spend is stated, an account of one's own has none to read.
+    if (records.own.value && figure === 'marketing') return answer('No ad account is connected yet, so I can’t see what you spend on ads.')
     if (figure) return buildMoney(figure, text, now)
     if (source.elsewhere) {
       const summary = placeById('analytics/sales-summary')!
@@ -554,7 +550,6 @@ export function useDaVinciIntents() {
       const lower = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (letter) => letter.toLowerCase())
       return { ...all, reply: covers + lower(all.reply), speech: covers + lower(all.speech ?? all.reply), quickReplies: undefined }
     }
-    if (records.own.value && (beyond?.kind === 'goal' || beyond?.kind === 'tax')) return notYet()
     if (beyond?.kind === 'goal') return answer('Your revenue and profit goals, and how far along they are, are on the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
     if (beyond?.kind === 'tax') return answer('The sales tax you collected and passed on is a line under Net revenue in the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
     const perDay = beyond?.kind === 'average' && !/customer|visitor|head|hour|typical|usual|normal/.test(beyond.what)
@@ -571,8 +566,7 @@ export function useDaVinciIntents() {
     if (source.counts && !counted.length) return answer(`There are no orders ${source.phrase} in this account.`)
     const asked = getDateWindow(filters, now)
     const isWeek = filters.rangePreset === 'last_7_days' && !other
-    // The demo company's orders are kept a year back. An account's own begin with it: before that there were none, which is $0.
-    const firstDay = records.own.value ? new Date(0) : addDays(startOfDay(now), 1 - BUSINESS.historyDays)
+    const firstDay = firstOrderDay(now)
     const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     if (asked.currentStart > now) return answer(`There is no revenue ${phrase} yet: those dates are still to come.`)
     if (asked.currentEnd < firstDay) return answer(`Your orders here go back to ${since}, so I can’t give you revenue ${phrase}.`)
@@ -711,23 +705,7 @@ export function useDaVinciIntents() {
   }
 
   /** Who a segment is cut from, as the segment builder counts it: the subscribed contacts. */
-  const subscribed = () => records.contacts.value.filter((contact) => contact.status === 'Subscribed')
-  const segmentAudience = () => subscribed().length
-
-  const SAMPLES = new Map(seedSegments().map(({ id, name }) => [id, name]))
-  /** The segments the merchant can call theirs: an account someone signed up for lists the demo company's as samples. */
-  const mySegments = () => (records.own.value ? contacts.segments.filter(({ id, name }) => SAMPLES.get(id) !== name) : contacts.segments)
-
-  /** The contacts of an account of one's own that a segment holds, from what each has ordered. */
-  function countMine(model: SegmentBuilderModel): number {
-    const ordersOf = new Map<string, { date: string; total: number }[]>()
-    for (const { customer, date, total } of records.orders.value) {
-      const email = customer.email.toLowerCase()
-      ordersOf.set(email, [...(ordersOf.get(email) ?? []), { date: date.slice(0, 10), total: parseFloat(total) }])
-    }
-    const people = subscribed().map(({ email, createdAt }) => ({ email, createdAt: createdAt.slice(0, 10), orders: ordersOf.get(email.toLowerCase()) ?? [] }))
-    return countOwnContacts(model, people, isoDate(new Date()))
-  }
+  const segmentAudience = () => records.contacts.value.filter((contact) => contact.status === 'Subscribed').length
 
   /**
    * The segment the request describes, measured against the segments this account already has
@@ -735,9 +713,9 @@ export function useDaVinciIntents() {
    * nothing it can test Da Vinci asks who should be in it.
    */
   function buildSegment(text: string): DvIntentResult {
-    const { spec, unused, existing, size: estimate } = answerSegmentRequest(text, mySegments(), segmentAudience())
+    const { spec, unused, existing, size: estimate } = answerSegmentRequest(text, contacts.segments, segmentAudience())
     // The estimate is made for the demo company's size. An account of one's own is counted, contact by contact.
-    const size = records.own.value && spec && !existing ? countMine(spec.model) : estimate
+    const size = records.own.value && spec && !existing ? contacts.sizeHere({ matchLogic: 'all', nextGen: spec.model }) : estimate
     if (!spec) {
       pending.value = { intent: 'segment', slot: 'condition', context: {} }
       const cannot = unused.length ? `I can’t match contacts on ${unused.map((part) => `“${part}”`).join(' or ')}. ` : ''
@@ -1294,11 +1272,9 @@ export function useDaVinciIntents() {
         const { model } = card.props
         const named = (name: string) => contacts.segments.find((segment) => segment.name.toLowerCase() === name.toLowerCase())
         const taken = named(card.props.name)
-        // The same name on other rules is another segment: it gets a number, not the first one's place. So does a sample's name.
+        // The same name on other rules is another segment: it gets a number, not the first one's place.
         const differs = !!(taken?.nextGen && model && !sameRules(taken.nextGen, model))
-        const existing = records.own.value
-          ? mySegments().find((segment) => (segment.nextGen && model ? sameRules(segment.nextGen, model) : segment.name === card.props.name))
-          : differs ? undefined : taken
+        const existing = differs ? undefined : taken
         if (existing) {
           card.props.savedSegmentId = existing.id
           return {

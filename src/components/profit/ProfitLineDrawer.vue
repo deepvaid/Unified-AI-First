@@ -4,7 +4,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import { BUSINESS } from '@/business/profile'
 import type { ProfitInputs } from '@/profit/inputs'
-import type { LineKey, Statement } from '@/profit/statement'
+import { FALLBACK_COST_SHARE, type LineKey, type Statement } from '@/profit/statement'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 
 /**
@@ -54,6 +54,8 @@ watch(() => props.line, (line) => {
 }, { immediate: true })
 
 const detail = computed(() => props.statement.detail)
+/** Nothing sold has a cost price, so there is no average to estimate from. */
+const noCostPrices = computed(() => !detail.value.cogs.known && detail.value.cogs.ratio === FALLBACK_COST_SHARE)
 const cents = formatCurrencyCents
 const dollars = (amount: number) => formatCurrency(Math.round(amount))
 const percent = (share: number) => `${(share * 100).toFixed(share * 100 >= 10 ? 0 : 1)}%`
@@ -122,8 +124,11 @@ function saveTax() {
       <p v-if="Math.round(detail.cogs.refunded)" class="profit-line__note">Includes {{ dollars(detail.cogs.refunded) }} for refunded orders whose goods did not go back into stock.</p>
       <template v-if="detail.cogs.missing.length">
         <MpAlert tone="warning" live="off" title="Some products have no cost price">
-          {{ percent(detail.cogs.coverage) }} of what was sold has a cost price behind it. The rest is estimated at
-          {{ percent(detail.cogs.ratio) }} of the selling price, the average for the products that do have one.
+          <template v-if="noCostPrices">Until one has, the cost is estimated at {{ percent(detail.cogs.ratio) }} of the selling price.</template>
+          <template v-else>
+            {{ percent(detail.cogs.coverage) }} of what was sold has a cost price behind it. The rest is estimated at
+            {{ percent(detail.cogs.ratio) }} of the selling price, the average for the products that do have one.
+          </template>
           <template #actions>
             <v-btn variant="text" size="small" :to="productsTo">Open Products</v-btn>
           </template>

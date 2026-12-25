@@ -96,8 +96,6 @@ function clearAllFilters() {
   search.value = ''
 }
 
-const hasFilters = computed(() => activeFilterEntries.value.length > 0 || Boolean(search.value.trim()))
-
 const items = computed(() => {
   const term = search.value.trim().toLowerCase()
   const folderIds = selectedFolderId.value
@@ -256,6 +254,7 @@ function doDuplicate(form: AcquisitionForm) {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="forms.length"
         v-model:search="search"
         v-model:quick-filter-value="typeFilter"
         :quick-filter="typeQuickFilter"
@@ -303,7 +302,7 @@ function doDuplicate(form: AcquisitionForm) {
       />
 
       <v-data-table
-        v-else
+        v-else-if="forms.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="items"
@@ -377,20 +376,24 @@ function doDuplicate(form: AcquisitionForm) {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="hasFilters ? 'default' : 'prominent'"
-            illustration="empty-content"
-            :icon="hasFilters ? 'search-x' : 'clipboard-list'"
-            :variant="hasFilters ? 'stack' : 'launcher'"
-            :title="hasFilters ? 'No forms match your filters' : 'No forms yet'"
-            :description="hasFilters
-              ? 'Try a different search term, or clear the filters to see every form.'
-              : 'Acquisition forms capture email sign-ups from your website — as a popup, or embedded in the page.'"
-            :action-label="hasFilters ? 'Clear filters' : 'New form'"
-            :action-icon="hasFilters ? undefined : 'plus'"
-            @action="hasFilters ? clearAllFilters() : newForm()"
+            icon="search-x"
+            title="No forms match your filters"
+            description="Try a different search term, or clear the filters to see every form."
+            action-label="Clear filters"
+            @action="clearAllFilters"
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No forms yet"
+        description="Acquisition forms capture email sign-ups from your website, as a popup or embedded in the page."
+        action-label="New form"
+        action-icon="plus"
+        @action="newForm"
+      />
     </v-card>
 
     <!-- The source replaces its own New form button with this. Floating keeps both. -->

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useAnalyticsStore, dateRangeLabel, isWithinRange, type DateRangeValue, type SalesChannel } from '@/stores/useAnalytics'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { addDays, dateSpan, getDateWindow, groupDays, groupValues, shortDate } from '@/stores/dashboards/period'
 import { localDateKey } from '@/utils/localDate'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -14,11 +14,14 @@ import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 const store = useAnalyticsStore()
-const commerce = useCommerceStore()
+const accounts = useAccountsStore()
+const { orders } = useAccountRecords(() => accounts.activeId)
+const empty = computed(() => !orders.value.length)
 const toast = useToast()
 
 // The period's orders, by where they came from. A change on the period before is shown for the
@@ -48,7 +51,7 @@ const PRESETS = {
 /** What each day's orders came to. */
 const dayTotals = computed(() => {
   const totals = new Map<string, number>()
-  for (const order of commerce.orders) totals.set(order.date, (totals.get(order.date) ?? 0) + parseFloat(order.total))
+  for (const order of orders.value) totals.set(order.date, (totals.get(order.date) ?? 0) + parseFloat(order.total))
   return totals
 })
 // Days up to a month, weeks up to four, then months. Every day of the range is in a column, a part week
@@ -142,14 +145,25 @@ const { loading } = useInitialLoad()
       title="Sales Summary"
       subtitle="Gross order totals by source, before refunds, cancellations and tax deductions. See Profit for net revenue."
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export Report</v-btn>
       </template>
     </MpPageHeader>
 
+    <v-card v-if="empty" variant="flat" border rounded="lg">
+      <MpEmptyState
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No sales yet"
+        description="Sales by day and by where they came from show here from your first order."
+        action-label="Go to sales channels"
+        @action="$router.push({ name: 'SalesChannels', params: $route.params })"
+      />
+    </v-card>
+
     <!-- KPI row -->
-    <v-row dense>
+    <v-row v-if="!empty" dense>
       <v-col cols="12" sm="6" md="3">
         <MpKpiCard
           label="Gross order value"
@@ -209,7 +223,7 @@ const { loading } = useInitialLoad()
     </MpWidgetCard>
 
     <!-- Revenue by channel -->
-    <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
+    <v-card v-if="!empty" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <div class="channel-head">
         <MpSectionHeader
           title="Revenue by Channel"

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, toRaw } from 'vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useRoute, useRouter } from 'vue-router'
 import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useTicketsStore } from '@/stores/useTickets'
 import { orderStatusOf } from '@/commerce/orderRules'
 import { orderTotal } from '@/commerce/registerSales'
-import { byDisplayDate, calendarDay } from '@/utils/displayDate'
+import { byDisplayDate, calendarDay, shortDate } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -32,14 +34,15 @@ const store = useContactsStore()
 const retail = useRetailStore()
 const toast = useToast()
 
-const commerce = useCommerceStore()
+/** `own`: someone signed up for the account, so there is no sample history: only what is on record. */
+const { own, contacts, orders } = useAccountRecords(() => useAccountsStore().activeId)
 const contactId = computed(() => Number(route.params.id))
-const contact = computed(() => store.getContactById(contactId.value))
+const contact = computed(() => contacts.value.find((c) => c.id === contactId.value))
 const detail = computed(() => store.getContactDetail(contactId.value))
 /** The contact's orders on record in Commerce, online and at a register, then their sample history. */
 const contactOrders = computed(() => {
   const email = contact.value?.email.trim().toLowerCase()
-  const placed = commerce.orders
+  const placed = orders.value
     .filter((o) => o.pos?.customerId === contactId.value || (!!email && o.customer.email.toLowerCase() === email))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
     .map((o) => ({
@@ -65,11 +68,13 @@ function newestFirst<T extends { date: string }>(rows: T[]): T[] {
 
 /** What a contact who has ordered brings in and how often they order, over everyone in Contacts. */
 const averageBuyer = (() => {
-  const buyers = toRaw(store.contacts).filter((c) => c.orders > 0)
+  const buyers = toRaw(contacts.value).filter((c) => c.orders > 0)
   const each = (sum: number) => sum / Math.max(1, buyers.length)
   return {
     value: each(buyers.reduce((sum, c) => sum + parseFloat(c.revenue), 0)),
     orders: each(buyers.reduce((sum, c) => sum + c.orders, 0)),
+    /** A first buyer has nobody to be compared with. */
+    shown: !own.value || buyers.length > 1,
   }
 })()
 /** The contact's own figure. One whose orders on record were not all counted on it (a trade buyer's) has what those come to. */
@@ -140,6 +145,12 @@ function removeContactTag(tag: string) {
   toast.success('Tag removed')
 }
 
+/** Kept with the contact in an account of someone's own. */
+function setDoNot(key: 'doNotEmail' | 'doNotSms', on: boolean | null) {
+  if (detail.value) detail.value[key] = on === true
+  if (own.value) store.updateContact(contactId.value, { [key]: on === true })
+}
+
 // Tab state
 const activeTab = ref('overview')
 const engagementSubTab = ref('emails')
@@ -206,13 +217,29 @@ const initials = computed(() => {
 const campaigns = computed(() => [...(detail.value?.campaigns ?? [])].sort((a, b) => byDisplayDate(b.sentDate, a.sentDate)))
 const emailCampaigns = computed(() => campaigns.value.filter(c => c.type === 'email'))
 const smsCampaigns = computed(() => campaigns.value.filter(c => c.type === 'sms'))
-const tickets = computed(() => newestFirst(detail.value?.tickets ?? []))
+const tickets = computed(() => {
+  if (!own.value) return newestFirst(detail.value?.tickets ?? [])
+  const email = contact.value?.email.trim().toLowerCase()
+  return newestFirst(useTicketsStore().tickets
+    .filter((ticket) => !!email && ticket.customerEmail.toLowerCase() === email)
+    .map(({ id, subject, status, priority, createdAt, assignee }) => ({ id, subject, status, priority, date: shortDate(createdAt), assignee: assignee || 'Unassigned' })))
+})
 const abandonedCarts = computed(() => newestFirst(detail.value?.abandonedCarts ?? []))
 
 /** What the contact did with emails, or their tickets, whichever is chosen. */
 const engagementFigures = computed(() => {
   const e = detail.value?.engagement
   if (!e) return []
+  if (own.value) {
+    if (engagementSubTab.value === 'emails' || !tickets.value.length) return []
+    const being = (...statuses: string[]) => tickets.value.filter((ticket) => statuses.includes(ticket.status)).length
+    return [
+      { label: 'Total', value: tickets.value.length },
+      { label: 'Open', value: being('Open') },
+      { label: 'Solved', value: being('Solved', 'Closed') },
+      { label: 'On hold', value: being('On Hold') },
+    ]
+  }
   return engagementSubTab.value === 'emails'
     ? [
         { label: 'Sends', value: e.email.sends },
@@ -328,7 +355,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
           </div>
 
           <!-- Score bar -->
-          <div class="px-5 mb-4">
+          <div v-if="!own || contact.score" class="px-5 mb-4">
             <div class="d-flex align-center justify-space-between mb-1">
               <span class="text-caption text-medium-emphasis font-weight-medium">Contact Score</span>
               <span class="text-caption font-weight-bold" :class="contact.score >= 70 ? 'text-success' : contact.score >= 40 ? 'text-warning' : 'text-error'">{{ contact.score }}/100</span>
@@ -456,11 +483,11 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-body-2">Add to Do Not Email List</span>
-            <v-switch v-model="detail.doNotEmail" aria-label="Add to Do Not Email List" hide-details density="compact" />
+            <v-switch :model-value="detail.doNotEmail" @update:model-value="setDoNot('doNotEmail', $event)" aria-label="Add to Do Not Email List" hide-details density="compact" />
           </div>
           <div class="d-flex align-center justify-space-between mb-3">
             <span class="text-body-2">Add to Do Not SMS List</span>
-            <v-switch v-model="detail.doNotSms" aria-label="Add to Do Not SMS List" hide-details density="compact" />
+            <v-switch :model-value="detail.doNotSms" @update:model-value="setDoNot('doNotSms', $event)" aria-label="Add to Do Not SMS List" hide-details density="compact" />
           </div>
 
           <div class="d-flex align-center gap-4">
@@ -495,15 +522,15 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
             <div class="d-flex flex-column gap-5 pa-1">
 
               <!-- KPI Grid — four headline metrics; ticket counts live in Engagement > Tickets -->
-              <v-row dense>
-                <v-col cols="6" lg="3">
+              <v-row v-if="!own || contactOrders.length" dense>
+                <v-col v-if="!own" cols="6" lg="3">
                   <MpKpiCard label="Response Rate" :value="detail.responseRate.email" icon="mail" color="primary" class="h-100">
                     <div class="text-body-2 text-medium-emphasis mt-1">{{ detail.responseRate.sms }} SMS</div>
                   </MpKpiCard>
                 </v-col>
-                <v-col cols="6" lg="3"><MpKpiCard label="Ideal Response Time" :value="detail.idealResponseTime" icon="clock" color="info" class="h-100" /></v-col>
-                <v-col cols="6" lg="3"><MpKpiCard label="Lifetime Value" :value="formatCurrencyCents(lifetimeValue)" icon="banknote" color="success" :sub-stat="`vs. ${formatCurrency(averageBuyer.value)} for the average buyer`" class="h-100" /></v-col>
-                <v-col cols="6" lg="3"><MpKpiCard label="Number of Orders" :value="contactOrders.length" icon="shopping-cart" color="secondary" :sub-stat="`vs. ${averageBuyer.orders.toFixed(1)} for the average buyer`" class="h-100" /></v-col>
+                <v-col v-if="!own" cols="6" lg="3"><MpKpiCard label="Ideal Response Time" :value="detail.idealResponseTime" icon="clock" color="info" class="h-100" /></v-col>
+                <v-col cols="6" :lg="own ? 6 : 3"><MpKpiCard label="Lifetime Value" :value="formatCurrencyCents(lifetimeValue)" icon="banknote" color="success" :sub-stat="averageBuyer.shown ? `vs. ${formatCurrency(averageBuyer.value)} for the average buyer` : undefined" class="h-100" /></v-col>
+                <v-col cols="6" :lg="own ? 6 : 3"><MpKpiCard label="Number of Orders" :value="contactOrders.length" icon="shopping-cart" color="secondary" :sub-stat="averageBuyer.shown ? `vs. ${averageBuyer.orders.toFixed(1)} for the average buyer` : undefined" class="h-100" /></v-col>
               </v-row>
 
               <!-- Customer Engagement Section -->
@@ -515,7 +542,10 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                   <v-tab value="tickets">Tickets</v-tab>
                 </v-tabs>
 
-                <dl class="ce-stats">
+                <p v-if="!engagementFigures.length" class="text-body-2 text-medium-emphasis mb-6">
+                  {{ engagementSubTab === 'emails' ? 'No email has been sent to this contact yet.' : 'This contact has no support tickets.' }}
+                </p>
+                <dl v-else class="ce-stats">
                   <div v-for="figure in engagementFigures" :key="figure.label">
                     <dt class="ce-stat__label">{{ figure.label }}</dt>
                     <dd class="ce-stat__value">
@@ -528,7 +558,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 <!-- History Timeline -->
                 <div class="d-flex align-center justify-space-between mb-3">
                   <div class="mp-section-title">History Timeline</div>
-                  <span class="mp-meta-label text-medium-emphasis">{{ timeline.length }} events</span>
+                  <span class="mp-meta-label text-medium-emphasis">{{ timeline.length }} {{ timeline.length === 1 ? 'event' : 'events' }}</span>
                 </div>
                 <div class="ce-timeline">
                   <div v-for="(entry, idx) in visibleTimeline" :key="entry.id" class="ce-event">
@@ -562,7 +592,8 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 <div class="dc-insights">
                   <div>
                     <div class="dc-sublabel mb-2">eRFM Customer Group</div>
-                    <dl class="mp-label-value dc-label-value">
+                    <div v-if="own" class="text-body-2 text-medium-emphasis">No group yet. It comes from what the contact opens and buys.</div>
+                    <dl v-else class="mp-label-value dc-label-value">
                       <div>
                         <dt>RFM group</dt>
                         <dd>{{ detail.erfm.rfmGroup }}</dd>
@@ -643,7 +674,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
           <!-- ─── TICKETS TAB ───────────────────────────────────────────── -->
           <v-window-item value="tickets">
             <div class="pa-1">
-              <v-card v-if="detail.tickets.length" flat border rounded="lg">
+              <v-card v-if="tickets.length" flat border rounded="lg">
                 <v-data-table
                   :headers="visibleTicketHeaders"
                   :items="tickets"

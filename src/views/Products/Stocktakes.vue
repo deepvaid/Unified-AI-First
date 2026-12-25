@@ -49,7 +49,7 @@ const props = defineProps<{
 }>()
 const store = useCommerceStore()
 const route = useRoute()
-const { inventory } = useAccountRecords(() => String(route.params.accountId ?? '2000290'))
+const { own, inventory, stocktakes } = useAccountRecords(() => String(route.params.accountId ?? '2000290'))
 const { xs } = useDisplay()
 const router = useRouter()
 const toast = useToast()
@@ -107,7 +107,7 @@ const scope = ref('Full location')
 const category = ref('')
 const selected = ref<string[]>([])
 const blind = ref(false)
-const take = computed(() => props.visible ? store.stocktakes.find(t => t.id === route.query.count) : undefined)
+const take = computed(() => props.visible ? stocktakes.value.find(t => t.id === route.query.count) : undefined)
 const editing = computed(() => take.value?.status === 'In progress')
 const reviewing = computed(() => take.value?.status === 'In review')
 const waiting = computed(() => take.value?.status === 'Awaiting approval')
@@ -174,7 +174,9 @@ function actionLabel(t: Pick<Stocktake, 'recount'> & { status: string }) {
   if (t.status === 'In progress') return t.recount ? 'Recount' : 'Resume'
   return t.status === 'In review' ? 'Review' : t.status === 'Awaiting approval' && props.mayApprove ? 'Approve' : 'View'
 }
-const list = computed(() => store.stocktakes.map(t => ({ ...t, site: site(t.location), done: progress(t.lines).done,
+/** Nothing counted yet in an account someone signed up for, which has none of the demo company's sample counts to try. */
+const none = computed(() => own.value && !stocktakes.value.length)
+const list = computed(() => stocktakes.value.map(t => ({ ...t, site: site(t.location), done: progress(t.lines).done,
   ...(isAdjustment(t) ? { scope: `Take ${unitsOff(t)} off · ${t.note}`, status: adjustmentStatus(t) } : {}) }))
   .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || Number(b.status === 'Awaiting approval') - Number(a.status === 'Awaiting approval')))
 const tableHeaders = computed(() => [
@@ -218,7 +220,8 @@ watch(() => take.value?.id, () => {
 watch(() => [take.value?.id, take.value?.status], () => void keepFocusOnPage())
 function create(sample = false) {
   name.value = ''
-  location.value = sample ? 'loc-bondi' : props.locations[0]?.id ?? ''
+  // Where there is something to count, or a sheet would open empty.
+  location.value = sample ? 'loc-bondi' : (props.locations.find(l => countable.value.some(row => l.id in row.stockByLocation)) ?? props.locations[0])?.id ?? ''
   scope.value = sample ? 'Category' : 'Full location'
   category.value = sample ? 'Retail POS' : ''
   selected.value = []
@@ -448,7 +451,7 @@ defineExpose({ create, exportReport })
 <template>
   <template v-if="visible">
     <template v-if="!take">
-      <v-card v-if="!xs || !list.length" flat border rounded="lg" class="mp-card-inset d-flex flex-wrap align-center ga-4">
+      <v-card v-if="!own && (!xs || !list.length)" flat border rounded="lg" class="mp-card-inset d-flex flex-wrap align-center ga-4">
         <v-avatar color="primary" variant="tonal" rounded="lg"><v-icon>clipboard-list</v-icon></v-avatar>
         <div class="flex-grow-1">
           <h2 class="text-h6">Count stock by location</h2>
@@ -460,9 +463,9 @@ defineExpose({ create, exportReport })
         </div>
       </v-card>
       <v-card flat border rounded="lg">
-        <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="kinds" :quick-filter="list.some(isAdjustment) ? KIND_FILTER : undefined" :active-filters="kindFilters"
+        <MpDataTableToolbar v-if="!none" v-model:search="search" v-model:quick-filter-value="kinds" :quick-filter="list.some(isAdjustment) ? KIND_FILTER : undefined" :active-filters="kindFilters"
           title="Stocktakes" search-placeholder="Search stocktakes" :total-count="matchingCounts.length" @remove-filter="kinds = []" @clear-filters="kinds = []" />
-        <v-data-table :items="matchingCounts" :headers="tableHeaders" density="comfortable" class="mp-table">
+        <v-data-table :items="matchingCounts" :headers="tableHeaders" :hide-default-header="none" :hide-default-footer="none" density="comfortable" class="mp-table">
           <template #item.id="{ item }">
             <div class="py-2">
               <router-link class="mp-link font-weight-medium" :class="{ 'text-break': !shows('status') }" :to="{ query: { view: 'stocktakes', count: item.id } }">{{ item.name || item.id }}</router-link>
@@ -492,7 +495,10 @@ defineExpose({ create, exportReport })
             <MpEmptyState
               :emphasis="search || kinds.length ? 'default' : 'prominent'"
               illustration="empty-products" icon="clipboard-list" :title="search || kinds.length ? 'No matching stocktakes' : 'No stocktakes yet'"
-              :description="search || kinds.length ? 'Try another name, location, type or stocktake ID.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'" />
+              :description="search || kinds.length ? 'Try another name, location, type or stocktake ID.' : own ? 'Count what is on your shelves, then correct the stock from it.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'"
+              :action-label="none && countable.length ? 'New stocktake' : undefined"
+              action-icon="clipboard-list"
+              @action="create()" />
           </template>
         </v-data-table>
       </v-card>

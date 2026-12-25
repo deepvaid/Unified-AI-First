@@ -14,6 +14,7 @@ import ProfitByScopeTable from '@/components/profit/ProfitByScopeTable.vue'
 import ProfitLineDrawer from '@/components/profit/ProfitLineDrawer.vue'
 import ProfitOperatingCosts from '@/components/profit/ProfitOperatingCosts.vue'
 import ProfitStatement from '@/components/profit/ProfitStatement.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { ACCOUNTING_PROVIDERS, accountingName, draftChanged, replacedBySample, type AccountingProvider, type CostsDraft, type OperatingCosts } from '@/profit/inputs'
@@ -28,6 +29,8 @@ import ProfitOverview from './ProfitOverview.vue'
 // src/profit/, the figures in src/stores/useProfit.ts.
 const profit = useProfitStore()
 const accounts = useAccountsStore()
+const { orders } = useAccountRecords(() => accounts.activeId)
+const empty = computed(() => !orders.value.length)
 const toast = useToast()
 
 const { xs } = useDisplay()
@@ -200,21 +203,32 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
 <template>
   <div class="profit-report d-flex flex-column gap-5">
     <MpPageHeader title="Profit" subtitle="Track business goals and review revenue, costs and profit by sales channel and store">
-      <template v-if="tab === 'statement'" #actions>
+      <template v-if="tab === 'statement' && !empty" #actions>
         <MpSegmentedControl v-model="periodKey" :items="PERIODS" ariaLabel="Period" />
       </template>
-      <template #tabs>
+      <template v-if="!empty" #tabs>
         <MpFilterTabs :model-value="tab" :tabs="TABS" aria-label="Profit views" controls-id="profit-tab-panel" @update:model-value="tab = $event as Tab" />
       </template>
     </MpPageHeader>
 
-    <ProfitOverview v-if="tab === 'overview'" id="profit-tab-panel" @edit-costs="editCosts" />
+    <v-card v-if="empty" flat border rounded="lg">
+      <MpEmptyState
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No profit to work out yet"
+        description="Revenue, costs and what is left of them show here from your first order. You add running costs and goals then."
+        action-label="Go to sales channels"
+        @action="$router.push({ name: 'SalesChannels', params: { accountId } })"
+      />
+    </v-card>
+
+    <ProfitOverview v-else-if="tab === 'overview'" id="profit-tab-panel" @edit-costs="editCosts" />
 
     <div v-else id="profit-tab-panel" class="d-flex flex-column gap-5">
       <MpSegmentedControl v-model="scope" :items="SCOPES" ariaLabel="Show profit for" class="align-self-start" />
 
-      <p v-if="window === 'goal' && !split" class="text-body-2 text-medium-emphasis">
-        {{ period }} · Monthly operating costs are prorated through today.
+      <p v-if="(window === 'goal' || (accounts.signedUp && window === 0)) && !split" class="text-body-2 text-medium-emphasis">
+        {{ period }} · Monthly operating costs are prorated {{ accounts.signedUp ? 'from your first sale ' : '' }}through today.
       </p>
       <!-- Every sales channel, or every store, side by side. -->
       <ProfitByScopeTable v-if="split" :groups="groups" :by="split" :selected="selected" :period="period" @select="choose" />
@@ -243,6 +257,7 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
           v-model:draft="draft"
           :operating="profit.inputs.operating"
           :accounting="connected"
+          :sample="!accounts.signedUp"
           @save="saveOperating"
           @fill-sample="replaced ? (confirmSample = true) : fillSample()"
           @clear="confirmClear = true"

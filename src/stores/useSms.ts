@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
+import { keepOwnRows } from '@/stores/ownRows'
 import { isSmsCampaign } from '@/marketing/storage'
 import { isEditable, isWaiting, sendProgress } from '@/marketing/campaignRules'
 import { nextOccurrence } from '@/utils/sampleDates'
@@ -252,6 +253,8 @@ export const useSmsStore = defineStore('sms', () => {
   function deleteTransactionalEmails(ids: number[]) {
     transactionalEmails.value = transactionalEmails.value.filter(f => !ids.includes(f.id))
   }
+
+  keepOwnRows('transactional', { transactionalSms, transactionalEmails })
 
   return {
     transactionalSms, smsCampaigns, transactionalEmails,

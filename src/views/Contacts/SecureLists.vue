@@ -68,7 +68,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Secure Lists"
-      :subtitle="`${store.secureLists.length} secure lists`"
+      :subtitle="store.secureLists.length ? `${store.secureLists.length} ${store.secureLists.length === 1 ? 'secure list' : 'secure lists'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">New Secure List</v-btn>
@@ -77,6 +77,7 @@ function confirmDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.secureLists.length"
         v-model:search="search"
         title="All Secure Lists"
         :total-count="shownLists.length"
@@ -84,7 +85,7 @@ function confirmDelete() {
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="4" />
 
-      <v-data-table v-else
+      <v-data-table v-else-if="store.secureLists.length"
         :headers="visibleHeaders"
         :items="shownLists"
         :search="search"
@@ -108,11 +109,10 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-contacts"
             icon="shield"
-            :title="search ? 'No secure lists match your search' : 'No secure lists yet'"
-            :description="search ? 'Try a different search term.' : 'Create a secure list to restrict access to sensitive contacts.'"
+            title="No secure lists match your search"
+            description="Try a different search term."
             action-label="New Secure List"
             action-icon="plus"
             class="py-10"
@@ -120,6 +120,17 @@ function confirmDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-contacts"
+        title="No secure lists yet"
+        description="Create a secure list to restrict access to sensitive contacts."
+        action-label="New Secure List"
+        action-icon="plus"
+        class="py-10"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Create / edit secure list -->

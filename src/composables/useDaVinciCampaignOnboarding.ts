@@ -4,6 +4,7 @@ import { useCampaignsStore, type CampaignDraftInput } from '@/stores/useCampaign
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { useContactsStore } from '@/stores/useContacts'
 import { useContentStore } from '@/stores/useContent'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import {
   isStartedCampaignStage,
@@ -17,6 +18,7 @@ import { useCopilotStore, type CampaignOnboardingProps } from '@/stores/useCopil
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
 import { campaignCopy, isTextCampaign, objectiveKey, OBJECTIVE_LABELS, readCampaignDetails, readCampaignRequest } from '@/davinci/campaignBrief'
 import { audienceMeant, audiencesNamed, briefTurn } from '@/davinci/campaignTurn'
+import { senderOf } from '@/marketing/sender'
 import { isEditable, isWaiting } from '@/marketing/campaignRules'
 import { usePlgStore } from '@/stores/usePlg'
 import type {
@@ -277,6 +279,7 @@ export function useDaVinciCampaignOnboarding() {
       : cdp.lists[0]
     const first = isFirstCampaign()
     const copy = copyOf(active.brief)
+    const sender = senderOf(useAccountsStore().activeAccount)
 
     return {
       kind: 'email',
@@ -288,12 +291,12 @@ export function useDaVinciCampaignOnboarding() {
       audienceListIds: audience.kind === 'list' ? [audience.id] : [],
       audienceSegmentIds: audience.kind === 'segment' ? [audience.id] : [],
       audienceTableIds: [],
-      brand: selectedList?.brand ?? 'Maropost',
-      senderName: selectedList?.fromName ?? 'Maropost Store',
-      senderEmail: selectedList?.fromEmail ?? 'hello@maropoststore.com',
-      replyTo: selectedList?.replyTo ?? 'support@maropoststore.com',
+      brand: selectedList?.brand ?? sender.brands[0]!,
+      senderName: selectedList?.fromName ?? sender.name,
+      senderEmail: selectedList?.fromEmail ?? sender.email,
+      replyTo: selectedList?.replyTo ?? sender.replyTo,
       language: 'English (US)',
-      address: selectedList?.address ?? '100 King St, Sydney NSW 2000',
+      address: selectedList?.address ?? sender.address,
       suppressListIds: [],
       suppressJourneyIds: [],
       suppressSegmentIds: [],

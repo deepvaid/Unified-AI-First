@@ -5,6 +5,7 @@ import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { WEBHOOK_EVENTS, webhookUrlProblem } from '@/settings/accountSetup'
@@ -63,7 +64,7 @@ function deleteWebhook() {
     />
 
     <SettingsSection title="Webhooks" description="Each one is called as soon as one of its events happens.">
-      <template #actions>
+      <template v-if="store.setup.webhooks.length" #actions>
         <v-btn variant="outlined" prepend-icon="plus" class="text-none" @click="openWebhook()">Add Webhook</v-btn>
       </template>
 
@@ -91,7 +92,16 @@ function deleteWebhook() {
           </div>
         </div>
       </div>
-      <p v-else class="text-body-2 text-medium-emphasis mb-0">No webhooks.</p>
+      <MpEmptyState
+        v-else
+        icon="webhook"
+        :heading-level="3"
+        title="No webhooks yet"
+        description="Add one to tell your own systems about new contacts, orders and deliveries."
+        action-label="Add Webhook"
+        action-icon="plus"
+        @action="openWebhook()"
+      />
     </SettingsSection>
   </div>
 

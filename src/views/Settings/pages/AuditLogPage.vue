@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -8,6 +9,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useRbacStore } from '@/stores/useRbac'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -16,6 +18,8 @@ import { ACCESS_DENIED_COPY, AUDIT_ACTION_META, type AuditAction, type AuditEven
 import { matchingRows } from '@/utils/matchingCount'
 
 const rbac = useRbacStore()
+const accounts = useAccountsStore()
+const router = useRouter()
 const { loading } = useInitialLoad()
 
 const search = ref('')
@@ -169,10 +173,11 @@ function actionMeta(event: AuditEvent) {
     </template>
 
     <template v-else>
-      <MpFilterTabs v-model="targetTab" :tabs="tabs" aria-label="Filter audit events by target" controls-id="audit-table" />
+      <MpFilterTabs v-if="rbac.events.length" v-model="targetTab" :tabs="tabs" aria-label="Filter audit events by target" controls-id="audit-table" />
 
       <v-card id="audit-table" variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
         <MpDataTableToolbar
+        v-if="rbac.events.length"
         v-model:quick-filter-value="actionFilter"
         :quick-filter="actionQuickFilter"
           v-model:search="search"
@@ -205,7 +210,7 @@ function actionMeta(event: AuditEvent) {
         <MpTableSkeleton v-if="loading" :rows="8" :columns="5" />
 
         <v-data-table
-          v-else
+          v-else-if="rbac.events.length"
           :headers="visibleHeaders"
           :items="shownEvents"
           :search="search"
@@ -262,20 +267,23 @@ function actionMeta(event: AuditEvent) {
 
           <template #no-data>
             <MpEmptyState
-              v-if="search || activeFilterEntries.length || targetTab !== 'all'"
               icon="search"
               title="No events match"
               description="Try a different search, filter, or period."
             />
-            <MpEmptyState
-              v-else
-              emphasis="prominent"
-              illustration="empty-generic"
-              title="No activity yet"
-              description="Access changes — invitations, role assignments, and role edits — will appear here."
-            />
           </template>
         </v-data-table>
+
+        <MpEmptyState
+          v-else
+          emphasis="prominent"
+          illustration="empty-generic"
+          title="No activity yet"
+          description="Each invitation, role change and new role shows here, with who made it and when."
+          action-label="Invite users"
+          action-icon="user-plus"
+          @action="router.push({ name: 'SettingsUsersPermissions', params: { accountId: accounts.activeId } })"
+        />
       </v-card>
     </template>
   </div>

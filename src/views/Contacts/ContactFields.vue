@@ -155,7 +155,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Contact fields"
-      :subtitle="`${store.fields.length} custom fields · ${store.defaultFields.length} default fields`"
+      :subtitle="`${store.fields.length} custom ${store.fields.length === 1 ? 'field' : 'fields'} · ${store.defaultFields.length} default fields`"
     >
       <template #actions>
         <v-btn
@@ -175,7 +175,7 @@ function confirmDelete() {
 
     <!-- Datetime storage note. The source repeats this on both tabs, including
          the one where no datetime field can exist. -->
-    <p v-if="tab === 'custom'" class="text-caption text-medium-emphasis mb-0">
+    <p v-if="tab === 'custom' && store.fields.length" class="text-caption text-medium-emphasis mb-0">
       Datetime fields are stored and processed in Eastern Time (ET).
     </p>
 
@@ -188,6 +188,7 @@ function confirmDelete() {
       class="flex-grow-1 d-flex flex-column overflow-hidden"
     >
       <MpDataTableToolbar
+        v-if="store.fields.length"
         v-model:search="search"
         title="Custom fields"
         :total-count="shownFields.length"
@@ -195,7 +196,7 @@ function confirmDelete() {
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
-      <v-data-table v-else
+      <v-data-table v-else-if="store.fields.length"
         :headers="visibleHeaders"
         :items="shownFields"
         :search="search"
@@ -239,11 +240,10 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-contacts"
             icon="list"
-            :title="search ? 'No fields match your search' : 'No custom fields yet'"
-            :description="search ? 'Try a different search term.' : 'Add a custom field to capture more contact data.'"
+            title="No fields match your search"
+            description="Try a different search term."
             action-label="Add field"
             action-icon="plus"
             class="py-10"
@@ -251,6 +251,17 @@ function confirmDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-contacts"
+        title="No custom fields yet"
+        description="Add a custom field to capture more contact data."
+        action-label="Add field"
+        action-icon="plus"
+        class="py-10"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Default fields: built in, so name and type are fixed and only the

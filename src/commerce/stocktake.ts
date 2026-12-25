@@ -62,6 +62,8 @@ export interface Stocktake {
   /** An adjustment: what the sender added to their reason (`note`), and what the approver said on declining it. */
   comment?: string
   answer?: string
+  /** The account someone signed up for that it was made in. Absent: the demo company's. */
+  accountId?: string
 }
 export interface Movement {
   at: string
@@ -77,6 +79,8 @@ export interface Movement {
   after: number
   reason: string
   reference?: string
+  /** As on a stocktake. */
+  accountId?: string
 }
 
 export function stockStatus(n: number) {

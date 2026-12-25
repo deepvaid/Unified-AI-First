@@ -45,12 +45,13 @@ function restore(c: Chatbot) { cb.restore(c.id) }
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Archived Chatbots"
-      :subtitle="`${archivedCount} chatbot${archivedCount === 1 ? '' : 's'}`"
+      :subtitle="archivedCount ? `${archivedCount} chatbot${archivedCount === 1 ? '' : 's'}` : undefined"
       :back-to="links.list(accountId)"
     />
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="archivedCount"
         v-model:search="search"
         title="Archived"
         search-placeholder="Search archived chatbots..."

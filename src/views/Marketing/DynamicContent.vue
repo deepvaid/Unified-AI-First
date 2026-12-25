@@ -70,7 +70,7 @@ function doArchive() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Dynamic Content"
-      :subtitle="`${rows.length} dynamic content blocks`"
+      :subtitle="rows.length ? `${rows.length} ${rows.length === 1 ? 'dynamic content block' : 'dynamic content blocks'}` : undefined"
     >
       <template #actions>
         <v-btn variant="text" prepend-icon="archive" class="text-none" @click="viewArchives">View Archives</v-btn>
@@ -80,13 +80,14 @@ function doArchive() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="rows.length"
         v-model:search="search"
         title="Dynamic content"
         search-placeholder="Search dynamic content"
         :total-count="shownRows.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table v-if="rows.length" :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <button type="button" class="dc-name" @click="openEditor(item)">{{ item.name }}</button>
         </template>
@@ -100,18 +101,19 @@ function doArchive() {
           </MpRowActionsMenu>
         </template>
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
-            illustration="empty-content"
-            icon="shuffle"
-            :title="search ? 'No dynamic content matches your search' : 'No dynamic content yet'"
-            :description="search ? 'Try a different search term.' : 'Show different email content to different segments from a single block.'"
-            :action-label="!search ? 'New Dynamic Content' : undefined"
-            action-icon="plus"
-            @action="openEditor()"
-          />
+          <MpEmptyState icon="shuffle" title="No dynamic content matches your search" description="Try a different search term." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No dynamic content yet"
+        description="Show different email content to different segments from a single block."
+        action-label="New Dynamic Content"
+        action-icon="plus"
+        @action="openEditor()"
+      />
     </v-card>
 
     <MpConfirmDialog

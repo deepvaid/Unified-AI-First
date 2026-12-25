@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { FormTemplate } from '@/marketing/formTemplates'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { isDarkPage } from '@/stores/useLandingPages'
+import { keepOwnRows } from '@/stores/ownRows'
 
 export type FormType = 'Popup' | 'Embedded'
 export type FormStatus = 'Draft' | 'Active' | 'Published' | 'Paused'
@@ -98,7 +101,7 @@ export interface AcquisitionForm {
   thankYouBlocks: FormBlock[]
 }
 
-export const SUBSCRIPTION_LISTS = [
+const SUBSCRIPTION_LISTS = [
   { id: 'newsletter', name: 'Newsletter Subscribers', count: 48213 },
   { id: 'vip', name: 'VIP Customer Circle', count: 5120 },
   { id: 'master', name: 'Master Subscriber List', count: 92044 },
@@ -117,10 +120,12 @@ export const POPUP_POSITIONS: { value: PopupPosition; label: string }[] = [
   { value: 'bar-top', label: 'Bar — Top' },
 ]
 
+// A kept form brings its blocks' ids back after a reload, so the ones made now carry this load's mark.
+const thisLoad = Date.now().toString(36)
 let blockSeq = 0
 function makeBlockId() {
   blockSeq += 1
-  return `fb${blockSeq}`
+  return `fb${thisLoad}-${blockSeq}`
 }
 
 export function defaultFormBlock(type: FormBlockType): FormBlock {
@@ -403,6 +408,11 @@ export const useFormsStore = defineStore('forms', () => {
     }),
   ])
 
+  /** The lists a form can add people to: in an account someone signed up for, its own contact lists. */
+  const subscriptionLists = computed(() => (useAccountsStore().signedUp
+    ? useCdpEntitiesStore().lists.map(({ id, name, count }) => ({ id: String(id), name, count }))
+    : SUBSCRIPTION_LISTS))
+
   function nextId() {
     return Math.max(0, ...forms.value.map(f => f.id)) + 1
   }
@@ -496,8 +506,10 @@ export const useFormsStore = defineStore('forms', () => {
     for (const f of forms.value) if (ids.includes(f.id)) f.folderId = folderId
   }
 
+  keepOwnRows('forms', { forms })
+
   return {
-    forms, getForm, createForm, updateForm, publish, duplicate, remove,
+    forms, subscriptionLists, getForm, createForm, updateForm, publish, duplicate, remove,
     setStatus, setEnabled, moveToFolder,
   }
 })

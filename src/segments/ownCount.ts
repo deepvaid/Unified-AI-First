@@ -3,7 +3,7 @@
 // account someone has just signed up for has a handful, and what each has done is on record. Pure, unit-tested
 // under `node --test` (tests/segments/ownCount.test.ts).
 
-import { usesAmount, usesFrequency, type SegmentBuilderModel, type StoredCriterion } from './model.ts'
+import { usesAmount, usesFrequency, type Segment, type SegmentBuilderModel, type SegmentCriterion, type SegmentMatchLogic, type StoredCriterion } from './model.ts'
 
 export interface OwnContact {
   email: string
@@ -11,6 +11,18 @@ export interface OwnContact {
   createdAt: string
   /** Its orders: the day of each, and what it came to. */
   orders: { date: string; total: number }[]
+  /** What else is on record, where it is: the rules that ask for it find nobody without it. */
+  firstName?: string
+  lastName?: string
+  phone?: string
+  company?: string
+  location?: string
+  lastActive?: string
+  subscribed?: boolean
+  tags?: string[]
+  /** The list it is on, and what it opted in to there. */
+  list?: { name: string; email: boolean; sms: boolean }
+  customFields?: Record<string, string | boolean>
 }
 
 const DAY = 86_400_000
@@ -46,6 +58,61 @@ function dayFits(window: string, day: string, value: string, valueTo: string, to
   }
 }
 
+/** Whether a field's own value fits: "Contains", "Is At Least", "Before", "YES (True)". */
+function attributeFits(c: StoredCriterion, held: string | boolean | undefined, today: string): boolean {
+  if (c.operator === 'YES (True)' || c.operator === 'NO (False)') return (held === true || held === 'True') === (c.operator === 'YES (True)')
+  const has = String(held ?? '').trim().toLowerCase()
+  const asked = c.value.trim().toLowerCase()
+  const oneOf = asked.split(',').map((part) => part.trim()).includes(has)
+  const same = has === asked || (!!has && !!asked && numberIn(has) === numberIn(asked))
+  switch (c.operator) {
+    case 'Is Null': return !has
+    case 'Is Not Null': return !!has
+    case 'Contains': return !!has && has.includes(asked)
+    case 'Does Not Contain': return !has.includes(asked)
+    case 'Equals': return same
+    case 'Is Not':
+    case 'Does Not Equal': return !same
+    case 'Begins With': return !!has && has.startsWith(asked)
+    case 'Does Not Begin With': return !has.startsWith(asked)
+    case 'Ends With': return !!has && has.endsWith(asked)
+    case 'Does Not End With': return !has.endsWith(asked)
+    case 'Is In': return !!has && oneOf
+    case 'Is Not In': return !oneOf
+  }
+  if (!has) return false
+  switch (c.operator) {
+    case 'Is Less Than': return numberIn(has) < numberIn(asked)
+    case 'Is At Most': return numberIn(has) <= numberIn(asked)
+    case 'Is Greater Than': return numberIn(has) > numberIn(asked)
+    case 'Is At Least': return numberIn(has) >= numberIn(asked)
+    case 'Is Between': return numberIn(has) >= numberIn(asked) && numberIn(has) <= numberIn(c.valueTo)
+    case 'Anniversary Of': return has.slice(5) === asked.slice(5)
+    case 'In The Next': return daysAgo(has, today) <= 0 && -daysAgo(has, today) <= numberIn(asked)
+    default: return dayFits(c.operator, has, c.value, c.valueTo, today)
+  }
+}
+
+/** The Lists rule: on the list it names (or any), and opted in to what it asks for. */
+function listFits(c: StoredCriterion, { list, subscribed }: OwnContact): boolean {
+  const on = !!list && (c.listName === 'Any List' || c.listName === list.name)
+  if (c.subscriptionStatus === 'Never Subscribed To') return !on
+  const optedIn = on && subscribed !== false && (c.subscriptionType === 'Email' ? list.email : c.subscriptionType === 'SMS' ? list.sms : list.email || list.sms)
+  return c.subscriptionStatus === 'Unsubscribed From' ? on && !optedIn : optedIn
+}
+
+function attributeOf(field: string, contact: OwnContact): string | boolean | undefined {
+  switch (field) {
+    case 'created_at': return contact.createdAt
+    case 'domain name': return contact.email.split('@')[1]
+    case 'email': return contact.email
+    case 'first_name': return contact.firstName
+    case 'last_name': return contact.lastName
+    case 'Phone Number': return contact.phone
+    default: return contact.customFields?.[field]
+  }
+}
+
 function timesFit(c: StoredCriterion, times: number): boolean {
   const n = numberIn(c.frequencyValue)
   switch (c.frequency) {
@@ -60,19 +127,50 @@ function fits(c: StoredCriterion, contact: OwnContact, today: string): boolean {
   if (c.field === 'Lifetime Value') return amountFits(c.monetaryOperator, contact.orders.reduce((sum, order) => sum + order.total, 0), numberIn(c.monetaryValue))
   if (usesFrequency(c)) {
     // Orders are what such an account has on record. It has sent nothing, so no email or text was opened or clicked.
-    const orders = c.field !== 'Placed Orders' ? [] : contact.orders.filter((order) =>
+    const orders = c.field !== 'Placed Orders' && c.field !== 'Purchased Product' ? [] : contact.orders.filter((order) =>
       dayFits(c.recency, order.date, c.recencyValue, c.recencyValueTo, today)
       && (!usesAmount(c) || amountFits(c.monetaryOperator, order.total, numberIn(c.monetaryValue))))
     return timesFit(c, orders.length)
   }
-  if (c.field === 'created_at') return dayFits(c.operator, contact.createdAt, c.value, c.valueTo, today)
-  if (c.field === 'domain name') return contact.email.toLowerCase().endsWith(`@${c.value.toLowerCase()}`) === (c.operator === 'Equals')
+  if (c.category === 'Membership') return c.field === 'Lists' ? listFits(c, contact) : c.field === 'Contact tags' && !!contact.tags?.length
   // Nobody has opened anything yet. RFM groups and site visits are not on record either.
-  return c.field === 'Engagement Level' && c.operator === 'Not Engaged'
+  if (c.field === 'Engagement Level') return c.operator === 'Not Engaged'
+  if (c.category !== 'Contact Attributes' || c.field === 'RFM Group') return false
+  return attributeFits(c, attributeOf(c.field, contact), today)
 }
 
-/** The contacts every rule of the segment keeps. `today` is yyyy-mm-dd. */
-export function countOwnContacts(model: SegmentBuilderModel, contacts: OwnContact[], today: string): number {
-  return contacts.filter((contact) => model.rules.every(({ connector, criteria }) =>
-    connector === 'OR' ? criteria.some((c) => fits(c, contact, today)) : criteria.every((c) => fits(c, contact, today)))).length
+const together = (all: boolean, checks: boolean[]) => (all ? checks.every(Boolean) : checks.some(Boolean))
+
+/** The contacts the segment's rules keep: every rule, or with `any` one of them. `today` is yyyy-mm-dd. */
+export function countOwnContacts(model: SegmentBuilderModel, contacts: OwnContact[], today: string, logic: SegmentMatchLogic = 'all'): number {
+  return contacts.filter((contact) => together(logic !== 'any', model.rules.map(({ connector, criteria }) =>
+    together(connector !== 'OR', criteria.map((c) => fits(c, contact, today)))))).length
+}
+
+/** A field of the drawer on the Segments page, as text. */
+function drawerField(field: string, contact: OwnContact): string {
+  const spent = contact.orders.reduce((sum, order) => sum + order.total, 0)
+  const text: Record<string, string | undefined> = {
+    'Email': contact.email, 'First Name': contact.firstName, 'Last Name': contact.lastName, 'Phone': contact.phone, 'Company': contact.company,
+    'City': contact.location?.split(',')[0], 'Country': contact.location, 'Total Orders': String(contact.orders.length), 'Total Revenue': String(spent), 'Last Activity': contact.lastActive,
+  }
+  return (text[field] ?? '').toLowerCase()
+}
+
+function drawerFits({ field, operator, value }: SegmentCriterion, contact: OwnContact): boolean {
+  const has = drawerField(field, contact)
+  const asked = value.trim().toLowerCase()
+  const found = operator.endsWith('equal') ? has === asked : has.includes(asked)
+  return operator === 'does not contain' || operator === 'is not equal' ? !found : found
+}
+
+/** How many of an account's contacts a segment holds, whichever builder it was made in. */
+export function sizeOfOwnSegment(segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>, contacts: OwnContact[], today: string): number {
+  const { matchLogic = 'all', rules = [], nextGen } = segment
+  // Only subscribed contacts, unless the segment asks for everyone.
+  const audience = nextGen?.includeAllActive ? contacts : contacts.filter((contact) => contact.subscribed)
+  if (nextGen) return countOwnContacts(nextGen, audience, today, matchLogic)
+  if (matchLogic === 'active') return audience.length
+  return audience.filter((contact) => together(matchLogic !== 'any', rules.map(({ matchAll, criteria }) =>
+    together(matchAll, criteria.map((c) => drawerFits(c, contact)))))).length
 }

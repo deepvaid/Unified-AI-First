@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMarketingAssetsStore, type DynamicContentRule } from '@/stores/useMarketingAssets'
 import { useContactsStore } from '@/stores/useContacts'
+import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -143,6 +144,13 @@ function save() {
           body-label="Original content body"
           @preview="openPreview(originalContent)"
         />
+
+        <MpAlert v-if="!segmentOptions.length" live="off">
+          This account has no segments yet. Each rule shows its content to one segment, so make a segment first.
+          <template #actions>
+            <v-btn variant="outlined" size="small" class="text-none" prepend-icon="plus" :to="{ name: 'CreateSegmentNextGen', params: { accountId } }">New segment</v-btn>
+          </template>
+        </MpAlert>
 
         <template v-for="(rule, index) in rules" :key="rule.id">
           <div class="rule-heading">

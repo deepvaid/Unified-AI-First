@@ -21,14 +21,14 @@ const isRow = (value: unknown) => typeof value === 'string' || (typeof value ===
  * `start` gives the rows a new account has from the first day (a default an account cannot be without);
  * a list it does not name starts empty.
  */
-export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T]: Ref<T[K]> }, start: (accountId: string) => Partial<T> = () => ({})): void {
+export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T]: Ref<T[K]> }, start: (accountId: string) => Partial<NoInfer<T>> = () => ({})): void {
   const accounts = useAccountsStore()
   const names = Object.keys(lists) as (keyof T)[]
   const isKept = (value: unknown): value is Partial<T> => typeof value === 'object' && value !== null
     && names.every((key) => { const rows = (value as Partial<Rows>)[key as string]; return rows === undefined || (Array.isArray(rows) && rows.every(isRow)) })
   const isOwn = (accountId: string) => !!accounts.accounts.find((account) => account.id === accountId)?.owner
   const slotOf = (accountId: string): DemoSlot<Partial<T>> => slotAt(`mp.own.${name}.v1:${accountId}`, browserStorage(), isKept)
-  const read = () => Object.fromEntries(names.map((key) => [key, lists[key].value])) as T
+  const read = () => Object.fromEntries(names.map((key) => [key, lists[key].value])) as unknown as T
   const put = (rows: Partial<T>) => { for (const key of names) lists[key].value = rows[key] ?? ([] as unknown[] as T[keyof T]) }
 
   /** The demo company's rows, while an account of someone's own is on screen. */
@@ -37,7 +37,7 @@ export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T
 
   const bringUp = (accountId: string) => {
     if (isOwn(accountId)) {
-      demo ??= Object.fromEntries(names.map((key) => [key, toRaw(lists[key].value)])) as T
+      demo ??= Object.fromEntries(names.map((key) => [key, toRaw(lists[key].value)])) as unknown as T
       put({ ...start(accountId), ...slotOf(accountId).load() })
       known = JSON.stringify(read())
     } else if (demo) {

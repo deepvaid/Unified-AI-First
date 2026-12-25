@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { keepOwnRows } from '@/stores/ownRows'
 
 /**
  * Meta (Facebook) Lead Ads → CDP sync rules.
@@ -48,7 +50,7 @@ export interface LeadContactList {
   count: number
 }
 
-export const FACEBOOK_PAGES: FacebookPage[] = [
+const FACEBOOK_PAGES: FacebookPage[] = [
   {
     id: 'pg-maropost',
     name: 'Maropost Integrations',
@@ -87,8 +89,6 @@ export const LEAD_CONTACT_LISTS: LeadContactList[] = [
   { id: 'cl-winback', name: 'Win-back Audience', count: 8890 },
   { id: 'cl-catalogue', name: 'Catalogue Requests', count: 634 },
 ]
-
-let seq = 60
 
 export const useSocialLeadsStore = defineStore('socialLeads', () => {
   const leadAds = ref<LeadAd[]>([
@@ -154,12 +154,14 @@ export const useSocialLeadsStore = defineStore('socialLeads', () => {
     return LEAD_CONTACT_LISTS.filter(l => ids.includes(l.id))
   }
 
+  /** The Pages above are the demo company's. An account someone signed up for has connected none. */
+  const facebookPages = computed(() => (useAccountsStore().signedUp ? [] : FACEBOOK_PAGES))
   /** Meta is connected when at least one Page reports a live connection. */
-  const metaConnected = computed(() => FACEBOOK_PAGES.some(p => p.connected))
+  const metaConnected = computed(() => facebookPages.value.some(p => p.connected))
 
   function createLeadAd(input: Omit<LeadAd, 'id' | 'createdAt' | 'updatedAt' | 'status'>): LeadAd {
     const now = new Date().toISOString()
-    const record: LeadAd = { ...input, id: (seq += 1), status: 'Inactive', createdAt: now, updatedAt: now }
+    const record: LeadAd = { ...input, id: Math.max(60, ...leadAds.value.map(l => l.id)) + 1, status: 'Inactive', createdAt: now, updatedAt: now }
     leadAds.value.unshift(record)
     return record
   }
@@ -178,8 +180,11 @@ export const useSocialLeadsStore = defineStore('socialLeads', () => {
     leadAds.value = leadAds.value.filter(l => !ids.includes(l.id))
   }
 
+  keepOwnRows('social-leads', { leadAds })
+
   return {
     leadAds,
+    facebookPages,
     metaConnected,
     getLeadAd,
     pageById,

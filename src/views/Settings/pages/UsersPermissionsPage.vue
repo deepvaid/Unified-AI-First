@@ -262,7 +262,7 @@ function bulkDeactivate() {
       :level="2"
       density="compact"
       title="Users"
-      :subtitle="`${rbac.usersByStatus.all} members · Invite people and manage their roles across products.`"
+      :subtitle="`${rbac.usersByStatus.all} member${rbac.usersByStatus.all === 1 ? '' : 's'} · Invite people and manage their roles across products.`"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="user-plus" class="text-none" @click="inviteDrawer = true">

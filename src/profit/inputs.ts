@@ -118,14 +118,14 @@ function readOperating(value: unknown): OperatingCosts | null {
 
 /**
  * The saved inputs, each checked again: storage can hold an older shape or be edited by hand. Nothing
- * readable saved is a first visit, which starts from startingInputs(); a clear is saved, so it stays.
+ * readable saved is a first visit, which starts from `start`; a clear is saved, so it stays.
  */
-export function readInputs(storage: InputStorage | null | undefined, accountId: string): ProfitInputs {
+export function readInputs(storage: InputStorage | null | undefined, accountId: string, start = startingInputs): ProfitInputs {
   try {
     const raw = storage?.getItem(profitStorageKey(accountId))
-    if (!raw) return startingInputs()
+    if (!raw) return start()
     const saved = JSON.parse(raw) as Partial<Record<keyof ProfitInputs, unknown>> | null
-    if (!saved || typeof saved !== 'object') return startingInputs()
+    if (!saved || typeof saved !== 'object') return start()
     return {
       operating: readOperating(saved.operating),
       taxRatePct: isAmount(saved.taxRatePct, 100) ? saved.taxRatePct : null,
@@ -133,7 +133,7 @@ export function readInputs(storage: InputStorage | null | undefined, accountId: 
       accounting: ACCOUNTING_PROVIDERS.some((provider) => provider.id === saved.accounting) ? (saved.accounting as AccountingProvider) : null,
     }
   } catch {
-    return startingInputs()
+    return start()
   }
 }
 

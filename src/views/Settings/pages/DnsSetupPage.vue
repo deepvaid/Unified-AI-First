@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -78,13 +79,23 @@ function remove() {
     />
 
     <SettingsSection title="Sending Domains" description="DKIM, SPF, and DMARC verification for the domains you send from.">
-      <template #actions>
+      <template v-if="store.setup.sending.length" #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openAdd('sending')">Add Domain</v-btn>
       </template>
 
+      <MpEmptyState
+        v-if="!store.setup.sending.length"
+        icon="mail"
+        :heading-level="3"
+        title="No sending domain yet"
+        description="Add the domain you send from, so your emails arrive under your own name."
+        action-label="Add Domain"
+        action-icon="plus"
+        @action="openAdd('sending')"
+      />
       <!-- Divided rows inside the section card — a hairline between rows is the only
            separator, so a domain is not a second bordered box inside a bordered card. -->
-      <div class="domain-list">
+      <div v-else class="domain-list">
         <div v-for="d in store.setup.sending" :key="d.domain" class="domain-row">
           <div class="domain-row__header">
             <div class="domain-row__title-wrap">
@@ -115,17 +126,27 @@ function remove() {
           </dl>
         </div>
       </div>
-      <MpAlert tone="info" live="off" class="mt-4">
+      <MpAlert v-if="store.setup.sending.length" tone="info" live="off" class="mt-4">
         <strong>DNS propagation</strong> can take up to 48 hours after adding records to your DNS provider.
       </MpAlert>
     </SettingsSection>
 
     <SettingsSection title="Link Tracking Domains" description="Custom subdomains for click and open tracking.">
-      <template #actions>
+      <template v-if="store.setup.tracking.length" #actions>
         <v-btn variant="outlined" prepend-icon="plus" class="text-none" @click="openAdd('tracking')">Add Tracking Domain</v-btn>
       </template>
 
-      <div class="domain-list">
+      <MpEmptyState
+        v-if="!store.setup.tracking.length"
+        icon="link"
+        :heading-level="3"
+        title="No tracking domain yet"
+        description="Links in your emails use Maropost’s address until you add your own."
+        action-label="Add Tracking Domain"
+        action-icon="plus"
+        @action="openAdd('tracking')"
+      />
+      <div v-else class="domain-list">
         <div v-for="d in store.setup.tracking" :key="d.domain" class="domain-row">
           <div class="domain-row__header">
             <div class="domain-row__title-wrap">
