@@ -140,6 +140,13 @@ test('under a card that waits to mark orders as shipped, a carrier or a tracking
   ] as const) assert.equal(followOn(text, ONE), want)
   assert.equal(followOn('use DHL', TWO), 'Mark orders #128785, #128784 as shipped with DHL')
   // Dropping the card is never cancelling the order, and another question is another question.
-  for (const text of ['cancel that', 'no, cancel it', 'what is the weather', 'How’s revenue this week?', 'with love']) for (const about of [ONE, TWO]) assert.equal(followOn(text, about), text)
+  for (const text of ['cancel that', 'no, cancel it', 'can you cancel that', 'cancel the shipping', 'cancel all', 'what is the weather', 'How’s revenue this week?', 'with love']) for (const about of [ONE, TWO]) assert.equal(followOn(text, about), text)
   assert.equal(followOn('cancel the order', ONE), 'cancel the order on order #128785')
+  assert.equal(followOn('1Z999AA10123456784', ONE), 'Mark order #128785 as shipped, tracking 1Z999AA10123456784')
+  assert.equal(followOn('mark his last one as shipped', 'Order #128785'), 'mark his last one as shipped')
+})
+
+test('what changes a request to ship is asked about with it, and never put off as the next request', () => {
+  for (const text of ['Mark order 128874 as shipped and the customer cancelled it', 'Ship orders 128870 to 128874 and take 128872 out', 'Ship order 128874 and the gloves come later']) assert.deepEqual(splitRequests(text, ctx()), { first: text, next: null }, text)
+  assert.deepEqual(splitRequests('Mark order 128874 as shipped and show me the revenue chart', ctx()), { first: 'Mark order 128874 as shipped', next: 'Show me the revenue chart' })
 })

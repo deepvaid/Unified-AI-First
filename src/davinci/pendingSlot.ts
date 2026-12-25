@@ -123,7 +123,7 @@ export function slotVerdict(slot: PendingSlot, text: string): SlotVerdict {
   // "A birthday journey" names one there is no template for: that is an answer too, and is told so.
   if (slot.intent === 'journey' && slot.slot === 'goal') return !isQuestion(t) && (detectJourneyGoal(t) || JOURNEY_WORD.test(t)) ? 'answer' : 'unrelated'
   if (slot.intent === 'segment') return answersSegment(t) ? 'answer' : 'unrelated'
-  if (slot.intent === 'job') return !OTHER_JOB.test(t) && answerJob(slot.context.said ?? '', slot.slot, t, new Date()) ? 'answer' : 'unrelated'
+  if (slot.intent === 'job') return !OTHER_JOB.test(t) && answerJob(slot.context.said ?? '', slot.slot, t, new Date(), slot.context.of?.split(',')) ? 'answer' : 'unrelated'
   if (slot.intent === 'engine') return answersEngine(t) ? 'answer' : 'unrelated'
   return 'unrelated'
 }

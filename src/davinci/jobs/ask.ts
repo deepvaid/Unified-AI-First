@@ -598,27 +598,41 @@ const BARE_NUMBER = /^(?:(?:it's|its|for|from|the|order|number|no\.?) )*#?((?:[a
 const BARE_NAME = /^(?:it's |from |for )?([\p{L}][\p{L}'.-]*(?: [\p{L}][\p{L}'.-]*){0,2})$/u
 
 /** The job `said` asked for, with the answer to the one question it was waiting on. Null when `answer` is no answer to it. */
-export function answerJob(said: string, slot: string, answer: string, now: Date): JobAsk | null {
+/**
+ * The answer to "Which orders?", "Which one is it?" or "I don't have Royal Mail". `of` holds the numbers that were
+ * listed with the question: "all of them" is those, and never the shop's. What was said before stays: the parcel, a second request.
+ */
+function answerShip(ask: ShipAsk, slot: string, t: string, of: readonly string[]): ShipAsk | null {
+  const kept = (next: ShipAsk): ShipAsk => {
+    const except = [...new Set([...(ask.except ?? []), ...(next.except ?? [])])]
+    const also = [...(next.also ?? []), ...(ask.also ?? [])]
+    const noCarrier = next.noCarrier ?? (next.carrier ? undefined : ask.noCarrier)
+    const { noCarrier: _none, ...rest } = next
+    return { ...rest, carrier: next.carrier ?? ask.carrier, tracking: next.tracking ?? ask.tracking, ...(noCarrier ? { noCarrier } : {}), ...(except.length ? { except } : {}), ...(also.length ? { also } : {}) }
+  }
+  if (slot === 'carrier') {
+    const more = shipAsked(`mark it as shipped with ${t.replace(/^(?:(?:ok|okay|yes|then|just|please|use|go with|make it|with|by|via|the)[, ]+)+/i, '')}`, true)
+    return more?.orders?.by === 'shown' && (more.carrier || more.noCarrier) ? kept({ ...more, orders: ask.orders }) : null
+  }
+  // An answer that is a request of its own wins: "refund 128873", "actually, cancel order 128873".
+  if (/\b(?:refund|cancell?|void|find|show|open|paid|delivered)\b/i.test(t)) return null
+  const it = t.replace(/^(?:(?:it's|its|it is|it was|that's|that is|make (?:it|that)|the one with|number|no\.?) )+/i, '')
+  if (/^(?:(?:all|both|every one|each)(?: of)?(?: (?:them|these|those))?(?: orders)?|everything|them(?: all)?|these|those)$/i.test(it)) {
+    const orders: ShipAsk['orders'] = !of.length ? (/^both/i.test(it) ? { by: 'shown', count: 2 } : { by: 'all' }) : /^both/i.test(it) && of.length !== 2 ? { by: 'shown', count: 2 } : { by: 'numbers', numbers: [...of] }
+    return kept({ job: 'ship-orders', orders, carrier: null, tracking: null })
+  }
+  const person = BARE_NAME.exec(it)?.[1]?.replace(/'s?$/, '')
+  const named = /^#?(?:[a-z]{2,5}-)?\d{3,}\b/i.test(it) ? `orders ${it}` : person && !NOT_A_NAME.test(it) && !/\b(?:last|latest|newest|oldest|first|second|third|both|one)\b/i.test(it) ? `${person}'s order` : it
+  const next = shipAsked(`mark ${named} as shipped`) ?? shipAsked(t)
+  return next?.orders ? kept(next) : null
+}
+
+export function answerJob(said: string, slot: string, answer: string, now: Date, of: readonly string[] = []): JobAsk | null {
   const ask = jobAsked(said, now)
   const t = plain(answer).replace(/[?!.]+$/, '').replace(/^please,? |,? (?:please|thanks|thank you)$/gi, '')
   if (!ask || ABOUT_ONE.test(t)) return null
   if (ask.job === 'new-coupon') return answerCoupon(ask, slot, t, now)
-  if (ask.job === 'ship-orders') {
-    if (slot === 'carrier') {
-      const more = shipAsked(`mark it as shipped with ${t.replace(/^(?:(?:ok|okay|yes|then|just|please|use|go with|make it|with|by|via|the)[, ]+)+/i, '')}`, true)
-      const { noCarrier: _unknown, ...known } = ask
-      return more && !more.unclear && more.orders?.by === 'shown' && (more.carrier || more.noCarrier) ? { ...known, carrier: more.carrier, ...(more.noCarrier ? { noCarrier: more.noCarrier } : {}), tracking: more.tracking ?? ask.tracking } : null
-    }
-    // An answer that is a request of its own wins: "refund 128873", "actually, cancel order 128873".
-    if (/\b(?:refund|cancell?|void|find|show|open|paid|delivered)\b/i.test(t)) return null
-    const it = t.replace(/^(?:(?:it's|its|it is|it was|that's|that is|make (?:it|that)|the one with|number|no\.?) )+/i, '')
-    const person = BARE_NAME.exec(it)?.[1]?.replace(/'s?$/, '')
-    const named = /^(?:all|everything|all of them)$/i.test(it) ? 'all orders' : /^#?(?:[a-z]{2,5}-)?\d{3,}\b/i.test(it) ? `orders ${it}` : person && !NOT_A_NAME.test(it) ? `${person}'s order` : it
-    const next = shipAsked(`mark ${named} as shipped`) ?? shipAsked(t)
-    if (!next?.orders) return null
-    const noCarrier = next.noCarrier ?? (next.carrier ? undefined : ask.noCarrier)
-    return { ...next, carrier: next.carrier ?? ask.carrier, tracking: next.tracking ?? ask.tracking, ...(noCarrier ? { noCarrier } : {}) }
-  }
+  if (ask.job === 'ship-orders') return answerShip(ask, slot, t, of)
   if (!('order' in ask) || ask.job === 'find-order') return null
   // An answer that is a request of its own wins: "actually cancel order 128873", said to "Which order should I refund?".
   const fresh = undoAsked(t)

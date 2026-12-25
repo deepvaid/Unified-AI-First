@@ -132,11 +132,15 @@ export function useDaVinciContext() {
 
   /** What a plan or a role leaves out is not told either: the advisor would pass it on. */
   const may = (permission: string) => rbac.effectivePermissions(rbac.currentUserId).has(permission)
-  const shop = () => accountsStore.hasSubscription('commerce')
+  const shop = () => accountsStore.hasAnySubscription(['commerce', 'retail'])
   const HIDES: Array<{ line: RegExp; what: string; shown: () => boolean }> = [
     { line: /^Orders needing action/, what: 'orders', shown: () => shop() && may('commerce.orders.view') },
-    { line: /^Catalog/, what: 'products and stock', shown: () => shop() && may('commerce.products.view') },
-    { line: /^(?:Revenue|Top sellers)/, what: 'store revenue', shown: shop },
+    { line: /^Catalog/, what: 'products or stock', shown: () => shop() && may('commerce.products.view') },
+    // The dashboards show these to whoever may open a dashboard.
+    { line: /^(?:Revenue|Top sellers)/, what: 'store revenue', shown: () => shop() && (may('commerce.orders.view') || may('platform.dashboards.view')) },
+    { line: /^Contacts/, what: 'contacts', shown: () => may('marketing.audience.view') },
+    { line: /^(?:Last campaign|Campaign average|Sending domain)/, what: 'campaigns', shown: () => may('marketing.campaigns.view') },
+    { line: /^Journeys/, what: 'journeys', shown: () => may('marketing.journeys.view') },
   ]
   const mayTell = (line: string) => !HIDES.some((part) => part.line.test(line) && !part.shown())
 
@@ -196,7 +200,7 @@ export function useDaVinciContext() {
     lines.push('Store snapshot (live, cite freely):')
     lines.push(...storeSnapshot.value.filter(mayTell).map((line) => `- ${line}`))
     const hidden = HIDES.filter(({ shown }) => !shown())
-    if (hidden.length) lines.push(`- This person cannot see ${hidden.map(({ what }) => what).join(' or ')} in this account: say so when asked, and give no figure of it`)
+    if (hidden.length) lines.push(`- This person cannot open ${hidden.map(({ what }) => what).join(', ')} in this account: say so when asked for them`)
 
     return lines.join('\n')
   })

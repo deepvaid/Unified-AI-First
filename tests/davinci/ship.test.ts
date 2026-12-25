@@ -26,10 +26,21 @@ test('orders are named one by one, in a list or as a span', () => reads({
   'ship orders 128869 to 128871': '128869 128870 128871', 'mark orders 128870-128872 as shipped': '128870 128871 128872', 'mark orders 128860 to 128862 and 128870 to 128871 as shipped': '128860 128861 128862 128870 128871',
 }))
 
-test('an order that is left out never ships', () => reads({
-  'mark orders 128870 to 128874 except 128872 as shipped': '128870 128871 128873 128874', 'mark orders 128870 to 128874 except 128871-128873 as shipped': '128870 128874', 'mark orders 128870 to 128874 as shipped but don’t touch 128872': '128870 128871 128873 128874',
+test('an order that is left out never ships, and is named', () => reads({
+  'mark orders 128870 to 128874 except 128872 as shipped': '128870 128871 128873 128874 · not 128872', 'mark orders 128870 to 128874 except 128871-128873 as shipped': '128870 128874 · not 128871 128872 128873', 'mark orders 128870 to 128874 as shipped but don’t touch 128872': '128870 128871 128873 128874 · not 128872',
   'mark all orders as shipped except 128874 & 128873': 'all · not 128874 128873', 'mark all orders as shipped except 128873 to 128874': 'all · not 128873 128874', 'ship everything besides 128874': 'all · not 128874', 'mark all orders as shipped except order number 128874': 'all · not 128874',
-  'mark 128874 as shipped, not 128873': '128874', 'mark 128874, no wait, 128873 as shipped': '128873', 'mark 128874 - never mind, 128873 as shipped': '128873', 'mark order 128874 as shipped, it should be 128873': '128873',
+  'mark 128874 as shipped, not 128873': '128874 · not 128873', 'mark orders 128870 to 128874 as shipped, not 128872 or 128873': '128870 128871 128874 · not 128872 128873', 'mark 128874, no wait, 128873 as shipped': '128873', 'mark 128874 - never mind, 128873 as shipped': '128873', 'mark order 128874 as shipped, it should be 128873': '128873',
+  'Mark orders 128874, 128873 (not 128872) and 128871 as shipped': '128874 128873 128871 · not 128872', 'Mark orders 128870 to 128873 as shipped, not 128871, and 128874 as well': '128870 128872 128873 128874 · not 128871',
+}))
+
+test('"only" and "just" narrow it down, and "too" adds one', () => {
+  reads({ 'mark just 128874 as shipped': '128874', 'mark only order 128874 as shipped': '128874', 'Mark order 128874 as shipped. Oh and 128873 too': '128874 128873', 'mark order 128874 as shipped, actually 128873 as well': '128874 128873', 'Mark orders 128874 and 128873 as shipped, but 128872 as well': '128874 128873 128872' })
+  for (const text of ['Mark orders 128870 to 128874 as shipped, but only 128872', 'Mark orders 128874 and 128873 as shipped, just 128873', 'mark them as shipped, but just order 128873', 'mark orders 128874, 128873 as shipped, not 128872, 128871']) isAsked(text)
+})
+
+test('each order keeps the carrier that was said of it, and another request is another request', () => reads({
+  'Mark order 128874 as shipped. Mark order 128873 as shipped with DHL.': '128874 · +Mark order 128873 as shipped with DHL', 'Mark order 128874 as shipped with USPS, then mark order 128873 as shipped': '128874 · USPS · +mark order 128873 as shipped',
+  'mark order 128874 as shipped and refund order 128873': '128874 · +refund order 128873', 'Mark as shipped with UPS: 128874 128873 128872': '128874 128873 128872 · UPS', 'Mark as shipped with UPS:\n128874\n128873': '128874 128873 · UPS',
 }))
 
 test('by customer, as the last one, all of them, or the ones on screen', () => reads({
@@ -43,7 +54,7 @@ test('by customer, as the last one, all of them, or the ones on screen', () => r
 test('the digits of a tracking number are no order, and the words after it no part of it', () => reads({
   'Mark 128874 as shipped with UPS, tracking 1Z999AA10123456784': '128874 · UPS · 1Z999AA10123456784', 'mark order 128874 as shipped, tracking 1Z999AA10123456784 via UPS': '128874 · UPS · 1Z999AA10123456784', 'mark 128874 as shipped with ups 1Z999AA10123456784': '128874 · UPS · 1Z999AA10123456784',
   'mark as shipped with ups tracking 1Z999AA10123456784 for 128874': '128874 · UPS · 1Z999AA10123456784', 'mark 128874 as shipped tracking 794612345678 and 128873': '128874 128873 · 794612345678',
-  'mark 128874 as shipped with fedex 7946 1234 5678': '128874 · FedEx · 794612345678', 'mark 128874 as shipped 794612345678 with fedex': '128874 · FedEx · 794612345678', 'mark order 128874 as shipped, tracking is 1Z 999 AA1 01 2345 6784': '128874 · 1Z999AA10123456784', 'mark 128874 as shipped tracking 794612345678 now': '128874 · 794612345678',
+  'mark 128874 as shipped with fedex 7946 1234 5678': '128874 · FedEx · 794612345678', 'mark 128874 as shipped 794612345678 with fedex': '128874 · FedEx · 794612345678', 'mark order 128874 as shipped, tracking is 1Z 999 AA1 01 2345 6784': '128874 · 1Z999AA10123456784', 'mark order 128874 as shipped with UPS tracking 1Z 999 AA1 0123456784': '128874 · UPS · 1Z999AA10123456784', 'mark order 128874 as shipped with USPS, tracking 94001 00000 00000 00000 00': '128874 · USPS · 9400100000000000000000', 'mark 128874 as shipped tracking 794612345678 now': '128874 · 794612345678',
   'mark 128874 as shipped and add tracking number 1Z999AA10123456784': '128874 · 1Z999AA10123456784', 'mark 128874 as shipped and send it with ups': '128874 · UPS', 'mark order 128874 as shipped without tracking': '128874', 'mark order 128874 as shipped, it went with royal mail': '128874 · no royal mail',
 }))
 
@@ -58,6 +69,7 @@ test('a word that is not understood is asked about, whatever stands before it', 
     'mark one of 128874 and 128873 as shipped', 'mark one of Olivia’s orders as shipped', 'mark one of them as shipped', 'mark some of them as shipped', 'mark it and 128873 as shipped', 'mark 128874 or 128873 as shipped',
     'mark order 128874 $1200 as shipped', 'mark order 128874 for customer 45012 as shipped', 'mark order 128874 as shipped by 1700', 'ship every order from today', 'mark orders over $100 as shipped', 'ship all vip orders', 'mark orders 128874 to 128870 as shipped', 'mark the other two as shipped', 'mark the rest as shipped',
     'mark order 128874 as shipped tracking 1Z999AA10123456784 and tracking 794612345678',
+    'Mark order 128874 shipped 2026-12-24', 'mark order 128874 as shipped 415-555-0142', 'Mark order 128874 as shipped, tracking 1Z999AA10123456784 3kg', 'Mark order 128874 as shipped and open order 128873', 'mark order 128874 as shipped and send 128873 the tracking number', 'mark order 128874 as shipped and flag order 128873', 'mark order 128874 as shipped and add order 128873 tracking', 'mark order 128874 as shipped, cancel that',
   ]) isAsked(text)
 })
 
@@ -72,6 +84,7 @@ test('a question, another thing, a story or the opposite marks nothing', () => {
     'mark order 128874 as not shipped', 'mark order 128874 as unshipped', 'update order 128874, it hasn’t been shipped', 'mark order 128874 as paid', 'mark order 128874 as delivered',
     'mark the campaign as sent', 'mark them as sent', 'mark ticket 128874 as sent', 'mark the payment for order 128874 as sent', 'send order 128874 a reminder', 'send order 128874 the tracking number', 'send 5000 to him',
     'update customers when their order has shipped', 'update me when order 128874 is shipped', 'set up a rule to mark orders as shipped', 'record how many orders we shipped last week', 'set a goal of 50 shipped orders', 'change the date range to orders shipped this month',
+    'No need to ship order 128874', 'Actually no need to mark orders 128874 and 128873 as shipped', 'Order 128874 is with UPS now, mark 128873 as shipped', '128874 is packed. Mark 128873 as shipped',
     'I shipped order 128874, she never got it', 'we shipped order 128874 to the wrong address', 'i shipped order 128874 by mistake',
   ]) assert.equal(read(text), null, text)
 })

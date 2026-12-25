@@ -11,7 +11,7 @@ import { leftToRefund, orderStatusOf, refundState, skippedText, splitByState, ty
 import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore, type Order, type Product, type PromotionInput } from '@/stores/useCommerce'
-import { useCopilotStore, type IntentCardsProps } from '@/stores/useCopilot'
+import { useCopilotStore, type ChatComponent, type IntentCardsProps } from '@/stores/useCopilot'
 import { useRbacStore } from '@/stores/useRbac'
 import { variantLine } from '@/views/Commerce/orderLines'
 import { addDays, shortDate, startOfDay } from '@/stores/dashboards/period'
@@ -55,8 +55,9 @@ export function useDaVinciJobs() {
     return waitFor(slot, said, say(reply, { quickReplies }))
   }
   /** The same, asked with a list to choose from. */
-  function waitFor(slot: string, said: string, asked: DvIntentResult): DvIntentResult {
-    const pending = { intent: 'job' as const, slot, context: { said } }
+  function waitFor(slot: string, said: string, asked: DvIntentResult, of: Order[] = []): DvIntentResult {
+    // "All of them" is all that were listed.
+    const pending = { intent: 'job' as const, slot, context: { said, ...(of.length ? { of: of.map(({ orderNumber }) => orderNumber.replace('#', '')).join(',') } : {}) } }
     copilot.pendingSlot = pending
     return { ...asked, pending }
   }
@@ -275,7 +276,7 @@ export function useDaVinciJobs() {
    * the card under the advisor's answer. Null for an account or a person that has no orders or products to see.
    */
   function topSellers(): JobCardProps | null {
-    if (!accounts.hasSubscription('commerce') || !may('commerce.orders.view') || !may('commerce.products.view')) return null
+    if (!accounts.hasAnySubscription(['commerce', 'retail']) || !may('commerce.orders.view') || !may('commerce.products.view')) return null
     const today = startOfDay(new Date())
     const [from, to] = [isoDate(addDays(today, -29)), isoDate(today)]
     const items = productSales(records.orders.value.filter((order) => order.date.slice(0, 10) >= from && order.date.slice(0, 10) <= to)).flatMap(({ name, value }) => {
@@ -314,25 +315,36 @@ export function useDaVinciJobs() {
 
   // ── Marking as shipped ─────────────────────────────────────────────────────
 
+  const jobCardsOf = (message: { componentData?: ChatComponent[] }): JobCardProps[] =>
+    (message.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : [])).flatMap((card) => (card.type === 'job' ? [card.props] : []))
   /** The card a short message can be about: the last one with a button to confirm or to undo, while nothing else was talked about since. */
-  function cardAbove(): JobCardProps | null {
+  function cardAbove(): { card: JobCardProps; about?: string } | null {
     const answers = [...copilot.messages].reverse().filter((message) => message.role === 'assistant')
-    const about = answers[0]?.about
+    // One answer in plain words in between ("I can't see the weather") leaves the card where it is, unless it asks something.
+    const from = answers[0] && !answers[0].about && !answers[0].componentData?.length && !/\?\s*$/.test(answers[0].text) ? 1 : 0
+    const about = answers[from]?.about
     if (!about) return null
-    for (const message of answers) {
+    for (const message of answers.slice(from)) {
       if (message.about !== about) return null
-      const card = (message.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : [])).find((entry) => entry.type === 'job')
-      if (card?.type === 'job') return card.props.button?.does === 'confirm' ? card.props : null
+      const [card] = jobCardsOf(message)
+      if (card) return card.button?.does === 'confirm' ? { card, about } : null
     }
     return null
+  }
+  /** A newer card for the same orders is the one that counts: the older ones can't be pressed any more. */
+  function replaceOlder(orders: Order[]): void {
+    const ids = new Set(orders.map(({ id }) => id))
+    for (const card of copilot.messages.flatMap(jobCardsOf)) {
+      if (card.state === 'open' && card.button?.act.kind === 'ship-orders' && card.button.act.orders.some(({ orderId }) => ids.has(orderId))) card.state = 'closed'
+    }
   }
 
   /** "Yes", "cancel that", "undo it", said under a card: what to press, or that it is dropped. Null when it is about something else. */
   function answerAtCard(text: string): (() => DvIntentResult) | null {
-    const card = cardAbove()
-    const said = card && saidToCard(text, card)
-    if (!card || !said) return null
-    const about = [...copilot.messages].reverse().find((message) => message.role === 'assistant')?.about
+    const above = cardAbove()
+    const said = above && saidToCard(text, above.card)
+    if (!above || !said) return null
+    const { card, about } = above
     return () => {
       if (said === 'undo') return say('Press Undo on the card to take it back.', { about })
       if (said === 'press') return say(`Press ${card.button!.label} on the card. Nothing changes until you do.`, { about })
@@ -354,10 +366,18 @@ export function useDaVinciJobs() {
 
   const ALL_TO_SHIP: JobCardProps['button'] = { label: 'Open orders to ship', does: 'open', act: { kind: 'open-page', routeName: 'SalesOrders', query: { show: 'to-ship' } } }
 
+  /** Whether each word of a name is one of this customer's, or it is their address. */
+  const isCalled = ({ customer }: Order, said: string): boolean => {
+    const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}'-]+/u).filter(Boolean)
+    return customer.email.toLowerCase() === said.toLowerCase() || words(said).every((word) => words(customer.name).includes(word))
+  }
+
   const isOnHold = (order: Order) => orderStatusOf(order) === 'On Hold'
-  const isUnpaid = (order: Order) => !['Paid', 'Partially Refunded'].includes(order.paymentStatus)
+  const isUnpaid = (order: Order) => ['Pending', 'Requires Action', 'Not Paid', 'Authorized'].includes(order.paymentStatus)
+  const isDisputed = (order: Order) => order.paymentStatus === 'Disputed'
+  const isUnapproved = (order: Order) => order.fulfillmentStatus === 'Unapproved'
   /** Beside an order that is still to ship: only what is a reason to look again. */
-  const worthALook = (order: Order): JobItem['statuses'] => (isOnHold(order) ? [{ status: 'On Hold', type: 'order' }] : isUnpaid(order) ? [{ status: order.paymentStatus, type: 'payment' }] : [])
+  const worthALook = (order: Order): JobItem['statuses'] => (isOnHold(order) ? [{ status: 'On Hold', type: 'order' }] : isUnapproved(order) ? [{ status: 'Unapproved', type: 'fulfillment' }] : isUnpaid(order) || isDisputed(order) ? [{ status: order.paymentStatus, type: 'payment' }] : [])
 
   /** A reason as a sentence of its own: "it is cancelled", "it has already shipped". */
   const whyNot = (reason: string): string => ({ cancelled: 'it is cancelled', refunded: 'it is refunded', 'already shipped': 'it has already shipped', 'return requested': 'a return was requested', 'sold in store': 'it was sold in store' })[reason.toLowerCase()] ?? reason.toLowerCase()
@@ -373,9 +393,12 @@ export function useDaVinciJobs() {
     /** The same request for these orders: nothing that was said about the parcel is lost on the way. */
     const again = (numbers: string[], { carrier = ask.carrier ?? ask.noCarrier, tracking = ask.tracking }: { carrier?: string | null; tracking?: string | null } = {}) =>
       `Mark ${numbers.length ? `order${numbers.length > 1 ? 's' : ''} ${numbers.join(', ')}` : 'an order'} as shipped${carrier ? ` with ${carrier}` : ''}${tracking ? `, tracking ${tracking}` : ''}`
+    /** The same for a question: a second request waits until it is answered. */
+    const later = (request: string) => [request, ...(ask.also ?? [])].join(' and ')
     const chip = (number: string) => ({ label: `Mark ${number} as shipped`, value: again([number]), icon: 'truck' })
     const named = ask.orders
-    const toShip = () => records.orders.value.filter((order) => commerce.isToSend(order) && !ask.except?.some((number) => order.orderNumber === `#${number}`))
+    const isLeftOut = (order: Order) => !!ask.except?.includes(order.orderNumber.replace('#', ''))
+    const toShip = () => records.orders.value.filter((order) => commerce.isToSend(order) && !isLeftOut(order))
     if (ask.unclear) {
       const whole = ask.whole ? [chip(ask.whole)] : undefined
       if (ask.unclear === UNCLEAR.part) return say('I only mark a whole order as shipped, not part of it.', { quickReplies: whole })
@@ -398,7 +421,12 @@ export function useDaVinciJobs() {
     let missing: string[] = []
     if (!named) return which('Which orders should I mark as shipped? Give me their numbers, or the customer’s name.')
     if (named.by === 'all') orders = toShip()
-    if (named.by === 'latest') orders = ordersNamed({ by: 'latest' })
+    if (named.by === 'latest') {
+      // "The last one" of a list is the one at its foot, or the newest: asked about. "The newest one" is of the list too.
+      const shown = named.one ? shownOrders(false) : []
+      if (named.one === 'last' && shown.length > 1) return which(`The newest of them, or the one at the end of the list? Give me its number.`)
+      orders = shown.length ? newestFirst(shown).slice(0, 1) : ordersNamed({ by: 'latest' })
+    }
     if (named.by === 'numbers') {
       // "FF-0001" is what the Fulfillment page calls it.
       const ofQueue = (number: string) => records.orders.value.find(({ id }) => id === commerce.fulfillments.find((item) => fulfillmentNumber(item.id) === number)?.orderId)
@@ -418,7 +446,7 @@ export function useDaVinciJobs() {
     if (named.by === 'customer') {
       const theirs = ordersNamed({ by: 'customer', name: named.name, ...(named.latest ? { latest: true } : {}) })
       if (!theirs.length) return findOrder({ by: 'customer', name: named.name })
-      const waiting = theirs.filter(commerce.isToSend)
+      const waiting = theirs.filter((order) => commerce.isToSend(order) && !isLeftOut(order))
       const peopleIn = (list: Order[]) => new Set(list.map(({ customer }) => customer.email)).size
       if (!waiting.length) {
         const [only, ...rest] = theirs
@@ -430,19 +458,20 @@ export function useDaVinciJobs() {
         const lead = `${people > 1 ? `${people} customers called ${calledAs(waiting, named.name)} have` : `${waiting[0]!.customer.name} has`} ${waiting.length} orders waiting to ship.${waiting.length > SHOWN ? ` Here are the latest ${SHOWN}.` : ''}`
         const list = severalOrders(waiting, `${lead} Which one is it?`, ({ id }) => ({ kind: 'open-order', orderId: id }), named.name)
         const each = waiting.slice(0, SHOWN).map(({ orderNumber, customer, date }) => `${orderNumber} ${people > 1 ? `for ${customer.name}` : `from ${shortDate(parseLocalDateKey(date))}`}`)
-        return waitFor('order', again([]), { ...list, speech: `${lead} They are ${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}. Which one is it?`, quickReplies: waiting.slice(0, SHOWN).map(({ orderNumber }) => chip(orderNumber)) })
+        return waitFor('order', later(again([])), { ...list, speech: `${lead} They are ${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}. Which one is it?`, quickReplies: waiting.slice(0, SHOWN).map(({ orderNumber }) => chip(orderNumber)) }, waiting)
       }
       if (waiting.length > SHIPPED_AT_ONCE) return tooMany(`${waiting[0]!.customer.name} has ${waiting.length} orders waiting to ship`)
       orders = waiting
     }
     // "Olivia Murphy's order 128874", when it is Henry's: one of the two is a slip.
     const [one] = orders
-    if (ask.whose && one && !`${one.customer.name} ${one.customer.email}`.toLowerCase().includes(ask.whose.toLowerCase())) {
+    if (ask.whose && one && !isCalled(one, ask.whose)) {
       return say(`Order ${one.orderNumber} is from ${one.customer.name}, and you said “${ask.whose}”. Which order do you mean?`, {
         quickReplies: [chip(one.orderNumber)],
       })
     }
-    if (ask.except) orders = orders.filter(({ orderNumber }) => !ask.except!.includes(orderNumber.replace('#', '')))
+orders = [...new Set(orders)].filter((order) => !isLeftOut(order))
+    if (!orders.length) return which('That leaves no order to mark as shipped. Which ones do you mean? Give me their numbers.')
 
     // ── What can go, and how ──
     const stateOf = (order: Order) => (order.pos ? { allowed: false, reason: 'Sold in store' } : commerce.fulfillStateOf(order))
@@ -454,29 +483,31 @@ export function useDaVinciJobs() {
         ? show(`Order ${orders[0]!.orderNumber} can’t be marked as shipped: ${whyNot(skipped[0]!.reason)}.${notThere}`, orderCard(orders[0]!, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: orders[0]!.id } }), { about: about(orders[0]!) })
         : say(`None of these orders can be marked as shipped. ${skippedText(skipped)}${notThere}`)
     }
+    // Asked for again, or with one thing more ("tracking 1Z999AA1"): what the waiting card already holds stays.
+    const above = cardAbove()
+    const act = above?.card.state === 'open' ? above.card.button?.act : undefined
+    const held = new Map(act?.kind === 'ship-orders' ? act.orders.map(({ orderId, parcel }) => [orderId, parcel]) : [])
     const goesTo = (order: Order) => order.shippingAddress?.country ?? order.country
     const elsewhere = ask.carrier && !allowed.every((order) => carriersFor(goesTo(order)).includes(ask.carrier!)) ? ask.carrier : undefined
     const unknown = ask.noCarrier ?? elsewhere
     const numbers = allowed.map(({ orderNumber }) => orderNumber)
     if (unknown) {
       const offered = carriersFor(goesTo((elsewhere && allowed.find((order) => !carriersFor(goesTo(order)).includes(elsewhere))) || first)).slice(0, SHOWN)
-      return askFor('carrier', again(numbers, { carrier: null }), `${elsewhere ? `${elsewhere} doesn’t deliver there` : `I don’t have ${unknown} as a carrier`}. For ${allowed.length > 1 ? 'these orders' : `order ${first.orderNumber}`} I can use ${offered.slice(0, -1).join(', ')} or ${offered[offered.length - 1]}.`,
+      return askFor('carrier', later(again(numbers, { carrier: null })), `${elsewhere ? `${elsewhere} doesn’t deliver there` : `I don’t have ${unknown} as a carrier`}. For ${allowed.length > 1 ? 'these orders' : `order ${first.orderNumber}`} I can use ${offered.slice(0, -1).join(', ')} or ${offered[offered.length - 1]}.`,
         offered.map((carrier) => ({ label: carrier, value: again(numbers, { carrier }), icon: 'truck' })))
     }
     if (ask.tracking && allowed.length > 1) {
       const list = severalOrders(allowed, `A tracking number belongs to one parcel. Which order is ${ask.tracking} for?`, ({ id }) => ({ kind: 'open-order', orderId: id }))
-      return waitFor('order', again([]), { ...list, speech: `A tracking number belongs to one parcel. Which order is the one ending in ${ask.tracking.slice(-4)} for?`, quickReplies: allowed.slice(0, SHOWN).map(({ orderNumber }) => ({ label: orderNumber, value: again([orderNumber]), icon: 'truck' })) })
+      const before = new Set(allowed.map(({ id }) => held.get(id)?.carrier))
+      const carrier = ask.carrier ?? (before.size === 1 ? [...before][0] : undefined)
+      return waitFor('order', later(again([], { carrier })), { ...list, speech: `A tracking number belongs to one parcel. Which order is the one ending in ${ask.tracking.slice(-4)} for?`, quickReplies: allowed.slice(0, SHOWN).map(({ orderNumber }) => ({ label: orderNumber, value: again([orderNumber], { carrier }), icon: 'truck' })) }, allowed)
     }
-    // Asked for again, or with one thing more ("tracking 1Z999AA1"): what the waiting card already holds stays.
-    const above = cardAbove()
-    const act = above?.state === 'open' ? above.button?.act : undefined
-    const held = new Map(act?.kind === 'ship-orders' ? act.orders.map(({ orderId, parcel }) => [orderId, parcel]) : [])
     const parcels = allowed.map((order) => {
       const label = commerce.shownFulfillmentOf(order).tracking
       // A parcel that has its label leaves with it, whatever is said now.
       const before = held.get(order.id)
       const carrier = label?.courier ?? ask.carrier ?? before?.carrier ?? carriersFor(goesTo(order))[0]!
-      const kept = before && before.carrier === carrier && before.trackingNumber !== suggestedTracking(carrier, order.id) ? before.trackingNumber : undefined
+      const kept = before && before.trackingNumber !== suggestedTracking(before.carrier, order.id) ? before.trackingNumber : undefined
       const given = label?.number ?? ask.tracking ?? kept
       const parcel: Parcel = { carrier, service: 'Standard', trackingNumber: given ?? suggestedTracking(carrier, order.id) }
       return { order, parcel, sample: !given, kept: !!label && !!((ask.carrier && ask.carrier !== label.courier) || (ask.tracking && ask.tracking !== label.number)) }
@@ -484,15 +515,22 @@ export function useDaVinciJobs() {
     const samples = parcels.filter(({ sample }) => sample).length
     const several = allowed.length > 1
     const names = (list: Order[]) => list.map(({ orderNumber }) => orderNumber).join(', ')
-    const onHold = allowed.filter(isOnHold)
-    const unpaid = allowed.filter(isUnpaid)
+    /** "#128872 is on hold.", or of the one order "It is on hold." */
+    const those = (is: (order: Order) => boolean, one: string, more: string): string[] => {
+      const list = allowed.filter(is)
+      return list.length ? [several ? `${names(list)} ${list.length === 1 ? one : more}.` : `It ${one}.`] : []
+    }
     const notes = [
       ...(parcels[0]!.kept ? [several ? 'An order that has its label goes with that one.' : 'It already has that label.'] : []),
-      ...(onHold.length ? [several ? `${names(onHold)} ${onHold.length === 1 ? 'is' : 'are'} on hold.` : 'It is on hold.'] : []),
-      ...(unpaid.length ? [several ? `${names(unpaid)} ${unpaid.length === 1 ? 'is' : 'are'} not paid yet.` : 'It is not paid yet.'] : []),
+      ...those(isOnHold, 'is on hold', 'are on hold'),
+      ...those(isUnapproved, 'waits for approval', 'wait for approval'),
+      ...those(isUnpaid, 'is not paid yet', 'are not paid yet'),
+      ...those(isDisputed, 'has a disputed payment', 'have a disputed payment'),
       ...(skipped.length ? [skippedText(skipped)] : []),
       ...(notThere ? [notThere.trim()] : []),
+      ...(ask.except?.length ? [`Not marked: ${ask.except.map((number) => `#${number}`).join(', ')}.`] : []),
     ].join(' ')
+    replaceOlder(allowed)
     const button: JobCardProps['button'] = {
       label: several ? `Mark ${allowed.length} as shipped` : 'Mark as shipped',
       does: 'confirm',
@@ -512,7 +550,7 @@ export function useDaVinciJobs() {
     }
     const how = samples === allowed.length ? `, each with ${new Set(parcels.map(({ parcel }) => parcel.carrier)).size === 1 && ask.carrier ? ask.carrier : 'its country’s usual carrier'} and a sample tracking number` : ''
     const some = samples && !how ? ` ${samples} of them ${samples === 1 ? 'has' : 'have'} no label yet and ${samples === 1 ? 'gets' : 'get'} a sample tracking number.` : ''
-    const ready = `${allowed.length} orders are ready to ship${how}.${some}`
+    const ready = `I can mark ${allowed.length} orders as shipped${how}.${some}`
     const items: JobItem[] = parcels.map(({ order, parcel }) => ({
       id: String(order.id),
       title: `${order.orderNumber} · ${order.customer.name}`,
@@ -648,7 +686,11 @@ export function useDaVinciJobs() {
   function takeBack(card: JobCardProps, orders: Array<{ orderId: number; number: string }>): DaVinciToastInput | null {
     if (!may('commerce.fulfillment.manage')) return { tone: 'warning', title: 'Your role can’t take a shipment back', sub: 'Nothing was changed.' }
     delete card.undo
-    const stay = orders.filter(({ orderId }) => !commerce.takeBackShipment(orderId))
+    // One that is to send again already was taken back in another window.
+    const stay = orders.filter(({ orderId }) => {
+      const order = commerce.getOrderById(orderId)
+      return !commerce.takeBackShipment(orderId) && !(order && commerce.isToSend(order))
+    })
     const back = orders.length - stay.length
     if (!back) return { tone: 'warning', title: orders.length === 1 ? `Order ${orders[0]!.number} stays shipped` : 'These orders stay shipped', sub: 'Something else has happened to it since. Open the order to see what.' }
     card.state = 'undone'

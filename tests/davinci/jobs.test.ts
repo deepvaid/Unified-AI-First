@@ -369,6 +369,15 @@ test('the answer to "Which orders?" keeps the carrier that was said', () => {
   const carrier = (text: string) => { const ask = answerJob('Mark order 128874 as shipped with royal mail, tracking 1Z999AA10123456784', 'carrier', text, NOW) as ShipAsk | null; return ask && [ask.carrier, ask.noCarrier, ask.tracking] }
   for (const text of ['UPS', 'use UPS', 'with ups please', 'U P S']) assert.deepEqual(carrier(text), ['UPS', undefined, '1Z999AA10123456784'], text)
   assert.equal(carrier('evri')?.[1], 'evri')
+  // What else is said with the carrier counts, and what was said before stays.
+  const two = (text: string) => answerJob('Mark orders 128874, 128873 as shipped and refund order 128870', 'carrier', text, NOW) as ShipAsk | null
+  assert.deepEqual([two('DHL but not 128873')?.carrier, two('DHL but not 128873')?.except, two('DHL')?.also], ['DHL', ['128873'], ['refund order 128870']])
+  assert.deepEqual(two('UPS, and refund 128873')?.also, ['refund 128873', 'refund order 128870'])
+  // "All of them" is all that were listed.
+  const listed = (text: string) => (answerJob('Mark an order as shipped with DHL', 'order', text, NOW, ['128832', '128785']) as ShipAsk | null)
+  for (const text of ['all of them', 'both', 'both of them', 'everything']) assert.deepEqual([listed(text)?.orders, listed(text)?.carrier], [{ by: 'numbers', numbers: ['128832', '128785'] }, 'DHL'], text)
+  assert.deepEqual(listed('the last one')?.orders, { by: 'latest', one: 'last' })
+  assert.deepEqual(listed('the newest one')?.orders, { by: 'latest', one: 'newest' })
   assert.equal(carrier('how’s revenue'), null)
   // A request of its own is one, and whose "her" is, nobody here knows.
   for (const text of ['refund 128873', 'actually, cancel order 128873', 'her last order', '128874 or 128873']) assert.ok(!answer('mark an order as shipped', text)?.orders || answer('mark an order as shipped', text)?.unclear, text)

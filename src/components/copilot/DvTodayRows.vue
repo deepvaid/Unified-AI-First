@@ -12,11 +12,14 @@ const emit = defineEmits<{
   /** The row pressed: its id. */
   select: [id: string]
 }>()
+
+/** Enter held down presses a row again and again: once is meant. */
+const holdOnce = (event: KeyboardEvent) => { if (event.repeat) event.preventDefault() }
 </script>
 
 <template>
   <div class="dv-today">
-    <MpListRow v-for="row in rows" :key="row.id" variant="divided" clickable class="dv-today__row" @click="emit('select', row.id)">
+    <MpListRow v-for="row in rows" :key="row.id" variant="divided" clickable class="dv-today__row" @keydown.enter="holdOnce" @click="emit('select', row.id)">
       <span class="dv-today__words"><span class="d-sr-only">See</span><strong class="dv-today__count">{{ row.count.toLocaleString('en-US') }}</strong> {{ row.label }}</span>
       <template #trailing><v-icon size="16" aria-hidden="true">chevron-right</v-icon></template>
     </MpListRow>

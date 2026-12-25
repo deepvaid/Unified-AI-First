@@ -182,7 +182,7 @@ test('what was said about the parcel stays: in the buttons under a question, and
   assert.deepEqual(chips(`Mark order ${a} as shipped with Royal Mail, tracking 555566667777`)[0], `Mark order #${a} as shipped with UPS, tracking 555566667777`)
   const both = app.ask(`Mark orders ${a}, ${b} as shipped with FedEx`)
   app.showInChat(both)
-  const parcels = (said: string) => { const act = app.cardOf(app.ask(said)).button!.act; return act.kind === 'ship-orders' ? act.orders.map(({ number, parcel }) => `${bare(number)} ${parcel.carrier}`) : [] }
+  const parcels = (said: string) => { const answer = app.ask(said); app.showInChat(answer); const act = app.cardOf(answer).button!.act; return act.kind === 'ship-orders' ? act.orders.map(({ number, parcel }) => `${bare(number)} ${parcel.carrier}`) : [] }
   assert.deepEqual(parcels(`mark them but not ${b} as shipped`), [`${a} FedEx`])
   assert.deepEqual(parcels(`Mark order ${a} as shipped, tracking 555566667777`), [`${a} FedEx`])
   assert.deepEqual(parcels(`Mark order ${a} as shipped with DHL`), [`${a} DHL`])
@@ -206,3 +206,50 @@ test('"cancel that" under a waiting card drops the card and leaves the order alo
   app.copilot.messages.push({ id: 'x', role: 'assistant', text: 'Revenue is up.' } as never)
   assert.equal(app.jobs.answerAtCard('yes'), null)
 })
+
+test('an answer to "Which one is it?" never leaves the list', async () => {
+  const app = await open()
+  const list = waiting(app, 9).slice(-2) // not the shop's newest
+  app.showInChat(app.ask(`Mark orders ${list.map((o) => bare(o.orderNumber)).join(', ')} as shipped`))
+  assert.match(app.ask('ship the last one').reply, /the newest of them, or the one at the end/i)
+  assert.equal(app.cardOf(app.ask('mark the newest one as shipped')).title, `Order ${list[0]!.orderNumber}`)
+  // Asked which order a tracking number is for: the carrier of the card stays with it.
+  app.showInChat(app.ask(`Mark orders ${list.map((o) => bare(o.orderNumber)).join(', ')} as shipped with FedEx`))
+  const question = app.ask('Mark these as shipped, tracking 555566667777')
+  assert.match(question.reply, /Which order is 555566667777 for/)
+  assert.ok(question.quickReplies!.every(({ value }) => /with FedEx, tracking 555566667777$/.test(value)), JSON.stringify(question.quickReplies))
+  assert.match(question.pending!.context.said!, /with FedEx, tracking 555566667777/)
+})
+
+test('who is left out is not offered, and is named', async () => {
+  const app = await open()
+  const byName = new Map<string, string[]>()
+  for (const order of app.commerce.orders.filter(app.commerce.isToSend)) byName.set(order.customer.email, [...(byName.get(order.customer.email) ?? []), order.orderNumber])
+  const [email, [one, other]] = [...byName].find(([, numbers]) => numbers.length === 2)!
+  const name = app.commerce.orders.find((o) => o.customer.email === email)!.customer.name
+  const answer = app.ask(`Mark ${name}'s orders as shipped except ${bare(one!)}`)
+  assert.equal(app.cardOf(answer).title, `Order ${other}`)
+  assert.match(answer.reply, new RegExp(`Not marked: ${one}`))
+})
+
+test('a newer card for the same orders takes the place of the older one', async () => {
+  const app = await open()
+  const [first, second] = waiting(app, 2)
+  const older = app.ask(`Mark orders ${bare(first!.orderNumber)}, ${bare(second!.orderNumber)} as shipped`)
+  app.showInChat(older)
+  app.showInChat(app.ask(`Mark order ${bare(first!.orderNumber)} as shipped with DHL`))
+  const cards = app.copilot.messages.flatMap((m) => (m.componentData?.[0]?.props as { cards: Array<{ props: { state: string } }> }).cards.map(({ props }) => props.state))
+  assert.deepEqual(cards, ['closed', 'open'])
+})
+
+test('a name beside a number is checked word by word, one order named twice is one, and what waits for approval is said', async () => {
+  const app = await open()
+  const [order] = waiting(app, 1)
+  const part = order!.customer.name.slice(1, 4)
+  assert.match(app.ask(`Mark order ${bare(order!.orderNumber)} for ${part} as shipped`).reply, /Which order do you mean/)
+  const queued = app.commerce.fulfillments.find((f) => f.id === 1)!
+  assert.equal(app.cardOf(app.ask(`Mark FF-0001 and ${bare(queued.orderNumber)} as shipped`)).title, `Order ${queued.orderNumber}`)
+  const unapproved = app.commerce.orders.find((o) => o.fulfillmentStatus === 'Unapproved' && app.commerce.isToSend(o) && o.status !== 'On Hold')
+  if (unapproved) assert.match(app.ask(`Mark order ${bare(unapproved.orderNumber)} as shipped`).reply, /waits for approval/)
+})
+

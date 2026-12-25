@@ -186,3 +186,36 @@ test('an order whose parcel has left cannot be marked again, whatever else it wa
   assert.ok(left.length)
   for (const order of left) assert.equal(tab.fulfillStateOf(order).allowed, false, order.orderNumber)
 })
+
+test('an order of a web store can be taken back after a refresh, with its label and its packing', async () => {
+  memory.clear()
+  const first = openTab()
+  const sample = first.orders.find((o) => first.isToSend(o) && !o.companyId)!
+  first.createCheckoutOrder({ id: 20001, orderNumber: '#20001', date: sample.date, channelId: 'northfold-demo', salesChannel: 'Northfold (demo)', customer: { name: 'Ava Brown', email: 'ava.brown@example.com', address: { line1: '200 Market Street', city: 'San Francisco', region: 'CA', postalCode: '94105', country: 'United States' } }, lineItems: [{ product: 'Tee', sku: 'NF-TEE', qty: 1, price: '52.00' }], shipping: '0.00', total: '52.00', currency: 'USD', payment: { provider: 'stripe', paymentId: 'pay_1', paymentStatus: 'Paid', paymentMethod: 'Visa •••• 4242' }, timeline: [{ text: 'Order placed', date: sample.date }] } as never)
+  const item = first.fulfillments.find((f) => f.orderNumber === '#20001')!
+  const id = item.orderId
+  first.packFulfillment(item.id)
+  const before = shown(first, id)
+  first.markOrderFulfilled(id, PARCEL, 'Da Vinci for Sarah Chen')
+  assert.equal(shown(first, id).status, 'Shipped')
+  await settle()
+  // Its progress and where it stood are both in the browser, which is what a refresh starts from.
+  const kept = JSON.parse(memory.get(KEY)!) as { was: Record<string, { status: string }> }
+  assert.deepEqual(Object.values(kept.was).map((was) => was.status), ['Packed'])
+  assert.equal(first.takeBackShipment(id), true)
+  assert.deepEqual(shown(first, id), before)
+})
+
+test('a step that is taken back leaves the notes around it where they were', () => {
+  memory.clear()
+  const tab = openTab()
+  const item = tab.fulfillments.find((f) => f.status === 'Picked' && tab.fulfillStateOf(tab.getOrderById(f.orderId)!).allowed)!
+  tab.packFulfillment(item.id)
+  tab.addOrderNote(item.orderId, 'Fragile')
+  const lines = () => tab.getOrderById(item.orderId)!.timeline.map((e) => e.text)
+  const before = lines()
+  tab.markOrderFulfilled(item.orderId, PARCEL)
+  tab.addOrderNote(item.orderId, 'Called')
+  tab.takeBackShipment(item.orderId)
+  assert.deepEqual(lines(), [...before, 'Called'])
+})

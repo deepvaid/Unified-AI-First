@@ -25,7 +25,7 @@ export function useDaVinciAsks() {
   const can = computed<AskCan>(() => {
     const permissions = rbac.effectivePermissions(rbac.currentUserId)
     const opens = (name: string) => routeAccess(router, accounts, { name, params: { accountId: accountId() } }).open
-    const shop = accounts.hasSubscription('commerce')
+    const shop = accounts.hasAnySubscription(['commerce', 'retail'])
     const orders = shop && records.orders.value.length > 0
     const products = shop && records.products.value.length > 0
     const has: Record<AskNeed, boolean> = {

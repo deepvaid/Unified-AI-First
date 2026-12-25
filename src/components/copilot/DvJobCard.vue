@@ -43,6 +43,8 @@ function press(event: MouseEvent) {
     const undo = undoButton.value?.$el
     if (event.detail === 0) undo?.focus({ preventScroll: true }) // by keyboard
     undo?.scrollIntoView({ block: 'nearest' })
+    // The voice page makes room for its "More below" once the card has grown.
+    window.setTimeout(() => undo?.scrollIntoView({ block: 'nearest' }), 250)
   })
 }
 function openRow(act: JobAct) {
@@ -126,6 +128,7 @@ function undoIt() {
         :title="item.title"
         :subtitle="item.subtitle || undefined"
         :aria-label="itemName(item)"
+        @keydown.enter="holdOnce"
         @click="openRow(item.act)"
       >
         <template v-if="item.picture" #lead><DvProductPicture v-bind="item.picture" /></template>
@@ -147,6 +150,21 @@ function undoIt() {
 </template>
 
 <style scoped>
+.dv-job-card {
+  container-type: inline-size;
+}
+
+/* On the narrowest phones the picture gives way, so that an order's number stays whole. */
+@container (max-width: 280px) {
+  .dv-job-card__item :deep(.mp-list-row__lead) {
+    display: none;
+  }
+}
+
+.dv-job-card :deep(.dv-answer__foot) .v-btn {
+  scroll-margin-block: var(--mp-space-48);
+}
+
 .dv-job-card__total,
 .dv-job-card__item-figure {
   display: block;

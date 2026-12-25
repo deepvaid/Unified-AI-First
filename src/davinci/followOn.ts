@@ -84,20 +84,22 @@ export function followOn(text: string, about: string | null): string {
   const shipping = /^Orders? (#.+) \(shipping\)$/.exec(about)?.[1]
   if (shipping) {
     // "With UPS, tracking 1Z999AA1", "use DHL", "the tracking number is 1Z999AA1": of the orders on the card.
-    const more = /^\W*(?:(?:no|ok|okay|and|actually|please|instead|then|but|sorry)\b\W*)*(?:(?:make (?:it|that)|change (?:it|that|them|the carrier) to|use|go with|it(?:'s| is|’s)|send (?:it|them))\s+)?(?:(?:with|via|by|using)\s+)?(?=\S)/i.exec(text)
-    const beside = shipAsked(`mark these as shipped with ${text.slice(more?.[0].length ?? 0)}`, true)
-    if (beside && (beside.carrier || beside.noCarrier || beside.tracking) && !beside.unclear && !beside.also && !beside.except && beside.orders?.by === 'shown') {
+    const lead = /^\W*(?:(?:no|ok|okay|and|actually|please|instead|then|but|sorry)\b\W*)*(?:(?:make (?:it|that)|change (?:it|that|them|the carrier) to|use|go with|it(?:'s| is|’s)|send (?:it|them))\s+)?(?:(?:with|via|by|using)\s+)?(?=\S)/i.exec(text)?.[0] ?? ''
+    const said = text.slice(lead.length)
+    const beside = [`with ${said}`, said].map((parcel) => shipAsked(`mark these as shipped ${parcel}`, true))
+      .find((ask) => ask && (ask.carrier || ask.noCarrier || ask.tracking) && !ask.unclear && !ask.also && !ask.except && ask.orders?.by === 'shown')
+    if (beside) {
       const carrier = beside.carrier ?? beside.noCarrier
       return `Mark order${shipping.includes(',') ? 's' : ''} ${shipping} as shipped${carrier ? ` with ${carrier}` : ''}${beside.tracking ? `, tracking ${beside.tracking}` : ''}`
     }
   }
   if (order) {
-    // "Cancel that", after a refund or a shipment was prepared: what was prepared, never the order.
-    if ((undone === 'refund' || undone === 'shipping') && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
+    // "Can you cancel that", after a refund or a shipment was prepared: what was prepared. The order only when it is said.
+    if ((undone === 'refund' || undone === 'shipping') && /\b(?:cancell?|void|stop)\b/i.test(text) && !/\b(?:cancell?|void) (?:(?:the|this|that|my|her|his|their|whole|entire) )*order\b/i.test(text)) return text
     // "Mark it as shipped", "ship it with UPS": the order just shown.
     const ship = shipAsked(text, true)
     if (ship) {
-      const it = !ship.unclear && !ship.noCarrier && !ship.also && (ship.orders === null ? !/\borders\b|\b(?:an?|another|any|his|her|their) (?:\w+ )?order\b/i.test(text) : ship.orders.by === 'shown' && !!ship.orders.one)
+      const it = !ship.unclear && !ship.noCarrier && !ship.also && (ship.orders === null ? !/\borders\b|\b(?:an?|another|any|his|her|their) (?:\w+ )?(?:order|one)\b/i.test(text) : ship.orders.by === 'shown' && !!ship.orders.one)
       return it ? `Mark order ${order} as shipped${ship.carrier ? ` with ${ship.carrier}` : ''}${ship.tracking ? `, tracking ${ship.tracking}` : ''}` : text
     }
     const request = text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()
@@ -199,6 +201,8 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   if (first.split(/\s+/).length < 2 || next.split(/\s+/).length < 2 || IN_REVENUE.test(next)) return whole
   const { lane } = routePrompt(first, ctx)
   if (lane === 'gemini' || lane === 'widget-hint') return whole
+  // "Mark order 128874 as shipped and the customer cancelled it": what is no request of its own changes the first one.
+  if (ship && routePrompt(next, ctx).lane === 'gemini') return whole
   return { first, next: next[0]!.toUpperCase() + next.slice(1) }
 }
 

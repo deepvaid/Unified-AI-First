@@ -30,3 +30,10 @@ test('a card opened again cannot be confirmed; orders shipped today can still be
   assert.deepEqual(later(done(), new Date(2026, 11, 25)), { state: 'done', undo: false })
   assert.deepEqual(later({ ...waiting(), state: 'done', undo: { kind: 'new-coupon', promotionId: 1 } }, new Date(2026, 11, 24)), { state: 'done', undo: false })
 })
+
+test('however it is said, and only when it is said of the card', () => {
+  for (const text of ['okay', 'go ahead and do it', 'approve', 'let’s do it', 'click it']) assert.equal(saidToCard(text, waiting()), 'press', text)
+  for (const text of ['can you cancel that', 'I want to cancel that', 'let’s cancel that', 'cancel that one', 'cancel that for now', 'cancel that thanks', 'cancel the shipping', 'cancel all', 'cancel, wrong order']) assert.equal(saidToCard(text, waiting()), 'drop', text)
+  for (const text of ['can you cancel that', 'cancel the shipment', 'undo the shipping']) assert.equal(saidToCard(text, done()), 'undo', text)
+  for (const text of ['push the end date to January 31', 'press the button for 128873 only', 'push it out with DHL', 'press release about our new scooter', 'hit me with some ideas', 'cancel my subscription', 'stop the campaign', 'cancel the customer’s order']) assert.equal(saidToCard(text, waiting()), null, text)
+})

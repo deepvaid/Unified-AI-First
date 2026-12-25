@@ -2108,7 +2108,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     /** What was kept of its fulfillment: nothing, for one that nobody had touched. */
     kept: KeptProgress | null
   }
-  const beforeShipping = new Map<number, BeforeShipping>()
+  /** By where its fulfillment is kept, else by its id: each account numbers its store orders from #20001. */
+  const beforeShipping = new Map<string, BeforeShipping>()
+  const shippingKey = (order: Order) => fulfillmentByOrder.value.get(order.id)?.savedAs ?? String(order.id)
   function standing(order: Order): BeforeShipping {
     const item = fulfillmentByOrder.value.get(order.id)
     const { status: was, fulfillmentStatus, fulfillmentStage, trackingNumber, courier, shippedAt } = order
@@ -2156,29 +2158,37 @@ export const useCommerceStore = defineStore('commerce', () => {
       if (isSampleOrder(order)) keepToday({ orders: { [order.id]: shipment } })
     }
     before.status.became = order.status
-    beforeShipping.set(order.id, before)
+    beforeShipping.set(shippingKey(order), before)
     return true
   }
 
   /** Takes back a shipment marked today: the order is to send again, as it was. False once something else has happened to it. */
   function takeBackShipment(id: number): boolean {
     const order = getOrderById(id)
-    const before = beforeShipping.get(id)
-    if (!order || !before || !canSend(order) || shownFulfillmentOf(order).status !== 'Shipped') return false
-    beforeShipping.delete(id)
-    const untouched = order.status === before.status.became
+    if (!order || !canSend(order) || shownFulfillmentOf(order).status !== 'Shipped') return false
+    const key = shippingKey(order)
     const item = fulfillmentByOrder.value.get(id)
-    if (item && before.progress) {
-      setProgress(item, before.progress)
-      if (item.savedAs) progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: before.progress }
-      else keepToday({ progress: { [id]: before.kept } })
-    } else {
+    const before = beforeShipping.get(key)
+    // After a refresh a store order has where its fulfillment stood, which is all that shipping changed.
+    const progress = before?.progress ?? (item?.savedAs ? todays().was?.[item.savedAs] : undefined)
+    if (!before && !progress) return false
+    beforeShipping.delete(key)
+    const untouched = order.status === before?.status.became
+    if (item && progress) {
+      setProgress(item, progress)
+      if (item.savedAs) {
+        progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: progress }
+        keepToday({ was: { [item.savedAs]: null } })
+      } else keepToday({ progress: { [id]: before?.kept ?? null } })
+    } else if (before) {
       order.timeline = order.timeline.filter((e) => e.id !== before.entry)
       if (isSampleOrder(order)) keepToday({ orders: { [id]: null } })
     }
-    Object.assign(order, before.order)
-    order.lineItems.forEach((li, i) => { li.status = before.lines[i] ?? li.status })
-    if (untouched) order.status = before.status.was
+    if (before) {
+      Object.assign(order, before.order)
+      order.lineItems.forEach((li, i) => { li.status = before.lines[i] ?? li.status })
+      if (untouched) order.status = before.status.was
+    }
     if (item) item.orderStatus = orderStatusOf(order)
     return true
   }
@@ -2363,9 +2373,11 @@ export const useCommerceStore = defineStore('commerce', () => {
     const steps = progress.events.slice(1)
     let logged = fulfillmentTimelineIds.get(order.id) ?? []
     if (steps.length < logged.length) {
-      const gone = new Set(logged)
+      // Taken back: the last steps go, and the ones before them stay where they are among the notes.
+      const same = steps.every((step, i) => order.timeline.find((e) => e.id === logged[i])?.text === step.text)
+      const gone = new Set(same ? logged.slice(steps.length) : logged)
       order.timeline = order.timeline.filter((e) => !gone.has(e.id))
-      logged = []
+      logged = same ? logged.slice(0, steps.length) : []
     }
     for (const step of steps.slice(logged.length)) {
       const id = order.timeline.reduce((max, e) => Math.max(max, e.id), 0) + 1
@@ -2391,8 +2403,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     const next = step(progressOf(item), new Date().toISOString())
     if (!next) return false
     setProgress(item, next)
-    if (item.savedAs) progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: next }
-    else {
+    if (item.savedAs) {
+      progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: next }
+      if (was) keepToday({ was: { [item.savedAs]: was } })
+    } else {
       const before = was ?? todays().progress?.[item.orderId]?.was
       keepToday({ progress: { [item.orderId]: { now: next, ...(before ? { was: before } : {}) } } })
     }
@@ -2405,9 +2419,9 @@ export const useCommerceStore = defineStore('commerce', () => {
   const sampleShipments = ref<SampleShipments>(shipmentsSlot.load() ?? { day: '', orders: {} })
   const todays = (): SampleShipments => (sampleShipments.value.day === localDateKey(new Date()) ? sampleShipments.value : { day: localDateKey(new Date()), orders: {} })
   /** Adds to what is kept of today. Null for what was taken back: another tab then knows that it was, and not that this one never heard of it. */
-  function keepToday({ orders: sent = {}, progress = {} }: Partial<SampleShipments>): void {
-    const { day, orders, progress: known } = todays()
-    sampleShipments.value = { day, orders: { ...orders, ...sent }, progress: { ...known, ...progress } }
+  function keepToday({ orders: sent = {}, progress = {}, was = {} }: Partial<SampleShipments>): void {
+    const { day, orders, progress: known, was: stood } = todays()
+    sampleShipments.value = { day, orders: { ...orders, ...sent }, progress: { ...known, ...progress }, was: { ...stood, ...was } }
   }
   function showKept(): void {
     const { orders: sent, progress = {} } = todays()
@@ -2415,7 +2429,16 @@ export const useCommerceStore = defineStore('commerce', () => {
       const order = getOrderById(Number(id))
       if (!order || !isSampleOrder(order)) continue
       if (!shipment) takeBackShipment(order.id)
-      else if (!fulfillmentByOrder.value.has(order.id) && fulfillStateOf(order).allowed) showShipment(order, shipment)
+      else if (fulfillmentByOrder.value.has(order.id)) continue
+      else if (fulfillStateOf(order).allowed) showShipment(order, shipment)
+      else {
+        // Sent here already: what another tab kept last is what goes.
+        const entry = beforeShipping.get(shippingKey(order))?.entry
+        const line = order.timeline.find((e) => e.id === entry)
+        if (!line || order.trackingNumber === shipment.parcel.trackingNumber) continue
+        Object.assign(order, { trackingNumber: shipment.parcel.trackingNumber, courier: shipment.parcel.carrier, shippedAt: shipment.at })
+        Object.assign(line, { text: shipment.text, at: shipment.at })
+      }
     }
     for (const [id, kept] of Object.entries(progress)) {
       const item = fulfillmentByOrder.value.get(Number(id))
@@ -2427,7 +2450,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         if (kept.was && !stands(kept.was)) setProgress(item, kept.was)
         const before = kept.was && { ...standing(order), kept: stands(sampleProgress.get(order.id)!) ? null : { now: kept.was } }
         setProgress(item, kept.now)
-        if (before) beforeShipping.set(order.id, { ...before, status: { was: before.status.was, became: order.status } })
+        if (before) beforeShipping.set(shippingKey(order), { ...before, status: { was: before.status.was, became: order.status } })
       }
     }
   }
@@ -2438,7 +2461,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     // Another tab sent something, or took it back: follow it. What it has not heard of yet stays, and is kept again.
     const mine = todays()
     const theirs: SampleShipments = saved?.day === mine.day ? saved : { day: mine.day, orders: {} }
-    const missed = Object.keys(mine.orders).some((id) => !(id in theirs.orders)) || Object.keys(mine.progress ?? {}).some((id) => !(id in (theirs.progress ?? {})))
+    const missed = Object.keys(mine.orders).some((id) => !(id in theirs.orders)) || Object.keys(mine.progress ?? {}).some((id) => !(id in (theirs.progress ?? {}))) || Object.keys(mine.was ?? {}).some((key) => !(key in (theirs.was ?? {})))
     sampleShipments.value = mine
     keepToday(theirs)
     showKept()

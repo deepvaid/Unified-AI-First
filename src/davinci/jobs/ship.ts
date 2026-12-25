@@ -12,7 +12,8 @@ export type OrdersNamed =
   | { by: 'numbers'; numbers: string[] }
   /** A customer's: `all` for "Olivia's orders", one for "her order" or "her last order". */
   | { by: 'customer'; name: string; latest?: true; all?: true }
-  | { by: 'latest' }
+  /** `one` for "the last one" or "the newest one": of the orders just listed, when there is a list. */
+  | { by: 'latest'; one?: 'last' | 'newest' }
   /** "These", "all three", "the first two", "the second one": of the orders just shown. `one` for "it", which can be the order whose page is open. */
   | { by: 'shown'; one?: true; first?: number; nth?: number; count?: number }
   /** Every order there is to send. */
@@ -21,7 +22,7 @@ export type OrdersNamed =
 export interface ShipAsk {
   job: 'ship-orders'
   orders: OrdersNamed | null
-  /** "All of them but 128873": the ones to leave alone. */
+  /** "All of them but 128873": the ones to leave alone, which the answer names. */
   except?: string[]
   /** The customer an order was said to be from, beside its number. */
   whose?: string
@@ -40,7 +41,7 @@ export const UNCLEAR = { part: 'part of an order', carriers: 'two carriers', tra
 const SENT = '(?:shipp?ed|sent|d[ei]spatched|full?fill?ed)'
 const SEND = '(?:ship|d[ei]spatch|full?fill?)'
 /** Before a request, and nothing of it. */
-const HELLO = /^(?:(?:please|pls|plz|kindly|hi|hiya|hello|hey(?: there)?|good (?:morning|afternoon|evening)|morning|ok(?:ay)?|right|alright|so|well|u+m+|u+h+|e+r+m*|yes|yeah|yep|sure|and|then|now|also|just|actually|no|sorry|wait|but|quickly|go ahead(?: and)?|help me(?: to)?|let's|lets|da ?vinci|great|perfect|cool|nice|brilliant|awesome|thanks|i mean(?:t)?|(?:i'd|(?:i|we) (?:would|'d)) like (?:you )?to|(?:i |we )?(?:want|need|have) (?:you )?to|(?:will|would) (?:you|u))[ ,.!]+)*/i
+const HELLO = /^(?:(?:please|pls|plz|kindly|hi|hiya|hello|hey(?: there)?|good (?:morning|afternoon|evening)|morning|ok(?:ay)?|right|alright|so|well|u+m+|u+h+|e+r+m*|yes|yeah|yep|sure|and|then|now|also|just|actually|no(?! need\b)|sorry|wait|but|quickly|go ahead(?: and)?|help me(?: to)?|let's|lets|da ?vinci|great|perfect|cool|nice|brilliant|awesome|thanks|i mean(?:t)?|(?:i'd|(?:i|we) (?:would|'d)) like (?:you )?to|(?:i |we )?(?:want|need|have) (?:you )?to|(?:will|would) (?:you|u))[ ,.!]+)*/i
 /** "Can you ship it?" asks for it, "Can we ship to Canada?" does not, and both start like this. */
 const CAN = /^(?:can|could) (you|u|we|i)(?: please| just| also)*[ ,]+/i
 
@@ -51,7 +52,7 @@ const SHIPS = new RegExp(`^(?:(?:partial(?:ly)?|partly) )?(?:${SEND}(?: (?:out|o
 const SENDS = /^send (?=(?:the |my |our )?(?:orders? (?:(?:number|no\.?) )?#? ?\d|# ?\d|\d{5,8}\b|orders? (?:for|from) ))/i
 const TOLD = new RegExp(`^(?:(?:i|we)(?:'ve| have)? (?:(?:just|already|now|also) )*)?${SENT}(?: (?:out|off))? `, 'i')
 /** "Order 128874: mark as shipped". */
-const NUMBER_FIRST = new RegExp(`^(?:for )?(?:the )?(?:orders? )?(?:(?:number|no\\.?) )?#? ?\\d{4,8}\\b.*\\bmark(?:ed)?\\b.*\\b${SENT}\\b`, 'i')
+const NUMBER_FIRST = new RegExp(`^(?:for )?(?:the )?(?:orders? )?(?:(?:number|no\\.?) )?#? ?\\d{4,8}(?:(?: ,| and| &| \\/| to)+ (?:orders? )?#? ?\\d{4,8})*(?: ,| :| -)?(?: (?:is|are|has been|have been) (?:ready|packed|done|collected|picked up|gone)(?: to go)?)?(?: ,| :| -)?(?: (?:please|so|and|can you|could you|you can|needs? to be|should be|can be))* mark(?:ed)?(?: (?:it|them|this|these))? (?:as )?${SENT}\\b`, 'i')
 
 const NEGATED = new RegExp(`\\b(?:not|never|\\w+n't)(?: (?:yet|been|be|get|got|gotten|actually|even|being|marked|as))* ${SENT}\\b|\\b(?:as|to) (?:un|not )-?${SENT}\\b|\\b(?:as|to) (?:unfulfilled|unsent)\\b`, 'i')
 /** With no order named right after the verb, these are what the request is about. */
@@ -63,13 +64,17 @@ const WITH = '(?:(?:and|with|via|by|using|through|on|the|carrier|courier|carrier
 /** The same said of the orders just named: "it went with UPS". */
 const WENT = '(?:(?:and|,) )*(?:(?:(?:it|they)(?:\'s| is| was| has| have| will| are| were)? )?(?:goes|go|going|went|gone|left|leaving|sent|being sent|shipped)(?: out| off)?|(?:send|ship) (?:it|them)(?: out| off)?|(?:it\'s|they\'re)) (?:with|via|by|on|using|through) (?:the )?'
 
-const ORDER_WORDS = '(?:(?:and|plus|the|my|our|this|that|these|those|whole|entire|complete|full|all|both|of|just|only|un-?shipped|unfulfilled|open|pending|waiting|ready|(?:everything|all (?:the )?items) (?:in|on|from|of)) )*(?:(?:web |online |store )?orders?|parcels?|packages?|shipments?)?(?: ?(?:numbers?|nos?\\.?|nr\\.?|ids?|hash|:|#))* ?'
+const ORDER_WORDS = '(?:(?:and|plus|the|my|our|this|that|these|those|whole|entire|full|all|both|of|(?:everything|all (?:the )?items) (?:in|on|from|of)) )*(?:(?:web |online |store )?orders?|parcels?|packages?|shipments?)?(?: ?(?:numbers?|nos?\\.?|nr\\.?|ids?|hash|:|#))* ?'
 const NUMBER = '(?:[a-z]{2,5}-\\d{1,8}|\\d{4,8}|\\d{3}[ ,]\\d{3})(?![\\w-]|[.,]\\d)'
 const SPAN = /^ ?(?:to|through|thru|until|till|up to|-|–|—|\.{2,3}|…) ?(?:order )?#? ?(\d{4,8})(?![\w-])/i
 const ONE_ORDER = new RegExp(`^(${ORDER_WORDS})(${NUMBER})`, 'i')
 /** "Order 874": short, and an order because it is said to be one. */
 const SHORT_ORDER = /^(?:(?:and|the|my|our) )*(?:orders?(?: (?:number|no\.?|id))? ?#? ?|# ?)(\d{3,12})(?![\w-]|[.,]\d)/i
 
+/** "And 128872 too": one more, whatever word stands before it. */
+const ONE_MORE = new RegExp(`^${ORDER_WORDS}#?\\d{4,8}(?: ,)? (?:too|as well|also)(?= |,|$)`, 'i')
+/** Said of a list that goes on: "except 128872, 128873". After "not 128872, 128873" nobody knows. */
+const LISTS = /\b(?:except|excluding|excl|without|apart from|aside from|other than|minus|besides|bar)/i
 const LEAVES = new RegExp(`^(?:(?:but|and|just|please) )*(?:except(?:ing)?(?: for)?|excluding|excl\\.?|without|apart from|aside from|other than|minus|besides|bar|instead of|rather than|not|leave(?: out)?|skip(?:ping)?|(?:don't|do not|dont) (?:touch|include|${SEND}|send|mark|do)|leaving(?: out)?|all but|but)(?: for)? (?=(?:for )?${ORDER_WORDS}#?(?:\\d{4,8}|[a-z]{2,5}-\\d))`, 'i')
 const CORRECTS = new RegExp(`^(?:(?:no|oh|oops|ah|wait|sorry|actually|i mean(?:t)?|make that|rather|scratch that|correction|never ?mind|not that(?: one)?|wrong one|wrong|(?:it )?should be|it's|but)[ ,]+)+(?=${ORDER_WORDS}#?\\d{4,8}(?!\\d))`, 'i')
 
@@ -84,7 +89,7 @@ const LATEST = '(?:last|latest|newest|most recent)'
 
 const COURTESY = /^(?:please|pls|plz|thanks?(?: you)?(?: (?:so|very) much)?|thx|ty|ta|cheers|mate|buddy|da ?vinci|for (?:me|us)|kindly|right (?:away|now)|straight ?away|asap|as soon as possible|immediately|real quick|quickly|now|already|today|also|too|as well|then|will you|would you|if you (?:can|could|would)|you can)(?= |,|$)/i
 /** Between the pieces, and before one that follows: "and mark order 128873", "and add tracking number". */
-const AGAIN = new RegExp(`^(?:please )?(?:mark(?:ed)?|set|flag|tick|${SEND}|send|add|include|put|do|use)(?: off| out)? (?=(?:(?:the|a|its) )*(?:as |${SENT}|orders? |#|\\d{4,}|(?:my |our )?(?:tracking|consignment|waybill|carrier|courier)|with |via |(?=[a-z0-9-]*\\d{3})[a-z0-9-]{8,}))`, 'i')
+const AGAIN = new RegExp(`^(?:please )?(?:(?:mark(?:ed)?|${SEND}|add|include)(?: off| out)? (?=(?:(?:the|a|its) )*(?:as |${SENT}|(?:orders? )?#? ?\\d{4,}|orders? \\d))|(?:mark(?:ed)?|add|include|use|put|send|ship)(?: it| them)? (?=(?:(?:the|a|its|my|our) )*(?:tracking|consignment|waybill|carrier|courier|with |via |(?=[a-z0-9-]*\\d{3})[a-z0-9-]{9,})))`, 'i')
 const AS_SENT = new RegExp(`^(?:from (?:un-?shipped|unfulfilled|unsent|not shipped|processing|not ready|ready for full?fill?ment) )?(?:(?:as|to|is|are|was|were|has|have|been|being|now|already|fully|status|=|:) )*${SENT}(?: (?:out|off))?(?: status)?(?= |,|:|$)(?! (?:back|orders?)\\b)`, 'i')
 const STATUS = /^(?:the |its |their )?(?:(?:shipping|full?fill?ment|order|delivery) )?status(?: (?:of|for|on))?(?= )/i
 const PART = new RegExp(`^(?:only |just )?(?:half|part(?:ial(?:ly)?|ly)?|some|most|(?:one|a|1|${SOME}) (?:of the |of those |of its )?(?:items?|pieces?|units?|parcels?|packages?|box(?:es)?|products?|things?))\\b`, 'i')
@@ -111,17 +116,25 @@ function nameAt(text: string): string | null {
 
 /** Capitals that are words of the request, and no piece of a tracking number. */
 const NO_PIECE = new RegExp(`^(?:and|for|via|with|to|on|by|now|the|it|as|in|at|pls|thx|${CARRIERS.join('|')})$`, 'i')
-/** The tracking number a text starts with. Dictated, it comes in pieces, "1Z 999 AA1 0123"; the word or the order after it is not one of them. */
+/** "3kg", "2pcs", "5pm", "x2": beside a number, and no piece of it. */
+const MEASURE = /^(?:\d{1,4}(?:kg|g|lbs?|oz|cm|mm|m|pcs?|x|am|pm|st|nd|rd|th)|x\d{1,3})$/i
+/**
+ * The tracking number a text starts with. Dictated, it comes in pieces, "1Z 999 AA1 0123456784" or "94001 00000 00000";
+ * the word or the order after it is not one of them. Six to eight digits on their own are an order's.
+ */
 function trackingAt(text: string): string | null {
   let said = ''
   let end = 0
-  for (const { 0: piece, 1: token, index } of text.matchAll(/ ?([a-z0-9-]+)/gi)) {
+  let last = 0
+  for (const { 0: piece, 1: token = '', index } of text.matchAll(/ ?([a-z0-9-]+)/gi)) {
     if (index !== end) break
     const next = text.slice(index + piece.length)
-    const digits = /\d/.test(token!)
-    const letters = /^[A-Z]{1,4}$/.test(token!) && !NO_PIECE.test(token!) && (/^ [a-z]*\d/i.test(next) || (said.length >= 8 && token!.length === 2))
-    if (!(digits ? said.length < 8 || token!.length <= 4 : letters)) break
+    const digits = /\d/.test(token) && !MEASURE.test(token)
+    const letters = /^[A-Z]{1,4}$/.test(token) && !NO_PIECE.test(token) && (/^ [a-z]*\d/i.test(next) || (said.length >= 8 && token.length === 2))
+    const fits = !said || (last < 10 && (said.length < 8 ? !/^\d{6,8}$/.test(token) : token.length <= 4 || (token.length === 5 && last === 5) || token.length >= 9))
+    if (!(digits ? fits : letters && last < 10)) break
     said += token
+    last = token.length
     end = index + piece.length
   }
   return /\d/.test(said) ? text.slice(0, end) : null
@@ -129,12 +142,16 @@ function trackingAt(text: string): string | null {
 /** Where words that are not understood end and the parcel begins: "tomorrow with DHL, tracking 1Z999AA1". */
 const PARCEL = new RegExp(`^(?:(?:with|via|by) (?:${CARRIERS.join('|')})(?= |,|$)|(?:and |with )?tracking (?:number )?#?[a-z]{0,4}\\d)`, 'i')
 /** A number that can only be a tracking number: nine digits or more, or letters and digits mixed. */
-const BARE_TRACKING = /^#?((?=[a-z0-9-]*\d{3})(?=[a-z0-9-]{8,})(?!\d{4,8}-\d{4,8}(?![a-z0-9-]))(?!\d{1,8}(?![a-z0-9-]))(?![a-z]{2,5}-\d{1,8}(?![a-z0-9-]))[a-z0-9-]+)(?= |,|$)/i
+const BARE_TRACKING = /^#?((?=[a-z0-9-]*\d{3})(?=[a-z0-9-]{8,})(?![\d]+-[\d-]+(?![a-z0-9-]))(?!\d{1,8}(?![a-z0-9-]))(?![a-z]{2,5}-\d{1,8}(?![a-z0-9-]))[a-z0-9-]+)(?= |,|$)/i
 const TRACKING = /^(?:(?:and|with|the|my|our|its?|his|her|their|a|use|using|has|have|under|is) )*(?:tracking|consignment|waybill)(?: (?:number|code|ref(?:erence)?|no\.?|nr\.?|id|info(?:rmation)?|details))*(?: (?:is|was|:|=))* ?#? ?/i
 const NO_TRACKING = /^(?:(?:and|but|it|has|have|there's|there is|i have|we have) )*(?:no|without(?: an?y?)?|don't have (?:a|the)) tracking(?: (?:number|code|ref(?:erence)?|info(?:rmation)?|details))*(?: yet)?(?= |,|$)/i
 
+/** Where a second order is marked in words of its own, and what makes that a request apart. */
+const CLAUSE = new RegExp(` (?:(?:,|and|&|then|also|please) )+(?=(?:mark|${SEND}) (?:the )?(?:orders? )?(?:number )?#? ?\\d{4,8}\\b)`, 'i')
+const SAYS_PARCEL = new RegExp(`\\b(?:${CARRIERS.join('|')}|${OTHER_CARRIERS}|tracking|consignment|waybill)\\b`, 'i')
+
 /** One space between words, punctuation on its own, and quotation marks out: "128874/128873, please." */
-const tidied = (text: string): string => text.replace(/[’‘`]/g, "'").replace(/\bu\.? ?p\.? ?s\b\.?/gi, 'UPS').replace(/\bu\.? ?s\.? ?p\.? ?s\b\.?/gi, 'USPS').replace(/\bd\.? ?h\.? ?l\b\.?/gi, 'DHL').replace(/\bfed ex\b/gi, 'FedEx').replace(/\bpost nord\b/gi, 'PostNord').replace(/\p{Extended_Pictographic}|\uFE0F/gu, ' ').replace(/\b(orders?|#)(?=\d{4,})/gi, '$1 ').replace(/\b(?:ordr|oder|orer|ordre|odrer)(s?)\b/gi, 'order$1').replace(/["“”()]|(?<![\p{L}\d])'|(?<!s)'(?!\p{L})/gu, ' ').replace(/\bw\/ ?(?=\p{L})/giu, 'with ').replace(/\b(dr|mrs?|ms|st|jr|sr)\.(?= )/gi, '$1').replace(/([,;:])(?!\d{3}(?!\d))/g, ' $1 ').replace(/(\d)([/&+])(?=#?\d)/g, '$1 $2 ').replace(/;/g, ',')
+const tidied = (text: string): string => text.replace(/[’‘`]/g, "'").replace(/\)/g, ' ) ').replace(/\bu\.? ?p\.? ?s\b\.?/gi, 'UPS').replace(/\bu\.? ?s\.? ?p\.? ?s\b\.?/gi, 'USPS').replace(/\bd\.? ?h\.? ?l\b\.?/gi, 'DHL').replace(/\bfed ex\b/gi, 'FedEx').replace(/\bpost nord\b/gi, 'PostNord').replace(/\p{Extended_Pictographic}|\uFE0F/gu, ' ').replace(/\b(orders?|#)(?=\d{4,})/gi, '$1 ').replace(/\b(?:ordr|oder|orer|ordre|odrer)(s?)\b/gi, 'order$1').replace(/["“”(]|(?<![\p{L}\d])'|(?<!s)'(?!\p{L})/gu, ' ').replace(/\bw\/ ?(?=\p{L})/giu, 'with ').replace(/\b(dr|mrs?|ms|st|jr|sr)\.(?= )/gi, '$1').replace(/([,;:])(?!\d{3}(?!\d))/g, ' $1 ').replace(/(\d)([/&+])(?=#?\d)/g, '$1 $2 ').replace(/;/g, ',')
   // "128870-128874" is a span; "tracking 1234-5678" is one number.
   .replace(/(tracking\D{0,12})?\b(\d{4,8}) ?[-–—] ?#?(\d{4,8})(?![\w-])/gi, (said, tracking, from, to) => (tracking || from.length !== to.length ? said : `${from} to ${to}`))
   .replace(/\b(nos?|nr|excl)\.(?=[ \d#])/gi, '$1').replace(/[.!?]+(?= |$)/g, ' , ').replace(/\s+/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '')
@@ -145,8 +162,11 @@ const tidied = (text: string): string => text.replace(/[’‘`]/g, "'").replace
  */
 export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
   const asks = /\?\s*$/.test(text)
-  const [request, ...also] = tidied(text).split(/ (?:(?:,|and|&|then|also) )+(?=(?:refund|cancell?|void) )/i)
-  let rest = request!
+  const [request, ...also] = tidied(text).split(/ (?:(?:,|and|&|then|also) )+(?=(?:refund|cancell?|void) [^,]*(?:\border\b|\d{3}))/i)
+  // "Mark 128874 as shipped, then mark 128873 as shipped with DHL": DHL is said of one of them, so they are two requests.
+  const clauses = request!.split(CLAUSE)
+  if (clauses.length > 1 && clauses.some((clause) => SAYS_PARCEL.test(clause)) && clauses.every((clause) => new RegExp(`\\b${SENT}\\b|^(?:please )?${SEND}\\b`, 'i').test(clause))) also.unshift(...clauses.splice(1))
+  let rest = clauses.length > 1 ? request! : clauses[0]!
   /** "Send it out with DHL". */
   const OUT = /^(?:out|off)(?= |$)/i
   /** Takes a piece off the front. */
@@ -178,10 +198,16 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
   let tracking: string | null = null
   let sent = kind === 'ship' || kind === 'send' || kind === 'told'
   let leaving = false
+  /** "Not 128872, 128871": a list of what stays, or one of each? Only "except" goes on for certain. */
+  let leavesList = false
+  let left = 0
   /** "Change the status to shipped": of the order just shown. */
   let byStatus = false
   const named = () => numbers.length > 0 || !!orders
-  const add = (list: string[]) => { for (const number of list) if (!(leaving ? except : numbers).includes(number)) (leaving ? except : numbers).push(number) }
+  const add = (list: string[]) => {
+    if (leaving && !leavesList && left++) unknown.push(`not ${except[except.length - 1]}, ${list[0]}`)
+    for (const number of list) if (!(leaving ? except : numbers).includes(number)) (leaving ? except : numbers).push(number)
+  }
   const track = (number: string) => {
     const said = number.replace(/[ #]/g, '').toUpperCase()
     if (tracking && tracking !== said) unknown.unshift(UNCLEAR.trackings)
@@ -191,10 +217,12 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
   while (rest) {
     let match: RegExpExecArray | null
     if (take(NO_TRACKING)) continue
-    if (take(TRACKING)) {
+    match = take(TRACKING)
+    if (match) {
       const number = trackingAt(rest)
       if (number) { track(number); rest = rest.slice(number.length).trimStart() }
       else if (kind === 'send') return null // "Send order 128874 the tracking number"
+      else if (!/^(?:and )?with\b/i.test(match[0])) unknown.push(match[0].trim()) // "… and add order 128873 tracking"
       continue
     }
     // ── The carrier ──
@@ -205,15 +233,38 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
       carrier = name
       leaving = false
       const number = trackingAt(rest.replace(/^(?:(?:number|no|ref|:|,|#) )*/i, ''))
-      if (number && number.replace(/\D/g, '').length >= 4 && number.replace(/ /g, '').length >= 7) { track(number); rest = rest.slice(rest.indexOf(number) + number.length).trimStart() }
+      // "With UPS: 128874 128873" goes on with the orders.
+      const first = /^\d+(?= |$)/.exec(number ?? '')?.[0].length ?? 0
+      const isOrders = first > 0 && first < 9 && (!named() || first === numbers[0]?.length)
+      if (number && !isOrders && number.replace(/\D/g, '').length >= 4 && number.replace(/ /g, '').length >= 7) { track(number); rest = rest.slice(rest.indexOf(number) + number.length).trimStart() }
       continue
     }
     match = take(new RegExp(`^(?:${named() ? `${WENT}|` : ''}${WITH})(${OTHER_CARRIERS})(?= |,|:|$)`, 'i'))
     if (match) { noCarrier = match[1]!; continue }
 
     // ── The orders ──
-    if (numbers.length === 1 && !orders && take(CORRECTS)) { numbers.length = 0; leaving = false; continue }
-    if (take(LEAVES)) { leaving = true; continue }
+    match = numbers.length === 1 && !orders ? CORRECTS.exec(rest) : null
+    if (match) {
+      rest = rest.slice(match[0].length)
+      // "Oh and 128873 too" adds one.
+      if (!/^(?:and|plus) /i.test(rest) && !ONE_MORE.test(rest)) numbers.length = 0
+      leaving = false
+      continue
+    }
+    if (leaving && ONE_MORE.test(rest)) leaving = false
+    match = LEAVES.exec(rest)
+    if (match) {
+      rest = rest.slice(match[0].length)
+      leaving = !ONE_MORE.test(rest)
+      leavesList = LISTS.test(match[0])
+      left = 0
+      continue
+    }
+    if (take(/^\)(?= |$)/)) { leaving = false; continue }
+    // "But only 128872": one of those, and not the others.
+    match = new RegExp(`^(?:but )?(?:only|just|nothing but) (?=(?:(?:mark|${SEND}) )?${ORDER_WORDS}#?${NUMBER})`, 'i').exec(rest)
+    if (match && !named()) { rest = rest.slice(match[0].length); continue }
+    if (!named()) take(new RegExp(`^(?:the )?${STATES} (?=orders? #? ?\\d)`, 'i'))
     match = /^(?:and )?(?:all )?(?:the )?(?:orders? )?(?:between|from) (?=(?:orders? )?#?\d{4,8} (?:and|to|-|through) )/i.exec(rest)
     if (match) {
       const ends = /^(?:orders? )?#?(\d{4,8}) (?:and|to|-|through) (?:order )?#?(\d{4,8})(?![\w-])/i.exec(rest.slice(match[0].length))
@@ -249,11 +300,12 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
       }
     }
     if (take(AS_SENT)) { sent = true; leaving = false; continue }
-    if (take(leaving ? /^(?:[,:&/+]|and|plus|or|-)(?= |$)/i : /^(?:[,:&/+]|and|plus|-)(?= |$)/i)) continue
+    if (leaving && take(/^n?or(?= )/i)) { left = 0; continue } // "not 128872 or 128873"
+    if (take(/^(?:[,:&/+]|and|plus|-)(?= |$)/i)) continue
     if (named() && take(new RegExp(`^(?:please )?(?:mark|set|flag|tick) (?:it|them|this|these) (?=(?:as )?${SENT})`, 'i'))) { leaving = false; continue }
     if (take(AGAIN)) { leaving = false; continue }
     if (kind === 'number' && take(/^(?:(?:is|are) (?:ready|packed|done)(?: to go)?|needs? to be|can be|should be)(?= |$)/i)) continue
-    if (take(COURTESY) || (named() && take(/^(?:only|just)(?= |,|$)/i)) || (sent && take(OUT))) continue
+    if (take(COURTESY) || (named() && take(/^(?:only|just)(?= as\b| with\b| via\b|$)/i)) || (sent && take(OUT))) continue
     if (named() && take(/^(?:to|for) (?:the (?:customer|buyer|shopper)|her|him|them)(?= as\b| with\b| via\b|,|$)/i)) continue
     match = take(new RegExp(`^to be ${SENT}(?: out)?(?: .*)?$`, 'i'))
     if (match) { unknown.push(match[0]); sent = true; continue }
@@ -283,7 +335,8 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
 if (take(new RegExp(`^(?:his|her|their) (?:${LATEST} )?(?:orders?|one|parcel|package)${END}`, 'i'))) continue
 
       // ── The shop's last, all of them, the ones on screen ──
-      if (take(new RegExp(`^(?:(?:the|my|our) )?(?:very )?${LATEST} (?:order|sale|one)${END}(?! (?:from|of|for|over|under|by|on|with|worth)\\b(?! (?:${CARRIERS.join('|')})\\b))`, 'i'))) { orders = { by: 'latest' }; continue }
+      match = take(new RegExp(`^(?:(?:the|my|our) )?(?:very )?(${LATEST}) (order|sale|one)${END}(?! (?:from|of|for|over|under|by|on|with|worth)\\b(?! (?:${CARRIERS.join('|')})\\b))`, 'i'))
+      if (match) { orders = { by: 'latest', ...(/one/i.test(match[2]!) ? { one: /^last$/i.test(match[1]!) ? 'last' : 'newest' } : {}) }; continue }
       if (take(ALL)) { orders = { by: 'all' }; continue }
       match = take(new RegExp(`^the (?:first|top) (${SOME})${END}(?: (?:orders|ones))?`, 'i'))
       if (match) { orders = { by: 'shown', first: howMany(match[1]!) }; continue }
@@ -298,7 +351,7 @@ if (take(new RegExp(`^(?:his|her|their) (?:${LATEST} )?(?:orders?|one|parcel|pac
       if (take(new RegExp(`^(?:an? |any )?orders?${END}(?! (?:from|for|of|by|over|under|that|which|with the|worth|in|on|placed|paid)\\b)`, 'i'))) continue
     } else if (numbers.length === 1 && !whose) {
       // "Order 128874 for Olivia Murphy".
-      match = /^(?:for|from|to) (?:customer )?/i.exec(rest) ?? new RegExp(`^,? ?(?=\\p{L}+ \\p{L}+,? (?:,|(?:as )?${SENT}))`, 'iu').exec(rest)
+      match = /^(?:for|from|to) (?:customer )?/i.exec(rest) ?? new RegExp(`^,? ?(?=\\p{L}+ \\p{L}+,? (?:[,)]|(?:as )?${SENT}))`, 'iu').exec(rest)
       const theirs = match && nameAt(rest.slice(match[0].length))
       if (match && theirs) { whose = theirs; rest = rest.slice(match[0].length + theirs.length).trimStart(); continue }
     }
@@ -309,7 +362,7 @@ if (take(new RegExp(`^(?:his|her|their) (?:${LATEST} )?(?:orders?|one|parcel|pac
       const word = /^\S+/.exec(rest)![0]
       words.push(word)
       rest = rest.slice(word.length).trimStart()
-    } while (rest && !/^,/.test(rest) && !AS_SENT.test(rest) && !PARCEL.test(rest) && !(!numbers.length && /^(?:on|from|in|of|for) (?:the |my )?order (?:number )?#? ?\d/i.test(rest)))
+    } while (rest && !/^[,)]/.test(rest) && !AS_SENT.test(rest) && !PARCEL.test(rest) && !(!numbers.length && /^(?:on|from|in|of|for) (?:the |my )?order (?:number )?#? ?\d/i.test(rest)))
     unknown.push(words.join(' '))
   }
 
@@ -329,13 +382,13 @@ if (take(new RegExp(`^(?:his|her|their) (?:${LATEST} )?(?:orders?|one|parcel|pac
   // "Mark it as sent" may be a campaign: only "shipped" says a parcel by itself.
   if (!concrete && !afterOrder && !/\border/i.test(whole) && !new RegExp(SENT.replace('|sent', ''), 'i').test(whole) && kind !== 'ship') return null
 
-  const left = numbers.filter((number) => !except.includes(number))
-  const which: OrdersNamed | null = left.length ? { by: 'numbers', numbers: left } : orders
+  const chosen = numbers.filter((number) => !except.includes(number))
+  const which: OrdersNamed | null = chosen.length ? { by: 'numbers', numbers: chosen } : orders
   return {
-    job: 'ship-orders', orders: which, ...(except.length && which && which.by !== 'numbers' ? { except } : {}), ...(whose && left.length ? { whose } : {}),
+    job: 'ship-orders', orders: which, ...(except.length && which ? { except } : {}), ...(whose && chosen.length ? { whose } : {}),
     carrier, ...(noCarrier && !unclear ? { noCarrier } : {}), tracking,
     ...(unclear ? { unclear } : {}),
-    ...(unclear && strong && left.length === 1 && !except.length && !unknown.some((words) => /\d{4,}|\b(?:cancel|not|never|don't|wrong|back|return)/i.test(words)) ? { whole: left[0]! } : {}),
+    ...(unclear && strong && chosen.length === 1 && !except.length && !unknown.some((words) => /\d{4,}|\b(?:cancel|not|never|don't|wrong|back|return)/i.test(words)) ? { whole: chosen[0]! } : {}),
     ...(also.length ? { also } : {}),
   }
 }

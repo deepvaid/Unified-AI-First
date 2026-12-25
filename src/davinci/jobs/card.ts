@@ -112,18 +112,20 @@ export function settleJob(card: JobCardProps, now = new Date()): void {
   if (card.undo?.kind !== 'ship-orders' || card.undo.day !== localDateKey(now)) delete card.undo
 }
 
-const LEAD = '(?:(?:yes|yeah|yep|yup|ok|okay|sure|please|and|so|then|now|just|no|nope|nah|sorry|actually|wait|oh|oops|da vinci)[, ]+)*'
-const IT = '(?: (?:it|that|this|them|these|those|all of (?:it|them)))?'
-const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|sure|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead|for it)|proceed|(?:press|click|tap|hit|push) .*|(?:(?:that|it|this)(?:'s| is| looks) |looks )(?:right|correct|good|fine|perfect))(?: please| now)*$`)
-const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})(?: please| then)*$`)
-const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the (?:shipping|shipment|change|coupon)|(?:take|bring|put) (?:it|that|them|those) back|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)(?: please| again)*$`)
+const LEAD = '(?:(?:yes|yeah|yep|yup|ok|okay|sure|please|and|so|then|now|just|no|nope|nah|sorry|actually|wait|oh|oops|um|uh|well|right|great|da vinci|(?:can|could|would|will) you|i want to|i would like to|i\'d like to|let\'s)[, ]+)*'
+const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card))'
+const IT = `(?: ${CARD})?`
+const END = '(?:[, ]+(?:please|now|then|again|thanks|thank you|for now|instead|(?:it\'s |that\'s )?(?:the )?wrong (?:one|order|orders|number)))*'
+const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${IT}|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead(?: and do it)?|for it)|proceed|create (?:it|the coupon|coupon)|(?:press|click|tap|hit|push)(?: on)? (?:it|that|the (?:blue )?button|confirm|yes)|(?:(?:that|it|this)(?:'s| is| looks) |looks |sounds )(?:right|correct|good|fine|perfect))${END}$`)
+const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})${END}$`)
+const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put) (?:it|that|them|those) back|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)${END}$`)
 
 /**
  * What a short message means to the card above it: "yes" and "do it" ask to press its button, "cancel that" drops it,
  * and once it is done "undo that" takes it back. A person presses the button all the same. Null when it is about something else.
  */
 export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'button' | 'undo'>): 'press' | 'drop' | 'undo' | null {
-  const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[.!?]+/g, ' ').replace(/ ,/g, ',').replace(/\s+/g, ' ').trim()
+  const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[.!?]+/g, ' ').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
   if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
   if (card.state !== 'open' || card.button?.does !== 'confirm') return null
   if (DROPS.test(said)) return 'drop'

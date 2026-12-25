@@ -329,6 +329,8 @@ export interface SampleShipments {
   day: string
   orders: Record<string, Shipment | null>
   progress?: Record<string, KeptProgress | null>
+  /** Where a store order's fulfillment stood before it was marked shipped, by where it is kept. */
+  was?: Record<string, FulfillmentProgress | null>
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -336,8 +338,10 @@ const isTime = (value: unknown): boolean => typeof value === 'string' && !Number
 export function isSampleShipments(value: unknown): value is SampleShipments {
   return isRecord(value) && typeof value.day === 'string' && isRecord(value.orders) && Object.values(value.orders).every((kept) => kept === null || isShipment(kept))
     && (value.progress === undefined || (isRecord(value.progress) && Object.values(value.progress).every((kept) => kept === null || isKeptProgress(kept))))
+    && (value.was === undefined || (isRecord(value.was) && Object.values(value.was).every((kept) => kept === null || isProgress(kept))))
 }
 const isShipment = (value: unknown): value is Shipment =>
   isRecord(value) && isParcel(value.parcel) && !!value.parcel.carrier && !!value.parcel.trackingNumber && isTime(value.at) && typeof value.text === 'string'
 const isKeptProgress = (value: unknown): value is KeptProgress =>
-  isRecord(value) && [value.now, ...(value.was === undefined ? [] : [value.was])].every((at) => isFulfillmentProgress(at) && at.events.every((event) => isTime(event.at)))
+  isRecord(value) && [value.now, ...(value.was === undefined ? [] : [value.was])].every(isProgress)
+const isProgress = (value: unknown): boolean => isFulfillmentProgress(value) && value.events.every((event) => isTime(event.at))

@@ -245,6 +245,12 @@ const SUGGESTION_CHIPS: DvQuickReply[] = [
   { label: 'Build a VIP segment', value: 'Build a VIP customer segment', icon: 'users' },
 ]
 
+/** What to say aloud after a press on a job's card: what it did, or why it did nothing. Opening a row says nothing. */
+export function jobOutcome({ card, action }: { card: DvCardDescriptor; action: string }, toast: DaVinciToastInput | null): string | null {
+  if (card.type !== 'job' || (action !== 'confirm' && action !== 'undo')) return null
+  return toast ? [toast.title, toast.sub].filter(Boolean).join('. ') : card.props.result ?? null
+}
+
 export function useDaVinciIntents() {
   // The open clarification lives in the copilot store: New chat clears it, and the drawer and the
   // full-page experience share one thread, so they share one slot.
@@ -888,7 +894,7 @@ export function useDaVinciIntents() {
     if (slot.intent === 'job') {
       const said = slot.context.said ?? ''
       // What is asked next (a date after the discount) is asked about both together.
-      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, text, new Date()))
+      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, text, new Date(), slot.context.of?.split(',')))
     }
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {

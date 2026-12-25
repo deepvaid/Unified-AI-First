@@ -29,21 +29,25 @@ export function useDaVinciToday() {
   /** The day of the order that has waited longest, as yyyy-mm-dd. */
   const oldestToSend = computed(() => records.value.reduce<string | null>((oldest, order) => ((oldest === null || order.date < oldest) && commerce.isToSend(order) ? order.date : oldest), null))
 
-  /** Whether this account and this person have anything counted here. Without it, what needs attention is a question for the advisor. */
-  const counts = computed(() => (accounts.hasSubscription('commerce') && may('commerce.orders.view')) || (accounts.hasSubscription('service') && may('service.tickets.view')))
+  // The pages of orders and products open with either of them, as the router has it.
+  const shop = computed(() => accounts.hasAnySubscription(['commerce', 'retail']))
+  const seesOrders = computed(() => shop.value && may('commerce.orders.view'))
+  const seesTickets = computed(() => accounts.hasSubscription('service') && may('service.tickets.view'))
 
   /** The ones with something in them, for this account and this person. */
-  const rows = computed<TodayRow[]>(() => {
-    const commerceIn = accounts.hasSubscription('commerce')
-    const orders = commerceIn && may('commerce.orders.view')
-    return todayRows({
-      toSend: orders ? toSend.value : 0,
-      returns: orders ? returns.value : 0,
-      paymentDue: orders ? paymentDue.value : 0,
-      low: commerceIn && may('commerce.products.view') ? low.value : 0,
-      toAnswer: accounts.hasSubscription('service') && may('service.tickets.view') ? toAnswer.value : 0,
-    })
-  })
+  const rows = computed<TodayRow[]>(() => todayRows({
+    toSend: seesOrders.value ? toSend.value : 0,
+    returns: seesOrders.value ? returns.value : 0,
+    paymentDue: seesOrders.value ? paymentDue.value : 0,
+    low: shop.value && may('commerce.products.view') ? low.value : 0,
+    toAnswer: seesTickets.value ? toAnswer.value : 0,
+  }))
+
+  /**
+   * Whether "nothing is waiting" can be said here: there is something, or there are orders or tickets that could wait.
+   * For a new trial, or a person who sees neither, what needs attention is a question for the advisor, who knows the setup.
+   */
+  const counts = computed(() => rows.value.length > 0 || (seesOrders.value && records.value.length > 0) || (seesTickets.value && !own.value))
 
   return { toSend, paymentDue, returns, low, toAnswer, oldestToSend, counts, rows }
 }
