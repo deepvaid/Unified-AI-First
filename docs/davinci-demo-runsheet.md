@@ -119,3 +119,5 @@ whether or not the browser is holding sound back:
   and names what it left out.
 - Without a tracking number, "mark as shipped" uses a sample one and says so. Orders marked as shipped stay shipped for
   the day, in that browser; the next day the sample orders start again. More than ten at once are marked in Sales Orders.
+- After a rehearsal, press **Undo** on the card, so that the same orders can be marked again in the demo. It works for the rest
+  of the day, also after a refresh.

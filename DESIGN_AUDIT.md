@@ -6029,13 +6029,21 @@ The first set of merchant jobs after finding an order, a coupon and a refund.
 
 - **"What needs my attention today?"** is answered by the app, not the advisor (`todayAnswer` in `src/davinci/today.ts`): where to
   begin, then the counts. Tickets that are new or open are counted with the orders, returns, payments and low stock. An account
-  with neither orders nor tickets still gets the advisor.
-- **"Mark orders 128874 and 128873 as shipped"** (`ship-orders` in `src/davinci/jobs/ask.ts`): by number, list, span, customer, "it",
-  "these three" or "the second one", with a carrier and a tracking number, also dictated in pieces. Every word is accounted
-  for: "half of", "tomorrow", "to her new address" are asked about. Ten at most from one card; more is Sales Orders.
+  with neither orders nor tickets still gets the advisor, and a new trial has none of the demo company's tickets.
+- **"Mark orders 128874 and 128873 as shipped"** is read piece by piece (`src/davinci/jobs/ship.ts`): an order, a carrier, a tracking
+  number or a small word, else it is asked about. Taking out what is known and looking at what is left, as refunds do, let
+  "it should be 128873" and "one item of" through. By number, list, span, customer, "it", "these three" or "the second one".
 - **The card** says how each order goes. A tracking number nobody gave is marked as a sample; on hold and not paid stand beside
-  the order; what cannot ship is named and left out. Confirm checks the role and each order again.
-- **The order's history** says "by Da Vinci for" the person. `takeBackShipment` (`useCommerce`) brings an order back as it was, while
-  the page is open and nothing else has happened to it.
-- **Sample orders marked shipped stay shipped for the day** (`mp.commerce.sample-shipments.v1`), wherever they were marked. They are
-  made again on every load, so before this a refresh undid it.
+  the order; what cannot ship is named and left out. Ten at most: more is Sales Orders. Confirm checks the role, each order
+  and its label again.
+- **A short message under a waiting card is about that card** (`saidToCard` in `jobs/card.ts`), for coupons too: "yes" says which
+  button to press, "cancel that" drops the card and never the order, "undo that" points to Undo. "With UPS, tracking …" is for
+  the orders on it, and what the card holds stays when it is asked for again.
+- **After the press** the result is said aloud in place of the line being read, the keyboard is on Undo, and the second press of a
+  double-click opens no row (`DvJobCard`). The result line of `DvAnswerCard` is there before it speaks, for screen readers.
+- **The order's history** says "by Da Vinci for" the person. `takeBackShipment` (`useCommerce`) brings an order back as it was, that
+  day, also after a refresh, unless something else has happened to it.
+- **What is sent of the sample orders is kept for the day** (`mp.commerce.sample-shipments.v1`): shipments, and every step on the
+  Fulfillment page. They are made again on every load, so before this a refresh undid it. Two tabs follow each other.
+- **The advisor is told only what the plan and the role may see** (`HIDES` in `useDaVinciContext.ts`).
+- Sample order #127957 waits for approval, so its fulfillment has not left any more: it was counted as to ship and could not be.

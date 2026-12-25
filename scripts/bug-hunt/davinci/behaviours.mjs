@@ -380,6 +380,72 @@ const CASES = {
     const one = wordsOf((await ask(page, 'drawer', 'ship it with FedEx')).answers)
     if (!one.includes(orders[2].number) || !one.includes('FedEx')) bad(`it: ${one.slice(0, 160)}`)
   },
+  'jobs: a double press marks the orders and opens none of them': async (page, bad) => {
+    await drawer(page)
+    const orders = await waiting(page, 3)
+    await ask(page, 'drawer', `Mark orders ${orders.map((o) => o.number).join(', ')} as shipped`)
+    const at = page.url()
+    const box = await page.locator('.copilot-drawer').getByRole('button', { name: 'Mark 3 as shipped' }).last().boundingBox()
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 })
+    await settle(page, 900)
+    if (page.url() !== at) bad(`it went to ${page.url()}`)
+    if ((await shipment(page, orders[2].id)).status !== 'Shipped') bad('they are not marked')
+    const undo = page.locator('.copilot-drawer').getByRole('button', { name: 'Undo' }).last()
+    const seen = await undo.evaluate((el) => { const r = el.getBoundingClientRect(); const body = el.closest('.dv-panel__body').getBoundingClientRect(); return r.bottom <= body.bottom + 1 && r.top >= body.top })
+    if (!seen) bad('Undo is out of sight after the press')
+  },
+  'jobs: Enter twice, or held, stays on the card with Undo at hand': async (page, bad) => {
+    await drawer(page)
+    const orders = await waiting(page, 3)
+    await ask(page, 'drawer', `Mark orders ${orders.map((o) => o.number).join(', ')} as shipped`)
+    const at = page.url()
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Mark 3 as shipped' }).last().focus()
+    await page.keyboard.press('Enter')
+    await settle(page, 250)
+    if (!/undo/i.test(await page.evaluate(() => document.activeElement?.textContent ?? ''))) bad(`the keyboard is on ${await focused(page)}`)
+    await page.keyboard.press('Enter')
+    await settle(page, 600)
+    if (page.url() !== at) bad(`it went to ${page.url()}`)
+    if ((await shipment(page, orders[0].id)).status !== 'Shipped') bad('the second Enter took it back')
+  },
+  'jobs: “cancel that” drops the card, never the order, and “yes” presses nothing': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    const [order] = await waiting(page, 1)
+    const before = await shipment(page, order.id)
+    await ask(page, 'voice', `Mark order ${order.number} as shipped with UPS`)
+    const yes = (await ask(page, 'voice', 'yes, do it')).answers.at(-1).text
+    if (!/Press Mark as shipped/.test(yes)) bad(`“yes”: ${yes}`)
+    const no = (await ask(page, 'voice', 'cancel that')).answers.at(-1)
+    if (!/Nothing was changed/.test(no.text) || JSON.stringify(no).includes('Review the cancellation')) bad(`“cancel that”: ${no.text}`)
+    if (JSON.stringify(await shipment(page, order.id)) !== JSON.stringify(before)) bad('the order changed')
+    if (await page.getByRole('button', { name: 'Mark as shipped' }).count()) bad('the dropped card can still be pressed')
+  },
+  'jobs: what the press did is said, in place of the line before it': async (page, bad) => {
+    const said = []
+    page.on('request', (r) => { if (r.url().endsWith('/api/tts')) said.push(r.postDataJSON().text) })
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    const orders = await waiting(page, 2)
+    await enter(page, SURFACES.voice.box, `Mark orders ${orders.map((o) => o.number).join(' and ')} as shipped`)
+    await until(() => sounding(page), 9000)
+    await page.getByRole('button', { name: 'Mark 2 as shipped' }).last().click()
+    await until(() => said.some((line) => /^2 orders are marked as shipped/.test(line)), 3000)
+    if (!said.some((line) => /^2 orders are marked as shipped/.test(line))) bad(`said: ${said.map((line) => line.slice(0, 60)).join(' | ')}`)
+    page.behave({ seconds: 0.2 })
+    await settle(page, 6500)
+    if (!(await listening(page))) bad('it does not listen again')
+  },
+  'advisor: a role that cannot see orders gets no figures of them': async (page, bad) => {
+    let told = ''
+    page.on('request', (r) => { if (r.url().endsWith('/api/gemini')) told = r.postDataJSON().context })
+    await drawer(page)
+    await ask(page, 'drawer', 'How many journeys are running?')
+    if (!/awaiting fulfilment/.test(told) || !/Support tickets: \d+/.test(told)) bad('the owner’s figures are missing')
+    await store(page, 'rbac', (s) => { s.currentUserId = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.view')).id })
+    await ask(page, 'drawer', 'How many customers do I have?')
+    if (/awaiting fulfilment/.test(told) || !/cannot see orders/.test(told)) bad('the advisor is told how many orders wait')
+  },
   // ── A product draft ──
   'product: a second draft starts clean': async (page, bad) => {
     await drawer(page, `/commerce/${2000290}/products`)
