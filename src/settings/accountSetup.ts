@@ -1,4 +1,4 @@
-// What Settings › Connections and DNS Setup keep for an account: its API keys, webhooks and domains.
+// What Settings › API keys, HTTP Post URLs and DNS Setup keep for an account: its API keys, webhooks and domains.
 // Pure: useAccountSetup keeps it in the browser, and node:test runs this (tests/settings/).
 
 export interface ApiKey {
@@ -57,6 +57,13 @@ export const startingSetup = (): AccountSetup => ({
 /** The whole key, worded so nobody takes it for a real secret. It is shown once; only its end is kept. */
 export const keyText = (key: Pick<ApiKey, 'environment' | 'last4'>, hidden = false): string =>
   `sample-${key.environment === 'production' ? 'live' : 'test'}-key-${hidden ? '••••' : ''}${key.last4}`
+
+/** What a request to the API needs beside the key, as the API keys page lists it. */
+export const howToCall = (accountId: string): { label: string; value: string }[] => [
+  { label: 'Account number', value: accountId },
+  { label: 'API address', value: `https://api.maropost.com/accounts/${accountId}/` },
+  { label: 'Header to send', value: 'Authorization: ApiKey <your key>' },
+]
 
 /** "https://Shop.example.com/" is what people paste for shop.example.com. */
 export const cleanDomain = (typed: string): string => typed.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')

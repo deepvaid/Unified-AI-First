@@ -1,4 +1,4 @@
-// What Settings › Connections and DNS Setup keep, and as the app runs it.
+// What Settings › API keys, HTTP Post URLs and DNS Setup keep, and as the app runs it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
@@ -15,9 +15,9 @@ Object.assign(globalThis, { localStorage, window: Object.assign(new EventTarget(
 
 const { nextTick } = await import('vue')
 const { createPinia, setActivePinia } = await import('pinia')
-const { domainProblem, isAccountSetupBook, keyText, startingSetup, webhookUrlProblem } = await import('@/settings/accountSetup')
+const { domainProblem, howToCall, isAccountSetupBook, keyText, startingSetup, webhookUrlProblem } = await import('@/settings/accountSetup')
 const { useAccountSetupStore } = await import('@/stores/useAccountSetup')
-const { useAccountsStore } = await import('@/stores/useAccounts')
+const { roleIn, useAccountsStore } = await import('@/stores/useAccounts')
 const { useOnboardingStore } = await import('@/stores/useOnboarding')
 
 const startApp = () => { setActivePinia(createPinia()); return useAccountSetupStore() }
@@ -76,4 +76,19 @@ test('what the browser kept is checked, and a damaged copy starts over', () => {
   for (const wrong of [null, [], { a: {} }, { a: { ...startingSetup(), apiKeys: [{}] } }, { a: { ...startingSetup(), sending: 'all' } }]) assert.equal(isAccountSetupBook(wrong), false)
   memory.set('mp.account-setup.v1', '{"a":')
   assert.deepEqual(startApp().setup, startingSetup())
+})
+
+test('how to call the API names the account and never a key', () => {
+  assert.deepEqual(howToCall('2000290').map((fact) => fact.value), ['2000290', 'https://api.maropost.com/accounts/2000290/', 'Authorization: ApiKey <your key>'])
+})
+
+test('the owner and an Admin manage an account, a member does not', () => {
+  startApp()
+  const accounts = useAccountsStore()
+  const seen = accounts.accounts.map((account) => {
+    accounts.switchTo(account.id)
+    return [roleIn(accounts.activeAccount), accounts.canManage]
+  })
+  for (const [role, manages] of seen) assert.equal(manages, role !== 'Member', String(role))
+  assert.deepEqual([...new Set(seen.map(([role]) => role))].sort(), ['Admin', 'Member', 'Owner'])
 })

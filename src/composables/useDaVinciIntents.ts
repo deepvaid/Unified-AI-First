@@ -1055,7 +1055,8 @@ export function useDaVinciIntents() {
   /** "Profit is under Analytics." A page with no menu above it is in the side menu itself. */
   function whereLine(place: DvPlaceRef): string {
     const above = place.trail.split(' › ').slice(0, -1)
-    if (above[0] === 'User menu') return `${place.label} is in the user menu.`
+    if (above[0] === 'Account menu') return `${place.label} is in the menu under your name, at the top right.`
+    if (above[0] === 'Help menu') return `${place.label} is in the ? menu, at the top right.`
     // "Products is under Products" says nothing: a page named like its module is the module's own.
     return above.length && above.join(' › ') !== place.label ? `${place.label} is under ${above.join(' › ')}.` : `${place.label} is in the side menu.`
   }
