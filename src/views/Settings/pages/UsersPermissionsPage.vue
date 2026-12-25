@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
@@ -12,6 +13,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import InviteUsersDrawer from '@/components/rbac/InviteUsersDrawer.vue'
 import UserAccessDrawer from '@/components/rbac/UserAccessDrawer.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useRbacStore } from '@/stores/useRbac'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -22,6 +24,7 @@ import { matchingRows, selectedWith } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 const rbac = useRbacStore()
+const accounts = useAccountsStore()
 const { loading } = useInitialLoad()
 
 const search = ref('')
@@ -253,7 +256,8 @@ function bulkDeactivate() {
 </script>
 
 <template>
-  <div class="settings-page d-flex flex-column gap-4">
+  <SettingsAskAdmin v-if="!accounts.canManage" title="Users" subtitle="Invite people and manage their roles across products." />
+  <div v-else class="settings-page d-flex flex-column gap-4">
     <MpPageHeader
       :level="2"
       density="compact"

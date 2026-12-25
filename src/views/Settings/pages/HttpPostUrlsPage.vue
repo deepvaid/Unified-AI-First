@@ -2,67 +2,21 @@
 import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
-import MpDialog from '@/components/MpDialog.vue'
+import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
-import MpFormField from '@/components/MpFormField.vue'
-import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import { WEBHOOK_EVENTS, keyText, webhookUrlProblem } from '@/settings/accountSetup'
-import type { ApiKey, Webhook } from '@/settings/accountSetup'
+import { WEBHOOK_EVENTS, webhookUrlProblem } from '@/settings/accountSetup'
+import type { Webhook } from '@/settings/accountSetup'
 import { useToast } from '@/composables/useToast'
 import { useAccountSetupStore } from '@/stores/useAccountSetup'
-import { useUserProfile } from '@/stores/useUserProfile'
-import { shortDate } from '@/utils/displayDate'
+import { useAccountsStore } from '@/stores/useAccounts'
 
 const toast = useToast()
 const store = useAccountSetupStore()
-// The keys on this account were made by whoever is signed in: the visitor.
-const profile = useUserProfile()
+const accounts = useAccountsStore()
 
-// ── API keys ──────────────────────────────────────────────────────────────────
-const addKeyDrawer = ref(false)
-const newKeyLabel = ref('')
-const newKeyEnv = ref<string | null>('production')
-const envItems = [
-  { value: 'production', label: 'Production' },
-  { value: 'test', label: 'Test / Staging' },
-]
-
-/** The key just made, in full: shown this once. */
-const newKey = ref('')
-const newKeyDialog = ref(false)
-
-function generateKey() {
-  newKey.value = keyText(store.createKey(newKeyLabel.value.trim(), newKeyEnv.value as ApiKey['environment']))
-  addKeyDrawer.value = false
-  newKeyLabel.value = ''
-  newKeyEnv.value = 'production'
-  newKeyDialog.value = true
-}
-
-async function copyNewKey() {
-  try {
-    await navigator.clipboard.writeText(newKey.value)
-    toast.success('Key copied')
-  } catch {
-    toast.error('This browser did not allow the copy. Select the key and copy it.')
-  }
-}
-
-const revoking = ref<ApiKey | null>(null)
-const revokeOpen = ref(false)
-function askRevoke(key: ApiKey) {
-  revoking.value = key
-  revokeOpen.value = true
-}
-function revoke() {
-  store.revokeKey(revoking.value!.id)
-  toast.success(`${revoking.value!.label} revoked`)
-}
-
-// ── Webhooks ──────────────────────────────────────────────────────────────────
 const webhookDrawer = ref(false)
 const editingId = ref<string>()
 const webhookForm = ref({ label: '', url: '', events: [] as string[] })
@@ -101,45 +55,14 @@ function deleteWebhook() {
 </script>
 
 <template>
-  <div class="settings-page">
+  <SettingsAskAdmin v-if="!accounts.canManage" title="HTTP Post URLs" subtitle="Send a message to your own systems when something happens in this account." />
+  <div v-else class="settings-page">
     <MpPageHeader :level="2" density="compact"
-      title="Connections"
-      subtitle="REST API keys and HTTP Post URLs used by integrations and custom apps."
+      title="HTTP Post URLs"
+      subtitle="Send a message to your own systems when something happens in this account."
     />
 
-    <SettingsSection title="API Keys" description="Generate keys for server-to-server access. Keep them secret.">
-      <template #actions>
-        <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="addKeyDrawer = true">
-          Generate Key
-        </v-btn>
-      </template>
-
-      <!-- Divided rows inside the section card — a hairline between rows is the only
-           separator, so a key is not a second bordered box inside a bordered card. -->
-      <div v-if="store.setup.apiKeys.length" class="connection-list">
-        <div v-for="k in store.setup.apiKeys" :key="k.id" class="connection-row">
-          <div class="connection-row__header">
-            <div>
-              <div class="connection-row__title">{{ k.label }}</div>
-              <div class="connection-row__sub">User: {{ profile.displayName }}</div>
-            </div>
-            <div class="connection-row__actions">
-              <MpStatusChip status="Active" type="general" size="sm" />
-              <v-tooltip text="Revoke key" location="top">
-                <template #activator="{ props: tipProps }">
-                  <v-btn v-bind="tipProps" icon="trash-2" variant="text" size="small" color="error" :aria-label="`Revoke ${k.label}`" @click="askRevoke(k)" />
-                </template>
-              </v-tooltip>
-            </div>
-          </div>
-          <code class="connection-row__value">{{ keyText(k, true) }}</code>
-          <div class="connection-row__meta">Created {{ shortDate(k.created) }} · {{ k.lastUsed ? `Last used ${shortDate(k.lastUsed)}` : 'Not used yet' }}</div>
-        </div>
-      </div>
-      <p v-else class="text-body-2 text-medium-emphasis mb-0">No API keys.</p>
-    </SettingsSection>
-
-    <SettingsSection title="HTTP Post URLs" description="Receive real-time event notifications via webhook callbacks.">
+    <SettingsSection title="Webhooks" description="Each one is called as soon as one of its events happens.">
       <template #actions>
         <v-btn variant="outlined" prepend-icon="plus" class="text-none" @click="openWebhook()">Add Webhook</v-btn>
       </template>
@@ -172,43 +95,6 @@ function deleteWebhook() {
     </SettingsSection>
   </div>
 
-  <!-- Generate Key Drawer -->
-  <MpDrawerWrapper v-model="addKeyDrawer" title="Generate API Key" subtitle="Create a new key for server-to-server access.">
-    <MpFormGrid>
-      <v-text-field
-        v-model="newKeyLabel"
-        label="Key label *"
-        placeholder="e.g. Warehouse sync"
-      />
-      <MpFormField label="Environment">
-        <MpSegmentedControl v-model="newKeyEnv" :items="envItems" ariaLabel="Environment" />
-      </MpFormField>
-    </MpFormGrid>
-    <template #footer>
-      <v-spacer />
-      <v-btn variant="text" class="text-none" @click="addKeyDrawer = false">Cancel</v-btn>
-      <v-btn color="primary" variant="flat" class="text-none" :disabled="!newKeyLabel.trim()" @click="generateKey">Generate Key</v-btn>
-    </template>
-  </MpDrawerWrapper>
-
-  <MpDialog v-model="newKeyDialog" title="Copy your key" subtitle="It is shown only now. If you lose it, revoke it and generate another." size="sm">
-    <v-text-field class="mp-field-readonly" label="API key" :model-value="newKey" hint="A sample key: it opens nothing." persistent-hint readonly />
-    <template #footer>
-      <v-btn variant="text" class="text-none" @click="newKeyDialog = false">Done</v-btn>
-      <v-btn color="primary" variant="flat" class="text-none" prepend-icon="copy" @click="copyNewKey">Copy key</v-btn>
-    </template>
-  </MpDialog>
-
-  <MpConfirmDialog
-    v-model="revokeOpen"
-    danger
-    title="Revoke this key?"
-    :message="`Anything that uses “${revoking?.label}” loses access. This cannot be undone.`"
-    confirm-label="Revoke key"
-    @confirm="revoke"
-  />
-
-  <!-- Webhook Drawer -->
   <MpDrawerWrapper v-model="webhookDrawer" :title="editingId ? 'Edit webhook' : 'Add webhook'" subtitle="Where to send a message when something happens in this account.">
     <MpFormGrid>
       <v-text-field v-model="webhookForm.label" label="Name *" placeholder="e.g. Order updates" :error-messages="shown(webhookErrors.label)" />
@@ -254,12 +140,6 @@ function deleteWebhook() {
   color: var(--text-primary);
 }
 
-.connection-row__sub {
-  font-size: var(--mp-fontSize-12);
-  color: var(--muted);
-  margin-top: var(--mp-space-2);
-}
-
 .connection-row__actions {
   display: inline-flex;
   align-items: center;
@@ -276,13 +156,6 @@ function deleteWebhook() {
   font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-12);
   word-break: break-all;
-}
-
-.connection-row__meta {
-  margin-top: var(--mp-space-8);
-  font-size: var(--mp-fontSize-12);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .connection-row__chips {

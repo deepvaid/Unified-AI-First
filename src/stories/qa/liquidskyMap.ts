@@ -855,7 +855,7 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpUserDropdown', 'MpAccountDropdown', 'TheThemeSwitcher'],
     status: 'matched',
     reference: 'MpUserDropdown',
-    note: 'The avatar at the end of the bar and the panel it opens. Switching account and the light / dark theme both live in the panel, as in LiquidSky.',
+    note: 'The avatar at the end of the bar and the panel it opens. The panel changed on 25 December 2026 (One account menu proposal), with an account button (MpAccountDropdown) and a "?" menu (MpHelpMenu) beside it. That comes on top of the roll-out under way: the reference pictures and values still show the menu before it, so build to those until they are exported again.',
     stories: [
       {
         id: 'molecules-mpuserdropdown--open',
