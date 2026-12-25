@@ -1,7 +1,7 @@
 import { computed, ref, type ComputedRef } from 'vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { providerLabel } from '@/utils/merchandisingChannels'
+import { merchandisingStatus, providerLabel } from '@/utils/merchandisingChannels'
 import { useToast } from './useToast'
 
 const products = (count: number, more = ''): string => `${count} ${more}${count === 1 ? 'product' : 'products'}`
@@ -20,14 +20,20 @@ export function useMerchSync(channelId: ComputedRef<string>) {
     if (syncing.value) return
     const id = channelId.value
     const again = state.value === 'failed'
+    // The merchant may be on another store by the time it is done.
+    const place = platform.value
+    const name = channel.value?.name ?? 'The store'
     syncing.value = true
     await new Promise((resolve) => setTimeout(resolve, 1600))
-    const { back, left } = store.syncNow(id)
     syncing.value = false
-    const work = left ? ` ${products(left)} still ${left === 1 ? 'needs' : 'need'} work in ${platform.value}.` : ''
-    if (again) toast.success(`Syncs run by themselves again.${work}`, { title: `Connected to ${platform.value} again` })
-    else if (back) toast.success(`${products(back)} ${back === 1 ? 'is' : 'are'} back in search.${work}`, { title: 'Synced' })
-    else toast.success(work ? work.trim() : 'Every product is in search.', { title: 'Synced' })
+    // Disconnected meanwhile: a sync must not connect it again.
+    const now = useSalesChannelsStore().channels.find((c) => c.id === id)
+    if (!now || merchandisingStatus(now) === 'setup_required') return
+    const { back, left, leftOut } = store.syncNow(id)
+    const work = left ? ` ${products(left)} still ${left === 1 ? 'needs' : 'need'} work in ${place}.` : ''
+    if (again) toast.success(`Syncs run by themselves again.${work}`, { title: `${name} is connected to ${place} again` })
+    else if (back) toast.success(`${products(back)} ${back === 1 ? 'is' : 'are'} back in search.${work}`, { title: `${name} synced` })
+    else toast.success(work ? work.trim() : leftOut ? `Every product is in search but the ${leftOut} you left out.` : 'Every product is in search.', { title: `${name} synced` })
   }
 
   return { platform, state, syncing, sync }

@@ -3,8 +3,6 @@ import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { catalogFor } from '@/storefront/catalog'
-import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import { canSearch } from '@/storefront/storeSearch'
 import MpBanner from '@/components/MpBanner.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -71,7 +69,8 @@ function reviewSync() {
 // is the store's own published products, the ones its search will find.
 const toast = useToast()
 const commerce = useCommerceStore()
-const productCount = computed(() => catalogFor(commerce.products, channelId.value, sellsOnlyItsOwn(channel.value)).length)
+const inSearch = computed(() => merchandising.productsOf(channelId.value).length)
+const productCount = computed(() => inSearch.value + merchandising.missingFor(channelId.value).length)
 const content = ref<HTMLElement | null>(null)
 const synced = ref<number | null>(null)
 let syncTimer = 0
@@ -90,7 +89,7 @@ function connectChannel() {
     synced.value = null
     // Only what the shop has from now on: a store with nothing to sell yet has no search, and one with no product engine no recommendations.
     const on = !canSearch(channel.value, commerce.products) ? '' : merchandising.productEngineFor(channelId.value) ? ` Search and recommendations are on for ${name}.` : ` Search is on for ${name}.`
-    toast.success(`${productCount.value} ${productCount.value === 1 ? 'product is' : 'products are'} synced.${on}`, { title: 'Merchandising connected' })
+    toast.success(`${inSearch.value} ${inSearch.value === 1 ? 'product is' : 'products are'} synced.${on}`, { title: 'Merchandising connected' })
     // The button that was pressed is gone: the keyboard goes on from the page that took its place.
     void nextTick(() => content.value?.focus())
   }, 160)
@@ -118,7 +117,7 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
     <div ref="content" tabindex="-1" data-page-scroll class="merch-shell__content" :class="{ 'merch-shell__content--flush': flushChild }">
       <MpBanner
-        v-if="syncBanner && !needsSetup && !syncBannerDismissed"
+        v-if="syncBanner && !needsSetup && !flushChild && !syncBannerDismissed"
         tone="warning"
         class="mb-5"
         dismissible

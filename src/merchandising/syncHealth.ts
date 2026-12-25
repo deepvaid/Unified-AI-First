@@ -67,7 +67,7 @@ export interface LostProduct {
 /** Why a product is not in search, and what brings it back, on a store run in `platform`. */
 export function lossText(reason: LossReason, platform: string): { why: string; next: string } {
   switch (reason) {
-    case 'no_answer': return { why: `${platform} stopped answering before it was read`, next: 'Sync now brings it back' }
+    case 'no_answer': return { why: `${platform} stopped answering three times, so the hourly syncs skip it`, next: 'Sync now reads it again' }
     case 'no_image': return { why: 'It has no image', next: `Add an image in ${platform}; the next sync picks it up` }
     case 'no_price': return { why: 'It has no price', next: `Add a price in ${platform}; the next sync picks it up` }
   }

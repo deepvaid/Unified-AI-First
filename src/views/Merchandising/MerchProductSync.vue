@@ -2,7 +2,7 @@
 // Which of the store's products shoppers can find, and what keeps the others out: the alert, the
 // number in search over two weeks when it moved, the missing products with what brings each back,
 // and the pipeline they come through (rules in src/merchandising/syncHealth.ts).
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -17,6 +17,7 @@ import { incidentAt, lossText, pipelineOf, type PipelineStage } from '@/merchand
 import { useMerchandisingStore, type MissingProduct } from '@/stores/useMerchandising'
 import type { DashboardSeriesData } from '@/stores/dashboards/types'
 import { formatSyncTime } from '@/utils/merchandisingChannels'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 
 const store = useMerchandisingStore()
 const links = useMerchLinks()
@@ -27,7 +28,12 @@ const sync = computed(() => store.syncInfo)
 const works = computed(() => sync.value.feedStatus === 'healthy')
 
 const missing = computed(() => store.missingProducts)
-const counted = computed(() => missing.value.filter(({ leftOut }) => !leftOut).length)
+const leftOutCount = computed(() => missing.value.filter(({ leftOut }) => leftOut).length)
+const counted = computed(() => missing.value.length - leftOutCount.value)
+const ofTotal = computed(() => {
+  if (!missing.value.length) return works.value ? 'All of the store’s products' : undefined
+  return `Of ${sync.value.catalogCount + missing.value.length} in the store${leftOutCount.value ? `, ${leftOutCount.value} left out` : ''}`
+})
 const wentMissingAt = computed(() => formatSyncTime(incidentAt(Date.now()).toISOString()))
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
@@ -43,12 +49,15 @@ const headers = [
   { title: 'Action', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 132 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
-const text = (row: MissingProduct) => lossText(row.reason, platform.value)
+const text = (row: MissingProduct) => ({ ...lossText(row.reason, platform.value), ...(row.leftOut ? { next: 'Shoppers do not find it. Count it again to bring it back.' } : {}) })
 
 function leaveOut(row: MissingProduct, leftOut: boolean) {
-  store.setLeftOut(row.product.id, leftOut)
+  const { id, channelId } = row.product
+  store.setLeftOut(channelId, id, leftOut)
+  // One a sync has brought back leaves the list as it is counted again.
+  void nextTick(keepFocusOnPage)
   if (!leftOut) return
-  toast.info(`${row.product.title} is no longer counted as missing.`, { action: { label: 'Undo', onClick: () => store.setLeftOut(row.product.id, false) } })
+  toast.info(`${row.product.title} is no longer counted as missing.`, { action: { label: 'Undo', onClick: () => store.setLeftOut(channelId, id, false) } })
 }
 
 const STAGE_ICONS: Record<PipelineStage, string> = { 'Feed pull': 'rss', Webhooks: 'webhook', 'Active sync': 'refresh-cw', 'Search engine': 'search' }
@@ -81,7 +90,7 @@ const statusTiles = computed(() => pipelineOf(works.value).map(({ stage, status 
         <MpKpiCard
           label="Products in search"
           :value="sync.catalogCount.toLocaleString('en-US')"
-          :sub-stat="counted ? `Of ${sync.expected} in the store` : works ? 'All of the store’s products' : undefined"
+          :sub-stat="ofTotal"
           icon="package"
           color="primary"
         />
@@ -149,7 +158,7 @@ const statusTiles = computed(() => pipelineOf(works.value).map(({ stage, status 
       </div>
       <div class="d-flex align-center ga-2 text-caption text-medium-emphasis mt-4">
         <v-icon size="14">info</v-icon>
-        Syncs run by themselves every hour, and in full every night.
+        {{ works ? 'Syncs run by themselves every hour, and in full every night.' : 'Syncs run by themselves again once the store is reconnected.' }}
       </div>
     </v-card>
   </div>

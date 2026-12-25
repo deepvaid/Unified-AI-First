@@ -40,15 +40,16 @@ const SEED_SHIFT = daysToNow('2026-08-31T02:54:00')
 const at = (stamp: string): string => formatNotificationTime(shiftDays(stamp, SEED_SHIFT))
 const day = (stamp: string): string => DATE_LABEL.format(shiftDays(stamp, SEED_SHIFT))
 
-const SEED: AppNotification[] = [
-  {
-    // Told as it happened: true after the store is synced again too.
-    id: 'n-sync-fashion',
-    title: 'Fashion Boutique: 7 of 24 products went missing from search',
-    time: formatNotificationTime(incidentAt(Date.now())),
-    read: false,
-    to: { name: 'MerchandisingChannelProductSync', params: { accountId: '2000290', channelId: 'shopify-fashion' } },
-  },
+/** Told as it happened: true after the store is synced again too. */
+const SYNC_ALERT: AppNotification = {
+  id: 'n-sync-fashion',
+  title: 'Fashion Boutique: 7 of 24 products went missing from search',
+  time: formatNotificationTime(incidentAt(Date.now())),
+  read: false,
+  to: { name: 'MerchandisingChannelProductSync', params: { accountId: '2000290', channelId: 'shopify-fashion' } },
+}
+
+const ROWS: AppNotification[] = [
   {
     id: 'n-1',
     title: "Import 10,000 contacts to 'Newsletter Opt-in' started. Emails imported: 9,988",
@@ -111,6 +112,10 @@ const SEED: AppNotification[] = [
   },
 ]
 
+/** Newest first: the alert is from yesterday afternoon, the first row from the last day. */
+const alertIsNewest = incidentAt(Date.now()) > shiftDays('2026-08-31T02:54:00', SEED_SHIFT)
+const SEED: AppNotification[] = alertIsNewest ? [SYNC_ALERT, ...ROWS] : [ROWS[0]!, SYNC_ALERT, ...ROWS.slice(1)]
+
 // ── What was read, kept per account ──────────────────────────────────────────
 
 const readKey = (accountId: string): string => `mp.notifications.read.v1:${accountId}`
@@ -156,7 +161,7 @@ export const useNotifications = defineStore('notifications', () => {
     const own = !!accounts.accounts.find((a) => a.id === accountId)?.owner
     const told = own ? pushed.filter((n) => (accountOf(n.to) ?? accountId) === accountId) : pushed
     const read = readIn(accountId)
-    return [...told, ...(own ? [] : SEED)].map((n) => ({ ...n, read: n.read || read.has(n.id) }))
+    return [...told, ...(own ? [] : SEED.filter((n) => (accountOf(n.to) ?? accountId) === accountId))].map((n) => ({ ...n, read: n.read || read.has(n.id) }))
   }
 
   const items = ref<AppNotification[]>(feedFor(accounts.activeId))

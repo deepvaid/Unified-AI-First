@@ -198,11 +198,15 @@ test('missing products: every page counts them the same, a sync brings back what
   const counts = (store: typeof merch) => [store.syncStateFor(FASHION), store.merchProductList.length, store.syncInfo.expected, store.missingProducts.length]
   assert.deepEqual(counts(merch), ['missing', 17, 24, 7])
   assert.ok(merch.missingProducts.every(({ product }) => !merch.merchProductList.includes(product)))
-  assert.deepEqual(merch.syncNow(FASHION), { back: 5, left: 2 })
+  // Left out on purpose, it stays out, whatever the sync brings back.
+  merch.setLeftOut(FASHION, 'fp8', true)
+  assert.deepEqual(merch.syncNow(FASHION), { back: 4, left: 2, leftOut: 1 })
+  assert.ok(!merch.merchProductList.some((p) => p.id === 'fp8'))
+  merch.setLeftOut(FASHION, 'fp8', false)
   assert.deepEqual(counts(merch), ['healthy', 22, 24, 2])
-  merch.setLeftOut(merch.missingProducts[0]!.product.id, true)
+  merch.setLeftOut(FASHION, merch.missingProducts[0]!.product.id, true)
   assert.deepEqual(counts(merch), ['healthy', 22, 23, 2])
-  assert.deepEqual(merch.missingProducts.map(({ leftOut }) => leftOut), [false, true])
+  assert.deepEqual(merch.missingProducts.map(({ leftOut }) => leftOut), [true, false])
   await nextTick()
   const again = startApp().merch
   again.setActiveChannel(FASHION)

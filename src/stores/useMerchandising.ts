@@ -1242,22 +1242,25 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   // ── Products that did not make it into search ─────────────────────────
   /** What a store's last broken sync still keeps out of search. */
   function lostOf(channelId: string): LostProduct[] {
-    return lostNow(SAMPLE_INCIDENTS[channelId], salesChannelsStore.syncedHere(channelId))
+    const incident = SAMPLE_INCIDENTS[channelId]
+    if (!incident) return []
+    const lost = new Set(lostNow(incident, salesChannelsStore.syncedHere(channelId)))
+    // One the merchant left out stays out, whatever a sync could bring back.
+    return incident.lost.filter((row) => lost.has(row) || allLeftOut.value.some(({ id, channelId: store }) => store === channelId && id === row.productId))
   }
 
-  /** The same with each product, the ones the merchant left out last. */
+  /** The same with each product, and whether the merchant left it out. */
   function missingFor(channelId: string): MissingProduct[] {
     const leftOut = new Set(allLeftOut.value.filter((row) => row.channelId === channelId).map((row) => row.id))
     return lostOf(channelId).flatMap((lost) => {
       const product = allMerchProducts.value.find((p) => p.id === lost.productId)
       return product ? [{ ...lost, product, leftOut: leftOut.has(product.id) }] : []
-    }).sort((a, b) => Number(a.leftOut) - Number(b.leftOut))
+    })
   }
   const missingProducts = computed<MissingProduct[]>(() => missingFor(activeChannelId.value))
 
   /** A product the merchant does not want in search is no longer counted as missing. */
-  function setLeftOut(productId: string, leftOut: boolean): void {
-    const channelId = activeChannelId.value
+  function setLeftOut(channelId: string, productId: string, leftOut: boolean): void {
     const others = allLeftOut.value.filter((row) => row.channelId !== channelId || row.id !== productId)
     allLeftOut.value = leftOut ? [...others, { id: productId, channelId }] : others
   }
@@ -1279,13 +1282,14 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   })
 
   /** Syncs a store now, or connects it again when its syncs fail: how many products came back, and how many still need work. */
-  function syncNow(channelId: string): { back: number; left: number } {
+  function syncNow(channelId: string): { back: number; left: number; leftOut: number } {
     const before = missingFor(channelId).length
     const accountId = salesChannelsStore.channels.find((c) => c.id === channelId)?.accountId
     if (accountId) salesChannelsStore.connectMerchandising(accountId, channelId)
     readSync()
     const left = missingFor(channelId)
-    return { back: before - left.length, left: left.filter(({ leftOut }) => !leftOut).length }
+    const leftOut = left.filter((row) => row.leftOut).length
+    return { back: before - left.length, left: left.length - leftOut, leftOut }
   }
 
   // ── What a connected store's storefront reads ─────────────────────────
@@ -2183,6 +2187,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     syncHistory,
     missingFor,
     missingProducts,
+    productsOf,
     setLeftOut,
     // computed
     activeStore,

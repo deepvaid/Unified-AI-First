@@ -74,7 +74,7 @@ async function copyJsTag() {
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" :loading="syncing" @click="sync">{{ state === 'failed' ? `Reconnect to ${platform}` : 'Sync now' }}</v-btn>
         <v-btn variant="outlined" class="text-none" prepend-icon="package" :to="links.to('MerchandisingChannelProductSync')">Product sync</v-btn>
         <v-spacer />
-        <v-btn variant="text" color="error" class="text-none" prepend-icon="unplug" @click="disconnectDialog = true">Disconnect</v-btn>
+        <v-btn variant="text" color="error" class="text-none" prepend-icon="unplug" :disabled="syncing" @click="disconnectDialog = true">Disconnect</v-btn>
       </div>
     </v-card>
 
