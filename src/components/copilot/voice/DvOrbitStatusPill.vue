@@ -7,6 +7,8 @@ import type { OrbitState } from './orbit'
 // Other states render no pill (responding/added use strips, keyboard a title).
 const props = defineProps<{
   state: OrbitState
+  /** Names the trouble, in place of "Didn't catch that". */
+  errorTitle?: string
 }>()
 
 const LABELS: Partial<Record<OrbitState, string>> = {
@@ -17,7 +19,7 @@ const LABELS: Partial<Record<OrbitState, string>> = {
   paused: 'Mic paused',
 }
 
-const label = computed(() => LABELS[props.state])
+const label = computed(() => (props.state === 'error' && props.errorTitle ? props.errorTitle : LABELS[props.state]))
 </script>
 
 <template>

@@ -297,6 +297,8 @@ export function persistList(
   key: string,
   keepId?: string,
   bytes: number = HISTORY_LIMITS.bytes,
+  /** The write was given up: what is held is in memory only. */
+  onRefused?: () => void,
 ): HistoryConversation[] {
   const fitted = fitToBudget(list, bytes, keepId)
   if (!storage) return fitted
@@ -306,11 +308,17 @@ export function persistList(
       storage.setItem(key, JSON.stringify(attempt))
       return attempt
     } catch (error) {
-      if (!isQuotaError(error)) return fitted
+      if (!isQuotaError(error)) {
+        onRefused?.()
+        return fitted
+      }
       const dropped = dropOldest(attempt, keepId)
       // Nothing fits even alone: the write never happened, so nothing is forgotten — the next write that
       // does succeed must not erase conversations that were only evicted from an attempt.
-      if (!dropped) return fitted
+      if (!dropped) {
+        onRefused?.()
+        return fitted
+      }
       attempt = dropped
     }
   }
@@ -323,10 +331,29 @@ function isMessage(value: unknown): value is ChatMessage {
     typeof message.id === 'string'
     && (message.role === 'user' || message.role === 'assistant')
     && typeof message.text === 'string'
-    && (message.componentData === undefined
-      || (Array.isArray(message.componentData)
-        && message.componentData.every((component: ChatComponent) => COMPONENT_TYPES.has(component?.type))))
   )
+}
+
+const isPlain = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const isCard = (value: unknown): boolean => isPlain(value) && typeof value.type === 'string' && isPlain(value.props)
+
+/** A part that can be drawn: of a kind there is, and holding what that kind reads. */
+function isSound(component: ChatComponent): boolean {
+  if (!isPlain(component) || !COMPONENT_TYPES.has(component.type) || !isPlain(component.props)) return false
+  const props = component.props as Record<string, unknown>
+  if (component.type === 'widgetDraftSet') return Array.isArray(props.drafts) && props.drafts.every((draft) => isPlain(draft) && typeof draft.metricId === 'string')
+  if (component.type === 'intentCards') return (props.cards === undefined || (Array.isArray(props.cards) && props.cards.every(isCard))) && (props.quickReplies === undefined || (Array.isArray(props.quickReplies) && props.quickReplies.every(isPlain)))
+  if (component.type === 'catalogDraft') return isPlain(props.draft) && Array.isArray(props.keys) && isPlain(props.target)
+  if (component.type === 'catalogGate') return isPlain(props.wallet)
+  return true
+}
+
+/** A message with the parts of it that can be drawn. One damaged part used to empty the whole panel, its Close button included. */
+function sound(message: ChatMessage): ChatMessage {
+  if (message.componentData === undefined) return message
+  const { componentData, ...rest } = message
+  const kept = Array.isArray(componentData) ? componentData.filter(isSound) : []
+  return kept.length ? { ...rest, componentData: kept } : rest
 }
 
 function isConversation(value: unknown): value is HistoryConversation {
@@ -351,7 +378,7 @@ export function parseHistory(raw: string | null): HistoryConversation[] {
     if (!Array.isArray(value)) return []
     return value
       .filter(isConversation)
-      .map((c) => ({ ...c, icon: c.icon ?? 'sparkles', draftedCount: c.draftedCount ?? 0, addedCount: c.addedCount ?? 0, questions: c.questions ?? 0 }))
+      .map((c) => ({ ...c, messages: c.messages.map(sound), icon: c.icon ?? 'sparkles', draftedCount: c.draftedCount ?? 0, addedCount: c.addedCount ?? 0, questions: c.questions ?? 0 }))
       .sort((a, b) => b.updatedAt - a.updatedAt)
   } catch {
     return []

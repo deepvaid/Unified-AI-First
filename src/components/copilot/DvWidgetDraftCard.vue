@@ -162,7 +162,8 @@ function handleExpandAdd() {
 
     <MpAlert v-if="note && !isAdded" tone="info" icon="info" :live="hostAnnounces ? 'off' : undefined" class="dv-draft__alert">{{ note }}</MpAlert>
 
-    <div class="dv-draft__preview">
+    <!-- Drawn after the answer has landed: its axis and legend are not read out as if they were said. -->
+    <div class="dv-draft__preview" aria-live="off">
       <div class="dv-draft__frame" :class="{ 'dv-draft__frame--kpi': isKpiPreview }">
         <DashboardWidgetCard
           v-if="previewWidget"

@@ -77,11 +77,23 @@ function storageKey(accountId: string) {
   return `${STORAGE_PREFIX}:${accountId}`
 }
 
+const STAGES: ReadonlySet<string> = new Set<DaVinciOnboardingStage>(['welcome', 'consent', 'objective', 'audience', 'readiness', 'draft', 'handoff', 'complete'])
+
+/** What the browser kept can be edited or cut short: anything that is not a whole session is started afresh. */
+function isSession(value: unknown, accountId: string): value is DaVinciOnboardingSession {
+  const session = value as Partial<DaVinciOnboardingSession> | null
+  const brief = session?.brief as Partial<CampaignBrief> | undefined
+  const { audience } = brief ?? {}
+  return !!session && session.accountId === accountId && STAGES.has(String(session.stage)) && Array.isArray(session.readiness)
+    && typeof brief?.objective === 'string' && (audience === null || (typeof audience?.name === 'string' && typeof audience.count === 'number'))
+}
+
 function readSession(accountId: string): DaVinciOnboardingSession | null {
   if (typeof window === 'undefined') return null
   try {
     const raw = window.localStorage.getItem(storageKey(accountId))
-    return raw ? (JSON.parse(raw) as DaVinciOnboardingSession) : null
+    const session: unknown = raw ? JSON.parse(raw) : null
+    return isSession(session, accountId) ? session : null
   } catch {
     return null
   }

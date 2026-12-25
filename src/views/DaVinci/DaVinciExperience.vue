@@ -34,6 +34,7 @@ import {
   type SetupOnboardingResponse,
 } from '@/composables/useDaVinciSetupOnboarding'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
+import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { useKeptFocus } from '@/composables/useKeptFocus'
 import {
@@ -271,6 +272,12 @@ const stateSaid = computed(() => {
   if (voice.state.value === 'speaking') return ''
   return hasThread.value && !liveActive.value ? 'Not listening' : ''
 })
+
+// A browser that keeps nothing (storage full or blocked): said once, not found out after a refresh.
+const { cannotKeep } = useDaVinciHistory()
+watch(cannotKeep, (say) => {
+  if (say) pushToast({ tone: 'warning', title: 'This browser can’t keep our conversation', sub: 'It will be gone when you refresh or close this page.' })
+}, { immediate: true })
 
 // Interrupt, End conversation and the starters go away as they are pressed: the keyboard goes on to the microphone.
 const page = ref<HTMLElement | null>(null)
@@ -1159,6 +1166,7 @@ function onOnboardingAction(action: string, readiness: CampaignOnboardingProps) 
 }
 
 function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
+  if (payload.card.type === 'insight' && payload.card.props.ask) return sendText(payload.card.props.ask)
   if (payload.card.type === 'campaign') {
     const { brief, draftId: ofCard } = payload.card.props
     const pressed = { accountId: accountId.value, brief, draftId: ofCard }
@@ -1446,7 +1454,6 @@ onBeforeUnmount(() => {
           size="small"
           variant="text"
           :aria-label="voice.muted.value ? 'Turn voice on' : 'Turn voice off'"
-          :aria-pressed="!voice.muted.value"
           @click="voice.setMuted(!voice.muted.value)"
         >
           <v-icon size="18">{{ voice.muted.value ? 'volume-x' : 'volume-2' }}</v-icon>
@@ -1483,6 +1490,8 @@ onBeforeUnmount(() => {
       :style="tipClear > 0 ? { '--dvx-tip-clear': `${tipClear}px` } : undefined"
       :inert="settling"
     >
+      <h1 v-if="!namePromptOpen && !welcomeVisible && !(startShowing && startVariant === 'welcome')" class="d-sr-only">Da Vinci</h1>
+
       <!-- The link's first screen: a name, and a choice. Talk to Da Vinci starts the greeting; Open Maropost leaves. -->
       <DvVisitorWelcome
         v-if="namePromptOpen"
@@ -2324,7 +2333,7 @@ onBeforeUnmount(() => {
 
 .dvx__input::placeholder {
   color: var(--dv-text-secondary);
-  opacity: 0.75;
+  opacity: 1;
 }
 
 .dvx__iconbtn {
@@ -2438,6 +2447,21 @@ onBeforeUnmount(() => {
   to {
     transform: none;
     opacity: 1;
+  }
+}
+
+/* A window with little height (200% zoom, a phone held sideways): only the conversation gave way, down to one line.
+   Here it keeps room for an answer and the page scrolls. */
+@media (max-height: 600px) {
+  .dvx__center {
+    justify-content: safe center;
+    overflow: hidden auto;
+    padding-top: var(--mp-space-80);
+  }
+
+  .dvx__thread-shell {
+    flex: 0 0 auto;
+    max-height: max(52vh, var(--mp-component-state-minHeight));
   }
 }
 

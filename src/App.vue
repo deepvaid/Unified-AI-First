@@ -318,6 +318,8 @@ watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR
          disable-resize-watcher and touchless for the same reason: Vuetify opened the drawer when a window
          or a turned tablet grew past the docking width, and at a swipe from the right edge. -->
     <v-navigation-drawer
+      tag="aside"
+      aria-label="Da Vinci"
       v-model="copilotVisible"
       location="right"
       :mobile-breakpoint="copilotDocksFrom"

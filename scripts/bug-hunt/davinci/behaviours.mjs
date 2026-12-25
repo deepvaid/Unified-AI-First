@@ -241,6 +241,49 @@ const CASES = {
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('davinci-history-v3:2000290') ?? '[]')[0]?.messages.map((m) => m.role))
     if (!kept?.includes('assistant')) bad(`the question has no answer in the history: ${kept}`)
   },
+  // ── When something fails ──
+  'failure: offline, a chart never throws the page away': async (page, bad) => {
+    await drawer(page, '/commerce/2000290/products/1001/edit')
+    await page.locator('main input').first().fill('My unsaved title')
+    page.expected = /dynamically imported module/ // the file of the chart, which cannot be fetched
+    await page.context().setOffline(true)
+    await ask(page, 'drawer', "How's revenue this week?")
+    await settle(page, 2500)
+    const kept = await page.evaluate(() => document.querySelector('main input')?.value).catch(() => null)
+    if (kept !== 'My unsaved title') return bad(`the page is gone, and what was typed with it: ${kept}`)
+    if (!/chart couldn’t be drawn/.test(await page.locator('.copilot-drawer').innerText())) bad('nothing says that the chart is missing')
+    await page.context().setOffline(false)
+  },
+  'failure: the advisor can be asked again': async (page, bad) => {
+    page.behave({ gemini: '500' })
+    await drawer(page)
+    await ask(page, 'drawer', 'What needs my attention today?')
+    page.behave({})
+    const again = page.locator('.copilot-drawer').getByRole('button', { name: 'Try again' })
+    if (!(await again.count())) return bad('no Try again')
+    const before = (await thread(page)).length
+    await again.last().click()
+    await until(async () => (await thread(page)).length >= before + 2, 9000)
+    if ((await thread(page)).filter((m) => m.text === 'What needs my attention today?').length !== 2) bad('it does not ask the question again')
+  },
+  'failure: a damaged conversation still opens': async (page, bad) => {
+    await visit(page, pathFor.page())
+    await page.evaluate(() => localStorage.setItem('davinci-history-v3:2000290', JSON.stringify([{ id: 'c_x', title: 'Broken', icon: 'sparkles', createdAt: Date.now(), updatedAt: Date.now(), draftedCount: 0, addedCount: 0, questions: 1, messages: [{ id: 'u', role: 'user', text: 'Hello' }, { id: 'a', role: 'assistant', text: 'Hi', componentData: [{ type: 'widgetDraftSet', props: {} }] }] }])))
+    await visit(page, `${pathFor.full()}/c_x`)
+    await settle(page, 800)
+    if (!(await page.locator('.davinci-copilot .dv-composer__input').count())) bad('no message box')
+    if (!/Hello/.test(await page.locator('.davinci-copilot').innerText())) bad('its words are not shown')
+  },
+  'failure: an answer can be read in a window with little height': async (page, bad) => {
+    await page.setViewportSize({ width: 720, height: 450 })
+    for (const [surface, path, turn] of [['voice', pathFor.voice(), '.dvx__turn--ai .dvx__msg'], ['full', pathFor.full(), '.davinci-copilot .dv-msg-bot__intro']]) {
+      await visit(page, path)
+      await ask(page, surface, "How's revenue this week?")
+      await settle(page, 1200)
+      const seen = await page.evaluate((turn) => { const r = [...document.querySelectorAll(turn)].at(-1).getBoundingClientRect(); const el = document.elementFromPoint(r.left + 6, r.top + 8); return !!el?.closest(turn) }, turn)
+      if (!seen) bad(`${surface}: the answer is not in sight`)
+    }
+  },
   // ── A product draft ──
   'product: a second draft starts clean': async (page, bad) => {
     await drawer(page, `/commerce/${2000290}/products`)
@@ -283,7 +326,7 @@ await pool(names, 4, async (name) => {
   try {
     page = await openPage(browser, { size, voice: {} })
     await CASES[name](page, (what) => problems.push(what))
-    problems.push(...page.heard.map((line) => `console: ${line}`))
+    problems.push(...page.heard.filter((line) => !page.expected?.test(line)).map((line) => `console: ${line}`))
   } catch (error) {
     problems.push(`stopped: ${String(error.message ?? error).split('\n')[0]}`)
   }

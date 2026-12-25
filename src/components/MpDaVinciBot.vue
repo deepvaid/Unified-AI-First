@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
 import DvWidgetDraftCard from './copilot/DvWidgetDraftCard.vue'
+import MpMenuItem from './MpMenuItem.vue'
 import DvHistoryDrawer from './copilot/DvHistoryDrawer.vue'
 import DvToastStack from './copilot/DvToastStack.vue'
 import DvIntentCardList from './copilot/voice/DvIntentCardList.vue'
@@ -59,6 +60,7 @@ import {
   type DvFlowResponse,
 } from '@/composables/useDaVinciResponder'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
+import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { useKeptFocus } from '@/composables/useKeptFocus'
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
@@ -305,6 +307,8 @@ function stopVoiceActivity() {
 
 // ─── Orbit voice surface — drawer-local UI state machine ───────────────
 const orbitError = ref(false) // dictation resolved silent (didn't catch that)
+/** What the voice surface heads an error with; empty for "Didn't catch that". */
+const orbitErrorTitle = ref('')
 const orbitErrorMessage = ref('It was a bit noisy. Try again, or type your request instead.')
 // Persistent voice-failure notice for TEXT mode (voice mode surfaces orbitErrorMessage).
 // Replaces the old transient toasts so denial recovery stays visible and instructional.
@@ -396,6 +400,10 @@ function setUiMode(mode: 'text' | 'voice') {
   uiMode.value = mode
   if (mode === 'text') stopVoiceActivity()
   else resetOrbit()
+  // The parts of the panel are swapped: the keyboard goes to the one that took their place.
+  void nextTick(() => {
+    if (!document.activeElement || document.activeElement === document.body) focusFirst()
+  })
 }
 
 function toggleTts() {
@@ -416,7 +424,9 @@ async function toggleMic() {
     voice.stopListening()
     return
   }
-  // A fresh capture clears any prior Orbit outcome
+  // A fresh capture clears any prior Orbit outcome, and what went wrong with the last one
+  voiceNotice.value = ''
+  orbitErrorTitle.value = ''
   orbitError.value = false
   orbitPaused.value = false
   orbitResponse.value = null
@@ -440,6 +450,7 @@ async function toggleMic() {
   } catch (err) {
     // Persistent, instructional recovery — no transient toasts. The voice surface
     // shows orbitErrorMessage; text mode shows the same copy as a composer notice.
+    if (err instanceof VoiceError) orbitErrorTitle.value = { permission: 'Microphone blocked', audio: 'No microphone', network: 'Voice unavailable' }[err.code as string] ?? ''
     if (err instanceof VoiceError && err.code === 'permission') {
       orbitErrorMessage.value = 'Microphone access is blocked. Allow it in browser settings — click the lock icon in the address bar. Typing works fully in the meantime.'
       orbitError.value = true
@@ -665,6 +676,7 @@ function onCampaignOnboardingAction(action: string, readiness: CampaignOnboardin
 }
 
 function onIntentCardAction(payload: { card: DvCardDescriptor; action: string }) {
+  if (payload.card.type === 'insight' && payload.card.props.ask) return sendSuggestion(payload.card.props.ask)
   if (payload.card.type === 'campaign') {
     const { brief, draftId: ofCard } = payload.card.props
     const pressed = { accountId: targetAccountId.value ?? '', brief, draftId: ofCard }
@@ -1145,12 +1157,18 @@ function onPanelKeydown(event: KeyboardEvent) {
 const panel = ref<HTMLElement | null>(null)
 /** Where the keyboard goes when the panel opens: the message box, or the first button while there is none (voice mode). */
 function focusFirst() {
-  const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled') ?? panel.value?.querySelector<HTMLElement>('button')
+  const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled, .dv-orbit-micbar__mic') ?? panel.value?.querySelector<HTMLElement>('button')
   box?.focus({ preventScroll: true })
 }
 defineExpose({ focusFirst, newChat })
 // Stop, a pill and Add to dashboard go away or switch off as they are pressed: the keyboard goes on to the message box.
-useKeptFocus(panel, () => panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled, button:enabled'))
+useKeptFocus(panel, () => panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled, .dv-orbit-micbar__mic') ?? panel.value?.querySelector<HTMLElement>('button:enabled'))
+
+// A browser that keeps nothing (storage full or blocked): said once, not found out after a refresh.
+const { cannotKeep } = useDaVinciHistory()
+watch(() => cannotKeep.value && surfaceVisible.value, (say) => {
+  if (say) pushToast({ tone: 'warning', title: 'This browser can’t keep our conversation', sub: 'It will be gone when you refresh or close this page.' })
+}, { immediate: true })
 
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
@@ -1204,29 +1222,22 @@ function onComposerKeydown(event: KeyboardEvent) {
               <v-icon size="18">more-vertical</v-icon>
             </v-btn>
           </template>
-          <v-list density="compact" class="dv-panel__menu">
-            <v-list-item v-if="copilot.widthMode !== 'full'" @click="copilot.setWidthMode('full')">
-              <template #prepend><v-icon size="18">maximize-2</v-icon></template>
-              <v-list-item-title>Full width</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-else @click="copilot.setWidthMode('panel')">
-              <template #prepend><v-icon size="18">minimize-2</v-icon></template>
-              <v-list-item-title>Exit full width</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-if="isVoiceMode" @click="setUiMode('text')">
-              <template #prepend><v-icon size="18">keyboard</v-icon></template>
-              <v-list-item-title>Switch to text mode</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-if="voice.ttsSupported" @click="toggleTts">
-              <template #prepend><v-icon size="18">{{ readAloudOn ? 'volume-2' : 'volume-x' }}</v-icon></template>
-              <v-list-item-title>Read replies aloud</v-list-item-title>
-              <template #append><v-icon v-if="readAloudOn" size="16" color="primary">check</v-icon></template>
-            </v-list-item>
+          <v-list density="compact" class="dv-panel__menu" role="menu" aria-label="More">
+            <MpMenuItem v-if="copilot.widthMode !== 'full'" icon="maximize-2" title="Full width" @click="copilot.setWidthMode('full')" />
+            <MpMenuItem v-else icon="minimize-2" title="Exit full width" @click="copilot.setWidthMode('panel')" />
+            <MpMenuItem v-if="isVoiceMode" icon="keyboard" title="Switch to text mode" @click="setUiMode('text')" />
+            <MpMenuItem
+              v-if="voice.ttsSupported"
+              role="menuitemcheckbox"
+              :aria-checked="readAloudOn"
+              :icon="readAloudOn ? 'volume-2' : 'volume-x'"
+              title="Read replies aloud"
+              @click="toggleTts"
+            >
+              <template #append><v-icon v-if="readAloudOn" size="16" color="primary" aria-hidden="true">check</v-icon></template>
+            </MpMenuItem>
             <v-divider class="my-1" />
-            <v-list-item class="text-error" @click="handleClearAll">
-              <template #prepend><v-icon size="18" color="error">trash-2</v-icon></template>
-              <v-list-item-title>Delete all conversations</v-list-item-title>
-            </v-list-item>
+            <MpMenuItem icon="trash-2" title="Delete all conversations" danger @click="handleClearAll" />
           </v-list>
         </v-menu>
         <v-btn icon size="34" variant="text" aria-label="Close" class="dv-panel__icon-btn" @click="emit('close')">
@@ -1286,6 +1297,7 @@ function onComposerKeydown(event: KeyboardEvent) {
       :chips="orbitChips"
       :added-to="orbitAdded?.dashboardName ?? ''"
       :error-message="orbitErrorMessage"
+      :error-title="orbitErrorTitle"
       @mic="toggleMic"
       @cancel="orbitCancelListening"
       @suggestion="sendSuggestion"

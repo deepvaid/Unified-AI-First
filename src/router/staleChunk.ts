@@ -11,8 +11,20 @@ const CHUNK_RELOAD_KEY = 'mp.chunk-reload'
 const CHUNK_RELOAD_WINDOW_MS = 60_000
 const CHUNK_ERROR_RE = /Failed to fetch dynamically imported module|Importing a module script failed|Couldn't resolve component|error loading dynamically imported module|preload/i
 
-/** Loads the wanted page afresh when a file of it is gone; `onGivenUp` when that was just tried and did not help. */
-export function recoverFromStaleChunks(router: Router, onGivenUp: () => void): void {
+/** Files that only decorate a page: without them it works, and nothing is said. */
+const DECORATION_RE = /\/(?:three|dv-orb)[.\w-]*\.js/i
+
+/**
+ * What stands in the way: the page that was asked for is `gone` even after a fresh load, there is no connection to
+ * load it with, or only a `part` of the page on screen is missing (a chart).
+ */
+export type MissingFile = 'gone' | 'offline' | 'part'
+
+/**
+ * Loads the wanted page afresh when a file of it is gone, and says `onMissing` where that cannot help. The page on
+ * screen is never thrown away for a part of it: what was typed there went with it, and so did a conversation.
+ */
+export function recoverFromStaleChunks(router: Router, onMissing: (what: MissingFile) => void): void {
   /** The page being opened, else the one on screen. */
   let wanted = ''
   let opening = false
@@ -26,10 +38,12 @@ export function recoverFromStaleChunks(router: Router, onGivenUp: () => void): v
     // A page can miss several files at once.
     if (handled) return
     handled = true
+    // A load without a connection ends on the browser's own error page.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return onMissing('offline')
     const reloadedAt = Number(readStored(CHUNK_RELOAD_KEY, 'sessionStorage')) || 0
     // Only when the browser can remember that it did: with storage blocked it would never end.
     if (Date.now() - reloadedAt < CHUNK_RELOAD_WINDOW_MS || !writeStored(CHUNK_RELOAD_KEY, String(Date.now()), 'sessionStorage')) {
-      onGivenUp()
+      onMissing('gone')
       return
     }
     const page = wanted
@@ -41,9 +55,15 @@ export function recoverFromStaleChunks(router: Router, onGivenUp: () => void): v
   }
 
   window.addEventListener('vite:preloadError', (event) => {
-    event.preventDefault()
-    if (opening) missing = true
-    else recover()
+    if (opening) {
+      event.preventDefault()
+      missing = true
+      return
+    }
+    // A part of the page on screen: the error goes on to what asked for it, which shows its own message.
+    if (handled || DECORATION_RE.test(String((event as Event & { payload?: Error }).payload?.message ?? ''))) return
+    handled = true
+    onMissing('part')
   })
 
   router.beforeEach((to) => {
