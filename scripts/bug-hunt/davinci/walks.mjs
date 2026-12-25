@@ -138,7 +138,7 @@ const FLOWS = {
     await w.until(() => w.page.evaluate(() => [...document.querySelectorAll('main input')].some((el) => /Flash Sale/.test(el.value))), 'the campaign page does not open the draft')
     await w.openDrawer()
     await w.expect('Create an abandoned cart journey', 'journey', /cart/i)
-    await w.press(w.page.locator('.copilot-drawer .dv-landing__pill', { hasText: 'Open in journey wizard' }).last(), 'Open in journey wizard')
+    await w.press(w.button('Open in journey wizard'), 'Open in journey wizard')
     await w.at('/journeys')
   } },
   'draft a product': { async run(w) {
@@ -206,6 +206,8 @@ const FLOWS = {
     await w.see(/Revenue is/, 'the conversation did not come along to the drawer')
     await w.expect('Add a product called Trail Lamp for $49', 'product')
     await visit(w.page, pathFor.full())
+    // On a narrow window the history opens from a button.
+    if (await w.button('Conversations').count()) await w.press(w.button('Conversations'), 'Conversations')
     await w.see(/How's revenue this week/, 'the conversation is not in the history after a refresh')
     await w.press(w.button(/^How's revenue this week/), 'the conversation in the list')
     w.on = 'full'

@@ -6,8 +6,10 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpUsageMeter from '@/components/MpUsageMeter.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
+import DvTodayRows from '@/components/copilot/DvTodayRows.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
+import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useChatbotStore } from '@/stores/useChatbot'
@@ -26,12 +28,19 @@ const history = useDaVinciHistory()
 
 const accountId = computed(() => String(route.params.accountId ?? ''))
 const canAsk = computed(() => accounts.hasSubscription('davinci'))
+/** What waits in the shop. Empty without Commerce, and when nothing does. */
+const { rows: today } = useDaVinciToday()
+/** A row opens the orders it counted, or asks what shows it, as it does in a conversation. */
+function openToday(id: string) {
+  const row = today.value.find((entry) => entry.id === id)
+  if (row?.ask) ask(row.ask)
+  else if (row) void router.push({ name: 'SalesOrders', params: { accountId: accountId.value }, query: { show: row.show } })
+}
 
 /* ── Ask ──────────────────────────────────────────────────────── */
 const question = ref('')
 const STARTERS = [
   { label: 'How’s revenue this week?', icon: 'trending-up' },
-  { label: 'What needs my attention today?', icon: 'list-checks' },
   { label: 'Draft a flash sale campaign for my VIP customers', icon: 'megaphone' },
   { label: 'Win back customers who haven’t bought in 90 days', icon: 'user-round-check' },
   { label: 'Show me around', icon: 'route' },
@@ -54,7 +63,7 @@ function onEnter(event: KeyboardEvent) {
 
 const recent = computed(() => history.items.value.slice(0, 5))
 
-/* ── Where it works in this account ───────────────────────────── */
+/* ── Where it works on its own, for shoppers ───────────────────────────── */
 const kept = computed(() => chatbots.chatbots.filter((bot) => bot.status !== 'Archived'))
 const active = computed(() => kept.value.filter((bot) => bot.status === 'Active'))
 const chats = computed(() => kept.value.reduce((sum, bot) => sum + chatbots.conversationCount(bot.id), 0))
@@ -63,7 +72,8 @@ interface Surface { title: string; fact: string; icon: string; included: boolean
 const surfaces = computed<Surface[]>(() => [
   {
     title: 'Chatbots',
-    fact: `${active.value.length} of ${kept.value.length} answering, ${chats.value.toLocaleString('en-US')} conversations`,
+    // Counts only for an account that has them.
+    fact: !accounts.hasAnySubscription(['service', 'commerce']) ? 'Answer questions in a store’s chat, day and night' : `${active.value.length} of ${kept.value.length} answering, ${chats.value.toLocaleString('en-US')} conversations`,
     icon: 'bot',
     included: accounts.hasAnySubscription(['service', 'commerce']),
     to: { name: 'ChatbotList', params: { accountId: accountId.value } },
@@ -76,20 +86,6 @@ const surfaces = computed<Surface[]>(() => [
     to: kept.value[0]
       ? { name: 'ChatbotBuilder', params: { accountId: accountId.value, id: kept.value[0].id }, query: { section: 'shopping' } }
       : { name: 'ChatbotList', params: { accountId: accountId.value } },
-  },
-  {
-    title: 'Ask Da Vinci',
-    fact: 'Answers, drafts and charts from your own data',
-    icon: 'message-square',
-    included: canAsk.value,
-    to: { name: 'DaVinciCopilot', params: { accountId: accountId.value } },
-  },
-  {
-    title: 'AI experience',
-    fact: 'The same assistant, by voice',
-    icon: 'audio-lines',
-    included: canAsk.value,
-    to: { name: 'DaVinciExperience', params: { accountId: accountId.value } },
   },
 ])
 
@@ -148,12 +144,16 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
     </v-card>
 
     <div :class="{ 'dv-row': canAsk }">
-      <MpWidgetCard title="Where it works for you">
+      <MpWidgetCard v-if="canAsk && today.length" title="Today">
+        <DvTodayRows :rows="today" @select="openToday" />
+      </MpWidgetCard>
+
+      <MpWidgetCard title="For your shoppers">
         <MpListRow v-for="s in surfaces" :key="s.title" variant="divided" :to="s.included ? s.to : billing" :title="s.title" :subtitle="s.fact">
           <template #lead><v-icon size="18" class="text-medium-emphasis">{{ s.icon }}</v-icon></template>
           <template #trailing>
-            <MpStatusChip v-if="s.included" status="Included" type="general" size="sm" />
-            <span v-else class="text-primary">View plans</span>
+            <v-icon v-if="s.included" size="16" aria-hidden="true">chevron-right</v-icon>
+            <MpStatusChip v-else status="Not in your plan" type="general" size="sm" />
           </template>
         </MpListRow>
       </MpWidgetCard>
@@ -171,23 +171,23 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
           </div>
         </template>
       </MpWidgetCard>
-    </div>
 
-    <MpWidgetCard v-if="canAsk" title="Your conversations">
-      <template v-if="recent.length" #actions>
-        <v-btn variant="text" color="primary" size="small" :to="{ name: 'DaVinciCopilot', params: { accountId } }">All conversations</v-btn>
-      </template>
-      <MpListRow
-        v-for="conversation in recent"
-        :key="conversation.id"
-        variant="divided"
-        :to="{ name: 'DaVinciCopilot', params: { accountId, conversationId: conversation.id } }"
-        :title="conversation.title"
-        :subtitle="history.subtitleFor(conversation)"
-        :meta="formatAgo(conversation.updatedAt)"
-      />
-      <p v-if="!recent.length" class="text-body-2 text-medium-emphasis mb-0">Nothing yet. What you ask is kept here, so you can pick it up again.</p>
-    </MpWidgetCard>
+      <MpWidgetCard v-if="canAsk" title="Your conversations" :class="{ 'dv-row__wide': !today.length }">
+        <template v-if="recent.length" #actions>
+          <v-btn variant="text" color="primary" size="small" :to="{ name: 'DaVinciCopilot', params: { accountId } }">All conversations</v-btn>
+        </template>
+        <MpListRow
+          v-for="conversation in recent"
+          :key="conversation.id"
+          variant="divided"
+          :to="{ name: 'DaVinciCopilot', params: { accountId, conversationId: conversation.id } }"
+          :title="conversation.title"
+          :subtitle="history.subtitleFor(conversation)"
+          :meta="formatAgo(conversation.updatedAt)"
+        />
+        <p v-if="!recent.length" class="text-body-2 text-medium-emphasis mb-0">Nothing yet. What you ask is kept here, so you can pick it up again.</p>
+      </MpWidgetCard>
+    </div>
   </div>
 </template>
 
@@ -235,6 +235,15 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mp-space-20);
+}
+
+/* Straight lines between the rows of every card here. */
+.dv-row :deep(.mp-list-row) {
+  border-radius: 0;
+}
+
+.dv-row__wide {
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 1100px) {

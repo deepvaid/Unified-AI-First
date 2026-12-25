@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useKeptFocus } from '@/composables/useKeptFocus'
 import { useDaVinciHistory, type GroupedHistory, type HistoryConversation } from '@/composables/useDaVinciHistory'
@@ -90,7 +90,16 @@ function onKeydown(event: KeyboardEvent) {
   if (closes) event.preventDefault() // it closed the history, not the panel the history is in
 }
 // A deleted conversation's row goes with its button: the keyboard goes on to the search box.
+const nextStop = () => panel.value?.querySelector<HTMLElement>('.dv-history__search input') ?? panel.value
 useKeptFocus(panel, () => panel.value?.querySelector<HTMLElement>('.dv-history__search input'))
+// The question asked before it gives the keyboard back to the page, which the open history covers.
+watch([deleteOpen, clearAllOpen], async (now, before) => {
+  if (now.some(Boolean) || !before.some(Boolean) || !isDialog.value) return
+  await nextTick()
+  requestAnimationFrame(() => {
+    if (props.open && !panel.value?.contains(document.activeElement)) nextStop()?.focus()
+  })
+})
 
 function filterGroup(items: HistoryConversation[]): HistoryConversation[] {
   const q = search.value.trim().toLowerCase()
@@ -132,16 +141,17 @@ function buildSub(item: HistoryConversation): string {
     @keydown="onKeydown"
   >
     <header class="dv-history__head">
-      <span :id="titleId" class="dv-eyebrow">Conversation history</span>
+      <!-- A host with room puts its own button here (New chat, on the full page). -->
+      <slot name="head"><span :id="titleId" class="dv-history__heading">Conversation history</span></slot>
+      <MpRowActionsMenu v-if="hasHistory" ariaLabel="Conversation history actions">
+        <MpMenuItem icon="trash-2" title="Delete all conversations" danger @click="handleClearAll" />
+      </MpRowActionsMenu>
       <v-btn v-if="mode !== 'rail'" icon size="32" variant="text" aria-label="Close history" @click="emit('close')">
         <v-icon size="16">x</v-icon>
       </v-btn>
-      <MpRowActionsMenu v-if="mode === 'rail' && hasHistory" ariaLabel="Conversation history actions">
-        <MpMenuItem icon="trash-2" title="Delete all conversations" danger @click="handleClearAll" />
-      </MpRowActionsMenu>
     </header>
 
-    <div class="dv-history__search">
+    <div v-if="hasHistory" class="dv-history__search">
       <v-icon size="18" color="on-surface-variant">search</v-icon>
       <input v-model="search" type="text" placeholder="Search conversations…" aria-label="Search conversations" />
     </div>
@@ -183,11 +193,7 @@ function buildSub(item: HistoryConversation): string {
       </template>
 
       <div v-if="isEmpty" class="dv-history__empty">
-        <v-icon size="20" color="on-surface-variant">history</v-icon>
-        <div class="dv-history__empty-title">{{ search ? 'No conversations match' : 'No conversations yet' }}</div>
-        <div class="dv-history__empty-sub">
-          {{ search ? 'Try a different search term.' : 'Ask Da Vinci anything to start a new conversation.' }}
-        </div>
+        {{ search ? 'No conversation has those words.' : 'Your conversations are kept here.' }}
       </div>
     </div>
 
@@ -212,12 +218,11 @@ function buildSub(item: HistoryConversation): string {
 </template>
 
 <style scoped lang="scss">
-.dv-eyebrow {
-  font-size: var(--mp-fontSize-11);
+.dv-history__heading {
+  margin-inline-end: auto;
+  font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: var(--mp-letterSpacing-eyebrow);
-  text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface-variant));
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .dv-history {
@@ -246,8 +251,9 @@ function buildSub(item: HistoryConversation): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--mp-space-12) var(--mp-space-14) var(--mp-space-10);
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--mp-space-8);
+  min-height: var(--mp-component-control-height);
+  padding: var(--mp-space-12) var(--mp-space-14) 0;
 }
 
 .dv-history__search {
@@ -292,12 +298,10 @@ function buildSub(item: HistoryConversation): string {
 }
 
 .dv-history__label {
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: var(--mp-letterSpacing-eyebrow);
-  text-transform: uppercase;
+  font-size: var(--mp-fontSize-12);
+  font-weight: var(--mp-fontWeight-medium);
   color: rgb(var(--v-theme-on-surface-variant));
-  padding: var(--mp-space-6) 0 var(--mp-space-8);
+  padding: var(--mp-space-6) 0;
 }
 
 /* A row is two siblings: the select button (fills it) and the delete button. */
@@ -420,29 +424,10 @@ function buildSub(item: HistoryConversation): string {
 }
 
 .dv-history__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-40) var(--mp-space-20);
-  text-align: center;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.dv-history__empty :deep(.v-icon) {
-  margin-bottom: var(--mp-space-8);
-}
-
-.dv-history__empty-title {
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-semibold);
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.dv-history__empty-sub {
+  padding: var(--mp-space-16) var(--mp-space-14);
   font-size: var(--mp-fontSize-13);
-  max-width: 240px;
-  line-height: 1.4;
+  line-height: var(--mp-lineHeight-compact);
+  color: rgb(var(--v-theme-on-surface-variant));
 }
 
 /* ─── Rail mode overrides ───────────────────────────────────────────── */

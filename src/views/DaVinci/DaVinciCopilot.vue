@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import MpDaVinciBot from '@/components/MpDaVinciBot.vue'
 import DvHistoryDrawer from '@/components/copilot/DvHistoryDrawer.vue'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
@@ -48,33 +49,33 @@ watch(
 const activeConversationId = computed(() => copilot.conversationId)
 const bot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
 /** The conversation's own New chat, the same as the drawer's: it also ends what the old one had begun. */
-const startNewChat = () => bot.value?.newChat()
+function startNewChat() {
+  historyOpen.value = false
+  bot.value?.newChat()
+}
+
+/** Too narrow for the history beside the conversation: it opens over it, from a button. */
+const { mdAndDown: narrow } = useDisplay()
+const historyOpen = ref(false)
 </script>
 
 <template>
   <div class="davinci-copilot">
     <h1 class="d-sr-only">Da Vinci</h1>
-    <header class="davinci-copilot__topbar">
-      <v-btn
-        size="small"
-        variant="flat"
-        rounded="pill"
-        prepend-icon="square-pen"
-        class="davinci-copilot__newchat"
-        @click="startNewChat"
-      >
-        Start new chat
-      </v-btn>
+    <!-- One button for a new chat: in the bar of a narrow window, in the history column's head otherwise. -->
+    <header v-if="narrow" class="davinci-copilot__topbar">
+      <v-btn variant="text" size="small" prepend-icon="history" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">Conversations</v-btn>
+      <v-btn icon="square-pen" variant="text" size="small" aria-label="Start new chat" class="davinci-copilot__newchat" @click="startNewChat" />
     </header>
+    <DvHistoryDrawer v-if="narrow" :open="historyOpen" :active-id="activeConversationId ?? undefined" @close="historyOpen = false" @select="historyOpen = false" />
 
     <div class="davinci-copilot__body">
-      <aside class="davinci-copilot__rail">
-        <DvHistoryDrawer
-          :open="true"
-          mode="rail"
-          :active-id="activeConversationId ?? undefined"
-          @new-chat="startNewChat"
-        />
+      <aside v-if="!narrow" class="davinci-copilot__rail" aria-label="Conversations">
+        <DvHistoryDrawer :open="true" mode="rail" :active-id="activeConversationId ?? undefined">
+          <template #head>
+            <v-btn variant="outlined" size="small" prepend-icon="square-pen" class="davinci-copilot__newchat" @click="startNewChat">Start new chat</v-btn>
+          </template>
+        </DvHistoryDrawer>
       </aside>
 
       <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
@@ -88,8 +89,11 @@ const startNewChat = () => bot.value?.newChat()
   </div>
 </template>
 
-<style scoped lang="scss">
+<style scoped>
 .davinci-copilot {
+  position: relative;
+  /* The closed history waits beside the page: clipped, not scrolled to. */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   /* Exactly the space under the app bar (and under the trial banner, which publishes its height as
@@ -104,19 +108,17 @@ const startNewChat = () => bot.value?.newChat()
 .davinci-copilot__topbar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   height: var(--mp-space-48);
-  padding: 0 var(--mp-space-16);
+  padding: 0 var(--mp-space-8);
   background: var(--surface-primary);
   border-bottom: 1px solid var(--border-subtle);
   flex: 0 0 auto;
 }
 
-/* The one primary CTA on this surface wears the Da Vinci gradient skin
-   (dv-tokens.css pair --dv-grad / --dv-on-accent) over a plain v-btn. */
-.davinci-copilot__newchat {
-  background: var(--dv-grad);
-  color: var(--dv-on-accent);
+/* In the column's head it takes the width the menu beside it leaves. */
+.davinci-copilot__rail .davinci-copilot__newchat {
+  flex: 1 1 auto;
 }
 
 .davinci-copilot__body {
@@ -131,34 +133,6 @@ const startNewChat = () => bot.value?.newChat()
   background: var(--surface-secondary);
   border-right: 1px solid var(--border-subtle);
   overflow-y: auto;
-}
-
-/* Below the split breakpoint a side-by-side rail leaves the conversation ~115px
-   wide, so the two panes stack instead — the same treatment MerchandisingLayout
-   gives its rail. Hiding the rail here is not an option: it is the only history
-   surface on this page (MpDaVinciBot is headerless, so its own history trigger
-   is not rendered), and F6 keeps a side panel reachable below the breakpoint. */
-/* Not in a window with little height (200% zoom, a phone held sideways): above the conversation the history left it
-   one line. There it stays beside it. */
-@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) and (min-height: 600.02px) {
-  .davinci-copilot__body {
-    flex-direction: column;
-  }
-
-  .davinci-copilot__rail {
-    width: 100%;
-    flex: 0 0 auto;
-    max-height: 35vh;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-}
-
-@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) and (max-height: 600px) {
-  .davinci-copilot__rail {
-    width: 30%;
-    flex-basis: 30%;
-  }
 }
 
 .davinci-copilot__main {

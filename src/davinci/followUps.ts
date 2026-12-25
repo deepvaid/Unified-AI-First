@@ -1,4 +1,4 @@
-// Suggestions Da Vinci offers: the landing chips and the pills under a result.
+// Suggestions Da Vinci offers: at the start of a conversation, and as pills under an answer.
 //
 // Every suggestion is checked against the router before it is offered — a chip must never
 // send a prompt that then lands somewhere else ("Segment by region" used to return an
@@ -6,6 +6,7 @@
 
 import type { DashboardWidgetDraft } from '../stores/dashboards/types.ts'
 import { routePrompt, type RouteContext } from './promptRouting.ts'
+import type { TodayRow } from './today.ts'
 import { optionFor, optionsForMetric } from './widgetRequest.ts'
 
 export interface Suggestion {
@@ -47,7 +48,7 @@ function widgetTarget(prompt: string, ctx: RouteContext) {
   return decision.lane === 'widget' ? decision.resolution : null
 }
 
-/** Chips for the empty state: drawable right now, on this account. */
+/** Charts to ask for: drawable right now, on this account. */
 export function landingPrompts(ctx: RouteContext): string[] {
   const pool = ctx.onDashboard ? LANDING_ON_DASHBOARD : LANDING_ELSEWHERE
   return pool.filter((prompt) => widgetTarget(prompt, ctx)).slice(0, ctx.onDashboard ? 3 : 4)
@@ -83,4 +84,90 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
   return ['Show revenue over time', 'Show revenue by channel']
     .filter((text) => !!widgetTarget(text, ctx))
     .map((text) => ({ text, icon: 'trending-up' }))
+}
+
+// ── What to ask Da Vinci, by page and by subject ─────────────────────────────
+
+/** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
+export type AskNeed = 'orders' | 'refunds' | 'products' | 'catalog' | 'campaigns' | 'segments' | 'journeys'
+export type AskCan = ReadonlySet<AskNeed>
+
+/** The requests offered, each with what it needs. The test sends every one through the router. */
+const ASKS = {
+  revenue: { text: 'How’s revenue this week?', needs: 'orders' },
+  latestOrder: { text: 'Where is my latest order?', needs: 'orders' },
+  refund: { text: 'Refund an order', needs: 'refunds' },
+  low: { text: 'Which products are running low?', needs: 'products' },
+  describe: { text: 'Draft a product description', needs: 'catalog' },
+  segment: { text: 'Build a VIP customer segment', needs: 'segments' },
+  lapsed: { text: 'Find customers who haven’t bought in 90 days', needs: 'segments' },
+  campaign: { text: 'Run a campaign', needs: 'campaigns' },
+  cart: { text: 'Create an abandoned cart journey', needs: 'journeys' },
+  winBack: { text: 'Create a win-back journey', needs: 'journeys' },
+  attention: { text: 'What needs my attention today?', needs: 'orders' },
+  around: { text: 'Show me around', needs: null },
+} as const satisfies Record<string, { text: string; needs: AskNeed | null }>
+type Ask = keyof typeof ASKS
+
+const offered = (asks: readonly Ask[], can: AskCan): string[] =>
+  asks.filter((ask) => { const { needs } = ASKS[ask]; return !needs || can.has(needs) }).map((ask) => ASKS[ask].text)
+
+export type PageGroup = 'orders' | 'products' | 'contacts' | 'marketing' | 'dashboard' | 'other'
+
+/** What the page on screen is about, from its address. */
+export function pageGroupOf(path: string): PageGroup {
+  const page = path.replace(/^\/(?:accounts|commerce)\/[^/]+\/?/, '')
+  if (/^dashboards?(?:\/|$)/.test(page)) return 'dashboard'
+  if (/^(?:orders|fulfillments|analytics\/(?:orders|dispatched_orders|refunds))(?:\/|$)/.test(page)) return 'orders'
+  if (/^(?:products|inventory|price-lists)(?:\/|$)/.test(page)) return 'products'
+  if (/^(?:contacts|lists|segments|contact_fields|tags)(?:\/|$)/.test(page)) return 'contacts'
+  if (/^(?:marketing|contents?|campaigns|journeys|sms_campaigns|transactional_campaigns|transactional_sms|campaign_tags)(?:\/|$)/.test(page)) return 'marketing'
+  return 'other'
+}
+
+const ON_PAGE: Record<Exclude<PageGroup, 'dashboard'>, readonly Ask[]> = {
+  orders: ['latestOrder', 'refund', 'revenue'],
+  products: ['low', 'describe', 'revenue'],
+  contacts: ['segment', 'campaign', 'lapsed'],
+  marketing: ['campaign', 'cart', 'winBack'],
+  other: ['revenue', 'attention', 'campaign', 'around'],
+}
+
+/**
+ * What to ask from the page on screen, two to four of them. `today` is what the start panel lists above them:
+ * the same thing is not offered twice. A page with nothing for this account gets the general ones, then charts.
+ */
+export function startSuggestions(page: PageGroup, can: AskCan, ctx: RouteContext, today: readonly TodayRow[] = []): string[] {
+  const listed = new Set<string>(today.length ? [ASKS.attention.text, ...(today.some((row) => row.id === 'low') ? [ASKS.low.text] : [])] : [])
+  const charts = landingPrompts(ctx)
+  const own = page === 'dashboard' ? charts : offered(ON_PAGE[page], can)
+  const texts = [...own, ...(own.length < 2 ? [...offered(ON_PAGE.other, can), ...charts] : [])]
+  return [...new Set(texts)].filter((text) => !listed.has(text)).slice(0, page === 'other' || own.length < 2 ? 4 : 3)
+}
+
+/** What an advisor's answer was about, read off the question; the first that fits. */
+const ABOUT: Array<[RegExp, readonly Ask[]]> = [
+  [/\b(?:campaigns?|e-?mails?|newsletters?|subject lines?|open rates?|click rates?|sms|unsubscrib\w*)\b/i, ['campaign', 'segment', 'cart']],
+  [/\b(?:repeat|loyal\w*|win back|churn\w*|lapsed|come back|retention|abandon\w*)\b/i, ['winBack', 'lapsed', 'campaign']],
+  [/\b(?:customers?|contacts?|subscribers?|shoppers?|segments?|audiences?)\b/i, ['segment', 'lapsed', 'campaign']],
+  [/\b(?:products?|stock|inventory|catalog(?:ue)?|sell(?:ing|ers?)|collections?)\b/i, ['low', 'describe', 'revenue']],
+  [/\b(?:orders?|ship\w*|returns?|refunds?|deliver\w*|attention)\b/i, ['refund', 'latestOrder', 'revenue']],
+  [/\b(?:sales|revenue|profit|money|grow\w*|conversion|orders? value|discounts?)\b/i, ['revenue', 'winBack', 'campaign']],
+  [/\b(?:journeys?|automations?)\b/i, ['cart', 'winBack', 'campaign']],
+]
+/** "What can you do?", which every kind of request answers. */
+const ASKS_WHAT_IT_DOES = /\bwhat (?:can|do|could) (?:you|da ?vinci)\b|\bhow (?:can|do) you help\b|\bwho are you\b|^help\W*$/i
+
+/**
+ * What to ask next after an answer in the advisor's own words: at most three, about the same thing, and never
+ * the question just asked. Null when it asked what Da Vinci does: then one of each kind is offered.
+ */
+export function advisorFollowUps(question: string, can: AskCan): string[] | null {
+  if (ASKS_WHAT_IT_DOES.test(question)) return null
+  const asks = ABOUT.find(([words]) => words.test(question))?.[1] ?? ['revenue', 'attention', 'around']
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()
+  const next = (list: readonly Ask[]) => offered(list, can).filter((text) => plain(text) !== plain(question)).slice(0, 3)
+  const fitting = next(asks)
+  // An account without the subject (orders, without Commerce) is offered what it does have.
+  return fitting.length ? fitting : next(['campaign', 'segment', 'around'])
 }

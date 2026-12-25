@@ -57,8 +57,8 @@ const meta = {
         component: `
 ## Overview
 The way to a page, as Da Vinci offers it when asked in someone's own words ("take me to orders",
-"where do I see profit by channel?"). One row per place: its name, where it sits in the menu, and
-**Open**. Nothing moves until the button is pressed. The places are \`src/davinci/places.ts\`; which
+"where do I see profit by channel?"). One row per place: its name, the menu it is under, and
+**Open** (named after the page for a screen reader). Nothing moves until the button is pressed. The places are \`src/davinci/places.ts\`; which
 request means which place is \`src/davinci/wayfinding.ts\`.
 
 - A page that belongs to a guided tour also offers **Take the tour**.
@@ -89,7 +89,7 @@ export const TwoPlaces: Story = { args: { places: [SUBSCRIBERS, PLANS] } }
 /** The account's plan does not include the page: named, marked, and not opened. */
 export const Locked: Story = { args: { places: [PRICE_LISTS] } }
 
-/** In the docked drawer or on a phone the buttons go under the place's name. */
+/** In the docked drawer or on a phone two buttons go under the place's name. */
 export const Narrow: Story = {
   args: { places: [SUBSCRIBERS, PLANS] },
   render: (args) => ({
