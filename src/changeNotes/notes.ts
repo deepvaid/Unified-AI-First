@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-counts-stock-by-product',
+    date: '2026-12-25',
+    title: 'Da Vinci counts stock by product',
+    body: 'What is running low and what is out of stock now have one count each, by product, with the first names. Inventory still lists every size and color on its own. More ways to say goodbye end the conversation, and a coupon that would end on a day that has passed says so.',
+    area: 'Platform',
+    to: { name: 'DaVinciCopilot' },
+  },
+  {
     id: 'davinci-says-what-a-figure-covers',
     date: '2026-12-25',
     title: 'Da Vinci says what its figure covers',
