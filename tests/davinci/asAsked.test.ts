@@ -180,7 +180,7 @@ test('"the same day last week" and "the month before" are counted from the dates
 test('a time that is left over after a date was read is said, and no figure is given for the rest', () => {
   for (const [text, unread] of [
     ['sales in the first two weeks of december', 'the first two weeks of december'], ['sales the 2nd week of december', 'the 2nd week of december'], ['how much did we make yesterday morning', 'yesterday morning'],
-    ['how much did we make on saturday night', 'on saturday night'], ['how much did we make between thanksgiving and christmas', 'thanksgiving'], ['sales the monday after black friday', 'monday after black friday'],
+    ['how much did we make on saturday night', 'on saturday night'], ['how much did we make between thanksgiving and christmas', 'thanksgiving'], ['sales in the days before christmas', 'the days before christmas'],
     ['helmet sales the first week of december', 'first week of december'], ['how much did we make on halloween', 'halloween'],
   ]) assert.equal(revenuePeriod(text!, NOW).unread, unread, text)
 })
@@ -212,3 +212,42 @@ test('the next question keeps the dates, and a part of the shop stays one', () =
     ['and october', 'revenue from helmets last month', `${OCTOBER} | part: helmets`],
   ]) assert.equal(read(followOn(text!, about!)), expected, `${about} >> ${text}`)
 })
+
+test('a day that was to be left out is never the answer, and "until today" is from the start of it', () => {
+  for (const [text, unread] of [['sales in november excluding black friday', 'excluding black friday'], ['sales last week except sunday', 'except sunday'], ['sales this month excluding today', 'excluding today'], ['sales christmas week', 'christmas week'], ['sales dec 23, 24 and 25', 'dec 23, 24 and 25']]) {
+    assert.equal(revenuePeriod(text!, NOW).unread, unread, text)
+  }
+  all([
+    ['how much did we make from october to today', '2026-10-01 2026-12-25'],
+    ['sales november to date', '2026-11-01 2026-12-25'],
+    ["what's our revenue this month as of today", THIS_MONTH],
+    ['sales for the last 30 days including today', '2026-11-26 2026-12-25'],
+  ])
+})
+
+test('two spans are both read whole, and the same period is the same days', () => all([
+  ['sales december 1-7 vs december 8-14', '2026-12-01 2026-12-07 | vs 2026-12-08 2026-12-14'],
+  ['sales from december 1 to december 24 compared to november 1 to november 24', '2026-12-01 2026-12-24 | vs 2026-11-01 2026-11-24'],
+  ['sales week of dec 7 vs week of dec 14', '2026-12-07 2026-12-13 | vs 2026-12-14 2026-12-20'],
+  ['revenue this month vs the same period last month', `${THIS_MONTH} | vs 2026-11-01 2026-11-25`],
+  ['sales last month compared to the one before', `${NOVEMBER} | vs ${OCTOBER}`],
+]))
+
+test('a weekday or a weekend beside a day, and a dictated date', () => all([
+  ['sales the monday after black friday', '2026-11-30 2026-11-30'],
+  ['sales the friday before christmas', '2026-12-18 2026-12-18'],
+  ['sales on the last friday of november', '2026-11-27 2026-11-27'],
+  ['sales the weekend after black friday', '2026-11-28 2026-11-29'],
+  ['sales the weekend before last', '2026-12-12 2026-12-13'],
+  ['sales on november fifteenth', '2026-11-15 2026-11-15'],
+  ['sales december fifth to december tenth', '2026-12-05 2026-12-10'],
+  ['sales at the till yesterday', '2026-12-24 2026-12-24 | in store'],
+]))
+
+test('a country is a part, all of them together is the whole, and a tax return is no question about tax', () => all([
+  ['US sales last month', `${NOVEMBER} | part: the US`],
+  ['how much did we sell to the US last month', `${NOVEMBER} | part: the US`],
+  ['how much did we make on orders over $100 last month', `${NOVEMBER} | part: over $100`],
+  ['sales at all locations yesterday', '2026-12-24 2026-12-24'],
+  ["i need last month's sales for my tax return", NOVEMBER],
+]))

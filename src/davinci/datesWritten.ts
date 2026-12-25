@@ -21,6 +21,8 @@ const REWRITES: Rewrite[] = [
   [/(?<!\bon )\b(20\d\d-\d\d-\d\d)\b/g, 'on $1'],
   // "The first of december", "on the twenty fourth": dictated.
   [re(`\\bthe (${ORDINAL})(?= (?:of )?(?:${MONTH}|(?:last|this|the) month)| ${TO} |[?.!,]|$)`), (_, word) => `the ${nth(word!)}`],
+  // "December first", "november fifteenth".
+  [re(`\\b(${MONTH}) (${ORDINAL})\\b(?! (?:week|weekend|half|quarter|day|few|\\d))`), (_, month, word) => `${month} ${nth(word!)}`],
   // "The 5th november", "the 5th of november".
   [re(`\\bthe (\\d{1,2})${NTH}? (?:of )?(?=${MONTH})`), '$1 '],
   // "The 1st to the 10th november", "nov 1st through the 15th": the month is said once.
@@ -38,9 +40,16 @@ const REWRITES: Rewrite[] = [
   [/\b(on|last|this|next|since|from|to|until|and|vs) (mon|tue|wed|thu|thur|fri|sat|sun)\b(?!-)/g, (_, lead, day) => `${lead} ${WEEKDAYS.find((name) => name.startsWith(day!.slice(0, 3)))}`],
   [/\b(tues|weds|thurs)\b/g, (_, day) => WEEKDAYS.find((name) => name.startsWith(day!.slice(0, 3)))!],
   // "Sales for the month", "all year": the one under way.
-  [/\b(?:for|over|during|in) the (month|quarter|year)\b(?! (?:of|before|after|20))(?: so far)?|\ball (month|quarter|year)\b(?! (?:round|long))/g, (_, one, other) => `this ${one || other}`],
+  [/\b(?:for|over|during|in) the (month|quarter|year)\b(?! (?:of|before|after|ending|starting|beginning|20))(?: so far)?|\ball (month|quarter|year)\b(?! (?:round|long))/g, (_, one, other) => `this ${one || other}`],
   // "In the last year" is the last 12 months; "last year" is the one before.
   [/\b(?:in|over|during|within) the last (week|month|quarter|year)\b(?! of)/g, (_, unit) => ({ week: 'in the last 7 days', month: 'in the last 30 days', quarter: 'in the last 90 days', year: 'in the last 12 months' })[unit!]!],
+  // "Last year to date" is last year up to the same day.
+  [/(?<!\b(?:from|between|since) )\b(?:the )?last (week|month|quarter|year) to date\b/g, 'the same period last $1'],
+  // "From october to today", "november to date", "from last month to now": since then. "As of today" and "including today" add nothing.
+  [re(`\\b(?:from |between )?(${MONTH}(?: 20\\d\\d)?|last (?:week|month|quarter|year)) (?:to|and|until|till|through|-|–) (?:today|now|date)\\b`), 'since $1'],
+  [/,? (?:as of|including|incl\.?) (?:today|now)\b/g, ''],
+  // The till is the register, not "until".
+  [/\b(at|on|in|from|through|by) (the|our|my) tills?\b/g, '$1 $2 register'],
   // "The run-up to Black Friday", "this month until today".
   [/\b(?:in )?the run[- ]?up to\b/g, 'before'],
   [/\b(?:up )?(?:until|till|up to|(?<!\b(?:came|come|coming|went|go|gone|got|put) )through) (?:today|now)\b/g, 'so far'],

@@ -65,11 +65,11 @@ const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.
 // ── Which order ──────────────────────────────────────────────────────────────
 
 /** "#128785", "order 128785", "POS-1042". Letters only before a hyphen, and three digits at least: "order 2 more" is not one, nor "orders over 100". */
-const ORDER_NUMBER = /#\s?((?:[a-z]{2,5}-)?\d{3,})\b|\b(?:order|receipt)s?(?: (?:number|no\.?|nr\.?|id))?[ :]*#?\s?((?:[a-z]{2,5}-)?\d{3,})\b(?!\s+(?:more|new|extra|units?|pieces?|of)\b)|\b(pos-\d{3,})\b/i
+const ORDER_NUMBER = /#\s?((?:[a-z]{2,5}-)?\d{3,})\b|\b(?:order|receipt)s?(?: (?:number|no\.?|nr\.?|id))?[ :]*#?\s?((?:[a-z]{2,5}-)?\d{3,})\b(?!\s+(?:more|new|extra|units?|pieces?|of(?!\s*[$€£\d]))\b)|\b(pos-\d{3,})\b/i
 const LATEST_ORDER = /\b(?:last|latest|newest|most recent) (?:order|sale|one)\b/i
 
 /** What a request says beside the order and whose it is. */
-const SMALL = /^(?:has|have|had|did|do|does|is|are|was|were|will|can|could|would|please|pls|and|then|now|also|just|ok|okay|hey|hi|track|show|find|where|where's|what|what's|when|check|get|open|see|look|up|out|pull|tell|send|sent|refund(?:ed|ing)?|cancel(?:led|ing)?|void|give|back|status|happening|with|the|a|an|my|our|all|any|this|that|it|its|me|you|u|i|i'd|we|want|need|like|to|for|from|by|of|on|in|at|about|if|whether|orders?|receipts?|sales?|one|last|latest|newest|most|recent|first|customer|placed|made|go|gone|been|half|quarter|third|part|shipping|payment|money|whole|entire|full|total|her|his|their|him|them|she|he|they|no|not|but|only|or|so|as|whose|which|customers|people|person|everyone|everybody|anyone|anybody|someone|somebody|shoppers?|buyers?|subscribers?|vips?|members?|clients?|men|women|guys|folks|nobody|let|already|ship|deliver|pack|return|mark|update|print|email)$/i
+const SMALL = /^(?:has|have|had|did|do|does|is|are|was|were|will|can|could|would|please|pls|and|then|now|also|just|ok|okay|hey|hi|track|show|find|where|where's|what|what's|when|check|get|open|see|look|up|out|pull|tell|send|sent|refund(?:ed|ing)?|cancel(?:led|ing)?|void|give|back|status|happening|with|the|a|an|my|our|all|any|this|that|it|its|me|you|u|i|i'd|we|want|need|like|to|for|from|by|of|on|in|at|about|if|whether|orders?|receipts?|sales?|one|last|latest|newest|most|recent|first|customer|placed|made|go|gone|been|half|quarter|third|part|shipping|payment|money|whole|entire|full|total|her|his|their|him|them|she|he|they|no|not|but|only|or|so|as|whose|which|customers|people|person|everyone|everybody|anyone|anybody|someone|somebody|shoppers?|buyers?|subscribers?|vips?|members?|clients?|men|women|guys|folks|nobody|who|bought|buy|ordered|let|already|ship|deliver|pack|return|mark|update|print|email)$/i
 /** What is never the first word of a customer's name: days, months, holidays, and the places the shop sells. */
 const NO_NAME = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|june|july|august|september|october|november|december|christmas|xmas|easter|cyber|week|weekend|month|year|quarter|night|morning|afternoon|evening|noon|earlier|second|third|day|tomorrow|valentine|kid|kids|today|yesterday|tonight|amazon|ebay|instagram|google|facebook|tiktok|walmart|temu|online|store|stores|shop|web|website|pos|register|company|business|team|supplier|over|under|above|below|than|more|less|every|each|unpaid|paid|pending|big|biggest|largest|small|smallest|wrong|broken|damaged|late|lost|new|other|same|next|previous|usual|average)$/i
 const isName = (words: string[]): boolean => words.length > 0 && words.every((word) => /^\p{L}[\p{L}.'-]*$/u.test(word) && !SMALL.test(word)) && !NO_NAME.test(words[0]!)
@@ -98,11 +98,16 @@ function customerNamed(t: string): string | null {
   const from = new RegExp(`\\b(${LAST} )?(?:orders?|one) (?:from|by|of|for|placed by) (?:customer )?(\\p{L}[\\p{L}'.-]*(?: \\p{L}[\\p{L}'.-]*){0,2}?)(?: (?:shipped|arrived|paid|refunded|cancell?ed|done|late|gone out|been (?:sent|shipped|delivered)|on its way|out yet|here yet))?\\s*[?.!]*$`, 'iu').exec(t)
   // "Orders from texas": in small letters it is a name only of the last order, or of one to refund.
   if (from) return isName(from[2]!.split(' ')) && (from[1] || UNDOES.test(t) || /^\p{Lu}/u.test(from[2]!)) ? from[2]! : null
+  // "Refund Willa Evans on her last order", "refund the Emma Bryant order".
+  const on = new RegExp(`\\b(?:refund|reimburse|cancel) (\\p{L}[\\p{L}'.-]*(?: \\p{L}[\\p{L}'.-]*)?) (?:on|for) (?:her|his|their) ${LAST} (?:order|one)\\b`, 'iu').exec(t)
+  if (on && isName(on[1]!.split(' '))) return on[1]!
+  const the = /\b(?:refund|reimburse|cancel|find|open|show me|where is|where's) the (\p{L}[\p{L}'.-]* \p{L}[\p{L}'.-]*) order\b/iu.exec(t)
+  if (the && isName(the[1]!.split(' ')) && !new RegExp(`^${LAST}\\b`, 'i').test(the[1]!)) return the[1]!
   // "The last order Chloe placed".
   const placed = new RegExp(`\\b(?:${LAST} )?(?:orders?|one) (?:that )?(\\p{L}[\\p{L}'.-]*(?: \\p{L}[\\p{L}'.-]*)?) (?:placed|made|bought)\\b`, 'iu').exec(t)
   if (placed && isName(placed[1]!.split(' '))) return placed[1]!
   const before = new RegExp(`^(.*?) ${LAST} (?:order|one)\\b`, 'iu').exec(t)
-  return before ? nameAtEnd(before[1]!) : null
+  return before ? nameAtEnd(before[1]!.replace(/,? the$/i, '')) : null
 }
 
 /** "128,873" and "128 873" after "order" are one number; "orders 128873 128872" are two. */
@@ -111,15 +116,18 @@ const wholeNumbers = (t: string): string => t.replace(/((?:\b(?:orders?|receipts
 /** The last order OF something ("the last order over $50", "the last Amazon order", "the last order from yesterday") is not simply the last. */
 const LAST_OF = new RegExp(`\\b${LAST} (?!order\\b|one\\b)[\\w-]+ (?:order|one)\\b|\\b${LAST} (?:orders?|sales?|one) (?:by|per|dates?|value|numbers?|with|over|above|under|below|more|less|worth|from|for|on|of|in|at|yesterday|today|(?:that|which)(?! (?:came|was|we|has)\\b))\\b|\\b(?:second|2nd|third|3rd|next|one before the)[- ](?:to[- ])?(?:the )?${LAST}\\b|\\b(?:whose|customers?'?s?|people'?s?|shoppers?'?s?) ${LAST}\\b`, 'i')
 /** Said with a request, and nothing of it: "please", "for me", "thanks", "right away". */
-const COURTESY = /\b(?:please|pls|thanks?(?: you)?|for me|for us|kindly|right away|right now|straight away|asap|as soon as possible|immediately|quickly|now|then|instead|again|today)\b/gi
+const COURTESY = /\b(?:please|pls|thanks?(?: you)?|for me|for us|kindly|right away|right now|straight away|asap|as soon as possible|immediately|quickly|now|then|instead(?! of)|again|today)\b/gi
+/** "Instead of order 128870", "not 128870": the one that is left alone. */
+const NOT_THIS = /,? *\b(?:instead of|rather than|and not|but not|not) (?:(?:refund|cancel)(?:l?ing)? )?(?:the |my )?(?:order |#)?(?:#?(?:[a-z]{2,5}-)?\d{4,}|it|that|the other(?: one)?)\b/gi
 
 export function orderNamed(text: string): OrderNamed | null {
-  const t = withoutReason(wholeNumbers(plain(text))).replace(COURTESY, ' ').replace(/\s+/g, ' ').trim()
+  const t = withoutReason(wholeNumbers(plain(text)).replace(NOT_THIS, ' ')).replace(COURTESY, ' ').replace(/\s+/g, ' ').trim()
   const match = ORDER_NUMBER.exec(t)
   const number = match?.[1] ?? match?.[2] ?? match?.[3]
   // "orders 2025" is a year, "#2025" is an order.
   if (number && (match![1] || !/^20\d\d$/.test(number))) return { by: 'number', number: number.toUpperCase() }
-  const name = customerNamed(t)
+  // How much, said after the name, is no part of it: "the last order from Chloe Rogers $20", "… but not the shipping".
+  const name = customerNamed(t.replace(/,? *\bbut\b.*$/i, '').replace(new RegExp(`(?: (?:for|of|by))? ?(?:${AMOUNT.source})`, 'gi'), ' ').replace(/\s+/g, ' ').trim())
   if (name) return { by: 'customer', name, ...(LATEST_ORDER.test(t) ? { latest: true as const } : {}) }
   // "Her last order": nobody here knows whose, and it is never simply the shop's last.
   if (/\b(?:her|his|their|(?:the|this|that) (?:customer|person)'s) (?:last|latest|newest|most recent)?\s*orders?\b/i.test(t)) return null
@@ -158,32 +166,53 @@ const shareIn = (text: string): number | null => {
 // ── How much goes back ───────────────────────────────────────────────────────
 
 /** Why, or something else to do about it: "because it was late", "she used a 20% coupon", "and email her a 10% coupon". No part of what goes back. */
-const REASON = /[,;.–—-]*\s*(?:\b(?:because|since (?=he|she|they|it|the)|cause|cos|due to|as (?=he|she|they|it|the)|so (?=he|she|they|that))\b|\b(?:and|then|but) (?=(?:offer|e-?mail|send|tell|let|apologi[sz]e|write|text|say|message|call|add|make|create|give (?:her|him|them|the customer) (?:a|an)|don't|do not)\b)|\bfor (?:the |a |an |his |her |their )?(?:late|wrong|delay\w*|delivery (?:issue|problem|delay)|inconvenience|damage|mistake|goodwill|same reason)\b|(?<=\d['s]{0,2},? |[,;–—-] )(?:wrong|too|late|damaged|broken|faulty|defective|never|didn't|doesn't|not as|changed|poor|bad)\b|(?:(?<=\d['s]{0,2},? )|(?<=[,;.–—-] ))(?:he|she|they|it|the customer|customer|the [a-z]+(?: [a-z]+)? (?:was|is|has|never|only|came|arrived|broke|stopped|doesn't|didn't|won't|keeps))\b).*$/i
-function withoutReason(t: string): string {
-  return t.replace(REASON, '').trim() || t
+const REASON = /[,;.–—-]*\s*(?:\b(?:because|since (?=he|she|they|it|the)|cause|cos|due to|as (?=he|she|they|it|the)|so (?=he|she|they|that))\b|\b(?:and|then|but) (?=(?:offer|e-?mail|send|tell|let|apologi[sz]e|write|text|say|message|call|add|make|create|give (?:her|him|them|the customer) (?:a|an)|(?:don't|do not) (?!refund|include|give))\b)|\bfor (?:the |a |an |his |her |their )?(?:late|wrong|delay\w*|delivery (?:issue|problem|delay)|inconvenience|damage|mistake|goodwill|same reason)\b|(?<=\d['s]{0,2},? |[,;–—-] )(?:wrong|too|late|damaged|broken|faulty|defective|never|didn't|doesn't|not as|changed|poor|bad)\b|(?:(?<=\d['s]{0,2},? )|(?<=[,;.–—-] ))(?:he|she|they|it|the customer|customer|the [a-z]+(?: [a-z]+)? (?:was|is|has|never|only|came|arrived|broke|stopped|doesn't|didn't|won't|keeps))\b).*$/i
+const ENOUGH = /,? *\b(?:out of stock|as (?:requested|agreed|promised|discussed)|(?:not|never) received|before it (?:ships|goes out|leaves)|payment (?:failed|declined)|(?<=\d['s]{0,2},? )(?:it was |it's |as )?a? ?duplicate(?: order)?|by (?:mistake|accident)|(?:ordered|charged) twice|changed (?:her|his|their) mind|no longer (?:needed|wanted)|(?:doesn't|didn't|does not) fit|customer(?:'s)? request|fraud(?:ulent)?|test order)\b.*$/i
+/** How much, said in the reason: "she only wants $20 back", "overcharged by $20", "late delivery, $5". "She found it for $40 on Amazon" is a story. */
+const SHE_WANTS = /\b(?:wants?|wanted|needs?|asked for|asks for|(?:is |was )?owed|(?:is |was )?due|gets?|overcharged|overpaid|paid too much)\b(?: (?:only|just|back|by|about|her|his|their))* (?:[$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})? (?:dollars|bucks)|half)\b|[,;:–—-] *(?:only |just )?[$€£]\s?\d[\d,]*(?:\.\d{1,2})?[.!?]*$/i
+const ONLY_SOME = /\b(?:only|just)\b|\b(?:don't|do not) (?:refund|include|give)\b/i
+const ANOTHER_WISH = /\b(?:coupon|voucher|discount|gift ?card|next time|next order|charges?)\b/i
+export function withoutReason(t: string): string {
+  return t.replace(REASON, '').replace(ENOUGH, '').trim() || t
+}
+/** The part of the reason that says how much, or null. */
+function muchInReason(t: string): string | null {
+  const reason = t.slice(withoutReason(t).length)
+  if (ANOTHER_WISH.test(reason)) return null
+  return SHE_WANTS.exec(reason)?.[0].replace(/^[\s,;:–—-]+/, '') ?? (ONLY_SOME.test(reason) ? reason.replace(/^[\s,;.–—-]+/, '') : null)
 }
 
 const SHIPPING = '(?:shipping|delivery|postage)(?: (?:costs?|fees?|charges?))?'
 /** Said of the shipping, it stays: "minus the original shipping", "not including shipping", "keep the shipping". */
-const KEEPS = '(?:minus|less|except(?: for)?|excluding|excl\\.?|ex|without|not including|not|but|keep(?:ing)?|leav(?:e|ing) out|deduct(?:ing)?|no|apart from|other than)'
+const KEEPS = '(?:(?:don\'t|do not) (?:refund|include|give back)|minus|less|except(?: for)?|excluding|excl\\.?|ex|without|not including|not|but|keep(?:ing)?|leav(?:e|ing) out|deduct(?:ing)?|no|apart from|other than)'
 const KEEPS_SHIPPING = new RegExp(`\\b${KEEPS} (?:(?:the|my|our|their|his|her|original|for) )*${SHIPPING}\\b`, 'i')
 const KEEPS_AMOUNT = new RegExp(`\\b(?:${KEEPS}|all but) (?:(?:a|an|the|our) )*[$€£]?\\s?\\d[\\d.,]*\\s?%?`, 'i')
 /** The shipping is what goes back: named right after the verb, or as the only thing. "Because the delivery was late" is a reason. */
 const ONLY_SHIPPING = new RegExp(`\\b(?:refund|refnd|refud|reimburse|just|only)\\b (?:back )?(?:(?:just|only|the|their|his|her|original) )*${SHIPPING}\\b(?! (?:was|is|never|took|came|did|has|had|issue|problem|delay))|^(?:(?:just|only|the) )*${SHIPPING}$`, 'i')
 const WITH_SHIPPING = new RegExp(`\\b(?:and|plus|half of|part of|%\\s?of) (?:the )?${SHIPPING}\\b`, 'i')
 
+const HELD_BACK = /\b(?:(?:with|minus|less|and|but) )?(?:(?:a|the|our) )?(?:[$€£]?\d[\d.,]*\s?%? )?(?:restocking|handling|return|cancellation) fee\b.*$|\b(?:take|knock) [$€£]?\d[\d.,]*%? off\b|\b(?:hold(?:ing)? back|withhold(?:ing)?|subtract(?:ing)?|deduct(?:ing)?|charge (?:her|him|them)|keep(?:ing)?)\b.*\d.*$/i
+
 /** What of the order is refunded, or `ask` when it was said in a way this can't work out ("minus $20", "one helmet"). */
-function howMuch(t: string): Pick<Extract<JobAsk, { job: 'refund-order' | 'cancel-order' }>, 'amount' | 'part' | 'unclear'> {
+function howMuch(said: string): Pick<Extract<JobAsk, { job: 'refund-order' | 'cancel-order' }>, 'amount' | 'part' | 'unclear'> {
+  // "5,50" is five and a half.
+  const t = said.replace(/(?<![\d,])(\d{1,4}),(\d{2})(?![\d,])/g, '$1.$2')
   // "Refund 99999 on order 128785": before "on order" stands an amount, however long.
-  const long = /\b(?:refund|refnd|refud|reimburse|give back) (\d+(?:\.\d{1,2})?) (?:on|from|for|of) (?:the |my )?(?:order\b|#)/i.exec(t)?.[1]
-  if (long) return { amount: Number(long) }
+  const long = /\b(?:refund|refnd|refud|reimburse|give back) (\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?) (?:on|from|for|of) (?:the |my )?(?:order\b|#)/i.exec(t)?.[1]
+  if (long) return { amount: Number(long.replace(/,/g, '')) }
   const numbers = t.replace(/(?<![$€£]\s?|[$€£]\s?[\d,]*)#?\b(?:[a-z]{2,5}-)?\d{5,}\b/gi, '#')
   if (KEEPS_SHIPPING.test(t)) return { amount: null, part: 'not-shipping' }
+  // Something is held back: how much is left is asked, and the fee is never what goes back.
+  const held = HELD_BACK.exec(t)?.[0]
+  if (held) return { amount: null, unclear: held.trim() }
   const kept = KEEPS_AMOUNT.exec(numbers)?.[0]
   if (kept) return { amount: null, unclear: kept.trim() }
   // "Refund 20 on order 128872", "… for 50": money without its sign.
   const bare = /\b(?:refund|refnd|refud|reimburse|give(?: back)?) (?:(?:her|him|them|it|the customer) )?(\d{1,4}(?:\.\d{1,2})?)(?= (?:on|from|for|to|back|shipping|delivery)\b| of (?:the |my )?(?:order\b|#))|# for (\d{1,4}(?:\.\d{1,2})?)[.!?]*$/i.exec(numbers)
-  const amount = amountIn(numbers) ?? (bare ? Number(bare[1] ?? bare[2]) : null)
+  // "Refund order 128870 20", "… : 20", "… amount 20.00".
+  const named = ORDER_NUMBER.exec(t)
+  const after = named && /^[ ,:–-]*(?:(?:amount|for|of|just|only|the amount of)[ :]*)?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,4}(?:\.\d{1,2})?)[.!?]*$/i.exec(t.slice(named.index + named[0].length))?.[1]
+  const amount = amountIn(numbers) ?? (bare ? Number(bare[1] ?? bare[2]) : after ? Number(after.replace(/,/g, '')) : null)
   const share = shareIn(numbers)
   if (WITH_SHIPPING.test(t) && (amount !== null || share)) return { amount: null, unclear: share ? 'part of the shipping' : 'an amount and the shipping' }
   if (amount !== null) return { amount }
@@ -301,7 +330,7 @@ const midnight = (iso: string) => new Date(`${iso}T00:00:00`)
 /** From when until when: from today with no end, unless the request says otherwise. `unread`: a time it names that is not understood. */
 export function runsFor(said: string, now: Date): { starts: string; ends: string | null; unread: string | null } {
   // "Jan 1 to Jan 7", "between Jan 1 and 7", "the 1st to the 5th", "Jan 1 - Jan 7" are all from the one to the other.
-  const text = plain(said).replace(FROM_TO, (all, lead: string | undefined, first: string, link: string, last: string) => {
+  const text = plain(said).replace(/(?<!\b(?:from|between|for) )\b((?:mon|tues|wednes|thurs|fri|satur|sun)day) (?:to|until|through|-) ((?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i, (_, first: string, last: string) => (WEEKDAYS[now.getDay()] === first.toLowerCase() ? `until ${last}` : `from ${first} to ${last}`)).replace(FROM_TO, (all, lead: string | undefined, first: string, link: string, last: string) => {
     if (/^and$/i.test(link) && !/^between/i.test(lead ?? '')) return all
     const month = new RegExp(SHORT_MONTH, 'i').exec(first)?.[0]
     return `from ${first.replace(/^the /i, '')} to ${/^(?:the )?\d{1,2}(?:st|nd|rd|th)?$/i.test(last) && month ? `${month} ${last.replace(/^the |\D+$/gi, '')}` : last.replace(/^the /i, '')}`
@@ -316,7 +345,7 @@ export function runsFor(said: string, now: Date): { starts: string; ends: string
     return whole(saturday, addDays(saturday, 1))
   }
   const monday = addDays(now, (8 - now.getDay()) % 7 || 7)
-  if (/\b(?:for|during|in|all) (?:the )?next week\b|(?<!\b(?:until|till|by|from|starting|starts?|beginning|to|through|end of) )\bnext week\b/i.test(t)) return whole(monday, addDays(monday, 6))
+  if (/\b(?:for|during|in|all) (?:the )?next week\b|(?<!\b(?:until|till|by|from|starting|starts?|beginning|to|through|end of|expiring|expires?|ends?|ending) )\bnext week\b/i.test(t)) return whole(monday, addDays(monday, 6))
   if (/\b(?:for|during|all) (?:the )?(?:this|rest of the) week\b/i.test(t)) return whole(now, addDays(monday, -1))
   if (/\b(?:for|during|in|all) (?:the )?next month\b/i.test(t)) return whole(new Date(now.getFullYear(), now.getMonth() + 1, 1), new Date(now.getFullYear(), now.getMonth() + 2, 0))
   if (/\b(?:for|during|all) (?:the )?(?:this|rest of the) month\b/i.test(t)) return whole(now, new Date(now.getFullYear(), now.getMonth() + 1, 0))
@@ -366,7 +395,29 @@ const HAS_ONE = /\b(?:the|my|our|this|that) ["“]?[A-Z][A-Z0-9_-]{2,}["”]? (?
 const OTHER_THING = /\b(?:campaigns?|e-?mails?|newsletters?|sms|texts?|segments?|audiences?|journeys?|automations?|charts?|widgets?|reports?|tables?)\b/i
 const NO_CODE = /^(?:for|with|that|the|code|until|till|which|worth|off|and|from|valid|on|of|to|a|an|in|this|next|all|any|only|called|named|using|like|says|is|which|worth|new|coupon|voucher|should|will|be)$/i
 /** Dictated, a code comes in pieces: "the code save 20 for 20% off", "code winter sale 20% off", "call it friends". */
-const CODE_SAID = /\b(?:(?:with |use |using )?(?:the )?code(?: should be| will be| is|:)?|called|call it|named|name it|(?:with )?the name) ["“']?([a-z][\w-]*(?: [a-z0-9][\w-]*){0,2}?)["”']?(?=\s+(?:for|that|which|until|till|from|valid|with|and|off|on|starting|to|at|giving|worth|\d+(?:\.\d+)?\s?(?:%|percent)|[$€£]\s?\d)|\s*[,.!;]|\s*$)/i
+const CODE_LEAD = /\b(?:(?:with |use |using )?(?:the )?code(?: should be| will be| is|:)?|called|call it|named|name it|(?:with )?the name) (?:(["“'])(.+?)["”']|([a-z0-9][\w-]*(?: [a-z0-9][\w-]*){0,2}))/i
+/** What follows a code and is none of it: "please", "ends sunday", "limit 100". */
+const AFTER_CODE = /^(?:for|that|which|until|till|from|valid|with|and|off|on|starting|starts?|to|at|giving|worth|please|thanks?|ends?|ending|expir\w*|no|never|limit(?:ed)?|min(?:imum)?|max(?:imum)?|over|gets?|takes?|when|if|every|each|one|single|once|per|today|tomorrow|next|this|by|in|of|a|an|the|all|only|just|(?:mon|tues|wednes|thurs|fri|satur|sun)day|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i
+function codeSaid(t: string): string | undefined {
+  const match = CODE_LEAD.exec(t)
+  if (!match) return undefined
+  if (match[2]) return /^[\w-]+(?: [\w-]+){0,2}$/.test(match[2]) ? match[2] : undefined
+  const words = match[3]!.split(' ')
+  const rest = t.slice(match.index + match[0].length)
+  const [first] = words
+  const capitals = /^[A-Z0-9_-]+$/.test(first!) && /[A-Z]/.test(first!)
+  if (!capitals && (NO_CODE.test(first!) || AFTER_CODE.test(first!) && !/\d/.test(first!)) || /^(?:should|be)$/i.test(first!)) return undefined
+  const code = [first!]
+  for (const [i, word] of words.slice(1).entries()) {
+    const after = words[i + 2] ?? /^\s*(\S+)/.exec(rest)?.[1] ?? ''
+    // "20" of "20% off", and of "20 percent", is what it takes off.
+    const isOff = /^\d+$/.test(word) && (/^\s*%/.test(words[i + 2] ? '' : rest) || /^(?:%|percent|dollars|bucks)/i.test(after))
+    if (AFTER_CODE.test(word) || isOff || (/\d/.test(code.join('')) && !/^\d+$/.test(word)) || (capitals && !/^[A-Z0-9_-]+$/.test(word))) break
+    code.push(word)
+  }
+  const joined = code.join('')
+  return /[a-z]/i.test(joined) ? joined : undefined
+}
 const CODES = [
   /\b(?:with (?:the )?code|code|called|named|using)(?: (?:called|named|using|is|says))?\s+["“']?([A-Za-z][A-Za-z0-9_-]{2,19})["”']?(?=$|[\s,.!])/,
   /\b(?:[Cc]oupons?|[Vv]ouchers?|[Cc]odes?)\s+["“']?([A-Z][A-Z0-9_-]{2,19})["”']?(?=$|[\s,.!])/,
@@ -401,7 +452,7 @@ function conditions(t: string, code: string | null, dated: boolean): string[] {
   const each = PER_CUSTOMER.exec(t)?.[0].trim()
   const spend = minimum ? undefined : OFF_WHAT.exec(t)?.[0].trim()
   const cap = CAP.exec(t)?.[0].trim()
-  const rest = (code ? t.replace(new RegExp(`\\b${code}\\b`, 'i'), ' | ') : t).replace(PER_CUSTOMER, ' | ').replace(MINIMUM, ' | ').replace(LIMIT, ' | ').replace(FREE_SHIPPING, ' | ').replace(NO_END, ' | ').replace(new RegExp(AMOUNT, 'gi'), ' | ').replace(dated ? DATE_WORDS : /$^/, ' | ').replace(/[$€£]?\s?\d[\d,.]*\s?(?:%|percent\b|dollars\b|usd\b)?(?:\s*off\b)?/gi, ' | ')
+  const rest = (code ? t.replace(new RegExp(`\\b${code.split('').join(' ?')}\\b`, 'i'), ' | ') : t).replace(PER_CUSTOMER, ' | ').replace(MINIMUM, ' | ').replace(LIMIT, ' | ').replace(FREE_SHIPPING, ' | ').replace(NO_END, ' | ').replace(new RegExp(AMOUNT, 'gi'), ' | ').replace(dated ? DATE_WORDS : /$^/, ' | ').replace(/[$€£]?\s?\d[\d,.]*\s?(?:%|percent\b|dollars\b|usd\b)?(?:\s*off\b)?/gi, ' | ')
   const left = rest.split(/[|,.;:!?]/).map((part) => {
     const words = part.split(' ').filter(Boolean)
     while (words.length && COUPON_WORDS.test(words[0]!) && !(/^(?:new|first)$/i.test(words[0]!) && /^(?:customers?|shoppers?|subscribers?|buyers?|orders?|time)/i.test(words[1] ?? ''))) words.shift()
@@ -414,9 +465,7 @@ function conditions(t: string, code: string | null, dated: boolean): string[] {
 function couponAsked(t: string, now: Date): JobAsk | null {
   const at = COUPON.exec(t)?.index
   if (at === undefined || !MAKES.test(t) || OTHER_THING.test(t.replace(/\b(?:e-?mail|newsletter|sms|text) (?:subscribers?|list|customers?|sign-?ups?)\b/gi, ' ')) || ABOUT_ONE.test(t) || HAS_ONE.test(t) || HAS_CODE.test(t) || NOT_ONE.test(t) || DOES_OTHER.test(t.slice(0, at))) return null
-  const pieces = CODE_SAID.exec(t)?.[1]
-  const joined = pieces && pieces.split(' ').every((word) => !NO_CODE.test(word) && !/^(?:should|be)$/i.test(word)) ? pieces : undefined
-  const said = joined ?? CODES.flatMap((pattern) => [...t.matchAll(new RegExp(pattern, 'g'))].map((match) => match[1])).find((word) => word && !NO_CODE.test(word))
+  const said = codeSaid(t) ?? CODES.flatMap((pattern) => [...t.matchAll(new RegExp(pattern, 'g'))].map((match) => match[1])).find((word) => word && !NO_CODE.test(word))
   const inAll = t.replace(PER_CUSTOMER, ' ')
   const limit = LIMIT.exec(inAll)
   const runs = runsFor(t, now)
@@ -481,7 +530,7 @@ const AND_ANOTHER = /\s*(?:,|;|\band\b|&|\bthen\b)+\s*(?=(?:(?:refund|cancell?|v
 
 /** A refund or a cancellation. Every word of it is accounted for: what is not is asked about, and nothing is prepared on a guess. */
 function undoAsked(text: string): JobAsk | null {
-  const whole = wholeNumbers(text)
+  const whole = wholeNumbers(text).replace(NOT_THIS, ' ').replace(/\s+/g, ' ').trim()
   // "Cancel and refund order 128872" is one order.
   const parts = whole.split(AND_ANOTHER)
   const [head, ...rest] = /\d{4,}/.test(parts[0]!) || customerNamed(parts[0]!) ? parts : [whole]
@@ -506,16 +555,24 @@ function undoAsked(text: string): JobAsk | null {
 
   const verb = cancels ? 'cancel' : 'refund'
   // Only a whole order can be cancelled: "half of it" and "$20 of it" are said not to be.
-  let much: ReturnType<typeof howMuch> = !cancels ? howMuch(t) : { amount: null, ...(order && !beside && (shareIn(t) || amountIn(t)) ? { unclear: 'part of it' } : {}) }
+  const inReason = cancels ? null : muchInReason(head!)
+  let much: ReturnType<typeof howMuch> = !cancels ? howMuch(t) : { amount: null, ...(order && !beside && (shareIn(t) || (amountIn(t) && !/\bfor [$€£]/i.test(t))) ? { unclear: 'part of it' } : {}) }
+  // "She only wants $20 back", "…, $5": one amount in the reason is it; "only the pump" is asked about.
+  if (inReason && much.amount === null && !much.part && !much.unclear) {
+    const own = howMuch(`refund ${/(?:[$€£]?\d[\d.,]*|half)(?: (?:dollars|bucks))?$/i.exec(inReason.replace(/[.!?]+$/, ''))?.[0] ?? inReason} on order 1`)
+    much = own.amount !== null ? { amount: own.amount } : own.part ? { amount: null, part: own.part } : { amount: null, unclear: inReason }
+  }
   // "Order 128870, shipping only": the shipping is all that is named beside the order.
   if (!cancels && much.amount === null && !much.part && !much.unclear && !beside && !KEEPS_SHIPPING.test(t) && new RegExp(`(?<!\\b(?:including|incl\\.?|inclusive of|plus|with|and) (?:the )?)\\b${SHIPPING}\\b`, 'i').test(t)) much = { amount: null, part: 'shipping' }
-  if (much.amount === null && !much.part && !much.unclear && beside && order) much = { ...much, unclear: beside }
+  // Cancelling is of a whole order: only a part that is named is refused, not a reason or a channel.
+  const partly = !cancels || /\b(?:cancell?|void) (?:the |a |an |one |two |\d )?(?!order\b|it\b|this\b|that\b)[\p{L}' -]{3,40}? (?:on|from|in|of) (?:the |my |this )?(?:order\b|#)|\b(?:only|just|part|item|items|except|everything but|half|some)\b/iu.test(t)
+  if (much.amount === null && !much.part && !much.unclear && beside && order && partly) much = { ...much, unclear: beside }
 
   // More than one order, or both things at once: the first is done, the rest is offered after it, for as much.
   const first = ORDER_NUMBER.exec(t)
   const share = typeof much.part === 'number' ? (much.part === 0.5 ? 'half of ' : `${Math.round(much.part * 1000) / 10}% of `) : ''
   const each = much.part === 'shipping' ? 'the shipping on ' : much.part === 'not-shipping' ? 'everything but the shipping on ' : much.amount ? `$${much.amount} on ` : share
-  const more = (first ? otherNumbers(t.slice(first.index + first[0].length)) : []).map((number) => `${verb} ${each}order ${number}`)
+  const more = (first ? otherNumbers(t.slice(first.index + first[0].length)) : []).filter((number) => Number(number) !== much.amount).map((number) => `${verb} ${each}order ${number}`)
   const number = order?.by === 'number' ? order.number : null
   const both = number && cancels && /\bcancell?(?:,| and| &) refund\b|\b(?:and|then) (?:(?:issue|give|do|process|make) )?(?:(?:her|him|them|the customer) )?(?:a |the )?(?:full )?refund\b/i.test(t) ? [`refund order ${number}`]
     : number && !cancels && /\brefund(?:,| and| &) cancell?\b|\band cancell? (?:it|this|that)\b/i.test(t) ? [`cancel order ${number}`] : []
@@ -552,8 +609,16 @@ export function answerJob(said: string, slot: string, answer: string, now: Date)
     const much = bare ? { amount: Number(bare) } : howMuch(t)
     return much.amount || ('part' in much && much.part) ? { ...known, ...much } : null
   }
+  // "Chloe Rogers, the last one", "order 128870, only the pump": read as the whole request it completes, words left over and all.
+  const latest = new RegExp(`^(?:(.+?)(?:'s?)?,? (?:the |her |his |their )?${LAST}(?: (?:one|order))?|(?:the )?${LAST}(?: (?:one|order))?,? (?:from |by |of |for )?(.+))$`, 'i').exec(t)
+  const theirs = (latest?.[1] ?? latest?.[2])?.replace(/^(?:from|for|by) /i, '')
+  if (theirs && isName(theirs.split(' '))) return { ...ask, order: { by: 'customer', name: theirs, latest: true } }
+  if (ORDER_NUMBER.test(t) || /^#?\d{4,}\b/.test(t)) {
+    const whole = undoAsked(`${refunds ? 'refund' : 'cancel'} ${/^\d/.test(t) ? 'order ' : ''}${t}`)
+    if (whole && 'order' in whole && whole.order) return { ...ask, ...whole, ...(whole.amount === null && !('part' in whole && whole.part) && !('unclear' in whole && whole.unclear) ? { amount: ask.amount, ...(ask.part ? { part: ask.part } : {}) } : {}) }
+  }
   const number = BARE_NUMBER.exec(wholeNumbers(`order ${t.replace(AMOUNT, ' ').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/[\s,;]+(?:for|of|with)?\s*$/i, '')}`).replace(/\s+/g, ' ').replace(/^order (?=order\b|(?:it's|its|for|from|the|number)\b)/i, '').trim())?.[1]
-  const name = NOT_A_NAME.test(t) ? undefined : BARE_NAME.exec(t)?.[1]
+  const name = NOT_A_NAME.test(t) ? undefined : BARE_NAME.exec(t)?.[1]?.replace(/'s$/, '')
   const order: OrderNamed | null = number ? { by: 'number', number: number.toUpperCase() }
     : orderNamed(t) ?? (/^(?:(?:the|my) )?(?:last|latest|newest|most recent)(?: (?:one|order))?$/i.test(t) ? { by: 'latest' } : name ? { by: 'customer', name } : null)
   if (!order) return null

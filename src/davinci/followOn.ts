@@ -5,7 +5,7 @@
 // go to the advisor, which has no figures by date and answered for other dates.
 
 import { MONTH } from '../segments/describedDates.ts'
-import { jobAsked } from './jobs/ask.ts'
+import { jobAsked, withoutReason } from './jobs/ask.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
 import { beyondTotal } from './figureScope.ts'
@@ -82,11 +82,14 @@ export function followOn(text: string, about: string | null): string {
   if (order) {
     // "Cancel that", after a refund was prepared: the refund, never the order.
     if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
+    const request = text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+    // The order goes before the reason: "refund it on order 128870 because it was late".
+    const core = withoutReason(request)
     const own = jobAsked(text, new Date())
     // "Stop" ends something; "her last order" is not the one on screen.
-    if ((own && (!('order' in own) || own.order)) || OTHER_THING.test(text) || /^\W*stop\b|\b(?:last|latest|newest|other|next|another|different|previous|wrong|yesterday|earlier|before)\b/i.test(text) || text.split(/\s+/).length > 9) return text
+    if ((own && (!('order' in own) || own.order)) || OTHER_THING.test(core) || /^\W*stop\b|\b(?:last|latest|newest|other|next|another|different|previous|wrong|yesterday|earlier|before)\b/i.test(core) || core.split(/\s+/).length > 9) return text
     // "Refund it", "refund $20", "cancel it", "refund everything but the shipping": of the order just shown.
-    const there = `${text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()} on order ${order}`
+    const there = `${core} on order ${order}${request.slice(core.length)}`
     const ask = jobAsked(there, new Date())
     return ask?.job === 'refund-order' || ask?.job === 'cancel-order' ? there : text
   }

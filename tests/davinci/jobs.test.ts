@@ -297,3 +297,51 @@ test('a coupon has the code, the dates and the conditions that were said', () =>
   assert.deepEqual(coupon('make a coupon for 10% off up to $20').unused, ['up to $20'])
   assert.equal(coupon('make a 10% off coupon that can be used 50 times').limit, 50)
 })
+
+test('an amount in the reason is what goes back when it is asked for, and a story when it is not', () => reads([
+  ['refund order 128870, she only wants $20 back', 'refund | #128870 | 20'],
+  ['refund order 128870 because the pump was broken, $25', 'refund | #128870 | 25'],
+  ['refund order 128870, she was overcharged $20', 'refund | #128870 | 20'],
+  ['refund order 128870 she found it for $40 on amazon', 'refund | #128870 | all'],
+  ['refund order 128870 she paid $10 for express and it was late', 'refund | #128870 | all'],
+]))
+
+test('the order that is left alone, the shipping that stays and the fee that is held back are not what goes back', () => reads([
+  ['cancel order 128872 instead of order 128870', 'cancel | #128872 | all'],
+  ['refund order 128872 not 128870', 'refund | #128872 | all'],
+  ["refund order 128870 but don't refund the shipping", 'refund | #128870 | not-shipping'],
+  ["refund order 128870, don't refund the shipping", 'refund | #128870 | not-shipping'],
+  ['refund order 128870 with a 10% restocking fee', 'refund | #128870 | ? with a 10% restocking fee'],
+  ['refund order 128870 and hold back $10', 'refund | #128870 | ? hold back $10'],
+]))
+
+test('a bare number after the order is an amount, and another order is not', () => reads([
+  ['refund order 128870 20', 'refund | #128870 | 20'],
+  ['refund order 128870, 20', 'refund | #128870 | 20'],
+  ['refund 1,200 on order 128860', 'refund | #128860 | 1200'],
+  ['refund 5,50 on order 128870', 'refund | #128870 | 5.5'],
+  ['refund orders 128873, 128872', 'refund | #128873 | all | then refund order 128872'],
+]))
+
+test('a whole order is cancelled whatever is said about why', () => reads([
+  ['cancel order 128872 out of stock', 'cancel | #128872 | all'],
+  ['cancel order 128872 before it ships', 'cancel | #128872 | all'],
+  ['cancel order 128872, payment failed', 'cancel | #128872 | all'],
+  ['cancel order 128872 for bianca', 'cancel | #128872 | all | beside bianca'],
+]))
+
+test('the answer to "Which order?" can be a customer’s last, and names them', () => {
+  const answer = (text: string) => { const ask = answerJob('refund an order', 'order', text, NOW); return ask && 'order' in ask ? ask.order : null }
+  for (const text of ['chloe rogers, the last one', 'the last one, chloe rogers', "chloe rogers' last order"]) assert.deepEqual(answer(text), { by: 'customer', name: 'chloe rogers', latest: true }, text)
+  assert.deepEqual(answer("emma bryant's"), { by: 'customer', name: 'emma bryant' })
+  assert.equal(answer("i don't know"), null)
+})
+
+test('a code is what was named as one, not the words after it', () => {
+  const code = (text: string) => { const ask = jobAsked(text, NOW); return ask?.job === 'new-coupon' ? ask.code : null }
+  for (const text of ['create a 20% coupon with code HOLIDAY20 please', 'create a 20% coupon with code HOLIDAY20 ends sunday', 'create a 20% coupon with code HOLIDAY20 limit 100', 'make a coupon 20% off code HOLIDAY20 january 5 to january 10']) assert.equal(code(text), 'HOLIDAY20', text)
+  assert.equal(code('create a coupon with code VIP get 20% off'), 'VIP')
+  assert.equal(code('create a coupon with code 20OFF for 20% off'), '20OFF')
+  assert.equal(code('create a coupon with code NEW YEAR for 20% off'), 'NEWYEAR')
+})
+

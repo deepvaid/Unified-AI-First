@@ -178,11 +178,13 @@ export function useDaVinciJobs() {
     if (!orders.length) return say(notFound(ask.order))
     // "Refund $20 to Olivia Murphy", said with Henry's order on screen: another customer is named, and theirs is meant.
     const beside = (ask.beside ?? ask.unclear ?? '').replace(/^(?:to|for|from) |'s$/gi, '')
+    // "Order 128872 for Bianca", "Amazon order 128866": the customer, or the channel, it has. Nothing is unclear.
+    const known = orders[0]!
+    const itsOwn = `${known.customer.name} ${known.salesChannel}`.toLowerCase().split(/\s+/)
+    if (orders.length === 1 && beside && beside.toLowerCase().split(/\s+/).every((word) => itsOwn.includes(word.replace(/'s$/, '')))) return undoOrder({ ...ask, unclear: undefined, beside: undefined }, said)
     if (ask.order.by === 'number' && /^[\p{L}'.-]+ [\p{L}'.-]+$/u.test(beside)) {
       const other: OrderNamed = { by: 'customer', name: beside }
       const theirs = ordersNamed(other)
-      // "Order 128872 for Willa Evans", and it is hers: nothing is unclear.
-      if (theirs.some(({ id }) => orders.some((order) => order.id === id))) return undoOrder({ ...ask, unclear: undefined, beside: undefined }, said)
       if (theirs.length) return undoOrder({ ...ask, order: other, unclear: undefined, beside: undefined }, `${verb} ${ask.amount ? `$${ask.amount} on ` : ''}an order from ${beside}`)
     }
     if (!refund && ask.unclear && orders.length === 1) {

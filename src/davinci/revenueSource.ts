@@ -18,7 +18,7 @@ const CHANNELS: { name: string; phrase: string; words: RegExp }[] = [
   { name: 'Amazon', phrase: 'from Amazon', words: /\bamazon\b/ },
   { name: 'eBay', phrase: 'from eBay', words: /\be-?bay\b/ },
   { name: 'Instagram Shop', phrase: 'from the Instagram Shop', words: /\b(?:instagram|insta)\b/ },
-  { name: 'POS', phrase: 'in store', words: /\b(?:in[- ]stores?|in person|in the (?:store|shop)|(?:in|at|from) (?:(?:the|our|my|your) )?(?:stores|shops)|the stores|our stores|(?<!online |web |my |our |total |all |overall )store sales|pos|registers?|retail|(?:physical|brick[- ]and[- ]mortar) (?:store|shop)s?|offline)\b/ },
+  { name: 'POS', phrase: 'in store', words: /\b(?:in[- ]stores?|in person|in the (?:store|shop)|(?:in|at|from) (?:(?:the|our|my|your) )?(?:stores|shops)|the stores|our stores|(?<!online |web |my |our |total |all |overall )store sales|pos|registers?|(?:the|our|my) tills?|retail|(?:physical|brick[- ]and[- ]mortar) (?:store|shop)s?|offline)\b/ },
   { name: 'Online Store', phrase: 'from the online store', words: /\b(?:online(?: (?:store|shop))?|web(?:site| ?store| ?shop)?)\b/ },
 ]
 /** Places to sell that the shop may ask about and has no orders from. */

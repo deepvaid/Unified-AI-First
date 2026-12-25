@@ -113,3 +113,10 @@ test('after an order, or a customer’s orders, "it" and "the last one" are thei
   ] as const) assert.equal(followOn(text, about), request, text)
   for (const text of ['cancel my campaign', 'how do refunds work?', 'refund order 128872', 'thanks', "How's revenue this week?"]) assert.equal(followOn(text, 'Order #128873'), text, text)
 })
+
+test('the order on screen goes before the reason, and "cancel that" after a refund is the refund', () => {
+  assert.equal(followOn('refund it because it arrived damaged', 'Order #128870'), 'refund it on order #128870 because it arrived damaged')
+  assert.equal(followOn('refund it, wrong size', 'Order #128870'), 'refund it on order #128870, wrong size')
+  for (const text of ['refund another order', 'refund the order from yesterday', 'cancel the promotion']) assert.equal(followOn(text, 'Order #128870'), text)
+  assert.equal(followOn('cancel that', 'Order #128870 (refund)'), 'cancel that')
+})
