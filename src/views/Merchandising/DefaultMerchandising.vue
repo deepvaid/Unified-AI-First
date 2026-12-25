@@ -92,6 +92,7 @@ const pinningRows = computed(() =>
     id: rule.id,
     collection: store.collectionName(rule.collectionId),
     count: rule.pinnedProductIds.length,
+    toCheck: links.liveOnly ? 0 : store.pinsToCheck(rule),
     updatedAt: rule.updatedAt,
   })),
 )
@@ -189,6 +190,7 @@ function performConfirm() {
       >
         <template #item.collection="{ item }">
           <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !pinningColumnShows('count') }">{{ item.collection }}</span>
+          <div v-if="item.toCheck" class="dm-check text-caption">{{ item.toCheck }} {{ item.toCheck === 1 ? 'pin needs' : 'pins need' }} a look</div>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!pinningColumnShows('count')" class="text-caption text-medium-emphasis">{{ item.count }} {{ item.count === 1 ? 'pinned product' : 'pinned products' }}</div>
         </template>
@@ -286,6 +288,10 @@ function performConfirm() {
 </template>
 
 <style scoped>
+.dm-check {
+  color: var(--warn-ink);
+}
+
 /* Vuetify has no semibold weight utility. */
 .x-strong {
   font-weight: var(--mp-fontWeight-semibold);

@@ -14,6 +14,7 @@ import type { Category } from '@/business/catalogue'
 import { latestSync } from '@/marketplace/activity'
 import { seededMarketplaceChannels } from '@/marketplace/seeds'
 import { readMarketplaceRecord, writeMarketplaceRecord } from '@/marketplace/storage'
+import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
 export type SalesChannelType = 'web_store' | 'offline_store' | 'marketplace'
 export type SalesChannelStatus = 'connected' | 'needs_setup' | 'draft' | 'sync_issue'
@@ -145,6 +146,10 @@ export const LOCATION_ROLE_LABELS: Record<LocationRole, string> = {
   warehouse: 'Warehouse',
 }
 
+/** The sample channels' activity, moved by whole days so that the newest is from the last day; the gaps stay. */
+const SEED_SHIFT = daysToNow('2026-05-26T06:54:00Z')
+const recently = (stamp: string): string => shiftDays(stamp, SEED_SHIFT).toISOString()
+
 const seedChannels: SalesChannel[] = [
   {
     id: 'retest-sales-notification',
@@ -157,13 +162,13 @@ const seedChannels: SalesChannel[] = [
     description: 'Primary DTC storefront for apparel drops, seasonal campaigns, and unified online commerce.',
     connectedClouds: ['commerce', 'merchandise', 'store_builder'],
     createdAt: '2025-12-19T09:00:00Z',
-    updatedAt: '2026-05-26T06:54:00Z',
-    lastActivityAt: '2026-05-26T06:54:00Z',
+    updatedAt: recently('2026-05-26T06:54:00Z'),
+    lastActivityAt: recently('2026-05-26T06:54:00Z'),
     merchandising: {
       status: 'connected',
       health: 'healthy',
       lastSyncAt: '2026-05-26T06:45:00Z',
-      lastActivityAt: '2026-05-26T06:54:00Z',
+      lastActivityAt: recently('2026-05-26T06:54:00Z'),
     },
     webStore: {
       domain: 'atlas-outfitters.uat.maropost.store',
@@ -183,12 +188,12 @@ const seedChannels: SalesChannel[] = [
     description: 'New Store Builder storefront waiting for merchandising setup.',
     connectedClouds: ['commerce', 'store_builder'],
     createdAt: '2026-03-12T13:35:00Z',
-    updatedAt: '2026-05-25T03:10:00Z',
-    lastActivityAt: '2026-05-25T03:10:00Z',
+    updatedAt: recently('2026-05-25T03:10:00Z'),
+    lastActivityAt: recently('2026-05-25T03:10:00Z'),
     merchandising: {
       status: 'setup_required',
       health: 'warning',
-      lastActivityAt: '2026-05-25T03:10:00Z',
+      lastActivityAt: recently('2026-05-25T03:10:00Z'),
     },
     webStore: {
       domain: 'beta-2000290.uat.maropost.store',
@@ -208,12 +213,12 @@ const seedChannels: SalesChannel[] = [
     description: 'Draft web store for trying new themes and content.',
     connectedClouds: ['commerce'],
     createdAt: '2026-02-26T06:04:00Z',
-    updatedAt: '2026-05-18T05:30:00Z',
-    lastActivityAt: '2026-05-18T05:30:00Z',
+    updatedAt: recently('2026-05-18T05:30:00Z'),
+    lastActivityAt: recently('2026-05-18T05:30:00Z'),
     merchandising: {
       status: 'setup_required',
       health: 'warning',
-      lastActivityAt: '2026-05-18T05:30:00Z',
+      lastActivityAt: recently('2026-05-18T05:30:00Z'),
     },
     webStore: {
       domain: 'max-test.uat.maropost.store',
@@ -255,8 +260,8 @@ const seedChannels: SalesChannel[] = [
     description: 'Retail Cloud offline sales channel for in-person selling.',
     connectedClouds: ['retail'],
     createdAt: '2026-01-10T08:20:00Z',
-    updatedAt: '2026-05-26T04:12:00Z',
-    lastActivityAt: '2026-05-26T04:12:00Z',
+    updatedAt: recently('2026-05-26T04:12:00Z'),
+    lastActivityAt: recently('2026-05-26T04:12:00Z'),
     offlineStore: {
       locationIds: ['loc-bondi', 'loc-chadstone', 'loc-auckland', 'loc-robson'],
       posSetupComplete: true,
@@ -279,8 +284,8 @@ const seedChannels: SalesChannel[] = [
     description: 'New kiosk channel waiting for register setup.',
     connectedClouds: ['retail'],
     createdAt: '2026-04-19T10:00:00Z',
-    updatedAt: '2026-05-23T01:40:00Z',
-    lastActivityAt: '2026-05-23T01:40:00Z',
+    updatedAt: recently('2026-05-23T01:40:00Z'),
+    lastActivityAt: recently('2026-05-23T01:40:00Z'),
     offlineStore: {
       locationIds: ['loc-soho'],
       posSetupComplete: false,
@@ -300,13 +305,13 @@ const seedChannels: SalesChannel[] = [
     description: 'Shopify-connected storefront with catalog and search sync enabled.',
     connectedClouds: ['commerce', 'merchandise'],
     createdAt: '2026-04-10T10:00:00Z',
-    updatedAt: '2026-05-26T05:22:00Z',
-    lastActivityAt: '2026-05-26T05:22:00Z',
+    updatedAt: recently('2026-05-26T05:22:00Z'),
+    lastActivityAt: recently('2026-05-26T05:22:00Z'),
     merchandising: {
       status: 'connected',
       health: 'healthy',
       lastSyncAt: '2026-05-26T05:18:00Z',
-      lastActivityAt: '2026-05-26T05:22:00Z',
+      lastActivityAt: recently('2026-05-26T05:22:00Z'),
     },
     webStore: {
       domain: 'fashion-boutique.myshopify.com',
@@ -326,13 +331,13 @@ const seedChannels: SalesChannel[] = [
     description: 'Shopify-connected channel with a catalog sync requiring attention.',
     connectedClouds: ['commerce', 'merchandise'],
     createdAt: '2026-03-18T08:30:00Z',
-    updatedAt: '2026-05-26T04:50:00Z',
-    lastActivityAt: '2026-05-26T04:50:00Z',
+    updatedAt: recently('2026-05-26T04:50:00Z'),
+    lastActivityAt: recently('2026-05-26T04:50:00Z'),
     merchandising: {
       status: 'sync_issue',
       health: 'error',
-      lastSyncAt: '2026-05-26T04:42:00Z',
-      lastActivityAt: '2026-05-26T04:50:00Z',
+      lastSyncAt: recently('2026-05-23T04:42:00Z'),
+      lastActivityAt: recently('2026-05-26T04:50:00Z'),
     },
     webStore: {
       domain: 'home-living.myshopify.com',
@@ -449,7 +454,8 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   })
   // Stores made with Store Builder stay last (see createChannel), so marketplaces go before them.
   const channels = ref<SalesChannel[]>([
-    ...seedChannels.map((channel) => ({ ...channel })),
+    // Copied whole: a part shared with the seed would tie every app that reads it to this file.
+    ...seedChannels.map((channel) => structuredClone(channel)),
     ...seededMarketplaces,
     ...storedMarketplaces,
     ...[...created.values()].map((channel) => structuredClone(channel)),
@@ -471,6 +477,11 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   }
 
   /** A store made here with Store Builder switched on: kept in this browser, and the only kind that can be deleted. */
+  /** Whether the store is one of the samples, which are always there. */
+  function isSeededStore(channelId: string): boolean {
+    return seedChannels.some((channel) => channel.id === channelId)
+  }
+
   function isCreatedStore(channelId: string): boolean {
     return created.has(channelId)
   }
@@ -744,7 +755,14 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     // A new object: the seed's own is shared with the file it comes from.
     channel.webStore = { ...channel.webStore, merchandiseConnected: !!connectedAt }
     channel.connectedClouds = [...channel.connectedClouds.filter((cloud) => cloud !== 'merchandise'), ...(connectedAt ? ['merchandise' as const] : [])]
+    if (connectedAt && channel.status === 'sync_issue') Object.assign(channel, { status: 'connected', health: 'healthy' })
     channel.merchandising = connectedAt ? { status: 'connected', health: 'healthy', lastSyncAt: connectedAt, lastActivityAt: connectedAt } : undefined
+  }
+
+  /** Whether a sample store was synced from this app since: asked for, or connected again. */
+  function syncedHere(channelId: string): boolean {
+    const at = channelById(channelId)?.merchandising?.lastSyncAt
+    return !!at && at !== seedChannels.find((channel) => channel.id === channelId)?.merchandising?.lastSyncAt
   }
 
   /** Connects a web store to Merchandise Cloud: its products are searchable from now. */
@@ -771,7 +789,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
    * starts, and what a restore puts back.
    */
   const seededConnection = (channelId: string): string | null => {
-    const seeded = homeBlueprintOf(channelId)?.homeChannel ?? created.get(channelId)
+    const seeded = homeBlueprintOf(channelId)?.homeChannel ?? created.get(channelId) ?? seedChannels.find((channel) => channel.id === channelId)
     return seeded?.webStore?.merchandiseConnected ? seeded.merchandising?.lastSyncAt ?? seeded.createdAt : null
   }
 
@@ -813,6 +831,8 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     keptConnection.attach(channel.id)
   }
   for (const seeded of SEEDED_DEMO_CHANNELS) attachStore(channelById(seeded.id)!)
+  // The other sample stores keep only their connection: made, asked to sync or ended here, it is so after a reload.
+  for (const seeded of seedChannels) if (seeded.type === 'web_store') keptConnection.attach(seeded.id)
 
   /** The store's record when it can take a theme. */
   const demoChannel = (channelId: string): SalesChannel | undefined => {
@@ -931,6 +951,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
 
   return {
     connectMerchandising,
+    syncedHere,
     disconnectMerchandising,
     openStore,
     renameCreated,
@@ -956,6 +977,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     newChannelId,
     createChannel,
     isCreatedStore,
+    isSeededStore,
     madeWith,
     startedConnected,
     deleteCreatedStore,

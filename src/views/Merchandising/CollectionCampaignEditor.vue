@@ -29,6 +29,7 @@ import {
   bookedCollections, campaignProblems, campaignStatus, dayLabel, isExpired, ruleFitsCampaign, ruleSpan as spanOf, ruleStatus, runsLabel, spanLabel, timeZoneLabel,
   type CampaignRuleKind, type CampaignSpan,
 } from '@/merchandising/campaigns'
+import { PIN_ISSUE_TEXT } from '@/merchandising/pinHealth'
 import { isoDay, useMerchandisingStore, type CollectionCampaignRule } from '@/stores/useMerchandising'
 import { usePlgStore } from '@/stores/usePlg'
 import { useCurrentMinute } from '@/composables/useCurrentMinute'
@@ -87,7 +88,8 @@ function save() {
 }
 
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => dirty.value || ruleDirty.value), { beforeUnload: true })
+  // Gone since (deleted in another tab): nothing left to lose, and the question is not on that page.
+  useDirtyLeaveGuard(computed(() => (isNew.value || !!campaign.value) && (dirty.value || ruleDirty.value)), { beforeUnload: true })
 
 const confirmDeleteCampaign = ref(false)
 function deleteCampaign() {
@@ -156,10 +158,30 @@ function editRule(row: CollectionCampaignRule) {
   drawer.value = true
 }
 
+/** How many of a pinning rule's products no longer work as a pin. */
+function pinsToCheck(item: CollectionCampaignRule & { status: string }): number {
+  if (links.liveOnly || !item.pinnedProductIds?.length || expired.value || item.status === 'Expired') return 0
+  const holds = store.idsHeldBy(item.collectionIds[0] ?? '')
+  return item.pinnedProductIds.filter((id) => store.pinIssue(id, holds)).length
+}
+
 /** Collections another rule of this kind already holds on the chosen days. */
 const booked = computed(() => (campaign.value ? bookedCollections(campaign.value, rule.value.kind, rule.value.start, rule.value.end, rule.value.id) : []))
 const collectionOptions = computed(() => store.collectionChoices(rule.value.collectionIds).map((c) => ({ ...c, props: { disabled: booked.value.includes(c.value), subtitle: booked.value.includes(c.value) ? 'Taken by another rule on these dates' : undefined } })))
-const productOptions = computed(() => store.merchProductList.map((p) => ({ title: p.title, value: p.id })))
+/** What the rule's collection holds, with anything pinned already. */
+const productOptions = computed(() => {
+  const collectionId = rule.value.collectionIds[0] ?? ''
+  const held = new Set(store.collectionProducts(collectionId).map((p) => p.id))
+  const pinned = rule.value.pinnedProductIds ?? []
+  const listed = store.merchProductList.filter((p) => held.has(p.id) || pinned.includes(p.id))
+  // A pinned product that is gone or not in search has no row of its own: its name, and why it does not work.
+  const gone = pinned.filter((id) => !listed.some((p) => p.id === id)).map((id) => ({ id, title: store.merchProduct(id)?.title ?? 'A deleted product' }))
+  const holds = store.idsHeldBy(collectionId)
+  return [...gone, ...listed].map(({ id, title }) => {
+    const issue = !links.liveOnly && collectionId && pinned.includes(id) ? store.pinIssue(id, holds) : null
+    return { title, value: id, props: { subtitle: issue ? PIN_ISSUE_TEXT[issue] : undefined } }
+  })
+})
 const ruleSpan = computed<CampaignSpan>({
   get: () => rule.value,
   set: (value) => { rule.value = { ...rule.value, ...value } },
@@ -274,6 +296,7 @@ function deleteRule() {
         </template>
         <template #item.pinned="{ item }">
           <span class="text-body-2">{{ item.pinnedProductIds?.length ?? 0 }}</span>
+          <div v-if="pinsToCheck(item)" class="rule-check text-caption">{{ pinsToCheck(item) }} {{ pinsToCheck(item) === 1 ? 'needs' : 'need' }} a look</div>
         </template>
         <template #item.actions="{ item }">
           <MpRowActionsMenu :ariaLabel="`${kindOf(item.kind).title} actions`" :item-label="item.name">
@@ -388,3 +411,9 @@ function deleteRule() {
     />
   </div>
 </template>
+
+<style scoped>
+.rule-check {
+  color: var(--warn-ink);
+}
+</style>

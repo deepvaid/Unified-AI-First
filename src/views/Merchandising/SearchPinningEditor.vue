@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { countLabel } from '@/merchandising/countLabel'
-import { moveFilter } from '@/merchandising/filters'
-import { computed, ref } from 'vue'
+import { movedTo } from '@/merchandising/pinHealth'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { limitSentence } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -17,6 +17,9 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { catalogFor } from '@/storefront/catalog'
 import { meaningWords, searchStore } from '@/storefront/search'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { usePinHealth } from '@/composables/usePinHealth'
+import MerchPinHistory from '@/components/merchandising/MerchPinHistory.vue'
+import MerchPinIssues from '@/components/merchandising/MerchPinIssues.vue'
 import {
   useMerchandisingStore,
   MERCH_SORT_OPTIONS,
@@ -60,7 +63,8 @@ const nothingToLose = computed(() => isNew.value && existing.value && !pinnedIds
 
 // Sidebar links and the header Back used to drop unsaved pin edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => dirty.value && !nothingToLose.value), { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
+  // Gone since (deleted in another tab): nothing left to lose, and the question is not on that page.
+  useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value && !nothingToLose.value), { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
 
 /* ── Product panes ────────────────────────────────────────────── */
 // The unpinned pane mocks the query's search results: products matching the
@@ -75,11 +79,11 @@ const pinnedProducts = computed(() =>
     .filter((p): p is NonNullable<typeof p> => !!p),
 )
 
-const queryMatches = computed(() => {
+const hits = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return store.merchProductList
   // A store with its own products shows what its shoppers get for the query, before any pin.
-  const hits = store.ownData
+  return store.ownData
     ? searchStore(q, catalogFor(useCommerceStore().products, store.activeChannelId), { ...store.searchRulesFor(store.activeChannelId), pins: [] })
         .products.flatMap((found) => store.merchProductList.find((p) => p.id === String(found.id)) ?? [])
     // A sample store has no storefront search: a product is found by its name, category or tags, "lights" finding "light".
@@ -87,8 +91,9 @@ const queryMatches = computed(() => {
         const text = [p.title, p.category, ...p.tags].join(' ').toLowerCase()
         return q.split(/\s+/).every((word) => text.includes(word.replace(/s$/, '')))
       })
-  return hits.length > 0 ? hits : store.merchProductList
 })
+/** All products when the query finds nothing, so that there is something to pin. */
+const queryMatches = computed(() => (hits.value.length ? hits.value : store.merchProductList))
 
 const unpinnedProducts = computed(() => {
   const f = resultsFilter.value.trim().toLowerCase()
@@ -101,8 +106,23 @@ const unpinnedProducts = computed(() => {
   return store.ownData && !f && sortKey.value === 'popularity' ? rows : sortMerchProducts(rows, sortKey.value)
 })
 
+/** Saved in another tab: the editor takes it over, and keeps what is being changed here. */
+watch(() => pin.value && { q: pin.value.query, p: pin.value.pinnedProductIds }, (kept) => {
+  if (!kept) return
+  const saved = JSON.parse(savedSnapshot.value) as { q: string; p: string[] }
+  if (saved.q === query.value) query.value = kept.q
+  if (saved.p.join() === pinnedIds.value.join()) pinnedIds.value = [...kept.p]
+  savedSnapshot.value = JSON.stringify(kept)
+})
+
+/* ── Pins that no longer work, and earlier saves ─────────────── */
+const { pinnedCount, toCheck, replace, unpinIssue, historyOpen, history, restore, nameOf, showsHistory } = usePinHealth({ pinnedIds, rule: () => pin.value, issueOf: (id) => store.pinIssue(id), candidates: () => hits.value.filter((p) => !store.pinIssue(p.id)), onGone: deselect })
+
 /* ── Pin / unpin / select ─────────────────────────────────────── */
 const selectedIds = ref<string[]>([])
+function deselect(id: string) {
+  selectedIds.value = selectedIds.value.filter((s) => s !== id)
+}
 
 function pinProduct(id: string) {
   if (!pinnedIds.value.includes(id)) pinnedIds.value.push(id)
@@ -150,10 +170,7 @@ function onDragOver(index: number, event: DragEvent) {
 
 function onDrop(index: number) {
   if (dragIndex.value === null || dragIndex.value === index) { resetDrag(); return }
-  const next = [...pinnedIds.value]
-  const [moved] = next.splice(dragIndex.value, 1)
-  next.splice(index, 0, moved!)
-  pinnedIds.value = next
+  pinnedIds.value = movedTo(pinnedIds.value, pinnedProducts.value[dragIndex.value]!.id, pinnedProducts.value[index]!.id)
   resetDrag()
 }
 
@@ -165,11 +182,11 @@ function resetDrag() {
 /* ── Move by menu (the order without a mouse) ─────────────────── */
 const announcement = ref('')
 function move(id: string, by: -1 | 1) {
-  // A pinned id whose product is gone is not on screen: the order moves among the ones that are.
+  // By the pins on screen: one whose product is gone keeps its place.
   const shown = pinnedProducts.value.map((p) => p.id)
-  const next = moveFilter(shown, id, by)
-  pinnedIds.value = [...next, ...pinnedIds.value.filter((p) => !shown.includes(p))]
-  announcement.value = `${pinnedProducts.value.find((p) => p.id === id)?.title} moved to position ${next.indexOf(id) + 1} of ${next.length}`
+  const at = shown.indexOf(id) + by
+  if (shown[at]) pinnedIds.value = movedTo(pinnedIds.value, id, shown[at])
+  announcement.value = `${pinnedProducts.value.find((p) => p.id === id)?.title} moved to position ${pinnedProducts.value.findIndex((p) => p.id === id) + 1} of ${shown.length}`
 }
 
 /* ── Save / delete ────────────────────────────────────────────── */
@@ -203,10 +220,11 @@ function performDelete() {
   <div v-if="!notFound" class="h-100 d-flex flex-column gap-4">
     <MpPageHeader
       :title="query.trim() ? `Pins for “${query.trim()}”` : 'New pin'"
-      :subtitle="`${pinnedProducts.length} pinned · ${countLabel(queryMatches.length, 'result')}`"
+      :subtitle="`${pinnedCount(pinnedProducts.length)} pinned · ${countLabel(queryMatches.length, 'result')}`"
       :back-to="listRoute"
     >
       <template #actions>
+        <v-btn v-if="showsHistory && !isNew" variant="text" class="text-none" prepend-icon="history" @click="historyOpen = true">History</v-btn>
         <v-btn
           v-if="!isNew"
           variant="flat"
@@ -268,12 +286,15 @@ function performDelete() {
       instead.
     </MpAlert>
 
+    <MerchPinIssues v-if="toCheck.length" :pins="toCheck" @replace="replace" @unpin="unpinIssue" />
+    <MerchPinHistory v-model="historyOpen" :history="history" :name-of="nameOf" @restore="restore" />
+
     <!-- Two-pane grid -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden spin-workspace">
       <!-- Pinned pane -->
       <section class="spin-pane spin-pane--pinned d-flex flex-column">
         <div class="px-4 py-3 d-flex align-center justify-space-between ga-3">
-          <span class="text-subtitle-2 font-weight-bold text-no-wrap">Pinned ({{ pinnedProducts.length }})</span>
+          <span class="text-subtitle-2 font-weight-bold text-no-wrap">Pinned ({{ pinnedCount(pinnedProducts.length) }})</span>
           <span class="text-caption text-medium-emphasis">Drag, or use a product's menu, to reorder</span>
         </div>
         <v-divider />
