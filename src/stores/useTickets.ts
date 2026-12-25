@@ -531,6 +531,8 @@ export const useTicketsStore = defineStore('tickets', () => {
   /** Tickets in none of the account's inboxes (made before it had one, or theirs is gone) go to this one. */
   function moveLooseTo(inboxId: string, inboxIds: readonly string[]) {
     tickets.value.forEach(t => { if (!inboxIds.includes(t.inboxId)) t.inboxId = inboxId })
+    // A saved view of an inbox that is gone is still the merchant's: it goes under All inboxes.
+    customViews.value.forEach(view => { if (view.inboxId !== 'all' && !inboxIds.includes(view.inboxId)) view.inboxId = 'all' })
   }
 
   /** Types, tags and agents are referenced by name: a rename follows into tickets (an agent's messages too) and saved views. */

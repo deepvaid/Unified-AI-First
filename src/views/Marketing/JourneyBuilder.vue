@@ -73,6 +73,7 @@ const ownOptions: Record<NonNullable<ConfigField['ownFrom']>, () => string[]> = 
   tableFields: () => cdpStore.tables.flatMap(t => t.columns.map(c => `${t.name}.${c.name}`)),
   // Nothing outside is connected yet; its own tables can always be written to.
   imports: () => [],
+  uploads: () => ['Manual upload'],
   exports: () => ['Relational Tables'],
   audiences: () => [],
 }

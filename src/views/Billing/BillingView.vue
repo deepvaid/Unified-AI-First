@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
@@ -44,7 +45,6 @@ import { formatMoney } from '@/plg/currency'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { localDateKey } from '@/utils/localDate'
-import { useContactsStore } from '@/stores/useContacts'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useChatbotStore } from '@/stores/useChatbot'
 
@@ -54,7 +54,7 @@ const accountsStore = useAccountsStore()
 const links = usePlgLinks()
 const plg = usePlgStore()
 const commerce = useCommerceStore()
-const contacts = useContactsStore()
+const { contacts: ownContacts } = useAccountRecords(() => useAccountsStore().activeId)
 const tickets = useTicketsStore()
 const toast = useToast()
 const accountId = computed(() => {
@@ -585,7 +585,7 @@ const usageRows = computed(() => {
     ...(owner.value
       ? []
       : [
-          usageRow('Contacts', { used: contacts.contacts.length, limit: -1 }),
+          usageRow('Contacts', { used: ownContacts.value.length, limit: -1 }),
           usageRow('Support Tickets', { used: tickets.tickets.length, limit: -1 }),
         ]),
   ]

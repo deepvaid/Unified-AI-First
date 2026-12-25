@@ -44,7 +44,7 @@ const contactOrders = computed(() => {
   const email = contact.value?.email.trim().toLowerCase()
   const placed = orders.value
     .filter((o) => o.pos?.customerId === contactId.value || (!!email && o.customer.email.toLowerCase() === email))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.placedAt ?? '').localeCompare(a.placedAt ?? '') || b.id - a.id)
     .map((o) => ({
       id: o.orderNumber,
       orderId: o.id as number | undefined,

@@ -24,7 +24,7 @@ export interface ConfigField {
   /** The choices are the account's own segments, lists or products, by name, in place of `options`. */
   optionsFrom?: 'segments' | 'lists' | 'products'
   /** `options` are the demo company's: an account someone signed up for has its own of these instead, after an "Any …" choice. */
-  ownFrom?: 'stores' | 'forms' | 'fields' | 'brands' | 'campaigns' | 'campaignTags' | 'secureLists' | 'journeys' | 'tables' | 'tableFields' | 'imports' | 'exports' | 'audiences'
+  ownFrom?: 'stores' | 'forms' | 'fields' | 'brands' | 'campaigns' | 'campaignTags' | 'secureLists' | 'journeys' | 'tables' | 'tableFields' | 'imports' | 'exports' | 'uploads' | 'audiences'
   /** The least a number can be. */
   min?: number
   /** Not asked for while the step's switch with this key is on. */
@@ -340,7 +340,7 @@ export const dataNodeCatalog: CatalogItem[] = [
     { key: 'report', label: 'Report', type: 'select', options: ['Campaign report', 'Journey report', 'Sales summary'] },
   ] },
   { kind: 'dj-file-uploaded', category: 'trigger', title: 'File Uploaded', subtitle: 'A file lands in a location', icon: 'file-plus', fields: [
-    { key: 'location', label: 'Location', type: 'select', options: ['SFTP /inbox', 'S3 bucket', 'Manual upload'] },
+    { key: 'location', label: 'Location', type: 'select', options: ['SFTP /inbox', 'S3 bucket', 'Manual upload'], ownFrom: 'uploads' },
   ] },
   { kind: 'dj-api-event', category: 'trigger', title: 'API Event', subtitle: 'External webhook received', icon: 'code', fields: [
     { key: 'event', label: 'Event name', type: 'text' },

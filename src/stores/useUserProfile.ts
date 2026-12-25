@@ -71,6 +71,7 @@ export const useUserProfile = defineStore('userProfile', () => {
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
       if (event.key === VISITOR_NAME_KEY) visitorName.value = readVisitorName(browserStorage())
+      if (event.key === PHOTO_KEY) avatarUrl.value = keptPhoto()
     })
   }
 

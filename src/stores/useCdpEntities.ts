@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useContactsStore } from '@/stores/useContacts'
+import { useContactsStore, type Contact } from '@/stores/useContacts'
 import { keepOwnRows } from '@/stores/ownRows'
 
 // ── Contact Lists ──────────────────────────────────────────────────────────────
@@ -295,6 +295,14 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     { id: 42, name: 'internal_notes', type: 'Text', defaultValue: '', displayName: 'Internal Notes', description: 'Staff-only notes, never shown to the contact.', addToEditProfile: false },
   ])
 
+  type FieldValue = NonNullable<Contact['customFields']>[string]
+  /** A field's values follow it on the contacts of an account of someone's own: under its new name, or gone with it. */
+  function changeValues(field: string, become: (value: FieldValue) => [string, FieldValue][]): void {
+    if (!own.value) return
+    for (const c of mine.value.filter((c) => c.customFields && field in c.customFields)) {
+      contacts.updateContact(c.id, { customFields: Object.fromEntries(Object.entries(c.customFields!).flatMap(([name, value]) => (name === field ? become(value) : [[name, value] as [string, FieldValue]]))) })
+    }
+  }
   function addField(input: Omit<CdpField, 'id'>): CdpField {
     const id = nextId('fields')
     const field: CdpField = { ...input, id }
@@ -303,16 +311,16 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
   function updateField(id: number, patch: Partial<Omit<CdpField, 'id'>>): void {
     const field = fields.value.find(f => f.id === id)
-    if (field) Object.assign(field, patch)
+    if (!field) return
+    const was = field.name
+    Object.assign(field, patch)
+    if (field.name !== was) changeValues(was, (value) => [[field.name, value]])
   }
   function deleteField(id: number): void {
     const ix = fields.value.findIndex(f => f.id === id)
     if (ix === -1) return
     const [gone] = fields.value.splice(ix, 1)
-    // The contacts of an account of someone's own lose what they had in it.
-    if (own.value) for (const c of mine.value.filter((c) => c.customFields && gone!.name in c.customFields)) {
-      contacts.updateContact(c.id, { customFields: Object.fromEntries(Object.entries(c.customFields!).filter(([name]) => name !== gone!.name)) })
-    }
+    changeValues(gone!.name, () => [])
   }
 
   /** Built-in fields — name and type are fixed; only the default value is editable. */
