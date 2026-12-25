@@ -146,7 +146,9 @@ const previewExpanded = ref(false)
 
 const previewProducts = computed(() => {
   const pinning = store.pinningRuleList.find((r) => r.collectionId === previewCollectionId.value)
-  const pinnedIds = pinning?.pinnedProductIds ?? []
+  // As shoppers get them: a pin that does not work now is no pin.
+  const held = store.idsHeldBy(previewCollectionId.value)
+  const pinnedIds = (pinning?.pinnedProductIds ?? []).filter((id) => !store.pinIssue(id, held))
   const pinned = pinnedIds
     .map((id) => store.merchProductList.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => !!p)
