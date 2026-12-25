@@ -37,3 +37,11 @@ test('however it is said, and only when it is said of the card', () => {
   for (const text of ['can you cancel that', 'cancel the shipment', 'undo the shipping']) assert.equal(saidToCard(text, done()), 'undo', text)
   for (const text of ['push the end date to January 31', 'press the button for 128873 only', 'push it out with DHL', 'press release about our new scooter', 'hit me with some ideas', 'cancel my subscription', 'stop the campaign', 'cancel the customer’s order']) assert.equal(saidToCard(text, waiting()), null, text)
 })
+
+test('a card is only meant when the thing on it is named', () => {
+  const coupon: JobCardProps = { title: 'x', state: 'open', button: { label: 'Create coupon', does: 'confirm', act: { kind: 'new-coupon', input: {} as never } } }
+  for (const text of ['cancel the coupon', 'create the coupon']) assert.equal(saidToCard(text, waiting()), null, text)
+  assert.equal(saidToCard('cancel the shipment', coupon), null)
+  assert.equal(saidToCard('undo the coupon', done()), null)
+  assert.equal(saidToCard('cancel the coupon', coupon), 'drop')
+})

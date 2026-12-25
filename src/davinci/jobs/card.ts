@@ -100,7 +100,7 @@ export interface JobCardProps {
   /** What happened, once it is done or undone. */
   result?: string
   /** What Undo takes back. */
-  undo?: { kind: 'new-coupon'; promotionId: number } | { kind: 'ship-orders'; day: string; orders: Array<{ orderId: number; number: string }> }
+  undo?: { kind: 'new-coupon'; promotionId: number } | { kind: 'ship-orders'; day: string; orders: Array<{ orderId: number; number: string; tracking?: string }> }
 }
 
 /**
@@ -120,12 +120,18 @@ const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${
 const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})${END}$`)
 const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put) (?:it|that|them|those) back|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)${END}$`)
 
+/** The card a message names: "cancel the coupon" is never about the shipment beside it. */
+export const kindNamed = (text: string): 'new-coupon' | 'ship-orders' | null =>
+  /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : null
+
 /**
  * What a short message means to the card above it: "yes" and "do it" ask to press its button, "cancel that" drops it,
  * and once it is done "undo that" takes it back. A person presses the button all the same. Null when it is about something else.
  */
 export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'button' | 'undo'>): 'press' | 'drop' | 'undo' | null {
   const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[.!?]+/g, ' ').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
+  const kind = kindNamed(said)
+  if (kind && kind !== (card.undo ?? card.button?.act)?.kind) return null
   if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
   if (card.state !== 'open' || card.button?.does !== 'confirm') return null
   if (DROPS.test(said)) return 'drop'

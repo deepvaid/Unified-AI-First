@@ -485,6 +485,7 @@ const reportsDone = (text: string): boolean =>
  * while Da Vinci speaks.
  */
 async function converse(first: Turn) {
+  owed = null
   const run = ++talk
   hushed = false
   loopToken++ // the listen under way is over
@@ -520,10 +521,11 @@ async function converse(first: Turn) {
  * What pressing a card's button did, aloud: whoever talks to this page may not be looking at it. It takes the place
  * of a line still being said, and what was to follow that line follows this one: listening after the greeting, the end after a goodbye.
  */
+let owed: 'end' | 'listen' | null = null // kept from one press to the next
 async function sayOutcome(line: string) {
   if (working || voice.muted.value) return // an answer is on its way, and is what is heard next
-  const ends = saysGoodbye
-  const greeting = voice.state.value === 'speaking' && captionText.value === greetingText.value
+  if (saysGoodbye) owed = 'end'
+  else if (voice.state.value === 'speaking' && captionText.value === greetingText.value) owed = 'listen'
   const run = ++talk
   hushed = false
   loopToken++
@@ -532,9 +534,11 @@ async function sayOutcome(line: string) {
   captionText.value = line
   await voice.speak(line)
   if (run !== talk || disposed) return
-  if (ends) endLive()
+  const next = owed
+  owed = null
+  if (next === 'end') endLive()
   else if (liveActive.value) void armListening()
-  else if (greeting) listenAfterGreeting()
+  else if (next === 'listen') listenAfterGreeting()
 }
 
 /** Typed / quick-reply turn. In live mode it interjects, then resumes the listen loop. */

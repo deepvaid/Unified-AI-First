@@ -81,8 +81,16 @@ export function followOn(text: string, about: string | null): string {
   if (!about || /^Coupon /.test(about)) return text
   // "Refund it" after an order was looked up.
   const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation|shipping)\))?$/.exec(about) ?? []
+  // "Refund it and mark order 128873 as shipped": "it" is of the first request only.
+  const [, head, tail] = order ? /^((?:refund|cancell?|void)\b.*?|(?:mark|ship)\b.*?\b(?:it|that|this)\b.*?)((?:,| and| then| also)+ (?:refund|cancell?|void|mark|ship|fulfill?|dispatch)\b.*)$/i.exec(text) ?? [] : []
+  if (head && tail && !/\d{4,}/.test(head) && /^refund|^cancel|^void/i.test(head) !== /^(?:,| and| then| also)+ (?:refund|cancel|void)/i.test(tail)) {
+    const first = followOn(head, about)
+    return first === head ? text : `${first}${tail}`
+  }
   const shipping = /^Orders? (#.+) \(shipping\)$/.exec(about)?.[1]
   if (shipping) {
+    // "Refund the last one" of several is the newest, or the one at the end of the list: asked about, and never the shop's last.
+    if (shipping.includes(',') && /\b(?:refund|cancell?|void)\b/i.test(text)) return text.replace(/\b(?:the |my )?(?:last|latest|newest|most recent) one\b/i, 'an order')
     // "With UPS, tracking 1Z999AA1", "use DHL", "the tracking number is 1Z999AA1": of the orders on the card.
     const lead = /^\W*(?:(?:no|ok|okay|and|actually|please|instead|then|but|sorry)\b\W*)*(?:(?:make (?:it|that)|change (?:it|that|them|the carrier) to|use|go with|it(?:'s| is|’s)|send (?:it|them))\s+)?(?:(?:with|via|by|using)\s+)?(?=\S)/i.exec(text)?.[0] ?? ''
     const said = text.slice(lead.length)

@@ -537,7 +537,17 @@ const otherNumbers = (tail: string): string[] =>
 const AND_ANOTHER = /\s*(?:,|;|\band\b|&|\bthen\b)+\s*(?=(?:(?:refund|cancell?|void|mark|ship|fulfill?|dispatch)\b|[$€£]\s?\d|\d{1,3}\s?%|half\b)[^,;]*?#?\d{4,})/i
 
 /** A refund or a cancellation. Every word of it is accounted for: what is not is asked about, and nothing is prepared on a guess. */
+const SHIP_IT = /^(.*?\S)(?:,| and| then| also)+ ((?:mark|ship|fulfill?|dispatch|send) (?:it|that|this)\b.*)$/i
 function undoAsked(text: string): JobAsk | null {
+  // "Refund $20 on order 128874 and ship it with DHL": the refund, and then that order's shipment.
+  const [, before, tail] = SHIP_IT.exec(text) ?? []
+  if (before && tail && shipAsked(tail, true)) {
+    const first = undoAsked(before)
+    if (first && 'order' in first && (first.job === 'refund-order' || first.job === 'cancel-order')) {
+      const next = first.order?.by === 'number' ? tail.replace(/\b(?:it|that|this)\b/i, `order ${first.order.number}`) : tail
+      return { ...first, also: [...(first.also ?? []), next] }
+    }
+  }
   const whole = wholeNumbers(text).replace(NOT_THIS, ' ').replace(/\s+/g, ' ').trim()
   // "Cancel and refund order 128872" is one order, "refund it and mark order 128873 as shipped" is two.
   const parts = whole.split(AND_ANOTHER)
@@ -610,6 +620,27 @@ function answerShip(ask: ShipAsk, slot: string, t: string, of: readonly string[]
     const { noCarrier: _none, ...rest } = next
     return { ...rest, carrier: next.carrier ?? ask.carrier, tracking: next.tracking ?? ask.tracking, ...(noCarrier ? { noCarrier } : {}), ...(except.length ? { except } : {}), ...(also.length ? { also } : {}) }
   }
+  /** "Everything except 128785", "all of them with DHL", "the second one": of what was listed, and never of the shop. */
+  const ofListed = (orders: NonNullable<ShipAsk['orders']>, except: readonly string[] = []): NonNullable<ShipAsk['orders']> => {
+    if (!of.length) return orders
+    const which = orders.by === 'all' || (orders.by === 'shown' && !orders.one && !orders.first && !orders.nth && (!orders.count || orders.count === of.length)) ? of
+      : orders.by === 'shown' && orders.nth ? of.slice(orders.nth - 1, orders.nth) : orders.by === 'shown' && orders.first ? of.slice(0, orders.first) : []
+    const numbers = which.filter((number) => !except.includes(number))
+    return numbers.length ? { by: 'numbers', numbers } : orders
+  }
+  /** The tracking number is for one of them. The others were to be marked as well: they come next. */
+  const others = (answer: ShipAsk): ShipAsk => {
+    const chosen = answer.orders?.by === 'numbers' ? answer.orders.numbers : []
+    const rest = chosen.length ? of.filter((number) => !chosen.includes(number) && !answer.except?.includes(number)) : []
+    return rest.length ? { ...answer, also: [`mark order${rest.length > 1 ? 's' : ''} ${rest.join(', ')} as shipped${answer.carrier ? ` with ${answer.carrier}` : ''}`, ...(answer.also ?? [])] } : answer
+  }
+  // A whole request: a button under the question, or another one altogether, which is read as itself.
+  const own = shipAsked(t)
+  if (own?.orders?.by === 'numbers' && /^\W*(?:please )?(?:mark|ship)\b/i.test(t)) {
+    const asked = ask.orders?.by === 'numbers' ? ask.orders.numbers : of
+    if (!own.orders.numbers.every((number) => asked.includes(number))) return null
+    return slot === 'tracking' ? others(kept(own)) : kept(own)
+  }
   if (slot === 'carrier') {
     const more = shipAsked(`mark it as shipped with ${t.replace(/^(?:(?:ok|okay|yes|then|just|please|use|go with|make it|with|by|via|the)[, ]+)+/i, '')}`, true)
     return more?.orders?.by === 'shown' && (more.carrier || more.noCarrier) ? kept({ ...more, orders: ask.orders }) : null
@@ -624,7 +655,9 @@ function answerShip(ask: ShipAsk, slot: string, t: string, of: readonly string[]
   const person = BARE_NAME.exec(it)?.[1]?.replace(/'s?$/, '')
   const named = /^#?(?:[a-z]{2,5}-)?\d{3,}\b/i.test(it) ? `orders ${it}` : person && !NOT_A_NAME.test(it) && !/\b(?:last|latest|newest|oldest|first|second|third|both|one)\b/i.test(it) ? `${person}'s order` : it
   const next = shipAsked(`mark ${named} as shipped`) ?? shipAsked(t)
-  return next?.orders ? kept(next) : null
+  if (!next?.orders) return null
+  const answer = kept({ ...next, orders: ofListed(next.orders, next.except) })
+  return slot === 'tracking' ? others(answer) : answer
 }
 
 export function answerJob(said: string, slot: string, answer: string, now: Date, of: readonly string[] = []): JobAsk | null {

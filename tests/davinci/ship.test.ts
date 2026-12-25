@@ -101,3 +101,22 @@ test('long or hostile input is read in time', () => {
   for (const text of ['mark '.repeat(1000), `mark ${'128874, '.repeat(800)}as shipped`, `mark ${'a '.repeat(2500)}as shipped`, `mark order 128874 as shipped tracking ${'1Z '.repeat(1600)}`, `ship ${'the '.repeat(1200)}order`, `mark ${','.repeat(5000)} as shipped`, `mark ${"Olivia's ".repeat(550)}order as shipped`]) shipAsked(text)
   assert.ok(performance.now() - started < 3000, `${Math.round(performance.now() - started)} ms`)
 })
+
+test('"also" and "too" never bring back an order that was left out', () => {
+  reads({
+    'Mark orders 128870 to 128874 as shipped except 128872, also with UPS': '128870 128871 128873 128874 · not 128872 · UPS', 'Mark order 128874 as shipped but not 128873, also with DHL': '128874 · not 128873 · DHL',
+    'Mark orders 128870 to 128874 as shipped, but not 128872, also not 128871': '128870 128873 128874 · not 128872 128871', 'Mark orders 128870 to 128874 as shipped except 128872 and 128873 as well': '128870 128871 128874 · not 128872 128873',
+    'Mark order 128874 as shipped, I mean 128873, also with DHL': '128873 · DHL', 'Mark order 128874 as shipped, never mind 128873': '128874 · not 128873',
+  })
+  for (const text of ['Mark order 128874 as shipped, not 128873, also 128872', 'Mark orders 128874 and 128873 as shipped, 128873 only', 'Mark order 128874 as shipped, 128873 is already shipped', 'Mark order 128874 as shipped, 128873 has already been shipped']) isAsked(text)
+})
+
+test('more than the orders on screen is asked about, and a carrier said of one of several too', () => {
+  for (const text of ['mark these and 128872 as shipped', 'mark both and 128872 as shipped', 'mark them and 128872 as shipped', 'mark this and 128869 as shipped', 'Mark orders 128874 and 128873 as shipped, 128873 with DHL', 'Mark order 128874 as shipped and order 128873 as shipped with DHL', 'Mark order 128874 as shipped, 128873 with DHL']) isAsked(text)
+  reads({ 'Mark order 128874 as shipped with DHL. Mark order 128873 as shipped.': '128874 · DHL · +Mark order 128873 as shipped' })
+})
+
+test('what a label calls its number is no part of it, and a date is no number', () => {
+  reads({ 'Mark order 128874 as shipped with DHL, AWB 1234567890': '128874 · DHL · 1234567890', 'Mark order 128874 as shipped with FedEx, TRK 7712 3456 7890': '128874 · FedEx · 771234567890', 'mark order 128874 as shipped with UPS TN 1Z999AA10123456784': '128874 · UPS · 1Z999AA10123456784', 'mark order 128874 as shipped, tracking RR 123 456 785 SE': '128874 · RR123456785SE' })
+  isAsked('MARK ORDER 128874 AS SHIPPED WITH UPS DEC 25 2026')
+})

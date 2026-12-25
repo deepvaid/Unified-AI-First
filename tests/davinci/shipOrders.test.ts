@@ -96,7 +96,7 @@ test('an order that changed since the card was made is left alone and named, als
   assert.notEqual(app.commerce.shownFulfillmentOf(app.commerce.getOrderById(third!.id)!).status, 'Shipped')
   assert.match(several.result!, new RegExp(`${second!.orderNumber} \\(cancelled\\)`))
   assert.match(several.result!, new RegExp(`${third!.orderNumber} \\(has a dhl label now\\)`, 'i'))
-  assert.deepEqual(several.undo && 'orders' in several.undo && several.undo.orders, [{ orderId: first!.id, number: first!.orderNumber }])
+  assert.deepEqual(several.undo && 'orders' in several.undo && several.undo.orders, [{ orderId: first!.id, number: first!.orderNumber, tracking: app.commerce.shownFulfillmentOf(first!).tracking!.number }])
 })
 
 test('the role is asked at every step: preparing, confirming and taking back', async () => {
@@ -251,5 +251,31 @@ test('a name beside a number is checked word by word, one order named twice is o
   assert.equal(app.cardOf(app.ask(`Mark FF-0001 and ${bare(queued.orderNumber)} as shipped`)).title, `Order ${queued.orderNumber}`)
   const unapproved = app.commerce.orders.find((o) => o.fulfillmentStatus === 'Unapproved' && app.commerce.isToSend(o) && o.status !== 'On Hold')
   if (unapproved) assert.match(app.ask(`Mark order ${bare(unapproved.orderNumber)} as shipped`).reply, /waits for approval/)
+})
+
+test('Undo takes back its own shipment only, and "cancel the coupon" finds the coupon', async () => {
+  const app = await open()
+  const [order, second] = waiting(app, 2)
+  const card = app.cardOf(app.ask(`Mark order ${bare(order!.orderNumber)} as shipped with UPS, tracking 1Z999AA10123456784`))
+  app.jobs.confirm(card)
+  app.commerce.takeBackShipment(order!.id)
+  app.commerce.markOrderFulfilled(order!.id, { carrier: 'DHL', service: 'Standard', trackingNumber: 'DHL5550001234' })
+  assert.match(app.jobs.undo(card)!.title, /stays shipped/)
+  assert.equal(app.commerce.shownFulfillmentOf(order!).tracking?.number, 'DHL5550001234')
+
+  const coupon = app.ask('Create a 10% coupon')
+  const shipment = app.ask(`Mark order ${bare(second!.orderNumber)} as shipped`)
+  app.showInChat(coupon)
+  app.showInChat(shipment)
+  app.jobs.answerAtCard('cancel the coupon')!()
+  const states = app.copilot.messages.flatMap((m) => (m.componentData?.[0]?.props as { cards: Array<{ props: { state: string } }> }).cards.map(({ props }) => props.state))
+  assert.deepEqual(states, ['closed', 'open'])
+})
+
+test('a customer named beside several orders has to fit each of them', async () => {
+  const app = await open()
+  const [first] = waiting(app, 1)
+  const other = waiting(app, 9).find((o) => o.customer.name !== first!.customer.name)!
+  assert.match(app.ask(`Mark ${first!.customer.name}'s orders ${bare(first!.orderNumber)} and ${bare(other.orderNumber)} as shipped`).reply, new RegExp(`Order ${other.orderNumber} is from`))
 })
 

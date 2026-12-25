@@ -4,7 +4,7 @@ import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { JobAsk, OrderNamed } from '@/davinci/jobs/ask'
 import { UNCLEAR } from '@/davinci/jobs/ship'
-import { saidToCard } from '@/davinci/jobs/card'
+import { kindNamed, saidToCard } from '@/davinci/jobs/card'
 import type { JobAct, JobCardProps, JobItem, JobPicture } from '@/davinci/jobs/card'
 import { carriersFor, fulfillmentNumber, suggestedTracking, type Parcel } from '@/commerce/fulfillment'
 import { leftToRefund, orderStatusOf, refundState, skippedText, splitByState, type SkippedOrder } from '@/commerce/orderRules'
@@ -341,7 +341,9 @@ export function useDaVinciJobs() {
 
   /** "Yes", "cancel that", "undo it", said under a card: what to press, or that it is dropped. Null when it is about something else. */
   function answerAtCard(text: string): (() => DvIntentResult) | null {
-    const above = cardAbove()
+    const kind = kindNamed(text)
+    const named = kind ? copilot.messages.flatMap(jobCardsOf).reverse().find((card) => (card.undo ?? card.button?.act)?.kind === kind && (card.state === 'open' || !!card.undo)) : undefined
+    const above = named ? { card: named, about: cardAbove()?.about } : cardAbove()
     const said = above && saidToCard(text, above.card)
     if (!above || !said) return null
     const { card, about } = above
@@ -464,13 +466,13 @@ export function useDaVinciJobs() {
       orders = waiting
     }
     // "Olivia Murphy's order 128874", when it is Henry's: one of the two is a slip.
-    const [one] = orders
-    if (ask.whose && one && !isCalled(one, ask.whose)) {
+    const one = ask.whose ? orders.find((order) => !isCalled(order, ask.whose!)) : undefined
+    if (one) {
       return say(`Order ${one.orderNumber} is from ${one.customer.name}, and you said “${ask.whose}”. Which order do you mean?`, {
         quickReplies: [chip(one.orderNumber)],
       })
     }
-orders = [...new Set(orders)].filter((order) => !isLeftOut(order))
+    orders = [...new Set(orders)].filter((order) => !isLeftOut(order))
     if (!orders.length) return which('That leaves no order to mark as shipped. Which ones do you mean? Give me their numbers.')
 
     // ── What can go, and how ──
@@ -500,7 +502,7 @@ orders = [...new Set(orders)].filter((order) => !isLeftOut(order))
       const list = severalOrders(allowed, `A tracking number belongs to one parcel. Which order is ${ask.tracking} for?`, ({ id }) => ({ kind: 'open-order', orderId: id }))
       const before = new Set(allowed.map(({ id }) => held.get(id)?.carrier))
       const carrier = ask.carrier ?? (before.size === 1 ? [...before][0] : undefined)
-      return waitFor('order', later(again([], { carrier })), { ...list, speech: `A tracking number belongs to one parcel. Which order is the one ending in ${ask.tracking.slice(-4)} for?`, quickReplies: allowed.slice(0, SHOWN).map(({ orderNumber }) => ({ label: orderNumber, value: again([orderNumber], { carrier }), icon: 'truck' })) }, allowed)
+      return waitFor('tracking', later(again([], { carrier })), { ...list, about: `Orders ${numbers.join(', ')} (shipping)`, speech: `A tracking number belongs to one parcel. Which order is the one ending in ${ask.tracking.slice(-4)} for?`, quickReplies: allowed.slice(0, SHOWN).map(({ orderNumber }) => ({ label: orderNumber, value: again([orderNumber], { carrier }), icon: 'truck' })) }, allowed)
     }
     const parcels = allowed.map((order) => {
       const label = commerce.shownFulfillmentOf(order).tracking
@@ -678,17 +680,20 @@ orders = [...new Set(orders)].filter((order) => !isLeftOut(order))
     card.items?.forEach((item) => { if (ids.has(item.id)) item.statuses = [{ status: 'Shipped', type: 'fulfillment' }] })
     card.statuses = card.statuses?.map((entry) => (entry.type === 'fulfillment' ? { ...entry, status: 'Shipped' } : entry))
     card.result = [done.length === 1 ? `Marked as shipped with ${done[0]!.parcel.carrier}.` : `${done.length} orders are marked as shipped.`, skippedText(left)].filter(Boolean).join(' ')
-    card.undo = { kind: 'ship-orders', day: isoDate(new Date()), orders: done.map(({ orderId, number }) => ({ orderId, number })) }
+    card.undo = { kind: 'ship-orders', day: isoDate(new Date()), orders: done.map(({ orderId, number, parcel }) => ({ orderId, number, tracking: commerce.shownFulfillmentOf(commerce.getOrderById(orderId)!).tracking?.number ?? parcel.trackingNumber })) }
     return null
   }
 
   /** The orders are to send again, as they were. */
-  function takeBack(card: JobCardProps, orders: Array<{ orderId: number; number: string }>): DaVinciToastInput | null {
+  function takeBack(card: JobCardProps, orders: Array<{ orderId: number; number: string; tracking?: string }>): DaVinciToastInput | null {
     if (!may('commerce.fulfillment.manage')) return { tone: 'warning', title: 'Your role can’t take a shipment back', sub: 'Nothing was changed.' }
     delete card.undo
     // One that is to send again already was taken back in another window.
-    const stay = orders.filter(({ orderId }) => {
+    const stay = orders.filter(({ orderId, tracking }) => {
       const order = commerce.getOrderById(orderId)
+      // Shipped again since, in another parcel: that shipment is not this card's.
+      const now = order && commerce.shownFulfillmentOf(order).tracking?.number
+      if (tracking && now && now !== tracking && !commerce.isToSend(order)) return true
       return !commerce.takeBackShipment(orderId) && !(order && commerce.isToSend(order))
     })
     const back = orders.length - stay.length

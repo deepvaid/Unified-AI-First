@@ -150,3 +150,9 @@ test('what changes a request to ship is asked about with it, and never put off a
   for (const text of ['Mark order 128874 as shipped and the customer cancelled it', 'Ship orders 128870 to 128874 and take 128872 out', 'Ship order 128874 and the gloves come later']) assert.deepEqual(splitRequests(text, ctx()), { first: text, next: null }, text)
   assert.deepEqual(splitRequests('Mark order 128874 as shipped and show me the revenue chart', ctx()), { first: 'Mark order 128874 as shipped', next: 'Show me the revenue chart' })
 })
+
+test('"it" is of the first request, and "the last one" of several is never the shop’s last', () => {
+  assert.equal(followOn('refund it and mark order 128873 as shipped', 'Order #128870'), 'refund it on order #128870 and mark order 128873 as shipped')
+  assert.equal(followOn('refund $20 and ship it', 'Order #128870 (shipping)'), 'refund $20 on order #128870 and ship it')
+  for (const text of ['cancel the last one', 'refund the latest one']) assert.match(followOn(text, 'Orders #128870, #128869 (shipping)'), /an order$/)
+})
