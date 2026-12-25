@@ -76,8 +76,9 @@ const role = computed(() => (props.tone === 'warning' || props.tone === 'error' 
    component's signature. Geometry generalizes PlgTrialBanner. */
 .mp-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--mp-space-10);
+  gap: var(--mp-space-4) var(--mp-space-10);
   width: 100%;
   min-height: var(--mp-component-banner-minHeight);
   padding: var(--mp-space-6) var(--mp-space-16);
@@ -113,8 +114,9 @@ const role = computed(() => (props.tone === 'warning' || props.tone === 'error' 
   flex-shrink: 0;
 }
 
+/* Buttons that would leave the message less than this go under it: a phone had one word to a line. */
 .mp-banner__message {
-  flex: 1 1 auto;
+  flex: 1 1 calc(var(--mp-space-80) * 3);
   min-width: 0;
 }
 

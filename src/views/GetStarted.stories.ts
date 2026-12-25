@@ -55,7 +55,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /**
- * Six of sixteen tasks done: one finished group, two part way, and every task closed, so the
+ * Six of seventeen tasks done: one finished group, two part way, and every task closed, so the
  * groups, the done and to-do rows and the time chips read as a list.
  */
 export const Default: Story = {

@@ -50,16 +50,20 @@
  * `<name>.silent.mp4` again at the cues in `<name>.scenes.json` (with `--revoice`, after
  * voicing those lines again), and warns when a line now runs into the next.
  *
+ * A film that exports `framed` instead of scenes is a framed film: the app in a window on bold
+ * color, with big word cards, camera moves and music, cut to the beat. It is made apart, by
+ * scripts/demo-video/framed/film.mjs, which says how; films/store-from-idea.mjs is one.
+ *
  * Needs: Google Chrome, ffmpeg and (for a spoken film) ffprobe. DEMO_BROWSER_CHANNEL picks
  * another browser.
  */
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { clipSeconds, voiceLines } from './narrate.mjs'
+import { serveBuild } from './serve.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
@@ -88,7 +92,14 @@ if (!REMIX && !fs.existsSync(path.join(DIST, 'index.html'))) {
   console.error('No build found. Run `npm run build` first.')
   process.exit(1)
 }
-const { default: scenesOf, narration } = await import(pathToFileURL(path.join(FILMS, `${NAME}.mjs`)).href)
+const { default: scenesOf, narration, framed } = await import(pathToFileURL(path.join(FILMS, `${NAME}.mjs`)).href)
+
+// ── A framed film is filmed, drawn and scored apart: framed/film.mjs ────────
+if (framed) {
+  const { makeFramedFilm } = await import('./framed/film.mjs')
+  await makeFramedFilm({ name: NAME, film: framed, dist: DIST, out: OUT })
+  process.exit(0)
+}
 
 // ── The voice: every line the film says, as a clip, before anything is filmed ──
 const LINES = Object.values(narration ?? {})
@@ -157,25 +168,8 @@ if (REMIX) {
   process.exit(0)
 }
 
-// ── The build, served as the app is in production: any unknown path is the app ──
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' }
-/** This Mac's own fonts, standing in for the app's web fonts (see the browser below). */
-const STAND_IN_FONTS = { sans: '/System/Library/Fonts/SFNS.ttf', serif: '/System/Library/Fonts/NewYork.ttf', mono: '/System/Library/Fonts/SFNSMono.ttf' }
-const server = http.createServer((req, res) => {
-  const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-  const font = /^\/__fonts\/(\w+)\.ttf$/.exec(pathname)?.[1]
-  if (font && STAND_IN_FONTS[font] && fs.existsSync(STAND_IN_FONTS[font])) {
-    res.writeHead(200, { 'Content-Type': 'font/ttf' })
-    fs.createReadStream(STAND_IN_FONTS[font]).pipe(res)
-    return
-  }
-  const wanted = path.join(DIST, pathname)
-  const file = wanted.startsWith(DIST) && fs.existsSync(wanted) && fs.statSync(wanted).isFile() ? wanted : path.join(DIST, 'index.html')
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
-  fs.createReadStream(file).pipe(res)
-})
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-const ORIGIN = `http://127.0.0.1:${server.address().port}`
+// ── The build, served as the app is in production ──────────────────────────
+const { origin: ORIGIN, close: closeServer } = await serveBuild(DIST)
 
 // ── What is drawn over the page: the pointer, the caption, the title card ──────
 // Runs in every document, before the app. The caption and card survive a reload.
@@ -418,7 +412,7 @@ await cdp.send('Page.stopScreencast').catch(() => {})
 const ended = frames.at(-1) ? Math.max(frames.at(-1).at + 0.5, stopped) : 0
 await context.close()
 await browser.close()
-server.close()
+closeServer()
 if (!frames.length) {
   console.error('Nothing was filmed: the first scene must call startFilming().')
   process.exit(1)

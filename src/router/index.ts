@@ -317,6 +317,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'chatbot', name: 'StoreChatbot', component: () => import('@/views/SalesChannels/StoreChatbotPage.vue') },
       // The store's business accounts: whether businesses can apply, what the form asks, and what an approved buyer gets.
       { path: 'trade_accounts', name: 'StoreTradeAccounts', component: () => import('@/views/SalesChannels/StoreTradeAccounts.vue') },
+      // What people booked at the store, and what can be booked (a store that takes bookings).
+      { path: 'bookings', name: 'StoreBookings', component: () => import('@/views/SalesChannels/StoreBookings.vue') },
       // Maropay on this store: activation checklist, methods, capture and the switch itself.
       { path: 'payments/maropay', name: 'StorePaymentsMaropay', component: () => import('@/views/Maropay/StoreMaropayPage.vue') },
     ],
@@ -348,6 +350,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'trade/apply', name: 'StorefrontTradeApply', component: () => import('@/views/Storefront/StorefrontTradeApply.vue') },
       // One application's own page: the link an applicant keeps to see where it stands.
       { path: 'trade/applications/:id', name: 'StorefrontTradeApplication', component: () => import('@/views/Storefront/StorefrontTradeApplication.vue') },
+      // Booking a time with the store, and one booking's own page.
+      { path: 'book/:bookingId?', name: 'StorefrontBooking', component: () => import('@/views/Storefront/StorefrontBooking.vue') },
       { path: 'quick-order', name: 'StorefrontQuickOrder', component: () => import('@/views/Storefront/StorefrontQuickOrder.vue') },
       // Takes the payment through the store's Maropay setup; query: buy/qty/variant (express buy-now), express, session.
       { path: 'checkout', name: 'StorefrontCheckout', component: () => import('@/views/Storefront/StorefrontCheckout.vue'), meta: { minimalChrome: true } },
@@ -480,6 +484,13 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/DaVinci/DaVinciExperience.vue'),
     meta: { fullPage: true },
   },
+  // Da Vinci makes a store: the question, then one store being made (samePage: the first message gives it its id).
+  {
+    path: '/accounts/:accountId/da-vinci/store/:briefId?',
+    name: 'DaVinciStore',
+    component: () => import('@/views/DaVinci/DaVinciStoreMaker.vue'),
+    meta: { ...commerceGate, fullPage: true, samePage: true },
+  },
 
   // 9. App Store (formerly Integrations)
   { path: '/accounts/:accountId/app_store', name: 'AppStore', component: () => import('@/views/Integrations/Integrations.vue') },
@@ -541,6 +552,7 @@ const routes: RouteRecordRaw[] = [
   // The orb / one-question-at-a-time signup, kept for comparison. `/signup` is now the real trial journey (trialLabRoutes).
   { path: '/signup-legacy', name: 'SignupLegacy', component: () => import('@/views/Plg/SignupView.vue'), meta: { fullPage: true } },
   { path: '/accounts/:accountId/plans', name: 'Plans', component: () => import('@/views/Plg/PlansView.vue') },
+  { path: '/accounts/:accountId/trial-ended', name: 'TrialEnded', component: () => import('@/views/Plg/TrialEndedView.vue') },
   { path: '/accounts/:accountId/checkout', name: 'Checkout', component: () => import('@/views/Plg/CheckoutView.vue'), meta: { fullPage: true } },
 
   { path: '/accounts/:accountId/design-system', name: 'DesignSystemDemo', component: () => import('@/views/Settings/DesignSystemDemo.vue') },
@@ -628,10 +640,10 @@ router.beforeEach((to, from) => {
  * Keeps the active account in sync with the account in the address, so every
  * subscription gate (sidebar locks, chatbot capabilities, billing, settings)
  * reflects the account you are actually looking at — not a stale switcher choice.
- * The replica keeps the live account in its addresses; no sandbox account applies there.
+ * The replica keeps the live account in its addresses; no sandbox account applies there, but one someone signed up for does.
  */
 function followAccount(to: RouteLocationNormalized) {
-  if (to.meta.currentApp) return
+  if (to.meta.currentApp && !usePlgStore().signedUp(String(to.params.accountId ?? ''))) return
   const accounts = useAccountsStore()
   const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
   if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {

@@ -29,6 +29,8 @@ const router = useRouter()
 const toast = useToast()
 
 const config = computed(() => store.config(props.variant))
+/** The live flow's email has a link and no code. */
+const live = computed(() => config.value.signupForm === 'live')
 const base = computed(() => props.base ?? `/trial-lab/${props.variant}`)
 const run = computed(() => store.run(props.variant))
 const inbox = computed(() => store.visibleInbox(props.variant))
@@ -59,8 +61,10 @@ async function copyCode(code: string) {
 }
 
 function resetRun() {
+  // Started from the replica, it starts there again.
+  const query = run.value?.opensIn ? { app: run.value.opensIn } : undefined
   store.resetRun(props.variant)
-  router.replace(props.family === 'lab' ? `${base.value}/signup` : base.value)
+  router.replace({ path: props.family === 'lab' ? `${base.value}/signup` : base.value, query })
 }
 </script>
 
@@ -116,7 +120,7 @@ function resetRun() {
 
           <div v-if="openEmailId === mail.id" class="tl-reviewer__mail-body">
             <p v-if="challengeFor(mail.challengeId)?.usedAt" class="tl-reviewer__mail-copy tl-reviewer__mail-copy--stale">
-              Used — this email’s link and code have already verified the address.
+              Used — this email’s link{{ live ? ' has' : ' and code have' }} already verified the address.
             </p>
             <template v-else-if="challengeFor(mail.challengeId)">
               <p class="tl-reviewer__mail-copy">Confirm your email to finish setting up your Maropost trial.</p>
@@ -128,7 +132,7 @@ function resetRun() {
                   Open in new tab
                 </v-btn>
               </div>
-              <div class="tl-reviewer__code-row">
+              <div v-if="!live" class="tl-reviewer__code-row">
                 <span class="tl-reviewer__code-label">Or enter this code</span>
                 <code class="tl-reviewer__code">{{ challengeFor(mail.challengeId)!.code }}</code>
                 <v-btn icon="copy" variant="text" size="x-small" aria-label="Copy code" @click="copyCode(challengeFor(mail.challengeId)!.code)" />

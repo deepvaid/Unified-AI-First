@@ -28,6 +28,7 @@ import { usePlgStore, isPlgDemoPreset } from '@/stores/usePlg'
 import { useMaropayStore, isMaropayScenarioKey } from '@/stores/useMaropay'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { isCatalogScenario } from '@/composables/catalogCopilotConfig'
+import PlgTwoStepGate from '@/components/plg/PlgTwoStepGate.vue'
 import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
 import { readStored } from '@/utils/browserStorage'
 import { focusTrail, returnFocus } from '@/utils/returnFocus'
@@ -203,6 +204,7 @@ const copilotAvailable = computed(
   () =>
     route.name !== 'DaVinciExperience'
     && route.name !== 'DaVinciCopilot'
+    && route.name !== 'DaVinciStore'
     && !route.meta?.trialLab
     && !route.meta?.shopper
     && !route.meta?.currentApp,
@@ -359,6 +361,10 @@ watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR
         @expand="copilot.toggleExpanded()"
       />
     </v-navigation-drawer>
+
+    <!-- A paid account sets up two-step sign-in before it goes on. Not over a full page (checkout, a
+         storefront, Da Vinci), nor in the replica, which has no plans of its own. -->
+    <PlgTwoStepGate v-if="route.matched.length && !isFullPage && !route.meta?.currentApp" />
 
     <!-- Shared toast stack (WP-C1) — mounted once, Teleports to body itself. -->
     <MpToastStack />

@@ -3,7 +3,8 @@
 // channels follow the seeded stores so Atlas stays Maropay's first store).
 
 import type { SalesChannel } from '../../stores/useSalesChannels.ts'
-import type { DemoStoreBlueprint, DemoStoreId, ThemeIndustry } from './types.ts'
+import type { BlueprintId, DemoStoreBlueprint, ThemeIndustry } from './types.ts'
+import { blueprintOfMade, isMadeId } from '../../storeMaker/madeStores.ts'
 import { AURORA_BLUEPRINT } from './aurora.ts'
 import { HALLONVIK_BLUEPRINT } from './hallonvik.ts'
 import { LUMOS_BLUEPRINT } from './lumos.ts'
@@ -13,7 +14,7 @@ import { TORQLINE_BLUEPRINT } from './torqline.ts'
 import { VITAHEAL_BLUEPRINT } from './vitaheal.ts'
 
 export type {
-  AdminFacts, AssistantProfileId, DemoStoreBlueprint, DemoStoreId, InstallContext, SizeChart, SnapshotCheckout, SnapshotCollection,
+  AdminFacts, AssistantProfileId, BlueprintId, DemoStoreBlueprint, DemoStoreId, InstallContext, MadeStoreId, SizeChart, SnapshotCheckout, SnapshotCollection,
   StoreBlueprintRef, StoreCapabilities, StoreHistory, StoreSnapshot, ThemeCard, ThemeIndustry,
 } from './types.ts'
 
@@ -37,12 +38,13 @@ export function industriesOf(blueprints: readonly Pick<DemoStoreBlueprint, 'indu
 }
 
 /** A blueprint id this build knows (one read from the browser may name a store that no longer exists). */
-export function isDemoStoreId(id: unknown): id is DemoStoreId {
-  return DEMO_STORES.some((blueprint) => blueprint.id === id)
+export function isDemoStoreId(id: unknown): id is BlueprintId {
+  return DEMO_STORES.some((blueprint) => blueprint.id === id) || (isMadeId(id) && blueprintOfMade(id) !== undefined)
 }
 
-export function demoStoreFor(id: DemoStoreId): DemoStoreBlueprint {
-  const blueprint = DEMO_STORES.find((entry) => entry.id === id)
+/** A demo store's blueprint, or that of a store Da Vinci made here (never in DEMO_STORES, so never in the theme library). */
+export function demoStoreFor(id: BlueprintId): DemoStoreBlueprint {
+  const blueprint = isMadeId(id) ? blueprintOfMade(id) : DEMO_STORES.find((entry) => entry.id === id)
   if (!blueprint) throw new Error(`No demo store "${id}"`)
   return blueprint
 }

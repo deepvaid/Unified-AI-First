@@ -6,6 +6,7 @@
 // inside the campaign's dates. The rules behind it are src/merchandising/campaigns.ts.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { limitOf, limitSentence } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -20,14 +21,16 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useMerchPackage } from '@/composables/useMerchPackage'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import {
-  bookedCollections, campaignProblems, campaignStatus, isExpired, ruleFitsCampaign, ruleSpan as spanOf, ruleStatus, runsLabel, spanLabel, timeZoneLabel,
+  bookedCollections, campaignProblems, campaignStatus, dayLabel, isExpired, ruleFitsCampaign, ruleSpan as spanOf, ruleStatus, runsLabel, spanLabel, timeZoneLabel,
   type CampaignRuleKind, type CampaignSpan,
 } from '@/merchandising/campaigns'
 import { isoDay, useMerchandisingStore, type CollectionCampaignRule } from '@/stores/useMerchandising'
+import { usePlgStore } from '@/stores/usePlg'
 import { useCurrentMinute } from '@/composables/useCurrentMinute'
 import CampaignDateRange from './CampaignDateRange.vue'
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
@@ -44,6 +47,9 @@ const listRoute = computed(() => (links.to('MerchandisingChannelCampaigns')))
 const isNew = computed(() => route.params.campaignId === 'new')
 const campaign = computed(() => (isNew.value ? undefined : store.getCampaign(String(route.params.campaignId))))
 const expired = computed(() => !!campaign.value && isExpired(campaign.value, now.value))
+
+// A campaign made in a free trial ends with it.
+const lastDay = computed(() => (limitOf(store.planFor(links.channelId.value), 'campaigns') === -1 ? undefined : isoDay(new Date(usePlgStore().active.trialEndsAt))))
 
 /* — Details — */
 const form = ref<{ name: string } & CampaignSpan>({ name: '', start: '', end: '' })
@@ -65,6 +71,10 @@ function save() {
     tried.value = true
     if (problems.value.name || problems.value.dates) return
     const created = store.createCampaign(form.value)
+    if (!created) {
+      toast.error(limitSentence('campaigns'))
+      return
+    }
     toast.success('Campaign created. Add its rules next.')
     allowNextLeave()
     router.replace(links.to('MerchandisingChannelCampaignEdit', { campaignId: created.id }))
@@ -125,6 +135,11 @@ const { dirty: ruleDirty, confirmDiscard: confirmDiscardRule, requestClose: requ
 function blankRule(kind: CampaignRuleKind): CollectionCampaignRule {
   return { id: `rule${Date.now()}`, kind, name: '', collectionIds: [], start: campaign.value?.start ?? '', end: campaign.value?.end ?? '', startTime: campaign.value?.startTime, endTime: campaign.value?.endTime, active: true, ...(kind === 'pinning' ? { pinnedProductIds: [] } : {}) }
 }
+
+const { plansFor } = useMerchPackage()
+/** A kind the trial's campaign has all its rules of, for the Add rule menu and its tab. */
+const ruleLimit = (kind: CampaignRuleKind): { disabled?: true; subtitle?: string } =>
+  (!campaign.value || store.campaignRoom(campaign.value, kind) ? {} : { disabled: true, subtitle: limitSentence(kind === 'promo' ? 'campaign_promos' : 'campaign_rules') })
 
 function addRule(kind: string) {
   activeTab.value = kind
@@ -215,7 +230,7 @@ function deleteRule() {
       <MpFormSection title="Campaign details" />
       <MpFormGrid :cols="2">
         <v-text-field v-model="form.name" label="Campaign name *" placeholder="e.g. Summer sale" :error-messages="showProblems ? problems.name : undefined" :autofocus="isNew" />
-        <CampaignDateRange v-model="span" :min="isNew ? today : undefined" :error="showProblems ? problems.dates : undefined" />
+        <CampaignDateRange v-model="span" :min="isNew ? today : undefined" :max="lastDay" :hint="lastDay ? `Your free trial ends on ${dayLabel(lastDay)}, and the campaign with it.` : undefined" :error="showProblems ? problems.dates : undefined" />
       </MpFormGrid>
     </v-card>
 
@@ -226,10 +241,17 @@ function deleteRule() {
         label="Add rule"
         icon="plus"
         :disabled="expired"
-        :items="KINDS.map((kind) => ({ key: kind.key, title: kind.title, icon: kind.icon }))"
+        :items="KINDS.map((kind) => ({ key: kind.key, title: kind.title, icon: kind.icon, ...ruleLimit(kind.key) }))"
         @select="addRule"
       />
     </div>
+
+    <MpAlert v-if="ruleLimit(kindOf(activeTab).key).subtitle" tone="warning">
+      {{ ruleLimit(kindOf(activeTab).key).subtitle }} This campaign has them all. Delete one to make room, or choose a package to add more.
+      <template #actions>
+        <v-btn variant="text" size="small" class="text-none" :to="plansFor('collection_campaigns')">See packages</v-btn>
+      </template>
+    </MpAlert>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
       <v-data-table :headers="visibleHeaders" :items="shownRules" item-value="id" density="comfortable" :items-per-page="-1" hide-default-footer>
@@ -265,7 +287,7 @@ function deleteRule() {
             :icon="kindOf(activeTab).icon"
             :title="`No ${kindOf(activeTab).label.toLowerCase()} in this campaign yet`"
             description="A rule runs on its collections for the dates you give it, inside the campaign's dates."
-            :action-label="expired ? undefined : `Add ${kindOf(activeTab).title.toLowerCase()}`"
+            :action-label="expired || ruleLimit(kindOf(activeTab).key).disabled ? undefined : `Add ${kindOf(activeTab).title.toLowerCase()}`"
             action-icon="plus"
             @action="addRule(activeTab)"
           />

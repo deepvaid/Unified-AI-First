@@ -36,11 +36,14 @@ import { useProfitStore } from '@/stores/useProfit'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { isoDate } from '@/segments/describedDates'
 import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
-import { PLACES, placeById, type Place } from '@/davinci/places'
+import { PLACES, STORE_MAKER_PLACE, placeById, type Place } from '@/davinci/places'
 import { asksTheWay } from '@/davinci/wayfinding'
 import { cloudsNamed, routeAccess, type Subscriptions } from '@/router/access'
-import { openTourStep, useDemoTourStore } from '@/stores/useDemoTour'
+import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
+import { useMerchandisingStore, type EngineType } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { NO_STORE_TO_MAKE } from '@/storeMaker/conversation'
+import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import { allTours, tourFor, type Tour, type TourId } from '@/tour/tour'
 import type { RouteLocationRaw } from 'vue-router'
 import { fallbackSpeech, productSpeech, segmentSpeech } from './dvIntentData'
@@ -726,13 +729,13 @@ export function useDaVinciIntents() {
 
   /** Synchronous — consumes/sets `pending` for multi-turn clarification. */
   // ── Recommendation-engine advisor (Merchandise → engine wizard hand-off) ──
-  const ENGINE_ADVICE: Record<string, { label: string; why: string; icon: string }> = {
-    popular: { label: 'Popular Products', why: 'best sellers are the safest high-engagement default for broad traffic', icon: 'trending-up' },
-    newest: { label: 'Newest Products', why: 'it keeps returning shoppers seeing your fresh stock first', icon: 'package-plus' },
-    trending: { label: 'Trending Products', why: 'it surfaces items gaining momentum before they peak', icon: 'flame' },
-    personalized: { label: 'Personalized', why: 'it adapts to each shopper’s browsing and purchase history', icon: 'sparkles' },
-    fbt: { label: 'Frequently Purchased Together', why: 'it lifts basket size right where purchase intent is highest', icon: 'shopping-basket' },
-    recent: { label: 'Recently Viewed', why: 'it picks shoppers up exactly where they left off', icon: 'history' },
+  const ENGINE_ADVICE: Record<string, { type: EngineType; label: string; why: string; icon: string }> = {
+    popular: { type: 'popular_products', label: 'Popular Products', why: 'best sellers are the safest high-engagement default for broad traffic', icon: 'trending-up' },
+    newest: { type: 'newest_products', label: 'Newest Products', why: 'it keeps returning shoppers seeing your fresh stock first', icon: 'package-plus' },
+    trending: { type: 'new_trending', label: 'Trending Products', why: 'it surfaces items gaining momentum before they peak', icon: 'flame' },
+    personalized: { type: 'personalized', label: 'Personalized', why: 'it adapts to each shopper’s browsing and purchase history', icon: 'sparkles' },
+    fbt: { type: 'frequently_purchased_together', label: 'Frequently Purchased Together', why: 'it lifts basket size right where purchase intent is highest', icon: 'shopping-basket' },
+    recent: { type: 'recently_viewed', label: 'Recently Viewed', why: 'it picks shoppers up exactly where they left off', icon: 'history' },
   }
 
   const ENGINE_PAGE_DEFAULTS: Record<string, string> = {
@@ -745,18 +748,23 @@ export function useDaVinciIntents() {
 
   function buildEngineAdvice(text: string, context: Record<string, string>): DvIntentResult {
     const page = detectEnginePage(text) ?? context.page ?? null
-    const key = detectEngineKey(text) ?? (page ? ENGINE_PAGE_DEFAULTS[page] : null) ?? 'personalized'
+    // Only what the store on screen can make: its package may leave a type out, or a trial have its one already.
+    const merch = useMerchandisingStore()
+    const canMake = (k: string) => !merch.activeChannelId || !ENGINE_ADVICE[k] || merch.engineRoom(ENGINE_ADVICE[k]!.type) === null
+    const asked = detectEngineKey(text) ?? (page ? ENGINE_PAGE_DEFAULTS[page] : null) ?? 'personalized'
+    const key = canMake(asked) ? asked : (Object.keys(ENGINE_ADVICE).find(canMake) ?? asked)
     const advice = ENGINE_ADVICE[key] ?? ENGINE_ADVICE.personalized!
+    const instead = key !== asked && detectEngineKey(text) ? `${ENGINE_ADVICE[asked]!.label} isn’t available on this store’s package now. ` : ''
     const where = page ? `your ${page} page` : 'your store'
     const alternates = Object.entries(ENGINE_ADVICE)
-      .filter(([k]) => k !== key)
+      .filter(([k]) => k !== key && canMake(k))
       .slice(0, 2)
 
     pending.value = { intent: 'engine', slot: 'type', context: { page: page ?? '' } }
 
     return {
       intent: 'engine',
-      reply: `For ${where} I’d start with ${advice.label} — ${advice.why}. Show 4–10 products, add Popular Products as a fallback for first-time visitors, and use an Exclude filter to keep low-stock items out. Pick “${advice.label}” in the wizard and the preview updates live.`,
+      reply: `${instead}For ${where} I’d start with ${advice.label} — ${advice.why}. Show 4–10 products, add Popular Products as a fallback for first-time visitors, and use an Exclude filter to keep low-stock items out. Pick “${advice.label}” in the wizard and the preview updates live.`,
       speech: `I’d go with ${advice.label} for ${where}.`,
       cards: [
         {
@@ -1016,6 +1024,8 @@ export function useDaVinciIntents() {
    * goes there (src/stores/useDemoTour.ts); a tour of the admin alone runs in the account in use.
    */
   function tourRef(tour: Tour): DvTourRef {
+    // A tour that signs up an account of its own is open whatever this one has.
+    if (tour.sampleTrial) return { id: tour.id, name: tour.name, steps: tour.steps.length, pitch: tour.pitch, locked: false }
     const storeAccountId = tour.channelId ? useSalesChannelsStore().channels.find((channel) => channel.id === tour.channelId)?.accountId : undefined
     const storeAccount = accounts.accounts.find((account) => account.id === storeAccountId)
     const accountId = storeAccount?.id ?? currentAccountId()
@@ -1079,7 +1089,8 @@ export function useDaVinciIntents() {
       ? closed.length === refs.length ? notInPlan(names, closed[0]!.missing).replace(' is part of', ' are part of').replace(' is closed', ' are closed') : `${names}: open the one you want.`
       : here ? `You are on ${only!.label} now. ${only!.about}`
         : only!.locked ? notInPlan(only!.label, only!.missing)
-          : `${whereLine(only!)} ${only!.about}`
+          : ids[0] === STORE_MAKER_PLACE && !useStoreMakerStore().canMake(currentAccountId()) ? NO_STORE_TO_MAKE
+            : places[0]!.invite || `${whereLine(only!)} ${only!.about}`
     const reply = first ? `${first} ${way}` : way
     const cards: DvCardDescriptor[] = here ? [] : [{ type: 'place', props: { places: refs } }]
     if (closed.length && accounts.trialEnded) cards.push(plansCard())
@@ -1099,7 +1110,7 @@ export function useDaVinciIntents() {
     props: { headline: 'Choose a plan', description: 'Everything you set up during the trial is still there.', severity: 'info', icon: 'credit-card', actionLabel: 'See plans', routeName: 'Plans' },
   })
 
-  const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
+  const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 
   /** A tour of a sample store runs in that store's own account: said before it moves there. */
   function tourAccount(id: TourId): string {
@@ -1163,11 +1174,9 @@ export function useDaVinciIntents() {
   function startTour(id: string): boolean {
     const tour = allTours().find((entry) => entry.id === id)
     if (!tour || tourRef(tour).locked) return false
-    const tours = useDemoTourStore()
-    tours.offer(tour.id)
-    const to = tours.start()
-    if (to) openTourStep(router, to)
-    return !!to
+    useDemoTourStore().offer(tour.id)
+    void useDemoTourNav(router).start()
+    return true
   }
 
   function reset() {

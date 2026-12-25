@@ -100,9 +100,9 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
 
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
-    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, cost?: number, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku)) {
+    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, cost?: number, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku), productId?: number) {
       const inventory = totalUnits(stockByLocation)
-      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), cost, imageUrl })
+      rows.push({ id, productId, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), cost, imageUrl })
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
@@ -115,12 +115,12 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           if (!v.manageInventory) continue
           const split = byLocation(v.stock)
           const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
-          add(variantKey(p, v), variantName(p, v), v.sku || p.sku, p.category, catalogue && primary in split ? primary : Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || catalogue?.cost, catalogue?.incoming, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
+          add(variantKey(p, v), variantName(p, v), v.sku || p.sku, p.category, catalogue && primary in split ? primary : Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || catalogue?.cost, catalogue?.incoming, lineImage(p, { sku: v.sku, variantId: v.id }), gtin, p.id)
         }
       } else {
         const saved = keptStock(p)
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, productPicture(p))
+        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, productPicture(p), undefined, p.id)
         if (madeFromParts(p)) rows[rows.length - 1]!.fromParts = true
       }
     }

@@ -47,12 +47,12 @@ const collections = computed(() => collectionsOf(commerce.products, channelId.va
 
 // A part number, on a store that sells parts: the product it numbers, among those search can find.
 const part = computed(() => {
-  if (!storefront.searchable.value || !storefront.sellsParts.value) return undefined
+  if (!storefront.searchable.value || !parts.value) return undefined
   return partNumberSearch(query.value, storefrontProducts(commerce.products, channelId.value), merchandising.searchRulesFor(channelId.value))
 })
 
-/** A store that sells parts asks for a part number too, with one of its own as the example. */
-const parts = computed(() => storefront.sellsParts.value)
+/** A store that sells parts, on a package that searches SKUs, asks for a part number too, with one of its own as the example. */
+const parts = computed(() => storefront.sellsParts.value && merchandising.serves(channelId.value, 'language_search'))
 const placeholder = computed(() => {
   if (!parts.value) return 'What are you looking for?'
   const example = storefrontProducts(commerce.products, channelId.value).map((p) => p.detail?.variantsList[0]?.sku || p.sku).find(Boolean)

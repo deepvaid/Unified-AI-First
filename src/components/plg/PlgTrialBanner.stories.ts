@@ -21,8 +21,9 @@ const meta = {
 \`PlgTrialBanner\` is the full-width shell banner that appears above the content area when a free
 trial is nearly over or has lapsed. Like \`PlgTrialChip\` it takes no props and reads
 \`usePlgStore\` directly, rendering nothing unless
-\`isTrial && ((isExpiring && !dismissed) || isExpired)\`. Amber while expiring (last 3 days), red
-once expired. "Talk to sales" opens \`PlgTalkToSalesDialog\`; "Upgrade" routes to the Plans page.
+\`isTrial && ((isExpiring && !dismissed) || isExpired)\`. Amber while expiring (last 3 days), with
+"Upgrade" (the Plans page) and "Talk to sales" (\`PlgTalkToSalesDialog\`). Red once expired, with "Choose a
+plan" and "See what is kept", which opens the trial-ended page; on that page itself it is hidden.
 
 **Use when:** mounted once in the app shell, above the router view — it's the high-urgency
 counterpart to the AppBar's \`PlgTrialChip\`.
@@ -43,7 +44,7 @@ so don't wrap it in your own \`v-if\`.
 - **Don't** pass props — it takes none.
 - **Don't** expect the dismissal to persist across a reload: \`dismissedThisSession\` is a
   module-scoped ref, so it survives unmount/remount within the shell but resets on page load.
-  Only the *expiring* state is dismissible — an expired trial always shows.
+  Only the *expiring* state is dismissible — an expired trial shows on every page but its own.
 
 ### A11y
 - **Provides:** the dismiss control is a real \`<button>\` with

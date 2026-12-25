@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { synthesize, synthesizeStream, TtsError } from './src/server/tts'
 import { generateReply, GeminiError } from './src/server/gemini'
+import { answerStoreBrief } from './src/server/storeBrief'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -142,6 +143,36 @@ export default defineConfig(({ mode }) => {
               res.statusCode = err instanceof GeminiError ? err.status : 500
               res.setHeader('Content-Type', 'application/json')
               res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'gemini failed' }))
+            }
+          })
+        },
+      },
+      // Dev parity for /api/store-brief (api/store-brief.ts): what the AI adds to a store Da Vinci is making.
+      {
+        name: 'store-brief-api-dev',
+        configureServer(server) {
+          server.middlewares.use('/api/store-brief', async (req, res) => {
+            if (req.method !== 'POST') {
+              res.statusCode = 405
+              res.end('Method Not Allowed')
+              return
+            }
+            try {
+              const chunks: Buffer[] = []
+              for await (const c of req) chunks.push(c as Buffer)
+              const { task, input } = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+              const result = await answerStoreBrief(task, input, {
+                apiKey: env.GEMINI_API_KEY || process.env.GEMINI_API_KEY,
+                model: env.GEMINI_MODEL || process.env.GEMINI_MODEL,
+              })
+              res.statusCode = 200
+              res.setHeader('Content-Type', 'application/json')
+              res.setHeader('Cache-Control', 'no-store')
+              res.end(JSON.stringify(result))
+            } catch (err) {
+              res.statusCode = err instanceof GeminiError ? err.status : 500
+              res.setHeader('Content-Type', 'application/json')
+              res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'store brief failed' }))
             }
           })
         },

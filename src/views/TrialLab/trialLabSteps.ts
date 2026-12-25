@@ -10,15 +10,16 @@ import type { TrialFamily } from './trialLabRoutes'
 export function stepLabelsFor(config: VariantConfig, family: TrialFamily = 'lab'): string[] {
   const steps = [config.signupForm === 'classic' ? 'Your details' : 'Create account']
   if (config.verifyBeforeEntry) steps.push('Verify email')
+  if (config.signupForm === 'live') steps.push('Set password')
   if (family === 'signup') return steps
   if (config.askNamesEarly) steps.push('About you')
   steps.push('Choose a goal', 'First task')
   return steps
 }
 
-export function stepIndexFor(config: VariantConfig, step: 'signup' | 'verify' | 'names' | 'goal' | 'task', family: TrialFamily = 'lab'): number {
+export function stepIndexFor(config: VariantConfig, step: 'signup' | 'verify' | 'password' | 'names' | 'goal' | 'task', family: TrialFamily = 'lab'): number {
   const labels = stepLabelsFor(config, family)
-  const map = { signup: config.signupForm === 'classic' ? 'Your details' : 'Create account', verify: 'Verify email', names: 'About you', goal: 'Choose a goal', task: 'First task' }
+  const map = { signup: config.signupForm === 'classic' ? 'Your details' : 'Create account', verify: 'Verify email', password: 'Set password', names: 'About you', goal: 'Choose a goal', task: 'First task' }
   const idx = labels.indexOf(map[step])
   return idx === -1 ? 1 : idx + 1
 }
