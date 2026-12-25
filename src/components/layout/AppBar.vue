@@ -764,6 +764,7 @@ const searchGroups = computed(() => {
 @media (max-width: 344px) {
   .appbar-utilities {
     gap: 0;
+    margin-inline-start: calc(-1 * var(--mp-space-8));
   }
 
   .appbar-create-btn {
