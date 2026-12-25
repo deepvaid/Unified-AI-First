@@ -360,12 +360,14 @@ type Tone = 'default' | 'playful' | 'premium' | 'short'
 
 const QUOTE_RE = /["“”]([^"“”]+)["“”]/g
 // Stops before the next clause so "called Cedar & Smoke by Local Artisan" yields the name only.
-const CALLED_RE = /\b(?:called|named|titled|call it|name it|rename it to)\s+(.+?)(?=\s*(?:[,.;!?]|$)|\s+(?:by|with|in|for|priced|at|costing|sizes?|colou?rs?)\b)/gi
+const CALLED_RE = /\b(?:called|named|titled|call it|name it|rename (?:it )?to|(?:name|title) (?:to|is|should be))\s+(.+?)(?=\s*(?:[,.;!?]|$)|\s+(?:by|with|in|for|priced|at|costing|sizes?|colou?rs?)\b)/gi
 const FRESH_NAME_RE = /["“”][^"“”]+["“”]|\b(?:called|named|titled)\s+\S/i
 const CREATE_VERB_RE = /\b(?:create|add|draft|make|write|list|build|new)\b/i
 const AUDIENCE_RE = /\b(women|ladies|men|kids|children|boys|girls|unisex)(?:['’]?s)?['’]?(?![a-z])/gi
 const TONE_RE = /\b(playful|fun|cheeky|premium|luxur(?:y|ious)|elevated|refined|short(?:er)?|concise|brief|punchy)\b/gi
-const PRICE_RE = /\$\s?(\d{1,6}(?:\.\d{1,2})?)|\b(\d{1,6}(?:\.\d{1,2})?)\s?(?:dollars|usd|aud|nzd)\b|\bpriced?\s+(?:at\s+)?(\d{1,6}(?:\.\d{1,2})?)\b/gi
+const PRICE_RE = /\$\s?(\d{1,6}(?:\.\d{1,2})?)|\b(\d{1,6}(?:\.\d{1,2})?)\s?(?:dollars|usd|aud|nzd)\b|\bpriced?\s+(?:(?:at|to|of|is|should be)\s+)?(\d{1,6}(?:\.\d{1,2})?)\b/gi
+/** "No price", "remove the price": said after a price, it takes it off again. */
+const NO_PRICE_RE = /\b(?:remove|delete|drop|clear|without|no|skip) (?:the |a |any )?price\b/gi
 const SIZE_RANGE_RE = /\bsizes?\s+(?:from\s+)?([a-z0-9.]+)\s*(?:-|–|to|through)\s*([a-z0-9.]+)/gi
 const SIZE_LIST_RE = /\bsizes?\s+((?:[a-z0-9.]+\s*(?:,|and|&|\/)\s*)+[a-z0-9.]+)/gi
 const SIZE_MENTION_RE = /\bsizes?\b|\bsized\b/i
@@ -378,6 +380,10 @@ const COLOURS = new Set([
   'indigo', 'rust', 'denim',
 ])
 
+/** "$1,299" → "$1299". The brief is read clause by clause, and a comma ends one: that price was drafted as $1.00. */
+const plainNumbers = (text: string): string =>
+  text.replace(/([$€£]\s?\d{1,3})((?:,\d{3})+)(?!\d)|\b(\d{1,3}(?:,\d{3})+)(?=\s?(?:dollars|usd|aud|nzd)\b)/gi, (all) => all.replace(/,/g, ''))
+
 function lastMatch(re: RegExp, text: string): RegExpExecArray | undefined {
   let last: RegExpExecArray | undefined
   re.lastIndex = 0
@@ -386,11 +392,21 @@ function lastMatch(re: RegExp, text: string): RegExpExecArray | undefined {
   return last
 }
 
+/**
+ * A dictated name has no capitals, and no comma before what the product is: "trail bell a bike bell" is a bike bell
+ * called Trail Bell. A name typed with a capital anywhere is kept as it was written.
+ */
+function asName(said: string): string {
+  if (said !== said.toLowerCase()) return said
+  const what = /^(.+?)\s+an?\s+(.+)$/.exec(said)
+  return titleCase(what && (detectKind(what[2]!) || CATEGORY_CUES.some((cue) => cue.test.test(what[2]!))) ? what[1]! : said)
+}
+
 function parseName(text: string): string | undefined {
   const quoted = lastMatch(QUOTE_RE, text)?.[1]?.trim()
   if (quoted) return quoted
   const called = lastMatch(CALLED_RE, text)?.[1]?.trim()
-  if (called) return called
+  if (called) return asName(called)
   // "Create a men's trail running shoe, Trail Runner Pro, with sizes" — a Title Case
   // clause after the first one is the product's name.
   const clauses = text.split(/[,;]/).map((s) => s.trim().replace(/[.!?]+$/, ''))
@@ -409,6 +425,7 @@ function cleanClause(clause: string, name: string | undefined): string {
   s = s.replace(/^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:(?:create|add|draft|make|write|list|set ?up|build|new)\b\s*)?(?:me\s+)?(?:(?:a|an|the|some|my|our)\b\s*)?(?:new\s+)?(?:(?:product\s+)?description\s+(?:for|of)\s+(?:(?:a|an|the|some|my|our)\b\s*)?|product\b\s*:?\s*(?:for\s+)?)?/i, '')
   s = s.replace(/(?:^|\s+)(?:called|named|titled|call it|name it)\b.*$/i, '')
   s = s.replace(/(?:^|\s+)(?:with|in|by|for|priced|at|costing|sizes?|colou?rs?)\b.*$/i, '')
+  s = s.replace(/[$€£]\s?\d[\d.]*/g, ' ')
   s = s.replace(AUDIENCE_RE, ' ')
   s = s.replace(/\s+/g, ' ').trim().toLowerCase()
   if (name && s === name.toLowerCase()) s = ''
@@ -421,7 +438,7 @@ function cleanClause(clause: string, name: string | undefined): string {
  * the first later clause that says what kind of product it is.
  */
 function parseDescriptor(text: string, name: string | undefined): string {
-  const clauses = text.split(/[,.;]/)
+  const clauses = text.split(/[,;]|\.(?!\d)/) // "$12.99" is one word, not the end of a sentence
   const first = cleanClause(clauses[0] ?? '', name)
   if (first) return first
   for (const clause of clauses.slice(1)) {
@@ -450,6 +467,8 @@ function parseTone(text: string): Tone {
 
 function parsePrice(text: string): string | undefined {
   const m = lastMatch(PRICE_RE, text)
+  const none = lastMatch(NO_PRICE_RE, text)
+  if (none && (!m || none.index > m.index)) return undefined
   const raw = m?.[1] ?? m?.[2] ?? m?.[3]
   return raw ? Number(raw).toFixed(2) : undefined
 }
@@ -458,6 +477,8 @@ function parseBrand(text: string, vocab: CatalogVocab): string | undefined {
   const lower = text.toLowerCase()
   const known = vocab.brands.filter((b) => b && b !== '—' && lower.includes(`by ${b.toLowerCase()}`))
   if (known.length) return known.sort((a, b) => lower.lastIndexOf(b.toLowerCase()) - lower.lastIndexOf(a.toLowerCase()))[0]
+  const set = lastMatch(/\bbrand(?:ed)?\s*(?::|(?:to|as|is|should be)\s)\s*["“]?([^"“”,.;]+?)["”]?(?=\s*(?:[,.;]|$)|\s+(?:and|with|for)\b)/gi, text)
+  if (set) return vocab.brands.find((b) => b.toLowerCase() === set[1]!.trim().toLowerCase()) ?? (set[1] === set[1]!.toLowerCase() ? titleCase(set[1]!.trim()) : set[1]!.trim())
   const m = lastMatch(/\bby\s+([A-Z][\w&'’.-]*(?:\s+(?:&\s+)?[A-Z][\w&'’.-]*)*)/g, text)
   return m?.[1]?.trim()
 }
@@ -485,7 +506,10 @@ function parseSizes(text: string): string[] | undefined {
     if (values) return values
   }
   if (list) {
-    const values = list[1]!.split(/\s*(?:,|\band\b|&|\/)\s*/).map((v) => v.trim().toUpperCase()).filter(Boolean)
+    const said = list[1]!.split(/\s*(?:,|\band\b|&|\/)\s*/).map((v) => v.trim()).filter(Boolean)
+    // "sizes S, M and L, black and grey": the colours after the sizes are not two more sizes.
+    const colour = said.findIndex((v) => COLOURS.has(v.toLowerCase()))
+    const values = (colour < 0 ? said : said.slice(0, colour)).map((v) => v.toUpperCase())
     if (values.length > 1) return values
   }
   return undefined
@@ -516,7 +540,18 @@ function parseColours(text: string): string[] {
     if (found.length) best = found
   }
   COLOUR_LEAD_RE.lastIndex = 0
+  // Or on their own between two commas: "sizes S to L, black and orange, $45".
+  if (!best.length) {
+    const alone = lower.split(/[,;.]|\b(?:in|colou?rs?)\b/).map((clause) => clause.split(/[^a-z]+/).filter((w) => w && w !== 'and' && w !== 'or'))
+    best = [...new Set(alone.filter((words) => words.length && words.every((w) => COLOURS.has(w))).flat())]
+  }
   return best.map(capitalize)
+}
+
+/** "Change the tag to Sale". */
+function parseTag(text: string): string | undefined {
+  const said = lastMatch(/\btag\s*(?::|(?:to|as|is|should be|it)\s)\s*["“]?([^"“”,.;]+?)["”]?(?=\s*(?:[,.;]|$)|\s+(?:and|with)\b)/gi, text)?.[1]?.trim()
+  return said ? (said === said.toLowerCase() ? capitalize(said) : said) : undefined
 }
 
 function parseAreas(prompt: string): Set<CatalogFieldKey> | null {
@@ -530,6 +565,21 @@ function parseAreas(prompt: string): Set<CatalogFieldKey> | null {
   return areas.size ? areas : null
 }
 
+/** How a change to the draft on screen begins. */
+const CHANGES_RE = /^(?:please\s+)?(?:(?:can|could) you\s+)?(?:make|set|change|add|remove|delete|drop|put|use|give|price|rename|call|name|title|brand|tag|category|it|its|it's|for|with|without|by|in|at|under|more|less|shorter|longer|only|also|and|sizes?|colou?rs?|no|the)\b/i
+const INSTEAD_RE = /^(?:(?:actually|instead|no|now|next|ok(?:ay)?|sorry|rather|i meant?|i want|let's do|then)\b[,.!]?\s+)+/i
+
+/** "Leather wallet, $45" after a helmet is another product, not a change to the helmet. */
+function namesAnother(previous: string, text: string): boolean {
+  const said = text.replace(INSTEAD_RE, '')
+  if (CHANGES_RE.test(said)) return false
+  const first = cleanClause(said.split(/[,;]|\.(?!\d)/)[0] ?? '', undefined)
+  const kind = detectKind(first)
+  if (!kind) return /^(?:an?|some)\s+(?!(?:bit|little|lot|touch|more|less|shorter|longer|different|new|better|higher|lower|cheaper|playful|premium|funnier)\b)/i.test(said)
+  const before = detectKind(previous)
+  return !before || before.kind.id !== kind.kind.id || singular(before.word) !== singular(kind.word)
+}
+
 /**
  * Create-mode refinement: a follow-up that doesn't name a new product ("make it for
  * women", "set the price to $129") is read together with the brief it refines.
@@ -537,7 +587,7 @@ function parseAreas(prompt: string): Set<CatalogFieldKey> | null {
 export function mergeBrief(previous: string | undefined, next: string): string {
   const text = next.trim()
   if (!previous) return text
-  const fresh = FRESH_NAME_RE.test(text) || (CREATE_VERB_RE.test(text) && detectKind(text) !== undefined)
+  const fresh = FRESH_NAME_RE.test(text) || (CREATE_VERB_RE.test(text) && detectKind(text) !== undefined) || namesAnother(previous, text)
   return fresh ? text : `${previous.trim().replace(/[.\s]+$/, '')}. ${text}`
 }
 
@@ -846,7 +896,8 @@ const CREATE_STEPS = ['Read your brief', 'Match catalog categories', 'Draft copy
 // ── Entry points ─────────────────────────────────────────────────────────────
 
 /** Create mode: a brief (optionally merged with refinements) → a full product draft. */
-export function generateCreateDraft(brief: string, vocab: CatalogVocab): CatalogGenOutcome {
+export function generateCreateDraft(said: string, vocab: CatalogVocab): CatalogGenOutcome {
+  const brief = plainNumbers(said)
   if (SIMULATED_TIMEOUT_RE.test(brief)) return { ok: false, code: 'timeout', message: TIMEOUT_MESSAGE, steps: CREATE_STEPS }
 
   const name = parseName(brief)
@@ -886,7 +937,7 @@ export function generateCreateDraft(brief: string, vocab: CatalogVocab): Catalog
     handle: slugify(title),
     description: buildDescription(copy),
     brand,
-    tag: kind.tag || 'New',
+    tag: parseTag(brief) ?? (kind.tag || 'New'),
     categories: uniqueCategories([...categoryAsk.names, ...inferCategories(kind, `${title} ${descriptor}`, vocab)]),
     collection: matchCollection(`${title} ${descriptor}`, vocab.collections),
     options: options.length ? options : undefined,
@@ -906,7 +957,9 @@ export function generateCreateDraft(brief: string, vocab: CatalogVocab): Catalog
   if (!price) gaps.push('price')
   if (!brand) gaps.push('brand')
   if (!draft.categories?.length) gaps.push('categories')
-  const notes: string[] = [...newCategoryNotes(categoryAsk.created)]
+  // Named, or the usual place for such a product: either way the shop has no such category yet.
+  const created = vocab.categories.length ? (draft.categories ?? []).filter((c) => !hasCategory(vocab.categories, c)) : categoryAsk.created
+  const notes: string[] = [...newCategoryNotes(created)]
   if (!name) notes.push(`“${title}” is a working title — you didn’t name the product.`)
   if (sizes && !explicitSizes) notes.push(`Standard size run (${sizeRange(sizes)}) — edit it in Variants if yours differs.`)
   else if (sizesAsked && !sizes) notes.push('No sizes yet — tell me which ones you sell.')
@@ -930,6 +983,8 @@ export function generateCreateDraft(brief: string, vocab: CatalogVocab): Catalog
   }
 }
 
+const FORM_ONLY_RE = /\b(?:set|change|make|update|edit|raise|lower|reduce|increase|drop|put|remove|add|rename)\b[^.]*?\b(price|cost|stock|sku|brand|status|name|title|sizes?|colou?rs?|variants?|images?|photos?|pictures?)\b/i
+
 /** Enrich and field modes: the product as it stands → suggestions for the fields asked about. */
 export function generateEnrichDraft(
   snapshot: ProductSnapshot,
@@ -946,7 +1001,14 @@ export function generateEnrichDraft(
         : ['Read the current product', 'Compare with your catalog', 'Draft suggestions']
   if (SIMULATED_TIMEOUT_RE.test(prompt)) return { ok: false, code: 'timeout', message: TIMEOUT_MESSAGE, steps }
 
+  // What this page's suggestions never touch is said, not passed over with suggestions for something else.
+  const fixed = ask === 'all' ? FORM_ONLY_RE.exec(prompt)?.[1]?.toLowerCase() : undefined
+  if (fixed && !parseAreas(prompt)) {
+    return { ok: false, code: 'no_changes', message: `I don’t change the ${fixed} of a product you already sell. Change it in the form; I can work on the description, categories, tag and search listing.`, steps }
+  }
+
   const name = snapshot.name.trim()
+  const tagAsk = ask === 'all' ? parseTag(prompt) : undefined
   const categoryAsk = parseCategoryAsk(prompt, vocab)
   // Named categories need no product name; inferring them does.
   const needsName = ask === 'categories' ? !categoryAsk.names.length && !snapshot.description.trim()
@@ -1004,7 +1066,7 @@ export function generateEnrichDraft(
   const suggested: CatalogDraft = {
     subtitle: snapshot.subtitle ? undefined : kind.subtitle,
     description,
-    tag: snapshot.tag || !kind.tag ? undefined : kind.tag,
+    tag: tagAsk ?? (snapshot.tag || !kind.tag ? undefined : kind.tag),
     categories: addedCategories.length ? [...snapshot.categories, ...addedCategories] : undefined,
     collection: snapshot.collection ? undefined : matchCollection(`${name} ${descriptor}`, vocab.collections),
     seoTitle: displayName ? buildSeoTitle(displayName, descriptor, snapshot.brand || undefined) : undefined,

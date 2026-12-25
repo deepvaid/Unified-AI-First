@@ -49,7 +49,7 @@ import type { CatalogGateAction } from '@/composables/catalogCopilotConfig'
 import { promptLengthBucket } from '@/composables/useCatalogCopilotAnalytics'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
-import { asksForNewProduct } from '@/davinci/promptRouting'
+import { asksForNewProduct, isAside } from '@/davinci/promptRouting'
 import { draftFollowUps, landingPrompts, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
 import {
   draftCountLabel,
@@ -784,11 +784,12 @@ function runGeneration(text: string, turnId: string) {
   }
   if (catalog.context) {
     const kind = intents.classify(text)
-    if (kind === 'product' || kind === 'fallback') {
+    if (kind === 'product' || (kind === 'fallback' && !isAside(text))) {
       runCatalogLane(text, gen, home)
       return
     }
-    catalog.exit()
+    // A question, or the way to a page, is answered here and leaves the draft as it is; another job ends it.
+    if (kind !== 'fallback') catalog.exit()
   }
 
   // Which lane answers, and what to show while it works — the rules are pure and unit-tested
@@ -832,7 +833,7 @@ const talkToSalesOpen = ref(false)
 const catalogGated = computed(() => !!catalog.context && !!catalog.gateReason)
 
 const composerPlaceholder = computed(() => {
-  if (catalogGated.value) return 'Drafting is unavailable — see the options above'
+  if (catalogGated.value) return catalog.gateReason === 'role' ? 'Your role can’t draft products' : 'Drafting is unavailable — see the options above'
   if (isTyping.value) return 'Queue a follow-up…'
   if (catalog.context?.mode === 'create') return 'Describe the product, or refine the draft…'
   if (catalog.context) return 'Ask for a change…'
@@ -891,8 +892,12 @@ function runCatalogLane(text: string, gen: number, home: ThreadHome) {
 }
 
 function pushCatalogDraft(outcome: CatalogGenSuccess) {
-  if (!catalog.context) return
+  if (!catalog.context) {
+    messages.value.push({ id: makeId('a'), role: 'assistant', text: 'I stopped drafting because that page was closed. Open the product again and ask once more.' })
+    return
+  }
   catalog.closeOpenDrafts('superseded')
+  catalog.draftShown()
   messages.value.push(catalogDraftMessage(outcome, catalog.context))
   chatMode.value = true
   maybeSpeak(outcome.explanation)
@@ -976,7 +981,7 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
   if (result.ok) {
     catalog.markDraft(card.draftId, 'applied', keys)
   } else if (result.reason === 'navigation') {
-    pushToast({ title: 'Nothing was applied', sub: 'You stayed on this page, so no credits were used.' })
+    pushToast({ tone: 'info', title: 'Nothing was applied', sub: 'You stayed on this page, so no credits were used.' })
   }
   // A gate reason: the store has already posted the gate card.
 }
@@ -984,6 +989,7 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
 function onCatalogDiscard(card: CatalogDraftProps) {
   if (card.status !== 'draft') return
   catalog.markDraft(card.draftId, 'discarded')
+  catalog.finishDraft()
   catalog.track('MCC - Da Vinci Catalog - Discarded', { mode: card.mode, had_draft: true })
 }
 

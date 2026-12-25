@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { asksForNewProduct, classifyIntent, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
+import { asksForNewProduct, classifyIntent, isAside, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
 import { allTours } from '../../src/tour/tour.ts'
 import { ctx, SERVICE_ONLY_METRICS } from './fixtures.ts'
 
@@ -388,4 +388,9 @@ test('taking a widget off a dashboard is not asking for one more', () => {
     const route = lane(text, { hasDashboard: true })
     assert.ok(!(route.lane === 'navigate' && route.cannot), text)
   }
+})
+
+test('while a product is drafted, a question or the way to a page is not a change to the draft', () => {
+  for (const text of ['What are my top selling products?', 'Take me to orders', 'How do I import products?', 'thanks', 'show me around', 'Goodbye']) assert.ok(isAside(text), text)
+  for (const text of ['make it shorter', 'Can you make it shorter?', 'How about a funnier tone?', 'Set the price to $129', 'Leather wallet, $45', 'in black']) assert.ok(!isAside(text), text)
 })
