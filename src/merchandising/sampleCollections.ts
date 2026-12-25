@@ -1,17 +1,18 @@
 // What the sample stores' collections hold (src/stores/useMerchandising.ts names them): Atlas Outfitters'
-// over the shop's catalogue, Fashion Boutique's over its own pieces. Pure — tests/merchandising/sampleCollections.test.ts.
+// over the shop's catalogue, Fashion Boutique's over its own pieces. Pure — tests/merchandising/storeApp.test.ts.
 import { CATALOGUE } from '../business/catalogue.ts'
 
 export interface CollectionProduct {
+  id: string
   title: string
   category: string
   tags: string[]
   compareAt?: number
 }
 
-/** The best sellers: the 8 that sell most often, and the 8 that bring in most. */
+/** The best sellers: the 8 that sell most often, and the 8 that bring in most. By id, which a product keeps when it is renamed. */
 const topBy = (score: (item: (typeof CATALOGUE)[number]) => number): string[] =>
-  [...CATALOGUE].sort((a, b) => score(b) - score(a)).slice(0, 8).map((item) => item.name)
+  [...CATALOGUE].sort((a, b) => score(b) - score(a)).slice(0, 8).map((item) => `p${CATALOGUE.indexOf(item) + 1}`)
 const BEST_SELLERS = new Set([...topBy((item) => item.demand), ...topBy((item) => item.demand * item.price)])
 
 const inCategory = (...names: string[]) => (p: CollectionProduct) => names.includes(p.category)
@@ -34,7 +35,7 @@ const HOLDS: Record<string, (p: CollectionProduct) => boolean> = {
   c11: onSale,
   c12: inCategory('Safety & Lights'),
   c13: inCategory('Parts & Service'),
-  c14: (p) => BEST_SELLERS.has(p.title),
+  c14: (p) => BEST_SELLERS.has(p.id),
   fc1: titled(/dress/i),
   fc2: inCategory('Outerwear'),
   fc3: tagged('new'),

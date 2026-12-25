@@ -23,7 +23,7 @@ export function useCollectionIssues() {
     const undo = store.settleIssue(collection.id, issue)
     const done = {
       unsupported: `${collection.name} keeps its products. ${platform.value} no longer changes them.`,
-      moved: issue.kind === 'moved' ? `${collection.name} is shown at /${issue.to}.` : '',
+      moved: issue.kind === 'moved' ? `${collection.name} now has the address /${issue.to}.` : '',
       differs: `${collection.name} holds what ${platform.value} has.`,
       empty: `${collection.name} is turned off.`,
     }[issue.kind]

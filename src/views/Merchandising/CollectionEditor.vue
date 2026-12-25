@@ -63,7 +63,7 @@ const savedSnapshot = ref(JSON.stringify(draft.value))
 const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value)
 const canSave = computed(() => dirty.value && !!draft.value.pageUrl.trim())
 
-const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, {
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value), {
   title: 'Leave collection editor?',
   message: 'You have unsaved changes to this collection. Leaving now will discard them.',
 })
@@ -133,7 +133,7 @@ function save() {
     </MpPageHeader>
 
     <div v-if="issues.length" class="d-flex flex-column ga-3">
-      <MerchCollectionIssue v-for="issue in issues" :key="issue.kind" :issue="issue" :text="textOf(issue)" :name-of="nameOf" @settle="onSettle(issue)" />
+      <MerchCollectionIssue v-for="issue in issues" :key="issue.kind" :issue="issue" :text="textOf(issue)" :name-of="nameOf" :no-action="issue.kind === 'not_in_search' && store.syncStateFor(links.channelId.value) === 'missing'" @settle="onSettle(issue)" />
     </div>
 
     <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Collection configuration tabs" />

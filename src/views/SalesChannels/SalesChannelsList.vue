@@ -26,6 +26,7 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { CONNECTOR, marketplaceFor } from '@/marketplace/catalog'
 import { salesAtLocations, salesByChannel } from '@/commerce/channelSales'
 import { localDateKey } from '@/utils/localDate'
+import { syncWords } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,6 +53,9 @@ const accountId = computed(() => {
 // A web store with a report sold what its own page says, a demo store's stated revenue included; any other, its orders.
 const commerce = useCommerceStore()
 const merchandising = useMerchandisingStore()
+/** Merchandising says when a store's products are missing from search; so does this list. */
+const missingFromSearch = (channel: SalesChannel): boolean => channel.type === 'web_store' && merchandising.syncStateFor(channel.id) === 'missing'
+const needsAttention = (channel: SalesChannel): boolean => channel.health !== 'healthy' || channel.status !== 'connected' || missingFromSearch(channel)
 const soldBy = (channel: SalesChannel) => {
   if (channel.offlineStore) return salesAtLocations(commerce.posOrders, from, channel.offlineStore.locationIds)
   return (channel.type === 'web_store' ? merchandising.reportFor(channel.id)?.snapshot.revenue : undefined) ?? sales.value.get(channel.id) ?? 0
@@ -70,7 +74,7 @@ const tabs = computed(() => [
   { label: 'Web Stores', key: 'web_store', count: channels.value.filter((channel) => channel.type === 'web_store').length },
   { label: 'Offline Stores', key: 'offline_store', count: channels.value.filter((channel) => channel.type === 'offline_store').length },
   { label: 'Marketplaces', key: 'marketplace', count: channels.value.filter((channel) => channel.type === 'marketplace').length },
-  { label: 'Needs attention', key: 'attention', count: channels.value.filter((channel) => channel.health !== 'healthy' || channel.status !== 'connected').length },
+  { label: 'Needs attention', key: 'attention', count: channels.value.filter(needsAttention).length },
 ])
 
 /** The card is named for the tab it lists. */
@@ -97,7 +101,7 @@ const filteredChannels = computed(() => {
       if (activeTab.value === 'web_store' && channel.type !== 'web_store') return false
       if (activeTab.value === 'offline_store' && channel.type !== 'offline_store') return false
       if (activeTab.value === 'marketplace' && channel.type !== 'marketplace') return false
-      if (activeTab.value === 'attention' && channel.health === 'healthy' && channel.status === 'connected') return false
+      if (activeTab.value === 'attention' && !needsAttention(channel)) return false
       if (!query) return true
       return [
         channel.name,
@@ -171,6 +175,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
   if (channel.status === 'sync_issue') return { label: 'Sync issue', tone: 'danger' }
   if (channel.status === 'needs_setup') return { label: 'Needs setup', tone: 'warning' }
   if (channel.status === 'draft') return { label: 'Draft', tone: 'default' }
+  if (missingFromSearch(channel)) return { label: syncWords('missing', merchandising.missingFor(channel.id)), tone: 'warning' }
   if (channel.health === 'attention') return { label: 'Needs attention', tone: 'warning' }
   if (channel.health === 'incomplete') return { label: 'Incomplete', tone: 'warning' }
   return { label: 'Healthy', tone: 'success' }

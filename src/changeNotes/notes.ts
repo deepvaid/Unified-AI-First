@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-pin-health',
+    date: '2026-12-25',
+    title: 'Pins that no longer work say so, and earlier pins come back',
+    body: 'A pin on a product that is deleted, sold out or no longer in the collection is flagged, with a product to pin in its place. Shoppers do not get it as a pin meanwhile. History keeps the last ten saves of a rule, and Restore puts one back.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingChannelDefaults', params: { channelId: 'shopify-fashion' } },
+  },
+  {
     id: 'merchandising-collection-health',
     date: '2026-12-25',
     title: 'Collections say when they no longer match the store',
@@ -42,7 +50,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'merchandising-one-sync-truth',
     date: '2026-12-25',
     title: 'Merchandising: one answer on a store’s sync, and changes that stay',
-    body: 'Every page says the same of a store’s sync, and Connection & sync has Sync now. Pins, rules and collections made on Atlas Outfitters and the other stores are still there after a refresh. A collection offers only its own products to pin.',
+    body: 'Every Merchandising page says the same of a store’s sync, and Connection & sync has Sync now. Pins, rules and collections made on Atlas Outfitters and the other stores are still there after a refresh. A collection offers only its own products to pin.',
     area: 'Commerce',
     to: { name: 'MerchandisingChannelProductSync', params: { channelId: 'retest-sales-notification' } },
   },
