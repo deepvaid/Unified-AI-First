@@ -222,7 +222,7 @@ const STATES = {
     for (const [question, part, wanted] of [
       ['Take me to orders', /Open Sales Orders|Open/, 'a button to the page'],
       ["How's revenue this week?", /Avg order value/i, 'the figures'],
-      ['Build a VIP segment', /Save segment|Save/, 'the segment to save'],
+      ['Build a VIP segment', /Save Segment|Open segments/i, 'the segment'],
       ['Draft a flash sale campaign for my VIP customers', /Continue with a draft/, 'the campaign check'],
     ]) {
       const count = (await texts(page)).length

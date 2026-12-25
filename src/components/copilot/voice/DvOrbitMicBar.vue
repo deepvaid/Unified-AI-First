@@ -54,7 +54,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 0 28px;
+  padding: var(--mp-space-8) 0 var(--mp-space-28);
   flex: none;
 }
 
@@ -119,9 +119,9 @@ const emit = defineEmits<{
 
 .dv-orbit-micbar__ghost {
   position: absolute;
-  right: 32px;
-  width: 40px;
-  height: 40px;
+  right: var(--mp-space-32);
+  width: var(--mp-component-control-height);
+  height: var(--mp-component-control-height);
   border-radius: 50%;
   border: 1px solid var(--dv-orbit-line);
   background: transparent;

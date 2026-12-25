@@ -167,6 +167,8 @@ const startShowing = computed(() => audioBlocked.value && !busy.value && !hasThr
 // Muted start keeps the page as it is; the other two cover the mic and message box until the click.
 const mutedStart = computed(() => startShowing.value && startVariant.value === 'muted')
 const startCovers = computed(() => startShowing.value && startVariant.value !== 'muted')
+// The mic and the message box are on the page: the orb's ring frames the mic, clear of everything else.
+const orbFramesMic = computed(() => !welcomeVisible.value && !startCovers.value && !namePromptOpen.value)
 
 // ── The visitor's name ───────────────────────────────────────────────────────
 // The link's first screen (DvVisitorWelcome), once per tab: what to call the visitor, and how they want to
@@ -244,7 +246,11 @@ async function refreshDebug() {
   }
   debugLive.value = { window: `${window.innerWidth}×${window.innerHeight}`, ...voice.diagnostics(), mic }
 }
-// Short microcopy under the central mic — invites at rest, mirrors state when busy/live.
+// The words being spoken, as a caption. An answer in the thread is already on screen: only the greeting is not.
+const spokenLine = computed(() =>
+  (hasThread.value && captionText.value !== greetingText.value ? '' : captionText.value) || 'Speaking…',
+)
+// Short microcopy beside the mic — invites at rest, mirrors state when busy/live.
 const stageHint = computed(() => {
   if (liveActive.value) {
     switch (voice.state.value) {
@@ -253,13 +259,13 @@ const stageHint = computed(() => {
       case 'thinking':
         return 'Thinking…'
       case 'speaking':
-        return captionText.value || 'Speaking…'
+        return spokenLine.value
       default:
         return 'Starting…'
     }
   }
   if (voice.state.value === 'thinking') return 'Thinking…'
-  if (voice.state.value === 'speaking') return captionText.value || 'Speaking…'
+  if (voice.state.value === 'speaking') return spokenLine.value
   if (mutedStart.value) return typedGreeting.value
   // Said in the line itself: the reason used to sit in a tooltip on the mic, which a phone never shows.
   return voice.sttSupported ? 'Tap to talk' : 'Voice input is not available in this browser. Type below.'
@@ -1211,6 +1217,7 @@ function onOnboardingAction(action: string, readiness: CampaignOnboardingProps) 
 
 function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   if (payload.card.type === 'insight' && payload.card.props.ask) return sendText(payload.card.props.ask)
+  if (payload.action.startsWith('ask:')) return sendText(payload.action.slice('ask:'.length))
   if (payload.card.type === 'campaign') {
     const { brief, draftId: ofCard } = payload.card.props
     const pressed = { accountId: accountId.value, brief, draftId: ofCard }
@@ -1431,7 +1438,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="page" class="dvx" :data-orb-state="voice.state.value" :data-live="liveActive">
+  <div
+    ref="page"
+    class="dvx"
+    :class="{ 'dvx--framed': orbFramesMic }"
+    :style="tipClear > 0 ? { '--dvx-tip-clear': `${tipClear}px` } : undefined"
+    :data-orb-state="voice.state.value"
+    :data-live="liveActive"
+  >
     <!-- Diagnostic overlay (append ?debug=1) — voice path visibility without DevTools -->
     <div v-if="showDebug" class="dvx__debug">
       <div><strong>Da Vinci voice debug</strong></div>
@@ -1529,8 +1543,7 @@ onBeforeUnmount(() => {
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
     <div
       class="dvx__center"
-      :class="{ 'dvx__center--thread': hasThread && !namePromptOpen, 'dvx__center--tipped': tipClear > 0 }"
-      :style="tipClear > 0 ? { '--dvx-tip-clear': `${tipClear}px` } : undefined"
+      :class="{ 'dvx__center--thread': hasThread && orbFramesMic }"
       :inert="settling"
     >
       <h1 v-if="!namePromptOpen && !welcomeVisible && !(startShowing && startVariant === 'welcome')" class="d-sr-only">Da Vinci</h1>
@@ -1558,10 +1571,10 @@ onBeforeUnmount(() => {
 
         <div class="d-flex flex-wrap ga-3">
           <v-btn
+            color="primary"
             variant="flat"
             size="large"
             prepend-icon="mic"
-            class="dvx__welcome-primary"
             :disabled="!voice.sttSupported"
             @click="enableVoiceOnboarding"
           >
@@ -1599,7 +1612,7 @@ onBeforeUnmount(() => {
         <h1 id="dvx-start-title" class="dvx__welcome-title">Meet Da Vinci</h1>
         <p class="dvx__welcome-copy">Ask about your store out loud and get answers, charts and drafts.</p>
         <div class="d-flex flex-wrap align-center ga-3">
-          <v-btn variant="flat" size="large" prepend-icon="mic" class="dvx__welcome-primary" @click="startGreeting()">
+          <v-btn color="primary" variant="flat" size="large" prepend-icon="mic" @click="startGreeting()">
             Begin conversation
           </v-btn>
           <v-btn variant="text" size="large" @click="typeInstead()">Type instead</v-btn>
@@ -1629,12 +1642,8 @@ onBeforeUnmount(() => {
           class="dvx__turn"
           :class="msg.role === 'user' ? 'dvx__turn--user' : 'dvx__turn--ai'"
         >
-          <span class="dvx__role">{{ msg.role === 'user' ? 'You' : 'Da Vinci' }}</span>
-          <DvToolSteps
-            v-if="msg.toolSteps?.length"
-            class="dvx__steps"
-            :steps="msg.toolSteps.map((label) => ({ label, status: 'done' as const }))"
-          />
+          <!-- The side and the bubble say who speaks; the words are for a screen reader. -->
+          <span class="d-sr-only">{{ msg.role === 'user' ? 'You' : 'Da Vinci' }}</span>
           <p v-if="msg.text" class="dvx__msg">{{ msg.text }}</p>
           <!-- Product drafts are worked on in the drawer, beside the product form: here they are a line. -->
           <p v-for="line in catalogLines(msg)" :key="line" class="dvx__msg">{{ line }}</p>
@@ -1670,6 +1679,10 @@ onBeforeUnmount(() => {
             class="dvx__cards"
             @action="onSetupAction"
           />
+          <DvToolSteps
+            v-if="msg.toolSteps?.length"
+            :steps="msg.toolSteps.map((label) => ({ label, status: 'done' as const }))"
+          />
           <div v-if="intentCardsFor(msg)?.quickReplies?.length && repliesLive(messages, msg)" class="dvx__quick">
             <button
               v-for="reply in intentCardsFor(msg)!.quickReplies"
@@ -1690,8 +1703,8 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- Focal voice control — small mic centered in the orb -->
-      <div v-if="!welcomeVisible && !startCovers && !namePromptOpen" class="dvx__stage">
+      <!-- Focal voice control — inside the orb's ring, or beside the message box once there is a thread -->
+      <div v-if="orbFramesMic" class="dvx__stage">
         <button
           type="button"
           class="dvx__centermic"
@@ -1716,52 +1729,54 @@ onBeforeUnmount(() => {
         </button>
         <!-- What the hint shows, for a screen reader: the state only, not every word being heard. -->
         <p class="d-sr-only" role="status">{{ stateSaid }}</p>
-        <p
-          class="dvx__hint"
-          aria-hidden="true"
-          :class="{
-            'dvx__hint--live': liveActive && voice.state.value === 'listening',
-            'dvx__hint--caption': (voice.state.value === 'speaking' && !!captionText) || mutedStart,
-          }"
-        >
-          {{ stageHint }}
-        </p>
-        <!-- First open, "muted start": the page is already going; this only says why it is silent. -->
-        <button v-if="mutedStart" type="button" class="dvx__start dvx__live-btn" @click="startGreeting()">
-          <v-icon size="16">volume-x</v-icon>
-          Sound is off · tap anywhere
-        </button>
-        <p v-if="voiceRecoveryMessage" class="dvx__mic-notice text-caption text-error mb-0" role="alert">
-          {{ voiceRecoveryMessage }}
-        </p>
-        <!-- The microphone being heard on is silent, or Da Vinci moved to one that is not (useDaVinciVoice). -->
-        <p
-          v-else-if="voice.micNotice.value"
-          class="dvx__mic-notice text-caption mb-0"
-          :class="voice.micNotice.value.tone === 'warning' ? 'text-error' : 'text-medium-emphasis'"
-          role="status"
-        >
-          {{ voice.micNotice.value.text }}
-        </p>
-        <!-- "Voice off" is remembered between visits and silences the greeting and every reply. Nothing on
-             the page said so, and the top-right button's label reads like something to press. -->
-        <p v-else-if="voice.muted.value" class="dvx__mic-notice text-caption text-medium-emphasis mb-0" role="status">
-          Voice is off, so Da Vinci won’t speak. Switch it on at the top right.
-        </p>
-        <div v-if="liveActive || voice.state.value === 'speaking'" class="dvx__live-controls">
-          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="interrupt">
-            <v-icon size="16">square</v-icon>
-            Interrupt
+        <div class="dvx__state">
+          <p
+            class="dvx__hint"
+            aria-hidden="true"
+            :class="{
+              'dvx__hint--live': liveActive && voice.state.value === 'listening',
+              'dvx__hint--caption': (voice.state.value === 'speaking' && !!captionText) || mutedStart,
+            }"
+          >
+            {{ stageHint }}
+          </p>
+          <!-- First open, "muted start": the page is already going; this only says why it is silent. -->
+          <button v-if="mutedStart" type="button" class="dvx__start dvx__live-btn" @click="startGreeting()">
+            <v-icon size="16">volume-x</v-icon>
+            Sound is off · tap anywhere
           </button>
-          <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
-            <v-icon size="16">x</v-icon>
-            End conversation
-          </button>
+          <p v-if="voiceRecoveryMessage" class="dvx__mic-notice text-error mb-0" role="alert">
+            {{ voiceRecoveryMessage }}
+          </p>
+          <!-- The microphone being heard on is silent, or Da Vinci moved to one that is not (useDaVinciVoice). -->
+          <p
+            v-else-if="voice.micNotice.value"
+            class="dvx__mic-notice mb-0"
+            :class="voice.micNotice.value.tone === 'warning' ? 'text-error' : 'text-medium-emphasis'"
+            role="status"
+          >
+            {{ voice.micNotice.value.text }}
+          </p>
+          <!-- "Voice off" is remembered between visits and silences the greeting and every reply. Nothing on
+               the page said so, and the top-right button's label reads like something to press. -->
+          <p v-else-if="voice.muted.value" class="dvx__mic-notice text-medium-emphasis mb-0" role="status">
+            Voice is off, so Da Vinci won’t speak. Switch it on at the top right.
+          </p>
+          <div v-if="liveActive || voice.state.value === 'speaking'" class="dvx__live-controls">
+            <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="interrupt">
+              <v-icon size="16">square</v-icon>
+              Interrupt
+            </button>
+            <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
+              <v-icon size="16">x</v-icon>
+              End conversation
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- Text composer (secondary) — type any time -->
-      <div v-if="!welcomeVisible && !startCovers && !namePromptOpen" class="dvx__composer">
+      <div v-if="orbFramesMic" class="dvx__composer">
         <form class="dvx__inputrow" @submit.prevent="onSend">
           <input
             v-model="inputText"
@@ -1786,7 +1801,7 @@ onBeforeUnmount(() => {
         <div v-if="tourOffered" class="dvx__starters">
           <span class="dvx__starters-label">A tour for you</span>
           <div class="dvx__chips">
-            <v-btn variant="flat" size="large" prepend-icon="route" class="dvx__welcome-primary" @click="tourNav.start()">
+            <v-btn color="primary" variant="flat" size="large" prepend-icon="route" @click="tourNav.start()">
               Start the {{ tour.tour!.name }}
             </v-btn>
             <v-btn variant="text" size="large" @click="tour.end()">Not now</v-btn>
@@ -1794,7 +1809,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="!hasThread" class="dvx__starters">
           <span class="dvx__starters-label">{{ voice.sttSupported ? 'Try saying' : 'Try asking' }}</span>
-          <div class="dvx__chips">
+          <div class="dvx__chips dvx__chips--strip">
             <button
               v-for="chip in STARTERS"
               :key="chip.value"
@@ -1851,10 +1866,19 @@ onBeforeUnmount(() => {
 }
 
 .dvx {
-  /* prototype micro-label character without shipping a new font */
-  --dvx-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
-  /* The thread's card measure — a measure sizes a surface to its content, so it stays off the spacing scale. */
-  --dvx-card-measure: 430px;
+  /* One measure for the conversation: its text, its cards and the message box (a measure sizes a surface to its
+     content, so it stays off the spacing scale). */
+  --dvx-measure: 600px;
+  --dvx-gutter: var(--mp-space-20);
+  /* The top bar, or the "New here?" tip where it hangs over the column (a phone): the page starts under it. */
+  --dvx-head: max(var(--dvx-bar), calc(var(--dvx-tip-clear, 0px) + var(--mp-component-coachmark-offset)));
+  --dvx-bar: calc(var(--mp-layout-appbarHeight) + var(--mp-space-16));
+  /* The orb's ring and where it stands. The mic, its state and its buttons are laid out inside it, and the message
+     box and the suggestions under it, so nothing is read across the ring. `--dvx-below` is the room those take. */
+  --dvx-below: 270px;
+  --dvx-spare: calc(100dvh - var(--dvx-head) - var(--dvx-below));
+  --dvx-ring: clamp(250px, var(--dvx-spare), min(500px, 88vw));
+  --dvx-ring-top: calc(var(--dvx-head) + max(0px, (var(--dvx-spare) - var(--dvx-ring)) / 2));
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -1864,10 +1888,26 @@ onBeforeUnmount(() => {
 
 .dvx__backdrop {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
   z-index: 0;
   pointer-events: none;
-  transition: opacity var(--dur-slow) var(--ease);
+  transition:
+    opacity var(--dur-slow) var(--ease),
+    top var(--dur-slow) var(--ease);
+}
+
+/* The engine draws the ring at 0.65 of its canvas's shorter side: the canvas is sized from the ring, and its dust
+   fades out before the canvas ends. */
+.dvx--framed .dvx__backdrop {
+  --dvx-canvas: calc(var(--dvx-ring) / 0.65);
+  top: calc(var(--dvx-ring-top) + var(--dvx-ring) / 2);
+  width: max(100vw, var(--dvx-canvas));
+  height: var(--dvx-canvas);
+  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
 }
 
 .dvx__orb {
@@ -1906,7 +1946,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 0 clamp(22px, 4vw, 48px);
-  min-height: 72px;
+  min-height: var(--dvx-bar);
 }
 
 .dvx__wordmark {
@@ -1984,115 +2024,128 @@ onBeforeUnmount(() => {
   padding: 96px 22px 30px;
 }
 
-.dvx__center--thread {
-  justify-content: flex-end;
-  padding-bottom: 34px;
+/* The mic is in the ring, and what is under the ring follows it. */
+.dvx--framed .dvx__center {
+  justify-content: flex-start;
+  gap: var(--mp-space-20);
+  padding: var(--dvx-ring-top) var(--dvx-gutter) var(--mp-space-20);
+  overflow: hidden auto;
 }
 
-/* The "New here?" tip is over the column (a phone): start below it while it is open. */
-.dvx__center--tipped {
-  padding-top: calc(var(--dvx-tip-clear) + var(--mp-component-coachmark-offset));
+/* A conversation: the thread takes the height there is, over the state of the mic and one row with the mic and the
+   message box. All of it on one measure. */
+.dvx--framed .dvx__center--thread {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mp-space-12);
+  padding-block-start: var(--dvx-head);
+  padding-inline: max(var(--dvx-gutter), (100% - var(--dvx-measure)) / 2);
+  overflow: hidden;
+}
+
+.dvx__center--thread .dvx__stage,
+.dvx__center--thread .dvx__composer {
+  display: contents;
 }
 
 /* ─── Thread (diffusion field over the orb) ───────────────────────────── */
 /* Shell carries the diffusion field; the thread scrolls INSIDE it so the
    feathered pseudo-layers aren't clipped by an overflow container. */
 .dvx__thread-shell {
-  width: min(640px, 92vw);
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: 52vh;
+  grid-column: 1 / -1;
+  align-self: end;
+  min-width: 0;
+  max-height: 100%;
   display: flex;
-  position: relative;
+  flex-direction: column;
 }
 
-/* More of the thread is under its lower edge: it fades out there, with the way down on top. */
+/* Where there is no free space beside the thread, the frost has nowhere to fade out sideways and the ring crossed the
+   text at both edges: here it spans the window, fading in above the thread. */
+@media (max-width: 900px) {
+  .dvx__thread-shell::before {
+    display: none;
+  }
+
+  .dvx__thread-shell::after {
+    inset: calc(-1 * var(--mp-space-80)) calc(50% - 50vw) calc(-2 * var(--mp-space-80));
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 64%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--mp-space-80));
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--mp-space-80));
+  }
+}
+
+/* More of the thread is under its lower edge: it fades out there, over the way down. */
 .dvx__thread--more {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mp-space-64)), transparent);
+  --dvx-fade-end: var(--mp-space-48);
 }
 
 .dvx__more {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
+  flex: none;
+  align-self: center;
 }
 
 .dvx__thread {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
-  width: 100%;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-24);
-  padding: var(--mp-space-16) var(--mp-space-20);
+  padding-block: var(--mp-space-16) var(--mp-space-12);
   scrollbar-width: thin;
+  /* What has scrolled up dissolves under the top bar. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--mp-space-16) calc(100% - var(--dvx-fade-end, 0px)),
+    transparent
+  );
 }
 
 .dvx__turn {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--mp-space-8);
   animation: dvx-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.dvx__turn--user {
-  align-items: flex-end;
-}
-
-.dvx__role {
-  font-family: var(--dvx-mono);
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-medium);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  /* `--dv-muted` is a muted SURFACE (near-white in light, near-black in dark): as a text colour it made
-     the "Da Vinci" label invisible in both themes. */
-  color: var(--dv-text-secondary);
-}
-
-.dvx__turn--user .dvx__role {
-  color: var(--dv-accent);
 }
 
 .dvx__msg {
   overflow-wrap: anywhere; /* a pasted web address wraps instead of widening the thread */
-  font-size: var(--mp-fontSize-14);
-  line-height: 1.55;
-  max-width: 90%;
+  font-size: var(--mp-fontSize-15);
+  line-height: var(--mp-lineHeight-normal);
   margin: 0;
 }
 
+/* What was asked stands on the other side, in a quiet bubble. */
 .dvx__turn--user .dvx__msg {
-  font-weight: var(--mp-fontWeight-medium);
-  text-align: right;
+  align-self: flex-end;
+  max-width: var(--mp-component-bubble-maxWidth);
+  padding: var(--mp-component-bubble-paddingBlock) var(--mp-component-bubble-paddingInline);
+  border: 1px solid var(--dv-border);
+  border-radius: var(--mp-component-bubble-radius);
+  border-end-end-radius: var(--mp-component-bubble-tailRadius);
+  background: rgb(var(--v-theme-surface));
   color: var(--dv-text-primary);
 }
 
-.dvx__cards {
+.dvx__cards,
+.dvx__drafts {
   width: 100%;
-  max-width: var(--dvx-card-measure);
   margin-top: var(--mp-space-4);
-}
-
-/* Tool steps and widget drafts share the thread's card measure. */
-.dvx__steps {
-  max-width: var(--dvx-card-measure);
 }
 
 .dvx__drafts {
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-10);
-  width: 100%;
-  max-width: var(--dvx-card-measure);
-  margin-top: var(--mp-space-4);
 }
 
 .dvx__rationale {
   margin: 0;
-  font-size: var(--mp-fontSize-12);
+  font-size: var(--mp-fontSize-13);
   line-height: 1.5;
   color: var(--dv-text-secondary);
 }
@@ -2123,15 +2176,6 @@ onBeforeUnmount(() => {
   letter-spacing: var(--mp-letterSpacing-tight);
 }
 
-/* Ink capsule CTA — same treatment as the signup's primary button */
-.dvx__welcome-primary {
-  background: var(--dv-ink) !important;
-  color: rgb(var(--v-theme-surface)) !important;
-  border-radius: var(--mp-radius-8) !important;
-  font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: 0;
-}
-
 .dvx__welcome-copy {
   margin: var(--mp-space-16) 0 var(--mp-space-24);
   color: var(--dv-text-secondary);
@@ -2141,15 +2185,15 @@ onBeforeUnmount(() => {
 
 .dvx__welcome-disclosure {
   color: var(--dv-text-secondary);
-  font-size: var(--mp-fontSize-11);
+  font-size: var(--mp-fontSize-12);
   line-height: 1.5;
-  max-width: 46ch;
+  max-width: 60ch;
 }
 
 /* ─── Composer ────────────────────────────────────────────────────────── */
 .dvx__composer {
   position: relative;
-  width: min(560px, 92vw);
+  width: min(var(--dvx-measure), 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2162,9 +2206,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--mp-space-6);
   margin: 0;
-  padding: var(--mp-space-2) var(--mp-space-10);
-  border-radius: var(--mp-radius-full);
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
   color: var(--dv-text-secondary);
   font-size: var(--mp-fontSize-13);
 }
@@ -2187,18 +2228,43 @@ onBeforeUnmount(() => {
 
 /* ─── Stage: focal mic centered in the orb ────────────────────────────────── */
 .dvx__stage {
+  flex: none;
+  width: var(--dvx-ring);
+  height: var(--dvx-ring);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--mp-space-14);
+  justify-content: center;
+  gap: var(--mp-space-16);
   text-align: center;
+}
+
+/* What the mic is doing, in words, and the buttons that go with it. */
+.dvx__state {
+  /* Inside the ring, where it is widest: a caption keeps clear of the curve. */
+  max-width: 72%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mp-space-12);
+}
+
+/* In a conversation the words and the buttons are one line over the message box. */
+.dvx__center--thread .dvx__state {
+  grid-area: 2 / 1 / auto / -1;
+  max-width: none;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  gap: var(--mp-space-8);
+  min-height: var(--mp-component-control-height);
 }
 
 /* Small mic — the primary "tap to talk" affordance, with a soft accent glow */
 .dvx__centermic {
   position: relative;
-  width: 72px;
-  height: 72px;
+  flex: none;
+  width: var(--mp-space-80);
+  height: var(--mp-space-80);
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--dv-accent) 30%, var(--dv-border));
   background: rgb(var(--v-theme-surface));
@@ -2211,6 +2277,17 @@ onBeforeUnmount(() => {
     0 2px 8px rgba(24, 27, 33, 0.06);
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, background 0.2s, color 0.2s,
     border-color 0.2s;
+}
+
+/* Beside the message box, as tall as it is. */
+.dvx__center--thread .dvx__inputrow {
+  grid-area: 3 / 2;
+}
+
+.dvx__center--thread .dvx__centermic {
+  grid-area: 3 / 1;
+  width: var(--mp-layout-appbarHeight);
+  height: var(--mp-layout-appbarHeight);
 }
 
 .dvx__centermic:hover:not(:disabled) {
@@ -2247,57 +2324,50 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
-/* Microcopy under the mic */
+/* The mic's state in words, or the words being heard or spoken. */
 .dvx__hint {
   margin: 0;
-  font-family: var(--dvx-mono);
-  font-size: var(--mp-fontSize-11);
+  font-size: var(--mp-fontSize-15);
   font-weight: var(--mp-fontWeight-medium);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  line-height: 1.5;
   color: var(--dv-text-secondary);
-  min-height: 14px;
-  max-width: min(440px, 88vw);
-  /* The caption's soft wash, because the orb's ring runs behind it on a phone. */
-  padding: var(--mp-space-4) var(--mp-space-10);
-  border-radius: var(--mp-radius-full);
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
   transition: color 0.3s;
 }
 
-/* When showing the live interim transcript, switch to readable sentence case */
-.dvx__hint--live {
-  font-family: inherit;
-  font-size: var(--mp-fontSize-15);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--dv-text-primary);
-  line-height: 1.5;
-}
-
-/* The spoken line, as a caption: sentence case on a soft surface wash. As spaced-out capitals it was
-   unreadable where it crossed the orb's ring. */
+.dvx__hint--live,
 .dvx__hint--caption {
-  font-family: inherit;
-  font-size: var(--mp-fontSize-14);
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--dv-text-primary);
-  line-height: 1.5;
-  padding: var(--mp-space-6) var(--mp-space-12);
-  border-radius: var(--mp-radius-12);
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
-  backdrop-filter: blur(8px);
 }
 
-/* A line about the microphone: kept to the hint's measure so it wraps, and on the caption's soft wash, because the
-   orb's ring runs behind it. */
+/* What is being heard stays inside the ring: the last lines of it. */
+.dvx__stage .dvx__hint--live {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  max-height: 5lh;
+}
+
+.dvx__center--thread .dvx__hint {
+  flex: 1 1 0;
+  text-align: start;
+  min-width: 0;
+  font-size: var(--mp-fontSize-14);
+}
+
+/* A line about the microphone or the voice. */
 .dvx__mic-notice {
-  max-width: min(440px, 88vw);
-  padding: var(--mp-space-6) var(--mp-space-12);
-  border-radius: var(--mp-radius-12);
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
-  backdrop-filter: blur(8px);
+  font-size: var(--mp-fontSize-13);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.dvx__center--thread .dvx__mic-notice {
+  order: 1;
+  text-align: start;
+  flex-basis: 100%;
 }
 
 /* ─── Live conversation controls ──────────────────────────────────────────── */
@@ -2312,11 +2382,9 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--mp-space-6);
-  font-family: var(--dvx-mono);
-  font-size: var(--mp-fontSize-11);
+  min-height: var(--mp-component-control-height);
+  font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   background: rgb(var(--v-theme-surface));
   border: 1px solid var(--dv-border);
   color: var(--dv-text-secondary);
@@ -2327,11 +2395,6 @@ onBeforeUnmount(() => {
     border-color var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease),
     transform var(--dur-fast) var(--ease);
-}
-
-/* The one thing a first visit has to tap: as tall as any other control, so a finger finds it. */
-.dvx__start.dvx__live-btn {
-  min-height: var(--mp-component-control-height);
 }
 
 .dvx__live-btn:hover {
@@ -2365,7 +2428,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 40%, transparent);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid var(--dv-border);
@@ -2433,19 +2496,24 @@ onBeforeUnmount(() => {
 }
 
 /* ─── Chips / quick replies ───────────────────────────────────────────── */
+/* Wider than the message box: five suggestions are two rows, not three. */
 .dvx__starters {
+  width: min(720px, 100vw - 2 * var(--dvx-gutter));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--mp-space-10);
 }
 
+.dvx__center--thread .dvx__starters,
+.dvx__center--thread .dvx__whoami {
+  grid-column: 1 / -1;
+  width: auto;
+  justify-self: center;
+}
+
 .dvx__starters-label {
-  font-family: var(--dvx-mono);
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-medium);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  font-size: var(--mp-fontSize-13);
   color: var(--dv-text-secondary);
 }
 
@@ -2469,7 +2537,7 @@ onBeforeUnmount(() => {
   gap: var(--mp-space-6);
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
-  background: transparent;
+  background: rgb(var(--v-theme-surface));
   border: 1px solid var(--dv-border);
   color: var(--dv-text-secondary);
   border-radius: var(--mp-radius-full);
@@ -2482,25 +2550,14 @@ onBeforeUnmount(() => {
     transform var(--dur-fast) var(--ease);
 }
 
-/* Quiet ghost hover — border firms to ink over a faint wash; no accent fill */
+/* Quiet hover — border and words firm to ink; no accent fill */
 .dvx__chip:hover {
   border-color: var(--dv-text-primary);
   color: var(--dv-text-primary);
-  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 4%, transparent);
 }
 
 .dvx__chip:active {
   transform: scale(0.97);
-}
-
-/* Starters sit over the orb, where its ring can cross them: a soft surface wash keeps the words readable. */
-.dvx__starters .dvx__chip {
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
-  backdrop-filter: blur(8px);
-}
-
-.dvx__starters .dvx__chip:hover {
-  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
 }
 
 @keyframes dvx-rise {
@@ -2514,8 +2571,28 @@ onBeforeUnmount(() => {
   }
 }
 
-/* A window with little height (200% zoom, a phone held sideways): only the conversation gave way, down to one line.
-   Here it keeps room for an answer and the page scrolls. */
+/* A small screen used by hand: the suggestions are two rows that slide sideways, so the page fits without scrolling. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  .dvx__chips--strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    justify-content: start;
+    justify-items: start;
+    max-width: calc(100% + 2 * var(--dvx-gutter));
+    margin-inline: calc(-1 * var(--dvx-gutter));
+    padding: var(--mp-space-4) var(--dvx-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .dvx__chips--strip .dvx__chip {
+    white-space: nowrap;
+  }
+}
+
+/* A window with little height (200% zoom, a phone held sideways): the ring stands beside the message box, not over it,
+   and a conversation keeps room for an answer while the page scrolls. */
 @media (max-height: 600px) {
   .dvx__center {
     justify-content: safe center;
@@ -2523,13 +2600,50 @@ onBeforeUnmount(() => {
     padding-top: var(--mp-space-80);
   }
 
-  .dvx__thread-shell {
-    flex: 0 0 auto;
-    max-height: max(52vh, var(--mp-component-state-minHeight));
+  .dvx--framed .dvx__center--thread {
+    grid-template-rows: minmax(var(--mp-component-state-minHeight), 1fr);
+    grid-auto-rows: max-content;
+    overflow: hidden auto;
+  }
+
+  .dvx__stage .dvx__hint--live {
+    max-height: 2lh;
+  }
+}
+
+@media (max-height: 600px) and (min-width: 600px) {
+  .dvx {
+    --dvx-below: var(--mp-space-20);
+    --dvx-ring: min(var(--dvx-spare), 44vw);
+  }
+
+  .dvx--framed .dvx__backdrop {
+    left: calc(var(--dvx-gutter) + var(--dvx-ring) / 2);
+  }
+
+  .dvx--framed .dvx__center:not(.dvx__center--thread) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+  }
+
+  /* Beside a taller column the mic stays in the ring, which is drawn at the top. */
+  .dvx__stage {
+    align-self: start;
+  }
+
+  .dvx__starters {
+    width: 100%;
   }
 }
 
 @media (max-width: 560px) {
+  .dvx {
+    --dvx-bar: var(--mp-layout-appbarHeight);
+    --dvx-gutter: var(--mp-space-16);
+  }
+
   .dvx__welcome {
     padding: var(--mp-space-20);
   }
@@ -2538,23 +2652,30 @@ onBeforeUnmount(() => {
     width: 100%;
   }
 
-  .dvx__thread-shell {
-    max-height: 46vh;
+  /* The frost spans the window here too, so the dust does not run through the ends of the lines. */
+  .dvx__welcome::after {
+    inset: calc(-1 * var(--mp-space-80)) calc(50% - 50vw);
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 64%, transparent);
+    --dvx-frost: linear-gradient(to bottom, transparent, #000 var(--mp-space-80) calc(100% - var(--mp-space-80)), transparent);
+    mask-image: var(--dvx-frost);
+    -webkit-mask-image: var(--dvx-frost);
   }
 
-  /* A short phone (375×553 with the browser's bars showing): the mic, the message box and four starters
-     are taller than the screen. Centred and clipped, the last starter was cut off with no way to reach
-     it; now what does not fit starts under the top bar and scrolls. */
+  /* What does not fit a short phone starts under the top bar and scrolls. */
   .dvx__center {
     justify-content: safe center;
     overflow: hidden auto;
+  }
+
+  /* The words, Interrupt and End conversation on one line. */
+  .dvx__center--thread .dvx__live-controls .v-icon {
+    display: none;
   }
 
   /* Topbar fits 375px: keep the orb, drop the wordmark text, tighten the pills
      so all actions stay reachable instead of overflowing off-screen. */
   .dvx__topbar {
     padding: 0 var(--mp-space-12);
-    min-height: var(--mp-layout-appbarHeight);
     gap: var(--mp-space-8);
   }
 
@@ -2588,6 +2709,9 @@ onBeforeUnmount(() => {
   .dvx__top-actions .dvx__ghost-btn--tipped {
     animation: none;
   }
-}
 
+  .dvx__backdrop {
+    transition: none;
+  }
+}
 </style>
