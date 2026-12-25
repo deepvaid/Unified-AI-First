@@ -55,7 +55,6 @@ const searchBar = ref<InstanceType<typeof MpSearchBar> | null>(null)
 const searchOpen = ref(false)
 const searchQuery = ref('')
 const currentAccountId = computed(() => accountsStore.activeId)
-const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
 
 // While a Trial Lab session's workspace is open the switcher shows only that
 // workspace — a brand-new user has no other accounts to switch to.
@@ -404,14 +403,6 @@ const searchGroups = computed(() => {
         <MpHelpMenu class="appbar-action-btn" />
 
         <MpNotificationsMenu class="appbar-action-btn" />
-
-        <v-tooltip text="Settings" location="bottom">
-          <template #activator="{ props }">
-            <v-btn v-bind="props" icon variant="text" class="appbar-action-btn appbar-gear" aria-label="Settings" :to="settingsRoute">
-              <v-icon>settings</v-icon>
-            </v-btn>
-          </template>
-        </v-tooltip>
       </div>
 
       <v-menu v-model="assistantMenuOpen" location="bottom end" offset="8" :close-on-content-click="false">
@@ -727,11 +718,6 @@ const searchGroups = computed(() => {
 
   .appbar-mobile-search-btn {
     display: inline-flex;
-  }
-
-  /* No room for both: All settings is in the menu under the name. */
-  .appbar-utilities :deep(.appbar-gear) {
-    display: none;
   }
 }
 
