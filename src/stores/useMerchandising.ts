@@ -1879,6 +1879,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     savePins(rule, payload.pinnedProductIds)
   }
 
+  /** What a pinned product is called, also when the store no longer has it. */
+  function pinName(id: string, rule?: { names?: Record<string, string> } | null): string | undefined {
+    const product = merchProduct(id)
+    // One that is gone keeps the name it had in the rule: it may have been renamed before.
+    return product?.there ? product.title : rule?.names?.[id] ?? product?.title
+  }
   /** Puts a rule's pins in place, with their names, and keeps what they were. */
   function savePins(rule: { pinnedProductIds: string[]; updatedAt: string; names?: Record<string, string>; history?: PinVersion[] }, pinned: string[]): void {
     const before = { at: rule.updatedAt, pinnedProductIds: [...rule.pinnedProductIds] }
@@ -1886,7 +1892,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     // A save that leaves the pins as they are (another query) is no version of them.
     if (before.pinnedProductIds.join() !== pinned.join()) rule.history = withVersion(rule.history, before, { at, by: useRbacStore().currentUser?.name, pinnedProductIds: [...pinned] })
     // The names of every product it held lately, so that one deleted later still has one.
-    const names = [...new Set([...pinned, ...(rule.history ?? []).flatMap((version) => version.pinnedProductIds)])].map((id) => [id, merchProduct(id)?.title ?? rule.names?.[id]] as const)
+    const names = [...new Set([...pinned, ...(rule.history ?? []).flatMap((version) => version.pinnedProductIds)])].map((id) => [id, pinName(id, rule)] as const)
     rule.names = Object.fromEntries(names.filter((entry): entry is readonly [string, string] => !!entry[1]))
     rule.pinnedProductIds = [...pinned]
     rule.updatedAt = todayLabel()
@@ -2314,6 +2320,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     missingFor,
     missingProducts,
     productsOf,
+    pinName,
     setLeftOut,
     issuesOf,
     settleIssue,

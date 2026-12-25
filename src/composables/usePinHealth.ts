@@ -22,7 +22,7 @@ export function usePinHealth(input: {
   const toast = useToast()
 
   const nameOf = (id: string): string => {
-    const known = store.merchProduct(id)?.title ?? input.rule()?.names?.[id]
+    const known = store.pinName(id, input.rule())
     const place = input.pinnedIds.value.indexOf(id)
     return known ?? (place < 0 ? 'A deleted product' : `A deleted product (pin ${place + 1})`)
   }

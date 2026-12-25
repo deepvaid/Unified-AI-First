@@ -63,7 +63,8 @@ const nothingToLose = computed(() => isNew.value && existing.value && !pinnedIds
 
 // Sidebar links and the header Back used to drop unsaved pin edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => dirty.value && !nothingToLose.value), { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
+  // Gone since (deleted in another tab): nothing left to lose, and the question is not on that page.
+  useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value && !nothingToLose.value), { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
 
 /* ── Product panes ────────────────────────────────────────────── */
 // The unpinned pane mocks the query's search results: products matching the

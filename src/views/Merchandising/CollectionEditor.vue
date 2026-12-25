@@ -63,7 +63,7 @@ const savedSnapshot = ref(JSON.stringify(draft.value))
 const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value)
 const canSave = computed(() => dirty.value && !!draft.value.pageUrl.trim())
 
-const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, {
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value), {
   title: 'Leave collection editor?',
   message: 'You have unsaved changes to this collection. Leaving now will discard them.',
 })

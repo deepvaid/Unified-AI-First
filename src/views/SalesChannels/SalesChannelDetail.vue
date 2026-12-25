@@ -503,8 +503,8 @@ const activityItems = computed<ActivityItem[]>(() => {
       // A store that is not connected yet has synced nothing.
       ...(merchandisingStatus(current) === 'setup_required'
         ? []
-        : [{ id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${merchandisingStore.productsOf(current.id).length} products in search`, time: formatRelative(syncsOf(current).last ?? current.lastActivityAt), color: 'commerce' } satisfies ActivityItem]),
-      { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' },
+        : [{ id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${merchandisingStore.productsOf(current.id).length} products in search`, time: formatRelative(syncsOf(current).last ?? current.lastActivityAt), color: 'commerce' } satisfies ActivityItem,
+          { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' } satisfies ActivityItem]),
     ]
   }
 

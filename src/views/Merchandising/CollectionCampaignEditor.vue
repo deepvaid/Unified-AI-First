@@ -88,7 +88,8 @@ function save() {
 }
 
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => dirty.value || ruleDirty.value), { beforeUnload: true })
+  // Gone since (deleted in another tab): nothing left to lose, and the question is not on that page.
+  useDirtyLeaveGuard(computed(() => (isNew.value || !!campaign.value) && (dirty.value || ruleDirty.value)), { beforeUnload: true })
 
 const confirmDeleteCampaign = ref(false)
 function deleteCampaign() {

@@ -52,7 +52,8 @@ const canSave = computed(() => dirty.value && draft.value.name.trim().length > 0
 
 // Sidebar links and the header Back used to drop unsaved rule edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(dirty, { title: 'Discard this rule?', message: 'Your rule changes are not saved. Leaving now discards them.' })
+  // Gone since (deleted in another tab): nothing left to lose, and the question is not on that page.
+  useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value), { title: 'Discard this rule?', message: 'Your rule changes are not saved. Leaving now discards them.' })
 
 const collectionOptions = computed(() => store.collectionChoices(draft.value.collectionIds))
 

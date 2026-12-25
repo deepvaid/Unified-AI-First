@@ -334,6 +334,15 @@ test('a pin keeps its product when the product is renamed, and the shop still ge
   product.name = 'Halocap Urban Helmet (Black)'
   assert.deepEqual([merch.pinIssue(pin), merch.merchProduct(pin)!.title], [null, 'Halocap Urban Helmet (Black)'])
   assert.ok(merch.searchRulesFor(ATLAS).pins.find((row) => row.query === 'helmet')!.pinnedProductIds.includes(String(product.id)))
+  // Deleted later, it keeps the name the rule knew it by.
+  const rule = merch.searchPinList.find((row) => row.query === 'helmet')!
+  merch.saveSearchPin(rule.id, { query: rule.query, pinnedProductIds: [...rule.pinnedProductIds] })
+  commerce.deleteProduct(product.id)
+  assert.equal(merch.pinName(pin, merch.getSearchPin(rule.id)), 'Halocap Urban Helmet (Black)')
+  // A best seller stays one under another name.
+  const best = merch.collectionProducts('c14').length
+  commerce.products.find((p) => p.id === 1004)!.name = 'Another name'
+  assert.equal(merch.collectionProducts('c14').length, best)
   memory.clear()
 })
 

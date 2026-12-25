@@ -58,7 +58,8 @@ const nothingToLose = computed(() => existing.value && !pinnedIds.value.length)
 
 // Sidebar links and the header Back used to drop unsaved pinning edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => dirty.value && !nothingToLose.value), { title: 'Discard this pinning rule?', message: 'Your pinning changes are not saved. Leaving now discards them.' })
+  // Gone since (deleted in another tab): nothing left to lose, and the question is not on that page.
+  useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value && !nothingToLose.value), { title: 'Discard this pinning rule?', message: 'Your pinning changes are not saved. Leaving now discards them.' })
 
 const collectionOptions = computed(() => store.collectionChoices([collectionId.value]))
 const collectionName = computed(() => (collectionId.value ? store.collectionName(collectionId.value) : 'New pinning rule'))
