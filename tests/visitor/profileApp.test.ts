@@ -48,6 +48,20 @@ test('"Not you?" forgets the photo with the name', () => {
   assert.deepEqual([later.isGuest, later.hasAvatar], [true, false])
 })
 
+test('a name given, or forgotten, in another tab is taken over', () => {
+  memory.clear()
+  const { profile } = startApp()
+  const otherTab = (name: string | null) => {
+    if (name === null) memory.delete('mp_demo_visitor_name')
+    else memory.set('mp_demo_visitor_name', name)
+    window.dispatchEvent(Object.assign(new Event('storage'), { key: 'mp_demo_visitor_name' }))
+  }
+  otherTab('Sarah Connor')
+  assert.equal(profile.displayName, 'Sarah Connor')
+  otherTab(null)
+  assert.equal(profile.isGuest, true)
+})
+
 test('read notifications stay read after a refresh, in their own account', () => {
   memory.clear()
   const { bell, accounts } = startApp()

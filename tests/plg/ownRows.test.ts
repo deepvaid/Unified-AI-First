@@ -79,3 +79,61 @@ test('what the browser kept is not trusted when it is no list of rows', () => {
   useAccountsStore().switchTo(id)
   assert.deepEqual(useMarketingAssetsStore().tags, [])
 })
+
+test('a demo account shown on a trial has the sample usage; an account of someone’s own starts at nothing', () => {
+  memory.clear()
+  createApp({}).use(createPinia())
+  const plg = usePlgStore()
+  const used = () => [plg.usage.chatbots.used, plg.usage.emailSends.used, plg.usage.skus.used, plg.usage.aiTokens.used]
+  useAccountsStore().switchTo(DEMO)
+  for (const [preset, tokens] of [['trial-d3', 12_400], ['trial-d12', 46_900], ['trial-expired', 12_400]] as const) {
+    plg.applyDemoPreset(preset)
+    assert.deepEqual(used(), [1, 2_350, 148, tokens], preset)
+  }
+  useAccountsStore().switchTo(signUp('Birch Supply'))
+  assert.deepEqual(used(), [0, 0, 0, 0])
+  plg.applyDemoPreset('trial-d3')
+  assert.deepEqual(used(), [0, 0, 0, 0])
+})
+
+test('a number is given once: not again after a delete, a reload or a look at another account', async () => {
+  memory.clear()
+  let { accounts, assets } = load()
+  accounts.switchTo(DEMO)
+  const highest = Math.max(...assets.tags.map(({ id }) => id))
+  assert.equal(assets.addTag('Demo').id, highest + 1)
+  // The demo company's lists give the next number, as they always did.
+  assets.deleteTag(highest + 1)
+  assert.equal(assets.addTag('Demo again').id, highest + 1)
+
+  const birch = signUp('Birch Supply')
+  accounts.switchTo(birch)
+  assert.equal(assets.addTag('Spring').id, 1)
+  assets.deleteTag(1)
+  assert.equal(assets.addTag('Summer').id, 2)
+  await nextTick()
+  assets.deleteTag(2)
+  accounts.switchTo(DEMO)
+  accounts.switchTo(birch)
+  assert.deepEqual([assets.tags.length, assets.addTag('Autumn').id], [0, 3])
+  await nextTick()
+  assets.deleteTag(3)
+  await nextTick()
+
+  ;({ accounts, assets } = load())
+  accounts.switchTo(birch)
+  assert.deepEqual([assets.tags.length, assets.addTag('Winter').id], [0, 4])
+  accounts.switchTo(signUp('Oak Supply'))
+  assert.equal(assets.addTag('First').id, 1)
+})
+
+test('rows kept without their highest number, or with a broken one, go on from the rows', () => {
+  for (const last of [undefined, 'x', null, { tags: 'x' }, { tags: 2 }]) {
+    memory.clear()
+    const { accounts, assets } = load()
+    const id = signUp('Birch Supply')
+    memory.set(`mp.own.marketing-assets.v1:${id}`, JSON.stringify({ tags: [{ id: 5, name: 'Spring', createdAt: '', updatedAt: '' }], last }))
+    accounts.switchTo(id)
+    assert.equal(assets.addTag('Summer').id, 6)
+  }
+})

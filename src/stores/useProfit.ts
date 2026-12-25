@@ -23,20 +23,13 @@ import { buildStatement, splitSales, type SplitBy, type Statement } from '@/prof
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysAgoOf, useAnalyticsStore } from '@/stores/useAnalytics'
 import { useAccountRecords } from '@/composables/useAccountRecords'
-import { TENDER_LABELS, skuAt, useCommerceStore, type Order } from '@/stores/useCommerce'
+import { TENDER_LABELS, skuAt, skuFactsOf, useCommerceStore, type Order, type SkuFact } from '@/stores/useCommerce'
 import { browserStorage } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
 
 /** The two 30-day windows the account's orders cover in full: 0 is the last 30 days, 1 the 30 before. */
 export type ProfitWindow = 0 | 1
 export const WINDOW_DAYS = 30
-
-/** What a SKU's product costs the shop, where that is known, its category, and whether it is sent at all. */
-interface SkuFact {
-  cost?: number
-  category: string
-  sent: boolean
-}
 
 export interface ProfitGroup {
   label: string
@@ -63,7 +56,7 @@ export const useProfitStore = defineStore('profit', () => {
   /** Each catalogue product's cost and category, and whether it is sent at all, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
   const catalogueBySku = computed(() => {
     if (isOwn.value) return ownBySku()
-    const facts = new Map<string, SkuFact>(CATALOGUE.map((item, index) => [skuAt(index), { ...item, sent: isSent(item) }]))
+    const facts = new Map<string, Omit<SkuFact, 'sku'>>(CATALOGUE.map((item, index) => [skuAt(index), { ...item, sent: isSent(item) }]))
     for (const { id, sku, category } of catalogue.value) {
       const fact = { cost: CATALOGUE[id - 1000]!.cost, category, sent: isSent(CATALOGUE[id - 1000]!) }
       facts.set(skuAt(id - 1000), fact).set(sku, fact)
@@ -71,17 +64,8 @@ export const useProfitStore = defineStore('profit', () => {
     return facts
   })
 
-  /** The same for an account's own products, whose cost prices are on their variants. */
-  function ownBySku(): Map<string, SkuFact> {
-    const facts = new Map<string, SkuFact>()
-    for (const { sku, category, productType, detail } of products.value) {
-      const variants = detail?.variantsList ?? []
-      const factOf = (costPrice?: string): SkuFact => ({ cost: Number(costPrice) || undefined, category, sent: productType !== 'Digital' && productType !== 'Service' })
-      facts.set(sku, factOf(variants[0]?.costPrice))
-      for (const variant of variants) if (variant.sku) facts.set(variant.sku, factOf(variant.costPrice))
-    }
-    return facts
-  }
+  /** The same for an account's own products, and for those it no longer has, as they last were. */
+  const ownBySku = () => new Map<string, Omit<SkuFact, 'sku'>>([...commerce.pastSkus, ...products.value.flatMap(skuFactsOf)].map((fact) => [fact.sku, fact]))
 
   const typeById = computed(() => new Map(commerce.products.map((product) => [product.id, product.productType])))
   /** Whether a line goes in a box: by its product's type, so also for a variant or a copy; by the catalogue once the product is deleted, and for an older order, which knows its SKU alone. */

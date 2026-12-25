@@ -514,6 +514,16 @@ function trialUsage(): PlgUsage {
   }
 }
 
+/** What a demo account shown on a trial has used: the trial of an account someone signed up for starts at nothing. */
+function sampleTrialUsage(): PlgUsage {
+  const usage = trialUsage()
+  usage.aiTokens.used = 12_400
+  usage.chatbots.used = 1
+  usage.emailSends.used = 2_350
+  usage.skus.used = 148
+  return usage
+}
+
 const TIER_AI_TOKENS: Record<PlanTier, number> = {
   build: 0,
   essential: 100_000,
@@ -971,6 +981,7 @@ export const usePlgStore = defineStore('plg', () => {
   function applyDemoPreset(preset: PlgDemoPreset) {
     const id = accounts.activeId
     const base = freshTrial()
+    if (!signedUp(id)) base.usage = sampleTrialUsage()
     switch (preset) {
       case 'trial-d3':
         base.startedAt = isoIn(-3)
@@ -979,7 +990,7 @@ export const usePlgStore = defineStore('plg', () => {
       case 'trial-d12':
         base.startedAt = isoIn(-12)
         base.trialEndsAt = isoIn(TRIAL_DAYS - 12)
-        base.usage = { ...trialUsage(), aiTokens: { used: 46_900, limit: 50_000 } }
+        base.usage.aiTokens.used = 46_900
         break
       case 'trial-expired':
         base.status = 'trial_expired'

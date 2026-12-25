@@ -63,21 +63,26 @@ const salesChannels = useSalesChannelsStore()
 const ownOptions: Record<NonNullable<ConfigField['ownFrom']>, () => string[]> = {
   stores: () => salesChannels.webStoreChannels(accountId.value).map(s => s.name),
   forms: () => formsStore.forms.map(f => f.name),
-  fields: () => [...cdpStore.defaultFields.map(f => f.name), ...cdpStore.fields.map(f => f.displayName)],
+  fields: () => [...cdpStore.defaultFields.map(f => f.name), ...cdpStore.fields.map(f => f.displayName || f.name)],
   brands: () => [useAccountsStore().activeAccount.name],
-  campaigns: () => ['Any campaign', ...store.campaigns.map(c => c.name)],
+  campaigns: () => store.campaigns.map(c => c.name),
   campaignTags: () => assetsStore.tags.map(t => t.name),
   secureLists: () => cdpStore.secureLists.map(l => l.name),
   journeys: () => store.journeys.map(j => j.name),
   tables: () => cdpStore.tables.map(t => t.name),
   tableFields: () => cdpStore.tables.flatMap(t => t.columns.map(c => `${t.name}.${c.name}`)),
+  // Nothing outside is connected yet; its own tables can always be written to.
+  imports: () => [],
+  exports: () => ['Relational Tables'],
+  audiences: () => [],
 }
 /** A field's choices: the account's own segments, lists or products, or the ones the step comes with. */
 function optionsOf(f: ConfigField): string[] {
   if (f.optionsFrom === 'segments') return contactsStore.segments.map(s => s.name)
   if (f.optionsFrom === 'lists') return cdpStore.lists.filter(l => l.type === 'Normal').map(l => l.name)
   if (f.optionsFrom === 'products') return [...new Set(products.value.map(p => p.name))]
-  return (own.value && f.ownFrom ? ownOptions[f.ownFrom]() : f.options) ?? []
+  const options = f.options ?? []
+  return own.value && f.ownFrom ? [...options.filter(o => o.startsWith('Any ')), ...ownOptions[f.ownFrom]()] : options
 }
 
 /** Where the account makes what a step has to choose from. */

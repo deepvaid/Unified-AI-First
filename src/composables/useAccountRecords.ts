@@ -4,12 +4,14 @@
 // (`accountId`); one a store brought (a theme's products) is told by the store.
 import { computed, toRaw, toValue, type MaybeRefOrGetter } from 'vue'
 import { BRANDS, CATEGORIES } from '@/business/catalogue'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { usePlgStore } from '@/stores/usePlg'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+
+const placedAt = (order: Order) => order.placedAt ?? order.pos?.rungAt ?? order.date
 
 export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
   const plg = usePlgStore()
@@ -32,7 +34,11 @@ export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
 
   const products = computed(() => rowsOf(commerce.products, (product) => product.channelIds ?? []))
   // Looked through raw: there are 38,000, and whose an order is does not change.
-  const orders = computed(() => rowsOf(commerce.orders, (order) => (order.channelId ? [order.channelId] : []), toRaw(commerce.orders)))
+  // An own account's come newest first: a reload makes them again in the order each kind was kept.
+  const orders = computed(() => {
+    const rows = rowsOf(commerce.orders, (order) => (order.channelId ? [order.channelId] : []), toRaw(commerce.orders))
+    return own.value ? rows.sort((a, b) => placedAt(b).localeCompare(placedAt(a))) : rows
+  })
   const drafts = computed(() => rowsOf(commerce.draftOrders, () => []))
 
   /** The fulfillments of those orders. */

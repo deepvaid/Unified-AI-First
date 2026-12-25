@@ -404,7 +404,9 @@ function save() {
 
             <MpFormField
               label="Include all active contacts"
-              hint="By default a segment only includes contacts subscribed to at least one list. Turn this on to also include contacts with no list subscription and those unsubscribed from all lists. Contacts on the Do Not Mail list are still excluded."
+              :hint="own
+                ? 'By default a segment only includes subscribed contacts. Turn this on to also include those who are not subscribed. Contacts on the Do Not Email list are still excluded.'
+                : 'By default a segment only includes contacts subscribed to at least one list. Turn this on to also include contacts with no list subscription and those unsubscribed from all lists. Contacts on the Do Not Mail list are still excluded.'"
             >
               <template #default="{ labelId, descriptionId }">
                 <v-switch

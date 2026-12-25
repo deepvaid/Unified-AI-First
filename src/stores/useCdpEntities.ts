@@ -216,7 +216,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     : listRows.value))
 
   function addList(input: Omit<CdpList, 'id' | 'count' | 'created'>): CdpList {
-    const id = listRows.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
+    const id = nextId('lists')
     const list: CdpList = { ...input, id, count: 0, created: today() }
     listRows.value.unshift(list)
     return list
@@ -228,7 +228,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   function duplicateList(id: number): CdpList | undefined {
     const source = listRows.value.find(l => l.id === id)
     if (!source) return undefined
-    const newId = listRows.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
+    const newId = nextId('lists')
     // carts must be cloned — a shared array would let edits on the copy mutate the original.
     const copy: CdpList = {
       ...source,
@@ -244,7 +244,6 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   function deleteList(id: number): void {
     const ix = listRows.value.findIndex(l => l.id === id)
     if (ix !== -1) listRows.value.splice(ix, 1)
-    // The next list can get this one's number, and must not get its contacts.
     if (own.value) for (const c of mine.value.filter((c) => c.listId === id)) contacts.updateContact(c.id, { listId: undefined })
   }
 
@@ -297,7 +296,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   ])
 
   function addField(input: Omit<CdpField, 'id'>): CdpField {
-    const id = fields.value.reduce((m, f) => Math.max(m, f.id), 0) + 1
+    const id = nextId('fields')
     const field: CdpField = { ...input, id }
     fields.value.unshift(field)
     return field
@@ -308,7 +307,12 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
   function deleteField(id: number): void {
     const ix = fields.value.findIndex(f => f.id === id)
-    if (ix !== -1) fields.value.splice(ix, 1)
+    if (ix === -1) return
+    const [gone] = fields.value.splice(ix, 1)
+    // The contacts of an account of someone's own lose what they had in it.
+    if (own.value) for (const c of mine.value.filter((c) => c.customFields && gone!.name in c.customFields)) {
+      contacts.updateContact(c.id, { customFields: Object.fromEntries(Object.entries(c.customFields!).filter(([name]) => name !== gone!.name)) })
+    }
   }
 
   /** Built-in fields — name and type are fixed; only the default value is editable. */
@@ -358,7 +362,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   function addTag(name: string): CdpTag {
-    const id = tagRows.value.reduce((m, t) => Math.max(m, t.id), 0) + 1
+    const id = nextId('tags')
     const tag: CdpTag = { id, name, count: 0 }
     tagRows.value.unshift(tag)
     return tag
@@ -388,7 +392,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     return { name: '', dataType: 'String', defaultValue: '', fieldLength: '', keyType: 'None', allowNull: 'Yes' }
   }
   function addTable(input: { name: string; columns: RelationalColumn[] }): RelationalTable {
-    const id = tables.value.reduce((m, t) => Math.max(m, t.id), 0) + 1
+    const id = nextId('tables')
     const unique = input.columns.find(c => c.keyType === 'Unique')
     const table: RelationalTable = {
       id,
@@ -435,7 +439,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   ])
 
   function addQuery(input: Omit<SqlQuery, 'id' | 'records' | 'createdAt' | 'updatedAt' | 'failedAt'>): SqlQuery {
-    const id = queries.value.reduce((m, q) => Math.max(m, q.id), 0) + 1
+    const id = nextId('queries')
     const stamp = nowIso()
     // A new query has never run, so `records` is null rather than 0 — the two mean
     // different things in the Status column.
@@ -472,7 +476,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   ])
 
   function addSecureList(name: string): SecureList {
-    const id = secureLists.value.reduce((m, l) => Math.max(m, l.id), 0) + 1
+    const id = nextId('secureLists')
     const list: SecureList = { id, name, contacts: 0, lastAccessed: today() }
     secureLists.value.unshift(list)
     return list
@@ -486,7 +490,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     if (ix !== -1) secureLists.value.splice(ix, 1)
   }
 
-  keepOwnRows('contact-setup', { lists: listRows, fields, defaultFields, tags: tagRows, tables, queries, secureLists }, () => ({ defaultFields: builtInFields() }))
+  const { nextId } = keepOwnRows('contact-setup', { lists: listRows, fields, defaultFields, tags: tagRows, tables, queries, secureLists }, () => ({ defaultFields: builtInFields() }))
   // A tag typed on a contact, or brought by an import, is one of the account's tags too.
   watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : []), (used) => {
     for (const name of new Set(used)) if (!tagRows.value.some((tag) => tag.name === name)) addTag(name)

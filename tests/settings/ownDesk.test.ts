@@ -28,6 +28,7 @@ const { useServiceSettingsStore } = await import('@/stores/useServiceSettings')
 const { useTicketsStore } = await import('@/stores/useTickets')
 const { useChatbotStore } = await import('@/stores/useChatbot')
 const { useDemoStores } = await import('@/stores/useDemoStores')
+const { useFoldersStore } = await import('@/stores/useFolders')
 const { startingSetup } = await import('@/settings/accountSetup')
 
 const DEMO = '2000290'
@@ -199,4 +200,103 @@ test('an account signed up for before this keeps what it made, without the sampl
   assert.deepEqual([app.settings.inboxes, app.tickets.customViews], [[], []])
   assert.deepEqual(app.settings.agents.map((agent) => agent.name), ['Sam Birch'])
   assert.deepEqual([app.setup.setup.apiKeys.length, app.setup.setup.webhooks.map((one) => one.label)], [0, ['Mine']])
+})
+
+test('a new name given in one tab is taken over by the other, and saved a few times only', async () => {
+  memory.clear()
+  // Tabs of their own: those of the tests above would listen too.
+  const plain = { ...localStorage }
+  const window = Object.assign(new EventTarget(), { localStorage })
+  Object.assign(globalThis, { window })
+  let saves = 0
+  localStorage.setItem = (key, value) => {
+    if (memory.get(key) === value) return
+    memory.set(key, value)
+    saves++
+    setTimeout(() => window.dispatchEvent(Object.assign(new Event('storage'), { key })))
+  }
+  const quiet = () => new Promise((resolve) => setTimeout(resolve, 150))
+  try {
+    const first = load()
+    const id = signUp()
+    first.accounts.switchTo(id)
+    first.tickets.createTicket({ ...ticket, inboxId: '', assignee: first.settings.currentAgent.name })
+    await quiet()
+    const second = load()
+    assert.equal(second.accounts.activeId, id)
+    const names = () => [first, second].flatMap((tab) => [tab.rbac.currentUser?.name, tab.settings.currentAgent.name, tab.tickets.tickets[0]?.assignee])
+    await quiet()
+
+    // Asked by Da Vinci, while the owner has no name in Settings.
+    saves = 0
+    first.profile.setName('Tina Hill')
+    await quiet()
+    assert.deepEqual(names(), Array(6).fill('Tina Hill'))
+    assert.ok(saves < 12, `${saves} saves`)
+
+    saves = 0
+    first.accounts.updateAccount(id, { owner: { ...first.accounts.activeAccount.owner!, name: 'Samantha Birch' } })
+    await quiet()
+    assert.deepEqual(names(), Array(6).fill('Samantha Birch'))
+    assert.equal(second.accounts.activeAccount.owner?.name, 'Samantha Birch')
+    assert.ok(saves < 12, `${saves} saves`)
+  } finally {
+    Object.assign(localStorage, { setItem: plain.setItem })
+  }
+})
+
+test('tickets of an account signed up for before this: an opened sample goes, and the merchant’s own can be answered', async () => {
+  memory.clear()
+  const first = load()
+  const samples = JSON.parse(JSON.stringify(first.tickets.tickets)) as typeof first.tickets.tickets
+  const settings = JSON.parse(JSON.stringify({
+    supportEmails: first.settings.supportEmails, replyTemplates: first.settings.replyTemplates, ticketTypes: first.settings.ticketTypes,
+    tags: first.settings.tags, agents: first.settings.agents, inboxes: first.settings.inboxes,
+  }))
+  const id = signUp('Sam Birch')
+  const dayBefore = (iso: string) => new Date(Date.parse(iso) - 86_400_000).toISOString()
+  const [opened, answered] = samples.filter((one) => one.unread)
+  Object.assign(opened!, { unread: false, createdAt: dayBefore(opened!.createdAt), updatedAt: dayBefore(opened!.updatedAt) })
+  Object.assign(answered!, { unread: false, status: 'Closed' })
+  // An account that starts now numbers its tickets from 1501, so its own can have a sample's number.
+  const sameNumber = { ...samples.find((one) => one !== opened && one !== answered)!, subject: 'Mine', customer: 'Nadia', customerEmail: 'nadia@example.com' }
+  const own = {
+    ...sameNumber, id: 1600, number: '#1600', inboxId: 'support', assignee: 'Deepak Vaidya', thread: [],
+    activities: [{ id: 1600001, actor: 'Deepak Vaidya', time: '2026-12-20T09:00:00Z', text: 'Ticket created' }],
+  }
+  const inbox = { ...settings.inboxes[0], id: 'own-inbox', name: 'Own inbox', acknowledgement: { enabled: false, fromEmailId: null, templateId: null } }
+  memory.set(`mp.service.v1:${id}`, JSON.stringify({
+    settings: { ...settings, inboxes: [...settings.inboxes, inbox] },
+    desk: { tickets: [own, opened, answered, sameNumber], views: [] },
+  }))
+
+  const app = load()
+  app.accounts.switchTo(id)
+  await settle()
+  assert.deepEqual(app.tickets.tickets.map((one) => one.id).sort(), [own.id, answered!.id, sameNumber.id].sort())
+  assert.deepEqual([...new Set(app.tickets.tickets.map((one) => one.inboxId))], ['own-inbox'])
+  const mine = app.tickets.find(own.id)!
+  assert.deepEqual([mine.assignee, mine.activities[0]!.actor], ['Sam Birch', 'Sam Birch'])
+})
+
+test('a ticket in no inbox goes into the next one made, also when there is one already', async () => {
+  memory.clear()
+  const app = load()
+  app.accounts.switchTo(signUp('Sam Birch'))
+  await settle()
+  app.settings.createInbox({ name: 'Support', description: '', crm: '' })
+  const id = app.tickets.createTicket({ ...ticket, inboxId: 'gone' })
+  const orders = app.settings.createInbox({ name: 'Orders', description: '', crm: '' })
+  assert.equal(app.tickets.find(id)?.inboxId, orders)
+})
+
+test('a folder kept inside a sample folder is listed on its own', async () => {
+  memory.clear()
+  load()
+  const id = signUp('Sam Birch')
+  const folder = { id: 'campaigns-1000', name: 'Own child folder', parentId: 'cmp-seasonal', scope: 'campaigns', owner: 'Deepak Vaidya', privacy: 'shared' }
+  memory.set(`mp.folders.v1:${id}`, JSON.stringify({ rows: [folder], removed: [], last: 1000 }))
+  const app = load()
+  app.accounts.switchTo(id)
+  assert.deepEqual(useFoldersStore().foldersByScope('campaigns').map((one) => [one.name, one.parentId]), [['Own child folder', null]])
 })

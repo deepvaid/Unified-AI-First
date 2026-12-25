@@ -198,6 +198,21 @@ export function changedTickets(tickets: readonly Ticket[], samples: readonly Tic
   return tickets.filter(t => JSON.stringify(t) !== asItCame.get(t.id))
 }
 
+/** What someone did to a ticket shows in these; opening it or pinning a note does not. */
+const workedOn = (t: Ticket): string => JSON.stringify([
+  t.subject, t.customer, t.customerEmail, t.customerPhone, t.status, t.priority, t.type, t.assignee, t.tags, t.inboxId, t.folder,
+  t.thread.length, t.activities.length, t.thread.some(m => m.editedAt),
+])
+
+/**
+ * What an account someone signed up for kept before 25 December 2026 can have sample tickets in it that
+ * were only opened: those go. Not told by the number alone, which a ticket of its own can have too.
+ */
+export function withoutOpenedSamples(kept: readonly Ticket[], samples: readonly Ticket[]): Ticket[] {
+  const asItCame = new Map(samples.map(t => [t.id, workedOn(t)]))
+  return kept.filter(t => workedOn(t) !== asItCame.get(t.id))
+}
+
 const datesOf = (t: Ticket): string[] =>
   [t.createdAt, t.updatedAt, ...t.thread.map(m => m.time), ...t.activities.map(a => a.time)]
 

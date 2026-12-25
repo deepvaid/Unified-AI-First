@@ -21,7 +21,8 @@ const { createApp, nextTick } = await import('vue')
 const { createPinia } = await import('pinia')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useAnalyticsStore } = await import('@/stores/useAnalytics')
-const { useCommerceStore } = await import('@/stores/useCommerce')
+const { skuFactsOf, useCommerceStore } = await import('@/stores/useCommerce')
+const { useDemoStores } = await import('@/stores/useDemoStores')
 const { usePlgStore } = await import('@/stores/usePlg')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { useRefundsStore } = await import('@/stores/useRefunds')
@@ -148,6 +149,41 @@ test('its own cost prices are used, and running costs count from the first sale'
   assert.equal(amountOf(app.profit.statementFor(0), 'operating'), -100)
   assert.equal(amountOf(app.profit.statementFor(1), 'operating'), 0)
   assert.ok(amountOf(app.profit.statementFor('goal'), 'operating') >= -200)
+})
+
+test('past orders keep their profit once their product is deleted, or goes with its theme', async () => {
+  memory.clear()
+  let app = load()
+  const id = signUp()
+  app.accounts.switchTo(id)
+  sell(app, id, '6.00')
+  await nextTick()
+  const sold = () => {
+    const { detail, contribution } = app.profit.statementFor(0)
+    return [detail.cogs.known, detail.cogs.estimated, contribution, app.profit.ownerView.categories.map(({ label }) => label)]
+  }
+  const before = sold()
+  assert.deepEqual(before.slice(0, 2), [12, 0])
+  app.commerce.deleteProduct(app.commerce.products.find(({ sku }) => sku === 'BM-1')!.id)
+  await nextTick()
+  assert.deepEqual(sold(), before)
+
+  // Kept over a reload, and for this account alone.
+  app = load()
+  app.accounts.switchTo(DEMO)
+  assert.deepEqual(app.commerce.pastSkus, [])
+  app.commerce.deleteProduct(1005)
+  assert.deepEqual(app.commerce.pastSkus, [])
+  app.accounts.switchTo(id)
+  assert.deepEqual(app.commerce.pastSkus, [{ sku: 'BM-1', cost: 6, category: 'Kitchen', sent: true }])
+
+  const store = useDemoStores().createTrialStore(id, 'Birch Supply')
+  useDemoStores().apply(store.id, 'vitaheal')
+  await nextTick()
+  const costs = new Map(app.commerce.products.filter((product) => product.channelIds?.includes(store.id)).flatMap(skuFactsOf).map(({ sku, cost }) => [sku, cost]))
+  assert.ok([...costs.values()].some(Boolean))
+  useDemoStores().apply(store.id, 'northfold')
+  for (const [sku, cost] of costs) assert.equal(app.commerce.pastSkus.find((fact) => fact.sku === sku)?.cost, cost)
 })
 
 test('a custom report made in it is kept, and is in no other account', async () => {

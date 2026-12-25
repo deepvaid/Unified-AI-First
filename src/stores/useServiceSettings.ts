@@ -101,9 +101,13 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
       createdAt: now(),
     })
     if (payload.email) addSupportEmail(id, payload.email)
-    // The first inbox takes the tickets made before there was one.
-    if (inboxes.value.length === 1) useTicketsStore().moveLooseTo(id)
+    takeLooseTickets(id)
     return id
+  }
+
+  /** The inbox takes the tickets that are in none: made before there was one, or theirs is gone. */
+  function takeLooseTickets(inboxId: string) {
+    useTicketsStore().moveLooseTo(inboxId, inboxes.value.map(i => i.id))
   }
 
   function updateInbox(id: string, patch: Partial<Omit<Inbox, 'id' | 'createdAt'>>) {
@@ -312,6 +316,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     agents: agents.value,
   })
   const samples = JSON.stringify(config())
+  const sampleAgents = agents.value.map(a => a.name)
   /** The desk of an account someone signed up for: the ticket types and notification emails every desk has, and its owner as the one agent. */
   function ownStart(accountId: string): ServiceConfig {
     const { ticketTypes, replyTemplates } = JSON.parse(samples) as ServiceConfig
@@ -343,11 +348,22 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   })
 
   // The owner's name as an agent follows their name in Users, into their tickets too, until it is changed here.
-  watch([() => rbac.myName, agents], ([name]) => {
+  // Not when `agents` is replaced by what another tab saved: the two would answer each other without end.
+  watch([() => rbac.myName, () => accounts.activeId], ([name]) => {
     const me = agents.value.find(a => a.userName === a.name && a.name !== name)
     if (!me) return
     useTicketsStore().renameValue('agent', me.name, name)
     Object.assign(me, { name, userName: name })
+  }, { immediate: true })
+
+  // A ticket kept before 25 December 2026 can be in a sample inbox, or with a sample agent, that an account
+  // someone signed up for no longer has.
+  watch(() => accounts.activeId, () => {
+    if (!accounts.signedUp) return
+    if (inboxes.value[0]) takeLooseTickets(inboxes.value[0].id)
+    for (const name of sampleAgents) {
+      if (!agents.value.some(a => a.name === name)) useTicketsStore().renameValue('agent', name, currentAgent.value.name)
+    }
   }, { immediate: true })
 
   /** Forgets everything done in this account's Service: tickets, replies, drafts, views and settings. */

@@ -690,12 +690,22 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     })
   }
 
+  /** In a signed-up account, a deleted collection leaves its store's products too, unless another there has the same title. */
+  function unlist({ title, salesChannels }: Collection): void {
+    const commerce = useCommerceStore()
+    const kept = new Set(here().value.filter((c) => c.title === title).flatMap((c) => c.salesChannels))
+    const listed = commerce.products.filter((p) => p.channelIds?.some((id) => salesChannels.includes(id)) && !p.channelIds.some((id) => kept.has(id)))
+    commerce.removeProductsCollection(listed.map((p) => p.id), title)
+  }
+
   function deleteCollection(id: number): void {
-    here().value = here().value.filter((c) => c.id !== id)
+    deleteCollections([id])
   }
 
   function deleteCollections(ids: number[]): void {
+    const gone = here().value.filter((c) => ids.includes(c.id))
     here().value = here().value.filter((c) => !ids.includes(c.id))
+    if (accounts.signedUp) gone.forEach(unlist)
   }
 
   function setCollectionsStatus(ids: number[], status: CollectionStatus): void {

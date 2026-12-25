@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { TicketChannel, TicketFolder, TicketPriority, TicketStatus } from '@/service/model'
 import { hasDraftContent, type ComposerMode, type TicketDraft } from '@/service/drafts'
-import { changedTickets, draftsKey, readDesk, readDrafts, serviceKey, withKeptTickets, writeDrafts, writeService } from '@/service/storage'
+import { changedTickets, draftsKey, readDesk, readDrafts, serviceKey, withKeptTickets, withoutOpenedSamples, writeDrafts, writeService } from '@/service/storage'
 import { nextInTurn } from '@/service/replies'
 import { emptyTicketFilters, moveView as moveSavedView, viewsWithout } from '@/service/ticketFilters'
 import { browserStorage } from '@/stores/demoKeep'
@@ -365,7 +365,9 @@ export const useTicketsStore = defineStore('tickets', () => {
     state: () => [tickets.value, customViews.value],
     load: accountId => {
       const kept = readDesk(browserStorage(), accountId)
-      tickets.value = withKeptTickets(structuredClone(samplesOf(accountId)), kept.tickets)
+      tickets.value = usePlgStore().signedUp(accountId)
+        ? withoutOpenedSamples(kept.tickets, samples)
+        : withKeptTickets(structuredClone(samples), kept.tickets)
       customViews.value = viewsOf(accountId, kept.views)
     },
     save: accountId => writeService(browserStorage(), accountId, {
@@ -526,10 +528,9 @@ export const useTicketsStore = defineStore('tickets', () => {
     customViews.value = customViews.value.filter(v => v.inboxId !== fromId)
   }
 
-  /** Tickets in no inbox, made before the account had one, go to this one. */
-  function moveLooseTo(inboxId: string) {
-    const settings = useServiceSettingsStore()
-    tickets.value.forEach(t => { if (!settings.findInbox(t.inboxId)) t.inboxId = inboxId })
+  /** Tickets in none of the account's inboxes (made before it had one, or theirs is gone) go to this one. */
+  function moveLooseTo(inboxId: string, inboxIds: readonly string[]) {
+    tickets.value.forEach(t => { if (!inboxIds.includes(t.inboxId)) t.inboxId = inboxId })
   }
 
   /** Types, tags and agents are referenced by name: a rename follows into tickets (an agent's messages too) and saved views. */

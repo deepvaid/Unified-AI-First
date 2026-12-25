@@ -14,7 +14,7 @@ import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useToast } from '@/composables/useToast'
 import { useAudience } from '@/composables/useAudience'
-import { emailCampaignGaps, isEditable, isPastSend, isWaiting, reachText, sentence } from '@/marketing/campaignRules'
+import { emailCampaignGaps, isEditable, isPastSend, isWaiting, reachText, sentence, stillThere } from '@/marketing/campaignRules'
 import { senderOf } from '@/marketing/sender'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { localDateKey } from '@/utils/localDate'
@@ -383,19 +383,19 @@ function hydrateFrom(campaign: Campaign) {
   subject.value = c.subject
   preheader.value = c.preheader
   tag.value = c.tag || null
-  audienceListIds.value = [...c.audienceListIds]
-  audienceSegmentIds.value = [...c.audienceSegmentIds]
-  audienceTableIds.value = [...c.audienceTableIds]
+  audienceListIds.value = stillThere(c.audienceListIds, listItems.value)
+  audienceSegmentIds.value = stillThere(c.audienceSegmentIds, segmentItems.value)
+  audienceTableIds.value = stillThere(c.audienceTableIds, tableItems.value)
   brand.value = c.brand
   senderName.value = c.senderName
   senderEmail.value = c.senderEmail
   replyTo.value = c.replyTo
   language.value = c.language
   address.value = c.address
-  suppressListIds.value = [...c.suppressListIds]
-  suppressJourneyIds.value = [...c.suppressJourneyIds]
-  suppressSegmentIds.value = [...c.suppressSegmentIds]
-  suppressSecureListIds.value = [...c.suppressSecureListIds]
+  suppressListIds.value = stillThere(c.suppressListIds, listItems.value)
+  suppressJourneyIds.value = stillThere(c.suppressJourneyIds, journeyItems.value)
+  suppressSegmentIds.value = stillThere(c.suppressSegmentIds, segmentItems.value)
+  suppressSecureListIds.value = stillThere(c.suppressSecureListIds, secureListItems.value)
   contentId.value = c.contentId
   showPreviewLink.value = c.showPreviewLink
   dynamicPreview.value = c.dynamicPreview

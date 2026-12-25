@@ -46,6 +46,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { localDateKey } from '@/utils/localDate'
 import { useContactsStore } from '@/stores/useContacts'
 import { useTicketsStore } from '@/stores/useTickets'
+import { useChatbotStore } from '@/stores/useChatbot'
 
 const route = useRoute()
 const router = useRouter()
@@ -292,6 +293,12 @@ const recentOrders = computed(() => {
   return commerce.orders.filter(order => order.date >= from).length
 })
 
+/** An account someone signed up for has the chatbots in its list, as the Chatbots page counts them. */
+const chatbotMeter = computed(() => ({
+  ...plg.usage.chatbots,
+  ...(owner.value && { used: useChatbotStore().usage.used }),
+}))
+
 /** What a cloud did for the business, and how much of its limit that is. An account someone signed up for has no orders of its own here. */
 function workOf(cloud: PlgCloud): { text: string; percent?: number } | null {
   const of = (meter: { used: number; limit: number }, what: string) => (meter.limit > 0
@@ -300,7 +307,7 @@ function workOf(cloud: PlgCloud): { text: string; percent?: number } | null {
   switch (cloud) {
     case 'marketing': return of(plg.usage.emailSends, 'emails sent this month')
     case 'retail':    return of(plg.usage.registers, 'registers in use')
-    case 'service':   return of(plg.usage.chatbots, plg.usage.chatbots.limit === 1 ? 'chatbot live' : 'chatbots live')
+    case 'service':   return of(chatbotMeter.value, chatbotMeter.value.limit === 1 ? 'chatbot live' : 'chatbots live')
     case 'commerce':  return owner.value ? null : { text: `${compact.format(recentOrders.value)} orders in the last ${DAYS_COUNTED} days` }
   }
 }
@@ -573,7 +580,7 @@ const usageRows = computed(() => {
     usageRow('Emails Sent', u.emailSends),
     usageRow('SMS Sent', u.sms),
     usageRow('AI Tokens', u.aiTokens),
-    usageRow('Chatbots', u.chatbots),
+    usageRow('Chatbots', chatbotMeter.value),
     // The contact and ticket lists are the demo business's, so a signed-up account has no count of its own here.
     ...(owner.value
       ? []

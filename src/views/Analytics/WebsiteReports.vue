@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useAnalyticsStore, type WebsiteReport } from '@/stores/useAnalytics'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { routeAccess } from '@/router/access'
 import { productByHandle, toHandle } from '@/storefront/handles'
 import { productPicture } from '@/utils/productPicture'
@@ -20,8 +20,8 @@ import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { websiteReports } = storeToRefs(store)
-const commerce = useCommerceStore()
 const accounts = useAccountsStore()
+const { products: catalogue } = useAccountRecords(() => accounts.activeId)
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -57,8 +57,8 @@ const filterCategoryQuickFilter = {
 const products = computed(() => new Map(websiteReports.value.flatMap(({ path }) => {
   const handle = /^\/products\/(.+)$/.exec(path)?.[1]
   if (!handle) return []
-  const exact = productByHandle(commerce.products, handle)
-  const found = exact ? [exact] : commerce.products.filter((p) => `${toHandle(p.name)}-`.startsWith(`${handle}-`))
+  const exact = productByHandle(catalogue.value, handle)
+  const found = exact ? [exact] : catalogue.value.filter((p) => `${toHandle(p.name)}-`.startsWith(`${handle}-`))
   const product = found[0]
   return product ? [[path, { id: product.id, name: found.length > 1 ? product.name.split(' - ')[0]! : product.name, picture: productPicture(product) }] as const] : []
 })))

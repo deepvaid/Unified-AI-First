@@ -23,8 +23,8 @@ export interface ConfigField {
   format?: 'email'
   /** The choices are the account's own segments, lists or products, by name, in place of `options`. */
   optionsFrom?: 'segments' | 'lists' | 'products'
-  /** `options` are the demo company's: an account someone signed up for has its own of these instead. */
-  ownFrom?: 'stores' | 'forms' | 'fields' | 'brands' | 'campaigns' | 'campaignTags' | 'secureLists' | 'journeys' | 'tables' | 'tableFields'
+  /** `options` are the demo company's: an account someone signed up for has its own of these instead, after an "Any …" choice. */
+  ownFrom?: 'stores' | 'forms' | 'fields' | 'brands' | 'campaigns' | 'campaignTags' | 'secureLists' | 'journeys' | 'tables' | 'tableFields' | 'imports' | 'exports' | 'audiences'
   /** The least a number can be. */
   min?: number
   /** Not asked for while the step's switch with this key is on. */
@@ -287,7 +287,7 @@ export const legacyNodeCatalog: CatalogItem[] = [
     { key: 'journey', label: 'Journey', type: 'select', options: ['Welcome Series', 'Win-Back', 'VIP Upgrade'] },
   ] },
   { kind: 'send-to-facebook', category: 'action', title: 'Send to Facebook', subtitle: 'Sync to a custom audience', icon: 'facebook', fields: [
-    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'] },
+    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'], ownFrom: 'audiences' },
   ] },
   { kind: 'end-journey', category: 'action', title: 'End Journey', subtitle: 'Exit contact from this journey', icon: 'square', fields: [] },
   { kind: 'change-subscription', category: 'action', title: 'Change Subscription', subtitle: 'Subscribe or unsubscribe', icon: 'repeat', fields: [
@@ -328,10 +328,10 @@ export const dataNodeCatalog: CatalogItem[] = [
     { key: 'time', label: 'At time', type: 'text' },
   ] },
   { kind: 'dj-import-finished', category: 'trigger', title: 'Import Finished', subtitle: 'An import completes', icon: 'download', fields: [
-    { key: 'import', label: 'Import', type: 'select', options: ['Any import', ...importSources] },
+    { key: 'import', label: 'Import', type: 'select', options: ['Any import', ...importSources], ownFrom: 'imports' },
   ] },
   { kind: 'dj-export-finished', category: 'trigger', title: 'Export Finished', subtitle: 'An export completes', icon: 'upload', fields: [
-    { key: 'export', label: 'Export', type: 'select', options: ['Any export', ...exportTargets] },
+    { key: 'export', label: 'Export', type: 'select', options: ['Any export', ...exportTargets], ownFrom: 'exports' },
   ] },
   { kind: 'dj-campaign-sent', category: 'trigger', title: 'Campaign Sent', subtitle: 'A campaign finishes sending', icon: 'send', fields: [
     { key: 'campaign', label: 'Campaign', type: 'select', options: ['Any campaign', ...dataCampaigns], ownFrom: 'campaigns' },
@@ -375,13 +375,13 @@ export const dataNodeCatalog: CatalogItem[] = [
     { section: 'Campaign tags', key: 'campaignTags', label: 'Campaign tags', type: 'multi-select', options: ['Promo', 'Lifecycle', 'Transactional'], ownFrom: 'campaignTags' },
   ] },
   { kind: 'dj-start-import', category: 'action', title: 'Start Import', subtitle: 'Pull data into Maropost', icon: 'download', fields: [
-    { key: 'source', label: 'Source', type: 'select', options: importSources },
+    { key: 'source', label: 'Source', type: 'select', options: importSources, ownFrom: 'imports' },
   ] },
   { kind: 'dj-start-export', category: 'action', title: 'Start Export', subtitle: 'Push data out of Maropost', icon: 'upload', fields: [
-    { key: 'destination', label: 'Destination', type: 'select', options: exportTargets },
+    { key: 'destination', label: 'Destination', type: 'select', options: exportTargets, ownFrom: 'exports' },
   ] },
   { kind: 'dj-send-to-facebook', category: 'action', title: 'Send to Facebook', subtitle: 'Sync to a custom audience', icon: 'facebook', fields: [
-    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'] },
+    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'], ownFrom: 'audiences' },
   ] },
   { kind: 'dj-secure-list-import', category: 'action', title: 'Secure List Import', subtitle: 'Import a hashed list', icon: 'shield', fields: [
     { key: 'list', label: 'List name', type: 'text' },

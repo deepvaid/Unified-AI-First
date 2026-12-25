@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  abCampaignGaps, audienceReach, audienceSummary, contentDeletionNote, emailCampaignGaps, firstToSend, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps,
+  abCampaignGaps, audienceReach, audienceSummary, contentDeletionNote, emailCampaignGaps, firstToSend, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps, stillThere,
   type AudienceSource,
 } from '../../src/marketing/campaignRules.ts'
 import type { CampaignDraftInput } from '../../src/stores/useCampaigns.ts'
@@ -40,6 +40,11 @@ test('the audience in one cell', () => {
   assert.equal(audienceSummary([]), '')
   assert.equal(audienceSummary(['VIP Members', 'Repeat Buyers']), 'VIP Members, Repeat Buyers')
   assert.equal(audienceSummary(['A', 'B', 'C']), 'A +2 more')
+})
+
+test('a list that was deleted reads as not chosen when a draft is opened', () => {
+  assert.deepEqual(stillThere([1, 2, 3], [{ value: 3 }, { value: 1 }, { value: 4 }]), [1, 3])
+  assert.deepEqual(stillThere([1], []), [])
 })
 
 test('a complete campaign has no gaps', () => {
@@ -82,6 +87,7 @@ test('an A/B campaign: every group complete, and its dates ahead when it is sche
     kind: 'ab_email', winningCriteria: 'open_rate', splitGroups: [group(1, '2027-01-04'), group(2, '2027-01-05')], scheduleMethod: 'tzo', ...over,
   })
   assert.deepEqual(abCampaignGaps(ab({}), reach, NOW), [])
+  assert.deepEqual(abCampaignGaps(ab({ address: ' ' }), reach, NOW), [{ step: 1, message: 'Add a postal address.' }])
   const late = { splitGroups: [group(1, '2027-01-04'), group(2, '2020-01-05')] }
   assert.deepEqual(abCampaignGaps(ab(late), reach, NOW).map((g) => g.message), ['Group 2: that date and time have already passed. Pick a later one.'])
   assert.deepEqual(abCampaignGaps(ab({ ...late, scheduleMethod: 'send_now' }), reach, NOW), [])

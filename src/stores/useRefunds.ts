@@ -17,7 +17,7 @@ import { useRetailStore } from '@/stores/useRetail'
 export const useRefundsStore = defineStore('refunds', () => {
   const accounts = useAccountsStore()
   // The orders of the account on screen: the demo company's, or its own when someone signed up for it.
-  const { orders } = useAccountRecords(() => accounts.activeId)
+  const { own, orders } = useAccountRecords(() => accounts.activeId)
   const retail = useRetailStore()
 
   // ── Reasons ────────────────────────────────────────────────────────────────
@@ -38,7 +38,8 @@ export const useRefundsStore = defineStore('refunds', () => {
 
   const refunds = computed<RefundRow[]>(() => orders.value
     .flatMap((order) => refundsOf(order, names).reverse())
-    .sort((a, b) => b.day.localeCompare(a.day) || b.orderId - a.orderId))
+    // An own account's orders come newest first already.
+    .sort((a, b) => b.day.localeCompare(a.day) || (own.value ? 0 : b.orderId - a.orderId)))
   const sales = computed<SaleRow[]>(() => orders.value.flatMap((order) => saleOf(order, names) ?? []))
 
   /** Where a refund can be for: the stores, then the online sales channels, as the orders name them. */

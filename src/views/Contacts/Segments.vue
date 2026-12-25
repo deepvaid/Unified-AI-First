@@ -71,7 +71,7 @@ const fieldNames = {
     const custom = customFields.fields.find((f) => f.name === field)?.type.toLowerCase()
     return custom ? (custom === 'text' ? 'string' : custom) as SegmentFieldType : standardFieldType(field)
   },
-  labelOf: (field: string) => customFields.fields.find((f) => f.name === field)?.displayName,
+  labelOf: (field: string) => customFields.fields.find((f) => f.name === field)?.displayName || undefined,
 }
 /** From its own rules. A segment made in the drawer here, or without rules, keeps its description. */
 function whoText(segment: Segment): string {

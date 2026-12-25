@@ -140,10 +140,12 @@ export const useFoldersStore = defineStore('folders', () => {
     samples: sampleFolders,
     isRow: isFolder,
     read: () => folders.value,
-    // New ones after the samples, where they were made.
+    // New ones after the samples, where they were made. One whose parent is gone is a top-level folder.
     take: (rows) => {
       const samples = new Set(sampleFolders().map(f => f.id))
-      folders.value = [...rows.filter(f => samples.has(f.id)), ...rows.filter(f => !samples.has(f.id))]
+      const there = new Set(rows.map(f => f.id))
+      const placed = rows.map(f => (f.parentId && !there.has(f.parentId) ? { ...f, parentId: null } : f))
+      folders.value = [...placed.filter(f => samples.has(f.id)), ...placed.filter(f => !samples.has(f.id))]
     },
   })
 

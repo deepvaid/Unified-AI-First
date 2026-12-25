@@ -45,7 +45,8 @@ function blankRule(): DynamicContentRule {
 }
 
 const rules = ref<DynamicContentRule[]>(
-  existing.value ? existing.value.rules.map(r => ({ ...r })) : [blankRule()],
+  // A segment that was deleted reads as not chosen.
+  existing.value ? existing.value.rules.map(r => ({ ...r, segmentId: segmentOptions.value.some(o => o.value === r.segmentId) ? r.segmentId : null })) : [blankRule()],
 )
 
 const nameError = computed(() => {

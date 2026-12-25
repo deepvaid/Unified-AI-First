@@ -12,9 +12,9 @@ import { slotAt } from '@/storefront/demoStorage'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { calendarDay } from '@/utils/displayDate'
 import type { Segment } from '@/segments/model'
-import { sizeOfOwnSegment, type OwnContact } from '@/segments/ownCount'
+import { canGetText, contactsInOwnSegment, type OwnContact } from '@/segments/ownCount'
 import { isSampleSegment, seedSegments } from '@/segments/seeds'
-import { readSegments, writeSegments } from '@/segments/storage'
+import { noteDeleted, readLastDeleted, readSegments, writeSegments } from '@/segments/storage'
 
 // ── Seeded random for deterministic mock data ──────────────────────────────────
 function seededRandom(seed: number) {
@@ -360,8 +360,15 @@ export const useContactsStore = defineStore('contacts', () => {
     })
   })
 
+  const inSegment = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>) => contactsInOwnSegment(segment, ownPeople.value, localDateKey(new Date()))
   /** How many contacts of the account on screen a segment holds, counted one by one: for an account someone signed up for. */
-  const sizeHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number => sizeOfOwnSegment(segment, ownPeople.value, localDateKey(new Date()))
+  const sizeHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number => inSegment(segment).length
+  /** How many of them would get a text sent to this segment or list, by its name, or to all contacts. */
+  function textsHere(audience: string): number {
+    const segment = segmentRows.value.find((s) => s.name === audience)
+    const people = segment ? inSegment(segment) : ownPeople.value.filter((c) => c.list?.name === audience || audience === 'All contacts')
+    return people.filter(canGetText).length
+  }
 
   // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
   // An account someone signed up for starts with none.
@@ -801,7 +808,8 @@ export const useContactsStore = defineStore('contacts', () => {
 
   // ── Segment mutations ────────────────────────────────────────────────────────
   function addSegment(input: Omit<Segment, 'id' | 'lastCalc'>): Segment {
-    const id = segmentRows.value.reduce((max, s) => Math.max(max, s.id), 0) + 1
+    const deleted = accounts.signedUp ? readLastDeleted(browserStorage(), accounts.activeId) : 0
+    const id = segmentRows.value.reduce((max, s) => Math.max(max, s.id), deleted) + 1
     const segment: Segment = { ...input, id, lastCalc: new Date().toISOString().slice(0, 10) }
     segmentRows.value.unshift(segment)
     keepSegments()
@@ -819,6 +827,7 @@ export const useContactsStore = defineStore('contacts', () => {
     const ix = segmentRows.value.findIndex(s => s.id === id)
     if (ix === -1) return
     segmentRows.value.splice(ix, 1)
+    if (accounts.signedUp) noteDeleted(browserStorage(), accounts.activeId, id)
     keepSegments()
   }
 
@@ -834,6 +843,7 @@ export const useContactsStore = defineStore('contacts', () => {
     takeBackLoyalty,
     segments,
     sizeHere,
+    textsHere,
     lists,
     getContactById,
     getContactDetail,

@@ -17,7 +17,7 @@ const accountId = computed(() => route.params.accountId as string)
 const { orders } = useAccountRecords(accountId)
 
 const RECENT = 10
-const placed = computed(() => orders.value.filter((order) => order.date === localDateKey(new Date())).sort((a, b) => b.id - a.id))
+const placed = computed(() => orders.value.filter((order) => order.date === localDateKey(new Date())))
 const sales = computed(() => placed.value.reduce((sum, order) => sum + parseFloat(order.total), 0))
 </script>
 

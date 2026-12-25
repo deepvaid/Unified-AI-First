@@ -29,6 +29,10 @@ const { STORE_CAMPAIGN_TAG, useCampaignsStore } = await import('@/stores/useCamp
 const { useContentStore } = await import('@/stores/useContent')
 const { useDataJourneysStore } = await import('@/stores/useDataJourneys')
 const { useFoldersStore } = await import('@/stores/useFolders')
+const { useCdpEntitiesStore } = await import('@/stores/useCdpEntities')
+const { dataNodeCatalog, nodeCatalog, legacyNodeCatalog } = await import('@/stores/journeyFlowData')
+const { useDaVinciCampaignOnboarding } = await import('@/composables/useDaVinciCampaignOnboarding')
+const { useDaVinciOnboardingStore } = await import('@/stores/useDaVinciOnboarding')
 const { useSmsStore } = await import('@/stores/useSms')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { senderOf } = await import('@/marketing/sender')
@@ -168,4 +172,30 @@ test('a text to nobody can’t go out', () => {
   const sms = { name: 'Hi', message: 'Hi', audience: 'All contacts', optOutConfirmed: true, scheduleType: 'now' as const }
   assert.deepEqual(smsCampaignGaps(sms, new Date(), 3), [])
   assert.deepEqual(smsCampaignGaps(sms, new Date(), 0).map(({ step }) => step), [2])
+})
+
+test('Da Vinci’s draft to a list without a sender goes out from the account’s owner', () => {
+  memory.clear()
+  const app = load()
+  const birch = signUp('Birch Supply')
+  app.accounts.switchTo(birch)
+  useCdpEntitiesStore().addList({
+    name: 'Newsletter', type: 'Normal', addToManageSubscription: false, brand: '', displayName: '', description: '', postUrl: '',
+    fromName: '', fromEmail: '', replyTo: '', language: 'English', address: '1 Main St', carts: [],
+  })
+  const daVinci = useDaVinciCampaignOnboarding()
+  daVinci.start(birch, 'text')
+  daVinci.handleText('Promote an offer')
+  daVinci.handleText('Use Newsletter')
+  daVinci.createDraft()
+  const { brand, senderName, senderEmail, replyTo, address } = app.campaigns.getCampaign(useDaVinciOnboardingStore().activeSession!.draftId!)!.config!
+  assert.deepEqual([brand, senderName, senderEmail, replyTo, address], ['Birch Supply', 'Birch Supply', 'sam@example.com', 'sam@example.com', '1 Main St'])
+})
+
+test('a journey step that names a connection or audience of the demo company says what a new account has instead', () => {
+  const theirs = /Salesforce|Shopify|Google Sheets|S3 Bucket|Warehouse|Lookalike|Retargeting/
+  const fields = [...nodeCatalog, ...dataNodeCatalog, ...legacyNodeCatalog].flatMap((step) => step.fields).filter((field) => field.options?.some((option) => theirs.test(option)))
+  assert.deepEqual(fields.map(({ key, ownFrom }) => [key, ownFrom]), [
+    ['import', 'imports'], ['export', 'exports'], ['source', 'imports'], ['destination', 'exports'], ['audience', 'audiences'], ['audience', 'audiences'],
+  ])
 })

@@ -78,11 +78,12 @@ const scheduleDate = ref('')
 const scheduleTime = ref('09:00')
 
 const { contacts: accountContacts } = useAccountRecords(accountId)
-/** How many contacts the audience holds. */
-const audienceSize = computed(() =>
-  contacts.segments.find(s => s.name === audience.value)?.count
-  ?? contacts.lists.find(l => l.name === audience.value)?.subscribers
-  ?? accountContacts.value.length)
+/** How many contacts the audience holds: in an account someone signed up for, those a text can be sent to. */
+const audienceSize = computed(() => signedUp
+  ? contacts.textsHere(audience.value)
+  : contacts.segments.find(s => s.name === audience.value)?.count
+    ?? contacts.lists.find(l => l.name === audience.value)?.subscribers
+    ?? accountContacts.value.length)
 
 // ── Validity ──────────────────────────────────────────────────────────────────
 // One list of what is missing, for the steps and the final button (src/marketing/campaignRules.ts).
@@ -224,7 +225,8 @@ onMounted(() => {
   name.value = existing.name
   message.value = existing.message ?? existing.messagePreview
   fromNumber.value = existing.fromNumber ?? '+61481074914'
-  audience.value = existing.audience
+  // A list or segment that was deleted reads as not chosen.
+  audience.value = signedUp && !audiences.value.includes(existing.audience) ? '' : existing.audience
   optOutConfirmed.value = existing.optOutConfirmed ?? false
   scheduleType.value = existing.scheduleType ?? 'now'
   scheduleDate.value = existing.scheduleDate ?? ''

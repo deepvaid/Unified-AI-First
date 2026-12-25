@@ -19,6 +19,8 @@ export interface OwnContact {
   location?: string
   lastActive?: string
   subscribed?: boolean
+  doNotEmail?: boolean
+  doNotSms?: boolean
   tags?: string[]
   /** The list it is on, and what it opted in to there. */
   list?: { name: string; email: boolean; sms: boolean }
@@ -142,9 +144,9 @@ function fits(c: StoredCriterion, contact: OwnContact, today: string): boolean {
 const together = (all: boolean, checks: boolean[]) => (all ? checks.every(Boolean) : checks.some(Boolean))
 
 /** The contacts the segment's rules keep: every rule, or with `any` one of them. `today` is yyyy-mm-dd. */
-export function countOwnContacts(model: SegmentBuilderModel, contacts: OwnContact[], today: string, logic: SegmentMatchLogic = 'all'): number {
+function matching(model: SegmentBuilderModel, contacts: OwnContact[], today: string, logic: SegmentMatchLogic): OwnContact[] {
   return contacts.filter((contact) => together(logic !== 'any', model.rules.map(({ connector, criteria }) =>
-    together(connector !== 'OR', criteria.map((c) => fits(c, contact, today)))))).length
+    together(connector !== 'OR', criteria.map((c) => fits(c, contact, today))))))
 }
 
 /** A field of the drawer on the Segments page, as text. */
@@ -164,13 +166,16 @@ function drawerFits({ field, operator, value }: SegmentCriterion, contact: OwnCo
   return operator === 'does not contain' || operator === 'is not equal' ? !found : found
 }
 
-/** How many of an account's contacts a segment holds, whichever builder it was made in. */
-export function sizeOfOwnSegment(segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>, contacts: OwnContact[], today: string): number {
+/** Which of an account's contacts a segment holds, whichever builder it was made in. */
+export function contactsInOwnSegment(segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>, contacts: OwnContact[], today: string): OwnContact[] {
   const { matchLogic = 'all', rules = [], nextGen } = segment
-  // Only subscribed contacts, unless the segment asks for everyone.
-  const audience = nextGen?.includeAllActive ? contacts : contacts.filter((contact) => contact.subscribed)
-  if (nextGen) return countOwnContacts(nextGen, audience, today, matchLogic)
-  if (matchLogic === 'active') return audience.length
+  // Only subscribed contacts, unless the segment asks for everyone. Never one on the Do Not Email list.
+  const audience = contacts.filter((contact) => !contact.doNotEmail && (nextGen?.includeAllActive || contact.subscribed))
+  if (nextGen) return matching(nextGen, audience, today, matchLogic)
+  if (matchLogic === 'active') return audience
   return audience.filter((contact) => together(matchLogic !== 'any', rules.map(({ matchAll, criteria }) =>
-    together(matchAll, criteria.map((c) => drawerFits(c, contact)))))).length
+    together(matchAll, criteria.map((c) => drawerFits(c, contact))))))
 }
+
+/** Whether a text can be sent to the contact. */
+export const canGetText = (contact: OwnContact): boolean => !!contact.phone?.trim() && !!contact.subscribed && !contact.doNotSms

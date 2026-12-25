@@ -413,12 +413,8 @@ export const useFormsStore = defineStore('forms', () => {
     ? useCdpEntitiesStore().lists.map(({ id, name, count }) => ({ id: String(id), name, count }))
     : SUBSCRIPTION_LISTS))
 
-  function nextId() {
-    return Math.max(0, ...forms.value.map(f => f.id)) + 1
-  }
-
   function createForm(input: FormBuilderInput, folderId: string | null = null): number {
-    const id = nextId()
+    const id = nextId('forms')
     const now = new Date().toISOString()
     forms.value.unshift({
       id,
@@ -473,7 +469,7 @@ export const useFormsStore = defineStore('forms', () => {
     const now = new Date().toISOString()
     forms.value.unshift({
       ...f,
-      id: nextId(),
+      id: nextId('forms'),
       name: `${f.name} (Copy)`,
       status: 'Draft',
       enabled: false,
@@ -506,7 +502,7 @@ export const useFormsStore = defineStore('forms', () => {
     for (const f of forms.value) if (ids.includes(f.id)) f.folderId = folderId
   }
 
-  keepOwnRows('forms', { forms })
+  const { nextId } = keepOwnRows('forms', { forms })
 
   return {
     forms, subscriptionLists, getForm, createForm, updateForm, publish, duplicate, remove,

@@ -98,7 +98,7 @@ test('lists, tags and segments count the account’s contacts, and are there aft
   commerce.orders.unshift({ ...commerce.orders[0]!, id: 990001, accountId: birch, channelId: undefined, date: '2026-12-01', total: '40.00', customer: { ...commerce.orders[0]!.customer, email: 'bo@gmail.com' } })
   assert.equal(counts(contacts.segments).Buyers, 1)
 
-  // The contacts follow a tag's new name and a delete; a new list does not get the last one's contacts.
+  // The contacts follow a tag's new name and a delete; a new list gets neither the last one's contacts nor its number.
   cdp.updateTag(cdp.tags[0]!.id, 'Wholesale')
   await nextTick()
   assert.deepEqual(counts(cdp.tags), { Wholesale: 1 })
@@ -106,7 +106,7 @@ test('lists, tags and segments count the account’s contacts, and are there aft
   await nextTick()
   assert.deepEqual(cdp.tags, [])
   cdp.deleteList(regulars.id)
-  assert.equal(cdp.addList(listNamed('Newcomers')).id, regulars.id)
+  assert.equal(cdp.addList(listNamed('Newcomers')).id, regulars.id + 1)
   assert.deepEqual(counts(cdp.lists), { Newcomers: 0 })
 })
 
@@ -135,4 +135,66 @@ test('segments kept from before load without the samples that were beside them',
   memory.set(segmentsStorageKey(birch), JSON.stringify([{ id: 13, ...segment('Mine', { field: 'domain name', operator: 'Equals', value: 'oak.example' }), lastCalc: '2026-12-20' }, ...seedSegments()]))
   accounts.switchTo(birch)
   assert.deepEqual(contacts.segments.map(({ name }) => name), ['Mine'])
+})
+
+test('a new segment does not get a deleted one’s number, which a campaign may still point at', () => {
+  memory.clear()
+  let { accounts, contacts } = load()
+  const birch = signUp('Birch Supply')
+  accounts.switchTo(birch)
+  const gmail = () => contacts.addSegment(segment('Gmail', { field: 'domain name', operator: 'Equals', value: 'gmail.com' })).id
+  assert.equal(gmail(), 1)
+  contacts.deleteSegment(1)
+  assert.equal(gmail(), 2)
+  contacts.deleteSegment(2)
+  ;({ accounts, contacts } = load())
+  accounts.switchTo(birch)
+  assert.equal(gmail(), 3)
+  // The demo company's go on as they did.
+  accounts.switchTo(DEMO)
+  const next = gmail()
+  contacts.deleteSegment(next)
+  assert.equal(gmail(), next)
+})
+
+test('a deleted custom field takes its values off the contacts', async () => {
+  memory.clear()
+  let { accounts, contacts, cdp } = load()
+  const birch = signUp('Birch Supply')
+  accounts.switchTo(birch)
+  const field = (name: string) => cdp.addField({ name, type: 'String', defaultValue: '', displayName: '', description: '', addToEditProfile: false })
+  const month = field('birthday_month')
+  field('shoe_size')
+  const { id } = contacts.addContact({ email: 'ann@oak.example', customFields: { birthday_month: 'June', shoe_size: '42' } })
+  cdp.deleteField(month.id)
+  await nextTick()
+  const shown = () => contacts.getContactDetail(id)!.customFields
+  assert.deepEqual(shown(), [{ label: 'shoe_size', value: '42' }])
+  ;({ accounts, contacts, cdp } = load())
+  accounts.switchTo(birch)
+  field('birthday_month')
+  assert.deepEqual(shown(), [{ label: 'shoe_size', value: '42' }])
+})
+
+test('Do Not Email leaves a contact out of every segment; a text goes to those with a phone who take texts', () => {
+  memory.clear()
+  const { accounts, contacts, cdp } = load()
+  accounts.switchTo(signUp('Birch Supply'))
+  const list = cdp.addList(listNamed('Regulars'))
+  const add = (name: string, phone: string, more = {}) => contacts.addContact({ email: `${name}@oak.example`, phone, listId: list.id, ...more }).id
+  const ann = add('ann', '+1 555 0100')
+  add('bo', '')
+  add('cy', '+1 555 0101', { status: 'Unsubscribed' })
+  // A store's subscriber is on no list, and counts.
+  add('di', '+1 555 0102', { listId: undefined })
+  const everyone = { field: 'domain name', operator: 'Equals', value: 'oak.example' }
+  contacts.addSegment(segment('Oak', everyone))
+  contacts.addSegment({ ...segment('All of Oak', everyone), nextGen: { ...rule(everyone), includeAllActive: true } })
+  const texts = () => ['All contacts', 'Regulars', 'Oak', 'Gone'].map(contacts.textsHere)
+  assert.deepEqual(counts(contacts.segments), { 'Oak': 3, 'All of Oak': 4 })
+  assert.deepEqual(texts(), [2, 1, 2, 0])
+  contacts.updateContact(ann, { doNotEmail: true })
+  assert.deepEqual(counts(contacts.segments), { 'Oak': 2, 'All of Oak': 3 })
+  contacts.updateContact(ann, { doNotEmail: false, doNotSms: true })
+  assert.deepEqual(texts(), [1, 0, 1, 0])
 })

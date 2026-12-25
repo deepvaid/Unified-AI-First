@@ -53,8 +53,9 @@ export const useRbacStore = defineStore('rbac', () => {
   const profile = useUserProfile()
   const owner = computed(() => accounts.activeAccount.owner)
   const myName = computed(() => owner.value?.name ?? profile.displayName)
+  const avatarOf = (name: string) => initialsOf(name) || name.charAt(0).toUpperCase()
   const ownerRow = (): UserAccount => ({
-    id: currentUserId.value, name: myName.value, email: owner.value?.email ?? '', avatar: '', roleIds: [ROLE_OWNER_ID], status: 'active', isOwner: true,
+    id: currentUserId.value, name: myName.value, email: owner.value?.email ?? '', avatar: avatarOf(myName.value), roleIds: [ROLE_OWNER_ID], status: 'active', isOwner: true,
   })
 
   // An account someone signed up for has its owner, the system roles, and what was made in it.
@@ -64,16 +65,18 @@ export const useRbacStore = defineStore('rbac', () => {
   })
   keepOwnRows<{ users: UserAccount[]; roles: Role[]; events: AuditEvent[] }>('access', { users, roles: ownRoles, events }, () => ({ users: [ownerRow()] }))
 
+  // Not when `users` is replaced by what another tab saved: two tabs that know different names would
+  // answer each other's save without end.
   watch(
-    [myName, () => owner.value?.email, users],
+    [myName, () => owner.value?.email, () => accounts.activeId],
     ([name, email]) => {
       const me = currentUser.value
       if (!me) return
       const was = me.name
       me.name = name
-      me.avatar = initialsOf(name) || name.charAt(0).toUpperCase()
+      me.avatar = avatarOf(name)
       if (email) me.email = email
-      // Once an hour at most: two tabs would otherwise answer each other's save without end.
+      // Once an hour is enough.
       if (owner.value && !(Date.now() - Date.parse(me.lastActiveAt ?? '') < 3_600_000)) me.lastActiveAt = new Date().toISOString()
       for (const user of users.value) if (user.invitedBy === was) user.invitedBy = name
       for (const event of events.value) if (event.actorId === currentUserId.value) event.actorName = name

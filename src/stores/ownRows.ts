@@ -13,6 +13,9 @@ import { useAccountsStore } from '@/stores/useAccounts'
 
 type Rows = Record<string, unknown[]>
 
+/** A row's number; 0 for a row that has none. */
+const numberOf = (row: unknown): number => Number((row as { id?: unknown }).id) || 0
+
 const isRow = (value: unknown) => typeof value === 'string' || (typeof value === 'object' && value !== null && !Array.isArray(value))
 
 /**
@@ -20,8 +23,11 @@ const isRow = (value: unknown) => typeof value === 'string' || (typeof value ===
  *
  * `start` gives the rows a new account has from the first day (a default an account cannot be without);
  * a list it does not name starts empty.
+ *
+ * Returns `nextId`, the number for a list's next row. Other records point at a row by its number (a campaign
+ * at its list), so in an account of someone's own no row gets one that a deleted row had.
  */
-export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T]: Ref<T[K]> }, start: (accountId: string) => Partial<NoInfer<T>> = () => ({})): void {
+export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T]: Ref<T[K]> }, start: (accountId: string) => Partial<NoInfer<T>> = () => ({})): { nextId: (list: keyof T) => number } {
   const accounts = useAccountsStore()
   const names = Object.keys(lists) as (keyof T)[]
   const isKept = (value: unknown): value is Partial<T> => typeof value === 'object' && value !== null
@@ -34,15 +40,23 @@ export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T
   /** The demo company's rows, while an account of someone's own is on screen. */
   let demo: T | null = null
   let known = ''
+  /** The highest number each list has had. Kept beside the rows, as `last`. */
+  let last: Partial<Record<keyof T, number>> = {}
+  const highest = (key: keyof T) => lists[key].value.reduce<number>((max, row) => Math.max(max, numberOf(row)), Number(last[key]) || 0)
+  const noteLast = () => { for (const key of names) last[key] = highest(key) }
 
   const bringUp = (accountId: string) => {
     if (isOwn(accountId)) {
       demo ??= Object.fromEntries(names.map((key) => [key, toRaw(lists[key].value)])) as unknown as T
-      put({ ...start(accountId), ...slotOf(accountId).load() })
+      const kept = slotOf(accountId).load()
+      put({ ...start(accountId), ...kept })
+      last = { ...(kept as { last?: object } | null)?.last } as typeof last
+      noteLast()
       known = JSON.stringify(read())
     } else if (demo) {
       put(demo)
       demo = null
+      last = {}
     }
   }
   const keep = (accountId: string) => {
@@ -50,7 +64,8 @@ export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T
     const current = JSON.stringify(read())
     if (current === known) return
     known = current
-    if (!slotOf(accountId).save(read())) warnNotKept()
+    noteLast()
+    if (!slotOf(accountId).save({ ...read(), last })) warnNotKept()
   }
 
   bringUp(accounts.activeId)
@@ -64,5 +79,13 @@ export function keepOwnRows<T extends Rows>(name: string, lists: { [K in keyof T
     window.addEventListener('storage', (event) => {
       if (demo && event.key === slotOf(accounts.activeId).key) bringUp(accounts.activeId)
     })
+  }
+
+  return {
+    nextId: (list) => {
+      const id = highest(list) + 1
+      if (demo) last[list] = id
+      return id
+    },
   }
 }

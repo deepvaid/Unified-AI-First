@@ -464,16 +464,12 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
     { id: 3, name: 'Evergreen Lead Capture', createdAt: '2026-01-05T08:14:00', updatedAt: '2026-02-22T12:47:00', folderId: 'lp-evergreen', blocks: defaultBlocks(), style: defaultLandingStyle() },
   ])
 
-  function nextId() {
-    return Math.max(0, ...pages.value.map(p => p.id)) + 1
-  }
-
   function now() {
     return new Date().toISOString()
   }
 
   function create(input: LandingPageInput): number {
-    const id = nextId()
+    const id = nextId('pages')
     const stamp = now()
     pages.value.unshift({
       id,
@@ -505,7 +501,7 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
   function duplicate(id: number): number | null {
     const p = pages.value.find(x => x.id === id)
     if (!p) return null
-    const copyId = nextId()
+    const copyId = nextId('pages')
     const stamp = now()
     pages.value.unshift({
       ...p,
@@ -570,7 +566,7 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
     if (!p) return false
     const stamp = now()
     savedTemplates.value.unshift({
-      id: Math.max(0, ...savedTemplates.value.map(t => t.id)) + 1,
+      id: nextId('savedTemplates'),
       name: p.name,
       createdAt: stamp,
       updatedAt: stamp,
@@ -596,7 +592,7 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
     savedTemplates.value = savedTemplates.value.filter(t => !ids.includes(t.id))
   }
 
-  keepOwnRows('landing-pages', { pages, savedTemplates })
+  const { nextId } = keepOwnRows('landing-pages', { pages, savedTemplates })
 
   return {
     pages, savedTemplates,
