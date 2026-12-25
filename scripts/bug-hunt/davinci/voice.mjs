@@ -170,8 +170,9 @@ const STATES = {
     await answered(page, problems)
     await page.getByRole('button', { name: 'Go to dashboard' }).click()
     await page.waitForURL(/dashboard/)
-    const silent = await until(page, quiet, 2000)
-    if (silent === null || silent > 400) problems.push(`still heard ${silent ?? 'over 2000'} ms after leaving`)
+    await until(page, quiet, 2000)
+    const silent = await page.evaluate(() => Math.round(window.__voice.quietAt - window.__voice.pressedAt))
+    if (!(silent >= 0 && silent <= 300)) problems.push(`heard until ${silent} ms after leaving`)
     if (await listening(page)) problems.push('still listens after leaving')
   },
   'new chat while it thinks': async (page, problems) => {

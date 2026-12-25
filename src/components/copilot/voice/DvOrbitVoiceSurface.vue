@@ -197,6 +197,12 @@ function onGhost() {
           />
         </div>
 
+        <!-- The cards of the answer: a page to open, figures, a segment to save, the campaign's check. The host
+             draws them, as it does in the text conversation. -->
+        <div v-if="!draft && $slots.answer" class="dv-orbit__card">
+          <slot name="answer" />
+        </div>
+
         <div class="dv-orbit__chips dv-orbit__chips--row">
           <template v-if="state === 'added'">
             <button type="button" class="dv-orbit__chip" @click="emit('open-dashboard')">Open dashboard</button>

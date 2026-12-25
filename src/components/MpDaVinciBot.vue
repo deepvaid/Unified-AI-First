@@ -291,6 +291,12 @@ const orbitPaused = ref(false) // user stopped the mic without speaking
 const orbitLastRequest = ref('') // echo pill while thinking
 const orbitResponse = ref<{ draft: DashboardWidgetDraft | null; caption: string; note?: string | null; messageId?: string } | null>(null)
 const orbitAdded = ref<AddedWidgetRef | null>(null)
+/** The message behind the answer on the voice surface: its cards and quick replies show there too. */
+const orbitMessage = computed(() => messages.value.find((message) => message.id === orbitResponse.value?.messageId) ?? null)
+const orbitChips = computed(() => {
+  const replies = orbitMessage.value && quickRepliesLive(orbitMessage.value) ? getIntentCardsProps(orbitMessage.value)?.quickReplies : undefined
+  return replies?.length ? replies.map((reply) => reply.value) : suggestionPills.value.map((pill) => pill.text)
+})
 let orbitCancelRequested = false
 
 // Deferred reply timers (the "thinking" delay) — tracked so they're cleared on
@@ -534,8 +540,10 @@ function landTurn(turn: DvAssistantTurn, gen: number, home: ThreadHome) {
 
 /** A guided-flow response (setup or campaign wizard) as a chat message. */
 function appendFlowResponse(res: DvFlowResponse) {
-  messages.value.push(responder.flowMessage(res))
+  const message = responder.flowMessage(res)
+  messages.value.push(message)
   chatMode.value = true
+  if (isVoiceMode.value) orbitResponse.value = { draft: null, caption: res.reply, messageId: message.id }
   if ('onboardingCard' in res && res.onboardingCard && targetAccountId.value) {
     const blockers = res.onboardingCard.items?.filter((item) => item.status !== 'ready').length ?? 0
     trackDaVinciOnboardingEvent('readiness_shown', targetAccountId.value, { blockers })
@@ -1060,6 +1068,10 @@ function getSetupOnboardingProps(msg: ChatMessage): SetupOnboardingProps | null 
   return comp.props as SetupOnboardingProps
 }
 
+/** The message holds a card to show, beside its words and quick replies. */
+const hasCards = (msg: ChatMessage): boolean =>
+  !!getIntentCardsProps(msg)?.cards?.length || !!getCampaignOnboardingProps(msg) || !!getSetupOnboardingProps(msg)
+
 const clearAllOpen = ref(false)
 
 function handleClearAll() {
@@ -1218,7 +1230,7 @@ function onComposerKeydown(event: KeyboardEvent) {
       :filters="targetDashboard?.filters"
       :draft-note="orbitResponse?.note ?? null"
       :draft-added="orbitAdded"
-      :chips="suggestionPills.map((pill) => pill.text)"
+      :chips="orbitChips"
       :added-to="orbitAdded?.dashboardName ?? ''"
       :error-message="orbitErrorMessage"
       @mic="toggleMic"
@@ -1230,7 +1242,25 @@ function onComposerKeydown(event: KeyboardEvent) {
       @open-dashboard="orbitOpenDashboard"
       @add-another="orbitAddAnother"
       @widget-saved="onOrbitWidgetSaved"
-    />
+    >
+      <template v-if="orbitMessage && hasCards(orbitMessage)" #answer>
+        <DvIntentCardList
+          v-if="getIntentCardsProps(orbitMessage)?.cards?.length"
+          :cards="getIntentCardsProps(orbitMessage)?.cards ?? []"
+          @action="onIntentCardAction"
+        />
+        <DvCampaignOnboardingCard
+          v-if="getCampaignOnboardingProps(orbitMessage)"
+          v-bind="getCampaignOnboardingProps(orbitMessage)!"
+          @action="onCampaignOnboardingAction"
+        />
+        <DvSetupOnboardingCard
+          v-if="getSetupOnboardingProps(orbitMessage)"
+          v-bind="getSetupOnboardingProps(orbitMessage)!"
+          @action="onSetupOnboardingAction"
+        />
+      </template>
+    </DvOrbitVoiceSurface>
 
     <!-- ═══ BODY (text mode) ═══ -->
     <!-- The transcript is a live log: a reply that lands is announced (once it is complete — aria-busy

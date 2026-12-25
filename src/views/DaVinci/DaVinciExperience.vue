@@ -21,6 +21,7 @@ import type { DvCardDescriptor, DvIntentResult, DvQuickReply } from '@/composabl
 import { geminiHistory, makeId } from '@/davinci/conversation'
 import { describeBrowser } from '@/davinci/browserName'
 import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor, tourGreetingFor } from '@/davinci/greeting'
+import { catalogLines } from '@/davinci/catalogLine'
 import { isSignOff } from '@/davinci/phrases'
 import { useDaVinciResponder, type DvAssistantTurn, type DvFlowResponse } from '@/composables/useDaVinciResponder'
 import {
@@ -349,7 +350,7 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
     const controller = plan.lane === 'gemini' ? new AbortController() : null
     replyAbort = controller
     try {
-      turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal })
+      turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal, handOverProducts: true })
     } catch {
       if (gen !== generation || epoch !== copilot.threadEpoch) return // superseded (New chat / another conversation) — never lands
       turn = responder.offlineTurn()
@@ -595,14 +596,15 @@ function startLive() {
   void armListening()
 }
 
-function endLive() {
+/** `quietly`: without the closing chime, when the page is being left. */
+function endLive({ quietly = false } = {}) {
   const wasLive = liveActive.value
   liveActive.value = false
   loopToken++ // any in-flight listen continuation bails
   voice.abortListening()
   voice.cancelSpeech()
   voice.setThinking(false)
-  if (wasLive) void voice.playChime('close') // comm channel signs off
+  if (wasLive && !quietly) void voice.playChime('close') // comm channel signs off
 }
 
 /** Primary live control: interrupt while speaking, otherwise end the conversation. */
@@ -1122,7 +1124,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // there leaves it. Da Vinci goes along, docked beside the page it opens, and says where they are.
   const destination = intents.cardDestination(payload.card, payload.action)
   if (destination && !('refused' in destination)) {
-    handOffTo(destination.to, destination.line)
+    handOffTo(destination.to, destination.line, destination.prompt)
     return
   }
   // A tour leaves this page too, as its own Start button does.
@@ -1135,12 +1137,13 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
 }
 
 /** Leaves for a page of the app with Da Vinci docked beside it: the queued line is said on arrival. */
-function handOffTo(to: RouteLocationRaw, line: string) {
-  endLive()
-  copilot.queueResume(line)
+function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
+  endLive({ quietly: true })
+  if (!prompt) copilot.queueResume(line)
   copilot.setWidthMode('panel')
   copilot.open()
-  void router.push(to)
+  // Asked again there, once the page is on screen: its answer belongs to that page.
+  void router.push(to).then(() => { if (prompt) copilot.openWithPrompt(prompt) })
 }
 
 function newChat() {
@@ -1171,7 +1174,7 @@ function newChat() {
 
 /** "Go to dashboard" and Esc leave for the dashboard, the page most people came from, not the Da Vinci landing page. */
 function exitExperience() {
-  endLive() // silent now, not when the next page has loaded
+  endLive({ quietly: true }) // silent now, not when the next page has loaded
   markDashboardTipSeen() // going there is what the tip asked for
   router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }
@@ -1511,7 +1514,9 @@ onBeforeUnmount(() => {
             class="dvx__steps"
             :steps="msg.toolSteps.map((label) => ({ label, status: 'done' as const }))"
           />
-          <p class="dvx__msg">{{ msg.text }}</p>
+          <p v-if="msg.text" class="dvx__msg">{{ msg.text }}</p>
+          <!-- Product drafts are worked on in the drawer, beside the product form: here they are a line. -->
+          <p v-for="line in catalogLines(msg)" :key="line" class="dvx__msg">{{ line }}</p>
           <div v-if="draftSetFor(msg)" class="dvx__drafts">
             <p v-if="draftSetFor(msg)?.rationale" class="dvx__rationale">{{ draftSetFor(msg)?.rationale }}</p>
             <DvWidgetDraftCard
@@ -1619,7 +1624,7 @@ onBeforeUnmount(() => {
             <v-icon size="16">square</v-icon>
             Interrupt
           </button>
-          <button type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive">
+          <button type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
             <v-icon size="16">x</v-icon>
             End conversation
           </button>

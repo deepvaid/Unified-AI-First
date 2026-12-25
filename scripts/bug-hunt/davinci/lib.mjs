@@ -103,7 +103,9 @@ function standIns({ mic = 'allowed', recognition = true, held = false }) {
     if ((this.buffer?.length ?? 0) > 1) { sounding.add(this); this.addEventListener('ended', () => sounding.delete(this)) }
     return start.call(this, at, ...rest)
   }
-  AudioBufferSourceNode.prototype.stop = function (...rest) { sounding.delete(this); return stop.apply(this, rest) }
+  AudioBufferSourceNode.prototype.stop = function (...rest) { sounding.delete(this); if (!sounding.size) voice.quietAt = performance.now(); return stop.apply(this, rest) }
+  // When something was last pressed: a busy page answers a check late, so it keeps the times itself.
+  window.addEventListener('click', () => { voice.pressedAt = performance.now() }, true)
   voice.sounding = () => sounding.size + (backup.speaking && backup.__now?.text.trim() ? 1 : 0)
 
   if (navigator.mediaDevices) {
