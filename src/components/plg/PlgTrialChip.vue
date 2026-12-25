@@ -84,7 +84,7 @@ function openTalkToSales() {
           type="button"
           class="plg-trial-pill"
           :class="[`plg-trial-pill--${statusColor}`]"
-          aria-label="Trial status"
+          :aria-label="`Trial status: ${statusLabel}`"
           aria-haspopup="menu"
           :aria-expanded="menuOpen"
         >

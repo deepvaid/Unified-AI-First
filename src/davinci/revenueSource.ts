@@ -18,7 +18,7 @@ const CHANNELS: { name: string; phrase: string; words: RegExp }[] = [
   { name: 'Amazon', phrase: 'from Amazon', words: /\bamazon\b/ },
   { name: 'eBay', phrase: 'from eBay', words: /\be-?bay\b/ },
   { name: 'Instagram Shop', phrase: 'from the Instagram Shop', words: /\b(?:instagram|insta)\b/ },
-  { name: 'POS', phrase: 'in store', words: /\b(?:in[- ]stores?|in person|in the (?:store|shop)|(?:in|at|from) (?:(?:the|our|my|your|all) )?(?:stores|shops)|the stores|our stores|(?<!online |web )store sales|pos|registers?|retail|(?:physical|brick[- ]and[- ]mortar) (?:store|shop)s?|offline)\b/ },
+  { name: 'POS', phrase: 'in store', words: /\b(?:in[- ]stores?|in person|in the (?:store|shop)|(?:in|at|from) (?:(?:the|our|my|your) )?(?:stores|shops)|the stores|our stores|(?<!online |web |my |our |total |all |overall )store sales|pos|registers?|retail|(?:physical|brick[- ]and[- ]mortar) (?:store|shop)s?|offline)\b/ },
   { name: 'Online Store', phrase: 'from the online store', words: /\b(?:online(?: (?:store|shop))?|web(?:site| ?store| ?shop)?)\b/ },
 ]
 /** Places to sell that the shop may ask about and has no orders from. */
@@ -30,7 +30,7 @@ const BROUGHT_BY = /\b(?:from|through|via|by|came from|out of) (?:our |my |the )
 export const SALES_CHANNEL_WORDS = new RegExp([...CHANNELS.map(({ words }) => words.source), OTHER_CHANNELS.source, '\\bmarket ?places?\\b'].join('|'))
 const COMPARES = /\b(?:compared?|comparing|vs\.?|versus|against|or|than|difference between)\b/
 
-const NOT = /\b(?:without|excluding|except(?: for)?|apart from|other than|not counting|minus)\b/
+const NOT = /\b(?:without|excluding|except(?: for)?|apart from|other than|not counting|not including|outside(?: of)?|besides|non|minus)\b/
 
 const named = (text: string): string => text.replace(/\b(?:tiktok|walmart|temu|etsy|facebook|shop)\b/g, (word) => (word === 'tiktok' ? 'TikTok' : word[0]!.toUpperCase() + word.slice(1)))
 

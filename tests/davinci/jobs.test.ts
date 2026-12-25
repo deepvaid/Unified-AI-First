@@ -173,3 +173,43 @@ test('what is running low is listed, and what to do about it is a question', () 
   for (const text of ['Which products are running low?', "What's low on stock?", 'show me low stock products', 'Are we running out of anything?', 'What is running low']) assert.deepEqual(asked(text), { job: 'low-stock' }, text)
   for (const text of ['What should I do about low stock?', 'How do I set a low stock alert?', 'Send an email about products running low', 'Which of those is low on stock?', 'How is my stock?', 'Is my plan running out?', 'Are we running out of credits?', 'show me customers running out of supplements']) assert.equal(asked(text), null, text)
 })
+
+test('a word beside "the last order" is a name only where a name stands', () => {
+  const latest = { by: 'latest' }
+  for (const [text, order] of [
+    ['show me the last order details', latest], ['has the last order been delivered', latest], ['show me the last order again', latest], ['refund the last order right away', latest], ['refund the last order, it arrived damaged', latest], ['cancel the last order immediately', latest],
+    ["check if olivia's order shipped", { by: 'customer', name: 'olivia' }], ["refund half of olivia murphy's last order", { by: 'customer', name: 'olivia murphy', latest: true }], ["show me Jack Black's order", { by: 'customer', name: 'Jack Black' }], ["show me Theresa May's order", { by: 'customer', name: 'Theresa May' }],
+    ['refund her last order', null],
+  ] as const) assert.deepEqual((asked(text) as { order: unknown }).order, order, text)
+  for (const text of ['how did our last sale do', "show me last night's orders", 'how did the last order dates campaign do', "today's orders", 'stop order confirmation emails']) assert.equal(asked(text), null, text)
+})
+
+test('an order’s number is a look-up however it is asked for, unless something is to be done with it', () => {
+  for (const text of ['order 128873 please', 'view order 128873', 'order 128873 details', 'tell me about order 128873', 'who placed order 128873', "what's in order 128873", 'when will order 128873 arrive', 'was order 128873 refunded', 'take me to order 128873']) assert.equal(asked(text)?.job, 'find-order', text)
+  for (const text of ['hi, please refund order 128873', 'need to refund order 128873']) assert.equal(asked(text)?.job, 'refund-order', text)
+  for (const text of ['i need you to cancel order 128873', 'actually cancel order 128873']) assert.equal(asked(text)?.job, 'cancel-order', text)
+  for (const text of ['mark order 128873 as shipped', 'order 128873 arrived broken', 'print order 128873', 'why was order 128873 cancelled']) assert.equal(asked(text), null, text)
+})
+
+test('a reason is no amount, and what stays is never what goes back', () => {
+  const much = (text: string) => { const { job: _job, order: _order, amount, ...rest } = asked(text) as unknown as Record<string, unknown>; return amount === null ? rest : { amount, ...rest } }
+  for (const [text, want] of [
+    ['refund order 128872 for late delivery', {}], ['refund order 128872 because the shipping was late', {}], ['refund order 128872, wrong size', {}], ['refund order 128872 including shipping', {}],
+    ['refund order 128872 not including shipping', { part: 'not-shipping' }], ['refund order 128872 and keep the shipping', { part: 'not-shipping' }], ['refund just the shipping on order 128872', { part: 'shipping' }],
+    ['partial refund for order 128872', { unclear: 'partial' }], ['refund order 128872 minus $20', { unclear: 'minus $20' }], ['refund all but $20 of order 128872', { unclear: 'all but $20' }], ['refund 2 of the 3 helmets on order 128872', { unclear: 'helmets' }], ['refund half of the shipping on order 128872', { unclear: 'part of the shipping' }],
+    ['refund $20 on orders 128872 and 128873', { amount: 20, also: ['refund $20 on order 128873'] }], ['refund order 128872 20$', { amount: 20 }], ['refund order 128872 for 50', { amount: 50 }],
+  ] as const) assert.deepEqual(much(text), want, text)
+  for (const text of ['give me a list of customers that came back this month', 'give me the products that are back in stock', 'give customers cash back on orders over $50']) assert.equal(asked(text), null, text)
+})
+
+test('a coupon’s dates are whole months and spans, and a name is no month', () => {
+  for (const [text, said] of [
+    ['create a coupon for January 20% off', { off: percent(20), starts: '2027-01-01', ends: '2027-01-31' }], ['create a coupon for Maya 10% off', { off: percent(10), unused: ['Maya'] }], ['create a coupon for marketing 20% off', { off: percent(20), unused: ['marketing'] }],
+    ['create a 10% coupon for january 1 to january 5', { off: percent(10), starts: '2027-01-01', ends: '2027-01-05' }], ['create a 10% coupon with no end date', { off: percent(10) }], ['create a 10% coupon until 31/12', { off: percent(10), ends: '2026-12-31' }],
+    ['create a discount code called SUMMER for 20% off', { off: percent(20), code: 'SUMMER' }], ['create a promo code using LAUNCH 20% off', { off: percent(20), code: 'LAUNCH' }], ['create a coupon worth $25', { off: dollars(25) }], ['create a coupon for 10 bucks off', { off: dollars(10) }],
+  ] as const) assert.deepEqual(asked(text), coupon(said), text)
+  const dates = (text: string) => { const { starts, ends } = answerJob('create a coupon 10% off until the party', 'dates', text, NOW) as { starts: string; ends: string | null }; return [starts, ends] }
+  assert.deepEqual(dates('dec 28 to dec 30'), ['2026-12-28', '2026-12-30'])
+  assert.deepEqual(dates('jan 5 - jan 10'), ['2027-01-05', '2027-01-10'])
+  assert.deepEqual(dates('no end date'), ['2026-12-24', null])
+})

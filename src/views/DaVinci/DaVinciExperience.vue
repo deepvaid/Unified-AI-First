@@ -276,7 +276,7 @@ const stageHint = computed(() => {
 
 /** The state of the conversation in words, read out as it changes. Answers are announced by the thread itself. */
 const stateSaid = computed(() => {
-  if (voice.state.value === 'listening') return 'Listening'
+  if (voice.state.value === 'listening') return waitsForMic.value ? 'Allow the microphone to talk' : 'Listening'
   if (voice.state.value === 'thinking') return 'Thinking'
   if (voice.state.value === 'speaking') return ''
   return hasThread.value && !liveActive.value ? 'Not listening' : ''
@@ -689,6 +689,7 @@ async function signOff(run: number) {
 function startLive() {
   voice.unlockSpeech() // mic permission + iOS audio unlock happen inside the tap
   if (liveActive.value) return
+  interruptedAt = performance.now() // the same button now ends it: the second press of a double-click does not
   voiceRecoveryMessage.value = ''
   cutShort = 0
   greetRun++ // a greeting on its way, or being said, gives way: the microphone never opens over Da Vinci's voice
@@ -731,6 +732,10 @@ function onLiveControl() {
     interruptedAt = performance.now()
     voice.cancelSpeech() // → awaited speak resolves → loop re-listens
   } else if (!isSecondPress()) endLive()
+}
+/** Enter held down presses a button again and again: once is meant. */
+function holdOnce(event: KeyboardEvent) {
+  if (event.repeat) event.preventDefault()
 }
 function onEndPill() {
   if (!isSecondPress()) endLive()
@@ -1740,6 +1745,7 @@ onBeforeUnmount(() => {
               : 'Start voice conversation'
           "
           @click="onCenterMic()"
+          @keydown.enter="holdOnce"
         >
           <v-icon :size="26">{{ liveActive && voice.state.value === 'speaking' ? 'square' : 'mic' }}</v-icon>
           <v-tooltip v-if="!voice.sttSupported" activator="parent" location="top">
@@ -1781,11 +1787,11 @@ onBeforeUnmount(() => {
           Voice is off, so Da Vinci won’t speak. Switch it on at the top right.
         </p>
         <div v-if="liveActive || voice.state.value === 'speaking'" class="dvx__live-controls">
-          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="interrupt">
+          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @keydown.enter="holdOnce" @click="interrupt">
             <v-icon size="16">square</v-icon>
             Interrupt
           </button>
-          <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @click="onEndPill">
+          <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @keydown.enter="holdOnce" @click="onEndPill">
             <v-icon size="16">x</v-icon>
             End conversation
           </button>

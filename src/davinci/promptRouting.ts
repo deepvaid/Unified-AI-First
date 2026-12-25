@@ -17,6 +17,7 @@ import { moneyAsked } from './moneyAsked.ts'
 import { matchPlaces, placesAsked } from './places.ts'
 import { jobAsked, type JobAsk } from './jobs/ask.ts'
 import { NAMES_DATES, namesPeriod, withoutDates } from './revenuePeriod.ts'
+import { RANKS, beyondTotal } from './figureScope.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
@@ -148,7 +149,9 @@ function isRevenueStatus(t: string): boolean {
   if (DIAGNOSTIC.test(t) || ADVICE.test(t)) return false
   if (HOW_MUCH.test(t)) return true
   if (ORDER_COUNT.test(t)) return !ORDER_STATE.test(t)
-  if (HOW_IT_WENT.test(withoutDates(t)) && namesPeriod(t) && !CONTENT.test(t)) return true
+  // "How did we do on tickets last week?" is about tickets.
+  if (HOW_IT_WENT.test(withoutDates(t)) && namesPeriod(t) && !CONTENT.test(t) && !beyondTotal(t) && !moneyAsked(t)) return true
+  if (RANKS.test(t)) return false
   return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t))
 }
 
@@ -242,7 +245,7 @@ function breakdownBeatsIntent(intent: DvIntentKind, t: string): boolean {
   return intent === 'segment' && !asksToMake(t)
 }
 
-const REMOVES_WIDGET = /^(?:(?:please|can you|could you|i want to|i'd like to|now)\s+)*(?:remove|delete|hide|get rid of|take (?:off|down|away)|take(?! me\b))\b(?=.*\b(?:widgets?|charts?|graphs?|tiles?|kpis?|(?:off|from) (?:my|the|this) dashboard)\b)(?!.*\bto (?:my|the) )/
+const REMOVES_WIDGET = /^(?!.*\bsize charts?\b)(?:(?:please|can you|could you|i want to|i'd like to|now)\s+)*(?:remove|delete|hide|get rid of|take (?:off|down|away)|take(?! me\b))\b(?=.*\b(?:widgets?|charts?|graphs?|tiles?|kpis?|(?:off|from) (?:my|the|this) dashboard)\b)(?!.*\bto (?:my|the) )/
 
 // ── Lane decision ────────────────────────────────────────────────────────────
 

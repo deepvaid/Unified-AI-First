@@ -10,10 +10,8 @@ import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, splitRequests } from '@/davinci/followOn'
-import { MONEY_WORDS, moneyAsked } from '@/davinci/moneyAsked'
 import { asksForNewProduct, classifyIntent, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
-import { namesPeriod, revenuePeriod } from '@/davinci/revenuePeriod'
-import { revenueSource } from '@/davinci/revenueSource'
+import { namesPeriod, revenuePeriod, withoutDates } from '@/davinci/revenuePeriod'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { useDashboardsStore } from '@/stores/useDashboards'
@@ -345,9 +343,9 @@ export function useDaVinciResponder() {
     if (classifyIntent(request) !== 'revenue' || !namesPeriod(text)) return request
     const [own, given] = [revenuePeriod(text), revenuePeriod(request)]
     if (own.unread || own.against || own.phrase === given.phrase) return request
-    const figure = moneyAsked(request)
-    const source = revenueSource(request).phrase
-    return `${figure ? `Show me ${MONEY_WORDS[figure]}` : 'Revenue'} ${own.phrase}${source && ` ${source}`}`
+    // Only the dates are put back: what the request is about, its channel and its shape stay as they are.
+    const left = withoutDates(request)
+    return (left.match(/#/g) ?? []).length === 1 ? left.replace(/(?:\b(?:in|for|over|during|from|on) )?(?:the )?#/, own.phrase) : request
   }
 
   async function answerTo(

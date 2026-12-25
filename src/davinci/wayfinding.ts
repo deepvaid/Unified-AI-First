@@ -40,7 +40,9 @@ export function wayTo(text: string, strength: WayStrength): Place[] {
 // ── Tours ────────────────────────────────────────────────────────────────────
 
 /** Asks to be shown around, whatever the subject: with no tour named, all of them are offered. */
-const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:(?:a|the|your|all the) )?(?:guided |quick )?tours?\b|\b(?:list|start) (?:(?:a|the|your|all the) )?(?:guided |quick )?tours?\b|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
+const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|the) (?:guided |quick )?tour\b(?! (?:campaign|sales|orders|ideas|products?))|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
+/** "Show me the tours", "start a tour", "list the tours", and nothing after it: a shop can sell tours too. */
+const LISTS_TOURS = /^(?:(?:please|can you|could you|ok|hey)[, ]+)*(?:give|show|list|start) (?:me )?(?:(?:a|the|your|all the) )?(?:guided |quick )?tours?(?: (?:please|you have|again|now))*[.!?]*$/i
 
 /** Asks how one thing works: a tour only when the thing is one a tour covers. */
 const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ work\b|\bhow do .+ work\b|\bshow me how .+ works?\b|\btour of\b/i
@@ -69,7 +71,7 @@ export function tourSubject(text: string): TourId | null {
  */
 export function tourAsked(text: string): { tour: TourId | null } | null {
   const subject = tourSubject(text)
-  if (SHOW_AROUND.test(text)) return { tour: subject }
+  if (SHOW_AROUND.test(text) || LISTS_TOURS.test(text.trim())) return { tour: subject }
   if (subject && NAMES_A_TOUR.test(text) && !ABOUT_A_TOUR.test(text)) return { tour: subject }
   if (WALK_THROUGH.test(text) && subject) return { tour: subject }
   return null

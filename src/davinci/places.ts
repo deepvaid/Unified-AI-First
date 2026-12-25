@@ -31,6 +31,8 @@ export interface Place {
   about: string
   /** What people call it, in lower case, beside its label. */
   words: readonly string[]
+  /** Names that count only when they are all that is asked for: "take me to tax", and not "the tax day coupon". */
+  alone?: string[]
   /** The page, for an account. */
   to: (accountId: string) => PlaceTarget
   /** The subscriptions the menu asks for; the router's own gate is checked as well. */
@@ -168,8 +170,9 @@ export const PLACE_NOTES: Record<string, Note> = {
 const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
   {
     label: 'Tax Categories', trail: 'Commerce › Products › Tax Categories',
-    about: 'The tax each kind of product is sold with, by country and state.',
-    words: ['tax', 'taxes', 'tax categories', 'tax category', 'tax settings', 'tax rates', 'sales tax', 'vat'],
+    about: 'The tax categories your products are put in, such as clothing or food.',
+    words: ['tax categories', 'tax category', 'tax settings'],
+    alone: ['tax', 'taxes', 'sales tax', 'vat'],
     to: (accountId) => ({ name: 'ProductTaxCategory', params: { accountId } }),
     needs: 'commerce',
   },
@@ -293,9 +296,9 @@ function isRoughly(request: string, name: string): boolean {
 /** How well a request names a place: the longest of its names found whole in the request, in words. */
 function nameScore(request: string, place: Place, holds: (request: string, name: string) => boolean): number {
   let best = 0
-  for (const name of [place.label, ...place.words]) {
+  for (const name of [place.label, ...place.words, ...(place.alone ?? [])]) {
     const phrase = plain(name)
-    if (!holds(request, phrase)) continue
+    if (place.alone?.includes(name) ? !isRoughly(request, phrase) : !holds(request, phrase)) continue
     // A longer name is a surer match; the page's own label wins a tie with a nickname.
     const score = phrase.trim().split(' ').length * 10 + (name === place.label ? 1 : 0)
     if (score > best) best = score

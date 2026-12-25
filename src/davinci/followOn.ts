@@ -8,7 +8,8 @@ import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked } from './jobs/ask.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
-import { NAMES_DATES, namesPeriod, revenuePeriod } from './revenuePeriod.ts'
+import { beyondTotal } from './figureScope.ts'
+import { NAMES_DATES, namesPeriod, revenuePeriod, withoutDates } from './revenuePeriod.ts'
 import { revenueSource } from './revenueSource.ts'
 import { normalizePrompt } from './widgetRequest.ts'
 
@@ -64,7 +65,7 @@ function toneChange(said: string, about: string): string | null {
 }
 
 /** What a refund or a cancellation can be of instead of the order on screen. */
-const OTHER_THING = /\b(?:campaigns?|journeys?|subscriptions?|coupons?|plan|trial|segments?|account|meeting|products?|tour|that all)\b/i
+const OTHER_THING = /\b(?:campaigns?|journeys?|subscriptions?|coupons?|plan|trial|segments?|account|meeting|products?|tour|e-?mails?|notifications?|everything|request|deliver(?:y|ies)|customers|shoppers)\b/i
 
 /** "Show it as a bar chart", "as a line chart please". */
 const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.*?\b)?(?:it |that |this |them )?(?:as|in|into) (?:a|an) (.*\b(?:chart|graph|table|donut|pie|line|bars?|columns?)\b)/
@@ -80,7 +81,8 @@ export function followOn(text: string, about: string | null): string {
   const order = /^Order (\S+)$/.exec(about)?.[1]
   if (order) {
     const own = jobAsked(text, new Date())
-    if (own ? !('order' in own) || own.order : OTHER_THING.test(text) || text.split(/\s+/).length > 9) return text
+    // "Stop" ends something; "her last order" is not the one on screen.
+    if ((own && (!('order' in own) || own.order)) || OTHER_THING.test(text) || /^\W*stop\b|\b(?:last|latest|newest|other|next) (?:order|one)\b/i.test(text) || text.split(/\s+/).length > 9) return text
     // "Refund it", "refund $20", "cancel it", "refund everything but the shipping": of the order just shown.
     const there = `${text.replace(/[?!.]+$/, '')} order ${order}`
     const ask = jobAsked(there, new Date())
@@ -90,7 +92,7 @@ export function followOn(text: string, about: string | null): string {
   const customer = /^Orders from (.+)$/.exec(about)?.[1]
   if (customer) {
     const ask = jobAsked(text, new Date())
-    return ask && 'order' in ask && ask.order?.by === 'latest' ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
+    return ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i.test(text)) ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
   }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
   const ofRevenue = classifyIntent(about) === 'revenue'
@@ -102,7 +104,9 @@ export function followOn(text: string, about: string | null): string {
   const measured = figure ? MONEY_WORDS[figure] : 'revenue'
   const asked = said.replace(/^(?:(?:ok(?:ay)?|and|so|then|now|also)\b[,.!]?\s+)+/, '')
   const chart = AS_A_CHART.exec(asked)?.[1] ?? (CHART_IT.test(asked) ? 'chart' : undefined)
-  if (chart) return ofRevenue ? `Show ${measured}${figure ? '' : ' over time'}${when} as a ${chart}` : `${about.replace(/ as an? .*$/i, '')} as a ${chart}`
+  const counted = figure ? measured : HOW_MANY.test(about) ? 'orders' : AVERAGE_ORDER.test(about) ? 'average order value' : 'revenue'
+  const channelBefore = ofRevenue && revenueSource(about).phrase ? ` ${revenueSource(about).phrase}` : ''
+  if (chart) return ofRevenue ? `Show ${counted}${figure ? '' : ' over time'}${channelBefore}${when} as a ${chart}` : `${about.replace(/ as an? .*$/i, '')} as a ${chart}`
   const split = ofRevenue && !figure ? /^(?:split (?:it |that )?|break (?:it|that) down |show (?:it|that) )?by (channel|store|day|week|month|product)$/.exec(asked)?.[1] : undefined
   if (split) return `Show revenue by ${split}${when}`
 
@@ -112,18 +116,21 @@ export function followOn(text: string, about: string | null): string {
   if (!ofRevenue) return text
 
   // Which of the figures it was about: orders and the average order come with revenue, and are asked for by name.
-  const measure = (question: string) => (figure ? `Show me ${MONEY_WORDS[figure]}` : HOW_MANY.test(question) ? 'How many orders' : AVERAGE_ORDER.test(question) ? 'Average order value' : 'Revenue')
+  const measure = (question: string) => (figure && !HOW_MANY.test(question) && !AVERAGE_ORDER.test(question) ? `Show me ${MONEY_WORDS[figure]}` : HOW_MANY.test(question) ? 'How many orders' : AVERAGE_ORDER.test(question) ? 'Average order value' : 'Revenue')
   // "How many orders was that?": another figure for the same dates.
   if (SAME_DATES.test(asked)) return `${measure(asked)}${when}${revenueSource(about).phrase && ` ${revenueSource(about).phrase}`}`
-  const compares = /^(?:how does (?:that|it|this) )?compared? (?:it |that )?(?:to|with)\b|^(?:vs\.?|versus|against|than) /.test(asked)
-  const change = said.replace(LEAD, '').replace(BARE_MONTH, 'in $&')
+  const comparing = /^(?:how (?:does|did|do) (?:that|it|this|they) )?(?:compared? (?:it |that )?(?:to|with)|vs\.?|versus|against|than) (?:in )?/.exec(asked)?.[0]
+  const compares = !!comparing
+  const change = (comparing ? asked.slice(comparing.length) : said.replace(LEAD, '')).replace(BARE_MONTH, compares ? '$&' : 'in $&')
   if (!change || beside(change)) return text
   const dates = NAMES_DATES.test(change) || PERIOD_WORDS.test(change)
   const channel = revenueSource(change)
   if (!dates && !channel.counts) return text
   // What it does not change stays as it was. "Compared to last month" sets those dates beside the ones before.
   const kept = [dates ? '' : revenuePeriod(about).phrase, channel.counts ? '' : revenueSource(about).phrase]
-  if (compares && dates) return [measure(about), revenuePeriod(about).phrase, 'compared to', change.replace(/^(?:how does (?:that|it|this) )?(?:compared? (?:it |that )?(?:to|with)|vs\.?|versus|against|than) /, ''), kept[1]].filter(Boolean).join(' ')
+  if (compares && dates) return [measure(about), revenuePeriod(about).phrase, 'compared to', change, kept[1]].filter(Boolean).join(' ')
+  // An average, a best day and two channels side by side are asked again as they were, for the new dates.
+  if (dates && !figure && (/^(?:average|best)$/.test(beyondTotal(about)?.kind ?? '') || revenueSource(about).each)) return `${withoutDates(about).replace(/#/g, ' ').replace(/[?.!]/g, '').replace(/\s+/g, ' ').trim()} ${change}`
   return [measure(about), change, ...kept].filter(Boolean).join(' ')
 }
 /** "Can you chart that?" */
@@ -151,7 +158,8 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   if (/["“”]/.test(text)) return whole
   const two = TWO_FIGURES.exec(text.trim().replace(/[?!.]+$/, ''))
   if (two && !(TOGETHER.test(two[2]!) && TOGETHER.test(two[3]!)) && classifyIntent(text) === 'revenue' && !/\b(?:vs|versus|compare|minus|less|after)\b/i.test(text)) {
-    return { first: `${two[1]}${two[2]}${two[4]}`, next: `${two[3]![0]!.toUpperCase()}${two[3]!.slice(1)}${two[4]}` }
+    const first = /^orders$/i.test(two[2]!) && !/\bhow many\b/i.test(two[1]!) ? `How many orders${two[4]}` : `${two[1]}${two[2]}${two[4]}`
+    return { first, next: `${two[3]![0]!.toUpperCase()}${two[3]!.slice(1)}${two[4]}` }
   }
   const at = NEXT_REQUEST.exec(text)
   if (!at) return whole

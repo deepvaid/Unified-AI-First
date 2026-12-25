@@ -8,6 +8,7 @@
 // the closest thing the catalog CAN do and say so in `note`.
 
 import { MONTH } from '../segments/describedDates.ts'
+import { beyondTotal } from './figureScope.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { revenueSource } from './revenueSource.ts'
 import { DASHBOARD_SOURCE_META, type DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
@@ -382,7 +383,10 @@ function partNote(metric: DashboardMetricDescriptor, text: string): string | und
   const figure = moneyAsked(text)
   if (figure && /revenue|sales/i.test(metric.label) && !mentions(metric, MONEY_WORDS[figure])) return `${metric.label} is gross revenue, not ${MONEY_WORDS[figure]}.`
   const people = SOME_CUSTOMERS.exec(text)?.[1]
-  return people && !mentions(metric, people) ? `${metric.label} counts all customers, not only ${people.replace(/\bvip/, 'VIP')}.` : undefined
+  if (people && !mentions(metric, people)) return `${metric.label} counts all customers, not only ${people.replace(/\bvip/, 'VIP')}.`
+  // "Show helmet sales as a chart": it counts everything, and says so.
+  const part = /revenue|sales|orders/i.test(metric.label) ? beyondTotal(text.replace(/\b(?:as|in|into) an? .*$|\b(?:by|per) \w+\b|\bover time\b|\b(?:charts?|graphs?|widgets?|tables?|lines?|bars?|dashboard|trends?|donut|pie|kpi|tile)\b/gi, ' ')) : null
+  return part?.kind === 'part' && !mentions(metric, part.what) ? `${metric.label} counts everything, not only “${part.what}”.` : undefined
 }
 
 function buildNote(

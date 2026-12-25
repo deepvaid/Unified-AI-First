@@ -471,6 +471,13 @@ export function useDaVinciIntents() {
     })
   }
 
+  /** The same question without the part it names: its measure, its dates and its sales channel. */
+  function wholeQuestion(text: string, now: Date): string {
+    const { phrase, against } = revenuePeriod(text, now)
+    const measure = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'How many orders' : /\b(?:aov|average order)\b/i.test(text) ? 'Average order value' : 'Revenue'
+    return [measure, namesPeriod(text, now) ? phrase : '', against ? `compared to ${against.phrase.replace(/^in /, '')}` : '', revenueSource(text).phrase].filter(Boolean).join(' ') || 'Revenue'
+  }
+
   /**
    * The period the question names (src/davinci/revenuePeriod.ts), the last 7 days when it names none,
    * against the dates before it: the same orders and the same date rules as the dashboard's own cards.
@@ -499,11 +506,17 @@ export function useDaVinciIntents() {
     const beyond = beyondTotal(text, now)
     const whole = `Revenue ${revenuePeriod(text, now).phrase}`
     const total = { quickReplies: [{ label: whole, value: whole, icon: 'trending-up' }] }
-    if (beyond?.kind === 'part') return answer(`I have revenue for the whole shop or for one sales channel, not for “${beyond.what}” on its own.`, { cards: [placeCard([placeById('analytics/sales-summary')!])], ...total })
+// The figure is given all the same, with what it covers said first: a word that is only not known costs a sentence.
+    if (beyond?.kind === 'part') {
+      const all = buildRevenue(wholeQuestion(text, now))
+      const covers = `I can’t split ${/\borders?\b/i.test(text) && !/\b(?:revenue|sales|sell|sold|make|made|making)\b/i.test(text) ? 'orders' : 'revenue'} by “${beyond.what}”. For ${source.phrase ? `everything ${source.phrase}` : 'the whole shop'}: `
+      const lower = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (letter) => letter.toLowerCase())
+      return { ...all, reply: covers + lower(all.reply), speech: covers + lower(all.speech ?? all.reply), quickReplies: undefined }
+    }
     if (beyond?.kind === 'goal') return answer('Your revenue and profit goals, and how far along they are, are on the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
     if (beyond?.kind === 'tax') return answer('The sales tax you collected and passed on is a line under Net revenue in the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
     const perDay = beyond?.kind === 'average' && !/customer|visitor|head|hour|typical|usual|normal/.test(beyond.what)
-    const extreme = beyond?.kind === 'best' && /\bdays?\b/.test(beyond.what)
+    const extreme = beyond?.kind === 'best' && !/\b(?:weeks?|months?|hours?)\b/.test(beyond.what)
     if (beyond && !perDay && !extreme) return answer(`I have totals for dates you name, not a figure for “${beyond.what}”.`, total)
     // A day's average needs more than a week to say anything.
     const named = perDay && !namesPeriod(text, now) ? revenuePeriod('revenue in the last 30 days', now) : revenuePeriod(text, now)
@@ -543,6 +556,7 @@ export function useDaVinciIntents() {
     if (perDay || extreme) {
       const dollars = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
       const when = `${phrase} (${spanText(window.currentStart, window.currentEnd)})`
+      if (perDay && /\borders?\b/i.test(text)) return answer(`On average you had ${(current.orders / current.daily.length).toLocaleString('en-US', { maximumFractionDigits: 0 })} orders a day${source.phrase && ` ${source.phrase}`} ${when}: ${current.orders.toLocaleString('en-US')} over ${current.daily.length} ${current.daily.length === 1 ? 'day' : 'days'}.`, total)
       if (perDay) return answer(`On average you made ${dollars(current.revenue / current.daily.length)} a day${source.phrase && ` ${source.phrase}`} ${when}: ${dollars(current.revenue)} over ${current.daily.length} days.`, total)
       const worst = /worst|slowest|quietest|lowest|weakest/.test(beyond!.what)
       const figure = worst ? Math.min(...current.daily) : Math.max(...current.daily)

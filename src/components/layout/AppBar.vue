@@ -744,4 +744,11 @@ const searchGroups = computed(() => {
   border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
+
+/* The narrowest phones: the bar has room for one button less, and what it makes has a page of its own. */
+@media (max-width: 374px) {
+  .appbar-create-btn {
+    display: none;
+  }
+}
 </style>

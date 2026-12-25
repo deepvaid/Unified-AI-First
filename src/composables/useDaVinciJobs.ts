@@ -66,7 +66,12 @@ export function useDaVinciJobs() {
       const name = order.customer.name.toLowerCase().split(' ')
       return words.every((word) => name.includes(word))
     }
-    const theirs = newestFirst(commerce.orders.filter(isThem))
+    let theirs = newestFirst(commerce.orders.filter(isThem))
+    // "Olivia Murphys last order": the apostrophe is left out as often as not.
+    if (!theirs.length && /s$/.test(words[words.length - 1]!)) {
+      words[words.length - 1] = words[words.length - 1]!.slice(0, -1)
+      theirs = newestFirst(commerce.orders.filter(isThem))
+    }
     return named.latest ? theirs.slice(0, 1) : theirs
   }
   const latestDay = () => commerce.orders.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
@@ -106,7 +111,7 @@ export function useDaVinciJobs() {
       : named.by === 'customer' ? `I can’t find an order from a customer called ${named.name}. Check the spelling, or give me the order number.`
         : 'There are no orders in this account yet.'
 
-  function severalOrders(orders: Order[], reply: string, act: (order: Order) => JobAct): DvIntentResult {
+  function severalOrders(orders: Order[], reply: string, act: (order: Order) => JobAct, named?: string): DvIntentResult {
     // Two customers of one name are told apart by their address.
     const people = new Set(orders.map(({ customer }) => customer.email)).size
     const items: JobItem[] = orders.slice(0, SHOWN).map((order) => ({
@@ -117,7 +122,7 @@ export function useDaVinciJobs() {
       act: act(order),
     }))
     // "Refund the last one" is then this customer's.
-    return show(reply, { icon: 'package', title: people > 1 ? 'Orders' : `Orders from ${orders[0]!.customer.name}`, items, state: 'open' }, people > 1 ? {} : { about: `Orders from ${orders[0]!.customer.name}` })
+    return show(reply, { icon: 'package', title: people > 1 ? 'Orders' : `Orders from ${orders[0]!.customer.name}`, items, state: 'open' }, named ? { about: `Orders from ${people > 1 ? named : orders[0]!.customer.name}` } : {})
   }
 
   function findOrder(named: OrderNamed): DvIntentResult {
@@ -135,7 +140,7 @@ export function useDaVinciJobs() {
       const people = new Set(orders.map(({ customer }) => customer.email))
       const whose = named.by === 'customer' ? (people.size > 1 ? `${people.size} customers called ${named.name}` : order.customer.name) : ''
       const shown = orders.length > SHOWN ? ` Here are the latest ${SHOWN}.` : ''
-      return severalOrders(orders, named.by === 'customer' ? `I found ${orders.length.toLocaleString('en-US')} orders from ${whose}.${shown}` : `${orders.length} orders have that number.`, ({ id }) => ({ kind: 'open-order', orderId: id }))
+      return severalOrders(orders, named.by === 'customer' ? `I found ${orders.length.toLocaleString('en-US')} orders from ${whose}.${shown}` : `${orders.length} orders have that number.`, ({ id }) => ({ kind: 'open-order', orderId: id }), named.by === 'customer' ? named.name : undefined)
     }
     const shown = commerce.shownFulfillmentOf(order)
     const tracking = shown.tracking ? ` Tracking number ${shown.tracking.number}.` : ''
@@ -161,7 +166,7 @@ export function useDaVinciJobs() {
     const orders = ordersNamed(ask.order)
     if (!orders.length) return say(notFound(ask.order))
     const possible = orders.filter((order) => (refund ? refundState(order) : commerce.cancelStateOf(order)).allowed)
-    if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `Which one should I ${verb}? These can still be ${refund ? 'refunded' : 'cancelled'}.`, act)
+    if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `Which one should I ${verb}? These can still be ${refund ? 'refunded' : 'cancelled'}.${ask.unclear ? ` I refund an amount, not single items: you set it on the order’s page.` : ''}`, act, ask.order.by === 'customer' ? ask.order.name : undefined)
     const order = possible[0] ?? orders[0]!
     const state = refund ? refundState(order) : commerce.cancelStateOf(order)
     if (!state.allowed) {
@@ -171,7 +176,7 @@ export function useDaVinciJobs() {
     const left = leftToRefund(order)
     const amount = amountOf(order)
     // Something of the request is not understood: how much is asked, and never taken to be the whole order.
-    if (refund && ask.unclear) return askFor('amount', `refund order ${order.orderNumber}`, `I can’t pick out “${ask.unclear}” from order ${order.orderNumber}: I refund an amount, not single items. ${money(left, order.currency)} can go back. How much should I refund?`, [{ label: 'All of it', value: 'All of it', icon: 'undo-2' }, { label: 'Half of it', value: 'Half of it', icon: 'undo-2' }])
+    if (refund && ask.unclear) return askFor('amount', `refund order ${order.orderNumber}`, `${ask.unclear === 'partial' ? '' : `I can’t work out “${ask.unclear}” for order ${order.orderNumber}: I refund an amount, not single items. `}${ask.unclear === 'partial' ? `Of order ${order.orderNumber}, ` : ''}${money(left, order.currency)} can go back. How much should I refund?`, [{ label: 'All of it', value: 'All of it', icon: 'undo-2' }, { label: 'Half of it', value: 'Half of it', icon: 'undo-2' }])
     if (refund && ask.part === 'shipping' && !amount) return askFor('amount', `refund order ${order.orderNumber}`, `Order ${order.orderNumber} was sent free of charge, so there is no shipping to give back. How much should I refund instead?`)
     if (refund && amount && amount > left) return askFor('amount', `refund order ${order.orderNumber}`, `Order ${order.orderNumber} has ${money(left, order.currency)} left to refund, so ${money(amount, order.currency)} is too much. How much should it be?`)
     const card = orderCard(order, { label: refund ? 'Review the refund' : 'Review the cancellation', does: 'open', act: act(order) })
@@ -314,6 +319,13 @@ export function useDaVinciJobs() {
     const promotion = commerce.promotions.find(({ id }) => id === promotionId)
     delete card.undo
     if (promotion?.usage) return { tone: 'warning', title: 'The coupon has been used', sub: 'It stays. Switch it off in Promotions.' }
+    // The number can have gone to another coupon since: only the one this card made is taken back.
+    const code = card.button?.act.kind === 'new-coupon' ? card.button.act.input.code : undefined
+    if (!promotion || promotion.code !== code) {
+      card.state = 'undone'
+      card.result = 'The coupon was already removed.'
+      return null
+    }
     commerce.deletePromotion(promotionId)
     card.state = 'undone'
     card.result = 'The coupon was removed.'

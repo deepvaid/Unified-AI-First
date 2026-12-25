@@ -47,6 +47,19 @@ const weekend = (now: Date, last: boolean) => {
 /** The latest one that has begun: 25 December asked about on the 24th is last year's. */
 const latest = (month: number, day: number, now: Date) => new Date(now.getFullYear() - (new Date(now.getFullYear(), month, day) > now ? 1 : 0), month, day)
 
+/** Black Friday to Cyber Monday: the latest that has begun, the one a year before that ("last year"), or that of the year given. */
+const isPast = (year: string | undefined) => !!year && year !== 'this year'
+const blackFriday = (now: Date, year?: string) => {
+  const window = getDateWindow(preset('', 'black_friday_cyber_monday').filters, now)
+  const wanted = year === 'last year' ? window.currentStart.getFullYear() - 1 : /^\d/.test(year ?? '') ? Number(year) : null
+  return wanted ? getDateWindow(preset('', 'black_friday_cyber_monday').filters, new Date(wanted, 11, 31)) : window
+}
+/** The first day of a month by its name: the latest one that has begun, or of the year given. */
+function firstOfMonth(name: string, year: string | undefined, now: Date): Date | null {
+  const [window] = windowsIn(`in ${name}${year ? ` ${year}` : ''}`, now)
+  return window?.value ? dayOf(window.value) : null
+}
+
 /** Holidays with a day of their own. */
 const HOLIDAYS: [string, number, number][] = [
   ['christmas eve', 11, 24], ['(?:christmas|xmas)(?: day)?', 11, 25], ['boxing day', 11, 26], ["new year(?:'|’)?s eve", 11, 31], ["new year(?:'|’)?s(?: day)?", 0, 1],
@@ -55,17 +68,37 @@ const HOLIDAYS: [string, number, number][] = [
 /** Dates that need a word of the question to be read. In this order: "last Friday" before "Friday". */
 const WORKED_OUT: [RegExp, (match: RegExpExecArray, now: Date) => RevenuePeriod | null][] = [
   [/\bblack friday (?:weekend|(?:to|through|until) cyber monday)\b/, () => preset('from Black Friday to Cyber Monday', 'black_friday_cyber_monday')],
+  [/\b(?:next|coming) weekend\b/, (_, now) => dates('next weekend', addDays(now, (13 - now.getDay()) % 7 || 7), addDays(now, ((13 - now.getDay()) % 7 || 7) + 1))],
   [/\b(?:(last|past|previous) |(?:this |over )?(?:the )?)weekend\b/, (m, now) => weekend(now, !!m[1])],
   [/\bthe day before yesterday\b/, (_, now) => oneDay(addDays(now, -2), now)],
   [/\b(?:the )?week before last\b/, (_, now) => {
     const monday = addDays(now, -((now.getDay() + 6) % 7) - 14)
     return dates(`from ${dayName(monday, now)} to ${dayName(addDays(monday, 6), now)}`, monday, addDays(monday, 6))
   }],
-  [/\b(?:this time|today|(?:on )?this day|the same (?:day|time)) last year\b/, (_, now) => oneDay(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()), now)],
-  [/\b(?:of |for |in )?all[- ]time\b|\bsince (?:the (?:start|beginning)|we (?:started|opened|launched)|launch)\b/, (_, now) => dates('in all', new Date(2000, 0, 1), now)],
-  [/\bon cyber monday\b|\bcyber monday(?= sales| revenue|$)/, (_, now) => oneDay(getDateWindow(preset('', 'black_friday_cyber_monday').filters, now).currentEnd, now, 'on Cyber Monday')],
-  [/\bon black friday\b|\bblack friday(?=(?: sales| revenue)? (?:vs\.?|versus|against|compared)\b)/, (_, now) => oneDay(getDateWindow(preset('', 'black_friday_cyber_monday').filters, now).currentStart, now, 'on Black Friday')],
-  [new RegExp(`(?<!black |cyber |good )\\b(?:on |last |this |(next ))?(?<!black |cyber |good )(${WEEKDAYS.join('|')})\\b`), (m, now) => {
+  [/\b(?:this time|today|(?:on )?this day|the same (?:day|time)) last year\b|\blast year on (?:this|the same) day\b/, (_, now) => oneDay(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()), now)],
+  [/\b(?:since|from) (?:the )?(?:start|beginning) of (?:the |this )?(month|quarter|year)\b/, (m) => m[1] === 'month' ? preset('this month so far', 'month_to_date') : m[1] === 'quarter' ? preset('this quarter so far', 'quarter_to_date') : preset('this year so far', 'year_to_date')],
+  [new RegExp(`\\b(?:since|from) (?:the )?(?:start|beginning) of (${MONTH})(?: (20\\d\\d))?`), (m, now) => {
+    const from = firstOfMonth(m[1]!, m[2], now)
+    return from && dates(`since ${dayName(from, now)}`, from, now)
+  }],
+  [new RegExp(`\\b(?:before|until|till|up to) (${MONTH})(?: (20\\d\\d))?(?! \\d)`), (m, now) => {
+    const first = firstOfMonth(m[1]!, m[2], now)
+    const to = first && addDays(first, -1)
+    return to && dates(`up to ${dayName(to, now)}`, new Date(to.getFullYear(), 0, 1), to)
+  }],
+  [new RegExp(`\\bthrough (${MONTH})(?: (20\\d\\d))?(?! \\d)`), (m, now) => {
+    const first = firstOfMonth(m[1]!, m[2], now)
+    return first && dates(`up to the end of ${first.toLocaleDateString('en-US', { month: 'long' })}`, new Date(first.getFullYear(), 0, 1), new Date(first.getFullYear(), first.getMonth() + 1, 0) < now ? new Date(first.getFullYear(), first.getMonth() + 1, 0) : now)
+  }],
+  [/(?<!\b(?:up|down|higher|lower|better|worse|changed) )\bsince last (week|month|quarter|year)\b/, (m, now) => {
+    const from = m[1] === 'week' ? addDays(now, -((now.getDay() + 6) % 7) - 7) : m[1] === 'month' ? new Date(now.getFullYear(), now.getMonth() - 1, 1) : m[1] === 'quarter' ? new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 - 3, 1) : new Date(now.getFullYear() - 1, 0, 1)
+    return dates(`since ${dayName(from, now)}`, from, now)
+  }],
+  [/\b(?:this time|the same (?:day|time)) last week\b/, (_, now) => oneDay(addDays(now, -7), now)],
+  [/\b(?:of |for |in )?all[- ]time\b|\bin total(?=[?.!]*$)|\btotal \w+ to date\b|\bsince (?:the (?:start|beginning)(?! of)|we (?:started|opened|launched)|launch)\b/, (_, now) => dates('in all', new Date(2000, 0, 1), now)],
+  [/\b(?:on )?cyber monday(?: (last year|this year|20\d\d))?\b/, (m, now) => oneDay(blackFriday(now, m[1]).currentEnd, now, isPast(m[1]) ? undefined : 'on Cyber Monday')],
+  [/\bon black friday(?: (last year|this year|20\d\d))?\b|\bblack friday (last year|this year|20\d\d)\b|\bblack friday(?=(?: sales| revenue)? (?:vs\.?|versus|against|compared)\b)|(?<=(?:vs\.?|versus|against|compared to|compared with|than) )black friday\b/, (m, now) => oneDay(blackFriday(now, m[1] ?? m[2]).currentStart, now, isPast(m[1] ?? m[2]) ? undefined : 'on Black Friday')],
+  [new RegExp(`(?<!black |cyber |good )\\b(?:on |last |this |(next ))?(?<!black |cyber |good )(${WEEKDAYS.join('|')})\\b(?!,? (?:the )?(?:${MONTH} \\d|\\d{1,2}(?:st|nd|rd|th)?(?: (?:of )?${MONTH}|\\b(?!\\w))))`), (m, now) => {
     if (m[1]) {
       const ahead = addDays(now, (WEEKDAYS.indexOf(m[2]!) - now.getDay() + 7) % 7 || 7)
       return oneDay(ahead, now)
@@ -106,8 +139,8 @@ const WORKED_OUT: [RegExp, (match: RegExpExecArray, now: Date) => RevenuePeriod 
   [/\b(\d{1,3}|two|three|four|five|six) days? ago\b/, (m, now) => oneDay(addDays(now, -(Number(m[1]) || ['two', 'three', 'four', 'five', 'six'].indexOf(m[1]!) + 2)), now)],
 ]
 /** "Since Monday", "from Monday to Wednesday", "12/1-12/7": from the first day it names to the last, today when it names one. */
-const A_DAY = `(?:(?:last |this )?(?:${WEEKDAYS.join('|')})|${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?!\\d)|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}|black friday|cyber monday|(?:1[0-2]|0?[1-9])\\/(?:3[01]|[12]\\d|0?[1-9])(?:\\/(?:20)?\\d\\d)?|(?:christmas|xmas)(?: eve| day)?|new year'?s(?: eve| day)?|boxing day|yesterday)`
-const SPAN = new RegExp(`\\b(?:(since|after)|from|between) (${A_DAY})(?: ?(?:to|and|until|till|through|thru|-|–) ?(${A_DAY}|today|now))?(?![\\w/])|(?<![\\w/])(${A_DAY}) ?(?:to|until|through|thru|-|–) ?(${A_DAY}|today|now)(?![\\w/])`)
+const A_DAY = `(?:(?:last |this )?(?:${WEEKDAYS.join('|')})|${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,? 20\\d\\d)?|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}(?:,? 20\\d\\d)?|the \\d{1,2}(?:st|nd|rd|th)|black friday|cyber monday|(?:1[0-2]|0?[1-9])\\/(?:3[01]|[12]\\d|0?[1-9])(?:\\/(?:20)?\\d\\d)?|(?:last )?(?:christmas|xmas)(?: eve| day)?|new year'?s(?: eve| day)?|boxing day|yesterday)`
+const SPAN = new RegExp(`\\b(?:(since|(?<!week )after)|from|between) (${A_DAY})(?: ?(?:to|and|until|till|through|thru|-|–) ?(${A_DAY}|today|now))?(?![\\w/])|(?<![\\w/])(${A_DAY}) ?(?:to|until|through|thru|-|–) ?(${A_DAY}|today|now)(?![\\w/])`)
 
 /** The day a word of `SPAN` names, the latest one that has been. */
 function dayNamed(said: string, now: Date): Date | null {
@@ -134,21 +167,23 @@ function spanOf(match: RegExpExecArray, now: Date): RevenuePeriod | null {
   if (!from || !to) return null
   if (match[1] === 'after') from = addDays(from, 1)
   // "From Friday to Tuesday" on a Wednesday: the Friday before that Tuesday.
-  if (from > to) from = addDays(from, /\//.test(match[0]) ? -365 : -7)
+  if (from > to) from = /day$/.test(match[2] ?? match[4]!) ? addDays(from, -7) : /^the /.test(match[2] ?? match[4]!) ? new Date(from.getFullYear(), from.getMonth() - 1, from.getDate()) : new Date(from.getFullYear() - 1, from.getMonth(), from.getDate())
+  if (from > to) return null
   return dates(last ? `from ${dayName(from, now)} to ${dayName(to, now)}` : `since ${dayName(from, now)}`, from, to)
 }
 
 /** "Dec 1-10", "1 to 15 December": the month is said once. */
-const IN_ONE_MONTH = new RegExp(`\\b(?:from |between )?(?:(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)? ?(?:-|–|to|and|through|until) ?(\\d{1,2})(?:st|nd|rd|th)?(?![\\d/])|(\\d{1,2})(?:st|nd|rd|th)? ?(?:-|–|to|and|through|until) ?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTH}))`)
+const IN_ONE_MONTH = new RegExp(`\\b(?:from |between )?(?:(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)? ?(?:-|–|to|and|through|until) ?(\\d{1,2})(?:st|nd|rd|th)?(?![\\d/])(?:,? (20\\d\\d))?|(\\d{1,2})(?:st|nd|rd|th)? ?(?:-|–|to|and|through|until) ?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTH})(?:,? (20\\d\\d))?)`)
 function inOneMonth(m: RegExpExecArray, now: Date): RevenuePeriod | null {
-  const month = m[1] ?? m[6]!
-  const [from, to] = [m[2] ?? m[4]!, m[3] ?? m[5]!].map((day) => dayNamed(`${month} ${day}`, now))
+  const month = m[1] ?? m[7]!
+  const year = m[4] ?? m[8]
+  const [from, to] = [m[2] ?? m[5]!, m[3] ?? m[6]!].map((day) => dayNamed(`${month} ${day}${year ? ` ${year}` : ''}`, now))
   if (!from || !to || from > to) return null
   return dates(`from ${dayName(from, now)} to ${dayName(to, now)}`, from, to)
 }
 
 /** "The week of December 14" from its Monday, "the week before Christmas" up to the day before, "until yesterday" from the first of that month. */
-const BESIDE_A_DAY = new RegExp(`\\b(?:(?:the )?week (of|before|after)|(until|till|up to|through|(?<!day )before)) (?:the )?(${A_DAY})(?![\\w/])`)
+const BESIDE_A_DAY = new RegExp(`\\b(?:(?:the )?week (of|before|after)|(until|till|up to|(?<!came |come |went |go |goes |going |gone |got |put )through|(?<!day )before)) (?:the )?(${A_DAY})(?![\\w/])`)
 function besideADay(m: RegExpExecArray, now: Date): RevenuePeriod | null {
   const day = dayNamed(m[3]!, now)
   if (!day) return null
@@ -219,16 +254,27 @@ function fromWindow(w: DescribedWindow, now: Date): RevenuePeriod | null {
 
 const BARE_DATE = new RegExp(`\\b(?!may (?:i|we|you|be|have|not)\\b)(?:${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,? 20\\d\\d)?|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}(?: 20\\d\\d)?|${MONTH}(?: 20\\d\\d)?|20\\d\\d)\\b`, 'g')
 /** Words that say when, left over after everything that could be read: "the first week of December", "a while ago". */
-const LEFT_OVER = new RegExp(`\\b(?:(?:first|second|third|last|final) (?:week|weekend|half|days?|\\d+ days?) (?:of|in) (?:the )?[\\w ]{3,14}|(?:a while|a few \\w+|\\w+ (?:hours?|weeks?|months?|quarters?|years?)) ago|the other day)\\b`)
-const COMPARES = /\b(?:compared?|comparing|comparison|vs\.?|versus|against|than|difference between)\b/
+const LEFT_OVER = new RegExp(`\\b(?:(?:start|beginning|middle|end) of (?:the )?(?:${MONTH}|month|quarter|year)|(?:early|mid|late)[- ]?${MONTH}|(?:first|second|third|last|final) (?:week|weekend|half|days?|\\d+ days?) (?:of|in) (?:the )?[\\w ]{3,14}|(?:a while|a few \\w+|\\w+ (?:hours?|weeks?|months?|quarters?|years?)) ago|the other day)\\b`)
+const COMPARES = /\b(?:or|better|worse|higher|lower|compared?|comparing|comparison|vs\.?|versus|against|than|difference between)\b/
 
 /** Right before the dates that the present is set beside: "up compared to last month", "better than in November". Not "compare Amazon and eBay last month". */
-const THAN = /\b(?:compared? (?:it |that |this |them )?(?:to|with)|than|vs\.?|versus|against)(?: (?:in|on|the|for|it was|we (?:did|made)|sales|revenue|those of))* ?$/
+const THAN = /\b(?:compared? (?:it |that |this |them )?(?:to|with)|than|vs\.?|versus|against)(?: (?:in|on|the|for|it was|we (?:did|made|had)|that of|those of))* ?$|\b(?:up|down)(?: or (?:up|down))? on(?: the)? ?$|\b(?:gone|went|been|is|are) (?:up|down|higher|lower) (?:since|from)(?: the)? ?$/
 
 /** Any date a question can name: what tells "sales on 12/10" from "sales are slow". */
 export const NAMES_DATES = new RegExp(
   `${[...WORKED_OUT.map(([pattern]) => pattern.source), SPAN.source, BARE_DATE.source, LEFT_OVER.source, UNREAD.source].join('|')}|\\b(?:last|past) (?:\\d+|two|three|four|five|six|few) (?:day|week|month)s?\\b|\\b(?:in |during |for )?20\\d\\d\\b`,
 )
+
+const MONTH_SPAN = new RegExp(`\\b(?:from |between )?(${MONTH})(?: (20\\d\\d))? ?(?:to|until|till|through|-|–) ?(${MONTH})(?: (20\\d\\d))?(?! \\d)`)
+function monthSpan(m: RegExpExecArray, now: Date): RevenuePeriod | null {
+  const last = firstOfMonth(m[3]!, m[4], now)
+  let first = firstOfMonth(m[1]!, m[2], now)
+  if (!first || !last) return null
+  if (first > last) first = new Date(first.getFullYear() - 1, first.getMonth(), 1)
+  const end = new Date(last.getFullYear(), last.getMonth() + 1, 0)
+  const to = end < now ? end : now
+  return dates(`from ${dayName(first, now)} to ${dayName(to, now)}`, first, to)
+}
 
 interface Found { from: number; to: number; period: RevenuePeriod }
 
@@ -240,10 +286,13 @@ function periodsIn(t: string, now: Date): Found[] {
   }
   const month = IN_ONE_MONTH.exec(t)
   if (month) add(month.index, month[0].length, inOneMonth(month, now))
-  const beside = BESIDE_A_DAY.exec(t)
-  if (beside) add(beside.index, beside[0].length, besideADay(beside, now))
   const span = SPAN.exec(t)
   if (span) add(span.index, span[0].length, spanOf(span, now))
+  // "Jan to Mar", "June-August": from the first day of the one to the last of the other.
+  const months = MONTH_SPAN.exec(t)
+  if (months) add(months.index, months[0].length, monthSpan(months, now))
+  const beside = BESIDE_A_DAY.exec(t)
+  if (beside) add(beside.index, beside[0].length, besideADay(beside, now))
   for (const [pattern, read] of WORKED_OUT) for (const match of t.matchAll(new RegExp(pattern, 'g'))) add(match.index, match[0].length, read(match as RegExpExecArray, now))
   for (const [pattern, period] of NAMED) {
     const match = pattern.exec(t)
@@ -273,7 +322,7 @@ function periodsIn(t: string, now: Date): Found[] {
 /** Dates as they are mistyped: "lastmonth", "yestarday", "novmber". Only where a date can stand, so that "match" is no March. */
 const DATE_WORDS = ['yesterday', 'today', 'tomorrow', 'weekend', 'month', 'week', 'quarter', 'year', ...WEEKDAYS, 'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'christmas']
 /** Words that are one slip from a date and are none. */
-const NO_DATE = /^(?:match|money|moth|weak|weeks|months|years|days|quarters|years|marketing|market|store|stores|sales|days|sunny|years|must|just|may|more|most|much|weekly|monthly|yearly|quarterly|weekday|weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays)$/
+const NO_DATE = /^(?:merch|jane|judy|jude|jute|junk|marsh|marco|maria|weed|mouth|sundry|sturdy|christian|match|money|moth|weak|weeks|months|years|days|quarters|years|marketing|market|store|stores|sales|days|sunny|years|must|just|may|more|most|much|weekly|monthly|yearly|quarterly|weekday|weekdays|weekends|sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays)$/
 function slips(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i)
   let before = row
@@ -289,7 +338,19 @@ function slips(a: string, b: string): number {
   return row[b.length]!
 }
 export function withDatesSpelled(text: string): string {
-  const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ')
+  const typed = text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ')
+    // "Nov. 27", "13/12/2026", "2026-12-10", "10.12.2026": dates in other hands.
+    .replace(new RegExp(`\\b(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.(?= ?\\d| 20|$)`, 'g'), '$1')
+    .replace(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d)\b/g, (all, a: string, b: string, year: string) => (Number(a) > 12 ? `${b}/${a}/${year}` : /\./.test(all) ? `${b}/${a}/${year}` : `${a}/${b}/${year}`))
+    .replace(/(?<!\bon )\b(20\d\d-\d\d-\d\d)\b/g, 'on $1')
+    // "By the end of November" is November, and "at the end of yesterday" is yesterday.
+    .replace(/\b(?:by|to|until|till|through|up to) (?:the )?end of (?!the\b|day\b)/g, (all) => (/^(?:by|to)/.test(all) ? 'in ' : 'through '))
+    .replace(/\b(?:at|by) (?:the )?end of (?:the day )?(?=yesterday|today)/g, '')
+    // "The difference between October and November" sets two beside each other.
+    .replace(/\bdifference\b([^.]*?)\bbetween\b/g, 'difference$1')
+  // A sentence that names a date needs no other word of it turned into one: "merch in November", "sold to Jane last month".
+  if (periodsIn(typed, new Date()).length) return typed
+  const t = typed
     .replace(/\b(last|this|next)(week|month|year|quarter|weekend)\b/g, '$1 $2').replace(/\bblackfriday\b/g, 'black friday').replace(/\bcybermonday\b/g, 'cyber monday')
   return t.replace(/[a-z']+/g, (word, at: number) => {
     if (word.length < 4 || DATE_WORDS.includes(word) || NO_DATE.test(word) && !(word === 'moth' && /\b(?:last|this|next|a|per) $/.test(t.slice(0, at)))) return word
@@ -299,8 +360,11 @@ export function withDatesSpelled(text: string): string {
   })
 }
 
-/** Words that point to a time and were not read: "last night", "this morning", "since the move". */
-const POINTS_TO_TIME = /\b(?:(?:last|this|next|past|previous) (?!#|one\b|time\b|store\b|shop\b|account\b|channel\b|product\b|order\b|is\b|was\b|to\b|far\b|and\b)[a-z']+(?: [a-z']+)?|tonight|(?:in|on|at) the (?:morning|afternoon|evening|night)|(?:since|until|till) (?!#|then\b|now\b)[a-z']+(?: [a-z']+){0,2})/
+/** Words that point to a time and were not read: "last night", "this morning", "the last few days". */
+const TIME_WORD = '(?:nights?|mornings?|afternoons?|evenings?|few|couple|summer|winter|spring|autumn|fall|season|half|fortnight|decade|century|holidays?|lunch(?:time)?|hours?|term|semester|day|days|period)'
+const POINTS_TO_TIME = new RegExp(`\\b(?:last|this|next|past|previous|that) (?:(?:very|same|whole) )?${TIME_WORD}\\b(?: (?:days?|weeks?|months?|hours?|of \\w+))?|\\btonight\\b|\\b(?:in|on|at) the (?:morning|afternoon|evening|night)\\b`)
+/** "Since the move", with no date anywhere in the question. */
+const SINCE_SOMETHING = /\b(?:since|until|till) (?!#|then\b|now\b)[a-z']+(?: [a-z']+){0,2}/
 
 /** What a question says beside the dates it names: each date that was read is a `#`. */
 export function withoutDates(text: string, now: Date = new Date()): string {
@@ -312,7 +376,7 @@ export function withoutDates(text: string, now: Date = new Date()): string {
     left += `${t.slice(at, from)}#`
     at = to
   }
-  return (left + t.slice(at)).replace(/# (?:last|the previous) year\b/g, '#').replace(/\bso far\b|\bto date\b/g, ' ').replace(/\s+/g, ' ').trim()
+  return (left + t.slice(at)).replace(/# (?:last|the previous) year\b/g, '#').replace(/#'s\b/g, '#').replace(new RegExp(`\\b(?:${WEEKDAYS.join('|')}),? (?:the )?#`, 'g'), '#').replace(/\bso far\b|\bto date\b/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 /** Whether a question names dates of its own. */
@@ -341,7 +405,7 @@ export function revenuePeriod(text: string, now: Date = new Date()): RevenuePeri
   const [first, second] = found.map(({ period }) => period)
   const compares = COMPARES.exec(t)
   if (!first) {
-    const unread = (UNREAD.exec(t) ?? POINTS_TO_TIME.exec(beyond))?.[0]
+    const unread = (UNREAD.exec(t) ?? POINTS_TO_TIME.exec(beyond) ?? SINCE_SOMETHING.exec(beyond))?.[0]
     return { ...week, ...(unread ? { unread } : {}) }
   }
   // Something else that says when is left beside the dates that were read: the whole is not understood.
@@ -356,9 +420,16 @@ export function revenuePeriod(text: string, now: Date = new Date()): RevenuePeri
   // "October, November and December" is one span; "October and December" are two to set side by side.
   if (!compares) {
     const spans = found.map(({ period }) => getDateWindow(period.filters, now))
-    const joined = spans.every((span, i) => i === 0 || isoDate(addDays(spans[i - 1]!.currentEnd, 1)) === isoDate(span.currentStart))
+    const [one, two] = spans as [typeof spans[0], typeof spans[0]]
+    // The same days said twice ("Monday, December 21"), or one inside the other: the narrower is what is meant.
+    if (one.currentStart <= two.currentStart && one.currentEnd >= two.currentEnd) return second
+    if (two.currentStart <= one.currentStart && two.currentEnd >= one.currentEnd) return first
+    const linked = found.every(({ from }, i) => i === 0 || /^[ ,&+–-]*(?:and|to|through|plus|,|&|\+|–|-)?[ ,]*$/.test(t.slice(found[i - 1]!.to, from)))
+    const joined = linked && spans.every((span, i) => i === 0 || isoDate(addDays(spans[i - 1]!.currentEnd, 1)) === isoDate(span.currentStart))
     if (joined) return dates(`from ${dayName(spans[0]!.currentStart, now)} to ${dayName(spans[spans.length - 1]!.currentEnd, now)}`, spans[0]!.currentStart, spans[spans.length - 1]!.currentEnd)
   }
+  // "This month compared to last year" is beside the same days a year ago, not beside the whole of it.
+  if (second.phrase === 'last year' && !/year/.test(first.phrase)) return { ...first, against: back(first, 'year', now) }
   // "This week compared to last week" is what the answer for this week says anyway: against the 7 days before.
   const weeks = first.filters.rangePreset === 'last_7_days' && second.phrase === 'last week'
   return second.phrase !== first.phrase && !weeks ? { ...first, against: second } : first
