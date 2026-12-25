@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// DvCatalogContextBar — the strip under the Da Vinci header while the drawer is in
+// DvCatalogContextBar — the line under the Da Vinci header while the drawer is in
 // catalog context: what Da Vinci is working on, what's left in the allowance, and
-// the way out. Sits on the Da Vinci soft tint with its declared text pair.
+// the way out. Plain, like the header it belongs to.
 import { computed } from 'vue'
 import {
   CATALOG_FIELD_TITLES,
@@ -20,11 +20,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{ exit: [] }>()
 
-const contextLabel = computed(() => {
+/** What Da Vinci is working on, in one line. */
+const task = computed(() => {
   const name = props.productName?.trim()
-  if (props.mode === 'create') return 'New product'
-  if (props.mode === 'enrich') return name || 'This product'
-  return `${CATALOG_FIELD_TITLES[props.field ?? 'description']} · ${name || 'Untitled product'}`
+  if (props.mode === 'create') return 'Adding a new product'
+  if (props.mode === 'enrich') return `Improving ${name || 'this product'}`
+  return `${CATALOG_FIELD_TITLES[props.field ?? 'description']} of ${name || 'an untitled product'}`
 })
 
 const allowance = computed(() => walletLabel(props.wallet))
@@ -32,15 +33,11 @@ const allowance = computed(() => walletLabel(props.wallet))
 
 <template>
   <section class="dv-catalog-bar" aria-label="Catalog Co-Pilot">
-    <v-icon size="18" class="dv-catalog-bar__icon" aria-hidden="true">package</v-icon>
-    <div class="dv-catalog-bar__text">
-      <span class="dv-catalog-bar__title">Catalog Co-Pilot</span>
-      <span class="dv-catalog-bar__context">{{ contextLabel }}</span>
-    </div>
+    <span class="dv-catalog-bar__task">{{ task }}</span>
     <v-tooltip
       location="bottom"
       max-width="280"
-      text="Credits are used when you apply a draft — not when you publish. Discarding is free."
+      text="Credits are used when you apply a draft, not when you publish. Discarding is free."
     >
       <template #activator="{ props: tip }">
         <span v-bind="tip" class="dv-catalog-bar__allowance" tabindex="0">{{ allowance }}</span>
@@ -65,59 +62,39 @@ const allowance = computed(() => walletLabel(props.wallet))
   display: flex;
   align-items: center;
   gap: var(--mp-space-10);
-  padding: var(--mp-space-8) var(--mp-space-8) var(--mp-space-8) var(--mp-space-16);
-  background: var(--dv-accent-soft);
-  color: var(--dv-text-primary);
-  border-bottom: 1px solid var(--dv-border);
+  min-height: var(--mp-component-control-height);
+  padding: var(--mp-space-6) var(--mp-space-8) var(--mp-space-6) var(--mp-space-20);
+  background: rgb(var(--v-theme-surface));
+  color: var(--on-surface);
+  border-bottom: 1px solid var(--border-default);
   flex-shrink: 0;
 }
 
-.dv-catalog-bar__icon {
-  flex-shrink: 0;
-  color: var(--dv-text-primary);
-}
-
-.dv-catalog-bar__text {
-  display: flex;
-  flex-direction: column;
+.dv-catalog-bar__task {
   flex: 1;
   min-width: 0;
-}
-
-.dv-catalog-bar__title {
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-semibold);
   line-height: var(--mp-lineHeight-compact);
-}
-
-.dv-catalog-bar__context {
-  font-size: var(--mp-fontSize-12);
-  line-height: var(--mp-lineHeight-compact);
-  color: var(--dv-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .dv-catalog-bar__allowance {
   flex-shrink: 0;
-  padding: var(--mp-space-2) var(--mp-space-8);
-  border: 1px solid var(--dv-border);
-  border-radius: var(--mp-radius-full);
   font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-medium);
   font-variant-numeric: tabular-nums;
-  color: var(--dv-text-primary);
+  color: var(--on-surface-muted);
   white-space: nowrap;
 }
 
 .dv-catalog-bar__allowance:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+  border-radius: var(--mp-radius-4);
 }
 
 .dv-catalog-bar__exit {
   flex-shrink: 0;
-  color: var(--dv-text-secondary);
+  color: var(--on-surface-muted);
 }
 </style>

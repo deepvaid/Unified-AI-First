@@ -2,11 +2,14 @@
 import { computed } from 'vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
+import DvAnswerCard from './DvAnswerCard.vue'
+import DvProductPicture from './DvProductPicture.vue'
+import type { JobAct, JobCardProps, JobItem } from '@/davinci/jobs/card'
 
 /**
  * DvJobCard — a job Da Vinci does in the account, before and after: what it found or what will change, and
- * the one button. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
+ * the one button: an order with its products, several orders or products to pick from, a coupon, a refund with
+ * the amount to give back. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
  * the others open the page that finishes them, with the form filled in. Nothing happens before the press.
  */
 const props = defineProps<JobCardProps>()
@@ -32,106 +35,239 @@ function press() {
   emit('confirm')
 }
 
+/** The row is one button: it is named by what it opens, then what it says. */
+const itemName = (item: JobItem) => [`Open ${item.title}`, item.figure, ...item.statuses.map(({ status }) => status), item.subtitle].filter(Boolean).join(', ')
+
 function undoIt() {
   if (performance.now() - confirmedAt >= SECOND_CLICK_MS) emit('undo')
 }
 </script>
 
 <template>
-  <v-card flat border rounded="lg" class="dv-job-card" role="group" :aria-label="title">
-    <MpListRow emphasis="prominent" :title="title" :subtitle="subtitle" class="dv-job-card__head">
-      <template #lead>
-        <v-avatar size="32" color="primary" variant="tonal">
-          <v-icon size="18">{{ state === 'done' ? 'check' : icon }}</v-icon>
-        </v-avatar>
-      </template>
-    </MpListRow>
+  <DvAnswerCard
+    class="dv-job-card"
+    :class="{ 'dv-job-card--coupon': coupon, 'dv-job-card--undone': state === 'undone' }"
+    :title="coupon ? undefined : title"
+    :aria-label="title"
+    :meta="coupon ? undefined : subtitle"
+    :flush="!!items?.length"
+    :outcome="outcome"
+  >
+    <template v-if="total" #trailing>
+      <span class="dv-job-card__total"><span class="d-sr-only">Total </span>{{ total }}</span>
+    </template>
 
-    <div v-if="statuses?.length" class="dv-job-card__statuses">
-      <MpStatusChip v-for="entry in statuses" :key="entry.type" :status="entry.status" :type="entry.type" size="sm" />
-    </div>
-
-    <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
-      <div v-for="row in rows" :key="row.label">
-        <dt>{{ row.label }}</dt>
-        <dd>
-          <template v-if="row.was"><s class="dv-job-card__was">{{ row.was }}</s> {{ row.value }}</template>
-          <template v-else>{{ row.value }}</template>
-        </dd>
+    <template v-if="coupon || figure || statuses?.length || products?.length || rows?.length || items?.length" #default>
+      <div v-if="coupon" class="dv-job-card__coupon">
+        <div class="dv-job-card__offer">
+          <div class="dv-job-card__off">
+            <span class="dv-job-card__big">{{ coupon.off }}</span>
+            <MpStatusChip v-for="entry in statuses" :key="entry.type" :status="entry.status" :type="entry.type" size="sm" />
+          </div>
+          <div>{{ coupon.of }}</div>
+        </div>
+        <div class="dv-job-card__code"><span class="d-sr-only">Code </span>{{ coupon.code }}</div>
       </div>
-    </dl>
+      <p v-if="coupon" class="dv-job-card__terms">
+        <!-- Once it is made, the line at the foot says until when. -->
+        <template v-if="state !== 'done'">{{ coupon.runs }}<br></template>
+        {{ coupon.where }} · {{ coupon.uses }}
+      </p>
 
-    <MpListRow v-for="item in items" :key="item.id" variant="divided" :subtitle="item.subtitle" class="dv-job-card__item">
-      <template #title>
-        <span class="dv-job-card__item-title">
-          {{ item.title }}
-          <MpStatusChip v-for="entry in item.statuses" :key="entry.type" :status="entry.status" :type="entry.type" size="sm" />
+      <p v-if="figure" class="dv-job-card__figure"><span class="dv-job-card__big">{{ figure.value }}</span> {{ figure.note }}</p>
+
+      <div v-if="!coupon && statuses?.length" class="dv-job-card__statuses">
+        <span v-for="entry in statuses" :key="entry.type" class="dv-job-card__status">
+          <template v-if="entry.label">{{ entry.label }}</template>
+          <MpStatusChip :status="entry.status" :type="entry.type" size="sm" />
         </span>
-      </template>
-      <template #trailing>
-        <v-btn variant="outlined" size="small" class="text-none" :aria-label="`Open ${item.title}`" @click="emit('open', item.act)">Open</v-btn>
-      </template>
-    </MpListRow>
+      </div>
 
-    <div v-if="outcome || button" class="dv-job-card__foot">
-      <p v-if="outcome" class="dv-job-card__outcome" role="status">{{ outcome }}</p>
-      <v-btn v-if="state === 'done' && undo" variant="text" size="small" prepend-icon="undo-2" class="text-none" @click="undoIt">Undo</v-btn>
+      <div v-if="products?.length" class="dv-job-card__products">
+        <MpListRow v-for="(product, i) in products" :key="i" density="compact" :title="product.name" :subtitle="product.variant" class="dv-job-card__product">
+          <template #lead><DvProductPicture :product-id="product.productId" :sku="product.sku" :variant-title="product.variantTitle" /></template>
+          <template #trailing><span class="dv-job-card__qty"><span class="d-sr-only">Quantity </span><span aria-hidden="true">× </span>{{ product.qty }}</span></template>
+        </MpListRow>
+        <div v-if="more" class="dv-job-card__more">and {{ more }} more</div>
+      </div>
+
+      <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
+        <div v-for="row in rows" :key="row.label">
+          <dt>{{ row.label }}</dt>
+          <dd>
+            <template v-if="row.was"><s class="dv-job-card__was">{{ row.was }}</s> {{ row.value }}</template>
+            <template v-else>{{ row.value }}</template>
+          </dd>
+        </div>
+      </dl>
+
+      <MpListRow
+        v-for="item in items"
+        :key="item.id"
+        variant="divided"
+        clickable
+        class="dv-job-card__item"
+        :title="item.title"
+        :subtitle="item.subtitle || undefined"
+        :aria-label="itemName(item)"
+        @click="emit('open', item.act)"
+      >
+        <template v-if="item.picture" #lead><DvProductPicture v-bind="item.picture" /></template>
+        <template #trailing>
+          <span class="dv-job-card__item-end">
+            <span v-if="item.figure" class="dv-job-card__item-figure">{{ item.figure }}</span>
+            <MpStatusChip v-for="entry in item.statuses" :key="entry.type" :status="entry.status" :type="entry.type" size="sm" />
+          </span>
+          <v-icon size="16">chevron-right</v-icon>
+        </template>
+      </MpListRow>
+    </template>
+
+    <template v-if="(state === 'open' && button) || (state === 'done' && undo)" #actions>
       <v-btn v-if="state === 'open' && button" color="primary" variant="flat" size="small" class="text-none" @click="press">{{ button.label }}</v-btn>
-    </div>
-  </v-card>
+      <v-btn v-else variant="text" size="small" prepend-icon="undo-2" class="text-none" @click="undoIt">Undo</v-btn>
+    </template>
+  </DvAnswerCard>
 </template>
 
 <style scoped>
-.v-card.dv-job-card {
-  border-radius: var(--mp-radius-12) !important;
+.dv-job-card__total,
+.dv-job-card__item-figure {
+  display: block;
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mp-lineHeight-snug);
+  color: var(--on-surface);
+  white-space: nowrap;
 }
 
-.dv-job-card__head,
-.dv-job-card__item {
-  padding-inline: var(--mp-component-card-paddingCompact);
+/* The figure the job is about: an amount to give back, a discount. */
+.dv-job-card__big {
+  font-size: var(--mp-fontSize-28);
+  font-weight: var(--mp-fontWeight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--mp-letterSpacing-tight);
+  line-height: var(--mp-lineHeight-tight);
+  color: var(--on-surface);
 }
 
-/* Under the title, past the 32px disc and the row's gap. */
-.dv-job-card__statuses,
-.dv-job-card__rows {
-  padding-inline: calc(var(--mp-component-card-paddingCompact) + var(--mp-space-32) + var(--mp-component-listItem-gap)) var(--mp-component-card-paddingCompact);
+.dv-job-card__figure,
+.dv-job-card__terms,
+.dv-job-card__offer,
+.dv-job-card__more,
+.dv-job-card__status {
+  margin: 0;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-compact);
+  color: var(--on-surface-muted);
+}
+
+/* ── A coupon ── */
+.dv-job-card--coupon :deep(.dv-answer__body) {
+  padding-top: var(--mp-space-14);
+}
+
+.dv-job-card__off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-4) var(--mp-space-8);
+}
+
+.dv-job-card__coupon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-12) var(--mp-space-28);
+}
+
+.dv-job-card__code {
+  padding: var(--mp-space-8) var(--mp-space-14);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--mp-radius-8);
+  font-family: var(--mp-fontFamily-mono);
+  font-weight: var(--mp-fontWeight-semibold);
+  letter-spacing: var(--mp-letterSpacing-wide);
+  overflow-wrap: anywhere;
+}
+
+.dv-job-card__terms {
+  margin-top: var(--mp-space-12);
+}
+
+/* Taken back: what it was, crossed out. */
+.dv-job-card--undone .dv-job-card__big,
+.dv-job-card--undone .dv-job-card__code {
+  color: var(--on-surface-muted);
+  text-decoration: line-through;
+}
+
+/* ── An order ── */
+/* Under the names, past the picture and the row's gap. */
+.dv-job-card__more {
+  padding-inline-start: calc(var(--mp-space-40) + var(--mp-component-listItem-gap));
 }
 
 .dv-job-card__statuses {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--mp-space-6) var(--mp-space-14);
+}
+
+.dv-job-card__status {
+  display: inline-flex;
+  align-items: center;
   gap: var(--mp-space-6);
 }
 
+.dv-job-card__figure + .dv-job-card__statuses,
+.dv-job-card__statuses + .dv-job-card__products,
+.dv-job-card__statuses + .dv-job-card__rows,
+.dv-job-card__products + .dv-job-card__rows {
+  margin-top: var(--mp-space-10);
+}
+
+.dv-job-card__product :deep(.mp-list-row__title) {
+  white-space: normal;
+}
+
+.dv-job-card__qty {
+  font-size: var(--mp-fontSize-13);
+  color: var(--on-surface-muted);
+}
+
 .dv-job-card__rows {
-  padding-block: var(--mp-space-10) 0;
-  row-gap: var(--mp-space-6);
+  row-gap: var(--mp-space-4);
+}
+
+.dv-job-card__rows dd {
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-regular);
 }
 
 .dv-job-card__was {
   color: var(--on-surface-muted);
 }
 
-.dv-job-card__item-title {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-8);
+/* ── Several to pick from: rows from edge to edge ── */
+.mp-list-row.dv-job-card__item {
+  gap: var(--mp-space-10);
 }
 
-.dv-job-card__foot {
+.dv-job-card__item :deep(.mp-list-row__title) {
+  font-size: var(--mp-fontSize-14);
+  white-space: normal;
+}
+
+.dv-job-card__item :deep(.mp-list-row__trailing) {
+  gap: var(--mp-space-6);
+}
+
+.dv-job-card__item-end {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--mp-space-8);
-  padding: var(--mp-component-card-paddingCompact);
-}
-
-.dv-job-card__outcome {
-  flex: 1 1 var(--mp-component-toolbar-titleMinWidth);
-  margin: 0;
-  font-size: var(--mp-text-body-fontSize);
-  color: var(--on-surface);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--mp-space-2);
 }
 </style>

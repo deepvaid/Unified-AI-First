@@ -136,8 +136,9 @@ function onGhost() {
         />
 
         <template v-if="state === 'listening'">
+          <!-- The words as they are heard. The pill above already says that it listens. -->
           <div class="dv-orbit__transcript" aria-live="polite">
-            &ldquo;{{ transcript || 'Listening' }}<span class="dv-orbit__caret dv-orbit__caret--lg" aria-hidden="true"></span>
+            <template v-if="transcript">&ldquo;{{ transcript }}</template><span class="dv-orbit__caret dv-orbit__caret--lg" aria-hidden="true"></span>
           </div>
           <div class="dv-orbit__hint">Pause to send &nbsp;&middot;&nbsp; tap mic to stop</div>
         </template>
@@ -340,12 +341,13 @@ function onGhost() {
 .dv-orbit__chips {
   margin-top: var(--mp-space-24);
   display: flex;
+  flex-wrap: wrap;
   gap: var(--mp-space-8);
 }
 
 .dv-orbit__chips--row {
   margin-top: 0;
-  padding: var(--mp-space-14) var(--mp-space-16) 0;
+  padding: var(--mp-space-14) var(--mp-space-16) var(--mp-space-24);
 }
 
 .dv-orbit__chip {
@@ -354,6 +356,7 @@ function onGhost() {
   border-radius: var(--mp-radius-full);
   background: none;
   font-size: var(--mp-fontSize-13);
+  text-align: start;
   color: var(--dv-orbit-chip);
   cursor: pointer;
   transition: border-color 120ms ease, color 120ms ease;
@@ -371,6 +374,8 @@ function onGhost() {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* What runs on below fades out over the mic, rather than being cut by it. */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mp-space-24)), transparent);
 }
 
 .dv-orbit__stack-hero {
@@ -432,17 +437,14 @@ function onGhost() {
   display: flex;
   align-items: center;
   gap: var(--mp-space-12);
-  padding: var(--mp-space-12) var(--mp-space-14);
-  border-radius: var(--mp-radius-12);
-  background: var(--dv-orbit-strip-grad);
   flex: none;
 }
 
 .dv-orbit__strip-caption {
   flex: 1;
-  font-size: var(--mp-fontSize-13);
+  font-size: var(--mp-fontSize-14);
   line-height: 1.5;
-  color: var(--dv-orbit-body);
+  color: var(--dv-orbit-ink);
   text-wrap: pretty;
 }
 

@@ -72,6 +72,8 @@ export interface Tour {
   name: string
   /** What the offer says before it starts. */
   pitch: string
+  /** The same in one short line, where the tours are listed. */
+  line: string
   /** The demo store the tour runs on; none for a tour of the admin alone. */
   channelId?: string
   /**
@@ -138,6 +140,7 @@ export const B2B_TOUR: Tour = {
   id: 'b2b',
   name: 'B2B tour',
   pitch: 'Follow Nina through trade verification and merchant review, then try Quick order and checkout as an approved buyer.',
+  line: 'A business applies, is approved, and orders at trade prices.',
   channelId: 'torqline-demo',
   steps: [
     {
@@ -192,6 +195,7 @@ export const PROFIT_TOUR: Tour = {
   id: 'profit',
   name: 'Profit tour',
   pitch: 'Five short steps: from revenue to net income, then what each sales channel and each store really earns.',
+  line: 'From revenue to net income, by sales channel and by store.',
   steps: [
     {
       id: 'statement',
@@ -240,6 +244,7 @@ export const MARKETPLACES_TOUR: Tour = {
   id: 'marketplaces',
   name: 'Marketplaces tour',
   pitch: 'Five short steps: Amazon and eBay as sales channels, a rejected listing fixed, and another marketplace connected.',
+  line: 'Amazon and eBay orders, and a rejected listing fixed.',
   steps: [
     {
       id: 'channels',
@@ -291,6 +296,7 @@ export const SUBSCRIPTIONS_TOUR: Tour = {
   id: 'subscriptions',
   name: 'Subscriptions tour',
   pitch: 'Six short steps: a starter kit sold on a plan, a held renewal fixed, and what the shopper can change themself.',
+  line: 'A kit sold on a plan, a held renewal fixed, a shopper’s account.',
   channelId: 'vitaheal-demo',
   shopper: { email: 'henry.walsh@example.com', name: 'Henry Walsh' },
   steps: [
@@ -353,6 +359,7 @@ export const COMPANY_TOUR: Tour = {
   id: 'company',
   name: 'B2B company tour',
   pitch: 'Follow Nina from a business application to company approval, then order as Sam and record an invoice payment as the merchant.',
+  line: 'A company’s locations and credit, a buyer’s order, and its invoice paid.',
   channelId: 'torqline-demo',
   steps: [
     ...tradeReview,
@@ -444,6 +451,7 @@ export const MERCHANDISING_TOUR: Tour = {
   id: 'merchandising',
   name: 'Merchandising tour',
   pitch: 'Twelve short steps: Merchandising in a free trial, what its limits feel like, and buying a package for one store.',
+  line: 'Merchandising in a free trial, its limits, and buying a package.',
   sampleTrial: { company: 'Birch Supply', email: 'sam@birchsupply.example' },
   steps: [
     {

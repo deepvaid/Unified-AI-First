@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import DvCampaignCard from './DvCampaignCard.vue'
+import { useCampaignsStore } from '@/stores/useCampaigns'
+import { constrain } from '@/stories/decorators'
 
 const meta = {
   title: 'Product/Da Vinci/DvCampaignCard',
   component: DvCampaignCard,
   tags: ['autodocs'],
+  decorators: [constrain('compact')],
   argTypes: {
     draftId: { control: 'number', description: 'Id of the campaign draft this card represents, used to open it in the builder.' },
-    remaining: { control: 'object', description: '`string[]` of what still needs doing before the campaign can send. An empty array reads as ready; each entry renders as its own outstanding-item line.' },
+    remaining: { control: 'object', description: '`string[]` of what the draft still lacks, said in one quiet line. "Send time" is left out: the row above says it is not scheduled.' },
     name: {
       control: 'text',
       description: 'Campaign name'
@@ -30,7 +33,7 @@ const meta = {
     },
     channel: {
       control: 'text',
-      description: 'Communication channel (Email, SMS, Push, etc.)'
+      description: 'Starts the line under the name: "Email to VIP Customer Circle".'
     },
     status: {
       control: 'select',
@@ -43,20 +46,15 @@ const meta = {
       description: {
         component: `
 ## Overview
-DvCampaignCard displays an editable campaign draft with the details Da Vinci prepared,
-the work still remaining, and a safe handoff into the campaign builder.
+A campaign Da Vinci drafted, as it stands now: its name, who gets it and how many, the email itself once one is
+chosen in the builder, the subject and the send time, and one line for what is still to do. A new draft has no
+email yet, and the card says so rather than draw one.
 
 ## Do's
-- Show complete campaign overview at a glance
-- Use for AI-prepared drafts that still require merchant review
+- Pass \`draftId\`, so the card follows the campaign when it is changed in the builder
 - Always include audience size for context
-- Display channel prominently
-- Use status badges to indicate campaign state
 
 ## Don'ts
-- Don't truncate subject lines unnecessarily
-- Don't hide audience size information
-- Don't use without a clear action button
 - Never imply that a draft was sent or scheduled
 
 ## Best Practices
@@ -95,4 +93,13 @@ export const NeedsDomainSetup: Story = {
     status: 'Draft',
     remaining: ['Sending domain', 'Email content', 'Send time'],
   }
+}
+
+/** A campaign of the account with an email chosen: the email leads the card. */
+export const WithItsEmail: Story = {
+  render: () => ({
+    components: { DvCampaignCard },
+    setup: () => ({ campaign: useCampaignsStore().campaigns.find((entry) => entry.status === 'Sent') }),
+    template: `<DvCampaignCard v-if="campaign" :draft-id="campaign.id" :name="campaign.name" subject="" :audience="campaign.listName" :audience-size="312" send-time="" channel="Email" />`,
+  }),
 }

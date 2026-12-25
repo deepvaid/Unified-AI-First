@@ -10,7 +10,7 @@ export interface DvToolStep {
 const props = withDefaults(
   defineProps<{
     steps: DvToolStep[]
-    /** Start expanded (live generation view); collapsed for finished replies. */
+    /** Start expanded. */
     defaultOpen?: boolean
   }>(),
   {
@@ -20,25 +20,24 @@ const props = withDefaults(
 
 const open = ref(props.defaultOpen)
 
-const countLabel = computed(() => `${props.steps.length} ${props.steps.length === 1 ? 'step' : 'steps'}`)
+/** Still at work: the steps themselves are shown, with nothing to open. */
 const anyRunning = computed(() => props.steps.some((s) => s.status === 'running'))
 </script>
 
 <template>
   <div v-if="steps.length" class="dv-toolsteps">
     <button
+      v-if="!anyRunning"
       type="button"
       class="dv-toolsteps__toggle"
       :aria-expanded="open"
       @click="open = !open"
     >
-      <v-icon size="14" class="dv-toolsteps__toggle-icon">layers</v-icon>
-      <span>{{ countLabel }}</span>
-      <span v-if="anyRunning" class="dv-toolsteps__working">Working on it…</span>
+      How I got this
       <v-icon size="14" class="dv-toolsteps__chevron">{{ open ? 'chevron-up' : 'chevron-down' }}</v-icon>
     </button>
 
-    <ul v-if="open" class="dv-toolsteps__list">
+    <ul v-if="open || anyRunning" class="dv-toolsteps__list">
       <li
         v-for="(step, idx) in steps"
         :key="`${idx}-${step.label}`"
@@ -65,31 +64,26 @@ const anyRunning = computed(() => props.steps.some((s) => s.status === 'running'
 .dv-toolsteps__toggle {
   display: inline-flex;
   align-items: center;
-  gap: var(--mp-space-6);
+  gap: var(--mp-space-4);
   align-self: flex-start;
-  padding: var(--mp-space-4) var(--mp-space-8) var(--mp-space-4) var(--mp-space-4);
+  min-height: var(--mp-space-24);
+  padding: 0;
   border: none;
-  border-radius: var(--mp-radius-full);
+  border-radius: var(--mp-radius-4);
   background: transparent;
   font-size: var(--mp-fontSize-12);
-  font-weight: 500;
   color: rgb(var(--v-theme-on-surface-variant));
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  transition: color 120ms ease;
 }
 
 .dv-toolsteps__toggle:hover {
-  background: rgb(var(--v-theme-surface-variant));
   color: rgb(var(--v-theme-on-surface));
 }
 
 .dv-toolsteps__toggle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.dv-toolsteps__working {
-  color: var(--dv-accent);
 }
 
 .dv-toolsteps__chevron {
@@ -99,7 +93,7 @@ const anyRunning = computed(() => props.steps.some((s) => s.status === 'running'
 .dv-toolsteps__list {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 var(--mp-space-4);
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-6);

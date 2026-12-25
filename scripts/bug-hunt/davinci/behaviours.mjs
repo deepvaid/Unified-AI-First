@@ -448,7 +448,7 @@ const CASES = {
     await page.setViewportSize({ width: 390, height: 844 })
     await drawer(page)
     await ask(page, 'drawer', 'Create an abandoned cart journey')
-    await page.locator('.copilot-drawer .dv-landing__pill', { hasText: 'Open in journey wizard' }).last().click()
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Open in journey wizard' }).last().click()
     await until(() => page.url().includes('/journeys'))
     if (!(await until(async () => !(await store(page, 'copilot', (s) => s.isOpen)), 3000))) bad('the journey wizard is behind the panel')
   },

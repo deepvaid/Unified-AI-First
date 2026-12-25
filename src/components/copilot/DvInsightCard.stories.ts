@@ -41,12 +41,12 @@ const meta = {
   tags: ['autodocs'],
   args: INFO,
   argTypes: {
-    icon: { control: 'text', description: 'Lucide icon name. Defaults to a lightbulb.' },
+    icon: { control: 'text', description: 'Lucide icon name. Drawn for an error only.' },
     headline: { control: 'text', description: 'The insight in one line.' },
     description: { control: 'textarea', description: 'What it means and what to do about it.' },
     actionLabel: { control: 'text', description: 'Label of the call-to-action; omit for a card without one.' },
     routeName: { control: 'text', description: 'Where the host sends the merchant when the action is pressed (route name, resolved with the current account). Not rendered.' },
-    severity: { control: 'select', options: ['info', 'warning', 'success', 'error'], description: 'Sets the tint and its paired ink. Defaults to info.' },
+    severity: { control: 'select', options: ['info', 'warning', 'success', 'error'], description: 'Error is drawn as an alert; the others as a plain card.' },
     onAction: { action: 'action', description: 'The call-to-action was pressed.' },
   },
   parameters: {
@@ -54,12 +54,13 @@ const meta = {
       description: {
         component: `
 ## Overview
-An insight, recommendation or alert from Da Vinci — an \`MpAlert\` (soft fill on the semantic container
-pairs, ink paired with it) with an action button. It doesn't announce itself: inside the chat transcript,
-which is already a live log, the message that carries it is what gets read out.
+A takeaway or a next step from Da Vinci, in the answer card every other answer has: a headline, a line and at
+most one button. Only something that failed (\`error\`) is an \`MpAlert\`; it doesn't announce itself, since the
+transcript is already a live log. With \`ask\` the advisor could not be reached: the sentence above says so, and
+the card is only the button that asks again.
 
 ## Do's
-- Match severity to the impact: error for something broken, warning for a risk, success for a win, info for a suggestion
+- Keep error for something broken; every other severity is plain words
 - Give one clear next step in the action
 
 ## Don'ts
@@ -83,7 +84,7 @@ type Story = StoryObj<typeof meta>
 /** An informational suggestion with an action. */
 export const Default: Story = {}
 
-/** The four severities — each a container fill with its own paired ink. */
+/** Something that failed is an alert; the other severities are the plain card. */
 export const Variants: Story = {
   decorators: [constrain('dialog')],
   render: grid({ DvInsightCard }, [
@@ -109,12 +110,12 @@ export const Sizes: Story = {
   }),
 }
 
-/** With an action, without one, and the default lightbulb when no icon is given. */
+/** With an action, without one, and the button that asks the advisor again. */
 export const States: Story = {
   decorators: [constrain('dialog')],
   render: grid({ DvInsightCard }, [
     { label: 'With an action', args: INFO },
     { label: 'No action', args: { ...INFO, actionLabel: undefined } },
-    { label: 'Default icon', args: { ...INFO, icon: undefined, actionLabel: undefined } },
+    { label: 'Ask again', args: { headline: 'Advisor offline', description: '', actionLabel: 'Try again', ask: 'How do I get more repeat customers?' } },
   ], { columns: 'repeat(auto-fit, minmax(300px, 1fr))' }),
 }

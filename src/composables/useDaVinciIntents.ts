@@ -5,9 +5,14 @@ import { goalOptions, type JourneyGoal } from '@/composables/useJourneyGenerator
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
+import { useDaVinciAsks } from '@/composables/useDaVinciAsks'
 import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
+import { useDaVinciToday } from '@/composables/useDaVinciToday'
+import { advisorFollowUps } from '@/davinci/followUps'
 import { answerJob, jobAsked } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
+import { asksForToday, asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
+import type { TodayRow } from '@/davinci/today'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
@@ -138,12 +143,18 @@ export type DvCardDescriptor =
         ask?: string
       }
     }
+  /** The journey template that fits a request, by its id, with the way into the wizard on it (DvJourneyCard). */
+  | { type: 'journey'; props: { goal: string } }
+  /** The recommendation engine advised, with the shop's own products it would show (DvEngineCard). */
+  | { type: 'engine'; props: { engine: string; label: string } }
   /** The way to a page: one place, or the two that fit as well as each other. */
   | { type: 'place'; props: { places: DvPlaceRef[] } }
   /** Guided tours to start: the one asked about, or all of them. */
   | { type: 'tours'; props: { tours: DvTourRef[] } }
   /** Something found, or something to do in the account, with its one button (DvJobCard). */
   | { type: 'job'; props: JobCardProps }
+  /** What the shop needs from its people, as it was counted when the question was asked. */
+  | { type: 'today'; props: { rows: TodayRow[] } }
 
 /** A place as a card shows it. Plain data, so it reads the same after the conversation is restored. */
 export interface DvPlaceRef {
@@ -239,6 +250,8 @@ export function useDaVinciIntents() {
   const { pendingSlot: pending } = storeToRefs(useCopilotStore())
   const campaignOnboarding = useDaVinciCampaignOnboarding()
   const jobs = useDaVinciJobs()
+  const today = useDaVinciToday()
+  const asks = useDaVinciAsks()
   const commerce = useCommerceStore()
   const contacts = useContactsStore()
   const accounts = useAccountsStore()
@@ -468,7 +481,7 @@ export function useDaVinciIntents() {
       // Said aloud: the figure and its dates in words, and not what it is made of.
       speech: `${reply.replace(/ \([^)]*\d[^)]*\)/g, '').split(/(?<=\.)\s|: /)[0]!.replace(/\.$/, '')}.`,
       cards: [
-        { type: 'kpis', props: { kpis: [{ label: NAMES[figure], value: `${amount < 0 ? '−' : ''}${money(amount)}`, ...(change === null ? {} : { trend: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, trendUp: figure === 'net' || figure === 'profit' ? change >= 0 : undefined }), icon: figure === 'refunds' ? 'undo-2' : 'dollar-sign' }] } },
+        { type: 'kpis', props: { kpis: [{ label: NAMES[figure], value: `${amount < 0 ? '−' : ''}${money(amount)}`, ...(change === null ? {} : { trend: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, trendUp: figure === 'net' || figure === 'profit' ? change >= 0 : undefined }) }] } },
         placeCard([page]),
       ],
     })
@@ -617,13 +630,16 @@ export function useDaVinciIntents() {
     const uneven = !!against && Math.abs(against.days - window.days) > 3
     const capital = (words: string) => words.replace(/^./, (letter) => letter.toUpperCase())
 
+    // What was asked for comes first: orders, or the average order value, with the revenue behind it.
+    const focus = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'orders' : /\b(?:aov|average order value|average order)\b/i.test(text) ? 'average' : 'revenue'
     // Each day of this week beside the same weekday a week earlier; a longer period in weeks or months.
     const { labels, groups, by } = chartPoints(window)
     const chart: DvCardDescriptor = {
       type: 'chart',
       props: {
         title: `Revenue${from} · ${isWeek ? 'last 7 days' : phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
-        subtitle: `${money(current.revenue)} total${by && ` ${by}`}${previous && !uneven ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
+        // The total and its change are the figures above the line. What they are against is said here when the sentence does not.
+        subtitle: `Gross${by && `, ${by}`}${focus !== 'revenue' && previous && !uneven ? `, compared with ${isWeek ? 'the week before' : than}` : ''}`,
         labels: isWeek ? groups.map(({ from }) => addDays(window.currentStart, from).toLocaleDateString('en-US', { weekday: 'short' })) : labels,
         series: [
           { name: 'Revenue', data: groupValues(current.daily, groups).map(Math.round) },
@@ -637,8 +653,6 @@ export function useDaVinciIntents() {
 
     const is = window.currentEnd >= now ? 'is' : 'was'
     const change = previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${isWeek ? 'the week before' : than}` : ''
-    // What was asked for comes first: orders, or the average order value, with the revenue behind it.
-    const focus = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'orders' : /\b(?:aov|average order value|average order)\b/i.test(text) ? 'average' : 'revenue'
     const plain = isWeek && !source.counts && previous && focus === 'revenue'
     const reply = plain
       ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
@@ -658,11 +672,12 @@ export function useDaVinciIntents() {
         {
           type: 'kpis',
           props: {
+            // The one asked about first: it is the large one.
             kpis: [
-              { label: 'Revenue (gross)', value: money(current.revenue), ...trend(current.revenue, uneven ? undefined : previous?.revenue), icon: 'dollar-sign' },
-              { label: 'Orders', value: count(current.orders), ...trend(current.orders, uneven ? undefined : previous?.orders), icon: 'shopping-cart' },
-              { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous && !uneven ? aov(previous) : undefined), icon: 'receipt' },
-            ],
+              { of: 'revenue', label: 'Revenue (gross)', value: money(current.revenue), ...trend(current.revenue, uneven ? undefined : previous?.revenue) },
+              { of: 'orders', label: 'Orders', value: count(current.orders), ...trend(current.orders, uneven ? undefined : previous?.orders) },
+              { of: 'average', label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous && !uneven ? aov(previous) : undefined) },
+            ].sort((a, b) => Number(b.of === focus) - Number(a.of === focus)).map(({ of: _of, ...kpi }) => kpi),
           },
         },
         // One day is no line.
@@ -709,7 +724,7 @@ export function useDaVinciIntents() {
     const left = unused.length ? ` Not used: ${unused.join(', ')}.` : ''
     return {
       intent: 'segment',
-      reply: `“${spec.name}” is drafted — about ${count} contacts match right now.${left} Save it to add it to your segments; nothing is sent to it.`,
+      reply: `“${spec.name}” is drafted.${left} Save it to add it to your segments; nothing is sent to it.`,
       speech: segmentSpeech(spec.spokenName, size) + left,
       // A fresh props object per message: the card records `savedSegmentId` on it once saved.
       cards: [{ type: 'segment', props: { name: spec.name, rules: [...spec.rules], estimatedSize: size, model: spec.model } }],
@@ -724,73 +739,21 @@ export function useDaVinciIntents() {
    * retrying in a moment; `offline` is not reachable at all.
    */
   function buildFallback(unavailable?: GeminiFailure, asked?: string): DvIntentResult {
-    // The question has left the message box: the card sends it again.
-    const again = asked ? { actionLabel: 'Try again', ask: asked } : {}
-    if (unavailable === 'no-connection') {
-      const reply = 'You’re offline, so I can’t reach the advisor. Figures, segments and drafts still work. Ask again once you’re connected.'
-      return {
-        intent: 'fallback', reply, speech: 'You’re offline, so I can’t answer that one yet.', quickReplies: chips(), pending: null,
-        cards: [{ type: 'insight', props: { headline: 'You’re offline', description: 'Check your internet connection, then try again.', severity: 'warning', icon: 'wifi-off', ...again } }],
-      }
-    }
-    if (unavailable === 'busy') {
-      return {
-        intent: 'fallback',
-        reply: "Da Vinci's advisor is busy right now — try that again in a moment. I can still run campaigns, draft product copy, report on revenue, or build audience segments:",
-        speech: 'The advisor is busy right now. Try again in a moment.',
-        cards: [
-          {
-            type: 'insight',
-            props: {
-              headline: 'Advisor busy',
-              description: 'Too many requests, or the answer took too long. Try again in a moment — the actions below work without it.',
-              severity: 'warning',
-              icon: 'hourglass',
-              ...again,
-            },
-          },
-        ],
-        quickReplies: chips(),
-        pending: null,
-      }
-    }
+    // Said once, in the sentence. The question has left the message box: the button sends it again.
+    const failed = (reply: string, speech: string, headline: string): DvIntentResult => ({
+      intent: 'fallback', reply, speech, quickReplies: chips(), pending: null,
+      cards: asked ? [{ type: 'insight', props: { headline, description: '', severity: 'warning', actionLabel: 'Try again', ask: asked } }] : [],
+    })
+    if (unavailable === 'no-connection') return failed('You’re offline, so I can’t answer that one yet.', 'You’re offline, so I can’t answer that one yet.', 'You’re offline')
+    if (unavailable === 'busy') return failed('The advisor is busy right now, so I can’t answer that one yet.', 'The advisor is busy right now. Try again in a moment.', 'Advisor busy')
     if (unavailable === 'offline') {
-      return {
-        intent: 'fallback',
-        reply: "Da Vinci's advisor is offline right now, so I can't answer that one. I can still run campaigns, draft product copy, report on revenue, or build audience segments:",
-        speech: "The advisor is offline right now. I can still run campaigns, draft product copy, report on revenue, or build segments.",
-        cards: [
-          {
-            type: 'insight',
-            props: {
-              headline: 'Advisor offline',
-              description: 'Open-ended answers need the Da Vinci connection. Try again in a moment — the actions below work without it.',
-              severity: 'warning',
-              icon: 'wifi-off',
-              ...again,
-            },
-          },
-        ],
-        quickReplies: chips(),
-        pending: null,
-      }
+      return failed('The advisor is offline right now, so I can’t answer that one.', 'The advisor is offline right now. I can still run campaigns, draft product copy, report on revenue, or build segments.', 'Advisor offline')
     }
     return {
       intent: 'fallback',
-      reply: 'I can help you run campaigns, draft product copy, report on revenue, or build audience segments. Try one of these:',
+      reply: 'I can run campaigns, draft product copy, report on revenue and build segments. Try one of these:',
       speech: fallbackSpeech,
-      cards: [
-        {
-          type: 'insight',
-          props: {
-            headline: 'Try a Da Vinci command',
-            description:
-              'Ask things like "Run a campaign to VIP customers", "Draft a product description", or "How\'s revenue this week?"',
-            severity: 'info',
-            icon: 'sparkles',
-          },
-        },
-      ],
+      cards: [],
       quickReplies: chips(),
       pending: null,
     }
@@ -833,19 +796,9 @@ export function useDaVinciIntents() {
 
     return {
       intent: 'engine',
-      reply: `${instead}For ${where} I’d start with ${advice.label} — ${advice.why}. Show 4–10 products, add Popular Products as a fallback for first-time visitors, and use an Exclude filter to keep low-stock items out. Pick “${advice.label}” in the wizard and the preview updates live.`,
+      reply: `${instead}For ${where} I’d start with ${advice.label}: ${advice.why}. Show 4–10 products${key === 'popular' ? '' : ', fall back to Popular Products for first-time visitors,'} and exclude low-stock items.`,
       speech: `I’d go with ${advice.label} for ${where}.`,
-      cards: [
-        {
-          type: 'insight',
-          props: {
-            headline: `Recommended: ${advice.label}`,
-            description: `Best fit for ${where} — ${advice.why}.`,
-            severity: 'success',
-            icon: advice.icon,
-          },
-        },
-      ],
+      cards: [{ type: 'engine', props: { engine: key, label: advice.label } }],
       quickReplies: alternates.map(([, alt]) => ({
         label: `What about ${alt.label}?`,
         value: `What about ${alt.label}?`,
@@ -856,10 +809,8 @@ export function useDaVinciIntents() {
     }
   }
 
-  function openJourneyWizard(goal: JourneyGoal) {
-    const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
-    void router.push({ name: 'CreateJourney', params: { accountId }, query: { ai: '1', goal } }).then(() => useCopilotStore().makeWay())
-  }
+  /** The journey wizard on the template of this goal. */
+  const journeyWizard = (goal: string) => ({ name: 'CreateJourney', params: { accountId: currentAccountId() }, query: { ai: '1', goal } })
 
   function buildJourneyDraftIntent(text: string, context: Record<string, string>): DvIntentResult {
     if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
@@ -884,7 +835,7 @@ export function useDaVinciIntents() {
     // generated draft the wizard never sees, which is what this used to summarise and then call "pre-filled".
     // The count the wizard's Setup step asks content for (a template's graph can hold more send nodes than that).
     const emails = templateSetupById[goal]?.emails.length ?? 0
-    const emailCopy = emails ? ` You choose the content for ${emails} ${emails === 1 ? 'email' : 'emails'} in the wizard.` : ''
+    const choose = emails ? `the list and the content for ${emails} ${emails === 1 ? 'email' : 'emails'}` : 'the list and the content'
     // What the request asked for that the template does not have.
     const wanted = emailsAsked(text)
     const differs = [
@@ -895,21 +846,11 @@ export function useDaVinciIntents() {
 
     return {
       intent: 'journey',
-      reply: `The ${template.name} template ${differs ? `is the closest. ${differs}` : 'fits that.'} I can open it in the journey wizard — you name it and choose the list and content there, and nothing is created until you finish.`,
+      reply: `The ${template.name} template ${differs ? `is the closest. ${differs}` : 'fits that.'} In the wizard you name it and choose ${choose}. Nothing is created until you finish.`,
       speech: `The ${template.name} journey ${differs ? `is the closest. ${differs}` : 'fits that.'} Want me to open the journey wizard?`,
-      cards: [
-        {
-          type: 'insight',
-          props: {
-            headline: `${template.name} journey`,
-            description: `${template.description}${emailCopy}`,
-            severity: 'info',
-            icon: 'workflow',
-          },
-        },
-      ],
+      cards: [{ type: 'journey', props: { goal } }],
+      // The card has the way into the wizard, and "yes" opens it too.
       quickReplies: [
-        { label: 'Open in journey wizard', value: 'Open the journey wizard', icon: 'sparkles' },
         { label: 'Different goal', value: 'Draft a different journey', icon: 'refresh-ccw' },
       ],
       pending: pending.value,
@@ -953,7 +894,7 @@ export function useDaVinciIntents() {
       if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
       const goal = (slot.context.goal as JourneyGoal) ?? 'welcome'
       const templateName = templateById[goal]?.name
-      openJourneyWizard(goal)
+      void router.push(journeyWizard(goal)).then(() => useCopilotStore().makeWay())
       return {
         intent: 'journey',
         reply: `Opening the journey wizard${templateName ? ` on the ${templateName} template` : ''} — nothing is created until you finish setup.`,
@@ -1038,6 +979,8 @@ export function useDaVinciIntents() {
     // there by name. Otherwise the model still tends to give one, and a button nobody expects is noise.
     const meant = smart.placeId ? placeById(smart.placeId) : undefined
     const named = meant && (asksTheWay(trimmed) || smart.reply.includes(meant.label)) ? meant : undefined
+    // What needs doing today, and what sells best, are shown as the shop's own rows instead of a takeaway in words.
+    const own = shopCard(trimmed)
     // The takeaway's button is named after the page it opens, and is there only when the account can open it.
     const at = smart.card?.placeId && !named ? placeById(smart.card.placeId) : undefined
     const opens = at && !placeRef(at).locked ? at : undefined
@@ -1048,7 +991,9 @@ export function useDaVinciIntents() {
       speech: smart.speech,
       request: smart.request,
       steps: INTENT_STEPS.fallback,
-      cards: smart.card
+      cards: own ? [own]
+        : smart.card && onlyRepeats(smart.reply, smart.card) ? (named ?? opens ? [placeCard([(named ?? opens)!])] : [])
+        : smart.card
         ? [
             {
               type: 'insight',
@@ -1064,9 +1009,16 @@ export function useDaVinciIntents() {
             ...(named ? [placeCard([named])] : []),
           ]
         : named ? [placeCard([named])] : [],
-      quickReplies: chips(),
+      quickReplies: advisorFollowUps(trimmed, asks.can.value)?.map((ask) => ({ label: ask, value: ask })) ?? chips(),
       pending: null,
     }
+  }
+
+  /** The card a question about the shop is shown with, whatever words the advisor finds for it. */
+  function shopCard(text: string): DvCardDescriptor | null {
+    if (asksForToday(text) && today.rows.value.length) return { type: 'today', props: { rows: today.rows.value } }
+    const sellers = asksForTopSellers(text) ? jobs.topSellers() : null
+    return sellers && { type: 'job', props: sellers }
   }
 
   // ── The way to a page, and guided tours ───────────────────────────────────
@@ -1121,7 +1073,7 @@ export function useDaVinciIntents() {
       id: tour.id,
       name: tour.name,
       steps: tour.steps.length,
-      pitch: tour.pitch,
+      pitch: tour.line,
       locked: !!missing,
       missing: missing?.length ? cloudsNamed(missing) : undefined,
     }
@@ -1158,16 +1110,19 @@ export function useDaVinciIntents() {
     // The page on screen: said, and no button that would do nothing. (Behind a drawer that covers it, the button shows it.)
     const here = refs.length === 1 && !only!.locked && !useCopilotStore().overlays && isHere(places[0]!)
     const names = listed(refs.map((ref) => ref.label))
+    /** A page that is an offer of its own says so in its own words. */
+    const invite = ids[0] === STORE_MAKER_PLACE && !useStoreMakerStore().canMake(currentAccountId()) ? NO_STORE_TO_MAKE : places[0]!.invite
     const way = refs.length > 1
       ? closed.length === refs.length ? notInPlan(names, closed[0]!.missing).replace(' is part of', ' are part of').replace(' is closed', ' are closed') : `${names}: open the one you want.`
       : here ? `You are on ${only!.label} now. ${only!.about}`
         : only!.locked ? notInPlan(only!.label, only!.missing)
-          : ids[0] === STORE_MAKER_PLACE && !useStoreMakerStore().canMake(currentAccountId()) ? NO_STORE_TO_MAKE
-            : places[0]!.invite || `${whereLine(only!)} ${only!.about}`
-    const reply = first ? `${first} ${way}` : way
+          : invite ?? `${whereLine(only!)} ${only!.about}`
+    // On screen the card names the page and where it is; aloud, the words have to.
+    const shown = refs.length > 1 ? (closed.length === refs.length ? way : 'Either of these fits. Open the one you want.') : here || only!.locked ? way : invite ?? only!.about
+    const [reply, said] = [shown, way].map((words) => (first ? `${first} ${words}` : words)) as [string, string]
     const cards: DvCardDescriptor[] = here ? [] : [{ type: 'place', props: { places: refs } }]
     if (closed.length && accounts.trialEnded) cards.push(plansCard())
-    return { intent: 'fallback', reply, speech: spoken(reply), cards, pending: null }
+    return { intent: 'fallback', reply, speech: spoken(said), cards, pending: null }
   }
 
   const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '')
@@ -1221,15 +1176,25 @@ export function useDaVinciIntents() {
       if (act?.kind !== 'open-order') return null
       return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
     }
+    if (card.type === 'journey') {
+      const refused = refusal('CreateJourney')
+      // The button answers "Shall I open it?": a later "no" is not about the wizard any more.
+      if (!refused && pending.value?.intent === 'journey') pending.value = null
+      const name = templateById[card.props.goal]?.name
+      return refused ? { refused } : { to: journeyWizard(card.props.goal), line: `Here is the journey wizard${name ? `, on the ${name} template` : ''}. Nothing is created until you finish.` }
+    }
     if (card.type === 'insight' && card.props.newProduct) {
       const refused = refusal('Products')
       return refused ? { refused } : { to: { name: 'Products', params: { accountId } }, line: '', prompt: card.props.newProduct }
     }
-    const placeId = card.type === 'place' && action.startsWith('open:') ? action.slice('open:'.length) : card.type === 'insight' ? card.props.placeId : undefined
+    const placeId = (card.type === 'place' || card.type === 'today') && action.startsWith('open:') ? action.slice('open:'.length) : card.type === 'insight' ? card.props.placeId : undefined
     if (placeId) {
-      const place = placeById(placeId)
+      // A row of today's card says which of the page's rows it counted: "commerce/orders/sales-orders?show=returns".
+      const [id = '', show] = placeId.split('?show=')
+      const place = placeById(id)
       if (!place) return null
-      const to = place.to(accountId)
+      const page = place.to(accountId)
+      const to = show ? { path: router.resolve(page).path, query: { show } } : page
       const access = routeAccess(router, accounts, to, place.needs)
       if (!access.open) return { refused: { tone: 'warning', title: `${place.label} is not in this account’s plan`, sub: access.missing.length ? `It is part of ${cloudsNamed(access.missing)}.` : undefined } }
       return { to, line: `This is ${place.label}. ${place.about}` }

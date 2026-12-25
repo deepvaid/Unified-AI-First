@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import DvSegmentCard from './DvSegmentCard.vue'
+import { answerSegmentRequest } from '@/davinci/segmentRequest'
 import { useContactsStore } from '@/stores/useContacts'
 import { constrain, measure } from '@/stories/decorators'
 import { grid } from '@/stories/storyTemplate'
@@ -20,14 +21,18 @@ const INACTIVE = {
   estimatedSize: 2341,
 }
 
+const { spec } = answerSegmentRequest('Create a segment of customers who spent over $700', [], 45_250)
+const SPENDERS = { name: spec!.name, rules: [...spec!.rules], model: spec!.model, estimatedSize: 1320 }
+
 const meta = {
   title: 'Product/Da Vinci/DvSegmentCard',
   component: DvSegmentCard,
   tags: ['autodocs'],
-  args: VIP,
+  args: SPENDERS,
   argTypes: {
     name: { control: 'text', description: 'Name of the audience segment.' },
-    rules: { control: 'object', description: 'Plain-language rules that define the segment, one per row.' },
+    model: { control: 'object', description: 'The rules, as the segment builder holds them. The card says who is in the segment from these.' },
+    rules: { control: 'object', description: 'The rules as lines, shown for a card from before segments drafted here had a `model`.' },
     estimatedSize: { control: 'number', description: 'Contacts that match right now.' },
     savedSegmentId: { control: 'number', description: 'The segment this card was saved as. Lives on the chat message, so a remount can\'t save twice; the card offers Save again if that segment is deleted.' },
   },
@@ -36,13 +41,13 @@ const meta = {
       description: {
         component: `
 ## Overview
-A segment Da Vinci proposes: name, size, and the rules behind it. **Save Segment** really adds the
-segment to the account (dynamic, refreshing daily) — the host shows the toast — and never adds a
-second copy of a name the account already has. Once saved the button reads **Saved** and the card
+A segment Da Vinci proposes: its name, how many contacts it holds and their share of everyone, and who is in it
+in plain words. **Save Segment** really adds the segment to the account (dynamic, refreshing daily), the host
+shows the toast, and a name the account already has is never added twice. Once saved the card says so and
 offers **Open segments**.
 
 ## Do's
-- Write rules in plain language, most important first
+- Pass \`model\`, so the card can say who is in it
 - Always show the estimated size
 
 ## Don'ts
@@ -65,11 +70,12 @@ type Story = StoryObj<typeof meta>
 /** A proposed segment, not yet saved. */
 export const Default: Story = {}
 
-/** The two shapes the copilot proposes: a short rule list and a longer one. */
+/** With its rules, and as cards of older conversations have them: lines. */
 export const Variants: Story = {
   decorators: [constrain('dialog')],
   render: grid({ DvSegmentCard }, [
-    { label: 'Three rules', args: VIP },
+    { label: 'With its rules', args: SPENDERS },
+    { label: 'Rules as lines', args: VIP },
     { label: 'Longer names wrap', args: INACTIVE },
   ], { columns: 'repeat(auto-fit, minmax(300px, 1fr))' }),
 }
@@ -89,7 +95,7 @@ export const Sizes: Story = {
   }),
 }
 
-/** Resting, and saved — "Saved" needs a segment that really exists in the account. */
+/** Resting, and saved, which needs a segment that really exists in the account. */
 export const States: Story = {
   decorators: [constrain('dialog')],
   render: (args) => ({

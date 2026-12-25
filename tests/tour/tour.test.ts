@@ -67,6 +67,7 @@ test('there are six tours, each named, pitched and closed, with short steps of i
     assert.equal(tourFor(tour.id), tour)
     assert.match(tour.name, / tour$/, 'the button reads "Start the … tour"')
     assert.ok(tour.pitch.length > 40 && tour.pitch.length <= 130, `${tour.id}: a one-line pitch (${tour.pitch.length})`)
+    assert.ok(tour.line.length > 40 && tour.line.length <= 72, `${tour.id}: a short line for the list (${tour.line.length})`)
     assert.ok(tour.closing.title && tour.closing.body.length <= 160, `${tour.id}: a closing card`)
     assert.equal(new Set(tour.steps.map((step) => step.id)).size, tour.steps.length, `${tour.id}: step ids are its own`)
     for (const step of tour.steps) {

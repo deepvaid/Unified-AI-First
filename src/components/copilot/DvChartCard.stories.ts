@@ -16,7 +16,12 @@ const meta = {
   tags: ['autodocs'],
   args: {
     title: 'Revenue · last 7 days',
-    subtitle: '$7,222 total · +61.2% vs prior week',
+    subtitle: 'Gross',
+    kpis: [
+      { label: 'Revenue (gross)', value: '$7,222', trend: '+30.0%', trendUp: true },
+      { label: 'Orders', value: '48', trend: '+4.3%', trendUp: true },
+      { label: 'Avg order value', value: '$150', trend: '+24.6%', trendUp: true },
+    ],
     labels: WEEK,
     series: [
       { name: 'Revenue', data: THIS_WEEK },
@@ -27,7 +32,8 @@ const meta = {
   },
   argTypes: {
     title: { control: 'text', description: 'Main title of the chart.' },
-    subtitle: { control: 'text', description: 'Optional subtitle — the headline number and the time range.' },
+    subtitle: { control: 'text', description: 'One muted line under the title: what is counted, and by what. Never the total, which is a figure above the chart.' },
+    kpis: { control: 'object', description: 'The figures the chart belongs to (`DvKpiRow`), the one it draws first. Without them it is a chart alone.' },
     labels: { control: 'object', description: 'One label per point on the x-axis.' },
     series: { control: 'object', description: 'One entry per line. `isComparison` draws a previous-period series dashed, aligned point by point.' },
     unit: { control: 'select', options: ['currency', 'count', 'percent'], description: 'How values are formatted on the axis and in tooltips.' },
@@ -41,7 +47,7 @@ const meta = {
 ## Overview
 DvChartCard is a chart in the conversation, drawn by the **same chart widget the dashboard uses** —
 theme colours, currency axis, tooltips and dark mode come with it, so the numbers read exactly as
-they do on the page. (It used to be a hand-drawn CSS chart with a fixed y-axis and buttons that did
+they do on the page. The figures it belongs to stand above it, in the same card. (It used to be a hand-drawn CSS chart with a fixed y-axis and buttons that did
 nothing.)
 
 - **Add to dashboard** saves the chart as its dashboard metric (\`saveMetricId\`) on the target
@@ -78,9 +84,10 @@ export const Default: Story = {}
 export const Variants: Story = {
   decorators: [constrain('dialog')],
   render: grid({ DvChartCard }, [
-    { label: 'Single series', args: { series: [{ name: 'Revenue', data: THIS_WEEK }], subtitle: '$7,222 total', saveMetricId: undefined } },
+    { label: 'Single series', args: { series: [{ name: 'Revenue', data: THIS_WEEK }], saveMetricId: undefined } },
     { label: 'With previous period', args: {} },
-    { label: 'Counts', args: { title: 'Orders · last 7 days', subtitle: '10 orders', unit: 'count', series: [{ name: 'Orders', data: [2, 1, 0, 3, 1, 2, 1] }], saveMetricId: undefined } },
+    { label: 'Without figures', args: { kpis: undefined } },
+    { label: 'Counts', args: { title: 'Orders · last 7 days', subtitle: undefined, kpis: [{ label: 'Orders', value: '10' }], unit: 'count', series: [{ name: 'Orders', data: [2, 1, 0, 3, 1, 2, 1] }], saveMetricId: undefined } },
   ], { columns: 'repeat(auto-fit, minmax(320px, 1fr))' }),
 }
 
@@ -106,7 +113,7 @@ export const Sizes: Story = {
 export const States: Story = {
   decorators: [constrain('dialog')],
   render: grid({ DvChartCard }, [
-    { label: 'No data', args: { series: [{ name: 'Revenue', data: [0, 0, 0, 0, 0, 0, 0] }], subtitle: '$0 total', saveMetricId: undefined } },
+    { label: 'No data', args: { series: [{ name: 'Revenue', data: [0, 0, 0, 0, 0, 0, 0] }], kpis: [{ label: 'Revenue (gross)', value: '$0' }], saveMetricId: undefined } },
     { label: 'Not saveable', args: { saveMetricId: undefined } },
   ], { columns: 'repeat(auto-fit, minmax(320px, 1fr))' }),
 }

@@ -12,7 +12,7 @@ const meta = {
     },
     defaultOpen: {
       control: 'boolean',
-      description: 'Start expanded (live generation) instead of collapsed (finished reply)'
+      description: 'Start expanded. While a step is running the steps are always shown, with nothing to open.'
     }
   },
   parameters: {
@@ -20,12 +20,12 @@ const meta = {
       description: {
         component: `
 ## Overview
-DvToolSteps is the copilot's agent-transparency disclosure: a collapsible "N steps" row that names the tool steps Da Vinci ran (or is running) to produce a reply. Collapsed by default on finished replies; expanded with live pending → running → done statuses during generation.
+DvToolSteps is the copilot's agent-transparency disclosure: the named steps while Da Vinci works (pending, running, done), and one quiet line under the finished answer, "How I got this", that opens them.
 
 ## Do's
 - Attach to assistant replies that did visible work (queried data, drafted something)
 - Use short verb-first labels ("Query revenue · last 7 days", "Draft widget")
-- Show it expanded while generating, collapsed once the reply lands
+- Put it under the answer, never above it
 
 ## Don'ts
 - Don't list more than ~4 steps — group instead

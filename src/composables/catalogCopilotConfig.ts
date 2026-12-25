@@ -82,7 +82,6 @@ export const CATALOG_FIELD_TITLES: Record<CatalogField, string> = {
 export interface CatalogPreset {
   id: string
   label: string
-  icon: string
   prompt: string
   /** What this starting point drafts — shown under the label. */
   hint: string
@@ -91,27 +90,27 @@ export interface CatalogPreset {
 /** Starting points instead of a blank chat (PRD GTM: "presets instead of a blank chat"). */
 export const CATALOG_PRESETS: Record<'create' | 'enrich' | CatalogField, CatalogPreset[]> = {
   create: [
-    { id: 'folding-scooter', label: 'Folding electric scooter', icon: 'zap', hint: '2 colours and SEO, no price', prompt: 'Create a folding electric scooter, Glide 500, in black and silver with SEO' },
-    { id: 'commuter-helmet', label: 'Commuter helmet', icon: 'hard-hat', hint: 'Sizes S–L, $79', prompt: 'Add a commuter helmet called Halo Lite, sizes S to L, priced at $79' },
-    { id: 'light-set', label: 'Front and rear light set', icon: 'lightbulb', hint: 'Brand and price', prompt: 'Draft a front and rear light set called Night Rider by Brightbeam, $49' },
-    { id: 'folding-lock', label: 'Folding lock', icon: 'lock', hint: '2 colours', prompt: 'New folding lock named Fortress Mini, colours black and orange' },
+    { id: 'folding-scooter', label: 'Folding electric scooter', hint: 'Glide 500 in black or silver, no price yet', prompt: 'Create a folding electric scooter, Glide 500, in black and silver with SEO' },
+    { id: 'commuter-helmet', label: 'Commuter helmet', hint: 'Halo Lite, sizes S to L, $79', prompt: 'Add a commuter helmet called Halo Lite, sizes S to L, priced at $79' },
+    { id: 'light-set', label: 'Front and rear light set', hint: 'Night Rider by Brightbeam, $49', prompt: 'Draft a front and rear light set called Night Rider by Brightbeam, $49' },
+    { id: 'folding-lock', label: 'Folding lock', hint: 'Fortress Mini in black or orange', prompt: 'New folding lock named Fortress Mini, colors black and orange' },
   ],
   enrich: [
-    { id: 'enrich-all', label: 'Improve the whole listing', icon: 'sparkles', hint: 'Description, categories, SEO and tags', prompt: 'Improve the description, categories, SEO and tags' },
-    { id: 'enrich-description', label: 'Rewrite the description', icon: 'align-left', hint: 'Description only', prompt: 'Rewrite the description' },
-    { id: 'enrich-seo', label: 'Write the SEO listing', icon: 'search', hint: 'Title and meta description', prompt: 'Write the SEO title and meta description' },
-    { id: 'enrich-categories', label: 'Add categories', icon: 'folder-tree', hint: 'Keeps the ones it has', prompt: 'Suggest categories for this product' },
+    { id: 'enrich-all', label: 'Improve the whole listing', hint: 'Description, categories, SEO and tags', prompt: 'Improve the description, categories, SEO and tags' },
+    { id: 'enrich-description', label: 'Rewrite the description', hint: 'From its name and options', prompt: 'Rewrite the description' },
+    { id: 'enrich-seo', label: 'Write the SEO listing', hint: 'Title and meta description', prompt: 'Write the SEO title and meta description' },
+    { id: 'enrich-categories', label: 'Add categories', hint: 'Keeps the ones it has', prompt: 'Suggest categories for this product' },
   ],
   description: [
-    { id: 'description-default', label: 'Write a description', icon: 'align-left', hint: 'From the title and options', prompt: 'Write a product description' },
-    { id: 'description-playful', label: 'Make it playful', icon: 'smile', hint: 'A lighter tone', prompt: 'Write a playful product description' },
+    { id: 'description-default', label: 'Write a description', hint: 'From the title and options', prompt: 'Write a product description' },
+    { id: 'description-playful', label: 'Make it playful', hint: 'A lighter tone', prompt: 'Write a playful product description' },
   ],
   seo: [
-    { id: 'seo-default', label: 'Write the SEO listing', icon: 'search', hint: 'Title and meta description', prompt: 'Write the SEO title and meta description' },
-    { id: 'seo-short', label: 'Keep it short', icon: 'minimize-2', hint: 'Meta without the feature line', prompt: 'Write a short SEO title and meta description' },
+    { id: 'seo-default', label: 'Write the SEO listing', hint: 'Title and meta description', prompt: 'Write the SEO title and meta description' },
+    { id: 'seo-short', label: 'Keep it short', hint: 'Meta without the feature line', prompt: 'Write a short SEO title and meta description' },
   ],
   categories: [
-    { id: 'categories-default', label: 'Suggest categories', icon: 'folder-tree', hint: 'From the title and description', prompt: 'Suggest categories for this product' },
+    { id: 'categories-default', label: 'Suggest categories', hint: 'From the title and description', prompt: 'Suggest categories for this product' },
   ],
 }
 

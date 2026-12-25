@@ -11,9 +11,8 @@ const meta = {
         component: `
 ### Overview
 \`DvCampaignOnboardingCard\` is the campaign-readiness chat card Da Vinci renders before a first
-send. It shows a step progress bar, a checklist of readiness items each carrying a status
-(\`ready\` / \`needs-setup\` / \`unknown\`), and up to two actions. The card surfaces the **next
-blocker** — the first item that isn't \`ready\` — so the merchant always has one obvious next move.
+draft: the campaign's name, who gets it, and what was checked. A check that is fine is one quiet line. One that
+is not (\`needs-setup\` / \`unknown\`) is a row that opens the page where it is put right.
 
 **Use when:** the assistant is walking a merchant through campaign prerequisites (sending
 domain, list, content).
@@ -24,29 +23,29 @@ domain, list, content).
 ### 🟢 Do's
 - **Do** give every item a \`routeName\` + \`actionLabel\` when it can be fixed, so the card links
   straight to the fix.
-- **Do** keep \`description\` to one sentence — the checklist carries the detail.
+- **Do** write an item's \`description\` as the whole line: "Sending domain authenticated".
 
 ### 🔴 Don'ts
 - **Don't** use \`unknown\` as a default status; it reads as "can't verify" and should be rare.
 
 ### A11y
-- **Provides:** status is conveyed by icon + text label ("Ready", "Needs setup"), never color
-  alone; the progress bar is a Vuetify progress-linear with the correct role.
+- **Provides:** what is missing is said in words, never by color alone, and its row is a button named for
+  what it opens.
 - **Consumer must:** handle the emitted \`action\` string — the card is presentational.
         `,
       },
     },
   },
   args: {
-    title: 'Your campaign setup',
-    description: 'Da Vinci checked the three things needed for a safe first send.',
+    title: 'Flash Sale — Special offer',
+    description: '',
     step: 3,
-    totalSteps: 4,
+    totalSteps: 1,
     items: [
       {
         id: 'domain',
         label: 'Sending domain',
-        description: 'Your sending identity is authenticated.',
+        description: 'Sending domain authenticated',
         status: 'ready',
         routeName: 'SettingsDnsSetup',
         actionLabel: 'Set up domain',
@@ -54,7 +53,7 @@ domain, list, content).
       {
         id: 'audience',
         label: 'Audience',
-        description: 'Choose at least one list or segment.',
+        description: 'Choose a list or segment before the campaign can be sent.',
         status: 'needs-setup',
         routeName: 'ContactLists',
         actionLabel: 'Create an audience',
@@ -62,7 +61,7 @@ domain, list, content).
       {
         id: 'content',
         label: 'Email content',
-        description: 'Templates are available to use in the builder.',
+        description: '150 email templates to choose from',
         status: 'ready',
         routeName: 'EmailContent',
         actionLabel: 'Browse templates',
@@ -82,16 +81,16 @@ domain, list, content).
   argTypes: {
     title: { control: 'text', description: 'Card heading \u2014 the thing being set up.' },
     description: { control: 'text', description: 'Supporting line under the title. Defaults to empty.' },
-    items: { control: 'object', description: '`CampaignReadinessItem[]` \u2014 each with a `status` of `ready`, `needs-setup` or `unknown`, which selects its icon, label and colour. The first item that is not `ready` becomes the highlighted next blocker.' },
+    items: { control: 'object', description: '`CampaignReadinessItem[]` \u2014 each with a `status` of `ready`, `needs-setup` or `unknown`, which decides how it is drawn: a quiet line, or a row that opens the page to fix it.' },
     primaryAction: { control: 'object', description: '`CampaignOnboardingAction` for the main button. Emits `action` with its key when pressed.' },
     secondaryAction: { control: 'object', description: 'Optional second action, rendered at lower emphasis. Emits `action` the same way.' },
     step: {
       control: { type: 'number', min: 1, max: 4 },
-      description: 'Current step, 1-based. Drives the progress bar and the `Campaign setup - Step N of M` eyebrow.',
+      description: 'Current step, 1-based. Shown when the flow has more than one.',
     },
     totalSteps: {
       control: { type: 'number', min: 1, max: 6 },
-      description: 'Total steps in the flow. Used as the progress denominator, so it must be the real total, not the count of items shown.',
+      description: 'Total steps in the flow. Only a first campaign is walked through as steps; 1 shows none.',
     },
   },
 } satisfies Meta<typeof DvCampaignOnboardingCard>
@@ -103,29 +102,21 @@ export const NeedsSetup: Story = {}
 
 export const Ready: Story = {
   args: {
-    title: 'Everything is ready for a draft',
-    description: 'Your sending domain, audience, and content library are available.',
+    title: 'Flash Sale — Special offer',
+    description: 'VIP Customer Circle · 312 contacts',
     items: [
       {
         id: 'domain',
         label: 'Sending domain',
-        description: 'Your sending identity is authenticated.',
+        description: 'Sending domain authenticated',
         status: 'ready',
         routeName: 'SettingsDnsSetup',
         actionLabel: 'Review domain',
       },
       {
-        id: 'audience',
-        label: 'Audience',
-        description: 'VIP Customer Circle has 312 contacts.',
-        status: 'ready',
-        routeName: 'ContactLists',
-        actionLabel: 'Review audience',
-      },
-      {
         id: 'content',
         label: 'Email content',
-        description: 'Templates are available to use in the builder.',
+        description: '150 email templates to choose from',
         status: 'ready',
         routeName: 'EmailContent',
         actionLabel: 'Browse templates',
@@ -134,31 +125,20 @@ export const Ready: Story = {
   },
 }
 
+/** A first campaign, walked through as steps, with a check Da Vinci could not make. */
 export const CannotVerify: Story = {
   args: {
-    title: 'One item needs a closer look',
-    description: 'Da Vinci will not claim readiness when the prototype cannot verify it.',
+    description: 'VIP Customer Circle · 312 contacts',
+    totalSteps: 4,
     items: [
       {
         id: 'domain',
         label: 'Sending domain',
-        description: 'Open DNS setup to confirm the current status.',
+        description: 'The sending domain has not been checked yet.',
         status: 'unknown',
         routeName: 'SettingsDnsSetup',
         actionLabel: 'Check DNS setup',
       },
     ],
-  },
-}
-
-export const Complete: Story = {
-  args: {
-    title: 'Draft opened in the campaign builder',
-    description: 'Da Vinci prepared the details and audience. The merchant still controls content, timing, and send.',
-    step: 4,
-    totalSteps: 4,
-    items: [],
-    primaryAction: undefined,
-    secondaryAction: undefined,
   },
 }

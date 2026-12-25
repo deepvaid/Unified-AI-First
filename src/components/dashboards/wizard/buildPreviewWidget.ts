@@ -45,7 +45,8 @@ export function buildPreviewWidget(input: PreviewWidgetInput): DashboardWidget {
 }
 
 /**
- * The widget a Da Vinci draft would become, for a live `DashboardWidgetCard` preview.
+ * The widget a Da Vinci draft would become, for a live `DashboardWidgetCard` preview. It is shown inside
+ * Da Vinci, so the "Da Vinci" mark the widget gets on the dashboard is left off.
  * `view` overrides how it is drawn (Refine's tile picker); without it the draft's own
  * type and variant are used.
  */
@@ -67,5 +68,5 @@ export function buildDraftPreviewWidget(
     chartVariant: view ? view.chartVariant : draft.chartVariant,
   })
   // `buildPreviewWidget` falls back to the draft's variant; a view without one must not inherit it.
-  return view && !view.chartVariant ? { ...widget, chartVariant: undefined } : widget
+  return { ...widget, aiProvenance: undefined, ...(view && !view.chartVariant ? { chartVariant: undefined } : {}) }
 }

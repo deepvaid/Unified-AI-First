@@ -1,119 +1,99 @@
 <script setup lang="ts">
-// Compact inline KPI tiles for the assistant (drawer + experience). Deliberately
-// NOT the dashboard MpKpiCard — that card is `h-100` and balloons to fill the
-// experience's tall flex column, overflowing onto the chart card below.
+/**
+ * DvKpiRow — the figures of an answer, inside its card: the one that was asked about large, with its change,
+ * and the others on one line beside or under it. The card's title says what the first one is; where it names
+ * something else, `label-first` does.
+ */
 defineProps<{
   kpis: Array<{
     label: string
     value: string
     trend?: string
+    /** Unset: neither good nor bad. */
     trendUp?: boolean
+    /** Drawn no more: on a card of an older conversation. */
     icon?: string
   }>
+  /** Show the first figure's name too. */
+  labelFirst?: boolean
 }>()
+
+const tone = (up?: boolean) => (up === undefined ? 'is-flat' : up ? 'is-up' : 'is-down')
 </script>
 
 <template>
-  <div class="dv-kpi-row">
-    <div v-for="(kpi, i) in kpis" :key="i" class="dv-kpi-tile">
-      <div class="dv-kpi-tile__label">{{ kpi.label }}</div>
-      <div class="dv-kpi-tile__value">{{ kpi.value }}</div>
-      <div
-        v-if="kpi.trend"
-        class="dv-kpi-tile__trend"
-        :class="kpi.trendUp === undefined ? 'is-flat' : kpi.trendUp ? 'is-up' : 'is-down'"
-      >
-        <v-icon size="13">{{ kpi.trendUp === undefined ? 'minus' : kpi.trendUp ? 'trending-up' : 'trending-down' }}</v-icon>
-        <span>{{ kpi.trend }}</span>
-      </div>
+  <dl class="dv-kpi-row">
+    <div v-for="(kpi, i) in kpis" :key="i" class="dv-kpi" :class="{ 'dv-kpi--main': i === 0 }">
+      <dt :class="{ 'd-sr-only': i === 0 && !labelFirst }">{{ kpi.label }}</dt>
+      <dd>
+        {{ kpi.value }}
+        <span v-if="kpi.trend" class="dv-kpi__trend" :class="tone(kpi.trendUp)">
+          <v-icon v-if="i === 0 && kpi.trendUp !== undefined" size="14">{{ kpi.trendUp ? 'trending-up' : 'trending-down' }}</v-icon>{{ kpi.trend }}
+        </span>
+      </dd>
     </div>
-  </div>
+  </dl>
 </template>
 
-<style scoped lang="scss">
-// The tile's own minimum measure (a measure, off the spacing scale by decision). Three of them plus the two
-// gaps between them decide when the row stacks — see the @container rule at the end.
-$dv-kpi-tile-min: 120px;
-
+<style scoped>
 .dv-kpi-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mp-space-8);
-  container-type: inline-size;
-}
-
-.dv-kpi-tile {
-  flex: 1 1 $dv-kpi-tile-min;
-  min-width: $dv-kpi-tile-min;
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border: 1px solid rgb(var(--v-theme-outline-variant));
-  border-radius: var(--mp-radius-12);
-  background: rgb(var(--v-theme-surface));
-}
-
-.dv-kpi-tile__label {
-  font-size: var(--mp-fontSize-11);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface-variant));
+  align-items: flex-end;
+  gap: var(--mp-space-8) var(--mp-space-28);
+  margin: 0;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-snug);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.dv-kpi-tile__value {
-  font-size: var(--mp-fontSize-20);
-  font-weight: 700;
-  line-height: 1.2;
-  margin-top: var(--mp-space-2);
-  color: rgb(var(--v-theme-on-surface));
+.dv-kpi dt {
+  color: var(--on-surface-muted);
 }
 
-.dv-kpi-tile__trend {
+.dv-kpi dd {
+  margin: 0;
+  font-weight: var(--mp-fontWeight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.dv-kpi__trend {
+  font-weight: var(--mp-fontWeight-regular);
+}
+
+/* The figure asked about. In a narrow panel it has the line to itself, in a wide card the others follow it. */
+.dv-kpi--main {
+  margin-inline-end: var(--mp-space-32);
+}
+
+.dv-kpi--main dd {
   display: flex;
+  align-items: baseline;
+  gap: var(--mp-space-8);
+  font-size: var(--mp-fontSize-28);
+  font-weight: var(--mp-fontWeight-bold);
+  letter-spacing: var(--mp-letterSpacing-tight);
+  line-height: var(--mp-lineHeight-tight);
+}
+
+.dv-kpi--main .dv-kpi__trend {
+  display: inline-flex;
   align-items: center;
   gap: var(--mp-space-4);
-  margin-top: var(--mp-space-4);
-  font-size: var(--mp-fontSize-12);
-  font-weight: 500;
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-medium);
+  letter-spacing: var(--mp-letterSpacing-normal);
 }
 
-.dv-kpi-tile__trend.is-up {
+.is-up {
   color: rgb(var(--v-theme-success));
 }
 
-.dv-kpi-tile__trend.is-down {
+.is-down {
   color: rgb(var(--v-theme-error));
 }
 
-/* Flat is neither good nor bad. */
-.dv-kpi-tile__trend.is-flat {
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-/* Three tiles and their gaps need 376px. In the 400px drawer (~300px of content) they used to wrap 2+1 and
-   the third stretched full width; instead they stack as rows — label left, value and trend right.
-   Custom properties can't be used inside @container, so the threshold is computed from the tile measure
-   and the row gap (SCSS) instead of being typed. */
-@container (max-width: #{3 * $dv-kpi-tile-min + 2 * $mp-space-8 - 1px}) {
-  .dv-kpi-tile {
-    flex-basis: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--mp-space-12);
-  }
-
-  .dv-kpi-tile__label {
-    grid-row: 1 / span 2;
-  }
-
-  .dv-kpi-tile__value,
-  .dv-kpi-tile__trend {
-    grid-column: 2;
-    margin-top: 0;
-    justify-self: end;
-  }
+.is-flat {
+  color: var(--on-surface-muted);
 }
 </style>

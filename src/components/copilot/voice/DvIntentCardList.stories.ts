@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import DvIntentCardList from './DvIntentCardList.vue'
+import { todayRows } from '@/davinci/today'
 import type { DvCardDescriptor } from '@/composables/useDaVinciIntents'
 
 const meta = {
@@ -65,7 +66,7 @@ const revenueCards: DvCardDescriptor[] = [
     type: 'chart',
     props: {
       title: 'Revenue · last 7 days',
-      subtitle: '$128.4k total · +12.4% vs prior week',
+      subtitle: 'Gross',
       labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
       series: [
         { name: 'Revenue', data: [14200, 16800, 12400, 18100, 20600, 17900, 28400] },
@@ -109,8 +110,23 @@ export const CampaignResult: Story = {
   args: { cards: campaignCards },
 }
 
+/** Figures followed by a chart are drawn as one card. */
 export const RevenueResult: Story = {
   args: { cards: revenueCards },
+}
+
+/** A figure followed by the page that breaks it down is one card too. */
+export const FigureWithPage: Story = {
+  args: {
+    cards: [
+      { type: 'kpis', props: { kpis: [{ label: 'Ad spend', value: '$25,200', trend: '+8.7%' }] } },
+      { type: 'place', props: { places: [{ id: 'analytics/profit', label: 'Profit', trail: 'Analytics › Profit', about: '', locked: false }] } },
+    ],
+  },
+}
+
+export const NeedsAttention: Story = {
+  args: { cards: [{ type: 'today', props: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, low: 19 }) } }] },
 }
 
 export const MixedCards: Story = {
