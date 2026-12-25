@@ -33,9 +33,9 @@ onMounted(() => {
 
 watch(status, (s) => {
   if (s !== 'ready') return
-  // The real journey ends here: straight into the app, where Da Vinci asks what they
-  // sell. The lab continues to its own next screen.
-  if (family.value === 'signup') void enterWorkspace(variant.value, { landing: 'question' })
+  // The real journey ends here: straight into the app, where the welcome dialog
+  // asks for name and workspace. The lab continues to its own next screen.
+  if (family.value === 'signup') void enterWorkspace(variant.value, { landing: 'get-started' })
   else void advanceFrom('preparing', true)
 }, { immediate: true })
 </script>

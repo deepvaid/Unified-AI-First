@@ -119,13 +119,6 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'DaVinciCopilot' },
   },
   {
-    id: 'trial-opens-on-the-question',
-    date: '2026-12-25',
-    title: 'A free trial opens with Da Vinci asking what you sell',
-    body: 'After sign-up, Da Vinci asks one question and fills the empty store the trial comes with: the brand, the products and the look, in one conversation. Your company’s name is the first one it offers for the shop. Not selling online? Get started is one click away, and its product step can bring you back to Da Vinci.',
-    area: 'Platform',
-  },
-  {
     id: 'retail-and-pos-store-open-on-the-day',
     date: '2026-12-25',
     title: 'Retail opens on the day so far',

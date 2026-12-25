@@ -1,4 +1,4 @@
-// A new trial merchant and Da Vinci, as the app runs it: they land on an account with one empty store
+// A new trial merchant and Da Vinci, as the app runs it: their account has one empty store
 // named after their company, and Da Vinci fills that one instead of adding a second.
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,6 +25,8 @@ function newWindow() {
 newWindow()
 
 const { createPinia, setActivePinia } = await import('pinia')
+const { createApp } = await import('vue')
+const { createMemoryHistory, createRouter } = await import('vue-router')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { usePlgStore } = await import('@/stores/usePlg')
 const { useCommerceStore } = await import('@/stores/useCommerce')
@@ -34,6 +36,8 @@ const { useOnboardingStore } = await import('@/stores/useOnboarding')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { useStoreMakerStore } = await import('@/stores/useStoreMaker')
 const { useTrialLabStore } = await import('@/stores/useTrialLab')
+const { VARIANTS } = await import('@/stores/trialLabData')
+const { useEnterWorkspace } = await import('@/views/TrialLab/useEnterWorkspace')
 const { CREATED_STORES_KEY } = await import('@/storefront/createdStores')
 const { canSearch } = await import('@/storefront/storeSearch')
 const { NO_STORE_LEFT } = await import('@/storeMaker/conversation')
@@ -72,6 +76,18 @@ const stores = (app: App, id: string) => app.channels.webStoreChannels(id)
 const sold = (app: App, channelId: string) => app.commerce.products.filter((product) => product.channelIds?.includes(channelId))
 
 beforeEach(() => memory.clear())
+
+test('sign-up opens on Get started: a store Da Vinci makes is a page of its own', async () => {
+  const { pinia } = await open()
+  const lab = useTrialLabStore()
+  const variant = VARIANTS.find((each) => each.signupForm === 'live')!.key
+  lab.completeSignup(variant, 'sam@example.com')
+  lab.submitCode(variant, lab.run(variant)!.challenge!.code)
+  const router = createRouter({ history: createMemoryHistory(), routes: ['GetStarted', 'DaVinciStore'].map((name) => ({ name, path: `/:accountId/${name}`, component: {} })) })
+  const { enterWorkspace } = createApp({}).use(pinia).use(router).runWithContext(() => useEnterWorkspace())
+  assert.ok(await enterWorkspace(variant, { landing: 'get-started' }))
+  assert.equal(router.currentRoute.value.name, 'GetStarted')
+})
 
 test('Da Vinci fills the store the trial came with: one store, its name and address the shop’s, not open yet', async () => {
   const app = await signUp()
