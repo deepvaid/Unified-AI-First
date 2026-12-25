@@ -78,22 +78,10 @@ onBeforeUnmount(() => abort?.abort())
 
 <template>
   <v-card flat border rounded="lg" class="dv-docs d-flex flex-column">
-    <div class="dv-docs__header d-flex align-center ga-3 pa-4">
-      <span class="dv-docs__orb d-flex align-center justify-center">
-        <v-icon size="18" class="dv-docs__orb-icon">sparkles</v-icon>
-      </span>
-      <div>
-        <div class="text-subtitle-2 font-weight-bold">Da Vinci · Design System</div>
-        <div class="text-caption text-medium-emphasis">Answers grounded in the design-system docs</div>
-      </div>
-    </div>
-    <v-divider />
-
     <div ref="transcriptEl" class="dv-docs__transcript flex-grow-1 pa-4">
       <div v-if="!messages.length" class="dv-docs__empty d-flex flex-column ga-4">
         <p class="text-body-2 text-medium-emphasis">
-          Ask me anything about the design system, the sandbox, or the plan — I answer from the FAQ,
-          operating model, audit, inventory, and handover docs.
+          I read the FAQ, the operating model, the audit, the inventory and the handover docs.
         </p>
         <div class="d-flex flex-wrap ga-2">
           <button
@@ -154,23 +142,6 @@ onBeforeUnmount(() => abort?.abort())
   min-height: 0;
 }
 
-.dv-docs__orb {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  /* --dv-hero-grad is always set globally (dv-tokens.css, app-styles.ts manifest) —
-     no fallback needed. */
-  background: var(--dv-hero-grad);
-  flex: none;
-}
-
-/* P5.5: the orb paints the Da Vinci gradient, so its glyph names the gradient's
-   paired ink rather than a literal `color="white"` — which stayed white on the
-   dark theme's lighter gradient stops. */
-.dv-docs__orb-icon {
-  color: var(--dv-on-accent);
-}
-
 .dv-docs__transcript {
   overflow-y: auto;
   min-height: 220px;
@@ -178,9 +149,9 @@ onBeforeUnmount(() => abort?.abort())
 
 .dv-docs__chip {
   border: 1px solid var(--dv-border);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 0.8125rem;
+  border-radius: var(--mp-radius-full);
+  padding: var(--mp-space-6) var(--mp-space-12);
+  font-size: var(--mp-fontSize-13);
   color: rgb(var(--v-theme-on-surface));
   background: transparent;
   cursor: pointer;
@@ -206,12 +177,8 @@ onBeforeUnmount(() => abort?.abort())
 }
 
 .dv-docs__faq-tag {
-  display: inline-block;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--dv-accent);
-  margin-bottom: 4px;
+  margin-bottom: var(--mp-space-4);
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
 }
 </style>

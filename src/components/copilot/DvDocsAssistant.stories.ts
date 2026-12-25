@@ -14,6 +14,7 @@ DvDocsAssistant is the design-system Da Vinci: a self-contained Q&A surface embe
 in-app design-system docs page. It answers questions grounded in the design-system markdown
 docs (FAQ crib sheet, operating model, audit, component inventory, handover) by retrieving the
 most relevant excerpts per question and calling \`/api/gemini\` in \`design-system\` mode.
+It has no title of its own: the drawer that holds it says what it is.
 
 Unlike MpDaVinciBot it keeps a **local** conversation (the copilot store is a global
 singleton) and skips the e-commerce intent classifier — so questions containing words like

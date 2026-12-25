@@ -1,17 +1,17 @@
 <script setup lang="ts">
-// DvCatalogDraftCard — a Catalog Co-Pilot result in the Da Vinci thread.
+// DvCatalogDraftCard — a Catalog Co-Pilot result in the Da Vinci thread, on DvAnswerCard.
 //
-// Create mode reads as a spec sheet: the product's title and subtitle, the
-// description, a two-column list of the drafted facts, the search listing, and
-// what is left for the merchant. Enrich and field modes list each suggestion with
-// whether it is new or replaces what's there, and a checkbox per row when there
-// is more than one, so the merchant applies all or a subset.
+// Create mode reads the way a shopper meets the product: its name, the price (or that there is none yet),
+// its sizes and colours, the description. Where it is filed follows as one quiet group, and the search
+// listing waits behind a line that opens. Enrich and field modes put what the product says now above what it
+// would say, with a checkbox per row when there is more than one.
 //
-// The action footer is sticky inside the drawer's scroll body, so Apply stays in
-// reach however long the draft is. Drafts that are no longer in play collapse to
-// one line and expand at full contrast — they are never dimmed.
-import { computed, ref, watch } from 'vue'
+// The buttons are sticky inside the drawer's scroll body, so Apply stays in reach however long the draft is.
+// Drafts that are no longer in play collapse to what became of them and expand at full contrast: never dimmed.
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import DvAnswerCard from './DvAnswerCard.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import { NEUTRAL_SWATCH, guessSwatch } from '@/components/products/swatchGuess'
 import type { CatalogDraft, CatalogFieldKey } from '@/composables/useCatalogGenerator'
 import {
   CATALOG_FIELD_LABELS,
@@ -55,16 +55,9 @@ const emit = defineEmits<{
   discard: []
 }>()
 
-const STATUS_LABELS: Record<CatalogDraftStatus, string> = {
-  draft: 'Draft',
-  applied: 'Applied',
-  discarded: 'Discarded',
-  superseded: 'Replaced',
-  inactive: 'Inactive',
-}
-
 const SEO_LIMITS: Partial<Record<CatalogFieldKey, number>> = { seoTitle: 60, seoMetaDescription: 155 }
 
+const uid = useId()
 const isDiff = computed(() => props.mode !== 'create')
 const isOpen = computed(() => props.status === 'draft')
 const selectable = computed(() => isDiff.value && props.keys.length > 1 && isOpen.value)
@@ -76,7 +69,14 @@ watch(() => props.keys, (keys) => { selected.value = [...keys] })
 const expanded = ref(false)
 const showBody = computed(() => isOpen.value || expanded.value)
 const descriptionOpen = ref(false)
-const currentOpen = ref<CatalogFieldKey[]>([])
+const listingOpen = ref(false)
+const listing = ref<HTMLElement | null>(null)
+/** The buttons are over the end of the card: what opens behind them is brought into view. */
+async function toggleListing() {
+  listingOpen.value = !listingOpen.value
+  await nextTick()
+  if (listingOpen.value) listing.value?.scrollIntoView({ block: 'nearest' })
+}
 
 const heading = computed(() => {
   if (props.mode === 'create') return props.draft.title || 'New product'
@@ -92,25 +92,53 @@ const commitPhrase = computed(() => (props.commitLabel === 'Save' ? 'click Save'
 const applyLabel = computed(() => {
   if (!isDiff.value) return 'Apply to form'
   if (!selectable.value) return 'Apply'
-  return selected.value.length === props.keys.length ? `Apply all ${props.keys.length}` : `Apply ${selected.value.length} selected`
+  const all = props.keys.length
+  return selected.value.length === all ? `Apply all ${all}` : `Apply ${selected.value.length} of ${all}`
 })
 
-/** Enrich and field: name what changed. A create draft fills the whole form. */
-const appliedLabels = computed(() => (props.appliedKeys ?? props.keys).map((key) => CATALOG_FIELD_LABELS[key]))
+/** Field names inside a sentence: "description", but "SEO title". */
+function inSentence(key: CatalogFieldKey): string {
+  const label = CATALOG_FIELD_LABELS[key]
+  return /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)
+}
 
-const closedNote = computed(() => {
+/** What became of a draft that is out of play. Which fields it was stays behind "Show draft". */
+const outcome = computed(() => {
   switch (props.status) {
-    case 'applied': return isDiff.value
-      ? `Click ${props.commitLabel} to keep the changes.`
-      : `Review each step, then ${props.commitLabel}.`
-    case 'discarded': return 'Discarded — nothing was applied.'
+    case 'applied': {
+      if (!isDiff.value) return 'Applied. Save or Publish when it looks right.'
+      const all = props.keys.length
+      if (all === 1) return `Applied. Click ${props.commitLabel} to keep it.`
+      const count = props.appliedKeys?.length ?? all
+      return `Applied ${count === all ? `all ${all}` : `${count} of ${all}`}. Click ${props.commitLabel} to keep ${count === 1 ? 'it' : 'them'}.`
+    }
+    case 'discarded': return 'Discarded. Nothing was applied.'
     case 'superseded': return 'Replaced by a newer draft.'
     case 'inactive': return 'No longer active.'
-    default: return ''
+    default: return undefined
   }
 })
 
+// ── Create ──────────────────────────────────────────────────────────────────
+
+/** A dot only for a colour we know: a guess at any other name would be made up. */
+function swatch(value: string): string | undefined {
+  const colour = guessSwatch(value)
+  return colour === NEUTRAL_SWATCH ? undefined : colour
+}
+
+/** Where the product is filed. What the merchant left out is said, never filled in. */
+const filed = computed(() => [
+  { label: 'Category', value: props.draft.categories?.join(', '), missing: props.gaps.includes('categories') },
+  { label: 'Collection', value: props.draft.collection },
+  { label: 'Tag', value: props.draft.tag },
+  { label: 'Brand', value: props.draft.brand, missing: props.gaps.includes('brand') },
+  { label: 'SKU', value: props.draft.sku },
+].filter((fact) => fact.value || fact.missing))
+
 const hasSeo = computed(() => props.keys.includes('seoTitle') || props.keys.includes('seoMetaDescription'))
+
+// ── Enrich and field ────────────────────────────────────────────────────────
 
 function asText(value: CatalogDraft[CatalogFieldKey]): string {
   if (value === undefined) return ''
@@ -128,32 +156,26 @@ function counter(key: CatalogFieldKey): string | undefined {
   return limit && typeof value === 'string' ? `${value.length}/${limit}` : undefined
 }
 
-function hasCurrent(key: CatalogFieldKey): boolean {
-  return asText(props.current?.[key]).trim().length > 0
+/** What the product says now, '' when it says nothing. */
+function now(key: CatalogFieldKey): string {
+  return asText(props.current?.[key]).trim()
 }
 
-/** Categories are only added to, so the row shows the whole set with the additions marked. */
-function isNewCategory(category: string): boolean {
-  return !(props.current?.categories ?? []).some((c) => c.toLowerCase() === category.toLowerCase())
+/** Categories are only added to, so that row names the additions, not the whole set again. */
+function suggestion(key: CatalogFieldKey): string {
+  if (key !== 'categories' || !now(key)) return asText(props.draft[key])
+  const has = (props.current?.categories ?? []).map((c) => c.toLowerCase())
+  return (props.draft.categories ?? []).filter((c) => !has.includes(c.toLowerCase())).join(', ')
 }
 
-const addedCategoryCount = computed(() => (props.draft.categories ?? []).filter(isNewCategory).length)
+const replaced = computed(() => props.keys.filter((key) => key !== 'categories' && now(key)))
 
-function diffTag(key: CatalogFieldKey): string {
-  if (key === 'categories' && hasCurrent(key)) return `Adds ${addedCategoryCount.value}`
-  return hasCurrent(key) ? 'Replaces current' : 'New'
-}
-
-/** "Show current" is for values a suggestion replaces; added-to categories show both already. */
-function canShowCurrent(key: CatalogFieldKey): boolean {
-  return key !== 'categories' && hasCurrent(key)
-}
-
-function toggleCurrent(key: CatalogFieldKey) {
-  currentOpen.value = currentOpen.value.includes(key)
-    ? currentOpen.value.filter((k) => k !== key)
-    : [...currentOpen.value, key]
-}
+/** What applying would overwrite, once for the whole list. */
+const overwrites = computed(() => {
+  if (!replaced.value.length) return 'Nothing you wrote is replaced.'
+  if (replaced.value.length === props.keys.length) return 'Each one replaces what is there now.'
+  return `Replaces the ${replaced.value.map(inSentence).join(', ').replace(/, ([^,]*)$/, ' and $1')}. The rest is new.`
+})
 
 function skipped(key: CatalogFieldKey): boolean {
   return props.status === 'applied' && !!props.appliedKeys && !props.appliedKeys.includes(key)
@@ -161,147 +183,37 @@ function skipped(key: CatalogFieldKey): boolean {
 </script>
 
 <template>
-  <article class="dv-catalog-draft" :class="`dv-catalog-draft--${status}`" :aria-label="ariaLabel">
-    <header class="dv-catalog-draft__head">
+  <DvAnswerCard class="dv-catalog-draft" :class="{ 'dv-catalog-draft--bare': isDiff && !showBody }" flush :aria-label="ariaLabel" :outcome="outcome">
+    <!-- What a shopper would see first: the name, and the price or that there is none yet. -->
+    <template v-if="!isDiff" #head>
       <h3 class="dv-catalog-draft__title">{{ heading }}</h3>
-      <span class="dv-catalog-draft__badge" :class="`dv-catalog-draft__badge--${status}`">
-        <v-icon v-if="status === 'draft'" size="11" aria-hidden="true">sparkles</v-icon>
-        <v-icon v-else-if="status === 'applied'" size="11" aria-hidden="true">check</v-icon>
-        {{ STATUS_LABELS[status] }}
-      </span>
-    </header>
+      <template v-if="showBody">
+        <p v-if="draft.subtitle" class="dv-catalog-draft__subtitle">{{ draft.subtitle }}</p>
+        <p v-if="draft.price" class="dv-catalog-draft__price">${{ draft.price }}</p>
+        <p v-else class="dv-catalog-draft__price dv-catalog-draft__missing">No price yet</p>
+      </template>
+    </template>
+    <template v-else-if="selectable" #head>
+      <p class="dv-catalog-draft__overwrites">{{ overwrites }}</p>
+    </template>
 
-    <!-- Collapsed: a draft that is no longer in play -->
-    <div v-if="!isOpen" class="dv-catalog-draft__summary">
-      <div v-if="status === 'applied' && isDiff" class="dv-catalog-draft__chips">
-        <v-chip v-for="label in appliedLabels" :key="label" size="small" variant="tonal" label>{{ label }}</v-chip>
-      </div>
-      <p class="dv-catalog-draft__note">{{ closedNote }}</p>
-      <button
-        type="button"
-        class="dv-catalog-draft__link"
-        :aria-expanded="expanded"
-        @click="expanded = !expanded"
-      >
-        {{ expanded ? 'Hide draft' : 'Show draft' }}
-      </button>
-    </div>
-
-    <!-- Create: a spec sheet -->
-    <div v-if="showBody && !isDiff" class="dv-catalog-draft__body">
-      <p v-if="draft.subtitle" class="dv-catalog-draft__subtitle">{{ draft.subtitle }}</p>
-
-      <div v-if="draft.description" class="dv-catalog-draft__block">
-        <p class="dv-catalog-draft__prose" :class="{ 'is-clamped': !descriptionOpen }">{{ draft.description }}</p>
-        <button
-          v-if="isLong(draft.description)"
-          type="button"
-          class="dv-catalog-draft__link"
-          :aria-expanded="descriptionOpen"
-          @click="descriptionOpen = !descriptionOpen"
-        >
-          {{ descriptionOpen ? 'Show less' : 'Show all' }}
-        </button>
-      </div>
-
-      <dl class="dv-catalog-draft__facts">
-        <template v-for="option in draft.options ?? []" :key="option.name">
-          <dt>{{ option.name }}</dt>
-          <dd>{{ option.values.join(' · ') }}</dd>
-        </template>
-        <template v-if="draft.price">
-          <dt>Price</dt>
-          <dd>${{ draft.price }} <span class="dv-catalog-draft__muted">on every variant</span></dd>
-        </template>
-        <template v-if="draft.brand">
-          <dt>Brand</dt>
-          <dd>{{ draft.brand }}</dd>
-        </template>
-        <template v-if="draft.tag">
-          <dt>Tag</dt>
-          <dd>{{ draft.tag }}</dd>
-        </template>
-        <template v-if="draft.categories?.length">
-          <dt>Categories</dt>
-          <dd>{{ draft.categories.join(' · ') }}</dd>
-        </template>
-        <template v-if="draft.collection">
-          <dt>Collection</dt>
-          <dd>{{ draft.collection }}</dd>
-        </template>
-        <template v-if="draft.sku">
-          <dt>SKU</dt>
-          <dd class="dv-catalog-draft__mono">{{ draft.sku }}</dd>
-        </template>
-      </dl>
-
-      <div v-if="hasSeo" class="dv-catalog-draft__block">
-        <span class="dv-catalog-draft__label">Search listing</span>
-        <div class="dv-catalog-draft__serp">
-          <span class="dv-catalog-draft__serp-url">/products/{{ draft.handle || 'product-handle' }}</span>
-          <span class="dv-catalog-draft__serp-title">{{ draft.seoTitle }}</span>
-          <span class="dv-catalog-draft__serp-desc">{{ draft.seoMetaDescription }}</span>
+    <!-- Create -->
+    <template v-if="showBody && !isDiff" #default>
+      <div class="dv-catalog-draft__body">
+        <div v-for="option in draft.options ?? []" :key="option.name" class="dv-catalog-draft__option">
+          <span :id="`${uid}-${option.name}`" class="dv-catalog-draft__label">{{ option.name }}</span>
+          <ul class="dv-catalog-draft__values" :aria-labelledby="`${uid}-${option.name}`">
+            <li v-for="value in option.values" :key="value" class="dv-catalog-draft__value">
+              <span v-if="swatch(value)" class="dv-catalog-draft__swatch" :style="{ background: swatch(value) }" aria-hidden="true" />
+              {{ value }}
+            </li>
+          </ul>
         </div>
-      </div>
 
-      <div v-if="gaps.length || notes.length" class="dv-catalog-draft__todo">
-        <p v-if="gaps.length" class="dv-catalog-draft__todo-line">
-          <v-icon size="14" aria-hidden="true">circle-dashed</v-icon>
-          <span class="dv-catalog-draft__label">Left for you</span>
-          {{ gaps.map((gap) => CATALOG_FIELD_LABELS[gap]).join(' · ') }}
-        </p>
-        <p v-for="note in notes" :key="note" class="dv-catalog-draft__note">{{ note }}</p>
-      </div>
-    </div>
-
-    <!-- Enrich and field: each suggestion, new or replacing what's there -->
-    <div v-if="showBody && isDiff" class="dv-catalog-draft__body dv-catalog-draft__body--flush">
-      <MpListRow
-        v-for="key in keys"
-        :key="key"
-        variant="divided"
-        density="compact"
-        class="dv-catalog-draft__diff"
-        :class="{ 'dv-catalog-draft__diff--skipped': skipped(key) }"
-      >
-        <template v-if="selectable" #lead>
-          <v-checkbox-btn
-            v-model="selected"
-            :value="key"
-            density="compact"
-            :aria-label="`Apply ${CATALOG_FIELD_LABELS[key]}`"
-          />
-        </template>
-        <span class="dv-catalog-draft__diff-head">
-          <span class="dv-catalog-draft__label">{{ CATALOG_FIELD_LABELS[key] }}</span>
-          <span class="dv-catalog-draft__tag">{{ diffTag(key) }}</span>
-          <span v-if="counter(key)" class="dv-catalog-draft__count">{{ counter(key) }}</span>
-          <span v-if="skipped(key)" class="dv-catalog-draft__tag">Not applied</span>
-        </span>
-        <span v-if="key === 'categories'" class="dv-catalog-draft__chips">
-          <v-chip
-            v-for="category in draft.categories"
-            :key="category"
-            size="small"
-            variant="tonal"
-            :color="hasCurrent(key) && isNewCategory(category) ? 'primary' : undefined"
-            :prepend-icon="hasCurrent(key) && isNewCategory(category) ? 'plus' : undefined"
-            label
-          >
-            {{ category }}<span v-if="hasCurrent(key) && isNewCategory(category)" class="d-sr-only">, added</span>
-          </v-chip>
-        </span>
-        <span
-          v-else
-          class="dv-catalog-draft__prose"
-          :class="{ 'is-clamped': key === 'description' && !descriptionOpen }"
-        >{{ asText(draft[key]) }}</span>
-        <span
-          v-if="(key === 'description' && isLong(draft.description)) || canShowCurrent(key)"
-          class="dv-catalog-draft__links"
-        >
+        <div v-if="draft.description" class="dv-catalog-draft__block">
+          <p class="dv-catalog-draft__prose" :class="{ 'is-clamped': !descriptionOpen }">{{ draft.description }}</p>
           <button
-            v-if="key === 'description' && isLong(draft.description)"
+            v-if="isLong(draft.description)"
             type="button"
             class="dv-catalog-draft__link"
             :aria-expanded="descriptionOpen"
@@ -309,272 +221,262 @@ function skipped(key: CatalogFieldKey): boolean {
           >
             {{ descriptionOpen ? 'Show less' : 'Show all' }}
           </button>
-          <button
-            v-if="canShowCurrent(key)"
-            type="button"
-            class="dv-catalog-draft__link"
-            :aria-expanded="currentOpen.includes(key)"
-            @click="toggleCurrent(key)"
-          >
-            {{ currentOpen.includes(key) ? 'Hide current' : 'Show current' }}
-          </button>
-        </span>
-        <span v-if="currentOpen.includes(key)" class="dv-catalog-draft__was">{{ asText(current?.[key]) }}</span>
-      </MpListRow>
-      <div v-if="notes.length" class="dv-catalog-draft__todo dv-catalog-draft__todo--diff">
+        </div>
+
+        <dl v-if="filed.length" class="dv-catalog-draft__filed">
+          <div v-for="fact in filed" :key="fact.label">
+            <dt>{{ fact.label }}</dt>
+            <dd :class="{ 'dv-catalog-draft__missing': !fact.value }">{{ fact.value || 'None yet' }}</dd>
+          </div>
+        </dl>
+
         <p v-for="note in notes" :key="note" class="dv-catalog-draft__note">{{ note }}</p>
       </div>
-    </div>
 
-    <!-- Sticky inside the drawer's scroll body: Apply stays in reach. -->
-    <footer v-if="isOpen" class="dv-catalog-draft__foot">
-      <div class="dv-catalog-draft__actions">
-        <v-btn
-          color="primary"
-          variant="flat"
-          size="small"
-          class="text-none"
-          prepend-icon="check"
-          :loading="busy"
-          :disabled="!selected.length"
-          @click="emit('apply', [...selected])"
+      <!-- The search listing says the name and the description again: it waits behind its line. -->
+      <template v-if="hasSeo">
+        <MpListRow
+          class="dv-catalog-draft__fold"
+          title="Search listing"
+          clickable
+          :aria-expanded="listingOpen"
+          :aria-controls="`${uid}-listing`"
+          @click="toggleListing"
         >
+          <template #trailing>
+            <v-icon size="16" aria-hidden="true">{{ listingOpen ? 'chevron-up' : 'chevron-down' }}</v-icon>
+          </template>
+        </MpListRow>
+        <div v-show="listingOpen" :id="`${uid}-listing`" ref="listing" class="dv-catalog-draft__listing">
+          <span class="dv-catalog-draft__listing-title">{{ draft.seoTitle }}</span>
+          <span class="dv-catalog-draft__listing-url">/products/{{ draft.handle || 'product-handle' }}</span>
+          <span>{{ draft.seoMetaDescription }}</span>
+        </div>
+      </template>
+    </template>
+
+    <!-- Enrich and field: what it says now, then what it would say. -->
+    <template v-else-if="showBody" #default>
+      <MpListRow v-for="key in keys" :key="key" variant="divided" class="dv-catalog-draft__diff">
+        <template v-if="selectable" #lead>
+          <v-checkbox-btn
+            :id="`${uid}-${key}`"
+            v-model="selected"
+            :value="key"
+            density="compact"
+            :aria-label="`Apply ${CATALOG_FIELD_LABELS[key]}`"
+          />
+        </template>
+        <!-- One field asked for: the message has named it. -->
+        <span v-if="keys.length > 1 || mode === 'enrich'" class="dv-catalog-draft__diff-head">
+          <component :is="selectable ? 'label' : 'span'" :for="selectable ? `${uid}-${key}` : undefined" class="dv-catalog-draft__field">{{ CATALOG_FIELD_LABELS[key] }}</component>
+          <span v-if="skipped(key)" class="dv-catalog-draft__label">Not applied</span>
+          <span v-else-if="counter(key)" class="dv-catalog-draft__label dv-catalog-draft__count">{{ counter(key) }}</span>
+        </span>
+        <span class="dv-catalog-draft__compare" :class="{ 'dv-catalog-draft__compare--both': now(key) }">
+          <span v-if="now(key)" class="dv-catalog-draft__side dv-catalog-draft__side--now">
+            <span class="dv-catalog-draft__label">Now</span>
+            <span class="dv-catalog-draft__prose" :class="{ 'is-clamped': key === 'description' && !descriptionOpen }">{{ now(key) }}</span>
+          </span>
+          <span class="dv-catalog-draft__side" :class="{ 'dv-catalog-draft__side--skipped': skipped(key) }">
+            <span v-if="now(key)" class="dv-catalog-draft__label">{{ key === 'categories' ? 'Adds' : 'New' }}</span>
+            <span class="dv-catalog-draft__prose" :class="{ 'is-clamped': key === 'description' && !descriptionOpen }">{{ suggestion(key) }}</span>
+          </span>
+        </span>
+        <button
+          v-if="key === 'description' && (isLong(draft.description) || isLong(current?.description))"
+          type="button"
+          class="dv-catalog-draft__link"
+          :aria-expanded="descriptionOpen"
+          @click="descriptionOpen = !descriptionOpen"
+        >
+          {{ descriptionOpen ? 'Show less' : 'Show all' }}
+        </button>
+      </MpListRow>
+      <p v-for="note in notes" :key="note" class="dv-catalog-draft__note dv-catalog-draft__note--diff">{{ note }}</p>
+    </template>
+
+    <template #actions>
+      <template v-if="isOpen">
+        <v-btn color="primary" variant="flat" size="small" :loading="busy" :disabled="!selected.length" @click="emit('apply', [...selected])">
           {{ applyLabel }}
         </v-btn>
-        <v-btn variant="text" size="small" class="text-none" :disabled="busy" @click="emit('discard')">Discard</v-btn>
-      </div>
-      <p class="dv-catalog-draft__note">
-        <v-tooltip location="top" text="Applying uses 1 AI action. Discard and Publish use none.">
-          <template #activator="{ props: tip }">
-            <span v-bind="tip" class="dv-catalog-draft__cost" tabindex="0">{{ CREDITS_PER_ACTION }} credits</span>
-          </template>
-        </v-tooltip>
-        · Nothing saves until you {{ commitPhrase }}.
-      </p>
-    </footer>
-  </article>
+        <v-btn variant="text" size="small" :disabled="busy" @click="emit('discard')">Discard</v-btn>
+        <span class="dv-catalog-draft__cost">{{ CREDITS_PER_ACTION }} credits</span>
+        <p class="dv-catalog-draft__note dv-catalog-draft__promise">Nothing saves until you {{ commitPhrase }}.</p>
+      </template>
+      <button v-else type="button" class="dv-catalog-draft__link" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? 'Hide draft' : 'Show draft' }}
+      </button>
+    </template>
+  </DvAnswerCard>
 </template>
 
-<style scoped>
-.dv-catalog-draft {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-radius-12);
-  background: var(--surface-primary);
-  color: var(--on-surface);
-  /* clip, not hidden: `hidden` makes a scroll container, which would trap the
-     sticky footer inside the card instead of the drawer's scroll body. */
+<style scoped lang="scss">
+/* clip, not the card's own hidden: `hidden` makes a scroll container, which would trap the sticky
+   buttons inside the card instead of the drawer's scroll body. */
+.v-card.dv-catalog-draft {
   overflow: clip;
+  container-type: inline-size;
 }
 
-.dv-catalog-draft__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--mp-space-10);
-  padding: var(--mp-space-12) var(--mp-space-14) 0;
+/* The buttons stay in reach. The host scroll body publishes its bottom padding, so they meet its edge
+   instead of leaving a strip of scrolled content under them. */
+.dv-catalog-draft :deep(.dv-answer__foot) {
+  position: sticky;
+  bottom: var(--dv-sticky-bottom, 0px);
+  z-index: 1;
+  row-gap: var(--mp-space-4);
+  background: rgb(var(--v-theme-surface));
+}
+
+/* Suggestions out of play are one line, under no head. */
+.dv-catalog-draft--bare :deep(.dv-answer__foot) {
+  padding-top: var(--mp-space-14);
 }
 
 .dv-catalog-draft__title {
   margin: 0;
-  min-width: 0;
   font-size: var(--mp-fontSize-15);
   font-weight: var(--mp-fontWeight-semibold);
-  line-height: var(--mp-lineHeight-compact);
+  line-height: var(--mp-lineHeight-snug);
   overflow-wrap: anywhere;
 }
 
-.dv-catalog-draft__badge {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-2) var(--mp-space-8);
-  border-radius: var(--mp-radius-full);
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: var(--mp-letterSpacing-eyebrow);
-  text-transform: uppercase;
-  background: var(--dv-accent-soft);
-  color: var(--dv-text-primary);
-}
-
-.dv-catalog-draft__badge--applied {
-  background: var(--pos-soft);
-  color: var(--pos-ink);
-}
-
-.dv-catalog-draft__badge--discarded,
-.dv-catalog-draft__badge--superseded,
-.dv-catalog-draft__badge--inactive {
-  background: var(--surface-secondary);
+.dv-catalog-draft__subtitle {
+  margin: var(--mp-space-2) 0 0;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-snug);
   color: var(--on-surface-muted);
 }
 
-.dv-catalog-draft__summary {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--mp-space-6);
-  padding: var(--mp-space-6) var(--mp-space-14) var(--mp-space-12);
+.dv-catalog-draft__price {
+  margin: var(--mp-space-8) 0 0;
+  font-size: var(--mp-fontSize-15);
+  font-weight: var(--mp-fontWeight-semibold);
+  line-height: var(--mp-lineHeight-snug);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Left out by the merchant, so left out here. */
+.dv-catalog-draft__price.dv-catalog-draft__missing,
+.dv-catalog-draft__filed .dv-catalog-draft__missing {
+  font-weight: var(--mp-fontWeight-regular);
+  color: var(--on-surface-muted);
+}
+
+.dv-catalog-draft__price.dv-catalog-draft__missing {
+  font-size: var(--mp-fontSize-14);
+}
+
+.dv-catalog-draft__overwrites {
+  margin: 0;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-snug);
+  color: var(--on-surface-muted);
 }
 
 .dv-catalog-draft__body {
   display: flex;
   flex-direction: column;
-  gap: var(--mp-space-12);
-  padding: var(--mp-space-4) var(--mp-space-14) var(--mp-space-14);
+  gap: var(--mp-space-14);
+  padding: 0 var(--mp-space-16) var(--mp-space-14);
 }
 
-.dv-catalog-draft__body--flush {
-  gap: 0;
-  padding-top: var(--mp-space-2);
-}
-
-/* A collapsed draft that was expanded: it follows the summary, not the header. */
-.dv-catalog-draft__summary + .dv-catalog-draft__body {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--mp-space-12);
-}
-
-.dv-catalog-draft__subtitle {
-  margin: calc(-1 * var(--mp-space-8)) 0 0;
-  font-size: var(--mp-fontSize-13);
+.dv-catalog-draft__label {
+  font-size: var(--mp-fontSize-12);
   line-height: var(--mp-lineHeight-compact);
   color: var(--on-surface-muted);
+}
+
+.dv-catalog-draft__option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-6);
+}
+
+.dv-catalog-draft__option + .dv-catalog-draft__option {
+  margin-top: calc(-1 * var(--mp-space-4));
+}
+
+.dv-catalog-draft__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dv-catalog-draft__value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mp-space-6);
+  min-width: var(--mp-space-32);
+  height: var(--mp-component-chip-height-md);
+  padding-inline: var(--mp-component-chip-paddingInline);
+  border: 1px solid var(--border-default);
+  border-radius: var(--mp-component-chip-radius);
+  font-size: var(--mp-fontSize-12);
+}
+
+.dv-catalog-draft__swatch {
+  width: var(--mp-space-12);
+  height: var(--mp-space-12);
+  border: 1px solid var(--border-default);
+  border-radius: var(--mp-radius-full);
 }
 
 .dv-catalog-draft__block {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--mp-space-6);
+  gap: var(--mp-space-4);
 }
 
 .dv-catalog-draft__prose {
   margin: 0;
   font-size: var(--mp-fontSize-13);
   line-height: var(--mp-lineHeight-normal);
-  color: var(--on-surface);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
-.is-clamped {
+/* Clamped, the paragraphs run on: a blank line between two of them left "…" on a line of its own. */
+.dv-catalog-draft__prose.is-clamped {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  white-space: normal;
 }
 
-/* The spec sheet: label column sized to its longest label, values beside it. */
-.dv-catalog-draft__facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--mp-space-12);
-  row-gap: var(--mp-space-8);
+/* Where it is filed, as one quiet run of names and values. */
+.dv-catalog-draft__filed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-4) var(--mp-space-16);
   margin: 0;
-  font-size: var(--mp-fontSize-13);
+  font-size: var(--mp-fontSize-12);
   line-height: var(--mp-lineHeight-compact);
 }
 
-.dv-catalog-draft__facts dt {
-  font-size: var(--mp-fontSize-12);
+.dv-catalog-draft__filed > div {
+  display: flex;
+  gap: var(--mp-space-6);
+  min-width: 0;
+}
+
+.dv-catalog-draft__filed dt {
+  flex: none;
   color: var(--on-surface-muted);
 }
 
-.dv-catalog-draft__facts dd {
+.dv-catalog-draft__filed dd {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.dv-catalog-draft__facts dd.dv-catalog-draft__chips {
-  align-self: center;
-  margin: 0;
-}
-
-.dv-catalog-draft__label {
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-semibold);
-  color: var(--on-surface-muted);
-}
-
-.dv-catalog-draft__muted {
-  color: var(--on-surface-muted);
-}
-
-.dv-catalog-draft__mono {
-  font-family: var(--mp-fontFamily-mono);
-  font-size: var(--mp-fontSize-12);
-}
-
-.dv-catalog-draft__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mp-space-4);
-}
-
-.dv-catalog-draft__serp {
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
-  gap: var(--mp-space-2);
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-radius-10);
-}
-
-.dv-catalog-draft__serp-url {
-  font-family: var(--mp-fontFamily-mono);
-  font-size: var(--mp-fontSize-12);
-  color: var(--on-surface-muted);
-  overflow-wrap: anywhere;
-}
-
-.dv-catalog-draft__serp-title {
-  font-size: var(--mp-fontSize-14);
-  line-height: var(--mp-lineHeight-compact);
-  color: rgb(var(--v-theme-primary));
-}
-
-.dv-catalog-draft__serp-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: var(--mp-fontSize-12);
-  line-height: var(--mp-lineHeight-compact);
-  color: var(--on-surface-muted);
-}
-
-.dv-catalog-draft__todo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-8) var(--mp-space-12);
-  border-radius: var(--mp-radius-10);
-  background: var(--surface-secondary);
-  color: var(--on-surface);
-}
-
-/* Under the diff rows: the rows sit flush, so the notes carry their own air. */
-.dv-catalog-draft__todo--diff {
-  margin-top: var(--mp-space-8);
-}
-
-.dv-catalog-draft__todo-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-6);
-  margin: 0;
-  font-size: var(--mp-fontSize-13);
-  line-height: var(--mp-lineHeight-compact);
-}
-
-.dv-catalog-draft__todo-line .v-icon {
-  color: var(--on-surface-muted);
 }
 
 .dv-catalog-draft__note {
@@ -584,34 +486,62 @@ function skipped(key: CatalogFieldKey): boolean {
   color: var(--on-surface-muted);
 }
 
+.dv-catalog-draft__note--diff {
+  padding: 0 var(--mp-space-16) var(--mp-space-12);
+}
+
+/* The line that opens the search listing, edge to edge. */
+.dv-catalog-draft__fold.mp-list-row {
+  width: 100%;
+  margin-inline: 0;
+  border-top: 1px solid var(--border-default);
+  border-radius: 0;
+}
+
+.dv-catalog-draft__listing {
+  /* Clear of the buttons' band. */
+  scroll-margin-block-end: calc(var(--mp-component-control-height) + var(--mp-space-64));
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-2);
+  padding: var(--mp-space-8) var(--mp-space-16) var(--mp-space-14);
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-compact);
+  overflow-wrap: anywhere;
+}
+
+.dv-catalog-draft__listing-title {
+  font-size: var(--mp-fontSize-14);
+  color: rgb(var(--v-theme-primary));
+}
+
+.dv-catalog-draft__listing-url {
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
+}
+
 .dv-catalog-draft__link {
   padding: 0;
   border: none;
   background: none;
   font: inherit;
-  font-size: var(--mp-fontSize-12);
+  font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
   line-height: var(--mp-component-field-labelHeight);
   color: rgb(var(--v-theme-primary));
   cursor: pointer;
 }
 
-.dv-catalog-draft__link:focus-visible,
-.dv-catalog-draft__cost:focus-visible {
+.dv-catalog-draft__link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: var(--mp-radius-4);
 }
 
-.dv-catalog-draft__links {
-  display: flex;
-  gap: var(--mp-space-12);
-}
-
-/* Diff rows: the checkbox lines up with the field label, not the row's middle. */
-.dv-catalog-draft__diff {
+/* Rows of the comparison: the checkbox lines up with the field's name, not the row's middle. */
+.dv-catalog-draft__diff.mp-list-row {
   align-items: flex-start;
-  padding-block: var(--mp-space-10);
+  padding-block: var(--mp-space-12);
 }
 
 .dv-catalog-draft__diff :deep(.mp-list-row__lead) {
@@ -619,73 +549,68 @@ function skipped(key: CatalogFieldKey): boolean {
 }
 
 .dv-catalog-draft__diff :deep(.mp-list-row__body) {
+  align-items: stretch;
   gap: var(--mp-space-4);
 }
 
-.dv-catalog-draft__diff--skipped .dv-catalog-draft__prose {
-  color: var(--on-surface-muted);
+.dv-catalog-draft__diff .dv-catalog-draft__link {
+  align-self: flex-start;
 }
 
 .dv-catalog-draft__diff-head {
   display: flex;
-  align-items: center;
-  gap: var(--mp-space-6);
-  min-height: var(--mp-component-field-labelHeight);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mp-space-8);
 }
 
-.dv-catalog-draft__tag {
-  padding: 0 var(--mp-space-6);
-  border-radius: var(--mp-radius-4);
-  background: var(--surface-secondary);
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-medium);
+.dv-catalog-draft__field {
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-semibold);
   line-height: var(--mp-component-field-labelHeight);
-  color: var(--on-surface-muted);
+}
+
+label.dv-catalog-draft__field {
+  cursor: pointer;
 }
 
 .dv-catalog-draft__count {
-  margin-inline-start: auto;
-  font-size: var(--mp-fontSize-11);
   font-variant-numeric: tabular-nums;
+}
+
+.dv-catalog-draft__compare,
+.dv-catalog-draft__side {
+  display: grid;
+  min-width: 0;
+}
+
+.dv-catalog-draft__compare {
+  gap: var(--mp-space-8) var(--mp-space-24);
+}
+
+.dv-catalog-draft__side {
+  align-content: start;
+}
+
+.dv-catalog-draft__side--now,
+.dv-catalog-draft__side--skipped {
   color: var(--on-surface-muted);
 }
 
-.dv-catalog-draft__was {
-  padding-inline-start: var(--mp-space-8);
-  border-inline-start: 2px solid var(--border-subtle);
-  font-size: var(--mp-fontSize-12);
-  line-height: var(--mp-lineHeight-compact);
-  color: var(--on-surface-muted);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.dv-catalog-draft__foot {
-  position: sticky;
-  /* The host scroll body publishes its bottom padding so the stuck footer meets
-     the edge instead of leaving a strip of scrolled content under it. */
-  bottom: var(--dv-sticky-bottom, 0px);
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-10) var(--mp-space-14) var(--mp-space-12);
-  border-top: 1px solid var(--border-subtle);
-  background: var(--surface-primary);
-}
-
-.dv-catalog-draft__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-6);
+/* Room for it: now and new side by side. */
+@container (min-width: #{$mp-layout-tableColumnsSm}) {
+  .dv-catalog-draft__compare--both {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .dv-catalog-draft__cost {
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
   white-space: nowrap;
-  font-weight: var(--mp-fontWeight-semibold);
-  font-variant-numeric: tabular-nums;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
-  cursor: help;
+}
+
+.dv-catalog-draft__promise {
+  flex-basis: 100%;
 }
 </style>
