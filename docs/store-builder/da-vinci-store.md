@@ -27,17 +27,18 @@ Any other idea works the same way: type it in your own words, with or without ph
 
 | From | How |
 |---|---|
-| Sign-up (`/signup`) | A new free trial opens on the question. *Not now* and *Go to Get started* lead to Get started |
-| Get started, while the store is empty | *Add your first product*: **Set up with Da Vinci** |
 | Da Vinci's chat, any surface | "Open a store for my candles". The page starts from that sentence when it says what is sold |
 | Da Vinci's first screen | The starter **Open a new store** |
 | Create sales channel | "Or make a web store with Da Vinci", under the three types |
 | Sales channels, when there are none | **Make a store with Da Vinci** |
 | The store's own page, before it opens | "This store isn't open yet": **Go on with Da Vinci** |
-
 | The store's own page, once it is open | **Change with Da Vinci**, above the storefront preview |
 
 ## On a free trial
+
+**Sign-up does not lead here.** `/signup` opens a new trial on Get started, and Get started does not mention this page. It
+stands on its own, reached from the ways in above on a trial as on any account. Commit `a733c6ac` shows how sign-up
+opened on it, should that come back.
 
 An account someone signed up for has one empty store, named after their company. Da Vinci **fills that store** instead
 of adding a second (`useDemoStores().ownStoreOf` says which, `fill` does it): it takes the shop's name and address, keeps
@@ -49,7 +50,8 @@ company's name is the first name Da Vinci offers for the shop. Get started count
 - **Pages, campaigns or search rules in the empty store** are replaced; the question page says so first.
 - **Deleting the brief before Launch** makes the store empty again (`unfill`), under the company's name. It is not deleted.
 - **Ending the trial** (user menu) takes the brief, what the store was made from and the store out of the browser.
-- To show it again: end the trial from the user menu, then open `/signup`. The email is shown on the page: its button is the link.
+- To show it: sign up at `/signup`, then open the page from Sales channels or by asking Da Vinci. To show it again, end the trial
+  from the user menu first.
 
 ## Changing it by talking
 

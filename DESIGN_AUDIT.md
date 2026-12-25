@@ -5846,6 +5846,12 @@ store itself (step 3).
   `useSalesChannels().remake`). A store's `blueprint.original` can now change, so a second tab seeds such a store again.
 - **`storesFull()`** moved from `CreateSalesChannel` to `useDemoStores`; the question page shares it.
 
+## Sign-up opens on Get started again — 2026-12-25
+
+- [x] **`/signup` ends on Get started**, not on Da Vinci's question, and Get started's product task has no Set up with
+  Da Vinci. The store maker stands on its own: its page, Da Vinci's chat and first screen, and Sales channels lead to it.
+  On a trial it still fills the one empty store. This takes back the first point of step 6.
+
 ## Da Vinci makes a store, step 7: the film — 2026-12-25
 
 - [x] **A framed film** (`scripts/demo-video/framed/`): the app in a window on bold colour, big word cards, camera

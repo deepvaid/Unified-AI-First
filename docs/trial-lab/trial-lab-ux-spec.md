@@ -83,8 +83,7 @@ The app's own signup URL runs the registration with real-app URLs and no lab fra
 deliberately short: **create account → verify email → into the app.**
 
 - `/signup` (classic one-page form, variant E) or `/signup/minimal` (email + password, variant B)
-  → `/signup/verify` (link or 6-digit code) → workspace preparing → **lands on Da Vinci's question**
-  (`/accounts/:id/da-vinci/store`, since 2026-12-25; `docs/store-builder/da-vinci-store.md`), whose way on is Get started
+  → `/signup/verify` (link or 6-digit code) → workspace preparing → **lands on Get started**
   (`/accounts/:id/get-started`) with the real AppBar and sidebar. No goal chooser, no sample task.
 - On Get started a **welcome dialog** asks two optional things: *Your name* and *Workspace name*,
   the latter **suggested from the business email's domain** (`maya@harbour-lights.example` →
