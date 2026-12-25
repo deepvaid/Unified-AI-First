@@ -14,10 +14,10 @@ import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
 import { isSignOff } from './phrases.ts'
 import { moneyAsked } from './moneyAsked.ts'
-import { matchPlaces, placesAsked } from './places.ts'
+import { STORE_MAKER_PLACE, matchPlaces, placesAsked } from './places.ts'
 import { jobAsked, type JobAsk } from './jobs/ask.ts'
 import { NAMES_DATES } from './revenuePeriod.ts'
-import { asksTheWay, tourAsked } from './wayfinding.ts'
+import { asksForStore, asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
 export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'job' | 'fallback'
@@ -264,8 +264,8 @@ export type RouteDecision =
   | { lane: 'gemini' }
 
 /**
- * A tour, or the way to a page, comes first when it is asked for in so many words ("take me to
- * orders", "where is the audit log", "show me around"). A softer ask ("where do I see profit by
+ * A tour, a new store, or the way to a page, comes first when it is asked for in so many words ("take
+ * me to orders", "open a store for my candles", "show me around"). A softer ask ("where do I see profit by
  * channel?") lets the lanes that can answer here go first, a chart that can be drawn or a figure that
  * can be given, and is offered the page only when they have nothing.
  */
@@ -279,6 +279,7 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   if (ask && (ask.job !== 'find-order' || (classifyIntent(text) === 'fallback' && visualAsk(text) === 'none'))) return { lane: 'job', ask }
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
+  if (asksForStore(text)) return { lane: 'navigate', places: [STORE_MAKER_PLACE] }
   const way = asksTheWay(text)
   const places = way ? placesAsked(text).map((place) => place.id) : []
   // "Show me the Sales Orders page", "open sales report": a page asked for as a page, whatever its name also means.
@@ -299,7 +300,7 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
 export function isAside(text: string): boolean {
   const t = prepare(text)
   if (/^(?:how|what) about\b/.test(t)) return false // "How about a funnier tone?"
-  return !!jobAsked(text, new Date()) || !!tourAsked(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
+  return !!jobAsked(text, new Date()) || !!tourAsked(text) || asksForStore(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
 }
 
 const AS_A_PAGE = /\b(?:page|screen|settings)\b|\blist$|^open\b.*\breports?$/

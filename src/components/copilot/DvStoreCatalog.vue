@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { Brand } from '@/storeMaker/brand'
 import type { BriefPhoto } from '@/storeMaker/brief'
 import { catalogCount, priceText, type CatalogItem } from '@/storeMaker/catalog'
-import { pictureOf } from './productPicture'
+import { pictureOf } from '@/storeMaker/pictures'
 
 /**
  * DvStoreCatalog — the products of a store being made: each with its photo, or a drawing in the

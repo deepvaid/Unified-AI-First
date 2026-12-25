@@ -607,13 +607,14 @@ export const sectionCatalog: ThemeSectionDef[] = [
       { key: 'subheadline', label: 'Subheadline', type: 'text' },
       { key: 'height', label: 'Height', type: 'select', options: ['Small', 'Medium', 'Large'] },
       // Bottom: white words at the foot of the photo, over a dark shade. Center left: the page's own colours beside the
-      // photo (Lumos). Middle left: white words centred at the left, over a dark shade across the photo (Aurora).
+      // photo (Lumos). Middle left: white words centred at the left, over a dark shade across the photo (Aurora). Beside: the page's own colours, with
+      // the picture in the other half and nothing over it.
       {
         key: 'contentPosition',
         label: 'Text position',
         type: 'select',
-        options: ['Bottom', 'Center left', 'Middle left'],
-        optionLabels: { 'Center left': 'Left, in the page colors', 'Middle left': 'Left, white on a shade' },
+        options: ['Bottom', 'Center left', 'Beside', 'Middle left'],
+        optionLabels: { 'Center left': 'Left, in the page colors', Beside: 'Beside the photo', 'Middle left': 'Left, white on a shade' },
         default: 'Bottom',
         drawing: 'sections',
         templates: ['home'],

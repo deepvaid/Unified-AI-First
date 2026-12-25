@@ -107,6 +107,8 @@ onBeforeUnmount(() => {
 
 defineExpose({
   focus: () => field.value?.focus(),
+  /** Puts photos beside the message, as an example that comes with some does. */
+  setPhotos: (some: readonly BriefPhoto[]) => { photos.value = some.slice(0, props.photoRoom) },
   /** Opens the photo picker, for an "Add photos" button outside. */
   pickPhotos: () => picker.value?.click(),
 })

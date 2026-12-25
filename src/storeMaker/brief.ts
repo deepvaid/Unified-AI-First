@@ -5,6 +5,7 @@
 import type { Brand } from './brand.ts'
 import { suggestSet, withoutPhoto, withoutPrice, type CatalogItem, type Currency, type SetIdea } from './catalog.ts'
 import type { Feel, ShopKind } from './looks.ts'
+import type { MadeStoreId } from '../storefront/demoStores/types.ts'
 
 /** The three parts of a brief, in order. */
 export const STAGES = ['brand', 'catalog', 'store'] as const
@@ -14,7 +15,9 @@ export type StageState = 'done' | 'now' | 'later'
 /** What Da Vinci can ask for, in the order it asks. Never two at once. */
 export type BrandQuestion = 'goods' | 'name' | 'audience' | 'look' | 'approve'
 export type CatalogQuestion = 'products' | 'prices' | 'stock' | 'photos' | 'set' | 'catalog'
-export type Question = BrandQuestion | CatalogQuestion
+/** The store is made: whether to open it. */
+export type StoreQuestion = 'launch'
+export type Question = BrandQuestion | CatalogQuestion | StoreQuestion
 
 export interface BriefPhoto {
   id: string
@@ -34,6 +37,8 @@ export interface Turn {
   photoIds?: string[]
   /** The brand as it was when Da Vinci showed it here: a later change leaves this card as it was. */
   brand?: Brand
+  /** The store was opened to shoppers with this. */
+  opened?: boolean
   /** The catalog as it was when Da Vinci showed it here. */
   catalog?: CatalogItem[]
 }
@@ -72,6 +77,10 @@ export interface StoreBrief {
   currency: Currency
   /** The set Da Vinci has offered, while it waits for a yes or a no. */
   offer: SetIdea | null
+  /** The store made from this brief: its sales channel, and what it was built from. Null until the catalog is saved. */
+  store: { channelId: string; madeId: MadeStoreId } | null
+  /** The picture at the top of the store, on a brief that comes with one. */
+  hero?: string
   done: Stage[]
   turns: Turn[]
 }
@@ -84,7 +93,9 @@ export function nextQuestion(brief: StoreBrief): Question | null {
   if (!brief.audience && open('audience')) return 'audience'
   if (!brief.brand && !brief.feel && !brief.photoColors.length && open('look')) return 'look'
   if (brief.brand && !brief.done.includes('brand')) return 'approve'
-  return brief.done.includes('brand') && !brief.done.includes('catalog') ? nextCatalogQuestion(brief) : null
+  if (!brief.done.includes('brand')) return null
+  if (!brief.done.includes('catalog')) return nextCatalogQuestion(brief)
+  return brief.done.includes('store') ? null : 'launch'
 }
 
 /** What the catalog still needs: the products, their prices, a count, photos, and then one set to offer. */

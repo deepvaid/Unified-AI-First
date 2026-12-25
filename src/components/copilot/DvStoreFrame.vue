@@ -1,0 +1,257 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import MpSegmentedControl, { type MpSegmentedItem } from '@/components/MpSegmentedControl.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
+import type { Brand } from '@/storeMaker/brand'
+import { STORE_SHOWN } from '@/storeMaker/madeStores'
+import { brandVars } from './brandVars'
+
+/**
+ * DvStoreFrame — the store Da Vinci made, live: its own storefront in a frame, with its address,
+ * a desktop / phone switch and Launch above it. The desktop view is drawn at a desktop's width
+ * and scaled to the room there is, so the merchant sees the layout shoppers will, not a tablet's.
+ * While the store is built, or its page is still loading, the brand covers the frame and says
+ * what is being done.
+ */
+const props = withDefaults(defineProps<{
+  brand: Brand
+  /** The store's address, without a scheme. Empty while it is being built. */
+  domain?: string
+  /** The storefront's page to show. Absent while the store is being built. */
+  src?: string
+  /** What is being done while it is built, in order. */
+  steps?: string[]
+  /** The store is open to shoppers. */
+  opened?: boolean
+  /** Da Vinci is answering: Launch waits. */
+  busy?: boolean
+}>(), { domain: '', src: undefined, steps: () => [], opened: false, busy: false })
+
+const emit = defineEmits<{
+  /** "Launch" was pressed. */
+  launch: []
+}>()
+
+/** The widths a storefront is looked at in: a common laptop, and a common phone. */
+const WIDTHS = { desktop: 1280, phone: 390 } as const
+const device = ref<string | null>('desktop')
+const DEVICES: MpSegmentedItem[] = [{ value: 'desktop', label: 'Desktop', icon: 'monitor', tooltip: 'Desktop' }, { value: 'phone', label: 'Phone', icon: 'smartphone', tooltip: 'Phone' }]
+
+const stage = ref<HTMLElement | null>(null)
+const room = ref({ width: 0, height: 0 })
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    if (entry) room.value = { width: entry.contentRect.width, height: entry.contentRect.height }
+  })
+  if (stage.value) observer.observe(stage.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
+/** On a phone there is only the phone view: it fills the frame. */
+const narrow = computed(() => room.value.width > 0 && room.value.width < 600)
+const view = computed(() => {
+  const { width, height } = room.value
+  if (narrow.value) return { width: `${width}px`, height: `${height}px`, transform: 'none' }
+  const wide = device.value === 'desktop' ? Math.max(WIDTHS.desktop, width) : WIDTHS.phone
+  const scale = Math.min(1, width / wide)
+  return { width: `${wide}px`, height: `${height / scale}px`, transform: `scale(${scale})` }
+})
+
+// The frame's own `load` comes before the app inside it has drawn anything: the storefront says when
+// it has (StorefrontLayout). Should that word never come, the cover lifts by itself.
+const page = ref<HTMLIFrameElement | null>(null)
+const loaded = ref(false)
+let waiting: ReturnType<typeof setTimeout> | undefined
+watch(() => props.src, () => { loaded.value = false })
+function onLoad() {
+  clearTimeout(waiting)
+  waiting = setTimeout(() => { loaded.value = true }, 6000)
+}
+function onMessage(event: MessageEvent) {
+  if (event.origin === window.location.origin && event.source === page.value?.contentWindow && event.data === STORE_SHOWN) loaded.value = true
+}
+onMounted(() => window.addEventListener('message', onMessage))
+onBeforeUnmount(() => {
+  window.removeEventListener('message', onMessage)
+  clearTimeout(waiting)
+})
+const covered = computed(() => !props.src || !loaded.value)
+</script>
+
+<template>
+  <section class="dv-store-frame" :style="brandVars(brand)" :aria-label="`${brand.name}, as shoppers see it`" :aria-busy="covered">
+    <header class="dv-store-frame__bar">
+      <p class="dv-store-frame__address">
+        <v-icon size="14" aria-hidden="true">{{ opened ? 'globe' : 'eye-off' }}</v-icon>
+        <span>{{ domain || brand.name }}</span>
+      </p>
+      <MpStatusChip v-if="!opened && src" status="Not open yet" size="sm" class="dv-store-frame__status" />
+      <MpStatusChip v-else-if="opened" status="Open" type="general" size="sm" class="dv-store-frame__status" />
+      <div class="dv-store-frame__tools">
+        <MpSegmentedControl v-if="!narrow" v-model="device" :items="DEVICES" size="sm" ariaLabel="How wide the store is shown" />
+        <slot name="actions">
+          <v-btn v-if="!opened" color="primary" variant="flat" size="small" prepend-icon="rocket" :disabled="covered || busy" @click="emit('launch')">Launch</v-btn>
+        </slot>
+      </div>
+    </header>
+
+    <div ref="stage" class="dv-store-frame__stage" :class="{ 'dv-store-frame__stage--phone': device === 'phone' && !narrow }">
+      <div v-if="src" class="dv-store-frame__page" :style="{ width: device === 'phone' && !narrow ? view.width : '100%' }">
+        <iframe ref="page" :src="src" :title="`${brand.name}, the store`" :style="view" @load="onLoad" />
+      </div>
+      <Transition name="dv-store-cover">
+        <div v-if="covered" class="dv-store-frame__cover">
+          <p class="dv-store-frame__name">{{ brand.name }}</p>
+          <ol v-if="steps.length" class="dv-store-frame__steps">
+            <li v-for="(step, index) in steps" :key="step" :style="{ '--at': index }"><v-icon size="16" aria-hidden="true">check</v-icon>{{ step }}</li>
+          </ol>
+        </div>
+      </Transition>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.dv-store-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-card-radius);
+  background: var(--surface-primary);
+  color: var(--on-surface);
+}
+
+.dv-store-frame__bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mp-space-8);
+  padding: var(--mp-space-8) var(--mp-space-8) var(--mp-space-8) var(--mp-space-16);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dv-store-frame__address {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-13);
+}
+
+.dv-store-frame__address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dv-store-frame__status {
+  flex-shrink: 0;
+}
+
+.dv-store-frame__tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mp-space-8);
+  min-height: var(--mp-component-control-height);
+  margin-left: auto;
+}
+
+.dv-store-frame__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bk-paper);
+}
+
+/* The phone stands on the brand's quiet color, so its edges show on a white store. */
+.dv-store-frame__stage--phone {
+  background: var(--bk-soft);
+}
+
+.dv-store-frame__page {
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  background: var(--bk-paper);
+}
+
+.dv-store-frame__page iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.dv-store-frame__cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-24);
+  align-items: center;
+  justify-content: center;
+  padding: var(--mp-space-24);
+  background: var(--bk-main);
+  color: var(--bk-on-main);
+}
+
+.dv-store-frame__name {
+  margin: 0;
+  font-family: var(--bk-heading);
+  font-size: clamp(var(--mp-fontSize-40), 8vw, var(--mp-space-80));
+  font-weight: var(--bk-heading-weight);
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dv-store-frame__steps {
+  display: grid;
+  gap: var(--mp-space-10);
+  margin: 0;
+  padding: 0;
+  font-size: var(--mp-fontSize-15);
+  list-style: none;
+}
+
+.dv-store-frame__steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-10);
+  animation: dv-store-step 320ms var(--ease) both;
+  animation-delay: calc(var(--at) * 480ms);
+}
+
+@keyframes dv-store-step {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The cover lifts off the finished page. */
+.dv-store-cover-leave-active {
+  transition: transform 700ms var(--ease);
+}
+
+.dv-store-cover-leave-to {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv-store-cover-leave-active {
+    transition: none;
+  }
+
+  .dv-store-frame__steps li {
+    animation: none;
+  }
+}
+</style>

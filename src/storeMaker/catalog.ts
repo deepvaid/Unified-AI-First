@@ -126,12 +126,14 @@ function moneyIn(text: string): { price: number; currency: Currency; at: number;
 }
 
 const TENS: Readonly<Record<string, number>> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
+const COUNTS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const ONES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
 /** "Twenty-four", "a hundred" and "two dozen" as numbers. The small ones alone stay words: "the lavender one", "two flavors". */
 export function withDigits(text: string): string {
   const times = (word: string | undefined) => (word ? ONES.indexOf(word.toLowerCase()) + 1 || 1 : 1)
   return text
+    .replace(/\bhalf a dozen\b/gi, '6')
     .replace(new RegExp(`\\b(${Object.keys(TENS).join('|')})(?:[- ](${ONES.join('|')}))?\\b`, 'gi'), (_all, ten: string, one?: string) => String(TENS[ten.toLowerCase()]! + (one ? times(one) : 0)))
     .replace(new RegExp(`\\b(?:(${ONES.join('|')}|a)\\s+)?(hundred|dozen)\\b`, 'gi'), (_all, count: string | undefined, unit: string) => String(times(count === 'a' ? undefined : count) * (unit.toLowerCase() === 'dozen' ? 12 : 100)))
 }
@@ -240,6 +242,11 @@ export function readCatalog(message: string, items: readonly CatalogItem[], cont
   const result: CatalogReading = { items: list, currency: null, added: [], removed: [], priced: [], counted: [], renamed: [] }
   let text = withDigits(message).replace(/(\d),(\d{3})\b/g, '$1$2').replace(/(\d),(\d{2})(?=\s?(?:€|kr|eur|sek|$|\s))/gi, '$1.$2').replace(/[^\S\n]+/g, ' ').trim()
 
+  // Asked how many: "six armchairs, ten nightstands".
+  if (context.asking === 'stock') text = text.replace(/(^|[,;.]\s*|\band\s+)(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?!\s+(?:of|more)\b)/gi, (_all, before: string, word: string) => `${before}${COUNTS.indexOf(word.toLowerCase()) + 1}`)
+  // Asked for prices: "mugs 28 bowls 34 vases 62", with nothing between them.
+  if (context.asking === 'prices' && !moneyIn(text) && /^(?:\s*(?!and\b)[\p{L}'’ -]*\p{L}\s+\d+(?:\.\d+)?){2,}\s*[.!]?$/u.test(text)) text = text.replace(/(\d)\s+(?=\p{L})/gu, '$1, ')
+
   // "Call the mug Morning Mug", "rename the bowl to Soup Bowl".
   const rename = /\b(?:call|rename|name|change the name of)\s+(?:the\s+|my\s+)?(.+?)\s+(?:to|as|the|a|)\s*["“']?([A-Z][^"”.,;!?]*|["“'][^"”']+)["”']?(?=[.,;!?]|$)/.exec(text)
   if (rename) {
@@ -318,7 +325,11 @@ export function readCatalog(message: string, items: readonly CatalogItem[], cont
       const known = rest ? findProduct(list, rest) : undefined
       // "Mugs 28" after "what does each cost?" is a price; "40 mugs" is a count.
       const first = /^\s*\d/.test(clause)
-      if (context.asking === 'prices' && !counting && (known || !rest)) price = number
+      // "The armchair is 480": a price, and a product Da Vinci had not thought of.
+      const lastly = naming && !first && /\d\s*[.!]?\s*$/.test(clause)
+      if (context.asking === 'prices' && !counting && (known || !rest || lastly)) price = number
+      // Asked for products: "the chair is 480 and the nightstand 190" says what they cost too.
+      else if (context.asking === 'products' && !counting && lastly && /\b(?:is|are|at|costs?)\s+\d/i.test(text)) price = number
       // "Bump the salmon one up to 12", "mugs are 30".
       else if (known && context.asking !== 'stock' && !counting && !first && /\b(?:to|at|is|are|costs?|be|now)\s+\d/i.test(clause)) price = number
       else if (Number.isInteger(number) && (context.asking === 'stock' ? known || !rest : (known || counting) && first)) stock = number

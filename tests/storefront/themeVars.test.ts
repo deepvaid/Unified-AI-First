@@ -465,8 +465,8 @@ test('Aurora’s options are the sections drawing’s: a classic theme’s heade
   assert.equal(field('header', 'social', undefined), undefined)
   // White words on a shaded photo, beside the Lumos position; the names say where the words go and how they look.
   const position = field('image-banner', 'contentPosition', 'sections')!
-  assert.deepEqual(position.options, ['Bottom', 'Center left', 'Middle left'])
-  assert.deepEqual(position.options!.map((o) => position.optionLabels?.[o] ?? o), ['Bottom', 'Left, in the page colors', 'Left, white on a shade'])
+  assert.deepEqual(position.options, ['Bottom', 'Center left', 'Beside', 'Middle left'])
+  assert.deepEqual(position.options!.map((o) => position.optionLabels?.[o] ?? o), ['Bottom', 'Left, in the page colors', 'Beside the photo', 'Left, white on a shade'])
   // The footer's layout: Standard unless it says otherwise, as Northfold's, Torqline's and Lumos's do.
   const layout = field('footer', 'layout', 'sections')!
   assert.deepEqual(layout.options, ['Standard', 'Menus and newsletter'])

@@ -7,6 +7,7 @@ import MpOptionCard from '@/components/MpOptionCard.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpListRow from '@/components/MpListRow.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -19,7 +20,7 @@ import {
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useRetailStore } from '@/stores/useRetail'
 import { localDateKey } from '@/maropay/model'
-import { DEMO_STORES, demoStoreFor, type DemoStoreId } from '@/storefront/demoStores'
+import { DEMO_STORES, demoStoreFor, type BlueprintId } from '@/storefront/demoStores'
 import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { currencyName, startSummary, themeFacts } from '@/storefront/demoStores/summary'
 import { FIRST_CREATED_SLOT, domainProblem, givenDomain } from '@/storefront/createdStores'
@@ -42,7 +43,7 @@ const storeBuilderEnabled = ref(true)
 const merchandiseConnected = ref(false)
 const selectedLocationIds = ref<string[]>([])
 /** The demo store a Store Builder web store starts as a copy of; null starts it blank. */
-const selectedTheme = ref<DemoStoreId | null>(null)
+const selectedTheme = ref<BlueprintId | null>(null)
 /** The marketplace to connect; the rest of its setup happens in Cresco. */
 const selectedMarketplace = ref<MarketplaceId | null>(null)
 const submitted = ref(false)
@@ -192,7 +193,7 @@ const themeOptions = DEMO_STORES.map((blueprint) => ({
 }))
 
 /** Thumbnails that did not load (not captured yet): their frame shows a placeholder instead of a broken image. */
-const missingThumbnails = ref(new Set<DemoStoreId>())
+const missingThumbnails = ref(new Set<BlueprintId>())
 
 /** What the new store starts with, for the Review step. Only counts are read, so a stand-in store is enough. */
 const startsWith = computed(() => {
@@ -299,6 +300,16 @@ const reviewRows = computed(() => {
           </MpOptionCard>
         </v-col>
       </v-row>
+      <MpListRow
+        variant="boxed"
+        title="Or make a web store with Da Vinci"
+        subtitle="Say what you sell. Da Vinci draws the brand, sets out your products and builds the store with you."
+        :to="{ name: 'DaVinciStore', params: { accountId, briefId: '' } }"
+        class="mt-4"
+      >
+        <template #lead><v-icon size="20" aria-hidden="true">sparkles</v-icon></template>
+        <template #trailing><v-icon size="18" aria-hidden="true">arrow-right</v-icon></template>
+      </MpListRow>
     </MpWizardStepCard>
 
     <MpWizardStepCard

@@ -1079,7 +1079,7 @@ export function useDaVinciIntents() {
       ? closed.length === refs.length ? notInPlan(names, closed[0]!.missing).replace(' is part of', ' are part of').replace(' is closed', ' are closed') : `${names}: open the one you want.`
       : here ? `You are on ${only!.label} now. ${only!.about}`
         : only!.locked ? notInPlan(only!.label, only!.missing)
-          : `${whereLine(only!)} ${only!.about}`
+          : places[0]!.invite || `${whereLine(only!)} ${only!.about}`
     const reply = first ? `${first} ${way}` : way
     const cards: DvCardDescriptor[] = here ? [] : [{ type: 'place', props: { places: refs } }]
     if (closed.length && accounts.trialEnded) cards.push(plansCard())

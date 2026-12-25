@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Da Vinci makes a store: one question, a conversation, and "Your brief" beside it. A full page
-// of its own, like the Da Vinci page it is reached from. What is said and decided lives in
+// Da Vinci makes a store: one question, a conversation with "Your brief" beside it, and then the
+// store itself, live, with the conversation docked at its side until it opens. A full page of its own, like the Da Vinci page it is reached from. What is said and decided lives in
 // useStoreMakerStore, so a reload, or leaving and coming back, goes on where it was.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -9,23 +9,33 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import DvBrandBook from '@/components/copilot/DvBrandBook.vue'
 import DvBrandCard from '@/components/copilot/DvBrandCard.vue'
 import DvStoreBrief from '@/components/copilot/DvStoreBrief.vue'
 import DvStoreCatalog from '@/components/copilot/DvStoreCatalog.vue'
 import DvStoreComposer from '@/components/copilot/DvStoreComposer.vue'
+import DvStoreFrame from '@/components/copilot/DvStoreFrame.vue'
+import DvStoreLaunch from '@/components/copilot/DvStoreLaunch.vue'
+import DvStoreOpened from '@/components/copilot/DvStoreOpened.vue'
 import DvStoreProductDrawer from '@/components/copilot/DvStoreProductDrawer.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { brandVars } from '@/components/copilot/brandVars'
 import { useDaVinciVoice } from '@/composables/useDaVinciVoice'
 import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
+import { money } from '@/maropay/money'
+import { storefrontOffer } from '@/maropay/storefront'
+import { useMaropayStore } from '@/stores/useMaropay'
 import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import type { Brand } from '@/storeMaker/brand'
 import type { CatalogItem } from '@/storeMaker/catalog'
 import { briefTitle, stageState, type BriefPhoto, type StoreBrief } from '@/storeMaker/brief'
-import { EXAMPLES, WORKING, answers, type Answer } from '@/storeMaker/conversation'
+import { EXAMPLES, WORKING, answers, buildingSteps, type Answer } from '@/storeMaker/conversation'
 import { MAX_BRIEF_PHOTOS } from '@/storeMaker/storage'
+
+/** Shows the whole store in the frame, before shoppers can see it (StorefrontLayout). */
+const IN_FRAME = { preview: 'davinci' }
 
 const route = useRoute()
 const router = useRouter()
@@ -63,8 +73,9 @@ function say(text: string, photos: BriefPhoto[] = []) {
 }
 
 /** An example only fills the box: it is the merchant who sends it, as it is or changed. */
-function tryExample(text: string) {
+function tryExample({ text, photos = [] }: (typeof EXAMPLES)[number]) {
   idea.value = text
+  composer.value?.setPhotos(photos)
   composer.value?.focus()
 }
 
@@ -72,6 +83,7 @@ function tryExample(text: string) {
 const choices = computed<Answer[]>(() => (brief.value?.asking && !working.value ? answers(brief.value.asking, brief.value) : []))
 function choose(answer: Answer) {
   if (answer.photos) composer.value?.pickPhotos()
+  else if (answer.launch) launchOpen.value = true
   else say(answer.text)
 }
 
@@ -104,6 +116,35 @@ function removeProduct(item: CatalogItem) {
   if (back) toast.success(`${item.name} is out of the catalog.`, { action: { label: 'Undo', onClick: back } })
 }
 
+// ── The store, live beside the conversation ──────────────────────────────────
+const channel = computed(() => (brief.value ? maker.channelOf(brief.value) : undefined))
+const opened = computed(() => !!channel.value && !channel.value.webStore?.unopened)
+/** From the moment it is being built, the store has the page and the conversation stands at its side. */
+const storeStage = computed(() => !!brief.value?.brand && (!!channel.value || working.value === 'store'))
+const storefront = (name: string, params: Record<string, string> = {}, query: Record<string, string> = {}) =>
+  router.resolve({ name, params: { accountId: accountId.value, channelId: channel.value?.id ?? '', ...params }, query }).href
+/** The page in the frame. The store follows every change by itself; this only moves when a page is asked for. */
+const frameSrc = ref<string>()
+watch(() => channel.value?.id, (id) => { frameSrc.value = id ? storefront('StorefrontHome', {}, IN_FRAME) : undefined }, { immediate: true })
+function readPage(handle: string) {
+  frameSrc.value = storefront(handle === 'about' ? 'StorefrontPage' : 'StorefrontPolicy', { handle }, IN_FRAME)
+  view.value = 'store'
+}
+const launchOpen = ref(false)
+const payments = computed(() => (channel.value ? storefrontOffer(useMaropayStore().state, channel.value.id, money(10000, brief.value?.currency ?? 'USD')).methods.map((method) => method.label) : []))
+function launch() {
+  if (brief.value) maker.launch(accountId.value, brief.value.id)
+  view.value = 'chat'
+}
+/** On a phone the store and the conversation take turns. */
+const view = ref<string | null>('chat')
+const VIEWS = [{ value: 'chat', label: 'Chat' }, { value: 'store', label: 'Store' }]
+watch(working, (now, before) => {
+  if (now === 'store' && before !== 'store' && !channel.value) view.value = 'store'
+})
+// What was said while the store had the screen is at the end of the conversation.
+watch(view, (now) => { if (now === 'chat') void showNewest('auto') })
+
 // ── The conversation: the newest message in view, and spoken ─────────────────
 const turnCount = computed(() => brief.value?.turns.length ?? 0)
 async function showNewest(behavior: ScrollBehavior) {
@@ -123,6 +164,14 @@ watch(briefId, (id, before) => {
 
 // ── Leaving, and starting over ───────────────────────────────────────────────
 const deleting = ref<StoreBrief | null>(null)
+/** What goes with a brief: its store too, unless that is open. */
+const deletes = computed(() => {
+  const store = deleting.value && maker.channelOf(deleting.value)
+  if (!store) return 'The brief, its brand and its photos go from this browser. This can’t be undone.'
+  return store.webStore?.unopened
+    ? 'The brief and the store made from it go from this browser. This can’t be undone.'
+    : 'The brief goes from this browser. The store is open, so it stays in Sales channels. This can’t be undone.'
+})
 function confirmDelete() {
   if (!deleting.value) return
   const { id } = deleting.value
@@ -134,7 +183,9 @@ function confirmDelete() {
 watch(() => (brief.value ? briefTitle(brief.value) : 'New store'), (title) => void nextTick(() => setPageTitle(title)), { immediate: true })
 
 onMounted(() => {
+  const asked = briefId.value ? '' : maker.takeSuggestion()
   if (briefId.value) void maker.catchUp(accountId.value, briefId.value)
+  else if (asked) begin(asked, [])
   // One question, one box: ready to type in. Not on a phone, where the keyboard would cover the examples.
   else if (mdAndUp.value) composer.value?.focus()
   void showNewest('auto')
@@ -146,6 +197,7 @@ const briefOpen = ref(false)
 const briefPanelId = useId()
 const progress = computed(() => {
   if (!brief.value) return ''
+  if (channel.value) return opened.value ? 'Store open' : 'Store ready to open'
   if (stageState(brief.value, 'catalog') === 'done') return 'Catalog saved'
   if (stageState(brief.value, 'brand') === 'done') return 'Catalog in progress'
   return brief.value.brand ? 'Brand to approve' : 'Brand in progress'
@@ -186,7 +238,7 @@ const progress = computed(() => {
       <p class="dvs__intro">One sentence is enough. You shape the brand together, then the catalog, then the store.</p>
       <DvStoreComposer ref="composer" v-model="idea" size="lg" label="What you sell" placeholder="Soy candles in three scents, for quiet evenings" :photo-room="MAX_BRIEF_PHOTOS" class="dvs__first" @send="begin" />
       <div class="dvs__examples" role="group" aria-label="Examples">
-        <v-btn v-for="example in EXAMPLES" :key="example.text" variant="outlined" :prepend-icon="example.icon" class="dvs__choice" @click="tryExample(example.text)">{{ example.text }}</v-btn>
+        <v-btn v-for="example in EXAMPLES" :key="example.text" variant="outlined" :prepend-icon="example.icon" class="dvs__choice" @click="tryExample(example)">{{ example.label ?? example.text }}</v-btn>
       </div>
       <section v-if="unfinished.length" class="dvs__earlier" aria-label="Stores you started">
         <h2>Pick up where you left off</h2>
@@ -202,67 +254,90 @@ const progress = computed(() => {
     </div>
 
     <!-- The conversation, and what it has come to -->
-    <div v-else class="dvs__shape">
+    <div v-else class="dvs__shape" :class="{ 'dvs__shape--store': storeStage }">
       <h1 class="d-sr-only">{{ briefTitle(brief) }}: making your store with Da Vinci</h1>
 
-      <div v-if="!mdAndUp" class="dvs__fold">
-        <button type="button" class="dvs__fold-row" :aria-expanded="briefOpen" :aria-controls="briefPanelId" @click="briefOpen = !briefOpen">
-          <span class="dvs__dot" :style="brand ? brandVars(brand) : undefined" aria-hidden="true" />
-          <span class="dvs__fold-title">Your brief</span>
-          <span class="dvs__fold-state">{{ progress }}</span>
-          <v-icon size="18">{{ briefOpen ? 'chevron-up' : 'chevron-down' }}</v-icon>
-        </button>
-        <div v-show="briefOpen" :id="briefPanelId" class="dvs__fold-panel"><DvStoreBrief :brief="brief" hide-title :editable="!working" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></div>
+      <MpSegmentedControl v-if="storeStage && !mdAndUp" v-model="view" :items="VIEWS" ariaLabel="Show the chat or the store" class="dvs__views" />
+
+      <div v-show="mdAndUp || !storeStage || view === 'chat'" class="dvs__dock">
+        <div v-if="!mdAndUp || storeStage" class="dvs__fold">
+          <button type="button" class="dvs__fold-row" :aria-expanded="briefOpen" :aria-controls="briefPanelId" @click="briefOpen = !briefOpen">
+            <span class="dvs__dot" :style="brand ? brandVars(brand) : undefined" aria-hidden="true" />
+            <span class="dvs__fold-title">Your brief</span>
+            <span class="dvs__fold-state">{{ progress }}</span>
+            <v-icon size="18">{{ briefOpen ? 'chevron-up' : 'chevron-down' }}</v-icon>
+          </button>
+          <div v-show="briefOpen" :id="briefPanelId" class="dvs__fold-panel"><DvStoreBrief :brief="brief" hide-title :editable="!working && !opened" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></div>
+        </div>
+
+        <section class="dvs__talk" aria-label="Conversation with Da Vinci">
+          <div ref="thread" class="dvs__thread" role="log" tabindex="0" aria-label="Messages">
+            <template v-for="turn in brief.turns" :key="turn.id">
+              <MpChatBubble v-if="turn.by === 'merchant'" side="end" class="dvs__mine">
+                <template v-if="photosOf(brief, turn.photoIds).length">
+                  <span class="dvs__sent"><img v-for="photo in photosOf(brief, turn.photoIds)" :key="photo.id" :src="photo.url" :alt="photo.name"></span>
+                </template>
+                <template v-if="turn.text">{{ turn.text }}</template>
+              </MpChatBubble>
+              <div v-else class="dvs__reply">
+                <DvBrandCard v-if="turn.brand" :brand="turn.brand" @open="openBook(turn.brand)" />
+                <DvStoreCatalog
+                  v-if="turn.catalog && brand"
+                  :items="turn.id === liveCatalogTurn ? brief.catalog : turn.catalog"
+                  :size="turn.id === liveCatalogTurn ? 'md' : 'sm'"
+                  :class="{ 'dvs__was': turn.id !== liveCatalogTurn }"
+                  :photos="brief.photos"
+                  :brand="brand"
+                  :currency="brief.currency"
+                  :editable="turn.id === liveCatalogTurn && !working && !opened"
+                  @edit="editProduct"
+                  @add="editProduct(null)"
+                />
+                <DvStoreOpened v-if="turn.opened && brand && channel" :brand="brand" :domain="channel.webStore!.domain" :store-href="storefront('StorefrontHome')" :manage-to="{ name: 'SalesChannelDetail', params: { accountId, channelId: channel.id } }" />
+                <p>{{ turn.text }}</p>
+              </div>
+            </template>
+
+            <p v-if="working" class="dvs__working" role="status"><DvOrbitOrb :size="22" :speed="2.2" />{{ WORKING[working] }}…</p>
+            <div v-else-if="choices.length" class="dvs__choices" role="group" aria-label="Answers to choose from">
+              <v-btn v-for="answer in choices" :key="answer.label" variant="outlined" :prepend-icon="answer.icon" class="dvs__choice" @click="choose(answer)">{{ answer.label }}</v-btn>
+            </div>
+          </div>
+
+          <div class="dvs__write">
+            <MpAlert v-if="!maker.kept" tone="warning" class="mb-2">This browser has no room left, so this store will be gone after a reload. Remove a photo, or delete a store you started earlier.</MpAlert>
+            <DvStoreComposer ref="composer" v-model="message" label="Message Da Vinci" placeholder="Reply to Da Vinci" :busy="!!working" :photo-room="MAX_BRIEF_PHOTOS - brief.photos.length" @send="say" />
+          </div>
+        </section>
       </div>
 
-      <section class="dvs__talk" aria-label="Conversation with Da Vinci">
-        <div ref="thread" class="dvs__thread" role="log" tabindex="0" aria-label="Messages">
-          <template v-for="turn in brief.turns" :key="turn.id">
-            <MpChatBubble v-if="turn.by === 'merchant'" side="end" class="dvs__mine">
-              <template v-if="photosOf(brief, turn.photoIds).length">
-                <span class="dvs__sent"><img v-for="photo in photosOf(brief, turn.photoIds)" :key="photo.id" :src="photo.url" :alt="photo.name"></span>
-              </template>
-              <template v-if="turn.text">{{ turn.text }}</template>
-            </MpChatBubble>
-            <div v-else class="dvs__reply">
-              <DvBrandCard v-if="turn.brand" :brand="turn.brand" @open="openBook(turn.brand)" />
-              <DvStoreCatalog
-                v-if="turn.catalog && brand"
-                :items="turn.id === liveCatalogTurn ? brief.catalog : turn.catalog"
-                :size="turn.id === liveCatalogTurn ? 'md' : 'sm'"
-                :class="{ 'dvs__was': turn.id !== liveCatalogTurn }"
-                :photos="brief.photos"
-                :brand="brand"
-                :currency="brief.currency"
-                :editable="turn.id === liveCatalogTurn && !working"
-                @edit="editProduct"
-                @add="editProduct(null)"
-              />
-              <p>{{ turn.text }}</p>
-            </div>
-          </template>
+      <DvStoreFrame
+        v-if="storeStage && brand"
+        v-show="mdAndUp || view === 'store'"
+        :brand="brand"
+        :domain="channel?.webStore?.domain"
+        :src="frameSrc"
+        :steps="buildingSteps(brief)"
+        :opened="opened"
+        :busy="!!working"
+        class="dvs__store"
+        @launch="launchOpen = true"
+      >
+        <template v-if="opened" #actions>
+          <v-btn color="primary" variant="flat" size="small" append-icon="arrow-up-right" :href="storefront('StorefrontHome')" target="_blank" rel="noopener">Visit the store</v-btn>
+        </template>
+      </DvStoreFrame>
 
-          <p v-if="working" class="dvs__working" role="status"><DvOrbitOrb :size="22" :speed="2.2" />{{ WORKING[working] }}…</p>
-          <div v-else-if="choices.length" class="dvs__choices" role="group" aria-label="Answers to choose from">
-            <v-btn v-for="answer in choices" :key="answer.label" variant="outlined" :prepend-icon="answer.icon" class="dvs__choice" @click="choose(answer)">{{ answer.label }}</v-btn>
-          </div>
-        </div>
-
-        <div class="dvs__write">
-          <MpAlert v-if="!maker.kept" tone="warning" class="mb-2">This browser has no room left, so this store will be gone after a reload. Remove a photo, or delete a store you started earlier.</MpAlert>
-          <DvStoreComposer ref="composer" v-model="message" label="Message Da Vinci" placeholder="Reply to Da Vinci" :busy="!!working" :photo-room="MAX_BRIEF_PHOTOS - brief.photos.length" @send="say" />
-        </div>
-      </section>
-
-      <aside v-if="mdAndUp" class="dvs__brief"><DvStoreBrief :brief="brief" :editable="!working" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></aside>
+      <aside v-if="mdAndUp && !storeStage" class="dvs__brief"><DvStoreBrief :brief="brief" :editable="!working" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></aside>
     </div>
 
     <DvBrandBook v-if="book" v-model="bookOpen" :brand="book" />
     <DvStoreProductDrawer v-if="brief" v-model="productOpen" :brief="brief" :item="product" @save="saveProduct" @remove="removeProduct" />
+    <DvStoreLaunch v-if="brief && channel" v-model="launchOpen" :brief="brief" :domain="channel.webStore!.domain" :payments="payments" @launch="launch" @read="readPage" />
     <MpConfirmDialog
       :model-value="!!deleting"
       :title="`Delete ${deleting ? briefTitle(deleting) : ''}?`"
-      message="The brief, its brand and its photos go from this browser. This can’t be undone."
+      :message="deletes"
       confirm-label="Delete"
       danger
       @update:model-value="deleting = null"
@@ -459,13 +534,20 @@ const progress = computed(() => {
   padding: var(--mp-space-8) var(--mp-space-24) var(--mp-space-24);
 }
 
+/* The conversation, with the brief as a row above it where there is no room beside. */
+.dvs__dock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-8);
+  min-width: 0;
+  min-height: 0;
+}
+
 /* As tall as what has been said, up to the window: a new conversation is not an empty page. */
 .dvs__talk {
   display: flex;
   flex-direction: column;
-  align-self: start;
-  min-width: 0;
-  max-height: 100%;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-card-radius);
@@ -497,6 +579,7 @@ const progress = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mp-space-6);
+  margin-bottom: var(--mp-space-8);
 }
 
 .dvs__sent img {
@@ -549,6 +632,75 @@ const progress = computed(() => {
   overflow-y: auto;
 }
 
+/* ── The brief as one row: on a phone, and wherever the store has the page ── */
+.dvs__fold {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dvs__fold-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-10);
+  width: 100%;
+  min-height: var(--mp-space-48);
+  padding: 0 var(--mp-space-12);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-radius-12);
+  background: var(--surface-primary);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--mp-fontSize-14);
+  cursor: pointer;
+}
+
+.dvs__fold-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dvs__fold-title {
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.dvs__fold-state {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-13);
+}
+
+/* Over the conversation, not pushing it: it is read and closed again. */
+.dvs__fold-panel {
+  position: absolute;
+  top: calc(100% + var(--mp-space-4));
+  right: 0;
+  left: 0;
+  z-index: 2;
+  max-height: 70dvh;
+  overflow-y: auto;
+  border-radius: var(--mp-component-card-radius);
+  box-shadow: var(--mp-shadow-lg);
+}
+
+/* ── The store: the conversation docks beside it ── */
+.dvs__shape--store {
+  grid-template-columns: var(--mp-layout-storeMakerDockWidth) minmax(0, 1fr);
+  gap: var(--mp-space-16);
+  padding: 0 var(--mp-space-16) var(--mp-space-16);
+}
+
+.dvs__shape--store .dvs__talk {
+  flex: 1;
+}
+
+.dvs__shape--store .dvs__thread {
+  padding: var(--mp-space-16);
+}
+
+.dvs__shape--store .dvs__thread > :first-child {
+  margin-top: auto;
+}
+
 @media (max-width: 959px) {
   .dvs__shape {
     display: flex;
@@ -557,10 +709,15 @@ const progress = computed(() => {
     padding: 0 var(--mp-space-12) var(--mp-space-12);
   }
 
-  .dvs__talk {
+  .dvs__dock,
+  .dvs__talk,
+  .dvs__store {
     flex: 1;
-    align-self: stretch;
-    min-height: 0;
+  }
+
+  .dvs__views {
+    flex-shrink: 0;
+    align-self: center;
   }
 
   /* On a phone the message box stays at the foot; a short conversation sits right above it. */
@@ -574,55 +731,6 @@ const progress = computed(() => {
 
   .dvs__write {
     padding: 0 var(--mp-space-8) var(--mp-space-8);
-  }
-
-  .dvs__fold {
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .dvs__fold-row {
-    display: flex;
-    align-items: center;
-    gap: var(--mp-space-10);
-    width: 100%;
-    min-height: var(--mp-space-48);
-    padding: 0 var(--mp-space-12);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--mp-radius-12);
-    background: var(--surface-primary);
-    color: var(--on-surface);
-    font: inherit;
-    font-size: var(--mp-fontSize-14);
-    cursor: pointer;
-  }
-
-  .dvs__fold-row:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-
-  .dvs__fold-title {
-    font-weight: var(--mp-fontWeight-semibold);
-  }
-
-  .dvs__fold-state {
-    margin-left: auto;
-    color: var(--text-muted);
-    font-size: var(--mp-fontSize-13);
-  }
-
-  /* Over the conversation, not pushing it: it is read and closed again. */
-  .dvs__fold-panel {
-    position: absolute;
-    top: calc(100% + var(--mp-space-4));
-    right: 0;
-    left: 0;
-    z-index: 2;
-    max-height: 70dvh;
-    overflow-y: auto;
-    border-radius: var(--mp-component-card-radius);
-    box-shadow: var(--mp-shadow-lg);
   }
 }
 

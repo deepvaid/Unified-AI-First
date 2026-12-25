@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -27,11 +27,13 @@ import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
 import { checkoutLookVars, shownExpress } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { STORE_SHOWN } from '@/storeMaker/madeStores'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import { useDemoStores } from '@/stores/useDemoStores'
 import StorefrontHeader from './StorefrontHeader.vue'
+import StorefrontHome from './StorefrontHome.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
 import { useCheckoutSettings } from './storefrontCheckoutSettings'
@@ -74,7 +76,14 @@ function link(href: string): string {
 }
 
 const channel = computed(() => found.value!)
-const theme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
+// A store Da Vinci made is not open until its merchant opens it. Until then shoppers read that it is opening
+// soon; the frame beside the conversation (`?preview=davinci`) shows all of it. Read once: the shopper's links
+// inside the frame do not carry the query on.
+const inDaVinciFrame = route.query.preview === 'davinci' && window.self !== window.top
+onMounted(() => { if (inDaVinciFrame) window.parent.postMessage(STORE_SHOWN, window.location.origin) })
+const unopened = computed(() => !!found.value?.webStore?.unopened && !inDaVinciFrame)
+const ownTheme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
+const theme = computed(() => (unopened.value ? undefined : ownTheme.value))
 const chrome = computed(() => storefronts.chromeFor(channel.value))
 const currency = computed(() => found.value?.webStore?.currency ?? maropay.account?.currency ?? 'USD')
 // Kronor are shown whole ("586 kr" for 585,90): only the display is rounded, the order keeps the exact amount.
@@ -172,7 +181,7 @@ const chatbot = computed(() => (demo.value ? chatbots.onStorefront(channelId.val
 // On the checkout, the look the store's checkout builder gives it (its Background layer) goes
 // over the theme's: only what the merchant set there, so the rest stays the theme's.
 const themeVars = computed(() => ({
-  ...storefrontThemeVars(theme.value?.styles),
+  ...storefrontThemeVars(ownTheme.value?.styles),
   ...storefrontControlVars(theme.value?.styles),
   ...(minimal.value ? checkoutLookVars(checkoutSettings.value.look) : {}),
 }))
@@ -185,21 +194,24 @@ const themeVars = computed(() => ({
     <div class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
       <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
       <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
-      <StorefrontHeader :torqline="torqline" />
+      <StorefrontHome v-if="unopened" class="sf-body" />
+      <template v-else>
+        <StorefrontHeader :torqline="torqline" />
 
-      <div class="sf-body">
-        <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
-        <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
-        <RouterView />
-      </div>
+        <div class="sf-body">
+          <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
+          <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
+          <RouterView />
+        </div>
 
-      <StorefrontFooter />
+        <StorefrontFooter />
 
-      <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
-      <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
+        <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
+        <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
 
-      <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
-      <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
+        <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
+        <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
+      </template>
     </div>
   </v-theme-provider>
 

@@ -12,7 +12,7 @@ import { IDEAS } from './ideas.ts'
 function brief(idea: string, over: Partial<StoreBrief> = {}): StoreBrief {
   return {
     id: 'b1', accountId: '1', createdAt: '2026-12-24T10:00:00Z', updatedAt: '2026-12-24T10:00:00Z', idea, ...readIdea(idea),
-    wish: '', photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, done: [], turns: [], ...over,
+    wish: '', photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, store: null, done: [], turns: [], ...over,
   }
 }
 
@@ -32,6 +32,9 @@ test('the first message is read for what it says, and nothing else', () => {
   assert.deepEqual(read(IDEAS[10]!), [null, 'general', '', null, null])
   assert.deepEqual(read(IDEAS[17]!), [null, 'stationery', 'notebooks and planners', 'Students', 'clean'])
   assert.deepEqual(read(IDEAS[19]!), [null, 'art', 'art prints', 'People with a bare wall', 'bold'])
+  assert.deepEqual(read('Natural dog treats for picky eaters, called Good Sit').slice(0, 4), ['Good Sit', 'pets', 'natural dog treats', 'Picky eaters'], 'the name is not one of the buyers')
+  assert.equal(read('My brother and I build armchairs and nightstands for people in small flats')[2], 'armchairs and nightstands')
+  assert.equal(read('I want to create a store for candles')[2], 'candles')
 })
 
 test('one question at a time, never one already settled, never one the message answered', () => {
@@ -46,7 +49,8 @@ test('one question at a time, never one already settled, never one the message a
   drawn.brand = brandFor(drawn)
   assert.equal(nextQuestion(drawn), 'approve')
   assert.equal(nextQuestion({ ...drawn, done: ['brand'] }), 'products', 'then the catalog')
-  assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog'] }), null)
+  assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog'] }), 'launch', 'then whether to open the store')
+  assert.equal(nextQuestion({ ...drawn, done: ['brand', 'catalog', 'store'] }), null)
 })
 
 test('the brief panel: done, now, later', () => {

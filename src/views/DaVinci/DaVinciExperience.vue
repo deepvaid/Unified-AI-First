@@ -87,6 +87,7 @@ const inputText = ref('')
 // appear only while the text field had focus.
 const STARTERS: DvQuickReply[] = [
   { label: 'Show me around', value: 'Show me around', icon: 'route' },
+  { label: 'Open a new store', value: 'Open a new store', icon: 'store' },
   { label: 'How’s revenue this week?', value: "How's revenue this week?", icon: 'trending-up' },
   { label: 'What needs my attention today?', value: 'What needs my attention today?', icon: 'list-checks' },
   { label: 'Draft a flash sale campaign for my VIPs', value: 'Draft a flash sale campaign for my VIP customers', icon: 'megaphone' },

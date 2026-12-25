@@ -28,13 +28,14 @@ import { localDateKey } from '@/maropay/model'
 import { DEFAULT_SELF_SERVICE } from '@/subscriptions/settings'
 import { checkoutProfile } from '@/storefront/checkoutProfile'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
-import type { DemoStoreBlueprint, DemoStoreId, StoreSnapshot } from '@/storefront/demoStores'
+import type { DemoStoreBlueprint, BlueprintId, StoreSnapshot } from '@/storefront/demoStores'
 import {
   clearInstalled, currentBlueprintId, historyFor, installedSlot, isSeedStale, readInstalled, snapshotFor, writeInstalled,
 } from '@/storefront/demoStores/install'
 import { applySummary, restoreMessage, restoreParts, restoreSummary, themeFacts } from '@/storefront/demoStores/summary'
 import type { RestoreFacts } from '@/storefront/demoStores/summary'
 import { CREATED_STORES_KEY, readCreatedStores, storeKeys } from '@/storefront/createdStores'
+import { forgetMade, isMadeId } from '@/storeMaker/madeStores'
 
 // Applying a theme from the library to a store, and putting a store back as it
 // started ("Restore original store"). A demo store is a blueprint
@@ -147,7 +148,7 @@ export const useDemoStores = defineStore('demoStores', () => {
    * Applying the theme the store started from is a restore. False when the store
    * cannot take a theme, or the browser refused to remember it.
    */
-  function apply(channelId: string, blueprintId: DemoStoreId): boolean {
+  function apply(channelId: string, blueprintId: BlueprintId): boolean {
     const channel = channelOf(channelId)
     if (!channel || !canApplyTheme(channel)) return false
     if (blueprintId === channel.webStore?.blueprint?.original) return restore(channelId)
@@ -225,10 +226,13 @@ export const useDemoStores = defineStore('demoStores', () => {
   function remove(channelId: string): boolean {
     const channel = channelOf(channelId)
     if (!channel || !salesChannels.isCreatedStore(channelId)) return false
+    const original = channel.webStore?.blueprint?.original
     empty(channel)
     const storage = browserStorage()
     for (const key of storeKeys(storage, channelId)) storage?.removeItem(key)
     salesChannels.deleteCreatedStore(channelId)
+    // Last: until the store is off the list, it still names what it was made from.
+    if (isMadeId(original)) forgetMade(original)
     revision.value++
     return true
   }
@@ -286,7 +290,7 @@ export const useDemoStores = defineStore('demoStores', () => {
   }
 
   /** What applying `blueprintId` to the store does, one line each, for its confirm dialog. Empty when it cannot. */
-  function applyPreview(channelId: string, blueprintId: DemoStoreId): string[] {
+  function applyPreview(channelId: string, blueprintId: BlueprintId): string[] {
     const channel = channelOf(channelId)
     if (!channel || !canApplyTheme(channel)) return []
     const blueprint = demoStoreFor(blueprintId)

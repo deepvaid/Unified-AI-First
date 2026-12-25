@@ -88,7 +88,7 @@ export function paletteFrom(main: string, pop?: string | null): Palette {
 /** The colours people say, with the shade meant. Longer names first: "navy blue" is navy, not blue. */
 const NAMED: readonly [name: string, hex: string][] = [
   ['Terracotta', '#b5472b'], ['Burnt orange', '#c2531b'], ['Forest green', '#1d5a34'], ['Navy', '#172a5a'], ['Midnight', '#172a45'],
-  ['Cobalt', '#2438c9'], ['Royal blue', '#2347c5'], ['Sky blue', '#6db7ea'], ['Periwinkle', '#a9b3f0'], ['Teal', '#0f766e'], ['Turquoise', '#1aa6a0'],
+  ['Cobalt', '#2438c9'], ['Royal blue', '#2347c5'], ['Sky blue', '#6db7ea'], ['Periwinkle', '#a9b3f0'], ['Powder blue', '#8fb4cc'], ['Light blue', '#9cc9ea'], ['Denim', '#4a6f96'], ['Teal', '#0f766e'], ['Turquoise', '#1aa6a0'],
   ['Emerald', '#12a573'], ['Mint', '#a5e0c5'], ['Sage', '#7d9680'], ['Olive', '#6b6b2a'], ['Lime', '#c6e63a'], ['Mustard', '#e3a21a'], ['Butter', '#f7e08a'], ['Gold', '#c79a3b'],
   ['Apricot', '#f0a56b'], ['Peach', '#f7b999'], ['Coral', '#ff6f59'], ['Hot pink', '#ff2e88'], ['Blush', '#f3c6c4'], ['Magenta', '#c81e78'],
   ['Crimson', '#cc2f45'], ['Burgundy', '#6d1a2f'], ['Claret', '#5e1428'], ['Rust', '#9c4221'], ['Lavender', '#b9a5e6'], ['Lilac', '#c8b1e4'], ['Plum', '#6d28a8'],
@@ -167,21 +167,28 @@ export function mainColors(pixels: ArrayLike<number>, count = 4): string[] {
   return picked.map(({ r, g, b }) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`)
 }
 
-/** The colours of several photos as one list: each photo's strongest first, near-twins once. */
-export function colorsTogether(photos: readonly (readonly string[])[], count = 5): string[] {
-  const list: string[] = []
-  for (let rank = 0; rank < Math.max(0, ...photos.map((colors) => colors.length)); rank++) {
-    for (const colors of photos) {
-      const hex = colors[rank]
-      if (hex && list.length < count && list.every((other) => hueGap(other, hex) >= 14 || Math.abs(hsl(other)[2] - hsl(hex)[2]) >= 0.14 || Math.abs(hsl(other)[1] - hsl(hex)[1]) >= 0.25)) list.push(hex)
-    }
-  }
-  return list
-}
-
 const chromaOf = (hex: string): number => {
   const [, s, l] = hsl(hex)
   return s * (1 - Math.abs(2 * l - 1))
+}
+
+/**
+ * The colours of several photos as one list, strongest first. A colour unlike the others keeps its
+ * place even when it is second or third in its own photo: one blue vase among orange mugs is what
+ * makes the shop's colours a pair.
+ */
+export function colorsTogether(photos: readonly (readonly string[])[], count = 5): string[] {
+  const all: string[] = []
+  for (let rank = 0; rank < Math.max(0, ...photos.map((colors) => colors.length)); rank++) {
+    for (const colors of photos) {
+      const hex = colors[rank]
+      if (hex && all.every((other) => hueGap(other, hex) >= 14 || Math.abs(hsl(other)[2] - hsl(hex)[2]) >= 0.14 || Math.abs(hsl(other)[1] - hsl(hex)[1]) >= 0.25)) all.push(hex)
+    }
+  }
+  const unlike: string[] = []
+  for (const hex of all) if (unlike.length < 3 && chromaOf(hex) >= 0.2 && unlike.every((other) => hueGap(other, hex) >= 60)) unlike.push(hex)
+  const kept = new Set([...unlike, ...all.filter((hex) => !unlike.includes(hex)).slice(0, count - unlike.length)])
+  return all.filter((hex) => kept.has(hex))
 }
 
 /** Two of a photo's colours that can stand beside each other without one passing for the other. */

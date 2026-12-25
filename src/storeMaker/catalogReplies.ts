@@ -9,7 +9,7 @@ import {
   describePlainly, describeSet, isMany, listed, placePhotos, priceText, readCatalog, setItem, startCatalog, suggestSet, thinkingAloud, understood, withoutPrice,
   type CatalogItem, type CatalogReading,
 } from './catalog.ts'
-import { AGAIN, CATALOG_DONE, CATALOG_NOT_FOLLOWED, approves, ask, isEverything, notNow, openCatalog, saysAllDone } from './conversation.ts'
+import { AGAIN, CATALOG_NOT_FOLLOWED, approves, CHANGE_WHAT, ask, isEverything, notNow, openCatalog, saysAllDone } from './conversation.ts'
 
 export interface CatalogHelp {
   /** The AI's answer to the catalog task; null when it gave none. */
@@ -95,7 +95,8 @@ const RESTING: Partial<Record<CatalogQuestion, string>> = {
  */
 export async function answerCatalog(brief: StoreBrief, turn: Turn, help: CatalogHelp, aboutBrand: boolean): Promise<StoreBrief | null> {
   const { text } = turn
-  let asking = (brief.asking ?? 'catalog') as CatalogQuestion
+  // With the store made, the talk of products is as it was when the catalog was done.
+  let asking = (brief.asking === null || brief.asking === 'launch' ? 'catalog' : brief.asking) as CatalogQuestion
   const saved = brief.done.includes('catalog')
 
   // Photos, with or without words about them.
@@ -112,10 +113,13 @@ export async function answerCatalog(brief: StoreBrief, turn: Turn, help: Catalog
 
   const context = { kind: brief.kind, asking: asking === 'products' || asking === 'prices' || asking === 'stock' ? asking : ('other' as const), id: () => help.id('p') }
   // "Later", "I have no idea yet": nothing to read, though the words could pass for a product.
-  const resting = asking !== 'catalog' && asking !== 'set' && !photos.length && notNow(text) && !/\d/.test(text)
+  // "That's everything" before the end: nothing more to say to this question, so on to the next.
+  const resting = asking !== 'catalog' && asking !== 'set' && !photos.length && (notNow(text) || saysAllDone(text)) && !/\d/.test(text)
   if (resting) return onward(settle(current, asking), help, RESTING[asking] ?? '')
   if (/^\W*add (?:another|a new|one more)(?: product| one)?\W*$/i.test(text)) return say(settle({ ...brief, asking: 'products' }, 'products'), help, 'What is it, and what does it cost?')
-  if (aboutBrand && !photos.length && !/\d/.test(text)) return null
+  // "Try again" is about the brand anywhere but here, where only the store is left to make.
+  const retry = asking === 'catalog' && /\b(?:try|make it) again\b/i.test(text)
+  if (aboutBrand && !retry && !photos.length && !/\d/.test(text)) return null
   const reading = readCatalog(text, current.catalog, context)
 
   // "That's everything", said to the offer of a set: no set, and the catalog is done.
@@ -151,7 +155,11 @@ export async function answerCatalog(brief: StoreBrief, turn: Turn, help: Catalog
   }
 
   if (understood(reading)) {
-    const priced = { ...current, catalog: reading.items, currency: reading.currency ?? current.currency }
+    // The merchant's first products, in place of Da Vinci's guess or of none: the photos sent before go to them.
+    const first = current.catalog.every((item) => item.guess) && !reading.removed.length
+    const loose = first ? current.photos.filter((photo) => !reading.items.some((item) => item.photoIds.includes(photo.id))) : []
+    const items = loose.length ? placePhotos(reading.items, loose).items : reading.items
+    const priced = { ...current, catalog: items, currency: reading.currency ?? current.currency }
     const settled = reading.items.some((item) => !item.guess) ? settle(priced, 'products') : priced
     const catalog = await described(settled, text, help, false)
     // A set follows its parts out; one whose parts changed price keeps its own.
@@ -162,13 +170,15 @@ export async function answerCatalog(brief: StoreBrief, turn: Turn, help: Catalog
 
   if (photos.length) return afterChange({ ...current, catalog: await described(current, text, help, false) }, help, photoWords, saved)
 
+  if (saved && /\bchange (?:something|a few things|it)\b/i.test(text)) return say(brief, help, CHANGE_WHAT)
   if (asking === 'catalog' && isEverything(text)) {
     const missing = withoutPrice(brief.catalog.filter((item) => !item.parts))
     if (missing.length) {
       const reopened = { ...brief, settled: brief.settled.filter((question) => question !== 'prices'), asking: 'prices' as const }
       return say(reopened, help, `Almost: the store can’t open with a product that has no price. ${ask('prices', reopened)}`)
     }
-    return say({ ...current, asking: null, offer: null, done: [...new Set([...brief.done, 'catalog' as const])] }, help, CATALOG_DONE)
+    // The store comes next: the caller builds it, and says so.
+    return { ...current, asking: 'launch', offer: null, done: [...new Set([...brief.done, 'catalog' as const])] }
   }
   if (aboutBrand) return null
 
@@ -189,7 +199,7 @@ const moneyFor = (text: string): number | null => {
 
 /** After a change: the next question, or, once the catalog is saved, only what was done. */
 function afterChange(brief: StoreBrief, help: CatalogHelp, said: string, saved: boolean): StoreBrief {
-  return saved && !withoutPrice(brief.catalog).length ? say({ ...brief, asking: null }, help, said) : onward(saved ? { ...brief, done: brief.done.filter((stage) => stage !== 'catalog') } : brief, help, said)
+  return saved && !withoutPrice(brief.catalog).length ? say({ ...brief, asking: 'launch' }, help, said) : onward(saved ? { ...brief, done: brief.done.filter((stage) => stage !== 'catalog'), settled: brief.settled.filter((question) => question !== 'prices') } : brief, help, said)
 }
 
 /** After the merchant changed a product by hand: moves on when that answered what was asked, and says nothing when it did not. */

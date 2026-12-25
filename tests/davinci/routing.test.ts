@@ -316,6 +316,23 @@ for (const [prompt, places] of wayPrompts) {
   })
 }
 
+const storePrompts = [
+  'Open a new store', 'I want to open a store for handmade candles', 'Can you create an online shop for my pottery?', 'help me set up a small web store', 'build me a webshop',
+  'How do I start a store?', 'I want to start selling candles', 'Hey Da Vinci, make another store', 'help me sell my mugs online',
+]
+for (const prompt of storePrompts) {
+  test(`a new store: "${prompt}"`, () => {
+    assert.deepEqual(lane(prompt), { lane: 'navigate', places: ['da-vinci/store-maker'] })
+  })
+}
+
+test('what only mentions a store is not a request for a new one', () => {
+  for (const prompt of [
+    'Create a segment of store shoppers', 'Send an email about our new store', 'Should I open a second store?', 'What does it cost to open a shop?', 'open my store', 'Where are my stores',
+    'Create a campaign for my store', 'I want to sell more', 'Give this customer a store credit', 'make a coupon for the shop', 'How do I start selling on Amazon?', 'Create a journey for store visitors',
+  ]) assert.notDeepEqual(lane(prompt), { lane: 'navigate', places: ['da-vinci/store-maker'] }, prompt)
+})
+
 test('a softer ask for a page lets a chart or a figure answer first, and is offered the page when they cannot', () => {
   // No profit metric to chart: the page it is on.
   assert.deepEqual(lane('Where do I see profit by channel?'), { lane: 'navigate', places: ['analytics/profit'] })

@@ -94,6 +94,7 @@ const NEW_NAME = /\b(?:(?:call|name) (?:it|us|the (?:shop|store|brand))|(?:chang
 export const aboutBrand = (text: string): boolean =>
   /\b(looks?|colou?rs?|brand(?:ing)?|logo|fonts?|lettering|letters|tagline|slogan|vibe|palette|corners?|headings?)\b/i.test(text)
   || /^\W*(?:can you |could you |please )*(?:make (?:it|everything)(?: (?:a bit|a little|much))? )?(?:bolder|calmer|brighter|darker|lighter|warmer|cooler|punchier|softer|more (?:playful|premium|modern|natural|colou?rful))\b/i.test(text)
+  || (/\b(?:make|turn|paint|do) (?:it|everything|the (?:shop|store|page|site))\b/i.test(text) && colorsNamedIn(text).length > 0)
   || wantsAnotherLook(text) || NEW_NAME.test(text)
 
 const MOVES: readonly { word: RegExp; said: string; by: { saturation?: number; lightness?: number } }[] = [
