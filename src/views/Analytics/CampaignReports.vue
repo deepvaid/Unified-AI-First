@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { delivered } from '@/marketing/campaignRates'
+import { clickRate, delivered, deliveryRate, formatRate, openRate } from '@/marketing/campaignRates'
 import { useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
@@ -41,7 +41,7 @@ const headers = [
   { title: 'Sent', key: 'metrics.sent', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Delivered', key: 'delivered', value: (c: Campaign) => delivered(c.metrics.sent), align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Opens', key: 'metrics.opens', align: 'end' as const, hideBelow: 'sm' as const },
-  { title: 'Clicks', key: 'metrics.clicks', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Clicks', key: 'metrics.clicks', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Bounces', key: 'bounces', value: (c: Campaign) => c.metrics.sent - delivered(c.metrics.sent), align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Total Revenue', key: 'metrics.revenue', align: 'end' as const },
 ]
@@ -84,6 +84,16 @@ const shownRows = computed(() => matchingRows(filteredCampaigns.value, headers, 
 /** A campaign that has sent nothing yet has no figures: a dash, not a zero. */
 const figure = (c: Campaign, value: string | number, none = '--') => (c.metrics.sent > 0 ? value : none)
 
+// Each rate stands under the count it is worked out from, by the one definition the campaign's own report
+// and the Email Campaigns list use (src/marketing/campaignRates.ts). Columns sort by the count.
+const rates = {
+  delivered: (c: Campaign) => formatRate(deliveryRate(c.metrics.sent)),
+  opens: (c: Campaign) => formatRate(openRate(c.metrics)),
+  clicks: (c: Campaign) => formatRate(clickRate(c.metrics)),
+}
+/** On a phone, where the Opens and Clicks columns are gone, both rates stand under the name. */
+const foldedRates = (c: Campaign) => (c.metrics.sent > 0 && !isVisible('metrics.opens') ? `${rates.opens(c)}\u00a0opened · ${rates.clicks(c)}\u00a0clicked` : '')
+
 function exportCsv() {
   downloadCsv('campaign-reports', shownRows.value, [
     { title: 'Campaign Name', value: 'name' },
@@ -95,6 +105,9 @@ function exportCsv() {
     { title: 'Clicks', value: (c) => figure(c, c.metrics.clicks, '') },
     { title: 'Bounces', value: (c) => figure(c, c.metrics.sent - delivered(c.metrics.sent), '') },
     { title: 'Total Revenue', value: (c) => figure(c, c.metrics.revenue, '') },
+    { title: 'Delivery Rate', value: (c) => figure(c, rates.delivered(c), '') },
+    { title: 'Open Rate', value: (c) => figure(c, rates.opens(c), '') },
+    { title: 'Click Rate', value: (c) => figure(c, rates.clicks(c), '') },
   ])
   toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
@@ -104,7 +117,7 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Campaign Reports"
-      :subtitle="`${store.campaigns.length} campaigns`"
+      :subtitle="`${store.campaigns.length} campaigns. Open and click rates are out of the emails delivered.`"
     >
       <template #actions>
         <MpDateRangeSelect v-model="dateRange" />
@@ -141,15 +154,25 @@ function exportCsv() {
         <template v-slot:item.name="{ item }">
           <router-link :to="reportLink(item)" class="mp-link" :class="{ 'text-break': !isVisible('status') }" @click.stop>{{ item.name }}</router-link>
           <!-- What has no room for its own column is said here. -->
+          <div v-if="foldedRates(item)" class="text-caption text-medium-emphasis">{{ foldedRates(item) }}</div>
           <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="campaign" size="sm" /></div>
         </template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
         <template v-slot:[`item.metrics.sent`]="{ item }">{{ figure(item, item.metrics.sent.toLocaleString('en-US')) }}</template>
-        <template v-slot:item.delivered="{ item }">{{ figure(item, delivered(item.metrics.sent).toLocaleString('en-US')) }}</template>
-        <template v-slot:[`item.metrics.opens`]="{ item }">{{ figure(item, item.metrics.opens.toLocaleString('en-US')) }}</template>
-        <template v-slot:[`item.metrics.clicks`]="{ item }">{{ figure(item, item.metrics.clicks.toLocaleString('en-US')) }}</template>
+        <template v-slot:item.delivered="{ item }">
+          {{ figure(item, delivered(item.metrics.sent).toLocaleString('en-US')) }}
+          <div v-if="item.metrics.sent > 0" class="text-caption text-medium-emphasis mp-money">{{ rates.delivered(item) }}</div>
+        </template>
+        <template v-slot:[`item.metrics.opens`]="{ item }">
+          {{ figure(item, item.metrics.opens.toLocaleString('en-US')) }}
+          <div v-if="item.metrics.sent > 0" class="text-caption text-medium-emphasis mp-money">{{ rates.opens(item) }}</div>
+        </template>
+        <template v-slot:[`item.metrics.clicks`]="{ item }">
+          {{ figure(item, item.metrics.clicks.toLocaleString('en-US')) }}
+          <div v-if="item.metrics.sent > 0" class="text-caption text-medium-emphasis mp-money">{{ rates.clicks(item) }}</div>
+        </template>
         <template v-slot:item.bounces="{ item }">{{ figure(item, (item.metrics.sent - delivered(item.metrics.sent)).toLocaleString('en-US')) }}</template>
         <template v-slot:[`item.metrics.revenue`]="{ item }">{{ figure(item, formatCurrency(item.metrics.revenue)) }}</template>
         <template #no-data>
