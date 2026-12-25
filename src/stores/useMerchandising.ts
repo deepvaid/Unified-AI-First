@@ -23,7 +23,8 @@ import { CATALOGUE } from '@/business/catalogue'
 import { productArt } from '@/business/productArt'
 import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
-import { formatSyncTime, merchandisingHealth } from '@/utils/merchandisingChannels'
+import { formatSyncTime, merchandisingHealth, syncsOf } from '@/utils/merchandisingChannels'
+import { inSampleCollection } from '@/merchandising/sampleCollections'
 import { optionKind } from '@/storefront/variants'
 import type { PromoCardItem } from '@/merchandising/promoCards'
 import { newContentSource, sampleContentSources, type ContentField, type ContentKind, type ContentSource } from '@/merchandising/contentSearch'
@@ -252,7 +253,7 @@ export interface SyncInfo {
   catalogCount: number
   lastFullSync: string
   lastDeltaSync: string
-  feedStatus: 'healthy' | 'delayed' | 'failed'
+  feedStatus: 'healthy' | 'failed'
 }
 
 export interface MerchAnalytics {
@@ -471,7 +472,7 @@ const fashionRecommendationEngines: RecommendationEngine[] = withChannel<Recomme
 ])
 
 const fashionPinningRules: PinningRule[] = withChannel<PinningRule>(FASHION_CHANNEL_ID, [
-  { id: 'fpin1', collectionId: 'fc1', pinnedProductIds: ['fp1', 'fp3'], updatedAt: 'May 16, 2026' },
+  { id: 'fpin1', collectionId: 'fc3', pinnedProductIds: ['fp1', 'fp3'], updatedAt: 'May 16, 2026' },
 ])
 
 const fashionMerchRules: MerchRule[] = withChannel<MerchRule>(FASHION_CHANNEL_ID, [
@@ -532,23 +533,6 @@ const blacklistedProducts: BlacklistedProduct[] = [
   { id: 'bp1', channelId: DEFAULT_CHANNEL_ID, productId: 'p23', active: true },
   { id: 'bp2', channelId: DEFAULT_CHANNEL_ID, productId: 'p31', active: false },
 ]
-
-const syncInfoByChannel: Record<string, SyncInfo> = {
-  [DEFAULT_CHANNEL_ID]: {
-    channelId: DEFAULT_CHANNEL_ID,
-    catalogCount: 4823,
-    lastFullSync: 'May 19, 2026 at 4:22 PM',
-    lastDeltaSync: 'May 19, 2026 at 6:05 PM',
-    feedStatus: 'healthy',
-  },
-  [FASHION_CHANNEL_ID]: {
-    channelId: FASHION_CHANNEL_ID,
-    catalogCount: 612,
-    lastFullSync: 'May 18, 2026 at 11:40 PM',
-    lastDeltaSync: 'May 19, 2026 at 5:12 PM',
-    feedStatus: 'delayed',
-  },
-}
 
 function buildAnalytics(
   scale = 1,
@@ -735,16 +719,16 @@ function seedCampaigns(channelId: string): CollectionCampaign[] {
       rule('camp1-r4', 'promo', 'Free gift wrapping', ['c14'], -10, 9),
     ]),
     campaign('camp2', 'New Year clearance', true, 11, 24, [
-      rule('camp2-r1', 'pinning', 'Sale', ['c11'], 11, 24, ['p6', 'p8']),
+      rule('camp2-r1', 'pinning', 'Sale', ['c11'], 11, 24, ['p6', 'p10']),
       rule('camp2-r2', 'merchandising', 'Bury full-price items', ['c11', 'c1'], 11, 24),
     ]),
     campaign('camp3', 'Spring launch', true, 40, 70),
     campaign('camp4', 'Loyalty week', false, -2, 12, [rule('camp4-r1', 'promo', 'Members save 15%', ['c1', 'c4'], -2, 12)]),
     campaign('camp5', 'Black Friday', false, -32, -18, [
-      rule('camp5-r1', 'pinning', 'Sale', ['c11'], -32, -18, ['p4', 'p5', 'p6']),
+      rule('camp5-r1', 'pinning', 'Sale', ['c11'], -32, -18, ['p4', 'p7', 'p6']),
       rule('camp5-r2', 'merchandising', 'Boost doorbusters', ['c11'], -32, -18),
     ]),
-    campaign('camp6', 'Back to school', false, -130, -100, [rule('camp6-r1', 'pinning', 'New arrivals', ['c10'], -130, -100, ['p11', 'p13'])]),
+    campaign('camp6', 'Back to school', false, -130, -100, [rule('camp6-r1', 'pinning', 'New arrivals', ['c10'], -130, -100, ['p5', 'p13'])]),
     campaign('camp7', 'Summer sale', false, -190, -170, [rule('camp7-r1', 'merchandising', 'Promote summer range', ['c4'], -190, -170)]),
   ]
 }
@@ -768,6 +752,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const activeChannelId = ref('')
 
   function setActiveChannel(channelId: string) {
+    keepStore(channelId)
     activeChannelId.value = channelId
   }
 
@@ -1024,11 +1009,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   /**
    * The products a collection shows. A collection of the store's own catalogue holds the products
-   * in it; one made here, or a sample store's, stands for the whole catalogue.
+   * in it, a sample store's the ones its name says; one made here stands for the whole catalogue.
    */
   function collectionProducts(collectionId: string): MerchProduct[] {
     const name = isCatalogueCollection(collectionId) ? collectionList.value.find((c) => c.id === collectionId)?.name : undefined
-    return name ? merchProductList.value.filter((p) => p.tags.includes(name)) : merchProductList.value
+    if (name) return merchProductList.value.filter((p) => p.tags.includes(name))
+    return inSampleCollection(collectionId, merchProductList.value) ?? merchProductList.value
   }
   /**
    * The products a store's Merchandising holds: the published ones its shop sells. On the shared
@@ -1190,28 +1176,19 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   /** A store with nothing sold has no report: it is never shown another store's numbers. */
   const noReport = computed(() => !!activeChannelId.value && reportFor(activeChannelId.value) === null)
 
+  /** The active store's sync, as every Merchandising page states it (src/merchandising/syncHealth.ts). */
   const syncInfo = computed<SyncInfo>(() => {
-    if (!ownData.value) {
-      const written = syncInfoByChannel[activeChannelId.value]
-      const channel = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)
-      const health = channel ? merchandisingHealth(channel) : 'healthy'
-      // The products indexed are the ones Data preview lists, and a channel whose sync has failed says so here too.
-      // The channel's own record says when it last synced, as Connection & sync does.
-      const at = channel?.merchandising?.lastSyncAt
-      const when = at ? formatSyncTime(at) : 'Not synced yet'
-      return {
-        channelId: activeChannelId.value,
-        // A store with no sync written for it had its full sync when it was connected.
-        lastFullSync: written?.lastFullSync ?? when,
-        lastDeltaSync: at ? when : written?.lastDeltaSync ?? when,
-        catalogCount: merchProductList.value.length,
-        feedStatus: health === 'error' ? 'failed' : health === 'warning' ? 'delayed' : written?.feedStatus ?? 'healthy',
-      }
+    const channel = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)
+    const { last, full } = channel ? syncsOf(channel) : {}
+    const when = (at?: string) => (at ? formatSyncTime(at) : 'Not synced yet')
+    return {
+      channelId: activeChannelId.value,
+      // The products indexed are the ones Data preview lists.
+      catalogCount: merchProductList.value.length,
+      lastFullSync: when(full),
+      lastDeltaSync: when(last),
+      feedStatus: channel && merchandisingHealth(channel) !== 'healthy' ? 'failed' : 'healthy',
     }
-    // Its sync is the one that ran when the store was connected.
-    const at = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)?.merchandising?.lastSyncAt
-    const when = at ? formatSyncTime(at) : 'Not synced yet'
-    return { channelId: activeChannelId.value, catalogCount: catalogFor(commerce.products, activeChannelId.value, canApplyTheme(salesChannelsStore.channels.find((c) => c.id === activeChannelId.value))).length, lastFullSync: when, lastDeltaSync: when, feedStatus: 'healthy' }
   })
 
   // ── What a connected store's storefront reads ─────────────────────────
@@ -1275,8 +1252,21 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     campaigns: demoRows(allCampaigns),
   }
 
-  /** What a store's lists start from: the search rules and engines of the theme it runs now (none for a blank store). */
+  /** The two sample stores' lists as they start. Their campaigns are dated from today, so only the lists someone changed are kept. */
+  const readRows = (channelId: string): KeptRows => Object.fromEntries(Object.entries(demoLists).map(([name, list]) => [name, list.read(channelId)]))
+  const sampleRows = new Map([DEFAULT_CHANNEL_ID, FASHION_CHANNEL_ID].map((id) => [id, JSON.stringify(readRows(id))]))
+  function changedRows(channelId: string): KeptRows {
+    const rows = readRows(channelId)
+    const sample = sampleRows.get(channelId)
+    if (!sample) return rows
+    const start = JSON.parse(sample) as KeptRows
+    return Object.fromEntries(Object.entries(rows).filter(([name, list]) => JSON.stringify(list) !== JSON.stringify(start[name])))
+  }
+
+  /** What a store's lists start from: a sample store's own, else the search rules and engines of the theme it runs now (none for a blank store). */
   function seededRows(channel: InstallChannel | undefined): KeptRows {
+    const sample = channel && sampleRows.get(channel.id)
+    if (sample) return JSON.parse(sample) as KeptRows
     const seed = channel && readInstalled(channel.id, browserStorage())?.ownRules ? undefined : demoSnapshotOf(channel)?.merchandising
     return { synonyms: seed?.synonyms ?? [], redirects: seed?.redirects ?? [], searchPins: seed?.searchPins ?? [], engines: seed?.engines ?? [] }
   }
@@ -1291,7 +1281,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   }
 
   const keptRows = keepPerChannel('merchandising', 1, isRowLists, {
-    read: (channelId) => Object.fromEntries(Object.entries(demoLists).map(([name, list]) => [name, list.read(channelId)])),
+    read: changedRows,
     take: (channelId, saved) => putRows(channelId, isKeptRows(channelId, saved) ? saved : null, () => seededRows(demoChannelRecord(channelId))),
   })
   const keptSessions = keepPerChannel('merch-sessions', 2, isKeptSessions, {
@@ -1309,8 +1299,15 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     keptRows.attach(channel.id)
     keptSessions.attach(channel.id)
   }
-  // The seeded demo stores (pure: no other store is read for them while this one sets up).
+  // The seeded demo stores and the two sample ones, whose storefronts read these lists too (pure: no other store is read for them while this one sets up).
   for (const channel of DEMO_STORES.map((blueprint) => blueprint.homeChannel)) attachStore(channel)
+  for (const id of sampleRows.keys()) attachStore({ id, name: '' })
+
+  /** Any other store's changes are kept from the moment its Merchandising is opened. */
+  function keepStore(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (channel?.type === 'web_store') attachStore(channel)
+  }
 
   /**
    * Brings a store that can take a theme in with what this browser saved for it,

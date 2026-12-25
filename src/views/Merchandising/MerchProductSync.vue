@@ -4,6 +4,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useMerchandisingStore, type SyncInfo } from '@/stores/useMerchandising'
+import { pipelineOf, type PipelineStage } from '@/merchandising/syncHealth'
 
 const store = useMerchandisingStore()
 const sync = computed(() => store.syncInfo)
@@ -11,18 +12,13 @@ const sync = computed(() => store.syncInfo)
 /** Feed health → general status chip label. */
 const FEED_STATUS_LABELS: Record<SyncInfo['feedStatus'], string> = {
   healthy: 'Active',
-  delayed: 'Pending',
   failed: 'Error',
 }
 
 const feedStatusLabel = computed(() => FEED_STATUS_LABELS[sync.value.feedStatus])
 
-const statusTiles = computed(() => [
-  { label: 'Feed pull', icon: 'rss', status: feedStatusLabel.value },
-  { label: 'Webhooks', icon: 'webhook', status: 'Active' },
-  { label: 'Active sync', icon: 'refresh-cw', status: 'Active' },
-  { label: 'Search engine', icon: 'search', status: 'Active' },
-])
+const STAGE_ICONS: Record<PipelineStage, string> = { 'Feed pull': 'rss', Webhooks: 'webhook', 'Active sync': 'refresh-cw', 'Search engine': 'search' }
+const statusTiles = computed(() => pipelineOf(sync.value.feedStatus === 'healthy').map(({ stage, status }) => ({ label: stage, icon: STAGE_ICONS[stage], status })))
 </script>
 
 <template>
@@ -70,7 +66,9 @@ const statusTiles = computed(() => [
       </div>
       <div class="d-flex align-center ga-2 text-caption text-medium-emphasis mt-4">
         <v-icon size="14">info</v-icon>
-        Syncs run automatically when a product changes. There is nothing to set up here.
+        {{ sync.feedStatus === 'healthy'
+          ? 'Syncs run automatically when a product changes. There is nothing to set up here.'
+          : 'The last sync did not finish. Shoppers still find the products of the last sync that worked.' }}
       </div>
     </v-card>
   </div>

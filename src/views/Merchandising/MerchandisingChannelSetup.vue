@@ -6,14 +6,13 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { catalogFor } from '@/storefront/catalog'
-import { canApplyTheme } from '@/storefront/demoStores'
-import { channelDomain, formatSyncTime, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { channelDomain, formatSyncTime, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel, syncsOf } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
 const salesChannels = useSalesChannelsStore()
+const merch = useMerchandisingStore()
 const toast = useToast()
 const notice = ref('')
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
@@ -28,12 +27,14 @@ function reviewConnection() {
   notice.value = healthy.value ? 'The connection is healthy.' : 'The connection needs attention: the last product sync did not finish.'
 }
 
-function checkSync() {
+const lastSync = computed(() => (channel.value ? syncsOf(channel.value).last : undefined))
+
+function syncNow() {
   if (!healthy.value) return reviewConnection()
-  // On a store shown to prospects the check is a sync of its own, dated now.
-  if (demo.value) salesChannels.connectMerchandising(accountId.value, channelId.value)
-  const count = catalogFor(useCommerceStore().products, channelId.value, canApplyTheme(channel.value)).length
-  notice.value = `${count} ${count === 1 ? 'product is' : 'products are'} in sync.`
+  salesChannels.connectMerchandising(accountId.value, channelId.value)
+  // The products Data preview and Product sync count.
+  const { catalogCount } = merch.syncInfo
+  notice.value = `Synced now: ${catalogCount} ${catalogCount === 1 ? 'product' : 'products'} in search.`
 }
 
 const disconnectDialog = ref(false)
@@ -74,11 +75,11 @@ async function copyJsTag() {
       <div class="setup-grid">
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Provider</span><strong>{{ providerLabel(channel) }}</strong></div>
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Sync health</span><strong>{{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(channel)] }}</strong></div>
-        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ channel.merchandising?.lastSyncAt ? formatSyncTime(channel.merchandising.lastSyncAt) : 'Not connected' }}</strong></div>
+        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ lastSync ? formatSyncTime(lastSync) : 'Not synced yet' }}</strong></div>
       </div>
       <div class="d-flex flex-wrap ga-3 mt-6">
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" @click="reviewConnection">Review connection</v-btn>
-        <v-btn variant="outlined" class="text-none" prepend-icon="package" @click="checkSync">Check product sync</v-btn>
+        <v-btn variant="outlined" class="text-none" prepend-icon="package" @click="syncNow">Sync now</v-btn>
         <v-spacer />
         <v-btn variant="text" color="error" class="text-none" prepend-icon="unplug" @click="disconnectDialog = true">Disconnect</v-btn>
       </div>

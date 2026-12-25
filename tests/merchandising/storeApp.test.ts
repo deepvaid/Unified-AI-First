@@ -32,6 +32,7 @@ const { useMerchandisingStore } = await import('@/stores/useMerchandising')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { catalogFor } = await import('@/storefront/catalog')
 const { recommendFor, searchStore } = await import('@/storefront/search')
+const { formatSyncTime, merchandisingChannels, merchandisingHealth, merchandisingStatus, syncsOf } = await import('@/utils/merchandisingChannels')
 
 const ACCOUNT = '2000290'
 const ATLAS = 'retest-sales-notification'
@@ -90,6 +91,55 @@ test('an engine’s filters decide what the shop recommends', () => {
   const allows = merch.engineAllows(NORTHFOLD, { conditions: [{ id: 'x', action: 'exclude', field: 'Tags', values: ['Women'] }] })
   const row = recommendFor(sold[0]!, sold, { type: 'popular_products' }, allows)
   assert.ok(row.length > 0 && row.every((p) => !p.collections.includes('Women')))
+})
+
+test('every page says the same of a store’s sync, and one that works is never old', () => {
+  const { channels, merch } = startApp()
+  for (const channel of merchandisingChannels(channels.channels, ACCOUNT)) {
+    merch.setActiveChannel(channel.id)
+    assert.equal(merch.syncInfo.feedStatus === 'healthy', merchandisingHealth(channel) === 'healthy', channel.name)
+    assert.equal(merch.syncInfo.catalogCount, merch.merchProductList.length, channel.name)
+    const { last } = syncsOf(channel)
+    if (merchandisingStatus(channel) === 'connected') assert.ok(Date.now() - Date.parse(last!) < 3_600_000, `${channel.name} last synced ${last}`)
+    assert.equal(merch.syncInfo.lastDeltaSync, last ? formatSyncTime(last) : 'Not synced yet')
+  }
+})
+
+test('a sample store keeps its pins, rules and collections after a reload, and leaves the rest as it was', async () => {
+  memory.clear()
+  for (const id of [ATLAS, FASHION, BETA]) {
+    const { merch } = startApp()
+    merch.setActiveChannel(id)
+    const campaigns = merch.campaignList.length
+    const collectionId = merch.collectionList[0]!.id
+    const products = merch.collectionProducts(collectionId).slice(0, 2).map((p) => p.id)
+    const rule = merch.createPinningRule(collectionId)!
+    merch.savePinningRule(rule.id, { collectionId, pinnedProductIds: products })
+    await nextTick()
+    const again = startApp().merch
+    again.setActiveChannel(id)
+    assert.deepEqual(again.getPinningRule(rule.id)?.pinnedProductIds, products, id)
+    assert.equal(again.campaignList.length, campaigns)
+  }
+  // Campaigns are dated from today, so an untouched list is not kept.
+  const kept = [...memory.entries()].filter(([key]) => key.includes(ATLAS) && key.includes('merchandising')).map(([, value]) => Object.keys(JSON.parse(value)))
+  assert.deepEqual(kept, [['pinningRules']])
+  memory.clear()
+})
+
+test('a sample collection holds its own products, and what is pinned in it is one of them', () => {
+  const { merch } = startApp()
+  for (const id of [ATLAS, FASHION]) {
+    merch.setActiveChannel(id)
+    const holds = (collectionId: string) => merch.collectionProducts(collectionId).map((p) => p.id)
+    for (const collection of merch.collectionList) assert.ok(holds(collection.id).length > 0, collection.name)
+    for (const rule of merch.pinningRuleList) for (const pin of rule.pinnedProductIds) assert.ok(holds(rule.collectionId).includes(pin), `${rule.id}: ${pin}`)
+    for (const campaign of merch.campaignList) for (const rule of campaign.rules) for (const pin of rule.pinnedProductIds ?? []) {
+      assert.ok(rule.collectionIds.every((collection) => holds(collection).includes(pin)), `${rule.id}: ${pin}`)
+    }
+  }
+  merch.setActiveChannel(ATLAS)
+  assert.ok(merch.collectionProducts('c5').every((p) => p.category === 'Helmets'))
 })
 
 test('a store that deletes its last colour group keeps none, also after a reload', async () => {

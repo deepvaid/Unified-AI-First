@@ -14,6 +14,7 @@ import type { Category } from '@/business/catalogue'
 import { latestSync } from '@/marketplace/activity'
 import { seededMarketplaceChannels } from '@/marketplace/seeds'
 import { readMarketplaceRecord, writeMarketplaceRecord } from '@/marketplace/storage'
+import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
 export type SalesChannelType = 'web_store' | 'offline_store' | 'marketplace'
 export type SalesChannelStatus = 'connected' | 'needs_setup' | 'draft' | 'sync_issue'
@@ -145,6 +146,10 @@ export const LOCATION_ROLE_LABELS: Record<LocationRole, string> = {
   warehouse: 'Warehouse',
 }
 
+/** The sample channels' activity, moved by whole days so that the newest is from the last day; the gaps stay. */
+const SEED_SHIFT = daysToNow('2026-05-26T06:54:00Z')
+const recently = (stamp: string): string => shiftDays(stamp, SEED_SHIFT).toISOString()
+
 const seedChannels: SalesChannel[] = [
   {
     id: 'retest-sales-notification',
@@ -157,13 +162,13 @@ const seedChannels: SalesChannel[] = [
     description: 'Primary DTC storefront for apparel drops, seasonal campaigns, and unified online commerce.',
     connectedClouds: ['commerce', 'merchandise', 'store_builder'],
     createdAt: '2025-12-19T09:00:00Z',
-    updatedAt: '2026-05-26T06:54:00Z',
-    lastActivityAt: '2026-05-26T06:54:00Z',
+    updatedAt: recently('2026-05-26T06:54:00Z'),
+    lastActivityAt: recently('2026-05-26T06:54:00Z'),
     merchandising: {
       status: 'connected',
       health: 'healthy',
       lastSyncAt: '2026-05-26T06:45:00Z',
-      lastActivityAt: '2026-05-26T06:54:00Z',
+      lastActivityAt: recently('2026-05-26T06:54:00Z'),
     },
     webStore: {
       domain: 'atlas-outfitters.uat.maropost.store',
@@ -183,12 +188,12 @@ const seedChannels: SalesChannel[] = [
     description: 'New Store Builder storefront waiting for merchandising setup.',
     connectedClouds: ['commerce', 'store_builder'],
     createdAt: '2026-03-12T13:35:00Z',
-    updatedAt: '2026-05-25T03:10:00Z',
-    lastActivityAt: '2026-05-25T03:10:00Z',
+    updatedAt: recently('2026-05-25T03:10:00Z'),
+    lastActivityAt: recently('2026-05-25T03:10:00Z'),
     merchandising: {
       status: 'setup_required',
       health: 'warning',
-      lastActivityAt: '2026-05-25T03:10:00Z',
+      lastActivityAt: recently('2026-05-25T03:10:00Z'),
     },
     webStore: {
       domain: 'beta-2000290.uat.maropost.store',
@@ -208,12 +213,12 @@ const seedChannels: SalesChannel[] = [
     description: 'Draft web store for trying new themes and content.',
     connectedClouds: ['commerce'],
     createdAt: '2026-02-26T06:04:00Z',
-    updatedAt: '2026-05-18T05:30:00Z',
-    lastActivityAt: '2026-05-18T05:30:00Z',
+    updatedAt: recently('2026-05-18T05:30:00Z'),
+    lastActivityAt: recently('2026-05-18T05:30:00Z'),
     merchandising: {
       status: 'setup_required',
       health: 'warning',
-      lastActivityAt: '2026-05-18T05:30:00Z',
+      lastActivityAt: recently('2026-05-18T05:30:00Z'),
     },
     webStore: {
       domain: 'max-test.uat.maropost.store',
@@ -255,8 +260,8 @@ const seedChannels: SalesChannel[] = [
     description: 'Retail Cloud offline sales channel for in-person selling.',
     connectedClouds: ['retail'],
     createdAt: '2026-01-10T08:20:00Z',
-    updatedAt: '2026-05-26T04:12:00Z',
-    lastActivityAt: '2026-05-26T04:12:00Z',
+    updatedAt: recently('2026-05-26T04:12:00Z'),
+    lastActivityAt: recently('2026-05-26T04:12:00Z'),
     offlineStore: {
       locationIds: ['loc-bondi', 'loc-chadstone', 'loc-auckland', 'loc-robson'],
       posSetupComplete: true,
@@ -279,8 +284,8 @@ const seedChannels: SalesChannel[] = [
     description: 'New kiosk channel waiting for register setup.',
     connectedClouds: ['retail'],
     createdAt: '2026-04-19T10:00:00Z',
-    updatedAt: '2026-05-23T01:40:00Z',
-    lastActivityAt: '2026-05-23T01:40:00Z',
+    updatedAt: recently('2026-05-23T01:40:00Z'),
+    lastActivityAt: recently('2026-05-23T01:40:00Z'),
     offlineStore: {
       locationIds: ['loc-soho'],
       posSetupComplete: false,
@@ -300,13 +305,13 @@ const seedChannels: SalesChannel[] = [
     description: 'Shopify-connected storefront with catalog and search sync enabled.',
     connectedClouds: ['commerce', 'merchandise'],
     createdAt: '2026-04-10T10:00:00Z',
-    updatedAt: '2026-05-26T05:22:00Z',
-    lastActivityAt: '2026-05-26T05:22:00Z',
+    updatedAt: recently('2026-05-26T05:22:00Z'),
+    lastActivityAt: recently('2026-05-26T05:22:00Z'),
     merchandising: {
       status: 'connected',
       health: 'healthy',
       lastSyncAt: '2026-05-26T05:18:00Z',
-      lastActivityAt: '2026-05-26T05:22:00Z',
+      lastActivityAt: recently('2026-05-26T05:22:00Z'),
     },
     webStore: {
       domain: 'fashion-boutique.myshopify.com',
@@ -326,13 +331,13 @@ const seedChannels: SalesChannel[] = [
     description: 'Shopify-connected channel with a catalog sync requiring attention.',
     connectedClouds: ['commerce', 'merchandise'],
     createdAt: '2026-03-18T08:30:00Z',
-    updatedAt: '2026-05-26T04:50:00Z',
-    lastActivityAt: '2026-05-26T04:50:00Z',
+    updatedAt: recently('2026-05-26T04:50:00Z'),
+    lastActivityAt: recently('2026-05-26T04:50:00Z'),
     merchandising: {
       status: 'sync_issue',
       health: 'error',
-      lastSyncAt: '2026-05-26T04:42:00Z',
-      lastActivityAt: '2026-05-26T04:50:00Z',
+      lastSyncAt: recently('2026-05-26T04:42:00Z'),
+      lastActivityAt: recently('2026-05-26T04:50:00Z'),
     },
     webStore: {
       domain: 'home-living.myshopify.com',

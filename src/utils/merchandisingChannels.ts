@@ -1,3 +1,4 @@
+import { lastSyncs } from '@/merchandising/syncHealth'
 import type {
   MerchandisingConnectionHealth,
   MerchandisingConnectionStatus,
@@ -33,6 +34,11 @@ export function providerLabel(channel: SalesChannel): string {
 
 export function channelDomain(channel: SalesChannel): string {
   return channel.webStore?.domain ?? 'Online channel'
+}
+
+/** A store's last sync and last full sync, as ISO times. */
+export function syncsOf(channel: SalesChannel, now = Date.now()): { last?: string; full?: string } {
+  return lastSyncs({ channelId: channel.id, works: merchandisingStatus(channel) === 'connected', recordedAt: channel.merchandising?.lastSyncAt }, now)
 }
 
 /** When a channel last synced, the one way every Merchandising page writes it: "May 26, 2026 at 6:45 AM". */
