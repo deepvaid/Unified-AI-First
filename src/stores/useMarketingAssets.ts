@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { keepOwnRows } from '@/stores/ownRows'
 
 /**
  * Mock-persistent store for the secondary Marketing "Content" surfaces:
@@ -470,6 +471,8 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function deleteImageGroup(id: number) {
     imageGroups.value = imageGroups.value.filter(g => g.id !== id)
   }
+
+  keepOwnRows('marketing-assets', { tags, dynamicContents, feeds, footers, coupons, preferencePages, imageGroups })
 
   return {
     tags,
