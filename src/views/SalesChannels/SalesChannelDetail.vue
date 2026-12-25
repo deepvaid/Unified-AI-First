@@ -31,7 +31,7 @@ import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { usePlgStore } from '@/stores/usePlg'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
-import { syncsOf } from '@/utils/merchandisingChannels'
+import { merchandisingStatus, syncsOf } from '@/utils/merchandisingChannels'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -500,7 +500,10 @@ const activityItems = computed<ActivityItem[]>(() => {
   if (current.type === 'web_store') {
     return [
       { id: 'theme', icon: 'rocket', title: 'Theme published', meta: 'Atlas v3.2', time: formatRelative(lastPublished.value), color: 'primary' },
-      { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${merchandisingStore.productsOf(current.id).length} products in search`, time: formatRelative(syncsOf(current).last ?? current.lastActivityAt), color: 'commerce' },
+      // A store that is not connected yet has synced nothing.
+      ...(merchandisingStatus(current) === 'setup_required'
+        ? []
+        : [{ id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${merchandisingStore.productsOf(current.id).length} products in search`, time: formatRelative(syncsOf(current).last ?? current.lastActivityAt), color: 'commerce' } satisfies ActivityItem]),
       { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' },
     ]
   }

@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, type Ref } from 'vue'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import type { PinToCheck } from '@/components/merchandising/MerchPinIssues.vue'
 import { PIN_ISSUE_TEXT, replacementFor, type PinIssue, type PinVersion } from '@/merchandising/pinHealth'
 import { useMerchandisingStore, type MerchProduct } from '@/stores/useMerchandising'
@@ -59,7 +59,9 @@ export function usePinHealth(input: {
   function restore(version: PinVersion): void {
     const before = [...input.pinnedIds.value]
     input.pinnedIds.value = [...version.pinnedProductIds]
-    toast.info('These pins are back in the editor. Save to use them.', { title: `Pins of ${version.at}`, action: { label: 'Undo', onClick: () => { input.pinnedIds.value = before } } })
+    const message = toast.info('These pins are back in the editor. Save to use them.', { title: `Pins of ${version.at}`, action: { label: 'Undo', onClick: () => { input.pinnedIds.value = before } } })
+    // The next change of the pins is newer than what Undo would put back.
+    watch(() => input.pinnedIds.value.join(), () => toast.dismiss(message), { once: true, flush: 'sync' })
   }
 
   /** How many are pinned, one whose product is gone among them: as the list counts them. */

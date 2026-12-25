@@ -380,6 +380,8 @@ const collections: SmartCollection[] = withChannel<SmartCollection>(DEFAULT_CHAN
 const MERCH_COLORS = ['Black', 'White', 'Blue', 'Sand', 'Green', 'Red']
 const MERCH_SIZES = ['XS', 'S', 'M', 'L', 'XL']
 
+/** A sample row and the product it stands for in Commerce (its id is 1000 + its place in the catalogue): a product keeps both when it is renamed. */
+const commerceIdOf = (sampleId: string): number => 999 + Number(sampleId.slice(1))
 const merchProducts: MerchProduct[] = CATALOGUE.map((item, i) => {
   const discounted = i % 3 === 0
   return {
@@ -1139,7 +1141,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const sample = allMerchProducts.value.find((p) => p.id === id)
     if (sample?.channelId === FASHION_CHANNEL_ID) return { title: sample.title, there: true }
     // The others sell Commerce products: one that is not published is still there.
-    const own = commerce.products.find((p) => (sample ? p.name === sample.title : String(p.id) === id))
+    const own = commerce.products.find((p) => p.id === (sample ? commerceIdOf(id) : Number(id)))
     const title = own?.name ?? sample?.title
     return title ? { title, there: !!own } : undefined
   }
@@ -1155,11 +1157,11 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     }
     const listed = catalogueProducts(channelId)
     if (storesWithOwnCatalogue(commerce.products).includes(channelId)) return listed
-    const samples = new Map(merchProducts.map((p) => [p.title, p]))
+    const samples = new Map(merchProducts.map((p) => [String(commerceIdOf(p.id)), p]))
     return listed.map((product) => {
-      const sample = samples.get(product.title)
-      // Its stock is the shop's: a sample row's number is made up.
-      return sample ? { ...sample, qty: product.qty, sellable: product.sellable } : product
+      const sample = samples.get(product.id)
+      // Its name and stock are the shop's: a sample row's number is made up.
+      return sample ? { ...sample, title: product.title, qty: product.qty, sellable: product.sellable } : product
     })
   }
   const merchProductList = computed(() => (activeChannelId.value ? productsOf(activeChannelId.value) : allMerchProducts.value))
@@ -1384,8 +1386,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   /** The store's search rules, for its search page and the Search preview (src/storefront/search.ts). */
   function searchRulesFor(channelId: string): SearchRules {
     // The shop knows a product of the shared catalogue by its Commerce id, not by its sample row's.
-    const samples = new Map(merchProducts.map((p) => [p.id, p.title]))
-    const shopId = (id: string): string => String(commerce.products.find((p) => p.name === samples.get(id))?.id ?? id)
+    const samples = new Set(merchProducts.map((p) => p.id))
+    const shopId = (id: string): string => (samples.has(id) ? String(commerceIdOf(id)) : id)
     // A pin on a product that is sold out waits until there is stock again.
     const inStock = (id: string): boolean => !commerce.products.some((p) => String(p.id) === id && !isAvailable(p))
     // What the package leaves out is kept and not served: the shop falls back to its own order.

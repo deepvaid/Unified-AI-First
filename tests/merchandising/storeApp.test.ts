@@ -325,6 +325,18 @@ test('a pin is told apart by what became of its product: blacklisted, not publis
   memory.clear()
 })
 
+test('a pin keeps its product when the product is renamed, and the shop still gets it', () => {
+  memory.clear()
+  const { commerce, merch } = startApp()
+  merch.setActiveChannel(ATLAS)
+  const pin = merch.searchPinList.find((row) => row.query === 'helmet')!.pinnedProductIds[0]!
+  const product = commerce.products.find((p) => p.name === merch.merchProduct(pin)!.title)!
+  product.name = 'Halocap Urban Helmet (Black)'
+  assert.deepEqual([merch.pinIssue(pin), merch.merchProduct(pin)!.title], [null, 'Halocap Urban Helmet (Black)'])
+  assert.ok(merch.searchRulesFor(ATLAS).pins.find((row) => row.query === 'helmet')!.pinnedProductIds.includes(String(product.id)))
+  memory.clear()
+})
+
 test('a new search pin has a history from its first save, and another query is no change of the pins', () => {
   const { merch } = startApp()
   merch.setActiveChannel(FASHION)

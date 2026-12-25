@@ -106,12 +106,12 @@ const unpinnedProducts = computed(() => {
 })
 
 /** Saved in another tab: the editor takes it over, and keeps what is being changed here. */
-watch(() => pin.value?.pinnedProductIds, (ids) => {
-  if (!ids) return
-  const saved = JSON.parse(savedSnapshot.value) as { p: string[] }
-  if (saved.p.join() === ids.join()) return
-  if (saved.p.join() === pinnedIds.value.join()) pinnedIds.value = [...ids]
-  savedSnapshot.value = JSON.stringify({ ...saved, p: ids })
+watch(() => pin.value && { q: pin.value.query, p: pin.value.pinnedProductIds }, (kept) => {
+  if (!kept) return
+  const saved = JSON.parse(savedSnapshot.value) as { q: string; p: string[] }
+  if (saved.q === query.value) query.value = kept.q
+  if (saved.p.join() === pinnedIds.value.join()) pinnedIds.value = [...kept.p]
+  savedSnapshot.value = JSON.stringify(kept)
 })
 
 /* ── Pins that no longer work, and earlier saves ─────────────── */
