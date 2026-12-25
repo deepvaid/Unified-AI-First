@@ -72,7 +72,7 @@ test('a request finds the page it names, by its label or by what people call it'
     ['where is dns setup', ['settings/dns-setup']],
     ['go to maropay settings', ['maropay/settings']],
     ['take me to subscription settings', ['commerce/subscriptions/settings']],
-    ['where is what’s new', ['user-menu/whats-new']],
+    ['where is what’s new', ['help-menu/whats-new']],
   ]
   for (const [text, ids] of rows) assert.deepEqual(found(text), ids, text)
 })
@@ -83,7 +83,7 @@ test('two pages that fit as well as each other are both offered; nothing fits, n
   assert.deepEqual(found('take me to the moon'), [])
   assert.deepEqual(found(''), [])
   // The longer name wins: "maropay settings" is not Settings.
-  assert.deepEqual(found('settings'), ['settings/general'])
+  assert.deepEqual(found('settings'), ['account-menu/all-settings'])
 })
 
 test('asking the way: a request that can only mean a page, one that may, and one that does not', () => {
@@ -127,7 +127,7 @@ test('tax alone is the page of tax categories; an email, a coupon or an amount o
 
 test('a plural or a slip of the keyboard still finds the page, and only when nothing fits as written', () => {
   const ids = (text: string) => matchPlaces(text).map((place) => place.id)
-  assert.deepEqual(ids('go to setings'), ['settings/general'])
+  assert.deepEqual(ids('go to setings'), ['account-menu/all-settings'])
   assert.deepEqual(ids('take me to order'), ['commerce/orders/sales-orders'])
   assert.deepEqual(ids('take me to the invetory page please'), ['products/inventory'])
   assert.deepEqual(ids('take me to the theme editor'), ['commerce/sales-channels/your-store'])

@@ -78,6 +78,8 @@ import { readStored, writeStored } from '@/utils/browserStorage'
 
 export type AccentKey = 'cyan' | 'blue' | 'gray' | 'purple'
 export type ThemeMode = 'light' | 'dark'
+/** What someone picks: a mode, or the one their computer is in. */
+export type ThemeChoice = ThemeMode | 'auto'
 export type SidebarTheme = 'white' | 'gray' | 'dark'
 export type ShellVariant = 'classic' | 'studio' | 'rail'
 export type FramePref = 'auto' | 'on' | 'off'
@@ -202,9 +204,13 @@ const ACCENT_DEFS: Record<AccentKey, AccentDef> = {
   },
 }
 
-function normalizeMode(stored: string | null): ThemeMode {
-  return stored === 'dark' ? 'dark' : 'light'
+const systemDark = typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-color-scheme: dark)')
+
+function normalizeChoice(stored: string | null): ThemeChoice {
+  return stored === 'dark' || stored === 'auto' ? stored : 'light'
 }
+
+const modeOf = (picked: ThemeChoice): ThemeMode => (picked === 'auto' ? (systemDark?.matches ? 'dark' : 'light') : picked)
 
 /** Read the stored accent, falling back to 'cyan' if it isn't a known key (e.g. a removed preset). */
 function readStoredAccent(): AccentKey {
@@ -219,7 +225,7 @@ function migrateLegacyThemeMode() {
   const legacy = readStored(LS_LEGACY_MODE)
 
   if (!current && legacy) {
-    writeStored(LS_MODE, normalizeMode(legacy))
+    writeStored(LS_MODE, normalizeChoice(legacy))
   }
 
   if (legacy) {
@@ -227,14 +233,16 @@ function migrateLegacyThemeMode() {
   }
 
   const stored = readStored(LS_MODE)
-  if (stored && stored !== 'light' && stored !== 'dark') {
+  if (stored && stored !== normalizeChoice(stored)) {
     writeStored(LS_MODE, 'light')
   }
 }
 
 // ─── Reactive state ───────────────────────────────────────────────────────────
 const accent = ref<AccentKey>(readStoredAccent())
-const mode = ref<ThemeMode>(normalizeMode(readStored(LS_MODE)))
+const choice = ref<ThemeChoice>(normalizeChoice(readStored(LS_MODE)))
+/** The mode on screen: the choice, or the computer's own when that is Auto. */
+const mode = ref<ThemeMode>(modeOf(choice.value))
 
 /** Current accent hex color — reactive, for use in charts and dynamic JS. */
 const accentHex = computed(() => ACCENT_DEFS[accent.value][mode.value].default)
@@ -250,7 +258,6 @@ function applyAccent(key: AccentKey) {
 
 function applyMode(m: ThemeMode) {
   document.documentElement.dataset.theme = m === 'dark' ? 'dark' : 'light'
-  writeStored(LS_MODE, m)
 }
 
 /** Sidebar theme is derived from the active account (see App.vue), not persisted. */
@@ -327,14 +334,21 @@ export function useAppTheme() {
     applyAccent(key)
   }
 
-  function setMode(m: ThemeMode) {
-    mode.value = m
-    applyMode(m)
-    vuetifyTheme.change(m === 'dark' ? 'maropostDark' : 'maropostLight')
+  function setMode(picked: ThemeChoice) {
+    choice.value = picked
+    writeStored(LS_MODE, picked)
+    mode.value = modeOf(picked)
+    applyMode(mode.value)
+    vuetifyTheme.change(mode.value === 'dark' ? 'maropostDark' : 'maropostLight')
+  }
+
+  /** Once, from App.vue: on Auto the app turns light or dark when the computer does. */
+  function followSystem() {
+    systemDark?.addEventListener('change', () => { if (choice.value === 'auto') setMode('auto') })
   }
 
   return {
-    accent, accentHex, mode, setAccent, setMode, ACCENT_DEFS,
+    accent, accentHex, mode, choice, setAccent, setMode, followSystem, ACCENT_DEFS,
     shell, frame, resolvedShell, resolvedFrame, setShell, setFrame,
   }
 }
@@ -346,9 +360,8 @@ export function useAppTheme() {
 export function initAppTheme() {
   migrateLegacyThemeMode()
   const storedAccent = readStoredAccent()
-  const storedMode = normalizeMode(readStored(LS_MODE))
   applyAccent(storedAccent)
-  applyMode(storedMode)
+  applyMode(modeOf(normalizeChoice(readStored(LS_MODE))))
   applyShellAttrs()
   // Pre-mount default; App.vue applies the active account's sidebar theme before first paint.
   applySidebarTheme('gray')
