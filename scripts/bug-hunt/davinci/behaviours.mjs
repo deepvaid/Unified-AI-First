@@ -444,7 +444,7 @@ const CASES = {
     if (!/awaiting fulfilment/.test(told) || !/Support tickets: \d+/.test(told)) bad('the owner’s figures are missing')
     await store(page, 'rbac', (s) => { s.currentUserId = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.view')).id })
     await ask(page, 'drawer', 'How many customers do I have?')
-    if (/awaiting fulfilment/.test(told) || !/cannot see orders/.test(told)) bad('the advisor is told how many orders wait')
+    if (/awaiting fulfilment/.test(told) || !/cannot open orders/.test(told)) bad('the advisor is told how many orders wait')
   },
   // ── A product draft ──
   'product: a second draft starts clean': async (page, bad) => {

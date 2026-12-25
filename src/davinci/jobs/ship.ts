@@ -41,7 +41,7 @@ export const UNCLEAR = { part: 'part of an order', carriers: 'two carriers', tra
 const SENT = '(?:shipp?ed|sent|d[ei]spatched|full?fill?ed)'
 const SEND = '(?:ship|d[ei]spatch|full?fill?)'
 /** Before a request, and nothing of it. */
-const HELLO = /^(?:(?:please|pls|plz|kindly|hi|hiya|hello|hey(?: there)?|good (?:morning|afternoon|evening)|morning|ok(?:ay)?|right|alright|so|well|u+m+|u+h+|e+r+m*|yes|yeah|yep|sure|and|then|now|also|just|actually|no(?! need\b)|sorry|wait|but|quickly|go ahead(?: and)?|help me(?: to)?|let's|lets|da ?vinci|great|perfect|cool|nice|brilliant|awesome|thanks|i mean(?:t)?|(?:i'd|(?:i|we) (?:would|'d)) like (?:you )?to|(?:i |we )?(?:want|need|have) (?:you )?to|(?:will|would) (?:you|u))[ ,.!]+)*/i
+const HELLO = /^(?:(?:please|pls|plz|kindly|hi|hiya|hello|hey(?: there)?|good (?:morning|afternoon|evening)|morning|ok(?:ay)?|right|alright|so|well|u+m+|u+h+|e+r+m*|yes|yeah|yep|sure|and|then|now|also|just|actually|no(?! (?:need|have)\b)|sorry|wait|but|quickly|go ahead(?: and)?|help me(?: to)?|let's|lets|da ?vinci|great|perfect|cool|nice|brilliant|awesome|thanks|i mean(?:t)?|(?:i'd|(?:i|we) (?:would|'d)) like (?:you )?to|(?:i |we )?(?:want|need|have) (?:you )?to|(?:will|would) (?:you|u))[ ,.!]+)*/i
 /** "Can you ship it?" asks for it, "Can we ship to Canada?" does not, and both start like this. */
 const CAN = /^(?:can|could) (you|u|we|i)(?: please| just| also)*[ ,]+/i
 
@@ -65,7 +65,7 @@ const WITH = '(?:(?:and|with|via|by|using|through|on|the|carrier|courier|carrier
 const WENT = '(?:(?:and|,) )*(?:(?:(?:it|they)(?:\'s| is| was| has| have| will| are| were)? )?(?:goes|go|going|went|gone|left|leaving|sent|being sent|shipped)(?: out| off)?|(?:send|ship) (?:it|them)(?: out| off)?|(?:it\'s|they\'re)) (?:with|via|by|on|using|through) (?:the )?'
 
 const ORDER_WORDS = '(?:(?:and|plus|the|my|our|this|that|these|those|whole|entire|full|all|both|of|(?:everything|all (?:the )?items) (?:in|on|from|of)) )*(?:(?:web |online |store )?orders?|parcels?|packages?|shipments?)?(?: ?(?:numbers?|nos?\\.?|nr\\.?|ids?|hash|:|#))* ?'
-const NUMBER = '(?:[a-z]{2,5}-\\d{1,8}|\\d{4,8}|\\d{3}[ ,]\\d{3})(?![\\w-]|[.,]\\d)'
+const NUMBER = '(?:(?:pos|ff)-\\d{1,8}|\\d{4,8}|\\d{3}[ ,]\\d{3})(?![\\w-]|[.,]\\d)'
 const SPAN = /^ ?(?:to|through|thru|until|till|up to|-|–|—|\.{2,3}|…) ?(?:order )?#? ?(\d{4,8})(?![\w-])/i
 const ONE_ORDER = new RegExp(`^(${ORDER_WORDS})(${NUMBER})`, 'i')
 /** "Order 874": short, and an order because it is said to be one. */
@@ -75,8 +75,8 @@ const SHORT_ORDER = /^(?:(?:and|the|my|our) )*(?:orders?(?: (?:number|no\.?|id))
 const ONE_MORE = new RegExp(`^${ORDER_WORDS}#?\\d{4,8}(?: ,)? (?:too|as well|also)(?= |,|$)`, 'i')
 /** Said of a list that goes on: "except 128872, 128873". After "not 128872, 128873" nobody knows. */
 const LISTS = /\b(?:except|excluding|excl|without|apart from|aside from|other than|minus|besides|bar)/i
-const LEAVES = new RegExp(`^(?:(?:but|and|just|please) )*(?:except(?:ing)?(?: for)?|excluding|excl\\.?|without|apart from|aside from|other than|minus|besides|bar|instead of|rather than|not|leave(?: out)?|skip(?:ping)?|(?:don't|do not|dont) (?:touch|include|${SEND}|send|mark|do)|leaving(?: out)?|all but|but)(?: for)? (?=(?:for )?${ORDER_WORDS}#?(?:\\d{4,8}|[a-z]{2,5}-\\d))`, 'i')
-const CORRECTS = new RegExp(`^(?:(?:no|oh|oops|ah|wait|sorry|actually|i mean(?:t)?|make that|rather|scratch that|correction|never ?mind|not that(?: one)?|wrong one|wrong|(?:it )?should be|it's|but)[ ,]+)+(?=${ORDER_WORDS}#?\\d{4,8}(?!\\d))`, 'i')
+const LEAVES = new RegExp(`^(?:(?:but|and|just|please) )*(?:except(?:ing)?(?: for)?|excluding|excl\\.?|without|apart from|aside from|other than|minus|besides|bar|instead of|rather than|not|leave(?: out)?|skip(?:ping)?|(?:don't|do not|dont) (?:touch|include|${SEND}|send|mark|do)|leaving(?: out)?|all but|but)(?: for)? (?=(?:for )?${ORDER_WORDS}#?(?:\\d{4,8}|(?:pos|ff)-\\d))`, 'i')
+const CORRECTS = new RegExp(`^(?:(?:no|oh|oops|ah|wait|sorry|actually|i mean(?:t)?|make that|rather|scratch that|correction|never ?mind|not that(?: one)?|wrong one|wrong|(?:it )?should be|it's)[ ,]+)+(?=${ORDER_WORDS}#?\\d{4,8}(?!\\d))`, 'i')
 
 const FEW: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
 const NTH: Record<string, number> = { first: 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5 }
@@ -90,7 +90,7 @@ const LATEST = '(?:last|latest|newest|most recent)'
 const COURTESY = /^(?:please|pls|plz|thanks?(?: you)?(?: (?:so|very) much)?|thx|ty|ta|cheers|mate|buddy|da ?vinci|for (?:me|us)|kindly|right (?:away|now)|straight ?away|asap|as soon as possible|immediately|real quick|quickly|now|already|today|also|too|as well|then|will you|would you|if you (?:can|could|would)|you can)(?= |,|$)/i
 /** Between the pieces, and before one that follows: "and mark order 128873", "and add tracking number". */
 const AGAIN = new RegExp(`^(?:please )?(?:(?:mark(?:ed)?|${SEND}|add|include)(?: off| out)? (?=(?:(?:the|a|its) )*(?:as |${SENT}|(?:orders? )?#? ?\\d{4,}|orders? \\d))|(?:mark(?:ed)?|add|include|use|put|send|ship)(?: it| them)? (?=(?:(?:the|a|its|my|our) )*(?:tracking|consignment|waybill|carrier|courier|with |via |(?=[a-z0-9-]*\\d{3})[a-z0-9-]{9,})))`, 'i')
-const AS_SENT = new RegExp(`^(?:from (?:un-?shipped|unfulfilled|unsent|not shipped|processing|not ready|ready for full?fill?ment) )?(?:(?:as|to|is|are|was|were|has|have|been|being|now|already|fully|status|=|:) )*${SENT}(?: (?:out|off))?(?: status)?(?= |,|:|$)(?! (?:back|orders?)\\b)`, 'i')
+const AS_SENT = new RegExp(`^(?:from (?:[a-z-]+ ){1,3}(?=to (?:now |already )?${SENT}))?(?:(?:as|to|is|are|was|were|has|have|been|being|now|already|fully|status|=|:) )*${SENT}(?: (?:out|off))?(?: status)?(?= |,|:|$)(?! (?:back|orders?)\\b)`, 'i')
 const STATUS = /^(?:the |its |their )?(?:(?:shipping|full?fill?ment|order|delivery) )?status(?: (?:of|for|on))?(?= )/i
 const PART = new RegExp(`^(?:only |just )?(?:half|part(?:ial(?:ly)?|ly)?|some|most|(?:one|a|1|${SOME}) (?:of the |of those |of its )?(?:items?|pieces?|units?|parcels?|packages?|box(?:es)?|products?|things?))\\b`, 'i')
 
@@ -142,7 +142,7 @@ function trackingAt(text: string): string | null {
 /** Where words that are not understood end and the parcel begins: "tomorrow with DHL, tracking 1Z999AA1". */
 const PARCEL = new RegExp(`^(?:(?:with|via|by) (?:${CARRIERS.join('|')})(?= |,|$)|(?:and |with )?tracking (?:number )?#?[a-z]{0,4}\\d)`, 'i')
 /** A number that can only be a tracking number: nine digits or more, or letters and digits mixed. */
-const BARE_TRACKING = /^#?((?=[a-z0-9-]*\d{3})(?=[a-z0-9-]{8,})(?![\d]+-[\d-]+(?![a-z0-9-]))(?!\d{1,8}(?![a-z0-9-]))(?![a-z]{2,5}-\d{1,8}(?![a-z0-9-]))[a-z0-9-]+)(?= |,|$)/i
+const BARE_TRACKING = /^#?((?=[a-z0-9]*\d{3})(?=[a-z0-9]{8,})(?!\d{1,8}(?![a-z0-9]))[a-z0-9]+)(?= |,|$)/i
 const TRACKING = /^(?:(?:and|with|the|my|our|its?|his|her|their|a|use|using|has|have|under|is) )*(?:tracking|consignment|waybill)(?: (?:number|code|ref(?:erence)?|no\.?|nr\.?|id|info(?:rmation)?|details))*(?: (?:is|was|:|=))* ?#? ?/i
 const NO_TRACKING = /^(?:(?:and|but|it|has|have|there's|there is|i have|we have) )*(?:no|without(?: an?y?)?|don't have (?:a|the)) tracking(?: (?:number|code|ref(?:erence)?|info(?:rmation)?|details))*(?: yet)?(?= |,|$)/i
 
@@ -186,6 +186,7 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
   if (!kind || NEGATED.test(whole.replace(new RegExp(`\\bfrom (?:un-?|not )${SENT} (?=to\\b)`, 'i'), 'from unshipped '))) return null
   const strong = kind === 'number' || !!ONE_ORDER.exec(rest) || SHORT_ORDER.test(rest)
   if (!strong && OTHER_THING.test(whole)) return null
+  if (asks && /\b(?:need|have) to $/i.test(tidied(text).slice(0, -whole.length || undefined))) return null // "Need to ship order 128874?"
 
   // ── Its pieces ──
   const numbers: string[] = []
@@ -253,6 +254,8 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
     }
     if (leaving && ONE_MORE.test(rest)) leaving = false
     match = LEAVES.exec(rest)
+    // "But 128872" after the end of it, or after "not 128873": left out, or that one instead? Asked about.
+    if (match && /^but (?!not\b|don't\b|do not\b|leave\b|skip\b|except)/i.test(match[0]) && (sent || leaving) && !ONE_MORE.test(rest.slice(4))) match = null
     if (match) {
       rest = rest.slice(match[0].length)
       leaving = !ONE_MORE.test(rest)
@@ -305,7 +308,7 @@ export function shipAsked(text: string, afterOrder = false): ShipAsk | null {
     if (named() && take(new RegExp(`^(?:please )?(?:mark|set|flag|tick) (?:it|them|this|these) (?=(?:as )?${SENT})`, 'i'))) { leaving = false; continue }
     if (take(AGAIN)) { leaving = false; continue }
     if (kind === 'number' && take(/^(?:(?:is|are) (?:ready|packed|done)(?: to go)?|needs? to be|can be|should be)(?= |$)/i)) continue
-    if (take(COURTESY) || (named() && take(/^(?:only|just)(?= as\b| with\b| via\b|$)/i)) || (sent && take(OUT))) continue
+    if (!(leaving && /^(?:also|then) /i.test(rest)) && take(COURTESY) || (named() && take(/^(?:only|just)(?= as\b| with\b| via\b|$)/i)) || (sent && take(OUT))) continue
     if (named() && take(/^(?:to|for) (?:the (?:customer|buyer|shopper)|her|him|them)(?= as\b| with\b| via\b|,|$)/i)) continue
     match = take(new RegExp(`^to be ${SENT}(?: out)?(?: .*)?$`, 'i'))
     if (match) { unknown.push(match[0]); sent = true; continue }

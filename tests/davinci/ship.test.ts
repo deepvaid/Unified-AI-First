@@ -69,6 +69,7 @@ test('a word that is not understood is asked about, whatever stands before it', 
     'mark one of 128874 and 128873 as shipped', 'mark one of Olivia’s orders as shipped', 'mark one of them as shipped', 'mark some of them as shipped', 'mark it and 128873 as shipped', 'mark 128874 or 128873 as shipped',
     'mark order 128874 $1200 as shipped', 'mark order 128874 for customer 45012 as shipped', 'mark order 128874 as shipped by 1700', 'ship every order from today', 'mark orders over $100 as shipped', 'ship all vip orders', 'mark orders 128874 to 128870 as shipped', 'mark the other two as shipped', 'mark the rest as shipped',
     'mark order 128874 as shipped tracking 1Z999AA10123456784 and tracking 794612345678',
+    'mark HLM-1001-BLK on order 128874 as shipped', 'mark order 128874 as shipped, SKU-1001-RED', 'mark order 128874 as shipped INV-20261224', 'mark 128874 as shipped not 128873 but 128872', 'mark orders 128870 to 128874 as shipped but 128872 now', 'mark 128874 as shipped without 128873 and also 128872',
     'Mark order 128874 shipped 2026-12-24', 'mark order 128874 as shipped 415-555-0142', 'Mark order 128874 as shipped, tracking 1Z999AA10123456784 3kg', 'Mark order 128874 as shipped and open order 128873', 'mark order 128874 as shipped and send 128873 the tracking number', 'mark order 128874 as shipped and flag order 128873', 'mark order 128874 as shipped and add order 128873 tracking', 'mark order 128874 as shipped, cancel that',
   ]) isAsked(text)
 })
@@ -84,7 +85,7 @@ test('a question, another thing, a story or the opposite marks nothing', () => {
     'mark order 128874 as not shipped', 'mark order 128874 as unshipped', 'update order 128874, it hasn’t been shipped', 'mark order 128874 as paid', 'mark order 128874 as delivered',
     'mark the campaign as sent', 'mark them as sent', 'mark ticket 128874 as sent', 'mark the payment for order 128874 as sent', 'send order 128874 a reminder', 'send order 128874 the tracking number', 'send 5000 to him',
     'update customers when their order has shipped', 'update me when order 128874 is shipped', 'set up a rule to mark orders as shipped', 'record how many orders we shipped last week', 'set a goal of 50 shipped orders', 'change the date range to orders shipped this month',
-    'No need to ship order 128874', 'Actually no need to mark orders 128874 and 128873 as shipped', 'Order 128874 is with UPS now, mark 128873 as shipped', '128874 is packed. Mark 128873 as shipped',
+    'need to ship order 128874?', 'no have to ship order 128874', 'No need to ship order 128874', 'Actually no need to mark orders 128874 and 128873 as shipped', 'Order 128874 is with UPS now, mark 128873 as shipped', '128874 is packed. Mark 128873 as shipped',
     'I shipped order 128874, she never got it', 'we shipped order 128874 to the wrong address', 'i shipped order 128874 by mistake',
   ]) assert.equal(read(text), null, text)
 })
