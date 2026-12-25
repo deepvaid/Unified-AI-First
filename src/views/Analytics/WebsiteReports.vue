@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useAnalyticsStore, type WebsiteReport } from '@/stores/useAnalytics'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { routeAccess } from '@/router/access'
 import { productByHandle, toHandle } from '@/storefront/handles'
 import { productPicture } from '@/utils/productPicture'
@@ -20,8 +20,8 @@ import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { websiteReports } = storeToRefs(store)
-const commerce = useCommerceStore()
 const accounts = useAccountsStore()
+const { products: catalogue } = useAccountRecords(() => accounts.activeId)
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -57,8 +57,8 @@ const filterCategoryQuickFilter = {
 const products = computed(() => new Map(websiteReports.value.flatMap(({ path }) => {
   const handle = /^\/products\/(.+)$/.exec(path)?.[1]
   if (!handle) return []
-  const exact = productByHandle(commerce.products, handle)
-  const found = exact ? [exact] : commerce.products.filter((p) => `${toHandle(p.name)}-`.startsWith(`${handle}-`))
+  const exact = productByHandle(catalogue.value, handle)
+  const found = exact ? [exact] : catalogue.value.filter((p) => `${toHandle(p.name)}-`.startsWith(`${handle}-`))
   const product = found[0]
   return product ? [[path, { id: product.id, name: found.length > 1 ? product.name.split(' - ')[0]! : product.name, picture: productPicture(product) }] as const] : []
 })))
@@ -88,6 +88,7 @@ function clearAllFilters() {
 }
 
 // Page rows are totals of the last 30 days with no dates of their own, so there is no range to choose.
+const empty = computed(() => !websiteReports.value.length)
 const filteredReports = computed(() =>
   websiteReports.value.filter(r => filterCategory.value.length === 0 || filterCategory.value.includes(r.category))
 )
@@ -112,15 +113,16 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Website Reports"
-      :subtitle="`Page-level traffic and engagement analytics. Shares are out of the ${allViews.toLocaleString('en-US')} views of the ${websiteReports.length} pages in this report.`"
+      :subtitle="empty ? undefined : `Page-level traffic and engagement analytics. Shares are out of the ${allViews.toLocaleString('en-US')} views of the ${websiteReports.length} pages in this report.`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterCategory"
         :quick-filter="filterCategoryQuickFilter"
         v-model:search="search"
@@ -131,6 +133,15 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No page views yet"
+        description="The pages people visit are listed here once web tracking is on your site."
+        action-label="Set up web tracking"
+        @action="$router.push({ name: 'WebTracking', params: $route.params })"
+      />
 
       <v-data-table v-else :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.path="{ item }">

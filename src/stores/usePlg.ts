@@ -503,15 +503,25 @@ const larger = (a: number, b: number): number => (a === -1 || b === -1 ? -1 : Ma
 
 function trialUsage(): PlgUsage {
   return {
-    aiTokens: { used: 12_400, limit: 50_000 },
+    aiTokens: { used: 0, limit: 50_000 },
     sms: { used: 0, limit: 0 },
-    chatbots: { used: 1, limit: 1 },
-    emailSends: { used: 2_350, limit: 10_000 },
+    chatbots: { used: 0, limit: 1 },
+    emailSends: { used: 0, limit: 10_000 },
     stores: { used: 1, limit: 1 },
-    skus: { used: 148, limit: 1_000 },
+    skus: { used: 0, limit: 1_000 },
     registers: { used: 0, limit: 0 },
     posChannels: { used: 0, limit: 0 },
   }
+}
+
+/** What a demo account shown on a trial has used: the trial of an account someone signed up for starts at nothing. */
+function sampleTrialUsage(): PlgUsage {
+  const usage = trialUsage()
+  usage.aiTokens.used = 12_400
+  usage.chatbots.used = 1
+  usage.emailSends.used = 2_350
+  usage.skus.used = 148
+  return usage
 }
 
 const TIER_AI_TOKENS: Record<PlanTier, number> = {
@@ -971,6 +981,7 @@ export const usePlgStore = defineStore('plg', () => {
   function applyDemoPreset(preset: PlgDemoPreset) {
     const id = accounts.activeId
     const base = freshTrial()
+    if (!signedUp(id)) base.usage = sampleTrialUsage()
     switch (preset) {
       case 'trial-d3':
         base.startedAt = isoIn(-3)
@@ -979,7 +990,7 @@ export const usePlgStore = defineStore('plg', () => {
       case 'trial-d12':
         base.startedAt = isoIn(-12)
         base.trialEndsAt = isoIn(TRIAL_DAYS - 12)
-        base.usage = { ...trialUsage(), aiTokens: { used: 46_900, limit: 50_000 } }
+        base.usage.aiTokens.used = 46_900
         break
       case 'trial-expired':
         base.status = 'trial_expired'

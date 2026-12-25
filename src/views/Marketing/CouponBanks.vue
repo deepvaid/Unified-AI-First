@@ -112,7 +112,7 @@ function notify(text: string) { toast.success(text) }
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Coupon Banks"
-      :subtitle="`${store.coupons.length} coupon banks`"
+      :subtitle="store.coupons.length ? `${store.coupons.length} ${store.coupons.length === 1 ? 'coupon bank' : 'coupon banks'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">New Coupon</v-btn>
@@ -121,13 +121,14 @@ function notify(text: string) { toast.success(text) }
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.coupons.length"
         v-model:search="search"
         title="Coupon Banks"
         search-placeholder="Search coupon banks..."
         :total-count="shownCoupons.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="shownCoupons" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table v-if="store.coupons.length" :headers="visibleHeaders" :items="shownCoupons" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
           <!-- What has no room for its own column is said here. -->
@@ -150,18 +151,19 @@ function notify(text: string) { toast.success(text) }
           </MpRowActionsMenu>
         </template>
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
-            illustration="empty-campaigns"
-            icon="ticket-percent"
-            :title="search ? 'No coupon banks match your search' : 'No coupon banks yet'"
-            :description="search ? 'Try a different search term.' : 'Create a pool of unique coupon codes to assign per recipient at send time.'"
-            :action-label="!search ? 'New Coupon' : undefined"
-            action-icon="plus"
-            @action="openCreate"
-          />
+          <MpEmptyState icon="ticket-percent" title="No coupon banks match your search" description="Try a different search term." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        title="No coupon banks yet"
+        description="Create a pool of unique coupon codes to assign per recipient at send time."
+        action-label="New Coupon"
+        action-icon="plus"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Create / edit drawer -->

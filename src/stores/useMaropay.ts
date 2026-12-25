@@ -249,6 +249,7 @@ export const useMaropayStore = defineStore('maropay', () => {
     const order = commerce.createCheckoutOrder({
       ...sold,
       ...(placing ? { placing: true as const } : {}),
+      placedAt: payment.createdAt,
       channelId: session.channelId,
       ...(placed ?? (ownChannel ? { salesChannel: channelName(session.channelId) } : {})),
       currency: payment.amount.currency,

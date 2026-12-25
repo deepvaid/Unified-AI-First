@@ -7,7 +7,7 @@ import type { RefundReason } from '@/commerce/refunds'
 import { slotAt } from '@/storefront/demoStorage'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { comparableDays, daysAgoOf, isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
 
@@ -16,7 +16,8 @@ import { useRetailStore } from '@/stores/useRetail'
 // they work on, and keeps the account's own list of reasons in the browser.
 export const useRefundsStore = defineStore('refunds', () => {
   const accounts = useAccountsStore()
-  const commerce = useCommerceStore()
+  // The orders of the account on screen: the demo company's, or its own when someone signed up for it.
+  const { own, orders } = useAccountRecords(() => accounts.activeId)
   const retail = useRetailStore()
 
   // ── Reasons ────────────────────────────────────────────────────────────────
@@ -35,14 +36,15 @@ export const useRefundsStore = defineStore('refunds', () => {
   // ── Refunds and the sales they are measured against ────────────────────────
   const names: Names = { staff: retail.staffName, location: retail.locationName }
 
-  const refunds = computed<RefundRow[]>(() => commerce.orders
+  const refunds = computed<RefundRow[]>(() => orders.value
     .flatMap((order) => refundsOf(order, names).reverse())
-    .sort((a, b) => b.day.localeCompare(a.day) || b.orderId - a.orderId))
-  const sales = computed<SaleRow[]>(() => commerce.orders.flatMap((order) => saleOf(order, names) ?? []))
+    // An own account's orders come newest first already.
+    .sort((a, b) => b.day.localeCompare(a.day) || (own.value ? 0 : b.orderId - a.orderId)))
+  const sales = computed<SaleRow[]>(() => orders.value.flatMap((order) => saleOf(order, names) ?? []))
 
   /** Where a refund can be for: the stores, then the online sales channels, as the orders name them. */
   const places = computed(() => {
-    const stores = new Set(commerce.posOrders.map((order) => retail.locationName(order.pos!.locationId)))
+    const stores = new Set(orders.value.filter((order) => order.pos).map((order) => retail.locationName(order.pos!.locationId)))
     const online = new Set(sales.value.map((sale) => sale.place).filter((place) => !stores.has(place)))
     return { stores: [...stores].sort(), online: [...online].sort() }
   })

@@ -27,6 +27,8 @@ const plg = usePlgStore()
 const history = useDaVinciHistory()
 
 const accountId = computed(() => String(route.params.accountId ?? ''))
+/** Someone signed up for this account: the demo company's chats and results are not its own. */
+const isNew = computed(() => plg.signedUp(accountId.value))
 const canAsk = computed(() => accounts.hasSubscription('davinci'))
 /** What waits in the shop. Empty without Commerce, and when nothing does. */
 const { rows: today } = useDaVinciToday()
@@ -73,7 +75,7 @@ const surfaces = computed<Surface[]>(() => [
   {
     title: 'Chatbots',
     // Counts only for an account that has them.
-    fact: !accounts.hasAnySubscription(['service', 'commerce']) ? 'Answer questions in a store’s chat, day and night' : `${active.value.length} of ${kept.value.length} answering, ${chats.value.toLocaleString('en-US')} conversations`,
+    fact: isNew.value || !accounts.hasAnySubscription(['service', 'commerce']) ? 'Answer questions in a store’s chat, day and night' : `${active.value.length} of ${kept.value.length} answering, ${chats.value.toLocaleString('en-US')} conversations`,
     icon: 'bot',
     included: accounts.hasAnySubscription(['service', 'commerce']),
     to: { name: 'ChatbotList', params: { accountId: accountId.value } },
@@ -159,7 +161,8 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
       </MpWidgetCard>
 
       <MpWidgetCard v-if="canAsk" title="What it brought in">
-        <MpListRow v-for="r in results" :key="r.title" variant="divided" :title="r.title" :subtitle="r.note">
+        <p v-if="isNew" class="text-body-2 text-medium-emphasis mb-0">Nothing yet. This is for sales that come from Da Vinci’s recommendations.</p>
+        <MpListRow v-for="r in isNew ? [] : results" :key="r.title" variant="divided" :title="r.title" :subtitle="r.note">
           <template #trailing><strong class="dv-result">{{ r.value }}</strong></template>
         </MpListRow>
         <template #footer>

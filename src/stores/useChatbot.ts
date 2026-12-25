@@ -242,6 +242,12 @@ function defaultConfig(store: string, storeUrl: string): ChatbotConfig {
   }
 }
 
+/** The sample knowledge is the demo company's: in an account someone signed up for a chatbot has none until it is given some. */
+function newConfig(store: string, storeUrl: string, accountId = ''): ChatbotConfig {
+  const config = defaultConfig(store, storeUrl)
+  return usePlgStore().signedUp(accountId) ? { ...config, knowledgeSources: [] } : config
+}
+
 const CONVERSATION_SEED: Omit<ChatbotConversation, 'id' | 'chatbotId'>[] = [
   {
     visitor: 'Priya Nair', startedAt: 'Today, 10:42 AM', topic: 'Order status', resolved: true,
@@ -321,9 +327,11 @@ function sampleChatbots(): Chatbot[] {
 const ownSlot = (accountId: string) =>
   slotAt(`mp.chatbots.v1:${accountId}`, browserStorage(), (value: unknown): value is unknown[] => Array.isArray(value))
 
-/** The account's own chatbots: the ones made in this browser, the samples as they were left, and their drafts. */
+/** The account's own chatbots: the ones made in this browser, the samples as they were left (none in an account someone signed up for), and their drafts. */
 function loadOwn(accountId: string): { created: Chatbot[]; samples: Chatbot[]; drafts: Map<number, ChatbotDraft> } {
-  const samples = sampleChatbots()
+  // Made in any case: a new chatbot's id counts on from theirs.
+  const made = sampleChatbots()
+  const samples = usePlgStore().signedUp(accountId) ? [] : made
   const drafts = new Map<number, ChatbotDraft>()
   const kept = new Map<number, Chatbot>()
   for (const saved of (ownSlot(accountId).load() ?? []).filter(isOwnChatbot)) {
@@ -437,21 +445,24 @@ function isConversationList(value: unknown): value is ChatbotConversation[] {
     !!c && typeof c.id === 'string' && typeof c.chatbotId === 'number' && Array.isArray(c.messages))
 }
 
+/** A store, with its account where it is a sales channel already. */
+type BotChannel = InstallChannel & { accountId?: string }
+
 const listingOf = (channel: InstallChannel) => SEEDED_LISTING[channel.id] ?? { conversations: 0, createdOn: 'Just now', lastModified: 'Just now' }
 
 /** A store's chatbot as the theme it runs now sets it up: on, with that theme's settings (the defaults for a blank store). */
-function seededChatbot(channel: InstallChannel): KeptChatbot {
+function seededChatbot(channel: BotChannel): KeptChatbot {
   const { lastModified } = listingOf(channel)
   const storeUrl = `https://${channel.webStore!.domain}`
   const seed = demoSnapshotOf(channel)?.chatbot
   // The snapshot is a fresh copy: the config is changed in place, and the seed must stay as written.
   const config: ChatbotConfig = seed
-    ? { ...defaultConfig(channel.name, storeUrl), ...seed.config, assistantProfile: seed.assistantProfile }
-    : defaultConfig(channel.name, storeUrl)
+    ? { ...newConfig(channel.name, storeUrl, channel.accountId), ...seed.config, assistantProfile: seed.assistantProfile }
+    : newConfig(channel.name, storeUrl, channel.accountId)
   return { status: seed?.off ? 'Inactive' : 'Active', config, channelId: channel.id, lastModified, draft: null }
 }
 
-function demoChatbot(channel: InstallChannel): Chatbot {
+function demoChatbot(channel: BotChannel): Chatbot {
   const { status, config, channelId } = seededChatbot(channel)
   return {
     id: demoChatbotId(channel.webStore!.blueprint!.slot),
@@ -563,7 +574,7 @@ export const useChatbotStore = defineStore('chatbot', () => {
    * (a store that started blank gets none until it takes a theme), then keeps its
    * settings, whether it is on and its chats: what this browser saved is read, never cleared.
    */
-  function attachStore(channel: InstallChannel): void {
+  function attachStore(channel: BotChannel): void {
     if (attached.has(channel.id)) return
     attached.add(channel.id)
     if (!demoBot(channel.id)) {
@@ -749,7 +760,7 @@ export const useChatbotStore = defineStore('chatbot', () => {
       conversations: 0,
       createdOn: today,
       lastModified: today,
-      config: defaultConfig(store, storeUrl),
+      config: newConfig(store, storeUrl, accounts.activeId),
     }
     drafts.value.set(id, publishedCopy(bot))
     chatbots.value.unshift(bot)
@@ -777,14 +788,30 @@ export const useChatbotStore = defineStore('chatbot', () => {
   }
 
   /**
+   * The chatbots the account sees: its own, and those that came with a store. An account someone signed
+   * up for has only its own stores' among these, and the demo accounts do not see those.
+   */
+  const listed = computed(() => {
+    const plg = usePlgStore()
+    const storeOf = new Map([...demoBotIds].map(([channelId, id]) => [id, channelId]))
+    return chatbots.value.filter((bot) => {
+      const channelId = storeOf.get(bot.id)
+      if (channelId === undefined) return true
+      const accountId = demoChannelRecord(channelId)?.accountId ?? ''
+      return plg.signedUp(accounts.activeId) ? accountId === accounts.activeId : !plg.signedUp(accountId)
+    })
+  })
+
+  /**
    * How many chatbots the account has and may have, for the Chatbots page and a store's Chatbot
-   * page. An account that went through sign-up has its plan's meter, plus what was made here; a
-   * sample account has the chatbots in its list and room for MAX_CHATBOTS. -1: no limit.
+   * page. A sample account on a plan has the plan's meter, plus what was made here; without one it
+   * has the chatbots in its list and room for MAX_CHATBOTS. -1: no limit.
    */
   const usage = computed(() => {
     const plg = usePlgStore()
-    const live = chatbots.value.filter((bot) => bot.status !== 'Archived')
+    const live = listed.value.filter((bot) => bot.status !== 'Archived')
     const limit = plg.entitlements.chatbotLimit
+    if (accounts.signedUp) return { used: live.length, limit }
     return plg.hasExplicitState
       ? { used: plg.usage.chatbots.used + live.filter((bot) => !isDemoBot(bot) && !untouched.has(bot.id)).length, limit }
       : { used: live.length, limit: limit === 0 ? 0 : MAX_CHATBOTS }
@@ -817,7 +844,8 @@ export const useChatbotStore = defineStore('chatbot', () => {
   }
 
   return {
-    chatbots, usage, getById, getByChannel, onStorefront, create, setStatus, archive, restore,
+    chatbots: listed, usage, getById: (id: number) => listed.value.find((bot) => bot.id === id),
+    getByChannel, onStorefront, create, setStatus, archive, restore,
     draftFor, hasUnpublishedChanges, replacedOn, publish, discardDraft,
     conversationsFor, conversationCount, previewProducts, recordConversation, attachDemo, reseedDemo, restoreDemoHistory,
   }

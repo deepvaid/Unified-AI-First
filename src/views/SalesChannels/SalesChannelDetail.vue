@@ -31,11 +31,13 @@ import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { usePlgStore } from '@/stores/usePlg'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { merchandisingStatus, syncsOf } from '@/utils/merchandisingChannels'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
 import { PROVIDER_LABELS, STORE_ACTIVATION_LABELS } from '@/maropay/model'
 import { activeConnections, connectionOfferedMethods } from '@/maropay/providers'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useRetailStore } from '@/stores/useRetail'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useStorefrontStore } from '@/stores/useStorefront'
@@ -437,7 +439,8 @@ const stockLocations = computed(() => {
   const own = new Set(commerceStore.products
     .filter((product) => product.channelIds?.includes(channelId.value))
     .flatMap((product) => product.detail?.variantsList.flatMap((variant) => Object.keys(variant.stock)) ?? []))
-  return own.size ? [...own] : [...WAREHOUSE_LOCATIONS]
+  if (own.size) return [...own]
+  return useAccountsStore().signedUp ? retailStore.locationList.map((location) => location.name) : [...WAREHOUSE_LOCATIONS]
 })
 const launchSteps = computed(() => {
   const current = channel.value
@@ -499,8 +502,11 @@ const activityItems = computed<ActivityItem[]>(() => {
   if (current.type === 'web_store') {
     return [
       { id: 'theme', icon: 'rocket', title: 'Theme published', meta: 'Atlas v3.2', time: formatRelative(lastPublished.value), color: 'primary' },
-      { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: '47 SKUs from Commerce Cloud', time: '2 h ago', color: 'commerce' },
-      { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' },
+      // A store that is not connected yet has synced nothing.
+      ...(merchandisingStatus(current) === 'setup_required'
+        ? []
+        : [{ id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${merchandisingStore.productsOf(current.id).length} products in search`, time: formatRelative(syncsOf(current).last ?? current.lastActivityAt), color: 'commerce' } satisfies ActivityItem,
+          { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' } satisfies ActivityItem]),
     ]
   }
 

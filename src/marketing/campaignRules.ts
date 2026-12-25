@@ -85,6 +85,9 @@ export function audienceReach(chosen: AudienceSource[], suppressed: AudienceSour
 export const reachText = (reach: Pick<AudienceReach, 'contacts' | 'upTo'>): string =>
   `${reach.upTo ? 'up to ' : ''}${reach.contacts.toLocaleString('en-US')} contact${reach.contacts === 1 ? '' : 's'}`
 
+/** Of the numbers a draft was saved with, those that can still be chosen: a list that was deleted reads as not chosen. */
+export const stillThere = (ids: number[], choices: { value: number }[]): number[] => ids.filter((id) => choices.some(({ value }) => value === id))
+
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The names in one line, e.g. the audience in a table cell: "VIP Members", "VIP Members, Repeat Buyers", "VIP Members +3 more". */
@@ -167,6 +170,7 @@ export function abCampaignGaps(input: CampaignDraftInput, reach: AudienceReach, 
 
   need(1, blank(input.name), 'Add a campaign name.')
   need(1, [input.senderEmail, input.replyTo].some(blank), 'Add the sender emails.')
+  need(1, blank(input.address), 'Add a postal address.')
   const chosen = input.audienceListIds.length + input.audienceSegmentIds.length
   need(1, chosen === 0, 'Select at least one list or segment.')
   need(1, chosen > 0 && reach.contacts === 0, NO_CONTACTS)
@@ -181,14 +185,15 @@ export function abCampaignGaps(input: CampaignDraftInput, reach: AudienceReach, 
 
 export type SmsCampaignInput = Pick<SmsCampaign, 'name' | 'message' | 'audience' | 'optOutConfirmed' | 'scheduleType' | 'scheduleDate' | 'scheduleTime'>
 
-/** Steps: 1 Message, 2 Compliance. */
-export function smsCampaignGaps(input: SmsCampaignInput, now: Date): CampaignGap[] {
+/** Steps: 1 Message, 2 Compliance. `contacts` is how many of the audience would get it. */
+export function smsCampaignGaps(input: SmsCampaignInput, now: Date, contacts = Infinity): CampaignGap[] {
   const gaps: CampaignGap[] = []
   const need = (step: number, missing: boolean, message: string) => { if (missing) gaps.push({ step, message }) }
 
   need(1, blank(input.name) || blank(input.message), 'Add a campaign name and message to continue.')
   need(2, !input.optOutConfirmed, 'Confirm the opt-out disclosure to continue.')
   need(2, blank(input.audience), 'Choose an audience to continue.')
+  need(2, contacts === 0, 'Nobody would receive this campaign. Choose an audience with at least 1 subscribed contact who has a phone number.')
   if (input.scheduleType === 'scheduled') {
     if (!input.scheduleDate || !input.scheduleTime) need(2, true, 'Pick a send date and time to continue.')
     else need(2, isPastSend(input.scheduleDate, input.scheduleTime, now), PAST_SEND)

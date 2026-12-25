@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Segment, type SegmentRule, type SegmentMatchLogic } from '@/stores/useContacts'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -25,6 +27,7 @@ import { formatPercent } from '@/utils/formatNumber'
 import { matchingRows } from '@/utils/matchingCount'
 
 const store = useContactsStore()
+const { own, contacts: accountContacts } = useAccountRecords(() => useAccountsStore().activeId)
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
@@ -68,7 +71,7 @@ const fieldNames = {
     const custom = customFields.fields.find((f) => f.name === field)?.type.toLowerCase()
     return custom ? (custom === 'text' ? 'string' : custom) as SegmentFieldType : standardFieldType(field)
   },
-  labelOf: (field: string) => customFields.fields.find((f) => f.name === field)?.displayName,
+  labelOf: (field: string) => customFields.fields.find((f) => f.name === field)?.displayName || undefined,
 }
 /** From its own rules. A segment made in the drawer here, or without rules, keeps its description. */
 function whoText(segment: Segment): string {
@@ -77,7 +80,7 @@ function whoText(segment: Segment): string {
 
 /** The contacts count as a part of everyone the account knows, subscribed or not. */
 function share(segment: Segment): number {
-  return Math.min(100, (segment.count / Math.max(1, store.contacts.length)) * 100)
+  return Math.min(100, (segment.count / Math.max(1, accountContacts.value.length)) * 100)
 }
 
 // What a row says is found too: who is in the segment, and the date as it is written.
@@ -192,10 +195,10 @@ const plainLanguageSummary = computed(() => {
 })
 
 /** The audience a segment is cut from: the subscribed contacts, counted. (It was a typed-in 24,816.) */
-const audienceSize = computed(() => store.contacts.filter((c) => c.status === 'Subscribed').length)
+const audienceSize = computed(() => accountContacts.value.filter((c) => c.status === 'Subscribed').length)
 
-/** Deterministic mock match estimate so merchants get sizing feedback as they build. */
-const matchEstimate = computed(() => estimateMatches({
+/** Sizing feedback as merchants build: a steady estimate, or for an account someone signed up for its own contacts, counted. */
+const matchEstimate = computed(() => own.value ? store.sizeHere({ matchLogic: matchLogic.value, rules: rules.value }) : estimateMatches({
   audience: audienceSize.value,
   logic: matchLogic.value,
   criteria: totalFilters.value,
@@ -248,7 +251,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Segments"
-      :subtitle="`${store.segments.length} ${store.segments.length === 1 ? 'segment' : 'segments'} · ${store.contacts.length.toLocaleString()} contacts in all`"
+      :subtitle="store.segments.length ? `${store.segments.length} ${store.segments.length === 1 ? 'segment' : 'segments'} · ${accountContacts.length.toLocaleString()} ${accountContacts.length === 1 ? 'contact' : 'contacts'} in all` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" :to="chooserRoute">Create segment</v-btn>
@@ -257,6 +260,7 @@ function confirmDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.segments.length"
         v-model:search="search"
         title="All Segments"
         :total-count="shownSegments.length"
@@ -264,7 +268,7 @@ function confirmDelete() {
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
-      <v-data-table v-else
+      <v-data-table v-else-if="store.segments.length"
         :headers="visibleHeaders"
         :items="shownSegments"
         :search="search"
@@ -309,11 +313,10 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-contacts"
             icon="filter"
-            :title="search ? 'No segments match your search' : 'No segments yet'"
-            :description="search ? 'Try a different search term.' : 'Build dynamic segments to group contacts by behaviour, attributes, or lifecycle stage.'"
+            title="No segments match your search"
+            description="Try a different search term."
             action-label="Create segment"
             action-icon="plus"
             class="py-10"
@@ -321,6 +324,17 @@ function confirmDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-contacts"
+        title="No segments yet"
+        description="Build dynamic segments to group contacts by behaviour, attributes, or lifecycle stage."
+        action-label="Create segment"
+        action-icon="plus"
+        class="py-10"
+        @action="router.push(chooserRoute)"
+      />
     </v-card>
 
     <!-- ── Condition builder drawer ─────────────────────────────────────────── -->
@@ -335,7 +349,7 @@ function confirmDelete() {
 
         <MpAlert tone="info" live="off">
           <span class="font-weight-medium">Summary: </span>{{ plainLanguageSummary }}
-          <div class="text-caption">≈ {{ matchEstimate.toLocaleString() }} contacts match</div>
+          <div class="text-caption"><template v-if="!own">≈ </template>{{ matchEstimate.toLocaleString() }} {{ matchEstimate === 1 ? 'contact matches' : 'contacts match' }}</div>
         </MpAlert>
 
         <MpFormField label="Match logic">

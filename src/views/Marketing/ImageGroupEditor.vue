@@ -87,6 +87,10 @@ function openPicker(slot: ImageGroupSlot) {
   pickerTarget.value = slot
   pickerOpen.value = true
 }
+function openLibrary() {
+  pickerOpen.value = false
+  router.push({ name: 'ImageLibrary', params: { accountId: accountId.value } })
+}
 function pickImage(id: number) {
   const image = imagesStore.items.find(i => i.id === id)
   if (image && pickerTarget.value) {
@@ -230,7 +234,16 @@ function save() {
 
       <!-- In-context image picker -->
       <MpDialog v-model="pickerOpen" title="Choose an image" subtitle="From your Image Library" size="lg">
-        <div class="picker-grid">
+        <MpEmptyState
+          v-if="!imagesStore.items.length"
+          icon="image"
+          title="No images yet"
+          description="Add images to your Image Library first, then choose them here."
+          action-label="Open Image Library"
+          action-icon="arrow-right"
+          @action="openLibrary"
+        />
+        <div v-else class="picker-grid">
           <button
             v-for="img in imagesStore.items"
             :key="img.id"

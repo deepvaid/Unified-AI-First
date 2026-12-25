@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { routeAccess } from '@/router/access'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { CONNECTED_APPS } from '@/navigation/apps'
+import { appsFor } from '@/navigation/apps'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { buildNavGroups } from '@/navigation/appMenu'
 import type { NavGroup, NavItem, NavSubGroup, SidebarMenu } from '@/navigation/appMenu'
@@ -252,7 +252,7 @@ const expandedCascadeItems = computed<NavItem[]>(() => {
     .find((s) => s.title === expandedHoveredCascade.value)
   return sub?.items ?? []
 })
-const installedApps = computed<InstalledAppItem[]>(() => CONNECTED_APPS.map((app) => ({
+const installedApps = computed<InstalledAppItem[]>(() => appsFor(accountsStore.signedUp).filter((app) => app.connected).map((app) => ({
   title: app.name,
   icon: app.icon,
   status: 'Active',
@@ -681,7 +681,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             active-class="active-nav-item"
             class="mb-1 sidebar-text"
           >
-            <template #append>
+            <template v-if="installedApps.length" #append>
               <v-tooltip :text="appsExpanded ? 'Hide installed apps' : 'Show installed apps'" location="end">
                 <template #activator="{ props: tipProps }">
                   <v-btn
@@ -700,7 +700,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             </template>
           </v-list-item>
 
-          <div v-if="appsExpanded" class="sidebar-installed-apps">
+          <div v-if="appsExpanded && installedApps.length" class="sidebar-installed-apps">
             <v-list-item
               v-for="app in installedApps"
               :key="app.title"

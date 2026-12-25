@@ -11,7 +11,9 @@ import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useToast } from '@/composables/useToast'
 import { useAudience } from '@/composables/useAudience'
-import { abCampaignGaps, firstToSend, isEditable, isPastSend, isWaiting, reachText, sentence, splitGroupComplete } from '@/marketing/campaignRules'
+import { abCampaignGaps, firstToSend, isEditable, isPastSend, isWaiting, reachText, sentence, splitGroupComplete, stillThere } from '@/marketing/campaignRules'
+import { senderOf } from '@/marketing/sender'
+import { useAccountsStore } from '@/stores/useAccounts'
 import {
   useCampaignsStore,
   type AbSplitGroup,
@@ -19,6 +21,7 @@ import {
   type Campaign,
   type CampaignDraftInput,
 } from '@/stores/useCampaigns'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { useContentStore } from '@/stores/useContent'
 import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
 
@@ -29,6 +32,7 @@ import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
 const router = useRouter()
 const route = useRoute()
 const store = useCampaignsStore()
+const cdpStore = useCdpEntitiesStore()
 const contentStore = useContentStore()
 const assetsStore = useMarketingAssetsStore()
 const toast = useToast()
@@ -41,11 +45,11 @@ const totalSteps = stepTitles.length
 const draftId = ref<number | null>(null)
 
 // ── Step 1 — Campaign information + Contacts ─────────────────────────────────
+const sender = senderOf(useAccountsStore().activeAccount)
 const name = ref('')
-const fromEmail = ref('hello@maropoststore.com')
-const replyTo = ref('support@maropoststore.com')
-const brand = ref('Maropost')
-const BRAND_OPTIONS = ['Maropost', 'Storefront Co', 'Wholesale Division']
+const fromEmail = ref(sender.email)
+const replyTo = ref(sender.replyTo)
+const brand = ref(sender.brands[0]!)
 
 const audienceListIds = ref<number[]>([])
 const audienceSegmentIds = ref<number[]>([])
@@ -54,8 +58,12 @@ const suppressSecureListIds = ref<number[]>([])
 const suppressSegmentIds = ref<number[]>([])
 const suppressJourneyIds = ref<number[]>([])
 const tag = ref<string | null>(null)
-const address = ref('100 King St, Sydney NSW 2000')
+const address = ref(sender.address)
 const language = ref('English (US)')
+/** An email has to carry a postal address: the chosen list's, until one is written here. */
+function onAudienceListsChanged(ids: number[]) {
+  if (!address.value.trim()) address.value = cdpStore.lists.find(l => l.id === ids[ids.length - 1])?.address ?? ''
+}
 const showPreviewLink = ref(false)
 const LANGUAGES = ['English (US)', 'English (UK)', 'French', 'German', 'Spanish', 'Italian']
 
@@ -69,6 +77,8 @@ const { listItems, segmentItems, journeyItems, secureListItems, reach, describe,
   { listIds: audienceListIds, segmentIds: audienceSegmentIds },
   { listIds: suppressListIds, segmentIds: suppressSegmentIds, journeyIds: suppressJourneyIds, secureListIds: suppressSecureListIds },
 )
+/** There is nobody to pick yet: the step says where to add them. */
+const noSources = computed(() => !listItems.value.length && !segmentItems.value.length)
 const audienceCount = computed(() => audienceListIds.value.length + audienceSegmentIds.value.length)
 const zeroContactAudience = computed(() => audienceCount.value > 0 && reach.value.contacts === 0)
 
@@ -93,11 +103,11 @@ const MAX_GROUPS = GROUP_LETTERS.length
 let nextGroupId = 3
 
 function blankGroup(letter: string): AbSplitGroup {
-  return { id: nextGroupId++, name: `Group ${letter}`, contentId: null, subject: '', preheader: '', fromName: 'Maropost Store', sizePercent: null, date: '', time: '09:00' }
+  return { id: nextGroupId++, name: `Group ${letter}`, contentId: null, subject: '', preheader: '', fromName: sender.name, sizePercent: null, date: '', time: '09:00' }
 }
 const groups = ref<AbSplitGroup[]>([
-  { id: 1, name: 'Group A', contentId: null, subject: '', preheader: '', fromName: 'Maropost Store', sizePercent: null, date: '', time: '09:00' },
-  { id: 2, name: 'Group B', contentId: null, subject: '', preheader: '', fromName: 'Maropost Store', sizePercent: null, date: '', time: '09:00' },
+  { id: 1, name: 'Group A', contentId: null, subject: '', preheader: '', fromName: sender.name, sizePercent: null, date: '', time: '09:00' },
+  { id: 2, name: 'Group B', contentId: null, subject: '', preheader: '', fromName: sender.name, sizePercent: null, date: '', time: '09:00' },
 ])
 
 function addGroup() {
@@ -228,6 +238,13 @@ const { step, maxStep, goTo: goToStep, prev: prevStep, unlockAll } = useWizardSt
   },
 })
 
+/** To the page that makes what is missing here. The campaign waits in the list, as a draft. */
+function leaveToMake(name: string) {
+  if (!saveProgress()) return
+  allowNextLeave()
+  router.push({ name, params: { accountId: accountId.value } })
+}
+
 function saveDraft() {
   if (!saveProgress(null)) return
   allowNextLeave()
@@ -291,12 +308,12 @@ function hydrateFrom(campaign: Campaign) {
   fromEmail.value = c.senderEmail
   replyTo.value = c.replyTo
   brand.value = c.brand
-  audienceListIds.value = [...c.audienceListIds]
-  audienceSegmentIds.value = [...c.audienceSegmentIds]
-  suppressListIds.value = [...c.suppressListIds]
-  suppressSecureListIds.value = [...c.suppressSecureListIds]
-  suppressSegmentIds.value = [...c.suppressSegmentIds]
-  suppressJourneyIds.value = [...c.suppressJourneyIds]
+  audienceListIds.value = stillThere(c.audienceListIds, listItems.value)
+  audienceSegmentIds.value = stillThere(c.audienceSegmentIds, segmentItems.value)
+  suppressListIds.value = stillThere(c.suppressListIds, listItems.value)
+  suppressSecureListIds.value = stillThere(c.suppressSecureListIds, secureListItems.value)
+  suppressSegmentIds.value = stillThere(c.suppressSegmentIds, segmentItems.value)
+  suppressJourneyIds.value = stillThere(c.suppressJourneyIds, journeyItems.value)
   tag.value = c.tag || null
   address.value = c.address
   language.value = c.language
@@ -376,10 +393,16 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
             <v-text-field v-model="replyTo" label="Reply to *" type="email" />
 
             <MpFormSection title="Contacts" description="Choose who receives this campaign — at least one list or segment." />
-            <v-select v-model="brand" class="mp-form-grid__full" label="Brand" :items="BRAND_OPTIONS" />
-            <v-select v-model="audienceListIds" :items="listItems" :label="`Select lists (${audienceListIds.length})`" multiple chips closable-chips />
+            <v-select v-model="brand" class="mp-form-grid__full" label="Brand" :items="sender.brands" />
+            <v-select v-model="audienceListIds" :items="listItems" :label="`Select lists (${audienceListIds.length})`" multiple chips closable-chips @update:model-value="onAudienceListsChanged" />
             <v-select v-model="audienceSegmentIds" :items="segmentItems" :label="`Select segments (${audienceSegmentIds.length})`" multiple chips closable-chips />
-            <v-alert v-if="audienceCount === 0" type="info" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
+            <MpAlert v-if="noSources && audienceCount === 0" tone="info" live="off" class="mp-form-grid__full" title="You have no lists or segments yet">
+              Put the people you write to in a list first. This campaign waits for you as a draft.
+              <template #actions>
+                <v-btn variant="text" class="text-none" append-icon="arrow-right" @click="leaveToMake('CreateList')">Create a list</v-btn>
+              </template>
+            </MpAlert>
+            <v-alert v-else-if="audienceCount === 0" type="info" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
               Select at least one list or segment.
             </v-alert>
             <v-alert v-else-if="zeroContactAudience" type="warning" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
@@ -398,7 +421,7 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
             <MpFormSection title="Delivery details" />
             <v-combobox v-model="tag" label="Campaign tags" :items="tagOptions" clearable />
             <v-select v-model="language" label="Language" :items="LANGUAGES" />
-            <v-text-field v-model="address" class="mp-form-grid__full" label="Address" />
+            <v-text-field v-model="address" class="mp-form-grid__full" label="Address *" />
             <v-switch
               v-model="showPreviewLink"
               class="mp-form-grid__full"
@@ -421,6 +444,13 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
                 persistent-hint
               />
             </MpFormGrid>
+
+            <MpAlert v-if="!contentOptions.length" tone="info" live="off" class="mt-6" title="You have no email content yet">
+              Write the emails you want to test first, then choose one for each group. This campaign waits for you as a draft.
+              <template #actions>
+                <v-btn variant="text" class="text-none" append-icon="arrow-right" @click="leaveToMake('ContentTemplates')">Create email content</v-btn>
+              </template>
+            </MpAlert>
 
             <div class="d-flex align-center mt-6 mb-3">
               <h3 class="text-subtitle-1 font-weight-bold mb-0">Groups</h3>

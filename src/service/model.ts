@@ -108,6 +108,11 @@ export interface ServiceAgent {
   nickname: string
   jobTitle: string
   phone: string
+  /**
+   * The owner of an account someone signed up for: their name in Users as it was last taken over. While
+   * `name` is the same, a change of name there follows here.
+   */
+  userName?: string
 }
 
 // ── Names, ids, duplicates ───────────────────────────────────────────────────

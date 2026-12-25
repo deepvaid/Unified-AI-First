@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -15,14 +16,14 @@ import type { ApiKey } from '@/settings/accountSetup'
 import { useToast } from '@/composables/useToast'
 import { useAccountSetupStore } from '@/stores/useAccountSetup'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useUserProfile } from '@/stores/useUserProfile'
+import { useRbacStore } from '@/stores/useRbac'
 import { shortDate } from '@/utils/displayDate'
 
 const toast = useToast()
 const store = useAccountSetupStore()
 const accounts = useAccountsStore()
-// The keys on this account were made by whoever is signed in: the visitor.
-const profile = useUserProfile()
+// The keys on this account were made by whoever is signed in.
+const rbac = useRbacStore()
 
 const callFacts = computed(() => howToCall(accounts.activeId))
 async function copy(text: string, done: string) {
@@ -88,7 +89,7 @@ function revoke() {
     </SettingsSection>
 
     <SettingsSection title="Keys" description="Keep them secret. Only the account owner or an Admin can add or revoke a key.">
-      <template #actions>
+      <template v-if="store.setup.apiKeys.length" #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="addKeyDrawer = true">
           Generate Key
         </v-btn>
@@ -101,7 +102,7 @@ function revoke() {
           <div class="connection-row__header">
             <div>
               <div class="connection-row__title">{{ k.label }}</div>
-              <div class="connection-row__sub">User: {{ profile.displayName }}</div>
+              <div class="connection-row__sub">User: {{ rbac.myName }}</div>
             </div>
             <div class="connection-row__actions">
               <MpStatusChip status="Active" type="general" size="sm" />
@@ -116,7 +117,16 @@ function revoke() {
           <div class="connection-row__meta">Created {{ shortDate(k.created) }} · {{ k.lastUsed ? `Last used ${shortDate(k.lastUsed)}` : 'Not used yet' }}</div>
         </div>
       </div>
-      <p v-else class="text-body-2 text-medium-emphasis mb-0">No API keys.</p>
+      <MpEmptyState
+        v-else
+        icon="key-round"
+        :heading-level="3"
+        title="No API keys yet"
+        description="Generate one for each program or partner that uses the API."
+        action-label="Generate Key"
+        action-icon="plus"
+        @action="addKeyDrawer = true"
+      />
     </SettingsSection>
   </div>
 

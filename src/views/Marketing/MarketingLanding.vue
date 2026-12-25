@@ -50,6 +50,9 @@ const createItems = computed(() => [
 const sent = computed(() => campaigns.campaigns.filter((c) => c.status === 'Sent' && hasResults(c)).sort((a, b) => (b.sentDate ?? '').localeCompare(a.sentDate ?? '')))
 const results = computed(() => sent.value.slice(0, 6).map((c) => ({ ...c, open: openRate(c.metrics), click: clickRate(c.metrics) })))
 const average = computed(() => averageRate(sent.value.map((c) => c.metrics), openRate))
+const noResults = computed(() => campaigns.campaigns.some((c) => c.status === 'Sent' || c.status === 'Sending')
+  ? { title: 'No results yet', description: 'Opens, clicks and revenue show here once they come in.' }
+  : { title: 'Nothing sent yet', description: 'Your first campaign’s results show here.' })
 
 /* ── What goes out next ───────────────────────────────────────── */
 const audience = (listName: string) => lists.lists.find((list) => list.name === listName)?.count
@@ -73,7 +76,7 @@ const upcoming = computed(() => campaigns.campaigns
       sending: c.status === 'Sending',
       month: at?.toLocaleDateString('en-US', { month: 'short' }),
       day: at?.getDate(),
-      note: repeats(c) ?? (c.status === 'Sending' ? `${number(c.metrics.sent)} sent so far` : `${c.listName}${people ? `, ${number(people)} contacts` : ''}`),
+      note: repeats(c) ?? (c.status === 'Sending' && c.metrics.sent ? `${number(c.metrics.sent)} sent so far` : `${c.listName}${people ? `, ${number(people)} contacts` : ''}`),
     }
   }))
 const drafts = computed(() => campaigns.campaigns.filter((c) => c.status === 'Draft').length)
@@ -85,16 +88,22 @@ const running = computed(() => {
   return rows.slice(0, 5).map((j) => ({ ...j, share: `${(j.now / most) * 100}%` }))
 })
 
-const PROMPTS = ['Draft a flash sale campaign for my VIP customers', 'Win back customers who haven’t bought in 90 days', 'Which campaign earned the most this month?']
+// With nothing sent, there are no buyers to win back and no campaign to compare.
+const prompts = computed(() => sent.value.length
+  ? ['Draft a flash sale campaign for my VIP customers', 'Win back customers who haven’t bought in 90 days', 'Which campaign earned the most this month?']
+  : ['Draft a welcome email campaign for new customers', 'Create a welcome journey for new subscribers', 'Write five subject lines for a welcome email'])
+
+/** A page's fact, or that there is nothing in it yet. */
+const factOf = (count: number, fact: string) => (count ? fact : 'None yet')
 
 const pages = computed<ChildPage[]>(() => [
-  { icon: 'mail', title: 'Email campaigns', fact: `${number(campaigns.campaigns.length)} campaigns, ${plural(drafts.value, 'draft')}`, to: `${base.value}/campaigns` },
-  { icon: 'route', title: 'Journeys', fact: `${campaigns.journeys.filter((j) => j.status === 'Active').length} running of ${campaigns.journeys.length}`, to: `${base.value}/journeys` },
-  { icon: 'clipboard-list', title: 'Forms', fact: `${forms.forms.filter((f) => f.enabled).length} live of ${forms.forms.length}`, to: `${base.value}/acquisition/forms` },
-  { icon: 'layout-panel-top', title: 'Landing pages', fact: plural(landingPages.pages.length, 'page'), to: `${base.value}/landing_pages` },
-  { icon: 'file-text', title: 'Email content', fact: plural(content.activeItems.length, 'email'), to: `${base.value}/contents` },
-  { icon: 'database', title: 'Data journeys', fact: plural(dataJourneys.dataJourneys.length, 'journey'), to: `${base.value}/data_journeys` },
-  { icon: 'bar-chart-3', title: 'Campaign reports', fact: `${sent.value.length} with results`, to: `${base.value}/reports` },
+  { icon: 'mail', title: 'Email campaigns', fact: factOf(campaigns.campaigns.length, `${plural(campaigns.campaigns.length, 'campaign')}, ${plural(drafts.value, 'draft')}`), to: `${base.value}/campaigns` },
+  { icon: 'route', title: 'Journeys', fact: factOf(campaigns.journeys.length, `${campaigns.journeys.filter((j) => j.status === 'Active').length} running of ${campaigns.journeys.length}`), to: `${base.value}/journeys` },
+  { icon: 'clipboard-list', title: 'Forms', fact: factOf(forms.forms.length, `${forms.forms.filter((f) => f.enabled).length} live of ${forms.forms.length}`), to: `${base.value}/acquisition/forms` },
+  { icon: 'layout-panel-top', title: 'Landing pages', fact: factOf(landingPages.pages.length, plural(landingPages.pages.length, 'page')), to: `${base.value}/landing_pages` },
+  { icon: 'file-text', title: 'Email content', fact: factOf(content.activeItems.length, plural(content.activeItems.length, 'email')), to: `${base.value}/contents` },
+  { icon: 'database', title: 'Data journeys', fact: factOf(dataJourneys.dataJourneys.length, plural(dataJourneys.dataJourneys.length, 'journey')), to: `${base.value}/data_journeys` },
+  { icon: 'bar-chart-3', title: 'Campaign reports', fact: factOf(sent.value.length, `${sent.value.length} with results`), to: `${base.value}/reports` },
 ])
 
 /* ── Setup, until it is done ──────────────────────────────────── */
@@ -146,7 +155,7 @@ const setup = computed(() => {
             </tr>
           </tbody>
         </table>
-        <MpEmptyState v-else icon="mail" title="Nothing sent yet" description="Your first campaign’s results show here." />
+        <MpEmptyState v-else icon="mail" :title="noResults.title" :description="noResults.description" />
       </MpWidgetCard>
 
       <MpWidgetCard title="Going out next">
@@ -168,7 +177,7 @@ const setup = computed(() => {
     </div>
 
     <div class="mp-landing-row">
-      <MpWidgetCard title="Journeys running" subtitle="By how many people are in them now">
+      <MpWidgetCard title="Journeys running" :subtitle="running.length ? 'By how many people are in them now' : undefined">
         <template #actions><v-btn variant="text" color="primary" size="small" :to="`${base}/journeys`">All journeys</v-btn></template>
         <table v-if="running.length" class="mp-figure-table">
           <thead>
@@ -196,7 +205,7 @@ const setup = computed(() => {
         <MpEmptyState v-else icon="route" title="No journey is running" description="Switch one on and the people in it show here." />
       </MpWidgetCard>
 
-      <DvPromptCard v-if="accounts.hasSubscription('davinci')" :prompts="PROMPTS" />
+      <DvPromptCard v-if="accounts.hasSubscription('davinci')" :prompts="prompts" />
     </div>
   </ModuleLandingPage>
 </template>

@@ -11,6 +11,7 @@ import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useSmsStore } from '@/stores/useSms'
 import { useToast } from '@/composables/useToast'
+import { useAccountsStore } from '@/stores/useAccounts'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,7 +24,8 @@ const editId = ref<number | null>(null)
 
 const name = ref('')
 const message = ref('')
-const senderId = ref('MAROPOST')
+const { signedUp, activeAccount } = useAccountsStore()
+const senderId = ref(signedUp ? activeAccount.name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11) : 'MAROPOST')
 const template = ref<string | null>(null)
 const optOutConfirmed = ref(false)
 const toast = useToast()

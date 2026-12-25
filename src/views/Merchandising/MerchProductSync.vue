@@ -49,7 +49,7 @@ const headers = [
   { title: 'Action', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 132 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
-const text = (row: MissingProduct) => ({ ...lossText(row.reason, platform.value), ...(row.leftOut ? { next: 'Shoppers do not find it. Count it again to bring it back.' } : {}) })
+const text = (row: MissingProduct) => ({ ...lossText(row.reason, platform.value), ...(row.leftOut ? { next: 'Left out, so it is not counted as missing. Count it again to see what brings it back.' } : {}) })
 
 function leaveOut(row: MissingProduct, leftOut: boolean) {
   const { id, channelId } = row.product

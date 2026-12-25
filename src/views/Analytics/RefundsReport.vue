@@ -59,6 +59,7 @@ const placeOptions = computed(() => [
 
 const report = computed(() => store.report(dateRange.value, place.value))
 const totals = computed(() => report.value.totals)
+const empty = computed(() => !store.refunds.length)
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 const percent = (share: number | null): string => (share === null ? '—' : `${(share * 100).toFixed(1)}%`)
@@ -183,17 +184,28 @@ function saveReasons(reasons: RefundReason[]) {
   <div class="refunds-report d-flex flex-column gap-5">
     <MpPageHeader title="Refunds" subtitle="Money given back to customers: how much, why and by whom. Counted on the day of the refund.">
       <template #actions>
-        <v-select v-model="place" :items="placeOptions" aria-label="Store or channel" hide-details class="refunds-report__place" />
-        <MpDateRangeSelect v-model="dateRange" />
+        <v-select v-if="!empty" v-model="place" :items="placeOptions" aria-label="Store or channel" hide-details class="refunds-report__place" />
+        <MpDateRangeSelect v-if="!empty" v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="list" class="text-none" color="surface" @click="reasonsOpen = true">Edit reasons</v-btn>
-        <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
+        <v-btn v-if="!empty" variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
-      <template #tabs>
+      <template v-if="!empty" #tabs>
         <MpFilterTabs v-model="tab" :tabs="TABS" aria-label="Refunds views" />
       </template>
     </MpPageHeader>
 
     <v-card v-if="loading" flat border rounded="lg"><MpTableSkeleton :rows="7" :columns="5" /></v-card>
+
+    <v-card v-else-if="empty" flat border rounded="lg">
+      <MpEmptyState
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No refunds yet"
+        description="A refund given on an order shows here with its reason, who gave it and what came back."
+        action-label="Go to Sales Orders"
+        @action="router.push({ name: 'SalesOrders', params: { accountId: route.params.accountId as string } })"
+      />
+    </v-card>
 
     <template v-else-if="tab === 'overview'">
       <v-row dense>
@@ -247,7 +259,7 @@ function saveReasons(reasons: RefundReason[]) {
             </v-data-table>
           </v-card>
         </div>
-          <v-card flat border rounded="lg" class="refunds-card">
+          <v-card v-if="report.items.length" flat border rounded="lg" class="refunds-card">
             <div class="refunds-card__head"><MpSectionHeader title="Items refunded" :description="itemsDescription" /></div>
             <v-data-table :headers="itemHeaders" :items="report.items" item-value="sku" density="comfortable" :items-per-page="10">
               <template #item.product="{ item }">

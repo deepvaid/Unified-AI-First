@@ -12,6 +12,7 @@ import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore, type Order, type Product, type PromotionInput } from '@/stores/useCommerce'
 import { useCopilotStore, type ChatComponent, type IntentCardsProps } from '@/stores/useCopilot'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useRbacStore } from '@/stores/useRbac'
 import { variantLine } from '@/views/Commerce/orderLines'
 import { addDays, shortDate, startOfDay } from '@/stores/dashboards/period'
@@ -131,10 +132,12 @@ export function useDaVinciJobs() {
   }
 
   const about = (order: Order) => `Order ${order.orderNumber}`
+  const NO_ORDERS = 'There are no orders in this account yet.'
   const notFound = (named: OrderNamed): string =>
-    named.by === 'number' ? `I can’t find an order ${named.number} in this account. Check the number, or give me the customer’s name.`
+    !records.orders.value.length ? NO_ORDERS
+    : named.by === 'number' ? `I can’t find an order ${named.number} in this account. Check the number, or give me the customer’s name.`
       : named.by === 'customer' ? `I can’t find an order from a customer called ${named.name}. Check the spelling, or give me the order number.`
-        : 'There are no orders in this account yet.'
+        : NO_ORDERS
 
   /** What the customers of these orders go by: the full name when they all have it, else the name that was said. */
   function calledAs(orders: Order[], said: string): string {
@@ -173,6 +176,7 @@ export function useDaVinciJobs() {
   }
 
   function findOrder(named: OrderNamed): DvIntentResult {
+    if (!records.orders.value.length) return say(NO_ORDERS)
     const orders = ordersNamed(named)
     const [order] = orders
     // "Orders from Texas", "from our Berlin store": no customer. The page has filters, but none for a place or a date.
@@ -203,6 +207,7 @@ export function useDaVinciJobs() {
     const refund = ask.job === 'refund-order'
     const verb = refund ? 'refund' : 'cancel'
     if (!may('commerce.orders.manage')) return say(`Your role can’t ${verb} orders. Someone who manages orders can do it on the order’s page.`)
+    if (!records.orders.value.length) return say(NO_ORDERS)
     if (!ask.order) return askFor('order', said, `Which order should I ${verb}? Give me its number, or the customer’s name.`)
     const start = refund ? ('refund' as const) : ('cancel' as const)
     /** What was asked for of this order: an amount, a share of what is left, its shipping. Null is all of it. */
@@ -289,8 +294,9 @@ export function useDaVinciJobs() {
 
   /** What is running low, the lowest first: the products the workspace facts count (src/composables/useDaVinciContext.ts). */
   function lowStock(): DvIntentResult {
-    const low = lowOnStock(commerce.products).sort((a, b) => a.inventory - b.inventory)
+    const low = lowOnStock(records.products.value).sort((a, b) => a.inventory - b.inventory)
     const button: JobCardProps['button'] = { label: 'Open Inventory', does: 'open', act: { kind: 'open-page', routeName: 'Inventory' } }
+    if (!records.products.value.length) return say('There are no products in this account yet.')
     if (!low.length) return say('No product is running low right now.')
     const named = low.slice(0, SHOWN)
     const units = (count: number) => `${count} left`
@@ -298,7 +304,7 @@ export function useDaVinciJobs() {
     const more = low.length > named.length ? ` and ${low.length - named.length} more` : ''
     const found = `${low.length} ${low.length === 1 ? 'product is' : 'products are'} running low.`
     const skus = 'Inventory counts every size and color on its own.'
-    const out = commerce.products.filter((product) => product.status !== 'Archived' && product.inventory === 0).length
+    const out = records.products.value.filter((product) => product.status !== 'Archived' && product.inventory === 0).length
     const gone = out ? ` ${out} more ${out === 1 ? 'is' : 'are'} out of stock.` : ''
     return show(
       `${found}${gone} ${skus}`,
@@ -597,7 +603,7 @@ export function useDaVinciJobs() {
     const passed = ask.ends && !/\b(?:20\d\d|years?)\b/i.test(said) && (parseLocalDateKey(ask.ends).getTime() - Date.now()) / 86_400_000 > 300
     const nextYears = passed ? ` That day has passed this year, so it ends on ${day(ask.ends!)}.` : ''
     // Offered where coupons are used at a checkout of the shop's own.
-    const channels = ['Online Store']
+    const channels = records.own.value ? useSalesChannelsStore().webStoreChannels(accountId()).map((channel) => channel.name) : ['Online Store']
     const input: PromotionInput = {
       title: `${off}${ask.ends ? ` until ${ask.ends.slice(0, 4) === isoDate(new Date()).slice(0, 4) ? shortDate(parseLocalDateKey(ask.ends)) : day(ask.ends)}` : ''}`,
       method: 'Order', mechanism: 'Code', code, discountType: type, value,

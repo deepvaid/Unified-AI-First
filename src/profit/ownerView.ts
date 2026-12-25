@@ -10,6 +10,7 @@
 // product), and "today" is passed in.
 
 import { BUSINESS, adSpendBetween } from '../business/profile.ts'
+import type { PaidSource } from '../business/profile.ts'
 import type { DashboardBarListData, DashboardBreakdownData, DashboardGaugeData } from '../stores/dashboards/types.ts'
 import { formatCurrency } from '../utils/formatCurrency.ts'
 import { operatingTotal } from './inputs.ts'
@@ -152,9 +153,12 @@ interface Figures {
   costs: CostHead[]
 }
 
+/** What the ads cost over a run of days, or null with no ad account connected. */
+export type AdSpendFor = (from: number, to: number) => Record<PaidSource, number> | null
+
 /** `scope`'s figures. Estimates use `all`, the period the scope is a part of, as the statement does. */
-function figuresOf(scope: readonly OwnerSale[], range: DayRange, inputs: ProfitInputs, all: readonly OwnerSale[] = scope): Figures {
-  const statement = buildStatement(scope, all, inputs, { whole: true, adSpend: adSpendBetween(range.from, range.to) })
+function figuresOf(scope: readonly OwnerSale[], range: DayRange, inputs: ProfitInputs, spendFor: AdSpendFor, all: readonly OwnerSale[] = scope): Figures {
+  const statement = buildStatement(scope, all, inputs, { whole: true, adSpend: spendFor(range.from, range.to) })
   const { revenue } = statement
   const orders = statement.detail.revenue.orders
   const fromReturning = scope.reduce((sum, sale) => sum + (sale.returning ? netOf(sale) : 0), 0)
@@ -301,7 +305,7 @@ function refundRate(placed: readonly OwnerSale[]): number | null {
   return placed.length ? placed.filter((sale) => sale.refunded).length / placed.length : null
 }
 
-function buildWatch(sales: readonly OwnerSale[], stock: readonly StockRow[], period: OwnerPeriod, revenue: number, today: Date): WatchList {
+function buildWatch(sales: readonly OwnerSale[], stock: readonly StockRow[], period: OwnerPeriod, revenue: number, today: Date, spendFor: AdSpendFor): WatchList {
   const recent = within(sales, { from: 0, to: WINDOW_DAYS })
   const sold = new Map<string, number>()
   for (const sale of recent) {
@@ -319,7 +323,7 @@ function buildWatch(sales: readonly OwnerSale[], stock: readonly StockRow[], per
 
   const rate = refundRate(recent)
   const before = refundRate(within(sales, { from: WINDOW_DAYS, to: WINDOW_DAYS * 2 }))
-  const spend = Object.values(adSpendBetween(period.current.from, period.current.to)).reduce((sum, amount) => sum + amount, 0)
+  const spend = Object.values(spendFor(period.current.from, period.current.to) ?? {}).reduce((sum, amount) => sum + amount, 0)
 
   return {
     lowStock: { count: low.length, products: low.map((entry) => entry.row.label) },
@@ -411,16 +415,16 @@ export interface OwnerView {
  * The owner view for `today`, from every sale the account holds (`sales`, each with how many days ago
  * it was placed), what is on the shelf, and what the merchant has told the Profit report.
  */
-export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly StockRow[], inputs: ProfitInputs, today: Date, period = ownerPeriod(today), seriesDays = WINDOW_DAYS): OwnerView {
+export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly StockRow[], inputs: ProfitInputs, today: Date, period = ownerPeriod(today), seriesDays = WINDOW_DAYS, spendFor: AdSpendFor = adSpendBetween): OwnerView {
   const month = within(sales, period.current)
-  const now = figuresOf(month, period.current, inputs)
+  const now = figuresOf(month, period.current, inputs, spendFor)
 
   // Like for like: the same days of both months. Usually that is the whole month so far.
   const compared = period.compared
   const likeNow = compared ? (sameRange(compared.current, period.current) ? month : within(sales, compared.current)) : []
   const likeBefore = compared ? within(sales, compared.previous) : []
-  const figuresNow = compared ? (likeNow === month ? now : figuresOf(likeNow, compared.current, inputs)) : null
-  const figuresBefore = compared ? figuresOf(likeBefore, compared.previous, inputs) : null
+  const figuresNow = compared ? (likeNow === month ? now : figuresOf(likeNow, compared.current, inputs, spendFor)) : null
+  const figuresBefore = compared ? figuresOf(likeBefore, compared.previous, inputs, spendFor) : null
 
   // One figure a day for the last 30 days, oldest first. A longer stretch (`seriesDays`: the
   // dashboard's range) is a point a week once a point a day would be too many, each week as its
@@ -431,7 +435,7 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
   const points: { figures: Figures; days: number }[] = []
   for (let from = 0; from < seriesDays; from += step) {
     const range = { from: offset + from, to: offset + Math.min(from + step, seriesDays) }
-    points.unshift({ figures: figuresOf(within(recent, range), range, inputs, recent), days: range.to - range.from })
+    points.unshift({ figures: figuresOf(within(recent, range), range, inputs, spendFor, recent), days: range.to - range.from })
   }
 
   const kpis = KPI_RULES.map((rule): OwnerKpi => {
@@ -488,7 +492,7 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
   const rest = now.revenue - categories.reduce((sum, row) => sum + row.revenue, 0)
   if (Math.abs(rest) >= 1) categories.push({ label: DELIVERY_ROW, revenue: rest, grossProfit: rest, margin: 1, marginChange: null })
 
-  const watch = buildWatch(sales, stock, period, now.revenue, today)
+  const watch = buildWatch(sales, stock, period, now.revenue, today, spendFor)
   return {
     period,
     kpis,

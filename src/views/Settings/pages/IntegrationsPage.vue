@@ -5,9 +5,11 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import AppMark from '@/components/apps/AppMark.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
-import { APPS } from '@/navigation/apps'
+import { appsFor } from '@/navigation/apps'
+import { useAccountsStore } from '@/stores/useAccounts'
 
 const route = useRoute()
+const accounts = useAccountsStore()
 const directory = computed(() => ({ name: 'AppStore', params: { accountId: String(route.params.accountId) } }))
 </script>
 
@@ -20,7 +22,7 @@ const directory = computed(() => ({ name: 'AppStore', params: { accountId: Strin
 
     <SettingsSection title="Integrations" description="The same apps as in the App Directory.">
       <div class="integration-grid">
-        <div v-for="intg in APPS" :key="intg.id" class="integration-card">
+        <div v-for="intg in appsFor(accounts.signedUp)" :key="intg.id" class="integration-card">
           <div class="integration-card__header">
             <AppMark :app="intg" />
             <MpStatusChip :status="intg.connected ? 'Connected' : 'Disconnected'" type="connection" size="sm" />

@@ -91,7 +91,7 @@ function doDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Optimize On Open"
-      :subtitle="`${store.imageGroups.length} image groups`"
+      :subtitle="store.imageGroups.length ? `${store.imageGroups.length} ${store.imageGroups.length === 1 ? 'image group' : 'image groups'}` : undefined"
     >
       <template #actions>
         <v-btn variant="text" prepend-icon="folder" class="text-none" @click="manageFoldersOpen = true">Manage Folders</v-btn>
@@ -101,6 +101,7 @@ function doDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.imageGroups.length"
         v-model:search="search"
         title="Image groups"
         search-placeholder="Search image groups"
@@ -121,6 +122,7 @@ function doDelete() {
       </MpDataTableToolbar>
 
       <v-data-table
+        v-if="store.imageGroups.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="shownGroups"
@@ -168,18 +170,19 @@ function doDelete() {
           </MpRowActionsMenu>
         </template>
         <template #no-data>
-          <MpEmptyState
-            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
-            illustration="empty-content"
-            icon="images"
-            :title="search || selectedFolderId ? 'No image groups match your filters' : 'No image groups yet'"
-            :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Swap an email image at open time — a default image until it expires, then the expiry image.'"
-            :action-label="!search && !selectedFolderId ? 'New Group' : undefined"
-            action-icon="plus"
-            @action="openEditor()"
-          />
+          <MpEmptyState icon="images" title="No image groups match your filters" description="Try a different search or clear the folder filter." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No image groups yet"
+        description="Swap an email image when it is opened: a default image until it expires, then the expiry image."
+        action-label="New Group"
+        action-icon="plus"
+        @action="openEditor()"
+      />
     </v-card>
 
     <MpFloatingBulkBar

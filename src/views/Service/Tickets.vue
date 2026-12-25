@@ -430,6 +430,9 @@ watch(listWidth, width => {
 // Below the split breakpoint one pane shows at a time; the URL decides which.
 const stacked = computed(() => (mdAndUp.value ? null : selectedTicket.value ? 'end' : 'start'))
 
+// An account with no ticket at all, not even in Spam or Trash, has nothing to list or filter yet.
+const noTickets = computed(() => !store.tickets.length)
+
 // ── Bulk selection ────────────────────────────────────────────────────────────
 function toggleChecked(id: number, value: boolean) {
   checked.value = value ? [...checked.value, id] : checked.value.filter(x => x !== id)
@@ -502,7 +505,7 @@ function newContact() {
     <div v-show="stacked !== 'end'" class="tickets-head flex-shrink-0">
       <MpPageHeader title="Tickets" density="compact">
         <template #actions>
-          <MpFilterButton label="Filters" :count="appliedChips.length" @click="filtersOpen = true" />
+          <MpFilterButton v-if="!noTickets" label="Filters" :count="appliedChips.length" @click="filtersOpen = true" />
           <MpSplitButton
             label="New"
             icon="plus"
@@ -515,8 +518,31 @@ function newContact() {
     </div>
 
     <div class="tickets-body" :class="{ 'tickets-body--bulk': checked.length > 0 }">
+      <v-card v-if="noTickets" flat border rounded="lg" class="tickets-card justify-center">
+        <MpEmptyState
+          v-if="settings.inboxes.length"
+          emphasis="prominent"
+          illustration="empty-messages"
+          title="No tickets yet"
+          description="Emails to your inboxes become tickets here. You can also add one yourself."
+          action-label="New ticket"
+          action-icon="plus"
+          @action="newTicket"
+        />
+        <MpEmptyState
+          v-else
+          emphasis="prominent"
+          illustration="empty-messages"
+          title="No tickets yet"
+          description="Create an inbox, and the emails customers send to it become tickets here."
+          action-label="Create inbox"
+          action-icon="plus"
+          @action="router.push(links.inboxCreate(accountId))"
+        />
+      </v-card>
+
       <!-- One container: list | separator | ticket. -->
-      <v-card flat border rounded="lg" class="tickets-card">
+      <v-card v-else flat border rounded="lg" class="tickets-card">
         <MpSplitPane
           v-model:size="listWidth"
           :default-size="LIST_DEFAULT"

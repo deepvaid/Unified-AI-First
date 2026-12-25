@@ -89,7 +89,7 @@ const backRoute = computed(() => marketplaceRoute.value ?? listRoute.value)
 
 const productId = computed(() => Number(route.params.productId))
 // Another account's product is not found here, or saving it would move it into this one.
-const { products: accountProducts } = useAccountRecords(accountId)
+const { own, products: accountProducts } = useAccountRecords(accountId)
 const product = computed<Product | undefined>(() => accountProducts.value.find((p) => p.id === productId.value))
 
 const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic', 'Wood', 'Glass', 'Ceramic']
@@ -101,7 +101,7 @@ const taxCategoryOptions = computed(() => extras.taxCategories.map((c) => c.name
 const productStores = useProductStores(accountId)
 // Stock is kept under the SKU: changing it needs the same permission as taking stock off.
 const { actor, mayApprove, whoApproves } = useStockApproval()
-const channelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map((s) => s.name)])
+const channelOptions = computed(() => [...(own.value ? [] : PRODUCT_CHANNELS), ...productStores.stores.value.map((s) => s.name)])
 /** The marketplaces that list it, from their own listings. */
 const marketplaces = useMarketplacesStore()
 const listedOn = computed(() => marketplaces.channelsListing(accountId.value, productId.value))
@@ -161,10 +161,10 @@ function money(price: string): string {
   const amount = store?.currency ? parseDecimal(price || '0', store.currency) : null
   return amount ? formatStorePrice(amount, store?.locale) : `$${(parseFloat(price) || 0).toFixed(2)}`
 }
-const brandOptions = computed(() => Array.from(new Set(store.products.map((p) => p.vendor))).sort())
+const brandOptions = computed(() => Array.from(new Set(accountProducts.value.map((p) => p.vendor))).sort())
 // Includes what this product is filed under, so a new category (one Da Vinci added) stays selectable.
 const categoryOptions = computed(() =>
-  Array.from(new Set([...store.products.map((p) => p.category), ...(form.value.detail.categories ?? [])])).sort())
+  Array.from(new Set([...accountProducts.value.map((p) => p.category), ...(form.value.detail.categories ?? [])])).sort())
 
 const emptyDetail = (): ProductDetail => ({
   subtitle: '', url: '', description: '', hasVariants: false, options: [], variantsList: [],
@@ -956,7 +956,8 @@ function openVariantsWizard() {
             <v-combobox v-model="form.detail.tag" :items="['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']" label="Tags" :clearable="!!form.detail.tag" />
             <v-select v-model="form.collections" :items="collectionOptions" label="Collections" multiple chips closable-chips />
             <div class="ped-field-action">
-              <v-select v-model="form.detail.categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
+              <v-combobox v-if="own" v-model="form.detail.categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
+              <v-select v-else v-model="form.detail.categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
               <DvCatalogCta
                 v-if="catalog.ctaVisible"
                 label="Suggest with Da Vinci"

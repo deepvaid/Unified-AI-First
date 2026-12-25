@@ -87,7 +87,7 @@ function doDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Footer Management"
-      :subtitle="`${store.footers.length} footers`"
+      :subtitle="store.footers.length ? `${store.footers.length} ${store.footers.length === 1 ? 'footer' : 'footers'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" :to="`/accounts/${accountId}/footers/new`">New Footer</v-btn>
@@ -96,6 +96,7 @@ function doDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.footers.length"
         v-model:search="search"
         v-model:quick-filter-value="editorFilter"
         :quick-filter="editorQuickFilter"
@@ -107,7 +108,7 @@ function doDelete() {
         @clear-filters="editorFilter = []"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="shownFooters" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table v-if="store.footers.length" :headers="visibleHeaders" :items="shownFooters" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center flex-wrap ga-2">
             <router-link :to="{ name: 'FooterDetail', params: { accountId, id: item.id } }" class="footer-link">
@@ -126,18 +127,19 @@ function doDelete() {
           </MpRowActionsMenu>
         </template>
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="search || editorFilter.length ? 'default' : 'prominent'"
-            illustration="empty-content"
-            icon="panel-bottom"
-            :title="search || editorFilter.length ? 'No footers match your filters' : 'No footers yet'"
-            :description="search || editorFilter.length ? 'Try a different search or clear the editor filter.' : 'Standardize footers across brands with unsubscribe and compliance links.'"
-            :action-label="!search && !editorFilter.length ? 'New Footer' : undefined"
-            action-icon="plus"
-            @action="router.push(`/accounts/${accountId}/footers/new`)"
-          />
+          <MpEmptyState icon="panel-bottom" title="No footers match your filters" description="Try a different search or clear the editor filter." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No footers yet"
+        description="Standardize footers across brands with unsubscribe and compliance links."
+        action-label="New Footer"
+        action-icon="plus"
+        @action="router.push(`/accounts/${accountId}/footers/new`)"
+      />
     </v-card>
 
     <MpConfirmDialog

@@ -171,7 +171,7 @@ function doBulkDelete() {
     <MpPageHeader
       eyebrow="Products"
       title="Collections"
-      :subtitle="`${store.collections.length} collections across ${parents.length} parent${parents.length === 1 ? '' : 's'}`"
+      :subtitle="store.collections.length ? `${store.collections.length} collection${store.collections.length === 1 ? '' : 's'} across ${parents.length} parent${parents.length === 1 ? '' : 's'}` : undefined"
     >
       <template #actions>
         <MpSplitButton
@@ -186,6 +186,7 @@ function doBulkDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.collections.length"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         v-model:search="search"
@@ -213,6 +214,8 @@ function doBulkDelete() {
         v-model="selected"
         :headers="visibleHeaders"
         :items="filtered"
+        :hide-default-header="!store.collections.length"
+        :hide-default-footer="!store.collections.length"
         :items-per-page="10"
         item-value="id"
         show-select

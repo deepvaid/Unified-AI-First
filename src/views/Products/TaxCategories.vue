@@ -133,7 +133,7 @@ function exportCategories() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Tax Categories"
-      :subtitle="`${store.taxCategories.length} categories`"
+      :subtitle="`${store.taxCategories.length} ${store.taxCategories.length === 1 ? 'category' : 'categories'}`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportCategories">Export</v-btn>

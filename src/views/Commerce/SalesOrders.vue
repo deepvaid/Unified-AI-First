@@ -48,12 +48,13 @@ const accountId = computed(() => route.params.accountId as string)
  * place of the fulfillment column.
  */
 const posMode = computed(() => route.name === 'RetailTransactions')
+const { own, orders: accountOrders } = useAccountRecords(accountId)
 /** The channels to filter by: the shop's usual ones, then the web stores with products of their own and the marketplaces connected here, by id. */
 const salesChannels = useSalesChannelsStore()
 const channelLabel = useChannelLabel()
 const webStores = useProductStores(accountId).stores
 const channelOptions = computed(() => [
-  ...SALES_CHANNELS.map((name) => ({ title: name, value: name })),
+  ...(own.value ? [] : SALES_CHANNELS).map((name) => ({ title: name, value: name })),
   ...(posMode.value ? [] : webStores.value.map((channel) => ({ title: channel.name, value: channel.id }))),
   ...salesChannels.marketplaceChannels(accountId.value)
     .filter((channel) => !Object.values(ORDER_SOURCE_CHANNELS).includes(channel.id))
@@ -63,12 +64,13 @@ const channelOptions = computed(() => [
 const linkedChannel = Object.entries(ORDER_SOURCE_CHANNELS).find(([, id]) => id === route.query.channel)?.[0] ?? route.query.channel
 const channelFromRoute = channelOptions.value.find((option) => option.value === linkedChannel)?.value ?? null
 
-const { orders: accountOrders } = useAccountRecords(accountId)
 /** The order set this page works over. */
 const baseOrders = computed(() => {
   if (!posMode.value) return accountOrders.value
   return store.posOrders.filter((o) => retail.scopedLocationIds.includes(o.pos?.locationId ?? ''))
 })
+/** Nothing sold yet: nothing to filter, export or add up. */
+const none = computed(() => !baseOrders.value.length)
 function goCreateDraft() {
   router.push({ name: 'CreateDraftOrder', params: { accountId: accountId.value } })
 }
@@ -399,15 +401,15 @@ function exportOrders() {
     <MpPageHeader
       :eyebrow="posMode ? 'Retail · Sell' : 'Commerce · Orders'"
       :title="posMode ? 'Transactions' : 'Sales Orders'"
-      :subtitle="posMode
+      :subtitle="none ? undefined : posMode
         ? `${baseOrders.length.toLocaleString('en-US')} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
         : `${accountOrders.length.toLocaleString('en-US')} ${accountOrders.length === 1 ? 'order' : 'orders'} on record · Gross sales $${Math.round(accountOrders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
     >
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportOrders">Export</v-btn>
+        <v-btn v-if="!none" variant="outlined" prepend-icon="download" class="text-none" @click="exportOrders">Export</v-btn>
         <v-btn v-if="!posMode" color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="goCreateDraft">Create Draft Order</v-btn>
       </template>
-      <template #tabs>
+      <template v-if="!none" #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" />
       </template>
     </MpPageHeader>
@@ -416,6 +418,7 @@ function exportOrders() {
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden mp-enter">
       <!-- Toolbar -->
       <MpDataTableToolbar
+        v-if="!none"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         v-model:search="search"
@@ -462,6 +465,8 @@ function exportOrders() {
         v-model:expanded="expanded"
         :headers="visibleHeaders"
         :items="shownOrders"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         :search="search"
         no-filter
         item-value="id"
@@ -704,6 +709,9 @@ function exportOrders() {
             illustration="empty-orders"
             title="No orders yet"
             description="Orders appear here as your channels start selling."
+            :action-label="posMode ? undefined : 'Create Draft Order'"
+            action-icon="plus"
+            @action="goCreateDraft"
           />
         </template>
       </v-data-table>

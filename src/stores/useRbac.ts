@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { keepOwnRows } from '@/stores/ownRows'
 import { useUserProfile } from '@/stores/useUserProfile'
+import { initialsOf } from '@/visitor/visitorName'
 import {
   ACCESS_DENIED_COPY,
   PRODUCT_META,
@@ -10,7 +12,6 @@ import {
   SEED_EVENTS,
   SEED_ROLES,
   SEED_USERS,
-  SIGNED_IN_NAME,
   expandWithDependencies,
   type AuditEvent,
   type CommerceScope,
@@ -46,24 +47,50 @@ export const useRbacStore = defineStore('rbac', () => {
   const currentUserId = ref('user-1')
   const currentUser = computed(() => users.value.find(u => u.id === currentUserId.value))
 
-  // The signed-in admin is the visitor. Their name goes on their own row, and on what they did: the
-  // audit entries they authored and the invitations they sent. It follows a later change of name too.
+  // The signed-in admin is the visitor, and in an account someone signed up for, its owner. Their name goes
+  // on their own row, and on what they did: the audit entries they authored and the invitations they sent.
+  // It follows a later change of name too.
   const profile = useUserProfile()
+  const owner = computed(() => accounts.activeAccount.owner)
+  const myName = computed(() => owner.value?.name ?? profile.displayName)
+  const avatarOf = (name: string) => initialsOf(name) || name.charAt(0).toUpperCase()
+  const ownerRow = (): UserAccount => ({
+    id: currentUserId.value, name: myName.value, email: owner.value?.email ?? '', avatar: avatarOf(myName.value), roleIds: [ROLE_OWNER_ID], status: 'active', isOwner: true,
+  })
+
+  // An account someone signed up for has its owner, the system roles, and what was made in it.
+  const ownRoles = computed({
+    get: () => roles.value.filter(r => !r.system),
+    set: (rows) => { roles.value = [...roles.value.filter(r => r.system), ...rows] },
+  })
+  keepOwnRows<{ users: UserAccount[]; roles: Role[]; events: AuditEvent[] }>('access', { users, roles: ownRoles, events }, () => ({ users: [ownerRow()] }))
+
+  // Not when `users` is replaced by what another tab saved: two tabs that know different names would
+  // answer each other's save without end.
   watch(
-    () => profile.displayName,
-    (name, was = SIGNED_IN_NAME) => {
+    [myName, () => owner.value?.email, () => accounts.activeId],
+    ([name, email]) => {
       const me = currentUser.value
-      if (me) {
-        me.name = name
-        me.avatar = profile.initials || name.charAt(0).toUpperCase()
-      }
+      if (!me) return
+      const was = me.name
+      me.name = name
+      me.avatar = avatarOf(name)
+      if (email) me.email = email
+      // Once an hour is enough.
+      if (owner.value && !(Date.now() - Date.parse(me.lastActiveAt ?? '') < 3_600_000)) me.lastActiveAt = new Date().toISOString()
       for (const user of users.value) if (user.invitedBy === was) user.invitedBy = name
       for (const event of events.value) if (event.actorId === currentUserId.value) event.actorName = name
     },
     { immediate: true },
   )
 
+  /** A number no row has: an account's own rows are kept from an earlier visit. */
   let nextId = 100
+  function newId(prefix: string): string {
+    const rows = [...users.value, ...roles.value, ...events.value]
+    while (rows.some(row => row.id === `${prefix}-${nextId}`)) nextId++
+    return `${prefix}-${nextId++}`
+  }
 
   /* ── Lookups ─────────────────────────────────────────────── */
 
@@ -169,7 +196,7 @@ export const useRbacStore = defineStore('rbac', () => {
 
   function logEvent(e: Omit<AuditEvent, 'id' | 'at' | 'actorId' | 'actorName'>) {
     events.value.unshift({
-      id: `evt-${nextId++}`,
+      id: newId('evt'),
       at: new Date().toISOString(),
       actorId: currentUserId.value,
       actorName: currentUser.value?.name ?? 'Unknown',
@@ -185,7 +212,7 @@ export const useRbacStore = defineStore('rbac', () => {
     for (const email of payload.emails) {
       const name = email.split('@')[0] ?? email
       const user: UserAccount = {
-        id: `user-${nextId++}`,
+        id: newId('user'),
         name,
         email,
         avatar: name.slice(0, 2).toUpperCase(),
@@ -288,7 +315,7 @@ export const useRbacStore = defineStore('rbac', () => {
   function createRole(payload: { name: string; description: string; product: ProductKey; permissionIds: string[] }): Role | null {
     if (!canCreateCustomRole.value) return null
     const role: Role = {
-      id: `role-custom-${nextId++}`,
+      id: newId('role-custom'),
       name: payload.name,
       description: payload.description,
       product: payload.product,
@@ -305,7 +332,7 @@ export const useRbacStore = defineStore('rbac', () => {
     const source = roleById(roleId)
     if (!source || !canCreateCustomRole.value) return null
     const role: Role = {
-      id: `role-custom-${nextId++}`,
+      id: newId('role-custom'),
       name: name ?? `Copy of ${source.name}`,
       description: source.description,
       product: source.product,
@@ -341,7 +368,7 @@ export const useRbacStore = defineStore('rbac', () => {
   }
 
   return {
-    users, roles, events, currentUserId, currentUser,
+    users, roles, events, currentUserId, currentUser, myName,
     userById, roleById, usersByStatus, roleUsage,
     effectivePermissions, productAccessSummary, productEntitled,
     assignableRoles, sortedEvents,

@@ -6,8 +6,11 @@
  */
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useAnalyticsStore, type CustomReport } from '@/stores/useAnalytics'
+import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
+import { useSmsStore } from '@/stores/useSms'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWizardShell from '@/components/MpWizardShell.vue'
@@ -26,13 +29,15 @@ import {
   CAMPAIGN_TYPES, CAMPAIGN_SELECTION_CAP, CAMPAIGN_MANDATORY_FIELDS, CAMPAIGN_OPTIONAL_FIELDS,
   SMS_CAMPAIGN_SOURCES, SMS_MANDATORY_METRICS, SMS_OPTIONAL_METRICS, SMS_CAMPAIGNS,
   ASSIGNED_NUMBERS, ISPS, DELIVERABILITY_METRICS, GROWTH_METRICS,
-  MOCK_CAMPAIGNS, CAMPAIGN_TAGS, BRANDS,
+  MOCK_CAMPAIGNS, CAMPAIGN_TAGS, BRANDS, type MockCampaign,
 } from './customReportCatalog'
 
 const route = useRoute()
 const router = useRouter()
 const analytics = useAnalyticsStore()
 const cdp = useCdpEntitiesStore()
+const campaignStore = useCampaignsStore()
+const sms = useSmsStore()
 const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -43,6 +48,32 @@ const reportType = computed(() => reportTypeBySlug(route.params.type as string))
 const stepCount = computed(() => reportType.value?.steps.length ?? 0)
 
 const submitted = ref(false)
+
+// ── What a report can be made from ────────────────────────────────────────────
+// The catalogue's campaigns, tags, brands and numbers are the demo company's. An account someone signed
+// up for reports on its own.
+const own = useAccountsStore().signedUp
+const allCampaigns = computed<MockCampaign[]>(() => {
+  if (!own) return MOCK_CAMPAIGNS
+  const of = (name: string, type: string, brand = '', tag = ''): MockCampaign => ({ name, type, brand, tags: tag ? [tag] : [] })
+  return [
+    ...campaignStore.campaigns
+      .filter(c => c.sentDate || c.status === 'Recurring')
+      .map(c => of(c.name, c.status === 'Recurring' ? 'Recurring campaigns' : 'Sent campaigns', c.config?.brand, c.config?.tag)),
+    ...sms.transactionalEmails.map(e => of(e.name, 'Transactional campaigns', e.brand, e.tag)),
+    ...campaignStore.journeys.map(j => of(j.name, 'Journey based campaigns')),
+  ]
+})
+const tagOptions = computed(() => own ? [...new Set(allCampaigns.value.flatMap(c => c.tags))] : CAMPAIGN_TAGS)
+const brandOptions = computed(() => own ? [...new Set(allCampaigns.value.map(c => c.brand).filter(Boolean))] : BRANDS)
+const smsCampaignsBySource = computed<Record<string, string[]>>(() => own
+  ? {
+      'SMS campaign': sms.smsCampaigns.map(c => c.name),
+      'Journey campaign': campaignStore.journeys.map(j => j.name),
+      'Transactional campaign': sms.transactionalSms.map(c => c.name),
+    }
+  : SMS_CAMPAIGNS)
+const noTextMessages = computed(() => Object.values(smsCampaignsBySource.value).every(names => !names.length))
 
 // ── Step 1 · Schedule & delivery ──────────────────────────────────────────────
 const reportName = ref('')
@@ -108,7 +139,7 @@ const tagLogicEnabled = computed(() => campaignTags.value.length >= 2)
 const matchedCampaigns = computed(() => {
   if (reportType.value?.slug !== 'campaign') return []
   if (!hasCampaignScope.value) return []
-  return MOCK_CAMPAIGNS.filter(c => {
+  return allCampaigns.value.filter(c => {
     if (campaignNames.value.length) return campaignNames.value.includes(c.name)
     if (campaignTypes.value.length && !campaignTypes.value.includes(c.type)) return false
     if (brands.value.length && !brands.value.includes(c.brand)) return false
@@ -122,7 +153,7 @@ const matchedCampaigns = computed(() => {
 
 const campaignNameOptions = computed(() => {
   if (reportType.value?.slug !== 'campaign') return []
-  return MOCK_CAMPAIGNS.filter(c => {
+  return allCampaigns.value.filter(c => {
     if (campaignTypes.value.length && !campaignTypes.value.includes(c.type)) return false
     if (brands.value.length && !brands.value.includes(c.brand)) return false
     return true
@@ -159,7 +190,7 @@ const includeAllCampaignMessages = ref(false)
 const includeAllMessages = ref(false)
 
 const smsCampaignOptions = computed(() =>
-  smsSources.value.flatMap(s => SMS_CAMPAIGNS[s] ?? []),
+  smsSources.value.flatMap(s => smsCampaignsBySource.value[s] ?? []),
 )
 
 // Deliverability
@@ -315,7 +346,7 @@ function submit() {
               :error-messages="submitted && !reportName.trim() ? ['Enter a report name'] : []"
             />
 
-            <template v-if="reportType.hasAssignedNumbers">
+            <template v-if="reportType.hasAssignedNumbers && !own">
               <v-select
                 v-model="assignedNumbers"
                 label="Assigned numbers"
@@ -433,7 +464,9 @@ function submit() {
             <template v-if="reportType.slug === 'campaign'">
               <MpFormSection
                 title="Campaigns to include"
-                description="Pick at least one campaign type, tag, brand or campaign name. Changing any of these refreshes the options below it."
+                :description="allCampaigns.length
+                  ? 'Pick at least one campaign type, tag, brand or campaign name. Changing any of these refreshes the options below it.'
+                  : 'Pick at least one campaign type.'"
                 required
               />
               <v-select
@@ -448,9 +481,10 @@ function submit() {
                   ? ['Choose at least one campaign type, tag, brand or campaign name'] : []"
               />
               <v-select
+                v-if="tagOptions.length"
                 v-model="campaignTags"
                 label="Campaign tags"
-                :items="CAMPAIGN_TAGS"
+                :items="tagOptions"
                 multiple
                 chips
                 closable-chips
@@ -476,15 +510,17 @@ function submit() {
                 </template>
               </MpFormField>
               <v-select
+                v-if="brandOptions.length"
                 v-model="brands"
                 label="Brands"
-                :items="BRANDS"
+                :items="brandOptions"
                 multiple
                 chips
                 closable-chips
                 class="mp-form-grid__full"
               />
               <v-select
+                v-if="allCampaigns.length"
                 v-model="campaignNames"
                 label="Specific campaigns"
                 :items="campaignNameOptions"
@@ -504,6 +540,12 @@ function submit() {
                 description="Choose where the messages came from, then which campaigns to report on."
                 required
               />
+              <MpAlert v-if="noTextMessages" tone="warning" live="off" title="No text messages yet" class="mp-form-grid__full">
+                This report is made from the text messages an account sends. Make your first SMS campaign, then come back.
+                <template #actions>
+                  <v-btn variant="text" size="small" :to="{ name: 'CreateSmsCampaign', params: { accountId } }">New SMS campaign</v-btn>
+                </template>
+              </MpAlert>
               <MpFormField
                 label="Message source *"
                 class="mp-form-grid__full"
@@ -531,6 +573,7 @@ function submit() {
                 closable-chips
                 class="mp-form-grid__full"
                 :disabled="!smsSources.length"
+                no-data-text="No campaigns from this source yet"
                 :hint="smsSources.length
                   ? undefined
                   : 'Choose a message source above to load its campaigns.'"
@@ -625,7 +668,14 @@ function submit() {
                 description="Growth and attrition are reported per list."
                 required
               />
+              <MpAlert v-if="!listOptions.length" tone="warning" live="off" title="No lists yet" class="mp-form-grid__full">
+                Create a contact list first, then come back to measure how it grows.
+                <template #actions>
+                  <v-btn variant="text" size="small" :to="{ name: 'CreateList', params: { accountId } }">New list</v-btn>
+                </template>
+              </MpAlert>
               <v-select
+                v-else
                 v-model="lists"
                 label="Lists *"
                 :items="listOptions"
@@ -677,11 +727,14 @@ function submit() {
             <!-- The summary re-renders on every filter keystroke — explicitly polite. -->
             <MpAlert
               v-else
-              :tone="hasCampaignScope && !matchedCampaigns.length ? 'warning' : 'info'"
+              :tone="allCampaigns.length && hasCampaignScope && !matchedCampaigns.length ? 'warning' : 'info'"
               live="polite"
               class="mt-4"
             >
-              <template v-if="!hasCampaignScope">{{ selectionSummary }}</template>
+              <template v-if="!allCampaigns.length">
+                You have not sent a campaign yet. You can set this report up now; it stays empty until you do.
+              </template>
+              <template v-else-if="!hasCampaignScope">{{ selectionSummary }}</template>
               <template v-else-if="!matchedCampaigns.length">
                 No campaigns match {{ selectionSummary }}. This report would come back empty —
                 widen the date range or the filters above.

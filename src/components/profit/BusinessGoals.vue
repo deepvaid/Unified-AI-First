@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { DEFAULT_GOALS, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useProfitStore } from '@/stores/useProfit'
 import { formatCurrency as money } from '@/utils/formatCurrency'
 
 const emit = defineEmits<{ period: [value: GoalPeriod] }>()
 const profit = useProfitStore()
+const accounts = useAccountsStore()
 const toast = useToast()
 const periods = [
   { value: 'year', label: 'Year' },
@@ -33,13 +36,20 @@ const draft = ref({ revenue: '', contribution: '' })
 const parse = (text: string) => /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(text.trim()) ? Number(text.replace(/,/g, '')) : NaN
 const next = computed(() => ({ revenue: parse(draft.value.revenue), contribution: parse(draft.value.contribution) }))
 function error(key: keyof GoalTargets) {
+  // Nothing has been set yet, and nothing typed.
+  if (!profit.hasGoals && !draft.value[key].trim()) return ''
   const n = next.value[key]
   if (!Number.isSafeInteger(n) || n <= 0 || n >= 1e12) return 'Enter a whole dollar amount from 1 to 999,999,999,999.'
   if (key === 'contribution' && n > next.value.revenue) return 'Profit cannot exceed net revenue.'
   return ''
 }
 function fill(values: GoalTargets) {
-  draft.value = { revenue: values.revenue.toLocaleString('en-US'), contribution: values.contribution.toLocaleString('en-US') }
+  if (!validGoals(values)) draft.value = { revenue: '', contribution: '' }
+  else draft.value = { revenue: values.revenue.toLocaleString('en-US'), contribution: values.contribution.toLocaleString('en-US') }
+}
+function edit() {
+  fill(profit.targets)
+  open.value = true
 }
 function save() {
   if (!validGoals(next.value)) return
@@ -53,15 +63,27 @@ function save() {
   <section aria-label="Business goals">
     <div class="d-flex align-center flex-wrap gap-3 mb-3">
       <h2 class="text-subtitle-1 font-weight-bold">Business goals · {{ profit.calendar.label }}</h2>
-      <span class="text-body-2 text-medium-emphasis">{{ elapsed.toFixed(1) }}% elapsed</span>
-      <v-spacer />
-      <MpSegmentedControl
-        :model-value="profit.goalPeriod" :items="periods" size="sm" mandatory ariaLabel="Goal period"
-        @update:model-value="selectPeriod"
-      />
-      <v-btn variant="outlined" size="small" prepend-icon="pencil" @click="fill(profit.targets); open = true">Edit goals</v-btn>
+      <template v-if="profit.hasGoals">
+        <span class="text-body-2 text-medium-emphasis">{{ elapsed.toFixed(1) }}% elapsed</span>
+        <v-spacer />
+        <MpSegmentedControl
+          :model-value="profit.goalPeriod" :items="periods" size="sm" mandatory ariaLabel="Goal period"
+          @update:model-value="selectPeriod"
+        />
+        <v-btn variant="outlined" size="small" prepend-icon="pencil" @click="edit">Edit goals</v-btn>
+      </template>
     </div>
-    <v-row dense>
+    <v-card v-if="!profit.hasGoals" flat border rounded="lg">
+      <MpEmptyState
+        icon="target"
+        title="No goals yet"
+        description="Say what you want to sell and keep this year, and see each day whether you are on pace."
+        action-label="Set goals"
+        :heading-level="3"
+        @action="edit"
+      />
+    </v-card>
+    <v-row v-else dense>
       <v-col v-for="card in cards" :key="card.key" cols="12" md="6">
         <v-card flat border rounded="lg" class="mp-card-inset h-100">
           <div class="d-flex align-center justify-space-between gap-2">
@@ -90,8 +112,8 @@ function save() {
         </v-card>
       </v-col>
     </v-row>
-    <p class="text-caption text-medium-emphasis mt-2">The marker shows expected progress through today. Forecasts use the average daily pace for this calendar period.</p>
-    <MpDrawerWrapper v-model="open" title="Edit annual goals" subtitle="Set targets for this calendar year">
+    <p v-if="profit.hasGoals" class="text-caption text-medium-emphasis mt-2">The marker shows expected progress through today. Forecasts use the average daily pace for this calendar period.</p>
+    <MpDrawerWrapper v-model="open" :title="profit.hasGoals ? 'Edit annual goals' : 'Set annual goals'" subtitle="Set targets for this calendar year">
       <form id="annual-goals" :inert="!open" @submit.prevent="save">
         <MpFormGrid>
           <v-text-field v-for="metric in metrics" :key="metric.key" v-model="draft[metric.key]" :label="metric.label + ' goal'" prefix="$" inputmode="numeric" :error-messages="error(metric.key)" />
@@ -99,7 +121,7 @@ function save() {
           <p class="text-body-2 text-medium-emphasis">Monthly and quarterly targets follow the number of days in each period. Changing goals leaves sales and costs unchanged. Goals are saved for this account in this browser.</p>
         </MpFormGrid>
       </form>
-      <template #footerStart>
+      <template v-if="!accounts.signedUp" #footerStart>
         <v-btn variant="text" @click="fill(DEFAULT_GOALS)">Use demo targets</v-btn>
       </template>
       <template #footer>

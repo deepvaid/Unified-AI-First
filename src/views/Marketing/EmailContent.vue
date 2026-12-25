@@ -93,8 +93,6 @@ function clearAllFilters() {
   search.value = ''
 }
 
-const hasFilters = computed(() => activeFilterEntries.value.length > 0 || Boolean(search.value.trim()))
-
 const items = computed(() => {
   const term = search.value.trim().toLowerCase()
   const folderIds = selectedFolderId.value
@@ -242,6 +240,7 @@ function doMove(folderId: string | null) {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="activeItems.length"
         v-model:search="search"
         v-model:quick-filter-value="editorFilter"
         :quick-filter="editorQuickFilter"
@@ -277,7 +276,7 @@ function doMove(folderId: string | null) {
       />
 
       <v-data-table
-        v-else
+        v-else-if="activeItems.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="items"
@@ -351,20 +350,24 @@ function doMove(folderId: string | null) {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="hasFilters ? 'default' : 'prominent'"
-            illustration="empty-content"
-            :icon="hasFilters ? 'search-x' : 'mail'"
-            :variant="hasFilters ? 'stack' : 'launcher'"
-            :title="hasFilters ? 'No content matches your filters' : 'No email content yet'"
-            :description="hasFilters
-              ? 'Try a different search term, or clear the filters to see everything.'
-              : 'Email content is the creative your campaigns send. Start from a template, or build one from scratch.'"
-            :action-label="hasFilters ? 'Clear filters' : 'New content'"
-            :action-icon="hasFilters ? undefined : 'plus'"
-            @action="hasFilters ? clearAllFilters() : newContent()"
+            icon="search-x"
+            title="No content matches your filters"
+            description="Try a different search term, or clear the filters to see everything."
+            action-label="Clear filters"
+            @action="clearAllFilters"
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No email content yet"
+        description="Email content is the creative your campaigns send. Start from a template, or build one from scratch."
+        action-label="New content"
+        action-icon="plus"
+        @action="newContent"
+      />
     </v-card>
 
     <MpFloatingBulkBar :count="selected.length" :total="items.length" @clear="selected = []">

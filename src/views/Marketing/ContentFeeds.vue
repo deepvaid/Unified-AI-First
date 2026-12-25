@@ -160,7 +160,7 @@ function saveFeed() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Content Feeds"
-      :subtitle="`${store.feeds.length} feeds configured`"
+      :subtitle="store.feeds.length ? `${store.feeds.length} ${store.feeds.length === 1 ? 'feed' : 'feeds'} configured` : undefined"
     >
       <template #actions>
         <v-btn variant="text" prepend-icon="folder" class="text-none" @click="manageFoldersOpen = true">Manage Folders</v-btn>
@@ -170,6 +170,7 @@ function saveFeed() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.feeds.length"
         v-model:search="search"
         title="Feeds"
         search-placeholder="Search feeds"
@@ -189,7 +190,7 @@ function saveFeed() {
         </template>
       </MpDataTableToolbar>
 
-      <v-data-table :headers="visibleHeaders" :items="shownFeeds" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table v-if="store.feeds.length" :headers="visibleHeaders" :items="shownFeeds" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center ga-2">
             <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
@@ -217,18 +218,19 @@ function saveFeed() {
           </v-tooltip>
         </template>
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
-            illustration="empty-content"
-            icon="rss"
-            :title="search || selectedFolderId ? 'No feeds match your filters' : 'No content feeds yet'"
-            :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Stream RSS, JSON, or product feeds into your email content.'"
-            :action-label="!search && !selectedFolderId ? 'New Feed' : undefined"
-            action-icon="plus"
-            @action="openCreate"
-          />
+          <MpEmptyState icon="rss" title="No feeds match your filters" description="Try a different search or clear the folder filter." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No content feeds yet"
+        description="Stream RSS, JSON, or product feeds into your email content."
+        action-label="New Feed"
+        action-icon="plus"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Create / edit drawer -->

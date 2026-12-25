@@ -83,7 +83,7 @@ const SETTINGS: { [K in keyof ServiceConfig]: Check } = {
   }),
   ticketTypes: shape<TicketTypeDef>({ id: text, name: text, description: text }),
   tags: shape<TicketTag>({ id: text, name: text, color: oneOf(TAG_COLORS), createdAt: date, updatedAt: date }),
-  agents: shape<ServiceAgent>({ id: text, name: text, email: text, nickname: text, jobTitle: text, phone: text }),
+  agents: shape<ServiceAgent>({ id: text, name: text, email: text, nickname: text, jobTitle: text, phone: text, userName: optional(text) }),
 }
 /** The app always has at least one of these. */
 const NEVER_EMPTY: (keyof ServiceConfig)[] = ['inboxes', 'agents']
@@ -141,6 +141,29 @@ export function readServiceConfig(storage: ServiceStorage | undefined, accountId
     .map(key => [key, settings[key]]))
 }
 
+/**
+ * The desk of an account someone signed up for: `start`, then what was made there. What such an account
+ * kept before 25 December 2026 has the sample desk in it: the sample rows nobody changed go, and with a
+ * sample inbox its addresses.
+ */
+export function ownConfig(kept: Partial<ServiceConfig>, samples: ServiceConfig, start: ServiceConfig): ServiceConfig {
+  const startRows = Object.values(start).flat().map(row => JSON.stringify(row))
+  const isSample = new Set(Object.values(samples).flat().map(row => JSON.stringify(row)).filter(row => !startRows.includes(row)))
+  const now: ServiceConfig = { ...start, ...kept }
+  const own = <T>(rows: T[]): T[] => rows.filter(row => !isSample.has(JSON.stringify(row)))
+  const inboxes = own(now.inboxes)
+  const there = new Set(inboxes.map(inbox => inbox.id))
+  const agents = own(now.agents)
+  return {
+    inboxes,
+    supportEmails: own(now.supportEmails).filter(email => there.has(email.inboxId)),
+    replyTemplates: own(now.replyTemplates).map(t => (t.inboxId === null || there.has(t.inboxId) ? t : { ...t, inboxId: null })),
+    ticketTypes: now.ticketTypes,
+    tags: own(now.tags),
+    agents: agents.length ? agents : start.agents,
+  }
+}
+
 /** Writes one half of the record and leaves the other as it is. */
 export function writeService(
   storage: ServiceStorage | undefined, accountId: string, part: { desk: KeptDesk } | { settings: ServiceConfig },
@@ -173,6 +196,21 @@ export function clearService(storage: ServiceStorage | undefined, accountId: str
 export function changedTickets(tickets: readonly Ticket[], samples: readonly Ticket[]): Ticket[] {
   const asItCame = new Map(samples.map(t => [t.id, JSON.stringify(t)]))
   return tickets.filter(t => JSON.stringify(t) !== asItCame.get(t.id))
+}
+
+/** What someone did to a ticket shows in these; opening it or pinning a note does not. */
+const workedOn = (t: Ticket): string => JSON.stringify([
+  t.subject, t.customer, t.customerEmail, t.customerPhone, t.status, t.priority, t.type, t.assignee, t.tags, t.inboxId, t.folder,
+  t.thread.length, t.activities.length, t.thread.some(m => m.editedAt),
+])
+
+/**
+ * What an account someone signed up for kept before 25 December 2026 can have sample tickets in it that
+ * were only opened: those go. Not told by the number alone, which a ticket of its own can have too.
+ */
+export function withoutOpenedSamples(kept: readonly Ticket[], samples: readonly Ticket[]): Ticket[] {
+  const asItCame = new Map(samples.map(t => [t.id, workedOn(t)]))
+  return kept.filter(t => workedOn(t) !== asItCame.get(t.id))
 }
 
 const datesOf = (t: Ticket): string[] =>

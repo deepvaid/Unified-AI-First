@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { usePlgStore } from '@/stores/usePlg'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -22,6 +23,7 @@ import MpAlert from '@/components/MpAlert.vue'
  * The rules are in src/subscriptions/settings.ts.
  */
 const route = useRoute()
+const router = useRouter()
 const subscriptions = useSubscriptionsStore()
 const demoStores = useDemoStores()
 const toast = useToast()
@@ -34,6 +36,11 @@ const accountId = computed(() => {
 // The stores whose theme sells on subscription, as the plans page offers them.
 const productStores = useProductStores(accountId)
 const stores = computed(() => productStores.stores.value.filter((s) => demoStores.blueprintOf(s.id)?.capabilities.subscriptions))
+/** Without one, the way to it in an account someone signed up for: a theme that sells on subscription, on the store it has. */
+const themesRoute = computed(() => {
+  const store = usePlgStore().signedUp(accountId.value) ? productStores.stores.value.find((s) => s.webStore) : undefined
+  return store && { name: 'StoreThemes', params: { accountId: accountId.value, channelId: store.id } }
+})
 const storeId = ref('')
 const storeName = computed(() => stores.value.find((s) => s.id === storeId.value)?.name ?? 'the store')
 
@@ -117,7 +124,11 @@ function save(): void {
         emphasis="prominent"
         illustration="start-here"
         title="No store sells subscriptions"
-        description="Subscription settings belong to a store whose theme sells on subscription. This account has no such store yet."
+        :description="themesRoute
+          ? 'These settings belong to a store whose theme sells on subscription. Choose one that does, such as Vitaheal or Daybloom.'
+          : 'Subscription settings belong to a store whose theme sells on subscription. This account has no such store yet.'"
+        :action-label="themesRoute ? 'Choose a theme' : undefined"
+        @action="themesRoute && router.push(themesRoute)"
       />
     </v-card>
 

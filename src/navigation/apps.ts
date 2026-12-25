@@ -25,3 +25,6 @@ export const APPS: AppListing[] = [
 ]
 
 export const CONNECTED_APPS = APPS.filter((app) => app.connected)
+
+/** The directory as an account has it: one that someone signed up for has connected no app. */
+export const appsFor = (signedUp: boolean): AppListing[] => (signedUp ? APPS.map((app) => ({ ...app, connected: false })) : APPS)

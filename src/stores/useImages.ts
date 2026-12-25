@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { keepOwnRows } from '@/stores/ownRows'
 import { pictureForSku } from '@/utils/productPicture'
 
 export interface ImageItem {
@@ -15,7 +17,7 @@ export interface ImageItem {
 }
 
 /** Mock CDN base, mirroring production's uploads bucket shape. */
-const CDN_BASE = 'https://cdn.maropost.example/uploads/account_2000290'
+const CDN_BASE = 'https://cdn.maropost.example/uploads/account_'
 
 function mockUrl(id: number): string {
   return `https://picsum.photos/seed/mp-image-${id}/600/400`
@@ -48,7 +50,8 @@ export const useImagesStore = defineStore('images', () => {
 
   /** The CDN link the copy-link action puts on the clipboard. */
   function cdnLink(item: ImageItem): string {
-    return `${CDN_BASE}/${item.id}/${item.name}`
+    const { signedUp, activeId } = useAccountsStore()
+    return `${CDN_BASE}${signedUp ? activeId : '2000290'}/${item.id}/${item.name}`
   }
 
   function nextId(): number {
@@ -88,6 +91,8 @@ export const useImagesStore = defineStore('images', () => {
       if (item.folderId === folderId) item.folderId = null
     }
   }
+
+  keepOwnRows('images', { items })
 
   return { items, cdnLink, addImages, renameImage, deleteImages, moveToFolder, reassignFolder }
 })

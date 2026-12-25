@@ -66,7 +66,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Contact Tags"
-      :subtitle="`${store.tags.length} tags`"
+      :subtitle="store.tags.length ? `${store.tags.length} ${store.tags.length === 1 ? 'tag' : 'tags'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">New Tag</v-btn>
@@ -75,6 +75,7 @@ function confirmDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.tags.length"
         v-model:search="search"
         title="All Tags"
         :total-count="shownTags.length"
@@ -82,7 +83,7 @@ function confirmDelete() {
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="3" />
 
-      <v-data-table v-else
+      <v-data-table v-else-if="store.tags.length"
         :headers="visibleHeaders"
         :items="shownTags"
         :search="search"
@@ -109,11 +110,10 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-contacts"
             icon="tags"
-            :title="search ? 'No tags match your search' : 'No tags yet'"
-            :description="search ? 'Try a different search term.' : 'Create a tag to group and target contacts.'"
+            title="No tags match your search"
+            description="Try a different search term."
             action-label="New Tag"
             action-icon="plus"
             class="py-10"
@@ -121,6 +121,17 @@ function confirmDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-contacts"
+        title="No tags yet"
+        description="Create a tag to group and target contacts."
+        action-label="New Tag"
+        action-icon="plus"
+        class="py-10"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Create / edit tag -->

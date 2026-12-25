@@ -16,10 +16,13 @@ import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import LibraryImagePicker from '@/components/marketing/LibraryImagePicker.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { productPicture } from '@/utils/productPicture'
+import { senderOf } from '@/marketing/sender'
 import { MAX_EMAIL_PRODUCTS, newBlock, type EmailBlock, type EmailBlockType } from '@/marketing/emailBlocks'
 
+const { name: storeName } = senderOf(useAccountsStore().activeAccount)
 const route = useRoute()
 const router = useRouter()
 const content = useContentStore()
@@ -227,7 +230,7 @@ function saveAndClose() {
         <div class="ece-canvas pa-6">
           <!-- The email is light whatever the app is set to: that is how it is read. -->
           <div ref="doc" class="ece-doc mp-force-light v-theme--maropostLight mx-auto" :class="`ece-doc--${device}`">
-            <p class="ece-doc__fixed"><v-icon size="16" aria-hidden="true">send</v-icon>MAROPOST STORE</p>
+            <p class="ece-doc__fixed"><v-icon size="16" aria-hidden="true">send</v-icon>{{ storeName.toUpperCase() }}</p>
             <div v-if="!blocks.length" class="text-center py-12 px-6">
               <v-icon size="34" color="primary" class="mb-3">mail</v-icon>
               <div class="mp-section-title mb-1">Start with a block</div>

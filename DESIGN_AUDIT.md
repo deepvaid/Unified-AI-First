@@ -5846,6 +5846,12 @@ store itself (step 3).
   `useSalesChannels().remake`). A store's `blueprint.original` can now change, so a second tab seeds such a store again.
 - **`storesFull()`** moved from `CreateSalesChannel` to `useDemoStores`; the question page shares it.
 
+## Sign-up opens on Get started again — 2026-12-25
+
+- [x] **`/signup` ends on Get started**, not on Da Vinci's question, and Get started's product task has no Set up with
+  Da Vinci. The store maker stands on its own: its page, Da Vinci's chat and first screen, and Sales channels lead to it.
+  On a trial it still fills the one empty store. This takes back the first point of step 6.
+
 ## Da Vinci makes a store, step 7: the film — 2026-12-25
 
 - [x] **A framed film** (`scripts/demo-video/framed/`): the app in a window on bold colour, big word cards, camera
@@ -6021,6 +6027,23 @@ the catalogue helper. The orb, the voice, the greeting's words and the first-vis
   the answer.
 - **Full page** — a 760px measure; below 960px the history opens from "Conversations".
 - **API** — `DvKpiRow` is drawn inside `DvFigureCard`; `DvLandingHero` takes `today`; tours have a short `line`.
+
+## Da Vinci in an account someone signed up for — 2026-12-25
+
+Its answers read `useAccountRecords`, as the pages do: revenue, orders, stock, product descriptions, a segment's size, the
+suggestions and the facts the advisor is given. With nothing sold it says so and gives no figure; after that only the account's
+own orders count. A segment there is counted contact by contact (`src/segments/ownCount.ts`), and the demo company's segments
+are never taken for the merchant's. The demo company's profit and refunds leave out such an account's orders, as its revenue does. What the prototype can only work out from the demo company (profit, ad spend, goals, sales by source, widgets)
+is said to be not there yet. The advisor is told that the campaigns, journeys and segments such an account lists are samples.
+`tests/davinci/ownRecords.test.ts` signs an account up and asks; `tests/support/bareRouter.mjs` gives it the page names.
+
+## An account someone signed up for starts empty, on every admin page — 2026-12-25
+
+About 60 pages showed the demo company's rows in a new trial. Plain lists a store states once are now handed over per account by
+`keepOwnRows` (`src/stores/ownRows.ts`, kept under `mp.own.<name>.v1:<accountId>`, a number is never given twice); stores that
+already kept rows per account leave their samples out; rows that belong to a store or an order are filtered in
+`useAccountRecords`; reports are worked out from the account's own orders. A list with no rows shows only its `MpEmptyState`: no
+toolbar, table head or pager. The seeded accounts were compared page by page (207 pages of 2000290) and are unchanged.
 
 
 ## Da Vinci: orders and the day — 2026-12-25

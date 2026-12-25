@@ -2,7 +2,9 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { FlowNode, JourneySettings } from '@/stores/journeyFlowData'
 import { cloneFlowNodes, instantiateTemplate, seedJourneyFlows, templateById, triggerName } from '@/stores/journeyFlowData'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { localDateKey } from '@/utils/localDate'
 import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
@@ -244,15 +246,28 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   // Campaigns). Those emails are kept in the browser, every store's in one slot
   // (mp.vitaheal-demo.emails.v1, as before), so the campaign still shows its email
   // after a reload. Each email names its store, so restoring one store removes
-  // only that store's emails.
-  const isAnnouncement = (campaign: Campaign): boolean => campaign.config?.tag === STORE_CAMPAIGN_TAG
+  // only that store's emails, and an account shows those of its own stores.
+  const accounts = useAccountsStore()
+  /** Someone signed up for the account whose campaigns are in the list. */
+  let own = accounts.signedUp
+  // One kept before emails named their store is Vitaheal's. In an account of someone's own, the tag alone is no announcement.
+  const isAnnouncement = (campaign: Campaign): boolean => campaign.config?.tag === STORE_CAMPAIGN_TAG && (!own || !!campaign.storeChannelId)
   const storeOf = (email: Campaign): string => email.storeChannelId ?? VITAHEAL_CHANNEL_ID
-  const keptAnnouncements = demoSlot('emails', 1, browserStorage(), isCampaignList)
-  campaigns.value.unshift(...(keptAnnouncements.load() ?? []))
-  const setAnnouncements = (list: Campaign[]): void => {
-    campaigns.value = [...list, ...campaigns.value.filter((c) => !isAnnouncement(c))]
+  /** The demo accounts share theirs; an account someone signed up for has its own stores' only. */
+  const isHere = (email: Campaign): boolean => {
+    const accountId = useSalesChannelsStore().channels.find((channel) => channel.id === storeOf(email))?.accountId
+    return own ? accountId === accounts.activeId : !accounts.accounts.find((account) => account.id === accountId)?.owner
   }
-  const keptEmails = keepInBrowser(keptAnnouncements, () => campaigns.value.filter(isAnnouncement), (fromOtherTab) => setAnnouncements(fromOtherTab ?? []))
+  /** Those of the other accounts' stores: kept with the rest, not in the list. */
+  let elsewhere: Campaign[] = []
+  const announcements = (): Campaign[] => [...campaigns.value.filter(isAnnouncement), ...elsewhere]
+  const setAnnouncements = (list: Campaign[], others = campaigns.value.filter((c) => !isAnnouncement(c))): void => {
+    elsewhere = list.filter((email) => !isHere(email))
+    campaigns.value = [...list.filter(isHere), ...others]
+  }
+  const keptAnnouncements = demoSlot('emails', 1, browserStorage(), isCampaignList)
+  setAnnouncements(keptAnnouncements.load() ?? [])
+  const keptEmails = keepInBrowser(keptAnnouncements, announcements, (fromOtherTab) => setAnnouncements(fromOtherTab ?? []))
 
   // Every other campaign is kept per account (src/marketing/storage.ts): what was made, changed or
   // deleted here, never the samples as they came, which are dated from today.
@@ -261,7 +276,9 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     isRow: isCampaign,
     read: () => campaigns.value.filter((c) => !isAnnouncement(c)),
     take: (rows) => {
-      campaigns.value = [...campaigns.value.filter(isAnnouncement), ...rows]
+      const emails = announcements()
+      own = accounts.signedUp
+      setAnnouncements(emails, rows)
       catchUp()
     },
   })
@@ -279,8 +296,8 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   // An open page catches up by itself.
   if (typeof window !== 'undefined') window.setInterval?.(() => catchUp(), 20_000)
 
-  /** Also past the announcements, which every account sees. */
-  const newCampaignId = (): number => Math.max(nextCampaignId(), ...campaigns.value.map((c) => c.id + 1))
+  /** Also past the announcements, wherever their stores are. */
+  const newCampaignId = (): number => Math.max(nextCampaignId(), ...[...campaigns.value, ...elsewhere].map((c) => c.id + 1))
 
   /** Marks an email as the announcement of a campaign in that store (useStoreCampaigns.setEmailCampaign). */
   function markAnnouncement(emailId: number, channelId: string): void {
@@ -293,7 +310,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
    * Applying a theme keeps them. Other stores' emails stay.
    */
   function restoreDemoHistory(channelId: string): void {
-    const others = campaigns.value.filter((c) => isAnnouncement(c) && storeOf(c) !== channelId)
+    const others = announcements().filter((email) => storeOf(email) !== channelId)
     setAnnouncements(others)
     // What is left is saved as a change; with nothing left the slot goes, as it always has.
     if (others.length > 0) return

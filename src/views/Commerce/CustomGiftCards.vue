@@ -198,7 +198,9 @@ function exportCsv() {
 }
 
 // ── Summary ──────────────────────────────────────────────────────
+const none = computed(() => !store.customGiftCards.length)
 const summary = computed(() => {
+  if (none.value) return undefined
   const active = store.customGiftCards.filter(c => c.status === 'Active')
   const outstanding = active.reduce((sum, c) => sum + c.balance, 0)
   const redeemed = store.customGiftCards.filter(c => c.status === 'Redeemed').length
@@ -226,13 +228,14 @@ function notify(text: string) { toast.success(text) }
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader title="Custom Gift Cards" :subtitle="summary">
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
+        <v-btn v-if="!none" variant="outlined" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openIssue">New custom gift card</v-btn>
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!none"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         v-model:search="search"
@@ -251,6 +254,8 @@ function notify(text: string) { toast.success(text) }
         v-model="selected"
         :headers="visibleHeaders"
         :items="filteredCards"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         item-value="id"
         show-select
         hover

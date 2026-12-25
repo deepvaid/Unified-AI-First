@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useCdpEntitiesStore, type CdpList } from '@/stores/useCdpEntities'
-import { useContactsStore } from '@/stores/useContacts'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
 import type { Contact } from '@/stores/useContacts'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -19,7 +20,7 @@ import { matchingRows } from '@/utils/matchingCount'
 import { calendarDay } from '@/utils/displayDate'
 
 const store = useCdpEntitiesStore()
-const contactsStore = useContactsStore()
+const { own, contacts: accountContacts } = useAccountRecords(() => useAccountsStore().activeId)
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
@@ -64,7 +65,8 @@ function viewContacts() {
 }
 
 function exportContacts(list: CdpList) {
-  downloadCsv(`${list.name.replace(/\s+/g, '-').toLowerCase()}-contacts`, contactsStore.contacts, contactCsvColumns)
+  const rows = own.value ? accountContacts.value.filter((contact) => contact.listId === list.id) : accountContacts.value
+  downloadCsv(`${list.name.replace(/\s+/g, '-').toLowerCase()}-contacts`, rows, contactCsvColumns)
   toast.success('Contacts exported')
 }
 
@@ -87,7 +89,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Contact Lists"
-      :subtitle="`${store.lists.length} lists`"
+      :subtitle="store.lists.length ? `${store.lists.length} ${store.lists.length === 1 ? 'list' : 'lists'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" :to="createRoute">Create list</v-btn>
@@ -96,6 +98,7 @@ function confirmDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.lists.length"
         v-model:search="search"
         title="All Lists"
         :total-count="shownLists.length"
@@ -103,7 +106,7 @@ function confirmDelete() {
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="6" />
 
-      <v-data-table v-else
+      <v-data-table v-else-if="store.lists.length"
         :headers="visibleHeaders"
         :items="shownLists"
         :search="search"
@@ -133,7 +136,7 @@ function confirmDelete() {
           <MpRowActionsMenu ariaLabel="List actions" :itemLabel="item.name">
             <MpMenuItem icon="users" title="View Contacts" @click="viewContacts" />
             <MpMenuItem icon="pencil" title="Edit" :to="editRoute(item)" />
-            <MpMenuItem icon="share" title="Export Contacts" @click="exportContacts(item)" />
+            <MpMenuItem icon="share" title="Export Contacts" :disabled="own && !item.count" @click="exportContacts(item)" />
             <MpMenuItem icon="copy" title="Duplicate" @click="duplicate(item)" />
             <v-divider class="my-1" />
             <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
@@ -142,11 +145,10 @@ function confirmDelete() {
 
         <template v-slot:no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-contacts"
             icon="list"
-            :title="search ? 'No lists match your search' : 'No contact lists yet'"
-            :description="search ? 'Try a different search term.' : 'Create a list to organize your contacts and send targeted campaigns.'"
+            title="No lists match your search"
+            description="Try a different search term."
             action-label="Create list"
             action-icon="plus"
             class="py-10"
@@ -154,6 +156,17 @@ function confirmDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-contacts"
+        title="No contact lists yet"
+        description="Create a list to organize your contacts and send targeted campaigns."
+        action-label="Create list"
+        action-icon="plus"
+        class="py-10"
+        @action="router.push(createRoute)"
+      />
     </v-card>
 
     <MpConfirmDialog

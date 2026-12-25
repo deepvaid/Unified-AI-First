@@ -120,7 +120,7 @@ function createPage() {
 
           <!-- A third of the pages in the list use `Drag & Drop (Legacy)`, and the
                source's picker never mentions it exists or that it is going away. -->
-          <p class="text-caption text-medium-emphasis d-flex align-start ga-2 ma-0 mt-6">
+          <p v-if="store.pages.some((page) => page.editorType === 'dnd_legacy')" class="text-caption text-medium-emphasis d-flex align-start ga-2 ma-0 mt-6">
             <v-icon size="16" class="flex-shrink-0" aria-hidden="true">info</v-icon>
             <span>
               Older pages in your account show <strong>{{ EDITOR_TYPE_LABEL.dnd_legacy }}</strong>. That builder is

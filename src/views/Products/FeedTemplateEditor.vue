@@ -5,6 +5,7 @@ import {
   useProductExtrasStore, CATALOG_SOURCES, CATALOG_CATEGORIES,
   type TemplateInput, type TemplateMethod, type CatalogProduct,
 } from '@/stores/useProductExtras'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useToast } from '@/composables/useToast'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -31,6 +32,9 @@ const toast = useToast()
 const salesOpen = ref(false)
 
 const accountId = computed(() => String(route.params.accountId))
+// An account someone signed up for has only the categories of its own products and catalog.
+const { own, categories } = useAccountRecords(accountId)
+const categoryOptions = computed(() => (own.value ? [...new Set([...categories.value, ...store.catalog.flatMap((p) => p.categories)])] : CATALOG_CATEGORIES))
 const listPath = computed(() => `/commerce/${accountId.value}/product_recommendations/product_feed_templates`)
 
 const templateId = computed(() => {
@@ -251,6 +255,7 @@ function stepColumns(delta: number) {
               hide-details
               density="compact"
               label="Preview with real products"
+              :disabled="!store.catalog.length"
             />
             <v-tooltip location="top" text="Off shows the merge tags the email will contain; on renders sample catalog products.">
               <template #activator="{ props: tip }">
@@ -351,8 +356,12 @@ function stepColumns(delta: number) {
               v-model="form.feedId"
               :items="feedOptions"
               label="Product feed *"
-              :error-messages="form.feedId !== null ? [] : ['Choose the feed this template renders']"
+              :disabled="!store.productFeeds.length"
+              :error-messages="form.feedId !== null || !store.productFeeds.length ? [] : ['Choose the feed this template renders']"
             />
+            <p v-if="!store.productFeeds.length" class="text-body-2 text-medium-emphasis mb-0">
+              You have no product feeds yet. <RouterLink :to="{ name: 'ProductFeeds', params: { accountId } }" class="mp-link">Create a feed</RouterLink>
+            </p>
           </template>
 
           <template v-else>
@@ -455,14 +464,23 @@ function stepColumns(delta: number) {
           hide-details
           class="flex-grow-1"
         />
-        <v-select v-model="pickerSource" :items="['All', ...CATALOG_SOURCES]" label="Source" hide-details class="tpl-picker__filter" />
-        <v-select v-model="pickerCategory" :items="CATALOG_CATEGORIES" label="Categories" multiple chips closable-chips hide-details class="tpl-picker__filter" />
+        <v-select v-if="!own" v-model="pickerSource" :items="['All', ...CATALOG_SOURCES]" label="Source" hide-details class="tpl-picker__filter" />
+        <v-select v-model="pickerCategory" :items="categoryOptions" label="Categories" multiple chips closable-chips hide-details class="tpl-picker__filter" />
         <v-btn variant="text" class="text-none align-self-center" @click="clearPickerFilters">Clear</v-btn>
       </div>
 
       <div class="tpl-picker__list">
         <MpEmptyState
-          v-if="pickerResults.length === 0"
+          v-if="!store.catalog.length"
+          icon="package"
+          title="No catalog products yet"
+          description="Import a product catalog first, then pick its products here."
+          action-label="Go to Product Catalog"
+          class="py-8"
+          @action="router.push({ name: 'ProductRecommendations', params: { accountId } })"
+        />
+        <MpEmptyState
+          v-else-if="pickerResults.length === 0"
           icon="search-x"
           title="No products match those filters"
           description="Try a different term, or clear the source and category filters."
@@ -474,7 +492,8 @@ function stepColumns(delta: number) {
           :key="product.itemId"
           variant="divided"
           :title="product.name || product.itemId"
-          :eyebrow="product.source"
+          :eyebrow="own ? undefined : product.source"
+          :subtitle="own ? product.itemId : undefined"
           :meta="`$${product.price.toFixed(2)}`"
         >
           <template #lead>
@@ -484,7 +503,9 @@ function stepColumns(delta: number) {
               :aria-label="`Select ${product.name || product.itemId}`"
             />
           </template>
-          <div class="text-caption text-medium-emphasis">{{ product.itemId }}</div>
+          <template v-if="!own" #default>
+            <div class="text-caption text-medium-emphasis">{{ product.itemId }}</div>
+          </template>
         </MpListRow>
       </div>
 

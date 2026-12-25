@@ -1,9 +1,10 @@
 import { amountRefunded } from '@/commerce/orderRules'
 import { byThisTime } from '@/commerce/registerSales'
-import { locations } from '@/commerce/stockLocations'
+import { HOME_WAREHOUSE, locations } from '@/commerce/stockLocations'
 import { slotAt } from '@/storefront/demoStorage'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
+import { keepOwnRows } from '@/stores/ownRows'
 import { defaultRetailSettings, isRetailSettingsBook } from '@/views/Retail/pos/tillSettings'
 import type { PaymentsSettings, ReceiptSettings, RetailSettings, TillSettings } from '@/views/Retail/pos/tillSettings'
 import { defineStore } from 'pinia'
@@ -151,7 +152,8 @@ export const useRetailStore = defineStore('retail', () => {
     }
   }
   showRegisters()
-  watch(() => settings.value.registersOff, showRegisters, { flush: 'sync' })
+  // The list too: an account someone signed up for has registers of its own (keepOwnRows, below).
+  watch(() => [settings.value.registersOff, registerList.value], showRegisters, { flush: 'sync' })
   keepInBrowser(settingsSlot, () => settingsBook.value, (saved) => { settingsBook.value = saved ?? {} })
 
   /* ── Receipt templates — the ready-made ones live in the model; these are the merchant's own ── */
@@ -239,7 +241,7 @@ export const useRetailStore = defineStore('retail', () => {
   function receiptLocationFor(locationId: string): ReceiptLocation {
     const loc = locationList.value.find((l) => l.id === locationId) ?? activeLocation.value
     return {
-      brand: 'Maropost Apparel',
+      brand: accounts.signedUp ? accounts.activeAccount.name : 'Maropost Apparel',
       name: loc.name,
       address: loc.address,
       country: loc.country,
@@ -487,6 +489,19 @@ export const useRetailStore = defineStore('retail', () => {
     cutOff.clear()
     forceResync(waiting)
   }
+
+  // An account someone signed up for starts with one place to keep stock, and its owner. The place goes by
+  // the name a product's stock is kept under, so both are the same location.
+  keepOwnRows<{ locations: RetailLocation[]; registers: Register[]; staff: StaffMember[] }>('retail', { locations: locationList, registers: registerList, staff: staffList }, (accountId) => ({
+    locations: [{ id: HOME_WAREHOUSE, name: HOME_WAREHOUSE, address: '', country: 'US', kind: 'warehouse', registerCount: 0, staffCount: 0, todaysSales: 0, status: 'open' }],
+    staff: [{ id: 'owner', name: accounts.accounts.find(({ id }) => id === accountId)?.owner?.name ?? 'Owner', role: 'admin', locationIds: [HOME_WAREHOUSE], pinSet: true, active: true, lastLoginAt: new Date().toISOString() }],
+  }))
+  // With Retail comes a first store and its register: there is nowhere to sell without them.
+  watch(() => accounts.signedUp && accounts.hasSubscription('retail') && !storeLocations.value.length, (needed) => {
+    if (!needed) return
+    addLocation({ name: 'Main store', address: '', country: 'US' })
+    pairRegister({ name: 'Register 1', locationId: storeLocations.value[0]!.id, deviceType: 'iPad' })
+  }, { immediate: true })
 
   return {
     // state

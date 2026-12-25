@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useAnalyticsStore } from '@/stores/useAnalytics'
 import MpColumnChart from '@/components/MpColumnChart.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -15,6 +16,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
+const accounts = useAccountsStore()
 const toast = useToast()
 const search = ref('')
 const { loading } = useInitialLoad()
@@ -32,9 +34,10 @@ const headers = [
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
-// The twelve months before this one. (A date-range control used to sit here; it changed the title
-// and nothing else.)
+// The twelve months before this one, or for an account of someone's own its months up to now. (A
+// date-range control used to sit here; it changed the title and nothing else.)
 const rows = computed(() => store.chartData)
+const empty = computed(() => !rows.value.length)
 
 /* ── The chart: one measure at a time, month by month ─────────── */
 type Measure = 'revenue' | 'orders' | 'subscribers' | 'sends'
@@ -61,7 +64,7 @@ const chartStats = computed(() => {
     // Subscribers are the same people month after month: they have no twelve-month total.
     measure.value === 'subscribers'
       ? { label: `Gained since ${columns.value[0]!.month}`, value: write(last.value!.value - columns.value[0]!.value) }
-      : { label: '12-month total', value: write(total) },
+      : { label: rows.value.length === 12 ? '12-month total' : 'Total so far', value: write(total) },
     { label: 'Average month', value: write(total / columns.value.length) },
   ]
 })
@@ -87,14 +90,14 @@ function exportCsv() {
       title="Monthly Analytics"
       subtitle="High-level overview of revenue and audience growth over time."
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
     </MpPageHeader>
 
     <MpWidgetCard
       v-if="last"
-      :title="last.month"
+      :title="accounts.signedUp ? `${last.month} so far` : last.month"
       :value="write(last.value)"
       :trend="change === null ? undefined : `${change >= 0 ? '+' : ''}${change}% on the month before`"
       :trend-positive="(change ?? 0) >= 0"
@@ -109,11 +112,21 @@ function exportCsv() {
 
     <v-card variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:search="search"
-        :title="'Historical Performance · last 12 months'"
+        :title="rows.length === 12 ? 'Historical Performance · last 12 months' : 'Month by month'"
         :total-count="shownRows.length"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No monthly figures yet"
+        description="Revenue, orders and subscribers are added up by month here, from your first order or contact."
+        action-label="Go to sales channels"
+        @action="$router.push({ name: 'SalesChannels', params: $route.params })"
+      />
 
       <v-data-table
         v-else
@@ -133,11 +146,9 @@ function exportCsv() {
         <template v-slot:item.sends="{ item }">{{ item.sends.toLocaleString() }}</template>
         <template #no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
-            illustration="empty-reports"
             icon="calendar-range"
-            :title="search ? 'No months match your search' : 'No monthly data yet'"
-            :description="search ? 'Try a different search term.' : 'Revenue and audience totals will appear here over time.'"
+            title="No months match your search"
+            description="Try a different search term."
           />
         </template>
       </v-data-table>

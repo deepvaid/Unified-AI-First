@@ -7,6 +7,7 @@ import {
 } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useContactsStore } from '@/stores/useContacts'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useToast } from '@/composables/useToast'
 import { CUSTOMER_GROUPS } from '@/b2b/settings'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -30,6 +31,7 @@ const router = useRouter()
 const toast = useToast()
 
 const accountId = computed(() => String(route.params.accountId))
+const { own, contacts: accountContacts } = useAccountRecords(accountId)
 const listPath = computed(() => `/commerce/${accountId.value}/price-lists`)
 
 const configId = computed(() => {
@@ -85,15 +87,23 @@ watch(() => route.fullPath, () => {
 
 const channelOptions = computed(() => {
   const names = salesChannels.channelsForAccount(accountId.value).map((c) => c.name)
-  return names.length ? names : ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
+  return names.length || own.value ? names : ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 })
 
 const audienceValueOptions = computed(() => {
   if (form.value.audienceAttribute === 'Contact Lists') return contacts.lists.map((l) => l.name)
   if (form.value.audienceAttribute === 'Contact Tags') {
-    return Array.from(new Set(contacts.contacts.flatMap((c) => c.tags)))
+    return Array.from(new Set(accountContacts.value.flatMap((c) => c.tags)))
   }
   return [...CUSTOMER_GROUPS]
+})
+
+/** Nothing to pick for the attribute: what is missing, and where it is made. */
+const audienceMissing = computed(() => {
+  if (audienceValueOptions.value.length) return null
+  return form.value.audienceAttribute === 'Contact Lists'
+    ? { text: 'You have no contact lists yet.', action: 'Create a list', to: { name: 'CreateList', params: { accountId: accountId.value } } }
+    : { text: 'None of your contacts has a tag yet.', action: 'Open contacts', to: { name: 'AllContacts', params: { accountId: accountId.value } } }
 })
 
 // Time is meaningless without its date — same rule UAT enforces by disabling.
@@ -247,6 +257,9 @@ async function save(status: 'Draft' | 'Active') {
               :clearable="!!form.audienceValue"
             />
           </div>
+          <p v-if="audienceMissing" class="text-body-2 text-medium-emphasis mb-0">
+            {{ audienceMissing.text }} <RouterLink :to="audienceMissing.to" class="mp-link">{{ audienceMissing.action }}</RouterLink>
+          </p>
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="pe-card">

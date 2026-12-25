@@ -57,6 +57,7 @@ function clearAllFilters() {
   filterType.value = []
 }
 
+const empty = computed(() => !transactionalReports.value.length)
 const filteredReports = computed(() =>
   transactionalReports.value.filter(
     (r) =>
@@ -84,9 +85,9 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Transactional Email Reports"
-      :subtitle="`${filteredReports.length} transactional flows`"
+      :subtitle="empty ? undefined : `${filteredReports.length} transactional flows`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
@@ -94,6 +95,7 @@ function exportCsv() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterType"
         :quick-filter="filterTypeQuickFilter"
         v-model:search="search"
@@ -104,6 +106,15 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No transactional emails sent yet"
+        description="Order, shipping and account emails are counted here once they start going out."
+        action-label="Go to transactional email"
+        @action="$router.push({ name: 'TransactionalEmail', params: $route.params })"
+      />
 
       <v-data-table v-else :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.sent="{ item }">{{ item.sent.toLocaleString() }}</template>

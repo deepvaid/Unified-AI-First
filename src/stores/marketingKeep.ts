@@ -6,7 +6,8 @@ import { changedRows, marketingKey, readKept, withKeptRows, writeKept, type Mark
 
 // How the campaign, journey, email content and folder stores keep what they hold in the browser, per
 // account (what is kept is pure, in src/marketing/storage.ts). A change is saved, another tab's change
-// is taken over, and switching account brings up that account's own.
+// is taken over, and switching account brings up that account's own. The samples are the demo company's:
+// an account someone signed up for has none, only what was made in it.
 
 /** One warning for the page, however many saves fail after it. */
 let warned = false
@@ -37,10 +38,10 @@ export function keepPerAccount<T extends Row>(kind: MarketingKind, part: {
 
   const load = (accountId: string) => {
     // Kept apart from the rows in use, which are changed in place.
-    samples = part.samples()
+    samples = accounts.signedUp ? [] : part.samples()
     const kept = readKept(browserStorage(), kind, accountId)
     last = Math.max(last, kept.last ?? 0)
-    part.take(withKeptRows(part.samples(), kept, part.isRow))
+    part.take(withKeptRows(accounts.signedUp ? [] : part.samples(), kept, part.isRow))
     known = JSON.stringify(changes())
   }
   const keep = (accountId: string) => {
@@ -69,7 +70,7 @@ export function keepPerAccount<T extends Row>(kind: MarketingKind, part: {
   return {
     nextId: () => 1 + Math.max(
       last,
-      ...samples.map(numberOf),
+      ...part.samples().map(numberOf),
       ...part.read().map(numberOf),
       ...accounts.accounts.flatMap((account) => {
         const kept = readKept(browserStorage(), kind, account.id)

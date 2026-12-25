@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { keepOwnRows } from '@/stores/ownRows'
 
 /**
  * Mock-persistent store for the secondary Marketing "Content" surfaces:
@@ -147,10 +148,6 @@ export interface ImageGroup {
   updatedAt: string
 }
 
-function nextId<T extends { id: number }>(items: T[]): number {
-  return Math.max(0, ...items.map(i => i.id)) + 1
-}
-
 export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   // ── Campaign Tags ──────────────────────────────────────────────────────
   const tags = ref<CampaignTag[]>([
@@ -163,7 +160,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
 
   function addTag(name: string): CampaignTag {
     const now = new Date().toISOString().slice(0, 10)
-    const tag: CampaignTag = { id: nextId(tags.value), name, createdAt: now, updatedAt: now }
+    const tag: CampaignTag = { id: nextId('tags'), name, createdAt: now, updatedAt: now }
     tags.value.unshift(tag)
     return tag
   }
@@ -226,7 +223,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
 
   function addDynamicContent(input: Omit<DynamicContentItem, 'id' | 'createdAt' | 'updatedAt'>): DynamicContentItem {
     const now = new Date().toISOString().slice(0, 10)
-    const item: DynamicContentItem = { ...input, id: nextId(dynamicContents.value), createdAt: now, updatedAt: now }
+    const item: DynamicContentItem = { ...input, id: nextId('dynamicContents'), createdAt: now, updatedAt: now }
     dynamicContents.value.unshift(item)
     return item
   }
@@ -243,7 +240,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
     const now = new Date().toISOString().slice(0, 10)
     dynamicContents.value.unshift({
       ...item,
-      id: nextId(dynamicContents.value),
+      id: nextId('dynamicContents'),
       name: `${item.name}_copy`,
       rules: item.rules.map(r => ({ ...r })),
       createdAt: now,
@@ -278,7 +275,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
 
   function addFeed(input: Omit<ContentFeed, 'id' | 'createdAt' | 'updatedAt'>): ContentFeed {
     const now = new Date().toISOString().slice(0, 10)
-    const feed: ContentFeed = { ...input, id: nextId(feeds.value), createdAt: now, updatedAt: now }
+    const feed: ContentFeed = { ...input, id: nextId('feeds'), createdAt: now, updatedAt: now }
     feeds.value.unshift(feed)
     return feed
   }
@@ -329,7 +326,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
 
   function addFooter(input: Omit<FooterItem, 'id' | 'createdAt' | 'updatedAt' | 'isDefault'>): FooterItem {
     const now = new Date().toISOString().slice(0, 10)
-    const footer: FooterItem = { ...input, id: nextId(footers.value), isDefault: false, createdAt: now, updatedAt: now }
+    const footer: FooterItem = { ...input, id: nextId('footers'), isDefault: false, createdAt: now, updatedAt: now }
     footers.value.unshift(footer)
     return footer
   }
@@ -346,7 +343,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
     const now = new Date().toISOString().slice(0, 10)
     footers.value.unshift({
       ...footer,
-      id: nextId(footers.value),
+      id: nextId('footers'),
       name: `${footer.name} (Copy)`,
       isDefault: false,
       prefPages: { ...footer.prefPages },
@@ -373,7 +370,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function addCoupon(input: { name: string; tag: string; alertThreshold: number | null; alertRecipients: string; codes: string[] }): CouponBank {
     const now = new Date().toISOString().slice(0, 10)
     const bank: CouponBank = {
-      id: nextId(coupons.value),
+      id: nextId('coupons'),
       name: input.name,
       tag: input.tag,
       unused: input.codes.length,
@@ -413,7 +410,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
 
   function addPreferencePage(input: Omit<PreferencePage, 'id' | 'createdAt' | 'updatedAt'>): PreferencePage {
     const now = new Date().toISOString().slice(0, 10)
-    const page: PreferencePage = { ...input, id: nextId(preferencePages.value), createdAt: now, updatedAt: now }
+    const page: PreferencePage = { ...input, id: nextId('preferencePages'), createdAt: now, updatedAt: now }
     preferencePages.value.unshift(page)
     return page
   }
@@ -428,7 +425,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
     const page = preferencePages.value.find(p => p.id === id)
     if (!page) return
     const now = new Date().toISOString().slice(0, 10)
-    preferencePages.value.unshift({ ...page, id: nextId(preferencePages.value), name: `${page.name} (Copy)`, createdAt: now, updatedAt: now })
+    preferencePages.value.unshift({ ...page, id: nextId('preferencePages'), name: `${page.name} (Copy)`, createdAt: now, updatedAt: now })
   }
 
   function deletePreferencePage(id: number) {
@@ -456,7 +453,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
 
   function addImageGroup(input: Omit<ImageGroup, 'id' | 'createdAt' | 'updatedAt'>): ImageGroup {
     const now = new Date().toISOString().slice(0, 10)
-    const group: ImageGroup = { ...input, id: nextId(imageGroups.value), createdAt: now, updatedAt: now }
+    const group: ImageGroup = { ...input, id: nextId('imageGroups'), createdAt: now, updatedAt: now }
     imageGroups.value.unshift(group)
     return group
   }
@@ -470,6 +467,8 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function deleteImageGroup(id: number) {
     imageGroups.value = imageGroups.value.filter(g => g.id !== id)
   }
+
+  const { nextId } = keepOwnRows('marketing-assets', { tags, dynamicContents, feeds, footers, coupons, preferencePages, imageGroups })
 
   return {
     tags,

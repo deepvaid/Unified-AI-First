@@ -34,7 +34,7 @@ import CollectionMatchesCard from '@/components/products/CollectionMatchesCard.v
  * `/products/collections/new?type=dynamic|manual`.
  */
 const store = useProductExtrasStore()
-const { matching, ofStore, picked, pickedPicture } = useCollectionProducts()
+const { own, matching, ofStore, pickable, picked, pickedPicture } = useCollectionProducts()
 const salesChannels = useSalesChannelsStore()
 const route = useRoute()
 const router = useRouter()
@@ -183,7 +183,7 @@ const pickerSelection = ref<string[]>([])
 
 const pickerResults = computed(() => {
   const term = pickerSearch.value.trim().toLowerCase()
-  return store.catalog.filter((p) => {
+  return pickable.value.filter((p) => {
     const byTerm = !term || p.name.toLowerCase().includes(term) || p.itemId.toLowerCase().includes(term)
     const bySource = pickerSource.value === 'All' || p.source === pickerSource.value
     return byTerm && bySource
@@ -491,15 +491,25 @@ async function save() {
           hide-details
           class="flex-grow-1"
         />
-        <v-select v-model="pickerSource" :items="['All', ...CATALOG_SOURCES]" label="Source" hide-details class="col-picker__filter" />
+        <v-select v-if="!own" v-model="pickerSource" :items="['All', ...CATALOG_SOURCES]" label="Source" hide-details class="col-picker__filter" />
       </div>
 
       <div class="col-picker__list">
         <MpEmptyState
-          v-if="pickerResults.length === 0"
+          v-if="!pickable.length"
+          icon="package"
+          title="No products to pick yet"
+          description="Add a product first, then put it in a collection."
+          action-label="New product"
+          action-icon="plus"
+          class="py-8"
+          @action="router.push({ name: 'ProductNew', params: { accountId } })"
+        />
+        <MpEmptyState
+          v-else-if="pickerResults.length === 0"
           icon="search-x"
           title="No products match that search"
-          description="Try a different term or switch the source back to All."
+          :description="own ? 'Try a different term.' : 'Try a different term or switch the source back to All.'"
           class="py-8"
         />
         <MpListRow
@@ -508,7 +518,8 @@ async function save() {
           :key="product.itemId"
           variant="divided"
           :title="product.name || product.itemId"
-          :eyebrow="product.source"
+          :eyebrow="own ? undefined : product.source"
+          :subtitle="own ? product.itemId : undefined"
           :meta="`$${product.price.toFixed(2)}`"
         >
           <template #lead>
@@ -518,7 +529,9 @@ async function save() {
               :aria-label="`Select ${product.name || product.itemId}`"
             />
           </template>
-          <div class="text-caption text-medium-emphasis">{{ product.itemId }}</div>
+          <template v-if="!own" #default>
+            <div class="text-caption text-medium-emphasis">{{ product.itemId }}</div>
+          </template>
         </MpListRow>
       </div>
 

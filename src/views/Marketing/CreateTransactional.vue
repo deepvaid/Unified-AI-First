@@ -7,6 +7,8 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
+import { senderOf } from '@/marketing/sender'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 
@@ -21,20 +23,20 @@ const backTo = computed(() => ({ name: 'TransactionalEmail', params: { accountId
 const editId = ref<number | null>(null)
 const name = ref('')
 const subject = ref('')
-const fromName = ref('Maropost Store')
-const fromEmail = ref('hello@maropoststore.com')
-const replyTo = ref('support@maropoststore.com')
+const sender = senderOf(useAccountsStore().activeAccount)
+const fromName = ref(sender.name)
+const fromEmail = ref(sender.email)
+const replyTo = ref(sender.replyTo)
 const language = ref('English (US)')
 const contentId = ref<number | null>(null)
 const showPreviewLink = ref(false)
 const previewText = ref('')
-const brand = ref('Maropost')
+const brand = ref(sender.brands[0]!)
 const tag = ref<string | null>(null)
-const address = ref('100 King St, Sydney NSW 2000')
+const address = ref(sender.address)
 const toast = useToast()
 
 const LANGUAGES = ['English (US)', 'English (UK)', 'French', 'German', 'Spanish', 'Italian']
-const BRAND_OPTIONS = ['Maropost', 'Storefront Co', 'Wholesale Division']
 const TAG_OPTIONS = ['Transactional', 'Onboarding', 'Billing', 'Shipping']
 const contentOptions = computed(() => content.choices([contentId.value]))
 
@@ -194,7 +196,10 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional Ema
                 clearable
               />
               <v-switch v-model="showPreviewLink" label="Show email preview link" />
-              <v-select v-model="brand" label="Brand" :items="BRAND_OPTIONS" />
+              <p v-if="!contentOptions.length" class="mp-form-grid__full text-body-2 text-medium-emphasis mb-0">
+                You have no email content to choose yet. <RouterLink :to="{ name: 'ContentTemplates', params: { accountId } }" class="mp-link">Create email content</RouterLink>
+              </p>
+              <v-select v-model="brand" label="Brand" :items="sender.brands" />
               <v-combobox v-model="tag" label="Campaign tag" :items="TAG_OPTIONS" clearable />
               <v-text-field v-model="address" class="mp-form-grid__full" label="Address" />
             </MpFormGrid>

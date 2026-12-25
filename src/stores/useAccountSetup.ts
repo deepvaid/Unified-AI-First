@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { cleanDomain, isAccountSetupBook, startingSetup } from '@/settings/accountSetup'
+import { cleanDomain, emptySetup, isAccountSetupBook, startingSetup, withoutSamples } from '@/settings/accountSetup'
 import type { AccountSetup, ApiKey, DomainUse, Webhook } from '@/settings/accountSetup'
 import { slotAt } from '@/storefront/demoStorage'
 import { localDateKey } from '@/utils/localDate'
@@ -15,7 +15,10 @@ export const useAccountSetupStore = defineStore('accountSetup', () => {
   const book = ref<Record<string, AccountSetup>>(slot.load() ?? {})
   keepInBrowser(slot, () => book.value, (saved) => { book.value = saved ?? {} })
 
-  const setup = computed(() => book.value[accounts.activeId] ?? startingSetup())
+  const setup = computed(() => {
+    const kept = book.value[accounts.activeId]
+    return accounts.signedUp ? withoutSamples(kept ?? emptySetup()) : kept ?? startingSetup()
+  })
   function update(patch: Partial<AccountSetup>) {
     book.value = { ...book.value, [accounts.activeId]: { ...setup.value, ...patch } }
   }
@@ -37,9 +40,10 @@ export const useAccountSetupStore = defineStore('accountSetup', () => {
 
   const addDomain = (use: DomainUse, typed: string) => update({ [use]: [...setup.value[use], { domain: cleanDomain(typed), verified: false }] })
   const removeDomain = (use: DomainUse, domain: string) => update({ [use]: setup.value[use].filter((one) => one.domain !== domain) })
-  /** A verified domain also ticks its task in the setup guide. */
+  /** A verified domain also ticks its task in the setup guide, and is the default when there is none yet. */
   function verifyDomain(use: DomainUse, domain: string) {
-    update({ [use]: setup.value[use].map((one) => (one.domain === domain ? { ...one, verified: true } : one)) })
+    const first = !setup.value[use].some((one) => one.isDefault)
+    update({ [use]: setup.value[use].map((one) => (one.domain === domain ? { ...one, verified: true, ...(first && { isDefault: true }) } : one)) })
     useOnboardingStore().complete(use === 'sending' ? 'sending-domain' : 'link-tracking')
   }
 

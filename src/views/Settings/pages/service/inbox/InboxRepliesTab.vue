@@ -126,7 +126,8 @@ function save() {
         <div class="reply-preview text-body-2" v-html="ackPreview"></div>
       </MpFormField>
       <p class="mp-form-grid__full text-caption text-medium-emphasis">
-        Edit the wording in <router-link :to="templatesRoute" class="mp-link">Reply templates</router-link>.
+        <template v-if="templateOptions.length">Edit the wording in <router-link :to="templatesRoute" class="mp-link">Reply templates</router-link>.</template>
+        <template v-else>There is no message to send yet. Write one in <router-link :to="templatesRoute" class="mp-link">Reply templates</router-link>.</template>
       </p>
     </MpFormGrid>
 

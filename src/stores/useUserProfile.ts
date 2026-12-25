@@ -4,6 +4,7 @@ import { browserStorage } from '@/stores/demoKeep'
 import {
   GUEST_DISPLAY_NAME,
   GUEST_FIRST_NAME,
+  VISITOR_NAME_KEY,
   firstNameOf,
   initialsOf,
   normalizeVisitorName,
@@ -66,6 +67,13 @@ export const useUserProfile = defineStore('userProfile', () => {
   // The rules for a name are in src/visitor/visitorName.ts; a browser that blocks storage keeps the
   // name in these refs for the page.
   const visitorName = ref<string | null>(readVisitorName(browserStorage()))
+  // Given or forgotten in another tab: this one greets the same person.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key === VISITOR_NAME_KEY) visitorName.value = readVisitorName(browserStorage())
+      if (event.key === PHOTO_KEY) avatarUrl.value = keptPhoto()
+    })
+  }
 
   const isGuest = computed(() => visitorName.value === null)
   /** The name in full: "Sarah Connor", or "Guest". */

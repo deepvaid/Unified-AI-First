@@ -94,7 +94,7 @@ function notify(text: string) { toast.success(text) }
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Campaign Tags"
-      :subtitle="`${store.tags.length} tags`"
+      :subtitle="store.tags.length ? `${store.tags.length} ${store.tags.length === 1 ? 'tag' : 'tags'}` : undefined"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="upload" class="text-none" @click="importDialog = true">Import Tags</v-btn>
@@ -104,13 +104,14 @@ function notify(text: string) { toast.success(text) }
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.tags.length"
         v-model:search="search"
         title="Tags"
         search-placeholder="Search tags..."
         :total-count="shownTags.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="shownTags" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table v-if="store.tags.length" :headers="visibleHeaders" :items="shownTags" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium" :class="{ 'text-break': !isVisible('createdAt') }">{{ item.name }}</span>
         </template>
@@ -122,18 +123,19 @@ function notify(text: string) { toast.success(text) }
           </MpRowActionsMenu>
         </template>
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
-            illustration="empty-campaigns"
-            icon="tag"
-            :title="search ? 'No tags match your search' : 'No campaign tags yet'"
-            :description="search ? 'Try a different search term.' : 'Create tags to group and filter your campaigns.'"
-            :action-label="!search ? 'New Tag' : undefined"
-            action-icon="plus"
-            @action="openCreate"
-          />
+          <MpEmptyState icon="tag" title="No tags match your search" description="Try a different search term." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        title="No campaign tags yet"
+        description="Create tags to group and filter your campaigns."
+        action-label="New Tag"
+        action-icon="plus"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- Create / edit drawer -->

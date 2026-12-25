@@ -54,6 +54,24 @@ export const startingSetup = (): AccountSetup => ({
   ],
 })
 
+/** An account someone signed up for starts with none of them. */
+export const emptySetup = (): AccountSetup => ({ apiKeys: [], webhooks: [], sending: [], tracking: [] })
+
+/** What such an account kept before 25 December 2026 has the sample rows in it: the ones nobody changed go. */
+export function withoutSamples(setup: AccountSetup): AccountSetup {
+  const samples = startingSetup()
+  const own = <T>(rows: T[], sample: T[]): T[] => {
+    const known = new Set(sample.map((row) => JSON.stringify(row)))
+    return rows.filter((row) => !known.has(JSON.stringify(row)))
+  }
+  return {
+    apiKeys: own(setup.apiKeys, samples.apiKeys),
+    webhooks: own(setup.webhooks, samples.webhooks),
+    sending: own(setup.sending, samples.sending),
+    tracking: own(setup.tracking, samples.tracking),
+  }
+}
+
 /** The whole key, worded so nobody takes it for a real secret. It is shown once; only its end is kept. */
 export const keyText = (key: Pick<ApiKey, 'environment' | 'last4'>, hidden = false): string =>
   `sample-${key.environment === 'production' ? 'live' : 'test'}-key-${hidden ? '••••' : ''}${key.last4}`

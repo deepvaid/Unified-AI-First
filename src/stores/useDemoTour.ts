@@ -282,11 +282,12 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       signInAsBuyer()
       fillEmptyCart()
     },
-    // Net income needs operating costs and a tax rate. Figures the account entered are never replaced.
+    // Net income needs operating costs and a tax rate. Figures the account entered are never replaced, and an
+    // account someone signed up for is given none: the sample ones are the demo company's.
     fillProfitSample() {
       const profit = useProfitStore()
       const { operating, taxRatePct } = profit.inputs
-      if (operating) return
+      if (operating || useAccountsStore().signedUp) return
       profit.fillSample()
       if (taxRatePct !== null) profit.setTaxRate(taxRatePct)
       note.value = taxRatePct === null ? 'Sample operating costs and a tax rate are filled in.' : 'Sample operating costs are filled in.'

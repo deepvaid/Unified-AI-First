@@ -12,6 +12,7 @@ import {
   type PublishStatus,
 } from '@/stores/useCommerce'
 import { useProductExtrasStore, INVENTORY_LOCATIONS } from '@/stores/useProductExtras'
+import { useRetailStore } from '@/stores/useRetail'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -43,7 +44,6 @@ import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCa
 import type { CatalogField } from '@/composables/catalogCopilotConfig'
 import type { CatalogDraft, CatalogFieldKey, ProductSnapshot } from '@/composables/useCatalogGenerator'
 import { fieldsToFill } from '@/davinci/draftFields'
-import { BRANDS as CATALOGUE_BRANDS, CATEGORIES as CATALOGUE_CATEGORIES } from '@/business/catalogue'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,13 +51,8 @@ const store = useCommerceStore()
 const extras = useProductExtrasStore()
 const catalog = useCatalogCopilotStore()
 
-// The same names the rest of the admin keeps stock under, so an edit never loses a count.
-const LOCATIONS = INVENTORY_LOCATIONS
-
 // ── Option sources (mock / store-backed) ───────────────────────────────
-const CATEGORIES: string[] = [...CATALOGUE_CATEGORIES]
 const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic', 'Wood', 'Glass', 'Ceramic']
-const BRANDS: string[] = [...CATALOGUE_BRANDS]
 const TAGS = ['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']
 const taxCategoryOptions = computed(() => extras.taxCategories.map(c => c.name))
@@ -66,11 +61,14 @@ const accountId = computed(() => {
   const value = route.params.accountId
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
+const { own, products: accountProducts, brands, categories: accountCategories } = useAccountRecords(accountId)
+// The same names the rest of the admin keeps stock under, so an edit never loses a count.
+const LOCATIONS: readonly string[] = own.value ? useRetailStore().locationList.map(l => l.name) : INVENTORY_LOCATIONS
 
 // Stores that sell their own products join the sales channels. Picking one puts
 // the product in that store, in its currency and among its collections.
 const productStores = useProductStores(accountId)
-const salesChannelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map(s => s.name)])
+const salesChannelOptions = computed(() => [...(own.value ? [] : PRODUCT_CHANNELS), ...productStores.stores.value.map(s => s.name)])
 const pickedStoreNames = computed(() => productStores.stores.value.filter(s => salesChannels.value.includes(s.name)).map(s => s.name))
 const priceAffix = computed(() => productStores.affixFor(salesChannels.value))
 const collectionOptions = computed(() => {
@@ -91,7 +89,6 @@ const editingId = computed(() => {
 })
 const isEdit = computed(() => editingId.value !== null)
 // An unknown product id used to open a blank 'Edit Product' wizard.
-const { products: accountProducts } = useAccountRecords(accountId)
 const notFound = computed(() => isEdit.value && !accountProducts.value.some(p => p.id === editingId.value))
 
 const steps = ['Details', 'Organise', 'Variants']
@@ -147,7 +144,7 @@ const tag = ref('')
 const collections = ref<string[]>([])
 const categories = ref<string[]>([])
 // A category Da Vinci filed the product under that the list doesn't have yet stays selectable.
-const categoryOptions = computed(() => [...CATEGORIES, ...categories.value.filter(c => !CATEGORIES.includes(c))])
+const categoryOptions = computed(() => [...accountCategories.value, ...categories.value.filter(c => !accountCategories.value.includes(c))])
 const width = ref('')
 const length = ref('')
 const height = ref('')
@@ -742,8 +739,8 @@ onMounted(() => {
         }
       } else {
         // Legacy seed product without a stored wizard detail — derive sensible defaults.
-        brand.value = BRANDS.includes(product.vendor) ? product.vendor : ''
-        categories.value = CATEGORIES.includes(product.category) ? [product.category] : []
+        brand.value = brands.value.includes(product.vendor) ? product.vendor : ''
+        categories.value = accountCategories.value.includes(product.category) ? [product.category] : []
         defaultVariant.value = productVariant(product)
       }
       // Variants switched on with none added yet: the stock is still the product's own.
@@ -881,11 +878,13 @@ onMounted(() => {
             <MpFormGrid :cols="2">
               <v-select v-model="taxCategory" :items="taxCategoryOptions" label="Tax Category" :clearable="!!taxCategory" />
               <v-select v-model="material" :items="MATERIALS" label="Material" :clearable="!!material" />
-              <v-combobox v-model="brand" :items="BRANDS" label="Brand" :clearable="!!brand" />
+              <v-combobox v-model="brand" :items="brands" label="Brand" :clearable="!!brand" />
               <v-combobox v-model="tag" :items="TAGS" label="Tag" :clearable="!!tag" />
               <v-select v-model="collections" class="pw-part--collection" :items="collectionOptions" label="Collections" multiple chips closable-chips />
               <div class="pw-field-action">
-                <v-select v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
+                <!-- An account someone signed up for has only the categories its products brought, so a new one can be typed. -->
+                <v-combobox v-if="own" v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
+                <v-select v-else v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
                 <DvCatalogCta
                   v-if="catalog.ctaVisible"
                   label="Suggest with Da Vinci"

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import { useRenewalCharge } from '@/composables/useRenewalCharge'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -43,6 +44,8 @@ const accountId = computed(() => {
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 
+const { subscriptions: contracts } = useAccountRecords(accountId)
+
 // Amounts read the way the subscriber's store writes them.
 const stores = useProductStores(accountId).stores
 function price(contract: SubscriptionContract): string {
@@ -65,9 +68,9 @@ watch(() => route.query.tab, (tab) => {
   if (tab === 'failed') activeTab.value = 'Payment failed'
   if (tab === 'on-hold') activeTab.value = 'On hold'
 }, { immediate: true })
-const counts = computed(() => statusCounts(subscriptions.contracts))
+const counts = computed(() => statusCounts(contracts.value))
 const tabs = computed(() => [
-  { label: 'All', key: 'all', count: subscriptions.contracts.length },
+  { label: 'All', key: 'all', count: contracts.value.length },
   ...STATUS_LABELS.map((status) => ({ label: TAB_LABELS[status] ?? status, key: status, count: counts.value[status] })),
 ])
 const failedTab = computed(() => activeTab.value === 'Payment failed' || activeTab.value === 'On hold')
@@ -75,7 +78,7 @@ const failedTab = computed(() => activeTab.value === 'Payment failed' || activeT
 const search = ref('')
 const rows = computed(() => {
   const q = search.value.trim().toLowerCase()
-  return subscriptions.contracts.filter((c) =>
+  return contracts.value.filter((c) =>
     (activeTab.value === 'all' || statusLabel(c) === activeTab.value)
     && (!q || [c.customer.name, c.customer.email, c.product, c.plan.name, c.number].some((text) => text.toLowerCase().includes(q))))
 })
@@ -158,7 +161,7 @@ function retry(): void {
 // ── Upcoming orders ──────────────────────────────────────────────────
 // What the subscriptions will ship in the next 30 days, by product, held renewals' next tries included: the stock to plan.
 function exportUpcoming(): void {
-  const rows = upcomingOrders(subscriptions.contracts, localDateKey(Date.now()))
+  const rows = upcomingOrders(contracts.value, localDateKey(Date.now()))
   if (!rows.length) return void toast.info(`No renewal orders are due in the next ${UPCOMING_DAYS} days.`)
   downloadCsv('upcoming-orders', rows, UPCOMING_ORDER_COLUMNS)
   const orders = rows.reduce((sum, row) => sum + row.orders, 0)
@@ -188,23 +191,24 @@ function resume(contract: SubscriptionContract): void {
       subtitle="Every subscription your shoppers hold: what they get, when they are charged next, and where it stands."
     >
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportUpcoming">Export upcoming orders</v-btn>
+        <v-btn v-if="contracts.length" variant="outlined" prepend-icon="download" class="text-none" @click="exportUpcoming">Export upcoming orders</v-btn>
         <v-btn variant="outlined" prepend-icon="repeat" class="text-none" :to="{ name: 'SubscriptionPlans', params: { accountId } }">Manage plans</v-btn>
       </template>
-      <template #tabs>
+      <template v-if="contracts.length" #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Filter subscriptions by status" />
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="contracts.length"
         v-model:search="search"
         title="Subscriptions"
         search-placeholder="Search by name, email or product"
         :total-count="rows.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="rows" :items-per-page="15" hover density="comfortable" fixed-header class="flex-grow-1" @click:row="(_: Event, row: { item: SubscriptionContract }) => router.push(detailRoute(row.item))">
+      <v-data-table :headers="visibleHeaders" :items="rows" :hide-default-header="!contracts.length" :hide-default-footer="!contracts.length" :items-per-page="15" hover density="comfortable" fixed-header class="flex-grow-1" @click:row="(_: Event, row: { item: SubscriptionContract }) => router.push(detailRoute(row.item))">
         <template #item.customer="{ item }">
           <div class="d-flex align-center ga-3 py-2">
             <!-- The picture comes along when the Subscription column has no room. -->

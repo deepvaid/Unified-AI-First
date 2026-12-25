@@ -9,8 +9,8 @@ import type { TrialGoal, TrialVariant } from '@/stores/trialLabData'
 
 /**
  * The bridge from the lab into the real app. Creates a genuine trial account
- * with the same handoff the PLG signup uses (SignupView.enterMaropost), then lands on
- * Da Vinci's question (what do you sell?), or on Get started with the real AppBar and sidebar.
+ * with the same handoff the PLG signup uses (SignupView.enterMaropost), then
+ * lands on Get started with the real AppBar and sidebar.
  *
  * Order matters: `useOnboarding` seeds "lived-in" statuses for any unknown
  * account the moment it becomes active, so `reset()` must run AFTER `switchTo`.
@@ -27,12 +27,11 @@ export function useEnterWorkspace() {
   const profile = useUserProfile()
 
   /**
-   * `landing: 'question'` (real journey) creates the account without a goal and opens it
-   * on Da Vinci's question, whose way on is Get started; the in-app welcome dialog is there.
-   * An account made earlier opens on Get started. `'lab'` (the comparison lab) carries the
-   * goal chosen in the lab across, and opens on Get started, as before.
+   * `landing: 'get-started'` (real journey) creates the account without a goal —
+   * the in-app welcome dialog and Get started take it from there. `'lab'` (the
+   * comparison lab) carries the goal chosen in the lab across, as before.
    */
-  async function enterWorkspace(variant: TrialVariant, options: { landing?: 'lab' | 'question' } = {}): Promise<boolean> {
+  async function enterWorkspace(variant: TrialVariant, options: { landing?: 'lab' | 'get-started' } = {}): Promise<boolean> {
     const run = store.run(variant)
     if (!run?.account.verifiedAt) return false
     const fromLab = (options.landing ?? 'lab') === 'lab'
@@ -40,8 +39,7 @@ export function useEnterWorkspace() {
     // Another tab may have made the account already: the email's link opens in one of its own.
     plg.catchUp()
     let id = run.accountId
-    const isNew = !id || !accounts.accounts.some(a => a.id === id)
-    if (!id || isNew) {
+    if (!id || !accounts.accounts.some(a => a.id === id)) {
       id = plg.createTrialAccount({
         firstName: '',
         lastName: '',
@@ -67,9 +65,7 @@ export function useEnterWorkspace() {
     store.linkAccount(variant, id)
     store.recordEvent(variant, 'workspace_entered', { variant })
     // The replica names a route by its address (src/current/routes.ts).
-    if (run.opensIn === 'current') await router.push({ name: 'cur:accounts/:accountId/onboarding', params: { accountId: id } })
-    else if (isNew && !fromLab) await router.push({ name: 'DaVinciStore', params: { accountId: id, briefId: '' } })
-    else await router.push({ name: 'GetStarted', params: { accountId: id } })
+    await router.push({ name: run.opensIn === 'current' ? 'cur:accounts/:accountId/onboarding' : 'GetStarted', params: { accountId: id } })
     return true
   }
 

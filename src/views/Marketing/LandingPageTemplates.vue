@@ -166,8 +166,6 @@ const mineActiveFilters = computed(() =>
   selectedFolderId.value ? [{ key: 'folder', label: `Folder: ${folderName(selectedFolderId.value)}` }] : [],
 )
 
-const mineHasFilters = computed(() => Boolean(mineSearch.value.trim()) || selectedFolderId.value !== null)
-
 function clearMineFilters() {
   mineSearch.value = ''
   selectedFolderId.value = null
@@ -376,6 +374,7 @@ function doDelete() {
         class="flex-grow-1 d-flex flex-column overflow-hidden"
       >
         <MpDataTableToolbar
+          v-if="savedTemplates.length"
           v-model:search="mineSearch"
           title="My templates"
           search-placeholder="Search saved templates"
@@ -398,7 +397,7 @@ function doDelete() {
         <MpTableSkeleton v-if="loading" :rows="4" :columns="4" />
 
         <v-data-table
-          v-else
+          v-else-if="savedTemplates.length"
           :headers="savedHeaders"
           :items="savedRows"
           item-value="id"
@@ -436,7 +435,6 @@ function doDelete() {
 
           <template #no-data>
             <MpEmptyState
-              v-if="mineHasFilters"
               icon="search-x"
               title="No saved templates match your filters"
               description="Try a different search term, or switch back to all folders."
@@ -444,19 +442,19 @@ function doDelete() {
               class="py-10"
               @action="clearMineFilters"
             />
-            <MpEmptyState
-              v-else
-              emphasis="prominent"
-              illustration="empty-content"
-              title="No saved templates yet"
-              description="Save any landing page as a template from the editor’s overflow menu and it shows up here for reuse."
-              action-label="Browse the library"
-              action-icon="layout-template"
-              class="py-10"
-              @action="tab = 'library'"
-            />
           </template>
         </v-data-table>
+        <MpEmptyState
+          v-else
+          emphasis="prominent"
+          illustration="empty-content"
+          title="No saved templates yet"
+          description="Save any landing page as a template from the editor’s overflow menu and it shows up here for reuse."
+          action-label="Browse the library"
+          action-icon="layout-template"
+          class="py-10"
+          @action="tab = 'library'"
+        />
       </v-card>
     </div>
 

@@ -11,7 +11,8 @@ import { listed } from '@/plg/plan'
 import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import type { InUse } from '@/plg/merchPlans'
 import { demoChannelRecord, demoSnapshotOf, useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
+import { useRbacStore } from '@/stores/useRbac'
+import { catalogFor, isAvailable, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import { readInstalled, snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { formatStorePrice } from '@/storefront/price'
@@ -25,6 +26,8 @@ import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
 import { formatSyncTime, merchandisingStatus, syncsOf } from '@/utils/merchandisingChannels'
 import { inSampleCollection } from '@/merchandising/sampleCollections'
+import { collectionIssues, type CollectionIssue, type OnPlatform } from '@/merchandising/collectionHealth'
+import { pinIssueOf, withVersion, type PinIssue, type PinVersion } from '@/merchandising/pinHealth'
 import { SAMPLE_INCIDENTS, countHistory, lostNow, syncStateOf, type LostProduct, type SyncState } from '@/merchandising/syncHealth'
 import { copiedFor, isAsStarted, withoutUntouched, withUntouched } from '@/merchandising/sampleRows'
 import { optionKind } from '@/storefront/variants'
@@ -85,6 +88,10 @@ export interface SmartCollection {
   updatedAt: string
   /** The collection it was duplicated from, whose products it holds. */
   copyOf?: string
+  /** The products it holds, where they are listed one by one. */
+  products?: string[]
+  /** What the store's platform has for it, where that is not what is here. */
+  onPlatform?: OnPlatform
   /** Findify collection-edit config (Shopify Filters / Activation / Filters & Sorting tabs). */
   useShopifyFilters?: boolean
   pageUrl?: string
@@ -105,6 +112,8 @@ export interface MerchProduct {
   priceLabel?: string
   compareAtLabel?: string
   qty: number
+  /** Whether shoppers can buy it, where stock alone does not say (backorders, stock that is not tracked). Absent: by `qty`. */
+  sellable?: boolean
   brand: string
   color: string
   size: string
@@ -123,6 +132,10 @@ export interface PinningRule {
   collectionId: string
   pinnedProductIds: string[]
   updatedAt: string
+  /** The pinned products' names as they were saved, for one that is deleted since. */
+  names?: Record<string, string>
+  /** Its last saves, newest first (src/merchandising/pinHealth.ts). */
+  history?: PinVersion[]
 }
 
 export type MerchConditionAction = 'include' | 'exclude' | 'promote' | 'pin'
@@ -210,6 +223,8 @@ export interface SearchPin {
   query: string
   pinnedProductIds: string[]
   updatedAt: string
+  names?: Record<string, string>
+  history?: PinVersion[]
 }
 
 export interface SearchRule {
@@ -365,6 +380,8 @@ const collections: SmartCollection[] = withChannel<SmartCollection>(DEFAULT_CHAN
 const MERCH_COLORS = ['Black', 'White', 'Blue', 'Sand', 'Green', 'Red']
 const MERCH_SIZES = ['XS', 'S', 'M', 'L', 'XL']
 
+/** A sample row and the product it stands for in Commerce (its id is 1000 + its place in the catalogue): a product keeps both when it is renamed. */
+const commerceIdOf = (sampleId: string): number => 999 + Number(sampleId.slice(1))
 const merchProducts: MerchProduct[] = CATALOGUE.map((item, i) => {
   const discounted = i % 3 === 0
   return {
@@ -454,7 +471,10 @@ const fashionCollections: SmartCollection[] = withChannel<SmartCollection>(FASHI
   { id: 'fc1', name: 'collections/dresses', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM' },
   { id: 'fc2', name: 'collections/outerwear', status: 'active', filterType: 'synced', updatedAt: 'May 15, 2026 at 2:40 PM' },
   { id: 'fc3', name: 'collections/new-season', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 9:05 AM' },
-  { id: 'fc4', name: 'collections/sale', status: 'inactive', filterType: 'synced', updatedAt: 'Apr 30, 2026 at 4:18 PM' },
+  { id: 'fc4', name: 'collections/sale', status: 'active', filterType: 'synced', updatedAt: 'Apr 30, 2026 at 4:18 PM', onPlatform: { pageUrl: 'collections/winter-sale' } },
+  { id: 'fc5', name: 'collections/office-edit', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM', products: ['fp2', 'fp6', 'fp9'], onPlatform: { products: ['fp2', 'fp9', 'fp18', 'fp3'] } },
+  { id: 'fc6', name: 'collections/made-of-linen', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM', products: ['fp6'], onPlatform: { unsupported: 'metafield conditions' } },
+  { id: 'fc7', name: 'collections/spring-preview', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM', products: [] },
 ])
 
 /** The fashion store's samples have no photographs either: a garment in the piece's own colour. */
@@ -468,7 +488,7 @@ const fashionProducts: MerchProduct[] = withChannel<MerchProduct>(FASHION_CHANNE
   { id: 'fp4', title: 'Oversized Trench Coat in Camel', image: garment('Gold'), price: 320, qty: 6, brand: 'Atelier North', color: 'Gold', size: 'L', category: 'Outerwear', tags: [], popularity: 91, createdAt: new Date(Date.now() - 34 * 86400000).toISOString() },
   { id: 'fp5', title: 'Silk Camisole in Ivory', image: garment('White'), price: 75, compareAt: 95, qty: 31, brand: 'Velle', color: 'White', size: 'XS', category: 'Tops', tags: ['sale'], popularity: 57, createdAt: new Date(Date.now() - 15 * 86400000).toISOString() },
   { id: 'fp6', title: 'Wide-Leg Linen Trousers', image: garment('Cream'), price: 110, qty: 14, brand: 'Velle', color: 'Cream', size: 'M', category: 'Trousers', tags: ['new'], popularity: 63, createdAt: new Date(Date.now() - 2 * 86400000).toISOString() },
-  { id: 'fp7', title: 'Cashmere Crew Sweater in Oat', image: garment('Cream'), price: 165, qty: 22, brand: 'Atelier North', color: 'Cream', size: 'M', category: 'Knitwear', tags: ['new'], popularity: 72, createdAt: new Date(Date.now() - 6 * 86400000).toISOString() },
+  { id: 'fp7', title: 'Cashmere Crew Sweater in Oat', image: garment('Cream'), price: 165, qty: 0, brand: 'Atelier North', color: 'Cream', size: 'M', category: 'Knitwear', tags: ['new'], popularity: 72, createdAt: new Date(Date.now() - 6 * 86400000).toISOString() },
   { id: 'fp8', title: 'Bias-Cut Slip Dress in Black', image: garment('Black'), price: 142, qty: 17, brand: 'Maison Rue', color: 'Black', size: 'S', category: "Women's Dresses", tags: [], popularity: 80, createdAt: new Date(Date.now() - 40 * 86400000).toISOString() },
   { id: 'fp9', title: 'Tailored Wool Trousers', image: garment('Black'), price: 135, compareAt: 168, qty: 12, brand: 'Atelier North', color: 'Black', size: 'M', category: 'Trousers', tags: ['sale'], popularity: 54, createdAt: new Date(Date.now() - 52 * 86400000).toISOString() },
   { id: 'fp10', title: 'Quilted Liner Jacket in Olive', image: garment('Green'), price: 189, qty: 15, brand: 'Atelier North', color: 'Green', size: 'M', category: 'Outerwear', tags: ['new'], popularity: 66, createdAt: new Date(Date.now() - 9 * 86400000).toISOString() },
@@ -477,7 +497,7 @@ const fashionProducts: MerchProduct[] = withChannel<MerchProduct>(FASHION_CHANNE
   { id: 'fp13', title: 'Pleated Midi Skirt in Green', image: garment('Green'), price: 104, qty: 19, brand: 'Maison Rue', color: 'Green', size: 'S', category: 'Skirts', tags: [], popularity: 45, createdAt: new Date(Date.now() - 70 * 86400000).toISOString() },
   { id: 'fp14', title: 'Cropped Denim Jacket', image: garment('Black'), price: 125, qty: 24, brand: 'Velle', color: 'Black', size: 'M', category: 'Outerwear', tags: [], popularity: 61, createdAt: new Date(Date.now() - 33 * 86400000).toISOString() },
   { id: 'fp15', title: 'Ruffle Wrap Blouse', image: garment('White'), price: 84, qty: 33, brand: 'Maison Rue', color: 'White', size: 'S', category: 'Tops', tags: ['new'], popularity: 58, createdAt: new Date(Date.now() - 7 * 86400000).toISOString() },
-  { id: 'fp16', title: 'Turtleneck Sweater Dress', image: garment('Cream'), price: 138, compareAt: 172, qty: 11, brand: 'Atelier North', color: 'Cream', size: 'M', category: "Women's Dresses", tags: ['sale'], popularity: 52, createdAt: new Date(Date.now() - 47 * 86400000).toISOString() },
+  { id: 'fp16', title: 'Turtleneck Sweater Dress', image: garment('Cream'), price: 138, compareAt: 172, qty: 0, brand: 'Atelier North', color: 'Cream', size: 'M', category: "Women's Dresses", tags: ['sale'], popularity: 52, createdAt: new Date(Date.now() - 47 * 86400000).toISOString() },
   { id: 'fp17', title: 'Linen Vest in Sand', image: garment('Gold'), price: 88, qty: 16, brand: 'Velle', color: 'Gold', size: 'M', category: 'Tops', tags: [], popularity: 38, createdAt: new Date(Date.now() - 58 * 86400000).toISOString() },
   { id: 'fp18', title: 'High-Rise Straight Jeans', image: garment('Black'), price: 98, qty: 41, brand: 'Velle', color: 'Black', size: 'M', category: 'Trousers', tags: [], popularity: 83, createdAt: new Date(Date.now() - 90 * 86400000).toISOString() },
   { id: 'fp19', title: 'Satin Evening Gown in Emerald', image: garment('Green'), price: 295, qty: 7, brand: 'Maison Rue', color: 'Green', size: 'S', category: "Women's Dresses", tags: ['new'], popularity: 70, createdAt: new Date(Date.now() - 3 * 86400000).toISOString() },
@@ -503,7 +523,7 @@ const fashionRecommendationEngines: RecommendationEngine[] = withChannel<Recomme
 ])
 
 const fashionPinningRules: PinningRule[] = withChannel<PinningRule>(FASHION_CHANNEL_ID, [
-  { id: 'fpin1', collectionId: 'fc3', pinnedProductIds: ['fp1', 'fp3'], updatedAt: 'May 16, 2026' },
+  { id: 'fpin1', collectionId: 'fc3', pinnedProductIds: ['fp1', 'fp0', 'fp7', 'fp3', 'fp5'], names: { fp0: 'Velvet Party Dress in Plum' }, updatedAt: 'May 16, 2026' },
 ])
 
 const fashionMerchRules: MerchRule[] = withChannel<MerchRule>(FASHION_CHANNEL_ID, [
@@ -525,7 +545,7 @@ const searchPins: SearchPin[] = [
   { id: 'sp1', channelId: DEFAULT_CHANNEL_ID, query: 'helmet', pinnedProductIds: ['p11', 'p13'], updatedAt: 'May 16, 2026' },
   { id: 'sp2', channelId: DEFAULT_CHANNEL_ID, query: 'lock', pinnedProductIds: ['p30', 'p31'], updatedAt: 'May 13, 2026' },
   { id: 'sp3', channelId: DEFAULT_CHANNEL_ID, query: 'lights', pinnedProductIds: ['p18', 'p16'], updatedAt: 'May 4, 2026' },
-  { id: 'sp4', channelId: FASHION_CHANNEL_ID, query: 'dress', pinnedProductIds: ['fp1', 'fp3'], updatedAt: 'May 17, 2026' },
+  { id: 'sp4', channelId: FASHION_CHANNEL_ID, query: 'dress', pinnedProductIds: ['fp1', 'fp16', 'fp3'], updatedAt: 'May 17, 2026' },
   { id: 'sp5', channelId: FASHION_CHANNEL_ID, query: 'blazer', pinnedProductIds: ['fp2'], updatedAt: 'May 8, 2026' },
 ]
 
@@ -863,6 +883,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
         priceLabel: label(price),
         ...(compareAt ? { compareAt: Number.parseFloat(compareAt), compareAtLabel: label(compareAt) } : {}),
         qty: product.inventory,
+        sellable: isAvailable(product),
         brand: product.vendor,
         color: '',
         size: '',
@@ -1052,12 +1073,77 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
    * The products a collection shows. A collection of the store's own catalogue holds the products
    * in it, a sample store's the ones its name says; one made here stands for the whole catalogue.
    */
-  function collectionProducts(collectionId: string): MerchProduct[] {
+  function collectionProducts(collectionId: string, products: MerchProduct[] = merchProductList.value): MerchProduct[] {
     const row = collectionList.value.find((c) => c.id === collectionId)
-    if (row?.copyOf && row.copyOf !== collectionId) return collectionProducts(row.copyOf)
+    if (row?.products) return products.filter((p) => row.products!.includes(p.id))
+    if (row?.copyOf && row.copyOf !== collectionId) return collectionProducts(row.copyOf, products)
     const name = isCatalogueCollection(collectionId) ? row?.name : undefined
-    if (name) return merchProductList.value.filter((p) => p.tags.includes(name))
-    return inSampleCollection(collectionId, merchProductList.value) ?? merchProductList.value
+    if (name) return products.filter((p) => p.tags.includes(name))
+    return inSampleCollection(collectionId, products) ?? products
+  }
+
+  /** The address a collection is shown at. */
+  const collectionUrl = (row: SmartCollection): string => row.pageUrl?.trim() || row.name
+
+  /** What needs a look on a collection of the active store (src/merchandising/collectionHealth.ts). */
+  function issuesOf(row: SmartCollection): CollectionIssue[] {
+    if (countIn(row) === null) return []
+    // What the merchant left out on purpose is not missing.
+    const waiting = missingProducts.value.filter(({ leftOut }) => !leftOut).map(({ product }) => product)
+    const shown = collectionProducts(row.id)
+    return collectionIssues({
+      status: row.status,
+      // Its Shopify rules turned off, it is looked after here.
+      filterType: row.useShopifyFilters === false ? 'manual' : row.filterType,
+      pageUrl: collectionUrl(row),
+      held: [...shown, ...collectionProducts(row.id, waiting)].map((p) => p.id),
+      shown: shown.map((p) => p.id),
+      onPlatform: row.onPlatform,
+    })
+  }
+
+  /**
+   * The press that puts an issue right, and the way back: only what the press set, and only where it
+   * is still so. One answered on another page changes nothing here.
+   */
+  function settleIssue(collectionId: string, issue: CollectionIssue): () => void {
+    const row = collectionRow(collectionId)
+    const set: Partial<SmartCollection> | null = !row ? null
+      : issue.kind === 'unsupported' ? { products: collectionProducts(collectionId).map((p) => p.id), filterType: 'manual', useShopifyFilters: false }
+        : issue.kind === 'moved' ? { pageUrl: issue.to }
+          : issue.kind === 'differs' ? { products: [...row.onPlatform!.products!] }
+            : issue.kind === 'empty' ? { status: 'inactive' }
+              : null
+    if (!row || !set) return () => {}
+    const changed = Object.keys(set) as (keyof SmartCollection)[]
+    const before = JSON.parse(JSON.stringify(Object.fromEntries([...changed, 'updatedAt'].map((key) => [key, row[key as keyof SmartCollection]])))) as Partial<SmartCollection>
+    Object.assign(row, set, { updatedAt: todayLabel() })
+    return () => {
+      const now = allCollections.value.find((c) => c.id === collectionId)
+      if (!now || changed.some((key) => JSON.stringify(now[key]) !== JSON.stringify(set[key]))) return
+      for (const key of [...changed, 'updatedAt'] as const) {
+        if (before[key] === undefined) delete now[key]
+        else Object.assign(now, { [key]: before[key] })
+      }
+    }
+  }
+
+  /** How many products a collection shows; null for one made here, whose conditions Merchandising does not work out yet. */
+  function countIn(row: SmartCollection): number | null {
+    const known = row.products || row.copyOf || isCatalogueCollection(row.id) || inSampleCollection(row.id, [])
+    return known ? collectionProducts(row.id).length : null
+  }
+
+  /** A product by its id: its name, and whether the store still has it, in search or not. */
+  function merchProduct(id: string): { title: string; there: boolean } | undefined {
+    const listed = merchProductList.value.find((p) => p.id === id)
+    if (listed) return { title: listed.title, there: true }
+    const sample = allMerchProducts.value.find((p) => p.id === id)
+    if (sample?.channelId === FASHION_CHANNEL_ID) return { title: sample.title, there: true }
+    // The others sell Commerce products: one that is not published is still there.
+    const own = commerce.products.find((p) => p.id === (sample ? commerceIdOf(id) : Number(id)))
+    const title = own?.name ?? sample?.title
+    return title ? { title, there: !!own } : undefined
   }
   /**
    * The products a store's Merchandising holds: the published ones its shop sells. On the shared
@@ -1071,8 +1157,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     }
     const listed = catalogueProducts(channelId)
     if (storesWithOwnCatalogue(commerce.products).includes(channelId)) return listed
-    const samples = new Map(merchProducts.map((p) => [p.title, p]))
-    return listed.map((product) => samples.get(product.title) ?? product)
+    const samples = new Map(merchProducts.map((p) => [String(commerceIdOf(p.id)), p]))
+    return listed.map((product) => {
+      const sample = samples.get(product.id)
+      // Its name and stock are the shop's: a sample row's number is made up.
+      return sample ? { ...sample, title: product.title, qty: product.qty, sellable: product.sellable } : product
+    })
   }
   const merchProductList = computed(() => (activeChannelId.value ? productsOf(activeChannelId.value) : allMerchProducts.value))
   const pinningRuleList = channelView(allPinningRules)
@@ -1296,14 +1386,16 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   /** The store's search rules, for its search page and the Search preview (src/storefront/search.ts). */
   function searchRulesFor(channelId: string): SearchRules {
     // The shop knows a product of the shared catalogue by its Commerce id, not by its sample row's.
-    const samples = new Map(merchProducts.map((p) => [p.id, p.title]))
-    const shopId = (id: string): string => String(commerce.products.find((p) => p.name === samples.get(id))?.id ?? id)
+    const samples = new Set(merchProducts.map((p) => p.id))
+    const shopId = (id: string): string => (samples.has(id) ? String(commerceIdOf(id)) : id)
+    // A pin on a product that is sold out waits until there is stock again.
+    const inStock = (id: string): boolean => !commerce.products.some((p) => String(p.id) === id && !isAvailable(p))
     // What the package leaves out is kept and not served: the shop falls back to its own order.
     const served = <T>(key: MerchFeature, rows: T[]): T[] => (serves(channelId, key) ? rows : [])
     return {
       synonyms: served('synonyms', rowsFor(allSynonyms.value, channelId)),
       redirects: served('redirects', rowsFor(allRedirects.value, channelId)),
-      pins: served('search_pins', rowsFor(allSearchPins.value, channelId)).map((pin) => ({ ...pin, pinnedProductIds: pin.pinnedProductIds.map(shopId) })),
+      pins: served('search_pins', rowsFor(allSearchPins.value, channelId)).map((pin) => ({ ...pin, pinnedProductIds: pin.pinnedProductIds.map(shopId).filter(inStock) })),
       hiddenProductIds: served('blocklisting', rowsFor(allBlacklistedProducts.value, channelId)).filter((row) => row.active).map((row) => shopId(row.productId)),
     }
   }
@@ -1563,6 +1655,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       name: `Copy of ${source.name}`,
       updatedAt: todayLabel(),
       copyOf: source.copyOf ?? source.id,
+      onPlatform: undefined,
       filters: source.filters ? source.filters.map((f) => ({ ...f })) : undefined,
     }
     allCollections.value.unshift(copy)
@@ -1783,9 +1876,48 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const rule = allPinningRules.value.find((r) => r.id === id)
     if (!rule) return
     rule.collectionId = payload.collectionId
-    rule.pinnedProductIds = [...payload.pinnedProductIds]
+    savePins(rule, payload.pinnedProductIds)
+  }
+
+  /** What a pinned product is called, also when the store no longer has it. */
+  function pinName(id: string, rule?: { names?: Record<string, string> } | null): string | undefined {
+    const product = merchProduct(id)
+    // One that is gone keeps the name it had in the rule: it may have been renamed before.
+    return product?.there ? product.title : rule?.names?.[id] ?? product?.title
+  }
+  /** Puts a rule's pins in place, with their names, and keeps what they were. */
+  function savePins(rule: { pinnedProductIds: string[]; updatedAt: string; names?: Record<string, string>; history?: PinVersion[] }, pinned: string[]): void {
+    const before = { at: rule.updatedAt, pinnedProductIds: [...rule.pinnedProductIds] }
+    const at = `${formatSyncTime(new Date().toISOString())}`
+    // A save that leaves the pins as they are (another query) is no version of them.
+    if (before.pinnedProductIds.join() !== pinned.join()) rule.history = withVersion(rule.history, before, { at, by: useRbacStore().currentUser?.name, pinnedProductIds: [...pinned] })
+    // The names of every product it held lately, so that one deleted later still has one.
+    const names = [...new Set([...pinned, ...(rule.history ?? []).flatMap((version) => version.pinnedProductIds)])].map((id) => [id, pinName(id, rule)] as const)
+    rule.names = Object.fromEntries(names.filter((entry): entry is readonly [string, string] => !!entry[1]))
+    rule.pinnedProductIds = [...pinned]
     rule.updatedAt = todayLabel()
   }
+
+  const isSellable = (product: MerchProduct): boolean => product.sellable ?? product.qty > 0
+
+  /** What is wrong with a pin; `holds` are the ids its collection holds, absent for a search, which can pin any product. */
+  function pinIssue(id: string, holds?: ReadonlySet<string>): PinIssue | null {
+    const listed = merchProductList.value.find((p) => p.id === id)
+    return pinIssueOf({
+      product: merchProduct(id)?.there ? { sellable: !listed || isSellable(listed) } : undefined,
+      inSearch: !!listed,
+      blacklisted: !holds && blacklistedProductList.value.some((row) => row.active && row.productId === id),
+      belongs: !holds || holds.has(id),
+    })
+  }
+  /** The ids a collection holds, those missing from search among them. */
+  const idsHeldBy = (collectionId: string): Set<string> =>
+    new Set([...collectionProducts(collectionId), ...collectionProducts(collectionId, missingProducts.value.map(({ product }) => product))].map((p) => p.id))
+  const pinsToCheck = (rule: PinningRule): number => {
+    const holds = idsHeldBy(rule.collectionId)
+    return rule.pinnedProductIds.filter((id) => pinIssue(id, holds)).length
+  }
+  const searchPinsToCheck = (pin: SearchPin): number => pin.pinnedProductIds.filter((id) => pinIssue(id)).length
 
   function deletePinningRule(id: string) {
     allPinningRules.value = allPinningRules.value.filter((r) => r.id !== id)
@@ -1903,9 +2035,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       id: `sp${Date.now()}`,
       channelId: seedChannelId(),
       query: payload.query,
-      pinnedProductIds: [...payload.pinnedProductIds],
+      pinnedProductIds: [],
       updatedAt: todayLabel(),
     }
+    savePins(pin, payload.pinnedProductIds)
     allSearchPins.value.unshift(pin)
     return pin
   }
@@ -1914,8 +2047,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const pin = allSearchPins.value.find((p) => p.id === id)
     if (!pin) return
     pin.query = payload.query
-    pin.pinnedProductIds = [...payload.pinnedProductIds]
-    pin.updatedAt = todayLabel()
+    savePins(pin, payload.pinnedProductIds)
   }
 
   function deleteSearchPin(id: string) {
@@ -2188,7 +2320,18 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     missingFor,
     missingProducts,
     productsOf,
+    pinName,
     setLeftOut,
+    issuesOf,
+    settleIssue,
+    countIn,
+    collectionUrl,
+    merchProduct,
+    isSellable,
+    pinIssue,
+    idsHeldBy,
+    pinsToCheck,
+    searchPinsToCheck,
     // computed
     activeStore,
     // actions

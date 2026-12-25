@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -16,7 +17,9 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 
 const route = useRoute()
+const router = useRouter()
 const accountId = computed(() => route.params.accountId)
+const { tradeInvoices } = useAccountRecords(() => String(accountId.value))
 const trade = useTradeAccountsStore()
 const commerce = useCommerceStore()
 const channels = useSalesChannelsStore()
@@ -29,7 +32,7 @@ const headers = [
   { title: 'Amount', key: 'amount.amount', hideBelow: 'sm' as const }, { title: 'Status', key: 'status', hideBelow: 'md' as const }, { title: '', key: 'actions', sortable: false, hideBelow: 'sm' as const },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
-const rows = computed(() => trade.invoices.map(i => ({
+const rows = computed(() => tradeInvoices.value.map(i => ({
   ...i, id: i.channelId + ':' + i.orderId, company: trade.companyById(i.companyId)?.name,
   store: channels.channels.find(c => c.id === i.channelId)?.name, po: commerce.getOrderById(i.orderId)?.poNumber,
   status: invoiceStatus(i, localDateKey(Date.now()), commerce.getOrderById(i.orderId)?.paymentStatus === 'Refunded'),
@@ -47,12 +50,12 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
 <template>
   <div class="d-flex flex-column h-100 ga-4">
     <MpPageHeader title="Invoices" subtitle="Trade orders placed on account across your stores.">
-      <template #tabs><MpFilterTabs v-model="active" :tabs="tabs" aria-label="Invoice status" /></template>
+      <template v-if="rows.length" #tabs><MpFilterTabs v-model="active" :tabs="tabs" aria-label="Invoice status" /></template>
     </MpPageHeader>
     <v-card flat border rounded="lg">
-      <MpDataTableToolbar v-model:search="search" title="Invoices" :total-count="filtered.length"
+      <MpDataTableToolbar v-if="rows.length" v-model:search="search" title="Invoices" :total-count="filtered.length"
         search-placeholder="Search invoice, company, order or PO" />
-      <v-data-table :headers="visibleHeaders" :items="filtered" density="comfortable" :items-per-page="15">
+      <v-data-table :headers="visibleHeaders" :items="filtered" :hide-default-header="!rows.length" :hide-default-footer="!rows.length" density="comfortable" :items-per-page="15">
         <template #item.number="{ item }">
           <v-btn variant="text" color="primary" class="px-0" @click="selected = item">{{ item.number }}</v-btn>
           <div v-if="!isVisible('status')" class="pb-2">
@@ -82,7 +85,18 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
         <template #item.actions="{ item }">
           <v-btn variant="text" @click="selected = item">{{ actionLabel(item) }}</v-btn>
         </template>
-        <template #no-data><MpEmptyState title="No invoices found" description="Try a different status or search." icon="receipt" /></template>
+        <template #no-data>
+          <MpEmptyState v-if="rows.length" title="No invoices found" description="Try a different status or search." icon="receipt" />
+          <MpEmptyState
+            v-else
+            emphasis="prominent"
+            illustration="empty-payments"
+            title="No invoices yet"
+            description="When a business you approved orders on account, its invoice appears here."
+            action-label="Review applications"
+            @action="router.push({ name: 'WholesaleApplications', params: { accountId } })"
+          />
+        </template>
       </v-data-table>
     </v-card>
     <TradePaymentDrawer v-model="selected" />

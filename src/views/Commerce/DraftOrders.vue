@@ -146,10 +146,10 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Draft Orders"
-      :subtitle="`${accountDrafts.length} ${accountDrafts.length === 1 ? 'draft' : 'drafts'} · Create manual orders on behalf of customers`"
+      :subtitle="accountDrafts.length ? `${accountDrafts.length} ${accountDrafts.length === 1 ? 'draft' : 'drafts'} · Create manual orders on behalf of customers` : undefined"
     >
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportDrafts">Export</v-btn>
+        <v-btn v-if="accountDrafts.length" variant="outlined" prepend-icon="download" class="text-none" @click="exportDrafts">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="goCreate">New Draft Order</v-btn>
       </template>
     </MpPageHeader>
@@ -157,6 +157,7 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
     <!-- Table Card -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="accountDrafts.length"
         v-model:search="search"
         v-model:quick-filter-value="statusFilter"
         title="All Draft Orders"
@@ -174,6 +175,8 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
         v-model="selected"
         :headers="visibleHeaders"
         :items="shownDrafts"
+        :hide-default-header="!accountDrafts.length"
+        :hide-default-footer="!accountDrafts.length"
         :search="search"
         no-filter
         item-value="id"

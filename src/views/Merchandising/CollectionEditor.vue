@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -12,7 +12,11 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useCollectionIssues } from '@/composables/useCollectionIssues'
+import MerchCollectionIssue from '@/components/merchandising/MerchCollectionIssue.vue'
+import type { CollectionIssue } from '@/merchandising/collectionHealth'
 import {
   useMerchandisingStore,
   COLLECTION_FILTER_LABELS,
@@ -28,11 +32,15 @@ const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
-const listRoute = computed(() => (links.to('MerchandisingChannelCollections')))
+const listRoute = computed(() => links.to('MerchandisingChannelCollections', {}, route.query.tab ? { tab: route.query.tab } : undefined))
 
 const collectionId = computed(() => String(route.params.collectionId))
 const collection = computed(() => store.collectionList.find((c) => c.id === collectionId.value))
 const notFound = computed(() => !collection.value)
+const { issuesOf, textOf, settle } = useCollectionIssues()
+const issues = computed(() => (collection.value ? issuesOf(collection.value) : []))
+const pinnedHere = computed(() => new Set(store.pinningRuleList.find((rule) => rule.collectionId === collectionId.value)?.pinnedProductIds))
+const nameOf = (id: string) => `${store.merchProduct(id)?.title ?? id}${pinnedHere.value.has(id) ? ' (pinned)' : ''}`
 
 const SORT_OPTIONS = ['Popularity', 'Newest', 'Price: low to high', 'Price: high to low', 'Best selling']
 const OPERATOR_OPTIONS: Array<{ title: string; value: CollectionFilterOperator }> = [
@@ -55,7 +63,7 @@ const savedSnapshot = ref(JSON.stringify(draft.value))
 const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value)
 const canSave = computed(() => dirty.value && !!draft.value.pageUrl.trim())
 
-const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, {
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => dirty.value && !notFound.value), {
   title: 'Leave collection editor?',
   message: 'You have unsaved changes to this collection. Leaving now will discard them.',
 })
@@ -70,12 +78,28 @@ const tabs = computed(() => [
   { label: 'Filters & Sorting', key: 'sorting' },
 ])
 
+/** The address and the Shopify switch follow what was put right (or undone), unless they are being edited. */
+watch(collection, (now, before) => {
+  if (!now || !before || now.id !== before.id) return
+  const saved = JSON.parse(savedSnapshot.value) as typeof draft.value
+  const next = { ...saved, pageUrl: now.pageUrl ?? now.name, useShopifyFilters: now.useShopifyFilters ?? now.filterType === 'synced' }
+  if (draft.value.pageUrl === saved.pageUrl) draft.value.pageUrl = next.pageUrl
+  if (draft.value.useShopifyFilters === saved.useShopifyFilters) draft.value.useShopifyFilters = next.useShopifyFilters
+  savedSnapshot.value = JSON.stringify(next)
+}, { deep: true })
+
 function addFilter() {
   draft.value.filters.push({ id: `cf${Date.now()}-${draft.value.filters.length}`, field: '', operator: 'equals', value: '' })
 }
 
 function removeFilter(index: number) {
   draft.value.filters.splice(index, 1)
+}
+
+/** The block goes with the press: the keyboard goes on from the page's heading. */
+function onSettle(issue: CollectionIssue) {
+  settle(collection.value!, issue)
+  void nextTick(keepFocusOnPage)
 }
 
 function save() {
@@ -108,6 +132,10 @@ function save() {
       </template>
     </MpPageHeader>
 
+    <div v-if="issues.length" class="d-flex flex-column ga-3">
+      <MerchCollectionIssue v-for="issue in issues" :key="issue.kind" :issue="issue" :text="textOf(issue)" :name-of="nameOf" :no-action="issue.kind === 'not_in_search' && store.syncStateFor(links.channelId.value) === 'missing'" @settle="onSettle(issue)" />
+    </div>
+
     <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Collection configuration tabs" />
 
     <!-- Tab 1: Shopify Filters -->
@@ -122,7 +150,7 @@ function save() {
           color="success"
           label="Use Shopify filters for this collection"
         />
-        <MpAlert v-if="draft.useShopifyFilters" tone="info">
+        <MpAlert v-if="draft.useShopifyFilters && !issues.some((issue) => issue.kind === 'differs' || issue.kind === 'unsupported')" tone="info">
           Membership mirrors the Shopify collection. Changes made in Shopify sync automatically.
         </MpAlert>
       </MpFormGrid>

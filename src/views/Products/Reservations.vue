@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useProductExtrasStore, type Reservation } from '@/stores/useProductExtras'
 import { useCommerceStore, WAREHOUSE_LOCATIONS } from '@/stores/useCommerce'
+import { useRetailStore } from '@/stores/useRetail'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { locations } from '@/commerce/stockLocations'
 import { fulfillmentNumber } from '@/commerce/fulfillment'
 import { availableToHold } from '@/commerce/reservations'
@@ -26,10 +28,13 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  */
 const store = useProductExtrasStore()
 const commerce = useCommerceStore()
+const retail = useRetailStore()
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 
 const accountId = computed(() => String(route.params.accountId))
+const { own, inventory, orderHolds } = useAccountRecords(accountId)
 const orderPath = (orderId: number) => `/commerce/${accountId.value}/orders/${orderId}`
 
 interface Row {
@@ -64,7 +69,7 @@ const rows = computed<Row[]>(() => [
       location: manual.location, description: manual.description, qty: manual.qty, offCount: false, manual,
     }] : []
   }),
-  ...commerce.orderHolds.map(({ row: stock, location, qty, offCount, orderId, orderNumber, fulfillmentId }): Row => ({
+  ...orderHolds.value.map(({ row: stock, location, qty, offCount, orderId, orderNumber, fulfillmentId }): Row => ({
     id: `${orderId}-${stock.id}-${location}`, itemId: stock.id, item: stock.name, sku: stock.sku, imageUrl: stock.imageUrl,
     location, description: `Until ${fulfillmentNumber(fulfillmentId)} ships`, qty, offCount,
     order: { id: orderId, number: orderNumber, fulfillmentId },
@@ -73,11 +78,13 @@ const rows = computed<Row[]>(() => [
 const orderLabel = (row: Row) => row.order?.number ?? 'Manual hold'
 
 /** Items that keep a stock count of their own; a kit made to order is held as its parts. */
-const items = computed(() => commerce.inventory.filter((row) => !row.fromParts))
+const items = computed(() => inventory.value.filter((row) => !row.fromParts))
+/** An account someone signed up for with no stock yet has nothing to hold back: a product comes first. */
+const nothingToHold = computed(() => own.value && !items.value.length)
 /** Every place stock is kept at, the ones only a product's own form names too. */
 const placeName = (id: string) => locations.find((l) => l.id === id)?.name ?? id
 const places = computed(() => [...new Set([
-  ...WAREHOUSE_LOCATIONS, ...locations.map((l) => l.name), ...items.value.flatMap((row) => Object.keys(row.stockByLocation).map(placeName)),
+  ...(own.value ? [] : WAREHOUSE_LOCATIONS), ...(own.value ? retail.locationList : locations).map((l) => l.name), ...items.value.flatMap((row) => Object.keys(row.stockByLocation).map(placeName)),
 ])])
 
 // Location is the promoted filter: a multi-select pill in the toolbar rather
@@ -241,10 +248,10 @@ function doDelete() {
     <MpPageHeader
       eyebrow="Multi-location inventory"
       title="Reservations"
-      :subtitle="`${filtered.length} reservation${filtered.length === 1 ? '' : 's'} holding ${totalHeld} unit${totalHeld === 1 ? '' : 's'}`"
+      :subtitle="!rows.length ? undefined : `${filtered.length} reservation${filtered.length === 1 ? '' : 's'} holding ${totalHeld} unit${totalHeld === 1 ? '' : 's'}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">
+        <v-btn v-if="!nothingToHold" color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">
           New reservation
         </v-btn>
       </template>
@@ -252,6 +259,7 @@ function doDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="rows.length"
         v-model:quick-filter-value="locationFilter"
         :quick-filter="locationQuickFilter"
         v-model:search="search"
@@ -266,6 +274,8 @@ function doDelete() {
       <v-data-table
         :headers="visibleHeaders"
         :items="filtered"
+        :hide-default-header="!rows.length"
+        :hide-default-footer="!rows.length"
         :items-per-page="10"
         hover
         density="comfortable"
@@ -328,10 +338,10 @@ function doDelete() {
             illustration="empty-products"
             icon="bookmark"
             :title="search || locationFilter.length ? 'No reservations match your filters' : 'No reservations'"
-            :description="search || locationFilter.length ? 'Try a different search term, or clear the location filter.' : 'An order holds its units until it ships, and you can hold units by hand.'"
-            :action-label="search || locationFilter.length ? undefined : 'New reservation'"
+            :description="search || locationFilter.length ? 'Try a different search term, or clear the location filter.' : nothingToHold ? 'An order holds its units until it ships. Once a product has stock, you can hold units by hand too.' : 'An order holds its units until it ships, and you can hold units by hand.'"
+            :action-label="search || locationFilter.length ? undefined : nothingToHold ? 'New product' : 'New reservation'"
             :action-icon="search || locationFilter.length ? undefined : 'plus'"
-            @action="openCreate"
+            @action="nothingToHold ? router.push({ name: 'ProductNew', params: { accountId } }) : openCreate()"
           />
         </template>
       </v-data-table>

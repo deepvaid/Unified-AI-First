@@ -57,7 +57,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Transactional SMS"
-      :subtitle="`${transactionalSms.length} transactional SMS flows`"
+      :subtitle="transactionalSms.length ? `${transactionalSms.length} transactional SMS ${transactionalSms.length === 1 ? 'flow' : 'flows'}` : undefined"
     >
       <template #actions>
         <v-btn
@@ -74,6 +74,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="transactionalSms.length"
         v-model:search="search"
         title="Flows"
         search-placeholder="Search SMS flows..."
