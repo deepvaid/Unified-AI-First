@@ -74,6 +74,9 @@ test('every question has words, and its buttons are answers', () => {
   }
   assert.deepEqual(answers('name', b).map((answer) => answer.text), ['Softkiln', 'Third Glaze', 'Pick one for me'])
   for (const example of EXAMPLES) assert.notEqual(readIdea(example.text).kind, 'general')
+  // How a thing is made is not its name, unless it stands before it.
+  assert.equal(readIdea('Bike bags sewn in Portland, for people who ride to work').product, 'bike bags')
+  assert.equal(readIdea('We sell home baked cookies').product, 'home baked cookies')
 })
 
 test('the AI’s reading: what the merchant said wins, and nothing is put in their mouth', () => {
