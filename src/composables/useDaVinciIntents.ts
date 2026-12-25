@@ -7,6 +7,7 @@ import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
 import { useDaVinciAsks } from '@/composables/useDaVinciAsks'
 import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { advisorFollowUps } from '@/davinci/followUps'
 import { answerJob, jobAsked } from '@/davinci/jobs/ask'
@@ -14,7 +15,7 @@ import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
 import { asksForToday, asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
 import type { TodayRow } from '@/davinci/today'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
-import { useCommerceStore, type Product } from '@/stores/useCommerce'
+import type { Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import type { CampaignBrief } from '@/stores/useDaVinciOnboarding'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
@@ -22,6 +23,8 @@ import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } fr
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { BUSINESS } from '@/business/profile'
 import { describeModel, type SegmentBuilderModel } from '@/segments/model'
+import { countOwnContacts } from '@/segments/ownCount'
+import { seedSegments } from '@/segments/seeds'
 import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupValues, rangeText, startOfDay } from '@/stores/dashboards/period'
 import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
@@ -251,8 +254,9 @@ export function useDaVinciIntents() {
   const campaignOnboarding = useDaVinciCampaignOnboarding()
   const jobs = useDaVinciJobs()
   const today = useDaVinciToday()
+  /** The records of the account on screen: the demo company's, or only its own when someone signed up for it. */
+  const records = useAccountRecords(currentAccountId)
   const asks = useDaVinciAsks()
-  const commerce = useCommerceStore()
   const contacts = useContactsStore()
   const accounts = useAccountsStore()
 
@@ -306,9 +310,13 @@ export function useDaVinciIntents() {
     }
   }
 
+  /** An account someone signed up for that has not sold yet: the demo company's orders are not its own. */
+  const nothingSold = () => records.own.value && !records.orders.value.length
+
   /** What to ask instead: only what this account can answer. Without Commerce there is no revenue and no product. */
   function chips(): DvQuickReply[] {
     const account = accounts.accounts.find((entry) => entry.id === currentAccountId())
+    if (nothingSold()) return SUGGESTION_CHIPS.filter(({ icon }) => icon !== 'trending-up' && (icon !== 'package' || records.products.value.length))
     if (!account || isDashboardSourceAvailable('commerce', account)) return SUGGESTION_CHIPS
     return [...SUGGESTION_CHIPS.filter(({ icon }) => icon === 'megaphone' || icon === 'users'), { label: 'Show open rate trend', value: 'Show open rate trend', icon: 'trending-up' }, { label: 'Create a welcome journey', value: 'Create a welcome journey', icon: 'route' }]
   }
@@ -322,9 +330,9 @@ export function useDaVinciIntents() {
   function buildProduct(text: string): DvIntentResult {
     if (refusal('ProductNew')) return placeAnswer(['products/products'])
     const vocab: CatalogVocab = {
-      categories: [...new Set(commerce.products.map((product) => product.category))],
+      categories: [...new Set(records.products.value.map((product) => product.category))],
       collections: [],
-      brands: [...new Set(commerce.products.map((product) => product.vendor))],
+      brands: [...new Set(records.products.value.map((product) => product.vendor))],
     }
     const describe = (product: Product): string => {
       const detail = product.detail
@@ -355,8 +363,8 @@ export function useDaVinciIntents() {
       steps: INTENT_STEPS.product,
     })
 
-    const named = matchProductName(text, commerce.products.map((product) => product.name))
-    const product = named ? commerce.products.find((entry) => entry.name === named) : undefined
+    const named = matchProductName(text, records.products.value.map((product) => product.name))
+    const product = named ? records.products.value.find((entry) => entry.name === named) : undefined
     if (product) {
       const title = displayName(product.name)
       return result(title, describe(product), `Here’s a description draft for “${title}”. Copy it, or open the product to use it — nothing changes until you save.`, product.id)
@@ -369,8 +377,9 @@ export function useDaVinciIntents() {
     }
 
     // No product named: the best seller is the one most worth a fresh description.
-    const topName = productSales(commerce.orders)[0]?.name
-    const bestSeller = commerce.products.find((entry) => entry.name === topName) ?? commerce.products[0]
+    const topName = productSales(records.orders.value)[0]?.name
+    const seller = records.products.value.find((entry) => entry.name === topName)
+    const bestSeller = seller ?? records.products.value[0]
     // One named that the shop does not have: said, rather than a description of another product.
     const asked = productAsked(text)
     if (asked && bestSeller) {
@@ -383,7 +392,7 @@ export function useDaVinciIntents() {
     }
     if (bestSeller) {
       const title = displayName(bestSeller.name)
-      return result(title, describe(bestSeller), `You didn’t name a product, so I drafted one for your best seller, “${title}”. Name another and I’ll write that instead.`, bestSeller.id)
+      return result(title, describe(bestSeller), `You didn’t name a product, so I drafted one for ${seller ? 'your best seller, ' : ''}“${title}”. Name another and I’ll write that instead.`, bestSeller.id)
     }
     const reply = 'There are no products in this catalogue yet. Add one in Products and I’ll draft its description.'
     return { intent: 'product', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.product }
@@ -515,10 +524,19 @@ export function useDaVinciIntents() {
       return answer('This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.', { quickReplies: chips() })
     }
 
+    if (nothingSold()) return answer('There are no orders in this account yet, so there is no revenue to report. Ask again after your first sale.', { quickReplies: chips() })
+
     const now = new Date()
     const figure = moneyAsked(text)
-    if (figure) return buildMoney(figure, text, now)
     const source = revenueSource(text)
+    // The Profit report and Sales Summary work from the demo company's orders, whichever account is on screen.
+    const notYet = () => {
+      const worth = records.orders.value.reduce((sum, order) => sum + parseFloat(order.total), 0)
+      const sold = `${records.orders.value.length} ${records.orders.value.length === 1 ? 'order' : 'orders'}`
+      return answer(`I can’t work that out for this account yet. So far it has ${sold}, worth ${worth.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.`, { cards: [placeCard([placeById('commerce/orders/sales-orders')!])] })
+    }
+    if (records.own.value && (figure || source.elsewhere)) return notYet()
+    if (figure) return buildMoney(figure, text, now)
     if (source.elsewhere) {
       const summary = placeById('analytics/sales-summary')!
       return answer(`I count revenue by where an order was placed, not by what brought the shopper. Sales Summary splits it by source, ${source.elsewhere} included.`, { cards: [placeCard([summary])] })
@@ -536,6 +554,7 @@ export function useDaVinciIntents() {
       const lower = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (letter) => letter.toLowerCase())
       return { ...all, reply: covers + lower(all.reply), speech: covers + lower(all.speech ?? all.reply), quickReplies: undefined }
     }
+    if (records.own.value && (beyond?.kind === 'goal' || beyond?.kind === 'tax')) return notYet()
     if (beyond?.kind === 'goal') return answer('Your revenue and profit goals, and how far along they are, are on the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
     if (beyond?.kind === 'tax') return answer('The sales tax you collected and passed on is a line under Net revenue in the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
     const perDay = beyond?.kind === 'average' && !/customer|visitor|head|hour|typical|usual|normal/.test(beyond.what)
@@ -548,11 +567,12 @@ export function useDaVinciIntents() {
     const later = named.against && starts(named.against) > starts(named)
     const { phrase, filters } = later ? named.against! : named
     const other = later ? named : named.against
-    const counted = source.counts ? commerce.orders.filter((order) => source.counts!(order.salesChannel)) : commerce.orders
+    const counted = source.counts ? records.orders.value.filter((order) => source.counts!(order.salesChannel)) : records.orders.value
     if (source.counts && !counted.length) return answer(`There are no orders ${source.phrase} in this account.`)
     const asked = getDateWindow(filters, now)
     const isWeek = filters.rangePreset === 'last_7_days' && !other
-    const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
+    // The demo company's orders are kept a year back. An account's own begin with it: before that there were none, which is $0.
+    const firstDay = records.own.value ? new Date(0) : addDays(startOfDay(now), 1 - BUSINESS.historyDays)
     const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     if (asked.currentStart > now) return answer(`There is no revenue ${phrase} yet: those dates are still to come.`)
     if (asked.currentEnd < firstDay) return answer(`Your orders here go back to ${since}, so I can’t give you revenue ${phrase}.`)
@@ -576,9 +596,11 @@ export function useDaVinciIntents() {
     }
     const current = read(window.currentStart, window.currentEnd)
     if (perDay || extreme) {
-      const dollars = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+      // A small shop's day can come to less than a dollar, which is not $0.
+      const dollars = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: value > 0 && value < 10 ? 2 : 0 })
       const when = `${phrase} (${spanText(window.currentStart, window.currentEnd)})`
-      if (perDay && /\borders?\b/i.test(text)) return answer(`On average you had ${(current.orders / current.daily.length).toLocaleString('en-US', { maximumFractionDigits: 0 })} orders a day${source.phrase && ` ${source.phrase}`} ${when}: ${current.orders.toLocaleString('en-US')} over ${current.daily.length} ${current.daily.length === 1 ? 'day' : 'days'}.`, total)
+      if (!current.orders) return answer(`There were no orders${source.phrase && ` ${source.phrase}`} ${when}.`, total)
+      if (perDay && /\borders?\b/i.test(text)) return answer(`On average you had ${(current.orders / current.daily.length).toLocaleString('en-US', { maximumFractionDigits: current.orders < current.daily.length ? 2 : 0 })} orders a day${source.phrase && ` ${source.phrase}`} ${when}: ${current.orders.toLocaleString('en-US')} over ${current.daily.length} ${current.daily.length === 1 ? 'day' : 'days'}.`, total)
       if (perDay) return answer(`On average you made ${dollars(current.revenue / current.daily.length)} a day${source.phrase && ` ${source.phrase}`} ${when}: ${dollars(current.revenue)} over ${current.daily.length} days.`, total)
       const worst = /worst|slowest|quietest|lowest|weakest/.test(beyond!.what)
       const figure = worst ? Math.min(...current.daily) : Math.max(...current.daily)
@@ -629,6 +651,8 @@ export function useDaVinciIntents() {
     /** A week beside a year: both are told, and no percentage or second line makes them look alike. */
     const uneven = !!against && Math.abs(against.days - window.days) > 3
     const capital = (words: string) => words.replace(/^./, (letter) => letter.toUpperCase())
+    /** Nothing to compare with is said, not left out. */
+    const noneBefore = other && before && !before.orders ? ` ${capital(other.phrase)} there were no orders.` : ''
 
     // What was asked for comes first: orders, or the average order value, with the revenue behind it.
     const focus = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'orders' : /\b(?:aov|average order value|average order)\b/i.test(text) ? 'average' : 'revenue'
@@ -646,8 +670,8 @@ export function useDaVinciIntents() {
           ...(previous && !uneven ? [{ name: isWeek ? 'Previous 7 days' : other ? capital(compared.long) : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
         ],
         unit: 'currency',
-        // The dashboard's widget counts every channel, so a chart of one is not offered as that widget.
-        saveMetricId: source.counts ? undefined : 'commerce_revenue_over_time',
+        // The dashboard's widget counts every channel, so a chart of one is not offered as that widget. A new account's dashboard takes none yet.
+        saveMetricId: source.counts || records.own.value ? undefined : 'commerce_revenue_over_time',
       },
     }
 
@@ -658,9 +682,9 @@ export function useDaVinciIntents() {
       ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
       : other && previous && focus !== 'revenue' ? `${focus === 'orders' ? `You had ${orders}${from} ${dated}. ${capital(other.phrase)} it was ${count(previous.orders)}` : `The average order${from} ${dated} ${is} ${money(aov(current))}. ${capital(other.phrase)} it was ${money(aov(previous))}`}${uneven && focus === 'orders' ? '' : (() => { const change = focus === 'orders' ? pct(current.orders, previous.orders) : pct(aov(current), aov(previous)); return `, so it is ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}%` })()}.${partly}`
       : other && previous ? `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}. ${capital(other.phrase)} it was ${money(previous.revenue)} across ${count(previous.orders)}${uneven ? '' : `, so it is ${direction} ${Math.abs(revenueChange).toFixed(1)}%`}.${partly}`
-      : focus === 'orders' ? `You had ${orders}${from} ${dated}, worth ${money(current.revenue)}.${partly}`
-        : focus === 'average' ? `The average order${from} ${dated} ${is} ${money(aov(current))}: ${money(current.revenue)} across ${orders}.${partly}`
-          : `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}${change}.${partly}`
+      : focus === 'orders' ? `You had ${orders}${from} ${dated}, worth ${money(current.revenue)}.${noneBefore}${partly}`
+        : focus === 'average' ? `The average order${from} ${dated} ${is} ${money(aov(current))}: ${money(current.revenue)} across ${orders}.${noneBefore}${partly}`
+          : `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}${change}.${noneBefore}${partly}`
 
     return answer(reply, {
       // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
@@ -687,7 +711,23 @@ export function useDaVinciIntents() {
   }
 
   /** Who a segment is cut from, as the segment builder counts it: the subscribed contacts. */
-  const segmentAudience = () => contacts.contacts.filter((contact) => contact.status === 'Subscribed').length
+  const subscribed = () => records.contacts.value.filter((contact) => contact.status === 'Subscribed')
+  const segmentAudience = () => subscribed().length
+
+  const SAMPLES = new Map(seedSegments().map(({ id, name }) => [id, name]))
+  /** The segments the merchant can call theirs: an account someone signed up for lists the demo company's as samples. */
+  const mySegments = () => (records.own.value ? contacts.segments.filter(({ id, name }) => SAMPLES.get(id) !== name) : contacts.segments)
+
+  /** The contacts of an account of one's own that a segment holds, from what each has ordered. */
+  function countMine(model: SegmentBuilderModel): number {
+    const ordersOf = new Map<string, { date: string; total: number }[]>()
+    for (const { customer, date, total } of records.orders.value) {
+      const email = customer.email.toLowerCase()
+      ordersOf.set(email, [...(ordersOf.get(email) ?? []), { date: date.slice(0, 10), total: parseFloat(total) }])
+    }
+    const people = subscribed().map(({ email, createdAt }) => ({ email, createdAt: createdAt.slice(0, 10), orders: ordersOf.get(email.toLowerCase()) ?? [] }))
+    return countOwnContacts(model, people, isoDate(new Date()))
+  }
 
   /**
    * The segment the request describes, measured against the segments this account already has
@@ -695,7 +735,9 @@ export function useDaVinciIntents() {
    * nothing it can test Da Vinci asks who should be in it.
    */
   function buildSegment(text: string): DvIntentResult {
-    const { spec, unused, existing, size } = answerSegmentRequest(text, contacts.segments, segmentAudience())
+    const { spec, unused, existing, size: estimate } = answerSegmentRequest(text, mySegments(), segmentAudience())
+    // The estimate is made for the demo company's size. An account of one's own is counted, contact by contact.
+    const size = records.own.value && spec && !existing ? countMine(spec.model) : estimate
     if (!spec) {
       pending.value = { intent: 'segment', slot: 'condition', context: {} }
       const cannot = unused.length ? `I can’t match contacts on ${unused.map((part) => `“${part}”`).join(' or ')}. ` : ''
@@ -724,8 +766,8 @@ export function useDaVinciIntents() {
     const left = unused.length ? ` Not used: ${unused.join(', ')}.` : ''
     return {
       intent: 'segment',
-      reply: `“${spec.name}” is drafted.${left} Save it to add it to your segments; nothing is sent to it.`,
-      speech: segmentSpeech(spec.spokenName, size) + left,
+      reply: `“${spec.name}” is drafted.${left}${size ? '' : ' No contact matches it yet: it fills as they come in.'} Save it to add it to your segments; nothing is sent to it.`,
+      speech: (size ? (records.own.value ? `Your ${spec.spokenName} segment is ready, with ${count} ${size === 1 ? 'contact' : 'contacts'}.` : segmentSpeech(spec.spokenName, size)) : `Your ${spec.spokenName} segment is drafted. No contact matches it yet.`) + left,
       // A fresh props object per message: the card records `savedSegmentId` on it once saved.
       cards: [{ type: 'segment', props: { name: spec.name, rules: [...spec.rules], estimatedSize: size, model: spec.model } }],
       pending: null,
@@ -1252,9 +1294,11 @@ export function useDaVinciIntents() {
         const { model } = card.props
         const named = (name: string) => contacts.segments.find((segment) => segment.name.toLowerCase() === name.toLowerCase())
         const taken = named(card.props.name)
-        // The same name on other rules is another segment: it gets a number, not the first one's place.
+        // The same name on other rules is another segment: it gets a number, not the first one's place. So does a sample's name.
         const differs = !!(taken?.nextGen && model && !sameRules(taken.nextGen, model))
-        const existing = differs ? undefined : taken
+        const existing = records.own.value
+          ? mySegments().find((segment) => (segment.nextGen && model ? sameRules(segment.nextGen, model) : segment.name === card.props.name))
+          : differs ? undefined : taken
         if (existing) {
           card.props.savedSegmentId = existing.id
           return {
@@ -1341,8 +1385,20 @@ export function useDaVinciIntents() {
     return null
   }
 
+  /** A chart asked for in an account someone signed up for: its dashboard draws none, so what there is to say instead. */
+  function noCharts(): DvIntentResult {
+    if (accounts.trialEnded) return buildRevenue('Revenue')
+    if (nothingSold()) {
+      const reply = 'Charts come with your sales. Until then your dashboard counts your products, orders, sales and contacts.'
+      return { ...placeAnswer(['dashboards/home']), reply, speech: reply }
+    }
+    const reply = 'Your dashboard has no charts yet. Ask me for revenue over any dates and I’ll draw it here.'
+    return { intent: 'revenue', reply, speech: reply, cards: [], pending: null, quickReplies: [{ label: 'Revenue this month', value: 'Revenue this month', icon: 'trending-up' }] }
+  }
+
   return {
     pending,
+    noCharts,
     classify: classifyIntent,
     claimsPendingSlot,
     offline: () => buildFallback('offline'),

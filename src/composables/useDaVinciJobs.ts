@@ -61,13 +61,13 @@ export function useDaVinciJobs() {
   function ordersNamed(named: OrderNamed): Order[] {
     if (named.by === 'latest') {
       const day = latestDay()
-      return newestFirst(commerce.orders.filter((order) => order.date === day)).slice(0, 1)
+      return newestFirst(records.orders.value.filter((order) => order.date === day)).slice(0, 1)
     }
     if (named.by === 'number') {
       const wanted = bare(named.number)
-      const exact = commerce.orders.filter((order) => bare(order.orderNumber) === wanted)
+      const exact = records.orders.value.filter((order) => bare(order.orderNumber) === wanted)
       // "1042" for POS-1042, but not for #31042: the digits must be the whole number.
-      return exact.length || !/^\d+$/.test(wanted) ? exact : commerce.orders.filter((order) => bare(order.orderNumber).replace(/^[A-Z]+/, '') === wanted)
+      return exact.length || !/^\d+$/.test(wanted) ? exact : records.orders.value.filter((order) => bare(order.orderNumber).replace(/^[A-Z]+/, '') === wanted)
     }
     const words = named.name.toLowerCase().split(' ')
     const isThem = (order: Order) => {
@@ -75,18 +75,18 @@ export function useDaVinciJobs() {
       const name = order.customer.name.toLowerCase().split(' ')
       return words.every((word) => name.includes(word))
     }
-    let theirs = newestFirst(commerce.orders.filter(isThem))
+    let theirs = newestFirst(records.orders.value.filter(isThem))
     // "Olivia Murphys last order": the apostrophe is left out as often as not.
     if (!theirs.length && /s$/.test(words[words.length - 1]!)) {
       words[words.length - 1] = words[words.length - 1]!.slice(0, -1)
-      theirs = newestFirst(commerce.orders.filter(isThem))
+      theirs = newestFirst(records.orders.value.filter(isThem))
     }
     // "Emma's last order", and there are 165 Emmas: the last one of each.
     if (!named.latest) return theirs
     const seen = new Set<string>()
     return theirs.filter(({ customer }) => !seen.has(customer.email) && seen.add(customer.email))
   }
-  const latestDay = () => commerce.orders.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
+  const latestDay = () => records.orders.value.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
 
   /** What the line's picture is looked up by when the card is drawn. */
   const pictureOf = (line: Order['lineItems'][number]): JobPicture => ({
@@ -121,10 +121,12 @@ export function useDaVinciJobs() {
   }
 
   const about = (order: Order) => `Order ${order.orderNumber}`
+  const NO_ORDERS = 'There are no orders in this account yet.'
   const notFound = (named: OrderNamed): string =>
-    named.by === 'number' ? `I can’t find an order ${named.number} in this account. Check the number, or give me the customer’s name.`
+    !records.orders.value.length ? NO_ORDERS
+    : named.by === 'number' ? `I can’t find an order ${named.number} in this account. Check the number, or give me the customer’s name.`
       : named.by === 'customer' ? `I can’t find an order from a customer called ${named.name}. Check the spelling, or give me the order number.`
-        : 'There are no orders in this account yet.'
+        : NO_ORDERS
 
   /** "3 customers called Willa have an order that can still be cancelled", when the orders are not all one person's. */
   function whichOf(orders: Order[], named: OrderNamed, verb: 'refund' | 'cancel'): string {
@@ -157,6 +159,7 @@ export function useDaVinciJobs() {
   }
 
   function findOrder(named: OrderNamed): DvIntentResult {
+    if (!records.orders.value.length) return say(NO_ORDERS)
     const orders = ordersNamed(named)
     const [order] = orders
     // "Orders from Texas", "from our Berlin store": no customer. The page has filters, but none for a place or a date.
@@ -184,6 +187,7 @@ export function useDaVinciJobs() {
     const refund = ask.job === 'refund-order'
     const verb = refund ? 'refund' : 'cancel'
     if (!may('commerce.orders.manage')) return say(`Your role can’t ${verb} orders. Someone who manages orders can do it on the order’s page.`)
+    if (!records.orders.value.length) return say(NO_ORDERS)
     if (!ask.order) return askFor('order', said, `Which order should I ${verb}? Give me its number, or the customer’s name.`)
     const start = refund ? ('refund' as const) : ('cancel' as const)
     /** What was asked for of this order: an amount, a share of what is left, its shipping. Null is all of it. */
@@ -270,8 +274,9 @@ export function useDaVinciJobs() {
 
   /** What is running low, the lowest first: the products the workspace facts count (src/composables/useDaVinciContext.ts). */
   function lowStock(): DvIntentResult {
-    const low = lowOnStock(commerce.products).sort((a, b) => a.inventory - b.inventory)
+    const low = lowOnStock(records.products.value).sort((a, b) => a.inventory - b.inventory)
     const button: JobCardProps['button'] = { label: 'Open Inventory', does: 'open', act: { kind: 'open-page', routeName: 'Inventory' } }
+    if (!records.products.value.length) return say('There are no products in this account yet.')
     if (!low.length) return say('No product is running low right now.')
     const named = low.slice(0, SHOWN)
     const units = (count: number) => `${count} left`
@@ -279,7 +284,7 @@ export function useDaVinciJobs() {
     const more = low.length > named.length ? ` and ${low.length - named.length} more` : ''
     const found = `${low.length} ${low.length === 1 ? 'product is' : 'products are'} running low.`
     const skus = 'Inventory counts every size and color on its own.'
-    const out = commerce.products.filter((product) => product.status !== 'Archived' && product.inventory === 0).length
+    const out = records.products.value.filter((product) => product.status !== 'Archived' && product.inventory === 0).length
     const gone = out ? ` ${out} more ${out === 1 ? 'is' : 'are'} out of stock.` : ''
     return show(
       `${found}${gone} ${skus}`,

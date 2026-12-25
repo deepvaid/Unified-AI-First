@@ -20,6 +20,7 @@ import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysAgoOf, useAnalyticsStore } from '@/stores/useAnalytics'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { TENDER_LABELS, skuAt, useCommerceStore, type Order } from '@/stores/useCommerce'
 import { browserStorage } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
@@ -39,6 +40,8 @@ export interface ProfitGroup {
 export const useProfitStore = defineStore('profit', () => {
   const accounts = useAccountsStore()
   const commerce = useCommerceStore()
+  // The demo company's, as its Sales Orders lists them: without those of an account signed up for in this browser.
+  const { orders: companyOrders } = useAccountRecords('')
   const analytics = useAnalyticsStore()
   const retail = useRetailStore()
 
@@ -145,7 +148,7 @@ export const useProfitStore = defineStore('profit', () => {
   /** Every sale the account's orders hold, each with how many days ago it was. */
   const sales = computed<OwnerSale[]>(() => {
     const held: OwnerSale[] = []
-    for (const order of commerce.orders) {
+    for (const order of companyOrders.value) {
       const daysAgo = daysAgoOf(order.date)
       if (daysAgo < 0 || daysAgo >= BUSINESS.historyDays) continue
       const source = analytics.orderSources.get(order.id)

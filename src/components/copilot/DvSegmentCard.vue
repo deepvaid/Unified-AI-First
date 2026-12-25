@@ -2,6 +2,8 @@
 import { computed, nextTick, ref } from 'vue'
 import type { SegmentBuilderModel } from '@/segments/model'
 import { whoIsIn } from '@/segments/plainWords'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore } from '@/stores/useContacts'
 import { formatNumber, formatPercent } from '@/utils/formatNumber'
 import DvAnswerCard from './DvAnswerCard.vue'
@@ -23,6 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const contacts = useContactsStore()
+const { contacts: everyone, own } = useAccountRecords(() => useAccountsStore().activeId)
 
 /** Saved — and the segment is still there (delete it from the Segments page and Save is offered again). */
 const saved = computed(() => (props.savedSegmentId == null ? undefined : contacts.segments.find((segment) => segment.id === props.savedSegmentId)))
@@ -41,8 +44,8 @@ const shown = computed(() => {
 
 /** Of everyone the account knows, subscribed or not, as the Segments page counts it. */
 const share = computed(() => {
-  if (!contacts.contacts.length || !shown.value.size) return ''
-  const percent = Math.min(100, (shown.value.size / contacts.contacts.length) * 100)
+  if (!everyone.value.length || !shown.value.size) return ''
+  const percent = Math.min(100, (shown.value.size / everyone.value.length) * 100)
   return percent < 0.05 ? 'under 0.1%' : formatPercent(percent)
 })
 
@@ -57,7 +60,7 @@ function onSave() {
 <template>
   <DvAnswerCard :title="shown.name" :outcome="isSaved ? 'In your segments.' : undefined">
     <p class="segment-card__count">
-      <span class="segment-card__figure">{{ isSaved ? '' : '~' }}{{ formatNumber(shown.size) }}</span>
+      <span class="segment-card__figure">{{ isSaved || own || !shown.size ? '' : '~' }}{{ formatNumber(shown.size) }}</span>
       {{ shown.size === 1 ? 'contact' : 'contacts' }}<template v-if="share">, {{ share }} of all contacts</template>
     </p>
     <p class="segment-card__who">{{ shown.who }}</p>

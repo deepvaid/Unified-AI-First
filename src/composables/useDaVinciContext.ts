@@ -2,7 +2,6 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCampaignsStore } from '@/stores/useCampaigns'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
@@ -10,6 +9,7 @@ import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { averageRate, clickRate, openRate } from '@/marketing/campaignRates'
@@ -37,13 +37,14 @@ export function useDaVinciContext() {
   const route = useRoute()
   const accountsStore = useAccountsStore()
   const dashboardsStore = useDashboardsStore()
-  const commerce = useCommerceStore()
   const contacts = useContactsStore()
   const campaigns = useCampaignsStore()
   const plg = usePlgStore()
   const guide = useOnboardingStore()
   const setup = useDaVinciSetupStore()
   const due = useDaVinciToday()
+  /** What is in this account: one someone signed up for has none of the demo company's records. */
+  const records = useAccountRecords(() => String(route.params.accountId ?? accountsStore.activeId))
 
   /** The merchant's store, in a dozen lines the model may cite as fact. */
   const storeSnapshot = computed(() => {
@@ -54,7 +55,7 @@ export function useDaVinciContext() {
     const dayStart = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset).getTime()
     const orderTime = (order: { date?: string }) => parseLocalDateKey(order.date).getTime()
     const ordersBetween = (from: number, to: number) =>
-      commerce.orders.filter((order) => {
+      records.orders.value.filter((order) => {
         const ts = orderTime(order)
         return ts >= from && ts < to
       })
@@ -63,7 +64,8 @@ export function useDaVinciContext() {
     const last7 = ordersBetween(dayStart(-6), dayStart(1))
     const prior7 = ordersBetween(dayStart(-13), dayStart(-6))
     const last30 = ordersBetween(dayStart(-29), dayStart(1))
-    lines.push(
+    if (!records.orders.value.length) lines.push('Orders: none yet. There is no revenue, no best seller and nothing to ship: say so, and give no figure')
+    else lines.push(
       `Revenue: last 7 days ${money(total(last7))} across ${count(last7.length)} orders (prior 7 days ${money(total(prior7))}); last 30 days ${money(total(last30))} across ${count(last30.length)} orders`,
     )
 
@@ -74,7 +76,7 @@ export function useDaVinciContext() {
       lines.push(`Revenue by sales channel (30 days): ${rows.map(({ name, sum, orders }) => `${name} ${money(sum)} (${count(orders)} orders)`).join(', ')}`)
     }
 
-    lines.push(
+    if (records.orders.value.length) lines.push(
       `Orders needing action (all listed in Sales Orders): ${count(due.toSend.value)} awaiting fulfilment, ${count(due.paymentDue.value)} with payment pending, ${count(due.returns.value)} return requests`,
     )
 
@@ -84,22 +86,23 @@ export function useDaVinciContext() {
       lines.push(`Top sellers (30 days): ${topSellers.map((row) => `${row.name} ${money(row.value)}`).join(', ')}`)
     }
 
-    const activeProducts = commerce.products.filter((product) => product.status !== 'Archived')
-    const lowStock = lowOnStock(commerce.products)
+    const activeProducts = records.products.value.filter((product) => product.status !== 'Archived')
+    const lowStock = lowOnStock(records.products.value)
     const outOfStock = activeProducts.filter((product) => product.inventory === 0)
     // One count of each, by product. With the Inventory page's own counts beside them, by size and color, "16 SKUs out
     // of stock" was told as "16 products".
     const few = (products: typeof lowStock, name: (product: (typeof lowStock)[number]) => string) =>
       products.length ? `${count(products.length)}: ${products.slice(0, 3).map(name).join(', ')}${products.length > 3 ? ` +${products.length - 3} more` : ''}` : 'none'
     lines.push(
-      `Catalog: ${count(activeProducts.length)} products; products low on stock (<${LOW_STOCK_THRESHOLD} units over all variants): ${few(lowStock, (product) => `${product.name} (${product.inventory})`)}; products out of stock: ${few(outOfStock, (product) => product.name)}. The Inventory page lists every size and color on its own, so it shows more lines than there are products. No page splits revenue by product or category; the dashboard's Sales by product name widget shows the best sellers`,
+      `Catalog: ${count(activeProducts.length)} products; products low on stock (<${LOW_STOCK_THRESHOLD} units over all variants): ${few(lowStock, (product) => `${product.name} (${product.inventory})`)}; products out of stock: ${few(outOfStock, (product) => product.name)}. The Inventory page lists every size and color on its own, so it shows more lines than there are products. ${records.own.value ? 'No page splits revenue by product or category. The dashboard only counts products, orders, sales and contacts: it has no charts and no best sellers' : 'No page splits revenue by product or category; the dashboard\'s Sales by product name widget shows the best sellers'}`,
     )
 
-    const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed').length
+    const subscribed = records.contacts.value.filter((contact) => contact.status === 'Subscribed').length
     const segmentNames = contacts.segments.slice(0, 3).map((segment) => `${segment.name} (${count(segment.count)})`)
-    lines.push(
-      `Contacts: ${count(contacts.contacts.length)} total, ${count(subscribed)} subscribed; ${count(contacts.segments.length)} segments incl. ${segmentNames.join(', ')}`,
-    )
+    lines.push(`Contacts: ${count(records.contacts.value.length)} total, ${count(subscribed)} subscribed${records.own.value ? '' : `; ${count(contacts.segments.length)} segments incl. ${segmentNames.join(', ')}`}`)
+    const domain = `Sending domain: ${guide.completed['sending-domain'] ? 'verified' : 'NOT verified (emails may land in spam)'}`
+    // Its pages list the demo company's campaigns, journeys and segments as samples.
+    if (records.own.value) return [...lines, 'Campaigns, journeys and segments: the ones listed in this new account are samples. Never give their names or figures as the merchant’s own', domain]
 
     const sentCampaigns = campaigns.campaigns
       .filter((campaign) => hasResults(campaign) && campaign.sentDate)
@@ -124,7 +127,7 @@ export function useDaVinciContext() {
       }`,
     )
 
-    lines.push(`Sending domain: ${guide.completed['sending-domain'] ? 'verified' : 'NOT verified (emails may land in spam)'}`)
+    lines.push(domain)
     return lines
   })
 

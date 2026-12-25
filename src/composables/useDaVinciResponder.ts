@@ -19,6 +19,7 @@ import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMess
 import { useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { STORE_MAKER_PLACE } from '@/davinci/places'
+import { usePlgStore } from '@/stores/usePlg'
 import { useStoreMakerStore } from '@/stores/useStoreMaker'
 
 // One reply path for every Da Vinci conversation surface — the drawer and the full-page
@@ -101,11 +102,15 @@ export function useDaVinciResponder() {
   const { contextBlock } = useDaVinciContext()
   const target = useDaVinciTarget()
 
+  /** Someone signed up for this account: its dashboard starts with four figures, and charts come with sales. */
+  const isNew = computed(() => usePlgStore().signedUp(target.accountId.value ?? ''))
+
   /** What the router needs to know about where we are — drives the lane, the chips and the pills. */
   const routeContext = computed<RouteContext>(() => ({
     onDashboard: target.isDashboardRoute.value,
     hasDashboard: !!(target.accountId.value && target.dashboard.value),
-    metrics: getAvailableMetrics(target.account.value),
+    // The widgets draw the demo company's figures: an account someone signed up for has none to draw yet.
+    metrics: isNew.value ? [] : getAvailableMetrics(target.account.value),
     dashboardRange: target.dashboard.value?.filters.rangePreset,
   }))
 
@@ -272,6 +277,7 @@ export function useDaVinciResponder() {
 
   /** Nothing to draw: what the request names is not in this account's plan, or is no figure Da Vinci knows. */
   function hintTurn(request: string): DvAssistantTurn {
+    if (isNew.value) return fromIntentResult(intents.noCharts())
     const prompts = landingPrompts(routeContext.value)
     const elsewhere = resolveWidgetRequest(request, allMetrics())?.metric
     const locked = elsewhere && !isDashboardSourceAvailable(elsewhere.dataSource, target.account.value)
