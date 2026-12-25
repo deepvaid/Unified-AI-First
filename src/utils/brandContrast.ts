@@ -91,6 +91,17 @@ function hslToRgb(h: number, s: number, l: number): Rgb {
   return [channel(h + 1 / 3) * 255, channel(h) * 255, channel(h - 1 / 3) * 255]
 }
 
+/** Hue, saturation and lightness, each 0 to 1; null for anything that is not a hex colour. */
+export function hexToHsl(hex: string): [number, number, number] | null {
+  const rgb = toRgb(hex)
+  return rgb && rgbToHsl(rgb)
+}
+
+/** The hex colour of a hue, saturation and lightness, each 0 to 1. */
+export function hslToHex(h: number, s: number, l: number): string {
+  return toHex(hslToRgb(h, s, l))
+}
+
 /**
  * The brand colour as text or a border on `surface`. Keeps hue and saturation and moves
  * lightness away from the surface (darker on a light surface, lighter on a dark one) in

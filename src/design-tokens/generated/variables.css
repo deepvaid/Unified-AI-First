@@ -1955,6 +1955,10 @@
   --mp-component-bubble-tailRadius: var(--mp-radius-4);
   --mp-component-bubble-gap: var(--mp-space-6);
   --mp-component-banner-minHeight: 44px;
+  --mp-component-brandBoard-minHeight: 188px;
+  --mp-component-brandBoard-minHeightCompact: 84px;
+  --mp-component-brandBoard-chipWidth: 132px;
+  --mp-component-brandBoard-chipWidthCompact: var(--mp-space-48);
   --mp-component-coachmark-width: 320px;
   --mp-component-coachmark-touchTarget: 44px;
   --mp-component-coachmark-offset: var(--mp-space-12);
@@ -2080,6 +2084,8 @@
   --mp-layout-specPanelYieldWidth: 880px;
   --mp-layout-previewPanelWidth: 360px;
   --mp-layout-themePreviewHeight: 480px;
+  --mp-layout-storeMakerThreadWidth: 680px;
+  --mp-layout-storeMakerBriefWidth: 320px;
   --mp-layout-previewSplitWidth: 840px;
   --mp-layout-breakpointSplit: 960px;
   --mp-layout-breakpointCompact: 640px;
