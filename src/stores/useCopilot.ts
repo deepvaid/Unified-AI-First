@@ -4,9 +4,10 @@ import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
 import type { DvCardDescriptor, DvQuickReply } from '@/composables/useDaVinciIntents'
 import { makeId } from '@/davinci/conversation'
-import { buildRecord } from '@/davinci/history'
+import { buildRecord, settle } from '@/davinci/history'
 import type { PendingSlot } from '@/davinci/pendingSlot'
-import type { CampaignReadinessItem } from '@/stores/useDaVinciOnboarding'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useDaVinciOnboardingStore, type CampaignReadinessItem } from '@/stores/useDaVinciOnboarding'
 import type { SetupTaskStatus } from '@/stores/useOnboarding'
 import type { CatalogDraft, CatalogFieldKey } from '@/composables/useCatalogGenerator'
 import type {
@@ -160,6 +161,12 @@ export interface ChatMessage {
   toolSteps?: string[]
 }
 
+/** Where a question was asked: its answer belongs there, wherever the merchant has gone since. */
+export interface ThreadHome {
+  accountId: string
+  conversationId: string
+}
+
 /** Panel 400px · wide 720px · full = the whole content area (in-place takeover). */
 export type CopilotWidthMode = 'panel' | 'wide' | 'full'
 
@@ -196,6 +203,8 @@ export const useCopilotStore = defineStore('copilot', () => {
   // The live thread is recorded under its conversationId shortly after it changes, and again as
   // the page goes away — so every conversation with a question in it can be reopened from the list.
   const history = useDaVinciHistory()
+  const accounts = useAccountsStore()
+  history.useAccount(accounts.activeId)
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
   function saveNow() {
@@ -268,6 +277,66 @@ export const useCopilotStore = defineStore('copilot', () => {
     widthMode.value = widthMode.value === 'panel' ? 'wide' : 'panel'
   }
 
+  // ── One conversation per account ───────────────────────────────────────────
+  // Changing account puts the conversation away and shows the other account's own: an answer, a figure or a
+  // draft of one account must never be read under another's name.
+  const threadAccountId = ref(accounts.activeId)
+  const putAway = new Map<string, { messages: ChatMessage[]; chatMode: boolean; conversationId: string | null }>()
+
+  function changeAccount(next: string) {
+    if (next === threadAccountId.value) return
+    saveNow()
+    settle(messages.value)
+    putAway.set(threadAccountId.value, { messages: messages.value, chatMode: chatMode.value, conversationId: conversationId.value })
+    threadAccountId.value = next
+    history.useAccount(next)
+    const kept = putAway.get(next)
+    putAway.delete(next)
+    messages.value = kept?.messages ?? []
+    chatMode.value = kept?.chatMode ?? false
+    conversationId.value = kept?.conversationId ?? null
+    pendingSlot.value = null
+    pendingPrompt.value = null
+    resumeMessage.value = null
+    threadEpoch.value += 1
+  }
+  // Sync flush: callers change account and act in the same tick.
+  watch(() => accounts.activeId, changeAccount, { flush: 'sync' })
+
+  /** The conversation a question is being asked in. */
+  const home = (): ThreadHome => ({ accountId: threadAccountId.value, conversationId: ensureConversationId() })
+  /** The merchant has changed account since, so the answer lands where nobody is looking. */
+  const isElsewhere = (at: ThreadHome): boolean => at.accountId !== threadAccountId.value
+
+  /**
+   * Puts an answer in the conversation it was asked in: the one on screen, or one put away by changing
+   * account. False when that conversation is gone (New chat, deleted, another one opened): it is dropped.
+   */
+  function land(at: ThreadHome, message: ChatMessage): boolean {
+    if (!isElsewhere(at)) {
+      if (at.conversationId !== conversationId.value) return false
+      messages.value.push(message)
+      return true
+    }
+    const kept = putAway.get(at.accountId)
+    if (!kept || kept.conversationId !== at.conversationId) return false
+    kept.messages.push(message)
+    const record = buildRecord(at.conversationId, kept.messages, history.get(at.conversationId, at.accountId))
+    if (record) history.save(record, at.accountId)
+    return true
+  }
+
+  /**
+   * A campaign brief that began in passing ("run a campaign") ends with the conversation it began in, however
+   * that ends. It used to stay open and take the first message of the next one as its answer. The guided
+   * first campaign is kept.
+   */
+  function endPassingBrief() {
+    const onboarding = useDaVinciOnboardingStore()
+    const id = threadAccountId.value
+    if (activeOnboardingAccountId.value !== id && onboarding.isEngagedFor(id)) onboarding.reset(id)
+  }
+
   /** Records that draft `index` of a widgetDraftSet message became a real widget. */
   function markDraftAdded(messageId: string, index: number, added: AddedWidgetRef) {
     const message = messages.value.find((entry) => entry.id === messageId)
@@ -289,6 +358,7 @@ export const useCopilotStore = defineStore('copilot', () => {
       clearTimeout(saveTimer)
       saveTimer = null
     }
+    endPassingBrief()
     messages.value = []
     chatMode.value = false
     conversationId.value = null
@@ -308,8 +378,11 @@ export const useCopilotStore = defineStore('copilot', () => {
     const record = history.get(id)
     if (!record) return false
     saveNow() // the thread being left
+    endPassingBrief()
     // A copy — the live thread mutates its messages in place, and the record must stay as it was recorded.
-    messages.value = JSON.parse(JSON.stringify(record.messages)) as ChatMessage[]
+    const restored = JSON.parse(JSON.stringify(record.messages)) as ChatMessage[]
+    settle(restored)
+    messages.value = restored
     conversationId.value = record.id
     chatMode.value = true
     pendingSlot.value = null
@@ -353,6 +426,10 @@ export const useCopilotStore = defineStore('copilot', () => {
     toggle,
     setWidthMode,
     toggleExpanded,
+    threadAccountId,
+    home,
+    isElsewhere,
+    land,
     markDraftAdded,
     markChartSaved,
     resetConversation,

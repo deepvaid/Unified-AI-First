@@ -43,12 +43,9 @@ watch(
 )
 
 const activeConversationId = computed(() => copilot.conversationId)
-const botKey = ref(0)
-
-function startNewChat() {
-  copilot.resetConversation()
-  botKey.value += 1
-}
+const bot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
+/** The conversation's own New chat, the same as the drawer's: it also ends what the old one had begun. */
+const startNewChat = () => bot.value?.newChat()
 </script>
 
 <template>
@@ -79,7 +76,7 @@ function startNewChat() {
       <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
       <div class="davinci-copilot__main">
         <MpDaVinciBot
-          :key="botKey"
+          ref="bot"
           :headerless="true"
         />
       </div>
