@@ -130,7 +130,7 @@ export function useDaVinciJobs() {
     }
     const shown = commerce.shownFulfillmentOf(order)
     const tracking = shown.tracking ? ` Tracking number ${shown.tracking.number}.` : ''
-    const reply = `Order ${order.orderNumber} from ${order.customer.name} is ${orderStatusOf(order).toLowerCase()}: payment ${order.paymentStatus.toLowerCase()}, fulfillment ${shown.status.toLowerCase()}.${tracking}`
+    const reply = `Order ${order.orderNumber} from ${order.customer.name} is ${orderStatusOf(order).toLowerCase()}: payment ${order.paymentStatus.toLowerCase()}, fulfillment ${shown.status.toLowerCase().replace(/ for fulfillment$/, '')}.${tracking}`
     return show(reply, orderCard(order, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: order.id } }), { about: about(order) })
   }
 
