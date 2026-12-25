@@ -153,13 +153,19 @@
   }
 }
 
-/* Tablet: hide account pill label text, shrink search */
+/* Tablet and phone: Da Vinci's button is its mark alone, the size of the buttons beside it, and search shrinks */
 @media (max-width: 900px) {
   .appbar-search-group {
     min-width: 160px;
     flex: 1 1 200px;
   }
   .assistant-pill {
+    justify-content: center;
+    width: var(--mp-component-control-height);
+    padding-inline: 0;
+  }
+  .assistant-pill__label,
+  .assistant-pill :deep(.assistant-pill__chevron) {
     display: none;
   }
 }

@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { type GeminiTurn } from '@/services/geminiClient'
-import { useDaVinciCampaignOnboarding, type CampaignOnboardingResponse } from '@/composables/useDaVinciCampaignOnboarding'
+import { RESUMES_CAMPAIGN, useDaVinciCampaignOnboarding, type CampaignOnboardingResponse } from '@/composables/useDaVinciCampaignOnboarding'
 import { useDaVinciContext } from '@/composables/useDaVinciContext'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { INTENT_STEPS, useDaVinciIntents, type DvIntentResult } from '@/composables/useDaVinciIntents'
@@ -9,11 +9,13 @@ import { useDaVinciSetupOnboarding, type SetupOnboardingResponse } from '@/compo
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
-import { routePrompt, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
-import { draftFromResolution, rationaleFor, timeBasisLabel } from '@/davinci/widgetRequest'
-import { getAvailableMetrics } from '@/stores/dashboards/metricCatalog'
+import { followOn, splitRequests } from '@/davinci/followOn'
+import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
+import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
+import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
+import { useDashboardsStore } from '@/stores/useDashboards'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
-import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMessage } from '@/stores/useCopilot'
+import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMessage, type IntentCardsProps } from '@/stores/useCopilot'
 import { useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { STORE_MAKER_PLACE } from '@/davinci/places'
@@ -37,10 +39,14 @@ export type DvFlowTurn =
   /** No flow claimed the message; `notices` are pause acknowledgements to show before the answer. */
   | { kind: 'pass'; notices: DvFlowResponse[] }
 
-export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'navigate' | 'tour' | 'gemini'
+export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'job' | 'navigate' | 'tour' | 'gemini'
 
 export interface DvReplyPlan {
   lane: DvReplyLane
+  /** The message as a request that stands on its own (src/davinci/followOn.ts). */
+  request: string
+  /** The second request of the message, offered under the answer to the first. */
+  next: string | null
   route?: RouteDecision
   /** Tool steps to show while the reply is being worked out. */
   steps: string[]
@@ -48,6 +54,13 @@ export interface DvReplyPlan {
   status: string
   /** How long the working state lasts before the reply lands. */
   paceMs: number
+}
+
+interface ReplyOptions {
+  history?: GeminiTurn[]
+  signal?: AbortSignal
+  /** The surface draws no product drafts: a new product is offered in Products instead. */
+  handOverProducts?: boolean
 }
 
 export interface DvAssistantTurn {
@@ -60,6 +73,8 @@ export interface DvAssistantTurn {
   draft: DashboardWidgetDraft | null
   note: string | null
   draftedCount: number
+  /** The merchant asked for a new product, in words only the advisor could read: draft it, where that is possible. */
+  newProduct?: string
 }
 
 /** "Here’s 1 widget I drafted for Overview." — plain text: it is also spoken, and Gemini sees it as history. */
@@ -70,6 +85,9 @@ export function draftCountLabel(count: number): string {
 export function draftIntro(count: number, dashboardName: string): string {
   return `Here’s ${draftCountLabel(count)} I drafted for ${dashboardName}. Select Add widget to review and confirm.`
 }
+
+/** Answers a short message after them can change: "and last month?", "make it over $1,000", "make it shorter" (src/davinci/followOn.ts). */
+const CHANGEABLE = new Set<DvIntentKind>(['revenue', 'segment', 'product'])
 
 export function useDaVinciResponder() {
   const copilot = useCopilotStore()
@@ -100,7 +118,8 @@ export function useDaVinciResponder() {
     const setupResponse = setupStore.isEngagedFor(accountId) ? setupOnboarding.handleText(text) : null
     if (setupResponse) return { kind: 'setup', response: setupResponse }
 
-    const campaignResponse = onboarding.isEngagedFor(accountId) ? campaignOnboarding.handleText(text) : null
+    const engaged = onboarding.isEngagedFor(accountId)
+    const campaignResponse = engaged ? campaignOnboarding.handleText(text) : accountId && RESUMES_CAMPAIGN.test(text) && !isQuestion(text) ? campaignOnboarding.pickUp(accountId) : null
     if (campaignResponse) return { kind: 'campaign', response: campaignResponse }
 
     const notices = [setupOnboarding.consumePauseNotice(), campaignOnboarding.consumePauseNotice()].filter(
@@ -134,12 +153,24 @@ export function useDaVinciResponder() {
   }
 
   // ── 2. Which lane answers ──────────────────────────────────────────────────
+  /** What the answer on screen is about, when a short message after it can only be about the same. */
+  const about = (): string | null => [...copilot.messages].reverse().find((message) => message.role === 'assistant')?.about ?? null
+
   function plan(text: string): DvReplyPlan {
     // A reply that answers an open clarification (engine page, journey goal, yes/no) is a
     // conversational turn, not tool work. Anything else releases the slot and routes fresh.
-    if (intents.claimsPendingSlot(text)) return { lane: 'slot', steps: [], status: 'Working on it…', paceMs: 900 }
+    if (intents.claimsPendingSlot(text)) return { lane: 'slot', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 900 }
 
-    const route = routePrompt(text, routeContext.value)
+    const { first, next } = splitRequests(followOn(text, about()), routeContext.value)
+    return { ...planFor(first), next }
+  }
+
+  function planFor(request: string): DvReplyPlan {
+    return { ...laneFor(request), request, next: null }
+  }
+
+  function laneFor(request: string): Omit<DvReplyPlan, 'request' | 'next'> {
+    const route = routePrompt(request, routeContext.value)
     const dashboard = target.dashboard.value
 
     if (route.lane === 'widget' && dashboard) {
@@ -160,6 +191,7 @@ export function useDaVinciResponder() {
     if (route.lane === 'intent') {
       return { lane: 'intent', route, steps: INTENT_STEPS[route.intent], status: 'Working on it…', paceMs: 1200 }
     }
+    if (route.lane === 'job') return { lane: 'job', route, steps: INTENT_STEPS.job, status: 'Looking it up…', paceMs: 700 }
     // The way to a page, or a tour: looked up, not worked out, so there are no tool steps and little to wait for.
     if (route.lane === 'navigate') return { lane: 'navigate', route, steps: [], status: 'Finding the page…', paceMs: 600 }
     if (route.lane === 'tour') return { lane: 'tour', route, steps: [], status: 'Working on it…', paceMs: 600 }
@@ -167,10 +199,10 @@ export function useDaVinciResponder() {
   }
 
   // ── 3. The reply ───────────────────────────────────────────────────────────
-  function fromIntentResult(res: DvIntentResult): DvAssistantTurn {
+  function fromIntentResult(res: DvIntentResult, about?: string): DvAssistantTurn {
     const components: ChatComponent[] = []
     if (res.cards.length || res.quickReplies?.length) {
-      components.push({ type: 'intentCards', props: { cards: res.cards, quickReplies: res.quickReplies, bound: !!res.pending } })
+      components.push({ type: 'intentCards', props: { cards: res.cards, quickReplies: res.quickReplies, bound: !!res.pending || !!res.bound } })
     }
     // A campaign request that named its goal and audience goes straight to the wizard's readiness card.
     if (res.onboardingCard) components.push({ type: 'campaignOnboarding', props: res.onboardingCard })
@@ -181,6 +213,7 @@ export function useDaVinciResponder() {
         text: res.reply,
         toolSteps: res.steps,
         componentData: components.length ? components : undefined,
+        ...(about ?? res.about ? { about: about ?? res.about } : {}),
       },
       speech: res.speech ?? res.reply,
       caption: res.reply,
@@ -190,8 +223,18 @@ export function useDaVinciResponder() {
     }
   }
 
+  /** "…to the Commerce Overview dashboard": the dashboard a request names, by its whole name. */
+  function dashboardNamed(text: string) {
+    const said = text.toLowerCase()
+    if (!/\bdashboard\b/.test(said) || !target.accountId.value) return undefined
+    return useDashboardsStore().getDashboardsForAccount(target.accountId.value)
+      .filter((dashboard) => said.includes(`${dashboard.name.toLowerCase()} dashboard`) || (/dashboard$/i.test(dashboard.name) && said.includes(dashboard.name.toLowerCase())))
+      .sort((a, b) => b.name.length - a.name.length)[0]
+  }
+
   function widgetTurn(route: Extract<RouteDecision, { lane: 'widget' }>, text: string, steps: string[]): DvAssistantTurn {
-    const dashboard = target.dashboard.value!
+    const named = dashboardNamed(text)
+    const dashboard = named ?? target.dashboard.value!
     const { resolution } = route
     const draft: DashboardWidgetDraft = {
       ...draftFromResolution(resolution, dashboard.id, text),
@@ -204,6 +247,7 @@ export function useDaVinciResponder() {
         role: 'assistant',
         text: intro,
         toolSteps: steps,
+        about: `Show ${resolution.metric.defaultTitle.toLowerCase()}`,
         componentData: [
           {
             type: 'widgetDraftSet',
@@ -212,6 +256,7 @@ export function useDaVinciResponder() {
               rationale: rationaleFor(resolution),
               conversationId: copilot.ensureConversationId(),
               dashboardName: dashboard.name,
+              ...(named ? { dashboardId: named.id } : {}),
               notes: [resolution.note ?? null],
             },
           },
@@ -225,9 +270,15 @@ export function useDaVinciResponder() {
     }
   }
 
-  function hintTurn(): DvAssistantTurn {
-    const reply = "I couldn't map that to a supported widget yet. Try asking for revenue, orders, open rate, campaigns, contact growth, or ticket volume."
+  /** Nothing to draw: what the request names is not in this account's plan, or is no figure Da Vinci knows. */
+  function hintTurn(request: string): DvAssistantTurn {
     const prompts = landingPrompts(routeContext.value)
+    const elsewhere = resolveWidgetRequest(request, allMetrics())?.metric
+    const locked = elsewhere && !isDashboardSourceAvailable(elsewhere.dataSource, target.account.value)
+    const why = locked
+      ? `${elsewhere.label} comes from ${DASHBOARD_SOURCE_META[elsewhere.dataSource].label}, which isn’t in this account’s plan.`
+      : 'I couldn’t match that to a figure I can draw.'
+    const reply = `${why} ${prompts.length ? 'Try one of these, or describe the number you want to see.' : 'Describe another number you want to see.'}`
     return {
       message: {
         id: makeId('a'),
@@ -242,9 +293,7 @@ export function useDaVinciResponder() {
                   type: 'insight',
                   props: {
                     headline: 'Try a widget-ready prompt',
-                    description: prompts.length
-                      ? 'Tap one of these, or describe the number you want to see.'
-                      : 'Describe the number you want to see — revenue, orders, open rate, campaigns, contacts or tickets.',
+                    description: `I can draw ${drawable()}.`,
                     severity: 'info',
                     icon: 'sparkles',
                   },
@@ -263,21 +312,63 @@ export function useDaVinciResponder() {
     }
   }
 
+  /** A few of the figures this account has: "revenue over time, orders and open rate". */
+  function drawable(): string {
+    const labels = [...new Map(routeContext.value.metrics.map((metric) => [metric.dataSource, metric.label.toLowerCase()])).values()]
+    return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : (labels[0] ?? 'the figures of the clouds in this account’s plan')
+  }
+
   /** Builds the assistant turn. Only the Gemini lane waits; it rethrows the caller's own abort. */
   async function reply(
     replyPlan: DvReplyPlan,
     text: string,
-    opts: { history?: GeminiTurn[]; signal?: AbortSignal } = {},
+    opts: ReplyOptions = {},
   ): Promise<DvAssistantTurn> {
-    if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, text, replyPlan.steps)
-    if (replyPlan.lane === 'widget-hint') return hintTurn()
-    if (replyPlan.route?.lane === 'navigate' && replyPlan.route.places[0] === STORE_MAKER_PLACE) useStoreMakerStore().suggest(text)
-    if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places))
+    const turn = await answerTo(replyPlan, replyPlan.request, text, opts)
+    return replyPlan.next ? withNext(turn, replyPlan.next) : turn
+  }
+
+  /** The second request of a message is not dropped: it is named, and one press away. */
+  function withNext(turn: DvAssistantTurn, next: string): DvAssistantTurn {
+    const line = `I take these one at a time. Next: “${next}”.`
+    const parts = turn.message.componentData ?? []
+    const chip = { label: next, value: next, icon: 'arrow-right' }
+    const cards = parts.find((part) => part.type === 'intentCards')?.props as IntentCardsProps | undefined
+    if (cards) cards.quickReplies = [chip, ...(cards.quickReplies ?? [])]
+    else parts.push({ type: 'intentCards', props: { cards: [], quickReplies: [chip] } })
+    return { ...turn, speech: `${turn.speech} ${line}`, message: { ...turn.message, text: `${turn.message.text}\n${line}`, componentData: parts } }
+  }
+
+  async function answerTo(
+    replyPlan: DvReplyPlan,
+    request: string,
+    text: string,
+    opts: ReplyOptions,
+  ): Promise<DvAssistantTurn> {
+    if (opts.handOverProducts && replyPlan.lane === 'intent' && asksForNewProduct(request)) {
+      const handOver = intents.productHandOver(request)
+      if (handOver) return fromIntentResult(handOver)
+    }
+    if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, request, replyPlan.steps)
+    if (replyPlan.lane === 'widget-hint') return hintTurn(request)
+    if (replyPlan.route?.lane === 'navigate' && replyPlan.route.places[0] === STORE_MAKER_PLACE) useStoreMakerStore().suggest(request)
+    if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places, replyPlan.route.cannot))
+    if (replyPlan.lane === 'job') return fromIntentResult(intents.doJob(request))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (replyPlan.lane === 'gemini') {
-      return fromIntentResult(await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal }))
+      const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal })
+      // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
+      // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
+      // skill: written out as something the rules still can't place, the advisor's own words stand.
+      const again = advice.request ? planFor(advice.request) : null
+      if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint') {
+        const turn = await answerTo(again, again.request, again.request, opts)
+        return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
+      }
+      return fromIntentResult(advice)
     }
-    return fromIntentResult(intents.handle(text))
+    const intent = replyPlan.route?.lane === 'intent' ? replyPlan.route.intent : null
+    return fromIntentResult(intents.handle(request), intent && CHANGEABLE.has(intent) ? request : undefined)
   }
 
   // ── 4. After a draft is added ──────────────────────────────────────────────

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import { useCommerceStore, type InventoryItem } from '@/stores/useCommerce'
 import { useRetailStore } from '@/stores/useRetail'
 import { useInitialLoad } from '@/composables/useInitialLoad'
@@ -196,6 +197,7 @@ interface PivotRow {
   id: string
   name: string
   sku: string
+  imageUrl: string
   total: number
   /** One entry per location id. */
   [locationId: string]: string | number
@@ -206,13 +208,16 @@ const pivotRows = computed<PivotRow[]>(() =>
     id: item.id,
     name: item.name,
     sku: item.sku,
+    imageUrl: item.imageUrl ?? '',
     total: item.inventory,
     ...Object.fromEntries(locationOptions.value.map((l) => [l.id, item.stockByLocation[l.id] ?? 0])),
   })),
 )
 
+// On a phone the product gives way, so the first locations are in view beside it.
+const { xs } = useDisplay()
 const pivotHeaders = computed(() => [
-  { title: 'Product', key: 'name', sortable: true },
+  { title: 'Product', key: 'name', sortable: true, minWidth: xs.value ? '160px' : '260px' },
   ...locationOptions.value.map((l) => ({ title: l.name, key: l.id, align: 'end' as const, sortable: true })),
   { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
 ])
@@ -231,7 +236,7 @@ const importStatus = (status: string) => (status === 'completed' ? 'Completed' :
 
 /** Low/none stock emphasis for a pivot cell. */
 function cellClass(qty: number): string {
-  if (qty === 0) return 'text-error font-weight-bold'
+  if (qty === 0) return 'text-medium-emphasis'
   if (qty < 20) return 'inventory-low font-weight-medium'
   return ''
 }
@@ -387,12 +392,18 @@ function exportInventory() {
         :items="pivotRows"
         item-value="id"
         density="comfortable"
-        class="mp-table"
+        class="mp-table inventory-pivot"
       >
         <template v-slot:item.name="{ item }">
-          <div>
-            <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
-            <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
+          <div class="d-flex align-center gap-3">
+            <v-avatar v-if="!xs" :size="40" rounded="lg" class="border flex-shrink-0">
+              <v-img v-if="item.imageUrl" :src="item.imageUrl" cover alt="" />
+              <div v-else class="inventory-thumb-fallback"><v-icon size="16">image</v-icon></div>
+            </v-avatar>
+            <div>
+              <div class="text-body-2 font-weight-medium">{{ item.name }}</div>
+              <div class="text-caption text-medium-emphasis">{{ item.sku }}</div>
+            </div>
           </div>
         </template>
 
@@ -403,7 +414,8 @@ function exportInventory() {
         </template>
 
         <template v-slot:item.total="{ item }">
-          <span class="num font-weight-bold">{{ item.total }}</span>
+          <span v-if="item.total" class="num font-weight-bold">{{ item.total }}</span>
+          <span v-else class="text-body-2 text-medium-emphasis text-no-wrap">Out of stock</span>
         </template>
 
         <template v-slot:no-data>
@@ -501,6 +513,19 @@ function exportInventory() {
   justify-content: center;
   background: var(--surface-secondary);
   color: var(--on-surface-muted);
+}
+
+/* A column for every location: the closer cell inset leaves the product its room. */
+.inventory-pivot :deep(:is(th, td)) {
+  padding-inline: var(--mp-component-table-cellPaddingInlineCompact) !important;
+}
+
+.inventory-pivot :deep(:is(th, td):first-child) {
+  padding-inline-start: var(--mp-component-table-cellPaddingInline) !important;
+}
+
+.inventory-pivot :deep(:is(th, td):last-child) {
+  padding-inline-end: var(--mp-component-table-cellPaddingInline) !important;
 }
 
 /* Warm soft-surface ink, not the raw warning hue — low-stock counts have to pass on white. */

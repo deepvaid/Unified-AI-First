@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { journeySends, journeyTotals, type JourneySendRow } from '@/marketing/journeyReport'
+import { journeySends, journeyTotals, type JourneySendRow, type JourneySendTotals } from '@/marketing/journeyReport'
+import { formatRate } from '@/marketing/campaignRates'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -39,7 +40,7 @@ const headers = [
   { title: 'Sent', key: 'sent', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Delivered', key: 'delivered', align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Opens', key: 'opens', align: 'end' as const, hideBelow: 'sm' as const },
-  { title: 'Clicks', key: 'clicks', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Clicks', key: 'clicks', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Bounces', key: 'bounces', align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Total Revenue', key: 'revenue', align: 'end' as const },
 ]
@@ -56,6 +57,16 @@ function sendCell(send: JourneySendRow, key: string): string {
   const count = COUNT_KEYS.find((k) => k === key)
   return count ? send[count].toLocaleString('en-US') : ''
 }
+
+// Each rate stands under the count it is worked out from, on the base every campaign page uses: delivered
+// out of sent, opens and clicks out of delivered (src/marketing/campaignRates.ts). Columns sort by the count.
+const RATE_BASE = { delivered: 'sent', opens: 'delivered', clicks: 'delivered' } as const
+function rate(row: JourneySendTotals, key: string): string {
+  const of = RATE_BASE[key as keyof typeof RATE_BASE]
+  return of && row[of] > 0 ? formatRate((row[key as keyof typeof RATE_BASE] / row[of]) * 100) : ''
+}
+/** On a phone, where the Opens and Clicks columns are gone, both rates stand under the name. */
+const foldedRates = (row: JourneySendTotals) => (row.sent > 0 && !isVisible('opens') ? `${rate(row, 'opens')}\u00a0opened · ${rate(row, 'clicks')}\u00a0clicked` : '')
 
 const activeFilterEntries = computed(() => {
   const filters: Array<{ key: string; label: string }> = []
@@ -96,6 +107,9 @@ function exportCsv() {
     { title: 'Clicks', value: 'clicks' },
     { title: 'Bounces', value: 'bounces' },
     { title: 'Total Revenue', value: 'revenue' },
+    { title: 'Delivery Rate', value: (j) => rate(j, 'delivered') },
+    { title: 'Open Rate', value: (j) => rate(j, 'opens') },
+    { title: 'Click Rate', value: (j) => rate(j, 'clicks') },
   ])
   toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
@@ -105,7 +119,7 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Journey Reports"
-      :subtitle="`${store.journeys.length} journeys`"
+      :subtitle="`${store.journeys.length} journeys. Open and click rates are out of the emails delivered.`"
     >
       <template #actions>
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
@@ -153,6 +167,7 @@ function exportCsv() {
         <template v-slot:item.name="{ item }">
           <span class="font-weight-medium" :class="{ 'text-break': !isVisible('status') }">{{ item.name }}</span>
           <!-- What has no room for its own column is said here. -->
+          <div v-if="foldedRates(item)" class="text-caption text-medium-emphasis">{{ foldedRates(item) }}</div>
           <div v-if="!isVisible('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
         </template>
         <template v-slot:item.activeContacts="{ item }">{{ item.activeContacts.toLocaleString('en-US') }}</template>
@@ -160,9 +175,18 @@ function exportCsv() {
           <MpStatusChip :status="item.status" type="general" size="sm" />
         </template>
         <template v-slot:item.sent="{ item }">{{ item.sent.toLocaleString('en-US') }}</template>
-        <template v-slot:item.delivered="{ item }">{{ item.delivered.toLocaleString('en-US') }}</template>
-        <template v-slot:item.opens="{ item }">{{ item.opens.toLocaleString('en-US') }}</template>
-        <template v-slot:item.clicks="{ item }">{{ item.clicks.toLocaleString('en-US') }}</template>
+        <template v-slot:item.delivered="{ item }">
+          {{ item.delivered.toLocaleString('en-US') }}
+          <div v-if="item.sent > 0" class="text-caption text-medium-emphasis mp-money">{{ rate(item, 'delivered') }}</div>
+        </template>
+        <template v-slot:item.opens="{ item }">
+          {{ item.opens.toLocaleString('en-US') }}
+          <div v-if="item.sent > 0" class="text-caption text-medium-emphasis mp-money">{{ rate(item, 'opens') }}</div>
+        </template>
+        <template v-slot:item.clicks="{ item }">
+          {{ item.clicks.toLocaleString('en-US') }}
+          <div v-if="item.sent > 0" class="text-caption text-medium-emphasis mp-money">{{ rate(item, 'clicks') }}</div>
+        </template>
         <template v-slot:item.bounces="{ item }">{{ item.bounces.toLocaleString('en-US') }}</template>
         <template v-slot:item.revenue="{ item }">{{ formatCurrency(item.revenue) }}</template>
 
@@ -172,8 +196,14 @@ function exportCsv() {
           </tr>
           <tr v-for="send in item.sends" :key="send.id" class="send-row">
             <td v-for="h in visibleHeaders" :key="h.key" :class="{ 'text-end': h.align === 'end' }">
-              <template v-if="h.key === 'name'"><span class="send-marker" aria-hidden="true">↳</span>{{ send.name }}</template>
-              <template v-else>{{ sendCell(send, h.key) }}</template>
+              <template v-if="h.key === 'name'">
+                <span class="send-marker" aria-hidden="true">↳</span>{{ send.name }}
+                <div v-if="foldedRates(send)" class="text-caption text-medium-emphasis">{{ foldedRates(send) }}</div>
+              </template>
+              <template v-else>
+                {{ sendCell(send, h.key) }}
+                <div v-if="rate(send, h.key)" class="text-caption text-medium-emphasis mp-money">{{ rate(send, h.key) }}</div>
+              </template>
             </td>
           </tr>
         </template>

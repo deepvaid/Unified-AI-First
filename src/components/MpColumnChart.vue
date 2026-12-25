@@ -8,6 +8,8 @@ import { computed } from 'vue'
 export interface ChartColumn {
   /** Under the column: "9 am", "Nov". */
   label: string
+  /** Under the column when the label is too long for it, or '' to leave it out; the tooltip and the table keep the label. */
+  axis?: string
   value: number
   compare?: number
 }
@@ -46,7 +48,7 @@ const share = (value = 0) => (top.value ? `${(value / top.value) * 100}%` : '0%'
               <span v-if="compareLabel" class="mp-column-chart__bar mp-column-chart__bar--compare" :style="{ height: share(column.compare) }" />
               <span class="mp-column-chart__bar" :style="{ height: share(column.value) }" />
             </div>
-            <span class="mp-column-chart__label">{{ column.label }}</span>
+            <span class="mp-column-chart__label">{{ column.axis ?? column.label }}</span>
           </div>
         </template>
         <strong>{{ column.label }}</strong><br>

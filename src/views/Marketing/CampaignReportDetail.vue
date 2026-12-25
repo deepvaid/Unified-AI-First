@@ -1,19 +1,28 @@
 <script setup lang="ts">
-import { clickRate as clickRateOf, clickToOpenRate, delivered as deliveredOf, openRate as openRateOf } from '@/marketing/campaignRates'
+import { averageRate, clickRate as clickRateOf, clickToOpenRate, delivered as deliveredOf, deliveryRate as deliveryRateOf, formatRate, openRate as openRateOf } from '@/marketing/campaignRates'
 import { providerRows, shareOut } from '@/marketing/campaignShares'
-import { sentence } from '@/marketing/campaignRules'
+import { hasResults as countsInRates, sentence } from '@/marketing/campaignRules'
+import type { EmailBlock } from '@/marketing/emailBlocks'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { useContentStore } from '@/stores/useContent'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
+import MpColumnChart from '@/components/MpColumnChart.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import { useToast } from '@/composables/useToast'
 import { downloadCsv } from '@/utils/exportCsv'
+import { formatCurrencyCents } from '@/utils/formatCurrency'
 
 const route = useRoute()
 const store = useCampaignsStore()
+const content = useContentStore()
+const commerce = useCommerceStore()
 const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -43,16 +52,34 @@ const clickRate = computed(() => (campaign.value ? clickRateOf(campaign.value.me
 const ctor = computed(() => (campaign.value ? clickToOpenRate(campaign.value.metrics) : 0))
 const unsubRate = computed(() => (campaign.value ? pct(campaign.value.metrics.unsubscribes, delivered.value) : 0))
 
-// Funnel stages, derived from the campaign's stored metrics.
+// A campaign read on its own says little: its open rate stands beside the average the Email Campaigns list shows.
+const averageOpenRate = computed(() => averageRate(store.campaigns.filter(countsInRates).map(c => c.metrics), openRateOf))
+const revenuePerEmail = computed(() => (campaign.value && delivered.value ? campaign.value.metrics.revenue / delivered.value : 0))
+
+// How many people were left at each step. The counts live here, the rates in the cards above.
 const funnel = computed(() => {
   const c = campaign.value
   if (!c) return []
   return [
-    { label: 'Sent', value: c.metrics.sent, color: 'default' },
-    { label: 'Delivered', value: delivered.value, color: 'info' },
-    { label: 'Opened', value: c.metrics.opens, color: 'marketing' },
-    { label: 'Clicked', value: c.metrics.clicks, color: 'success' },
+    { label: 'Sent', value: c.metrics.sent },
+    { label: 'Delivered', value: delivered.value },
+    { label: 'Opened', value: c.metrics.opens },
+    { label: 'Clicked', value: c.metrics.clicks },
+    { label: 'Unsubscribed', value: c.metrics.unsubscribes },
   ]
+})
+
+// ── The email it sent: one, or one for each split group's own ──
+const emails = computed(() => {
+  const c = campaign.value
+  if (!c) return []
+  const groups = c.config?.splitGroups ?? []
+  return content.emailsOf(c).map(item => ({
+    id: item.id,
+    blocks: item.blocks,
+    label: groups.filter(g => g.contentId === item.id).map(g => g.name).join(', '),
+    to: { name: 'EmailContentPreview', params: { accountId: accountId.value, id: String(item.id) } },
+  }))
 })
 
 // 12-hour engagement curve — fixed hourly weights applied to this campaign's totals.
@@ -65,21 +92,34 @@ const timeline = computed(() => {
   const clicks = shareOut(c.metrics.clicks, HOUR_WEIGHTS)
   return HOUR_LABELS.map((label, i) => ({ label, opens: opens[i]!, clicks: clicks[i]! }))
 })
-const peakOpens = computed(() => Math.max(1, ...timeline.value.map(t => t.opens)))
+const timelineColumns = computed(() => timeline.value.map(t => ({ label: t.label, value: t.opens, compare: t.clicks })))
 
-// Click overlay — top links as fixed shares of total clicks.
-const LINK_MIX = [
-  { label: 'Primary CTA — Shop the Sale', share: 0.46 },
-  { label: 'Featured product tile', share: 0.21 },
-  { label: 'View in browser', share: 0.12 },
-  { label: 'Secondary CTA — Browse New In', share: 0.11 },
-  { label: 'Unsubscribe / preferences', share: 0.06 },
-  { label: 'Social — Instagram', share: 0.04 },
+// Click overlay: the campaign's clicks shared out over the links its email has. The sample data counts
+// clicks and not which link they were on, so a link's share follows from what kind of link it is.
+const SAMPLE_LINKS = [
+  { label: 'Main button', share: 0.62 },
+  { label: 'Products', share: 0.21 },
 ]
+const EVERY_EMAIL = [
+  { label: 'View in browser', share: 0.11 },
+  { label: 'Unsubscribe', share: 0.06 },
+]
+const productName = (id: string) => commerce.products.find(p => p.id === Number(id))?.name
+function linksIn(blocks: EmailBlock[]) {
+  const buttons = blocks.filter(b => b.type === 'button').map(b => `Button: ${b.label}`)
+  const products = blocks.flatMap(b => (b.type === 'products' ? b.items.flatMap(id => productName(id) ?? []) : []))
+  // What comes first in an email is clicked most.
+  const falling = (labels: string[], share: number) => labels.map((label, i) => ({ label, share: share / (i + 1) }))
+  return [...falling(buttons, 0.58), ...falling(products, 0.14)]
+}
+const linkMix = computed(() => {
+  const own = emails.value.length === 1 ? linksIn(emails.value[0]!.blocks) : []
+  return [...(own.length ? own : SAMPLE_LINKS), ...EVERY_EMAIL].sort((a, b) => b.share - a.share)
+})
 const links = computed(() => {
   const total = campaign.value?.metrics.clicks ?? 0
-  const clicks = shareOut(total, LINK_MIX.map(l => l.share))
-  return LINK_MIX.map((l, i) => ({ label: l.label, clicks: clicks[i]!, share: pct(clicks[i]!, total) }))
+  const clicks = shareOut(total, linkMix.value.map(l => l.share))
+  return linkMix.value.map((l, i) => ({ label: l.label, clicks: clicks[i]!, share: pct(clicks[i]!, total) }))
 })
 
 // ISP delivery split — the campaign's own deliveries and opens, shared out by mailbox provider.
@@ -169,70 +209,60 @@ const details = computed(() => {
         <div v-else-if="tab === 'dashboard'" class="d-flex flex-column gap-5">
           <v-row dense>
             <v-col cols="12" sm="6" md="3">
-              <MpKpiCard label="Delivered" :value="fmt(delivered)" icon="send" color="info"
-                :sub-stat="`${fmt(campaign.metrics.sent)} sent`" />
+              <MpKpiCard label="Delivery rate" :value="formatRate(deliveryRateOf(campaign.metrics.sent))"
+                :sub-stat="`${unsubRate}% unsubscribed`" />
             </v-col>
             <v-col cols="12" sm="6" md="3">
-              <MpKpiCard label="Open rate" :value="`${openRate}%`" icon="mail-open" color="marketing"
-                :sub-stat="`${fmt(campaign.metrics.opens)} opens`" />
+              <MpKpiCard label="Open rate" :value="formatRate(openRate)" :sub-stat="`Your average is ${formatRate(averageOpenRate)}`" />
             </v-col>
             <v-col cols="12" sm="6" md="3">
-              <MpKpiCard label="Click rate" :value="`${clickRate}%`" icon="mouse-pointer-click" color="success"
-                :sub-stat="`${fmt(campaign.metrics.clicks)} clicks · ${ctor}% CTOR`" />
+              <MpKpiCard label="Click rate" :value="formatRate(clickRate)" :sub-stat="`${formatRate(ctor)} of those who opened it`" />
             </v-col>
             <v-col cols="12" sm="6" md="3">
-              <MpKpiCard label="Revenue" :value="money(campaign.metrics.revenue)" icon="dollar-sign" color="commerce"
-                :sub-stat="`${unsubRate}% unsub rate`" />
+              <MpKpiCard label="Revenue" :value="money(campaign.metrics.revenue)" :sub-stat="`${formatCurrencyCents(revenuePerEmail)} for each email delivered`" />
             </v-col>
           </v-row>
 
-          <v-row dense>
-            <v-col cols="12" md="7">
-              <v-card flat border rounded="lg" class="pa-5 h-100">
-                <div class="text-subtitle-2 font-weight-bold mb-1">Engagement over time</div>
-                <div class="text-caption text-medium-emphasis mb-4">Opens and clicks in the 24 hours after send</div>
-                <div class="crd-chart d-flex align-end ga-2">
-                  <div v-for="t in timeline" :key="t.label" class="crd-chart__col d-flex flex-column align-center ga-1">
-                    <div class="crd-chart__bars d-flex align-end justify-center ga-1">
-                      <div class="crd-chart__bar crd-chart__bar--opens" :style="{ height: `${(t.opens / peakOpens) * 100}%` }"
-                        :title="`${fmt(t.opens)} opens`" />
-                      <div class="crd-chart__bar crd-chart__bar--clicks" :style="{ height: `${(t.clicks / peakOpens) * 100}%` }"
-                        :title="`${fmt(t.clicks)} clicks`" />
-                    </div>
-                    <div class="text-caption text-medium-emphasis">{{ t.label }}</div>
+          <div class="crd-body" :class="{ 'crd-body--no-email': !emails.length }">
+            <MpWidgetCard class="crd-body__chart" title="Engagement over time" subtitle="Opens and clicks in the 24 hours after it was sent">
+              <MpColumnChart :columns="timelineColumns" series-label="Opens" compare-label="Clicks" ariaLabel="Opens and clicks by hours after it was sent" />
+            </MpWidgetCard>
+
+            <MpWidgetCard class="crd-body__funnel" title="People at each step">
+              <table class="mp-figure-table">
+                <thead class="d-sr-only">
+                  <tr>
+                    <th scope="col">Step</th>
+                    <td />
+                    <th scope="col">People</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="stage in funnel" :key="stage.label">
+                    <th scope="row"><span class="mp-figure-table__name">{{ stage.label }}</span></th>
+                    <td class="crd-funnel__bar" aria-hidden="true"><span class="mp-figure-table__bar" :style="{ width: `${pct(stage.value, campaign.metrics.sent)}%` }" /></td>
+                    <td class="mp-figure-table__num">{{ fmt(stage.value) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </MpWidgetCard>
+
+            <MpWidgetCard class="crd-body__email" :title="emails.length > 1 ? 'The emails' : 'The email'">
+              <template v-if="emails.length === 1" #actions>
+                <v-btn variant="text" color="primary" size="small" class="text-none" :to="emails[0]!.to">Open email</v-btn>
+              </template>
+              <div v-if="emails.length" class="d-flex flex-column ga-4">
+                <div v-for="email in emails" :key="email.id">
+                  <div v-if="emails.length > 1" class="d-flex align-center justify-space-between mb-2">
+                    <span class="text-body-2 font-weight-medium">{{ email.label }}</span>
+                    <v-btn variant="text" color="primary" size="small" class="text-none" :aria-label="`Open the email of ${email.label}`" :to="email.to">Open email</v-btn>
                   </div>
+                  <EmailThumb :blocks="email.blocks" size="lg" />
                 </div>
-                <div class="d-flex ga-4 mt-4">
-                  <div class="d-flex align-center ga-2 text-caption text-medium-emphasis">
-                    <span class="crd-swatch crd-swatch--opens" /> Opens
-                  </div>
-                  <div class="d-flex align-center ga-2 text-caption text-medium-emphasis">
-                    <span class="crd-swatch crd-swatch--clicks" /> Clicks
-                  </div>
-                </div>
-              </v-card>
-            </v-col>
-            <v-col cols="12" md="5">
-              <v-card flat border rounded="lg" class="pa-5 h-100">
-                <div class="text-subtitle-2 font-weight-bold mb-4">Delivery funnel</div>
-                <div class="d-flex flex-column ga-3">
-                  <div v-for="stage in funnel" :key="stage.label">
-                    <div class="d-flex justify-space-between text-body-2 mb-1">
-                      <span>{{ stage.label }}</span>
-                      <span class="font-weight-medium">{{ fmt(stage.value) }}</span>
-                    </div>
-                    <v-progress-linear
-                      :aria-label="`${stage.label}: ${fmt(stage.value)}`"
-                      :model-value="pct(stage.value, campaign.metrics.sent)"
-                      :color="stage.color"
-                      height="8"
-                      rounded
-                    />
-                  </div>
-                </div>
-              </v-card>
-            </v-col>
-          </v-row>
+              </div>
+              <p v-else class="text-body-2 text-medium-emphasis mb-0">Its email is no longer in Email content.</p>
+            </MpWidgetCard>
+          </div>
         </div>
 
         <!-- Click overlay -->
@@ -245,7 +275,7 @@ const details = computed(() => {
                 <span class="min-width-0 text-truncate">{{ link.label }}</span>
                 <span class="font-weight-medium flex-shrink-0 ml-3">{{ fmt(link.clicks) }} · {{ link.share }}%</span>
               </div>
-              <v-progress-linear :aria-label="`${link.label}: ${link.share}% of clicks`" :model-value="link.share" color="marketing" height="8" rounded />
+              <v-progress-linear :aria-label="`${link.label}: ${link.share}% of clicks`" :model-value="link.share" color="primary" height="8" rounded />
             </div>
           </div>
         </v-card>
@@ -289,42 +319,30 @@ const details = computed(() => {
   </div>
 </template>
 
-<style scoped>
-.crd-chart {
-  height: 180px;
+<style scoped lang="scss">
+/* The email stands beside the results, from the first of them to the last. */
+.crd-body {
+  display: grid;
+  grid-template: 'chart email' auto 'funnel email' 1fr / minmax(0, 1fr) minmax(0, var(--mp-layout-previewPanelWidth));
+  gap: var(--mp-space-20);
 }
-.crd-chart__col {
-  flex: 1 1 0;
-  height: 100%;
+
+.crd-body__chart { grid-area: chart; }
+.crd-body__funnel { grid-area: funnel; }
+.crd-body__email { grid-area: email; }
+
+@mixin one-column {
+  grid-template: 'chart' auto 'funnel' auto 'email' auto / minmax(0, 1fr);
 }
-.crd-chart__bars {
-  flex-grow: 1;
-  width: 100%;
-  height: 100%;
+
+.crd-body--no-email { @include one-column; }
+
+@media (max-width: $mp-layout-breakpointSplit) {
+  .crd-body { @include one-column; }
 }
-.crd-chart__bar {
-  width: 10px;
-  border-radius: 4px 4px 0 0;
-  min-height: 2px;
-  transition: height 200ms ease;
-}
-.crd-chart__bar--opens {
-  background: rgb(var(--v-theme-marketing, var(--v-theme-secondary)));
-  background: var(--cloud-marketing-accent, rgb(var(--v-theme-secondary)));
-}
-.crd-chart__bar--clicks {
-  background: rgb(var(--v-theme-success));
-}
-.crd-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  display: inline-block;
-}
-.crd-swatch--opens {
-  background: var(--cloud-marketing-accent, rgb(var(--v-theme-secondary)));
-}
-.crd-swatch--clicks {
-  background: rgb(var(--v-theme-success));
+
+/* The bar is the point of this table, so a phone keeps it. */
+.crd-funnel__bar {
+  width: 60%;
 }
 </style>

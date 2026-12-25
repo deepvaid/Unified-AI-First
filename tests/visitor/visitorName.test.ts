@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   VISITOR_NAME_KEY,
   firstNameOf,
+  samePerson,
   initialsOf,
   normalizeVisitorName,
   readVisitorName,
@@ -121,4 +122,15 @@ test('a browser that blocks storage breaks nothing', () => {
     assert.doesNotThrow(() => writeVisitorName(storage, 'Sarah'))
     assert.doesNotThrow(() => writeVisitorName(storage, null))
   }
+})
+
+test('a title or a mark is not a first name', () => {
+  assert.equal(firstNameOf('Dr. Sarah Connor'), 'Sarah')
+  assert.equal(firstNameOf('- Sam'), 'Sam')
+  assert.equal(firstNameOf('Dr'), 'Dr')
+})
+
+test('a corrected spelling is the same person, another name is someone else', () => {
+  for (const [before, after] of [['Sara', 'Sarah'], ['Deepk', 'Deepak'], ['Sarah', 'Sarah Connor'], ['ross', 'Ross']]) assert.ok(samePerson(before!, after!), `${before} ${after}`)
+  for (const [before, after] of [['Sarah', 'Mia'], ['Mia', 'Ria'], ['Ross', 'Rubbecca']]) assert.ok(!samePerson(before!, after!), `${before} ${after}`)
 })
