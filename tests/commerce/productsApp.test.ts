@@ -25,6 +25,8 @@ Object.assign(globalThis, {
 
 const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useProductExtrasStore } = await import('@/stores/useProductExtras')
+const { productsMatching } = await import('@/commerce/collectionRules')
 
 function openTab() {
   memory.clear()
@@ -51,4 +53,15 @@ test('variants saved without a SKU, and those of a copy, each have their own in 
   const skus = (id: number) => commerce.inventory.filter((row) => row.id.startsWith(`product-${id}-`)).map((row) => row.sku)
   assert.deepEqual(skus(made.id), [`${made.sku}-SMALL`, `${made.sku}-LARGE`])
   assert.deepEqual(skus(copy.id), [`${made.sku}-SMALL-COPY`, `${made.sku}-LARGE-COPY`])
+})
+
+test('every sample automated collection holds the products its conditions let in, and none is empty', () => {
+  const own = openTab().products.filter((p) => !p.channelIds?.length)
+  const automated = useProductExtrasStore().collections.filter((c) => c.type === 'Automated')
+  assert.equal(automated.length, 20)
+  assert.deepEqual(
+    automated.map((c) => `${c.title}: ${productsMatching(own, c.rules, c.matchMode).length}`),
+    automated.map((c) => `${c.title}: ${c.productCount}`),
+  )
+  assert.ok(automated.every((c) => c.productCount > 0))
 })

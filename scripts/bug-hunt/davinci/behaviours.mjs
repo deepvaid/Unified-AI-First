@@ -1,0 +1,437 @@
+/**
+ * What Da Vinci does when it is used the way people use it: pressed twice, typed over, refreshed, changed halfway.
+ * Each case opens the app, does it, and lists what went wrong.
+ *   --only=campaign    the cases whose name has that text
+ *   --size=phone       another screen size
+ */
+import { arg } from '../lib.mjs'
+import { ask, keep, launch, openPage, pathFor, pool, store, SURFACES, visit, wordsOf } from './lib.mjs'
+
+const only = arg('only', '')
+const size = arg('size', 'desktop')
+
+const sounding = (page) => page.evaluate(() => window.__voice.sounding())
+const listening = (page) => page.evaluate(() => !!window.__voice.active)
+async function until(look, most = 6000) {
+  const from = Date.now()
+  while (Date.now() - from < most) {
+    if (await look()) return true
+    await new Promise((r) => setTimeout(r, 40))
+  }
+  return false
+}
+const thread = (page) => store(page, 'copilot', (s) => s.messages.map((m) => ({ role: m.role, text: m.text })))
+const drafts = (page) => store(page, 'campaigns', (s) => s.campaigns.filter((c) => c.status === 'Draft').map((c) => ({ id: c.id, name: c.name, to: c.listName, subject: c.config?.subject })))
+const focused = (page) => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : (document.activeElement.getAttribute('aria-label') ?? document.activeElement.className ?? document.activeElement.tagName)))
+/** Watches for a moment with the microphone open while a voice sounds. */
+const watchOverlap = (page) => page.evaluate(() => {
+  window.__overlap = 0
+  setInterval(() => { if (window.__voice.active && window.__voice.sounding() > 0) window.__overlap += 1 }, 20)
+})
+const overlap = (page) => page.evaluate(() => window.__overlap)
+
+async function drawer(page, on = pathFor.page()) {
+  await visit(page, on)
+  await SURFACES.drawer.open(page)
+}
+const press = (page, name, scope = '.copilot-drawer') => page.locator(scope).getByRole('button', { name }).last().click()
+const settle = (page, ms = 500) => page.waitForTimeout(ms)
+const enter = async (page, box, text) => { await page.fill(box, text); await page.press(box, 'Enter') }
+
+const CASES = {
+  // ── The voice page ──
+  'voice: End conversation while it thinks': async (page, bad) => {
+    page.behave({ seconds: 2, wait: 1500 })
+    await visit(page, pathFor.voice())
+    if (!(await until(() => listening(page), 12_000))) return bad('does not listen after the greeting')
+    await page.evaluate(() => window.__voice.say("How's revenue this week?"))
+    await until(async () => (await page.getAttribute('.dvx', 'data-orb-state')) === 'thinking')
+    await page.getByRole('button', { name: 'End conversation' }).last().click()
+    await settle(page, 700) // the closing chime
+    if (await until(async () => (await sounding(page)) > 0, 3500)) bad('the answer is spoken after the conversation was ended')
+    if (!(await thread(page)).some((m) => m.role === 'assistant' && /revenue/i.test(m.text))) bad('the answer never landed')
+  },
+  'voice: the round button while an answer is spoken': async (page, bad) => {
+    page.behave({ seconds: 3 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.getByRole('button', { name: 'End conversation' }).last().click()
+    await settle(page, 900)
+    await watchOverlap(page)
+    await enter(page, '.dvx__input', "How's revenue this week?")
+    if (!(await until(async () => (await sounding(page)) > 0))) return bad('the answer is not heard')
+    await settle(page, 400)
+    if (!(await page.getByRole('button', { name: 'Interrupt' }).count())) bad('no Interrupt for an answer to a typed question')
+    await page.locator('.dvx__centermic').click()
+    if (!(await until(() => listening(page)))) bad('does not listen')
+    await settle(page, 300)
+    if ((await overlap(page)) > 2) bad('the microphone is open while Da Vinci speaks')
+  },
+  'voice: two messages in a row': async (page, bad) => {
+    page.behave({ seconds: 2 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await watchOverlap(page)
+    await enter(page, '.dvx__input', "How's revenue this week?")
+    await settle(page, 60)
+    await enter(page, '.dvx__input', 'Build a VIP segment')
+    await until(async () => (await thread(page)).filter((m) => m.role === 'assistant').length >= 2, 9000)
+    const words = (await thread(page)).filter((m) => m.role === 'assistant').map((m) => m.text).join(' ')
+    if (!/revenue/i.test(words) || !/segment|VIP/.test(words)) bad('one of the two questions has no answer')
+    await until(() => listening(page), 9000)
+    if ((await overlap(page)) > 2) bad('the microphone is open while Da Vinci speaks')
+  },
+  'voice: voice off does not close the microphone': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.locator('.dvx').getByRole('button', { name: /voice (?:on|off)/i }).first().click()
+    await until(() => listening(page))
+    await page.evaluate(() => window.__voice.say("How's revenue this week?"))
+    await until(async () => (await thread(page)).some((m) => m.role === 'assistant'))
+    const from = Date.now()
+    if (!(await until(() => listening(page), 9000))) return bad('does not listen again')
+    if (Date.now() - from > 1500) bad(`listens again only after ${Date.now() - from} ms`)
+  },
+  'voice: "Not you?" is a new conversation for someone else': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await ask(page, 'voice', "How's revenue this week?")
+    await page.getByRole('button', { name: 'Not you?' }).click()
+    await page.locator('input').first().fill('Mia')
+    await page.getByRole('button', { name: /Talk to Da Vinci/ }).click()
+    await settle(page, 700)
+    if ((await thread(page)).some((m) => m.role === 'user')) bad('the last person’s conversation is shown as theirs')
+  },
+  'voice: the keyboard keeps its place': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.keyboard.press('Tab')
+    await page.getByRole('button', { name: 'End conversation' }).last().focus()
+    await page.keyboard.press('Enter')
+    await settle(page)
+    if ((await focused(page)) === 'nothing') bad('focus is lost after End conversation')
+  },
+  // ── The conversation ──
+  'thread: a quick reply pressed twice counts once': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Run a campaign')
+    const chip = page.locator('.copilot-drawer').getByRole('button', { name: 'Promote an offer' }).last()
+    await chip.dblclick({ timeout: 3000 }).catch(() => {})
+    await settle(page, 900)
+    if ((await thread(page)).filter((m) => m.role === 'user' && m.text === 'Promote an offer').length !== 1) bad('it was sent twice')
+  },
+  'thread: replies to a question that is over are gone': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Run a campaign')
+    await ask(page, 'drawer', 'Promote an offer')
+    if (await page.locator('.copilot-drawer').getByRole('button', { name: 'Announce something' }).count()) bad('the first question’s replies can still be pressed')
+  },
+  'thread: Stop says it stopped': async (page, bad) => {
+    page.behave({ wait: 4000 })
+    await drawer(page)
+    await enter(page, SURFACES.drawer.box, 'What needs my attention today?')
+    await settle(page, 300)
+    await page.locator('.copilot-drawer').getByRole('button', { name: /stop/i }).first().click()
+    await settle(page)
+    if (!/^Stopped/.test((await thread(page)).at(-1).text)) bad('nothing on screen says it was stopped')
+  },
+  'thread: a long web address wraps': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', `How's revenue this week? https://example.com/${'a'.repeat(180)}`)
+    const wide = await page.evaluate(() => { const body = document.querySelector('.copilot-drawer .dv-panel__body'); return body.scrollWidth - body.clientWidth })
+    if (wide > 1) bad(`the conversation scrolls sideways by ${wide}px`)
+  },
+  'thread: an answer shows from its first line': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', "How's revenue this week?")
+    await settle(page, 900)
+    const at = await page.evaluate(() => {
+      const body = document.querySelector('.copilot-drawer .dv-panel__body').getBoundingClientRect()
+      const line = [...document.querySelectorAll('.copilot-drawer .dv-msg-bot__intro')].at(-1).getBoundingClientRect()
+      return line.top - body.top
+    })
+    if (at < -1) bad(`its sentence is ${Math.round(-at)}px above the visible part`)
+  },
+  // ── A campaign ──
+  'campaign: a request for something else makes no draft': async (page, bad) => {
+    for (const said of ['No, do not draft it', 'I am not ready yet', 'Create a coupon for the sale', 'Draft a summer sale campaign for Newsletter Subscribers']) {
+      await drawer(page)
+      const before = (await drafts(page)).length
+      await ask(page, 'drawer', 'Draft a Black Friday campaign for my VIP customers')
+      await ask(page, 'drawer', said)
+      if ((await drafts(page)).length !== before) bad(`“${said}” created a draft`)
+    }
+  },
+  'campaign: a card acts on the campaign it shows': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Draft a flash sale campaign for my VIP customers')
+    await ask(page, 'drawer', 'Draft a Black Friday campaign for Newsletter Subscribers')
+    const before = new Set((await drafts(page)).map((d) => d.id))
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Continue with a draft' }).first().click()
+    await settle(page)
+    const [made] = (await drafts(page)).filter((d) => !before.has(d.id))
+    if (!made || !/VIP/.test(made.to)) bad(`the first card made: ${JSON.stringify(made)}`)
+  },
+  'campaign: Change brief changes the draft': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Draft a Black Friday campaign for my VIP customers')
+    const before = new Set((await drafts(page)).map((d) => d.id))
+    await press(page, 'Continue with a draft')
+    await settle(page)
+    await press(page, 'Change brief')
+    await settle(page)
+    await ask(page, 'drawer', 'Announce our new store in Austin')
+    await ask(page, 'drawer', 'Newsletter Subscribers')
+    await press(page, 'Continue with a draft')
+    await settle(page)
+    const made = (await drafts(page)).filter((d) => !before.has(d.id))
+    if (made.length !== 1) bad(`${made.length} drafts were made`)
+    if (made.some((d) => !/Newsletter/.test(d.to) || /Black Friday/.test(d.name))) bad(`the draft is still ${JSON.stringify(made)}`)
+  },
+  'campaign: its buttons work after a refresh': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Draft a clearance campaign for my VIP customers')
+    await settle(page, 700)
+    await page.reload()
+    await page.waitForSelector('.davinci-copilot .dv-msg-bot')
+    const go = page.locator('.davinci-copilot').getByRole('button', { name: 'Continue with a draft' })
+    if (!(await go.count())) return bad('the readiness card has no button left')
+    await go.last().click()
+    await settle(page)
+    if (!/draft is ready/.test((await thread(page)).at(-1).text)) bad('Continue with a draft does nothing')
+    await page.locator('.davinci-copilot').getByRole('button', { name: 'Review editable draft' }).last().click()
+    if (!(await until(() => page.url().includes('source=davinci')))) bad('Review editable draft opens nothing')
+  },
+  // ── Moving about ──
+  'ways: on a phone the page opened is the page shown': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Take me to orders')
+    await press(page, 'Open Sales Orders')
+    await page.waitForURL(/orders/)
+    await settle(page, 600)
+    const covered = await page.evaluate(() => { const h = document.querySelector('main h1')?.getBoundingClientRect(); const el = h && document.elementFromPoint(h.left + 4, h.top + h.height / 2); return !el || !!el.closest('.copilot-drawer') })
+    if (covered) bad('the page is hidden behind the panel')
+  },
+  'ways: Escape closes the history, not the drawer': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Take me to orders')
+    await press(page, 'Conversation history')
+    await settle(page)
+    await page.keyboard.press('Escape')
+    await settle(page)
+    if (!(await store(page, 'copilot', (s) => s.isOpen))) bad('the whole drawer closed')
+  },
+  'ways: a question of Da Vinci’s is answered after a refresh': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Create a segment')
+    await settle(page, 700)
+    await page.reload()
+    await page.waitForSelector('.davinci-copilot .dv-msg-bot')
+    const { answers } = await ask(page, 'full', 'customers who spent over $500 in the last 30 days')
+    if (!/drafted|segment/i.test(answers.map((m) => m.text).join(' ')) || /advisor/i.test(answers.map((m) => m.text).join(' '))) bad(`it was not understood: ${answers.at(-1)?.text}`)
+  },
+  'ways: an answer after New chat is in the history': async (page, bad) => {
+    page.behave({ wait: 1200 })
+    await drawer(page)
+    await enter(page, SURFACES.drawer.box, 'What needs my attention today?')
+    await settle(page, 200)
+    await page.locator('.copilot-drawer button[aria-label="Start a new chat"]').click()
+    await settle(page, 3200)
+    if ((await thread(page)).length) bad('it landed in the new chat')
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('davinci-history-v3:2000290') ?? '[]')[0]?.messages.map((m) => m.role))
+    if (!kept?.includes('assistant')) bad(`the question has no answer in the history: ${kept}`)
+  },
+  // ── When something fails ──
+  'failure: offline, a chart never throws the page away': async (page, bad) => {
+    await drawer(page, '/commerce/2000290/products/1001/edit')
+    await page.locator('main input').first().fill('My unsaved title')
+    page.expected = /dynamically imported module/ // the file of the chart, which cannot be fetched
+    await page.context().setOffline(true)
+    await ask(page, 'drawer', "How's revenue this week?")
+    await settle(page, 2500)
+    const kept = await page.evaluate(() => document.querySelector('main input')?.value).catch(() => null)
+    if (kept !== 'My unsaved title') return bad(`the page is gone, and what was typed with it: ${kept}`)
+    if (!/chart couldn’t be drawn/.test(await page.locator('.copilot-drawer').innerText())) bad('nothing says that the chart is missing')
+    await page.context().setOffline(false)
+  },
+  'failure: the advisor can be asked again': async (page, bad) => {
+    page.behave({ gemini: '500' })
+    await drawer(page)
+    await ask(page, 'drawer', 'What needs my attention today?')
+    page.behave({})
+    const again = page.locator('.copilot-drawer').getByRole('button', { name: 'Try again' })
+    if (!(await again.count())) return bad('no Try again')
+    const before = (await thread(page)).length
+    await again.last().click()
+    await until(async () => (await thread(page)).length >= before + 2, 9000)
+    if ((await thread(page)).filter((m) => m.text === 'What needs my attention today?').length !== 2) bad('it does not ask the question again')
+  },
+  'failure: a damaged conversation still opens': async (page, bad) => {
+    await visit(page, pathFor.page())
+    await page.evaluate(() => localStorage.setItem('davinci-history-v3:2000290', JSON.stringify([{ id: 'c_x', title: 'Broken', icon: 'sparkles', createdAt: Date.now(), updatedAt: Date.now(), draftedCount: 0, addedCount: 0, questions: 1, messages: [{ id: 'u', role: 'user', text: 'Hello' }, { id: 'a', role: 'assistant', text: 'Hi', componentData: [{ type: 'widgetDraftSet', props: {} }] }] }])))
+    await visit(page, `${pathFor.full()}/c_x`)
+    await settle(page, 800)
+    if (!(await page.locator('.davinci-copilot .dv-composer__input').count())) bad('no message box')
+    if (!/Hello/.test(await page.locator('.davinci-copilot').innerText())) bad('its words are not shown')
+  },
+  'failure: an answer can be read in a window with little height': async (page, bad) => {
+    await page.setViewportSize({ width: 720, height: 450 })
+    for (const [surface, path, turn] of [['voice', pathFor.voice(), '.dvx__turn--ai .dvx__msg'], ['full', pathFor.full(), '.davinci-copilot .dv-msg-bot__intro']]) {
+      await visit(page, path)
+      await ask(page, surface, "How's revenue this week?")
+      await settle(page, 1200)
+      const seen = await page.evaluate((turn) => { const r = [...document.querySelectorAll(turn)].at(-1).getBoundingClientRect(); const el = document.elementFromPoint(r.left + 6, r.top + 8); return !!el?.closest(turn) }, turn)
+      if (!seen) bad(`${surface}: the answer is not in sight`)
+    }
+  },
+  // ── Jobs ──
+  'jobs: a coupon is made on Confirm, as the card says, and Undo takes it back': async (page, bad) => {
+    const coupons = () => store(page, 'commerce', (s) => s.promotions.map((c) => ({ id: c.id, code: c.code, value: c.value, type: c.discountType, from: c.startDate, to: c.endDate, status: c.status })))
+    await drawer(page)
+    const before = await coupons()
+    await ask(page, 'drawer', 'Create a coupon, 20% off until Sunday')
+    if ((await coupons()).length !== before.length) bad('it was created before anyone confirmed it')
+    const card = await page.locator('.copilot-drawer .dv-job-card').last().innerText()
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Create coupon' }).last().dblclick()
+    await settle(page)
+    const made = (await coupons()).filter((c) => !before.some((b) => b.id === c.id))
+    if (made.length !== 1) return bad(`${made.length} coupons were made`)
+    if (!card.includes(made[0].code) || made[0].value !== 20 || !made[0].to?.startsWith('2026-12-27')) bad(`the card says one thing and the coupon another: ${JSON.stringify(made[0])}`)
+    await settle(page, 500)
+    await press(page, 'Undo')
+    await settle(page)
+    if ((await coupons()).length !== before.length) bad('Undo leaves it there')
+  },
+  'jobs: a refund is only prepared, and filled in on the order’s page': async (page, bad) => {
+    await drawer(page)
+    const order = await store(page, 'commerce', (s) => { const o = s.orders.find((o) => o.paymentStatus === 'Paid' && o.channelType !== 'offline_store' && o.status !== 'Cancelled'); return { id: o.id, number: o.orderNumber, total: o.total } })
+    await ask(page, 'drawer', `Refund order ${order.number}`)
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Review the refund' }).last().click()
+    await page.waitForURL(/orders\/\d+/)
+    await settle(page, 1200)
+    const filled = await page.evaluate(() => [...document.querySelectorAll('.v-navigation-drawer--active:not(.copilot-drawer) input')].map((el) => el.value))
+    if (!filled.some((v) => Number(v.replace(/,/g, '')) === Number(order.total))) bad(`the form does not hold ${order.total}: ${filled.join(' | ')}`)
+    if ((await store(page, 'commerce', (s, id) => s.orders.find((o) => o.id === id).paymentStatus, order.id)) !== 'Paid') bad('it was refunded without anyone confirming it')
+  },
+  'jobs: without the right role nothing is offered': async (page, bad) => {
+    await drawer(page)
+    await store(page, 'rbac', (s) => { const viewer = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.manage') && !s.effectivePermissions(u.id).has('commerce.products.edit')); if (viewer) s.currentUserId = viewer.id; return viewer?.id })
+    for (const said of ['Refund my last order', 'Create a coupon, 20% off']) {
+      const { answers } = await ask(page, 'drawer', said)
+      if (!/your role can’t/i.test(answers.map((m) => m.text).join(' '))) bad(`“${said}”: ${answers.at(-1).text.slice(0, 90)}`)
+    }
+  },
+  // ── A product draft ──
+  'product: a second draft starts clean': async (page, bad) => {
+    await drawer(page, `/commerce/${2000290}/products`)
+    await enter(page, SURFACES.drawer.box, 'Add a men’s trail running shoe with sizes, by Northlane, $129')
+    await page.locator('.copilot-drawer').getByRole('button', { name: /Apply/ }).last().click({ timeout: 9000 })
+    await page.waitForURL(/product/)
+    await settle(page, 900)
+    await SURFACES.drawer.open(page) // on a phone it stepped aside for the form
+    await enter(page, SURFACES.drawer.box, 'Create a ceramic mug called Aurora Mug')
+    await until(() => page.evaluate(() => /Aurora Mug/.test([...document.querySelectorAll('.copilot-drawer .dv-msg-bot')].at(-1)?.innerText ?? '')), 6000)
+    await page.locator('.copilot-drawer').getByRole('button', { name: /Apply/ }).last().click()
+    await settle(page, 900)
+    const values = () => page.evaluate(() => [...document.querySelectorAll('main input, main textarea')].map((el) => el.value).filter(Boolean).concat([...document.querySelectorAll('main .v-chip, main .v-select__selection-text, main .v-combobox__selection')].map((el) => el.innerText.trim())))
+    await store(page, 'copilot', (s) => s.close())
+    await settle(page)
+    const details = await values()
+    if (!details.some((v) => v === 'Aurora Mug')) bad(`the title is not the mug’s: ${details.slice(0, 4).join(' | ')}`)
+    if (details.some((v) => /Northlane/.test(v))) bad('the shoe’s brand is left')
+    await page.locator('main').getByRole('button', { name: /Variants/ }).first().click()
+    await settle(page, 700)
+    const variants = await values()
+    if (variants.some((v) => /^129/.test(v))) bad('the shoe’s price is left')
+    if (variants.includes('13')) bad('the shoe’s sizes are left')
+  },
+  'product: a question while drafting is answered': async (page, bad) => {
+    await drawer(page, `/commerce/${2000290}/products`)
+    await enter(page, SURFACES.drawer.box, 'Create a commuter helmet called Halo Lite, $79')
+    await until(() => page.evaluate(() => /Halo Lite/.test([...document.querySelectorAll('.copilot-drawer .dv-msg-bot')].at(-1)?.innerText ?? '')), 6000)
+    const { answers } = await ask(page, 'drawer', 'Take me to orders')
+    if (/draft for Halo/i.test(answers.map((m) => m.text).join(' '))) bad('it answers with another product draft')
+  },
+
+  // ── Found by reading the fixes ──
+  'ways: another account opens from the full page': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', "How's revenue this week?")
+    await page.locator('.user-pill').click()
+    await page.locator('.um-item', { hasText: /Account #|Switch/ }).first().click()
+    const other = page.locator('.um-item[aria-pressed="false"]').first()
+    const id = /#(\d+)/.exec(await other.innerText())?.[1]
+    await other.click()
+    if (!(await until(() => page.url().includes(`/accounts/${id}/`)))) return bad(`it stays on ${page.url()}`)
+    await settle(page, 600)
+    if (!page.url().includes(`/accounts/${id}/`)) bad('it goes back to the first account')
+    if (await page.getByText('no longer available').count()) bad('it looks for the other account’s conversation')
+    if ((await thread(page)).length) bad('the first account’s conversation is on screen')
+  },
+  'ways: on a phone, a draft opens from a page Da Vinci led to': async (page, bad) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await drawer(page)
+    await ask(page, 'drawer', 'Take me to orders')
+    await page.locator('.copilot-drawer .dv-msg-bot').last().getByRole('button', { name: /Open|Go/ }).first().click()
+    await until(() => page.url().includes('/orders'))
+    await settle(page)
+    await SURFACES.drawer.open(page)
+    await ask(page, 'drawer', 'Draft a flash sale campaign for my VIP customers')
+    await press(page, 'Continue with a draft')
+    await press(page, 'Review editable draft')
+    if (!(await until(() => page.evaluate(() => [...document.querySelectorAll('main input')].some((el) => /Flash Sale/.test(el.value)))))) bad(`the draft is not open: ${page.url()}`)
+  },
+  'voice: guided setup, a message sent while the question is asked': async (page, bad) => {
+    page.behave({ seconds: 3 })
+    await visit(page, `${pathFor.voice()}?onboarding=setup`)
+    await page.getByRole('button', { name: /Start with voice/i }).click()
+    if (!(await until(async () => (await thread(page)).length === 2 && (await sounding(page)) > 0, 12_000))) return bad('the first question is not asked')
+    await watchOverlap(page)
+    await enter(page, SURFACES.voice.box, "How's revenue this week?")
+    await settle(page, 5000)
+    if ((await overlap(page)) > 2) bad('the microphone is open while Da Vinci speaks')
+    if ((await thread(page)).filter((m) => m.role === 'user').length !== 1) bad('something was posted that nobody said')
+  },
+  'thread: a second question is answered in its own chat': async (page, bad) => {
+    page.behave({ wait: 1500 })
+    await visit(page, pathFor.voice())
+    await enter(page, SURFACES.voice.box, 'What needs my attention today?')
+    await settle(page, 300)
+    await page.getByRole('button', { name: 'New chat' }).first().click()
+    await enter(page, SURFACES.voice.box, "How's revenue this week?")
+    await until(async () => (await thread(page)).length >= 2)
+    await settle(page, 2500)
+    const kept = await store(page, 'copilot', (s) => JSON.stringify([...Array(localStorage.length)].map((_, i) => localStorage.getItem(localStorage.key(i))).filter((v) => /needs my attention/.test(v ?? ''))))
+    if (/offline/i.test(kept)) bad('the first question is answered with “offline”')
+    if ((await thread(page)).some((m) => /needs my attention/.test(m.text))) bad('the first question is in the new chat')
+  },
+  'jobs: what a coupon cannot do is said': async (page, bad) => {
+    await drawer(page)
+    const text = wordsOf((await ask(page, 'drawer', 'Create a coupon for VIP customers, $10 off orders over $50, until Sunday')).answers)
+    if (!/\$10 off/.test(text)) bad('the discount is not $10')
+    if (!/orders over \$50/.test(text) || !/VIP customers/.test(text)) bad(`the conditions are dropped without a word: ${text.slice(0, 160)}`)
+  },
+}
+
+const names = Object.keys(CASES).filter((name) => name.includes(only))
+const browser = await launch()
+const report = {}
+await pool(names, 4, async (name) => {
+  const problems = []
+  let page
+  try {
+    page = await openPage(browser, { size, voice: {} })
+    await CASES[name](page, (what) => problems.push(what))
+    problems.push(...page.heard.filter((line) => !page.expected?.test(line)).map((line) => `console: ${line}`))
+  } catch (error) {
+    problems.push(`stopped: ${String(error.message ?? error).split('\n')[0]}`)
+  }
+  await page?.context().close()
+  report[name] = problems
+  console.log(problems.length ? `✖ ${name}\n${problems.map((p) => `    ${p}`).join('\n')}` : `✔ ${name}`)
+})
+await browser.close()
+keep(`behaviours-${size}`, report)
+const wrong = Object.values(report).filter((list) => list.length).length
+console.log(`\nbehaviours, ${size}: ${names.length - wrong} of ${names.length} as expected`)
+process.exitCode = wrong ? 1 : 0

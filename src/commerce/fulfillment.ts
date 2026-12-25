@@ -51,6 +51,14 @@ export const STEP_LABELS: Record<FulfillmentStep, string> = {
   deliver: 'Mark delivered',
 }
 
+/** What stands before each step, and what to do now. */
+export const STEP_HINTS: Record<FulfillmentStep, string> = {
+  pack: 'The items are picked. Pack them, then choose a carrier.',
+  carrier: 'The parcel is packed. Choose a carrier to create its label.',
+  ship: 'The label is ready. Mark the parcel shipped when the carrier has it.',
+  deliver: 'The parcel is on its way. Mark it delivered once it arrives.',
+}
+
 /** The number a fulfillment goes by in the back office: FF-0007, FF-20001. */
 export function fulfillmentNumber(id: number): string {
   return `FF-${String(id).padStart(4, '0')}`

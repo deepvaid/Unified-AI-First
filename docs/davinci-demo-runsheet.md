@@ -38,6 +38,10 @@ Say these in order. Each one is answered from the account's own data.
 | "Draft a flash sale campaign for my VIP customers" | Straight to the readiness check for VIP Customer Circle. Say "yes, continue" for the draft, named "Flash Sale — Special offer". |
 | "Win back customers who haven't bought in 90 days" | The Lapsed Buyer journey template. Say "open it" to go to the journey wizard (this leaves the voice workspace). |
 | "Write a product description for the Boltline Commuter Max" | A draft for that catalogue product, with a button to its editor. |
+| "Which products are running low?" | How many products are low and the lowest four by name, with a button to Inventory. |
+| "Where is Olivia Murphy's last order?" | That order with its status, payment, tracking and total, and a button to its page. |
+| "Create a coupon, 20% off until Sunday" | A card with the discount, the code and the dates. Nothing is made until you press **Create coupon**; **Undo** takes it back. |
+| "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
 The four prompts under the message box ("Try saying") are safe to read out or click.
@@ -49,7 +53,8 @@ The four prompts under the message box ("Try saying") are safe to read out or cl
 - **It does not hear you.** Read the line under the mic: it names a blocked or silent microphone, or says
   voice input keeps being cut off (another tab is listening — close it, then tap the mic). Type the
   question meanwhile; typing over a spoken reply interrupts it.
-- **It is still talking and you want to move on.** Press **Interrupt**, or just type or say the next thing after it.
+- **It is still talking and you want to move on.** Press **Interrupt** (or Space or Enter on it): it stops at once and
+  listens. Talking over it is not heard: the microphone is closed while it speaks. Typing the next question works too.
 - **"Advisor busy" or "Advisor offline".** The open-ended answers need the Gemini connection. Revenue,
   segments, campaigns, journeys and product descriptions work without it. Ask again in a moment.
 - **A campaign question keeps coming back.** Click **New chat**.
@@ -107,4 +112,7 @@ whether or not the browser is holding sound back:
   it would need to look at rather than guess, which is correct but is not a demo moment.
 - "Open in journey wizard", "Review editable draft" and the card buttons leave the voice workspace for
   the real page. Do them last, or come back through the app bar.
-- Replies other than the greeting take about two seconds to start speaking.
+- Replies other than the greeting take about two seconds to start speaking. If the voice service is slow, the
+  browser's own voice takes over after a few seconds.
+- A coupon has no place for conditions ("for VIP customers", "for orders over $50"): Da Vinci makes it for every order
+  and names what it left out.

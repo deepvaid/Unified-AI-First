@@ -45,7 +45,6 @@ const campaignCards: DvCardDescriptor[] = [
       sendTime: 'Not scheduled',
       channel: 'Email',
       status: 'Draft',
-      draftId: 26,
       remaining: ['Email content', 'Send time'],
     },
   },

@@ -116,3 +116,13 @@ test('asking for a tour: shown around, or how one thing works', () => {
     assert.equal(tourAsked(text), null, text)
   }
 })
+
+test('a plural or a slip of the keyboard still finds the page, and only when nothing fits as written', () => {
+  const ids = (text: string) => matchPlaces(text).map((place) => place.id)
+  assert.deepEqual(ids('go to setings'), ['settings/general'])
+  assert.deepEqual(ids('take me to order'), ['commerce/orders/sales-orders'])
+  assert.deepEqual(ids('take me to the invetory page please'), ['products/inventory'])
+  assert.deepEqual(ids('take me to the theme editor'), ['commerce/sales-channels/your-store'])
+  assert.deepEqual(ids('go to sales by channel'), [])
+  assert.deepEqual(ids('take me to the moon'), [])
+})

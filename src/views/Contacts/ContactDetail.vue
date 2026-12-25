@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, toRaw } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
-import { formatCurrencyCents } from '@/utils/formatCurrency'
+import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { orderStatusOf } from '@/commerce/orderRules'
 import { orderTotal } from '@/commerce/registerSales'
-import { calendarDay } from '@/utils/displayDate'
+import { byDisplayDate, calendarDay } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -46,17 +46,45 @@ const contactOrders = computed(() => {
       id: o.orderNumber,
       orderId: o.id as number | undefined,
       date: calendarDay(o.date),
+      amount: orderTotal(o),
       total: formatMoneyParts(orderTotal(o), o.currency).formatted,
       items: o.itemCount,
       status: orderStatusOf(o),
       paymentStatus: o.paymentStatus,
       fulfillmentStatus: o.fulfillmentStatus,
     }))
-  const samples = detail.value?.orders ?? []
   // The contact's own count has the orders on record in it already.
-  const before = placed.length ? samples.slice(0, Math.max(0, (contact.value?.orders ?? 0) - placed.length)) : samples
-  return [...placed, ...before.map((o) => ({ ...o, orderId: undefined, total: formatCurrencyCents(o.total) }))]
+  const before = (detail.value?.orders ?? []).slice(0, Math.max(0, (contact.value?.orders ?? 0) - placed.length))
+  return newestFirst([...placed, ...before.map((o) => ({ ...o, orderId: undefined, amount: o.total, total: formatCurrencyCents(o.total) }))])
 })
+
+/** The sample records come in no order of their own. */
+function newestFirst<T extends { date: string }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => byDisplayDate(b.date, a.date))
+}
+
+/** What a contact who has ordered brings in and how often they order, over everyone in Contacts. */
+const averageBuyer = (() => {
+  const buyers = toRaw(store.contacts).filter((c) => c.orders > 0)
+  const each = (sum: number) => sum / Math.max(1, buyers.length)
+  return {
+    value: each(buyers.reduce((sum, c) => sum + parseFloat(c.revenue), 0)),
+    orders: each(buyers.reduce((sum, c) => sum + c.orders, 0)),
+  }
+})()
+/** The contact's own figure. One whose orders on record were not all counted on it (a trade buyer's) has what those come to. */
+const lifetimeValue = computed(() => contactOrders.value.length > (contact.value?.orders ?? 0)
+  ? contactOrders.value.reduce((sum, o) => sum + o.amount, 0)
+  : parseFloat(contact.value?.revenue ?? '0') || 0)
+
+async function copyUid() {
+  try {
+    await navigator.clipboard.writeText(detail.value?.uid ?? '')
+    toast.success('UID copied')
+  } catch {
+    toast.error('Could not copy the UID')
+  }
+}
 
 function goToContacts() {
   router.push(`/accounts/${route.params.accountId}/contacts`)
@@ -79,7 +107,7 @@ const contactCsvColumns: CsvColumn<Contact>[] = [
 ]
 function exportContact() {
   if (!contact.value) return
-  downloadCsv(`contact-${contact.value.firstName}-${contact.value.lastName}`.toLowerCase(), [contact.value], contactCsvColumns)
+  downloadCsv(`contact-${contact.value.firstName}-${contact.value.lastName}`.toLowerCase(), [{ ...contact.value, orders: contactOrders.value.length, revenue: lifetimeValue.value.toFixed(2) }], contactCsvColumns)
   toast.success('Contact exported')
 }
 
@@ -175,25 +203,49 @@ const initials = computed(() => {
   return `${contact.value.firstName[0] ?? ''}${ln[0] ?? ''}`
 })
 
-const emailCampaigns = computed(() => detail.value?.campaigns.filter(c => c.type === 'email') ?? [])
-const smsCampaigns = computed(() => detail.value?.campaigns.filter(c => c.type === 'sms') ?? [])
+const campaigns = computed(() => [...(detail.value?.campaigns ?? [])].sort((a, b) => byDisplayDate(b.sentDate, a.sentDate)))
+const emailCampaigns = computed(() => campaigns.value.filter(c => c.type === 'email'))
+const smsCampaigns = computed(() => campaigns.value.filter(c => c.type === 'sms'))
+const tickets = computed(() => newestFirst(detail.value?.tickets ?? []))
+const abandonedCarts = computed(() => newestFirst(detail.value?.abandonedCarts ?? []))
+
+/** What the contact did with emails, or their tickets, whichever is chosen. */
+const engagementFigures = computed(() => {
+  const e = detail.value?.engagement
+  if (!e) return []
+  return engagementSubTab.value === 'emails'
+    ? [
+        { label: 'Sends', value: e.email.sends },
+        { label: 'Opens', value: e.email.opens, rate: e.email.openRate },
+        { label: 'Clicks', value: e.email.clicks, rate: e.email.clickRate },
+        { label: 'Bounces', value: e.email.bounces, rate: e.email.bounceRate },
+      ]
+    : [
+        { label: 'Total', value: e.tickets.total },
+        { label: 'Open', value: e.tickets.open },
+        { label: 'Solved', value: e.tickets.solved },
+        { label: 'On hold', value: e.tickets.onHold },
+      ]
+})
 
 const emailLists = computed(() => detail.value?.lists.filter(l => l.type === 'email') ?? [])
 const smsLists = computed(() => detail.value?.lists.filter(l => l.type === 'sms') ?? [])
 
 // Timeline — show the most recent handful; expand for the rest (keeps the page short)
-const TIMELINE_PREVIEW = 6
+const TIMELINE_PREVIEW = 8
 const showAllTimeline = ref(false)
-const visibleTimeline = computed(() => {
-  const all = detail.value?.timeline ?? []
-  return showAllTimeline.value ? all : all.slice(0, TIMELINE_PREVIEW)
-})
+/** Purchases are the Orders tab's, not the sample history's own: the two tabs say the same. */
+const timeline = computed(() => newestFirst([
+  ...contactOrders.value.map((o) => ({ id: o.id, type: 'order_placed', icon: 'shopping-cart', title: `Order ${o.id} placed`, date: o.date, statuses: [o.status] })),
+  ...(detail.value?.timeline ?? []).filter((entry) => entry.type !== 'order_placed'),
+]))
+const visibleTimeline = computed(() => (showAllTimeline.value ? timeline.value : timeline.value.slice(0, TIMELINE_PREVIEW)))
 
 
 // Order table headers — column-priority responsive (core: Order / Total / Status)
 const orderHeaders = [
   { title: 'Order', key: 'id', width: '120px' },
-  { title: 'Date', key: 'date', hideBelow: 'md' as const },
+  { title: 'Date', key: 'date', sort: byDisplayDate, nowrap: true, hideBelow: 'md' as const },
   { title: 'Items', key: 'items', align: 'center' as const, hideBelow: 'lg' as const },
   { title: 'Total', key: 'total', align: 'end' as const },
   { title: 'Status', key: 'status' },
@@ -207,14 +259,14 @@ const ticketHeaders = [
   { title: 'Subject', key: 'subject' },
   { title: 'Status', key: 'status' },
   { title: 'Priority', key: 'priority', hideBelow: 'md' as const },
-  { title: 'Date', key: 'date', hideBelow: 'lg' as const },
+  { title: 'Date', key: 'date', sort: byDisplayDate, nowrap: true, hideBelow: 'lg' as const },
   { title: 'Assignee', key: 'assignee', hideBelow: 'lg' as const },
 ]
 
 // Cart table headers — column-priority responsive (core: Cart ID / Total / Recovered)
 const cartHeaders = [
   { title: 'Cart ID', key: 'id' },
-  { title: 'Date', key: 'date', hideBelow: 'md' as const },
+  { title: 'Date', key: 'date', sort: byDisplayDate, nowrap: true, hideBelow: 'md' as const },
   { title: 'Items', key: 'items', align: 'center' as const, hideBelow: 'md' as const },
   { title: 'Total', key: 'total', align: 'end' as const },
   { title: 'Recovered', key: 'recovered', align: 'center' as const },
@@ -288,7 +340,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 
           <!-- Detail fields -->
           <div class="d-flex flex-column gap-0 px-5 py-3">
-            <div class="detail-row-v2">
+            <div v-if="contact.email" class="detail-row-v2">
               <v-icon size="16" class="detail-row-v2__icon">mail</v-icon>
               <span class="detail-row-v2__label">Email</span>
               <a :href="`mailto:${contact.email}`" class="detail-row-v2__value detail-row-v2__link">{{ contact.email }}</a>
@@ -299,14 +351,9 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
               <span class="detail-row-v2__value">{{ contact.phone }}</span>
             </div>
             <div class="detail-row-v2">
-              <v-icon size="16" class="detail-row-v2__icon">fingerprint</v-icon>
-              <span class="detail-row-v2__label">UID</span>
-              <span class="detail-row-v2__value">{{ detail.uid }}</span>
-            </div>
-            <div class="detail-row-v2">
               <v-icon size="16" class="detail-row-v2__icon">calendar</v-icon>
               <span class="detail-row-v2__label">Created</span>
-              <span class="detail-row-v2__value">{{ contact.createdAt }}</span>
+              <span class="detail-row-v2__value">{{ calendarDay(contact.createdAt) }}</span>
             </div>
             <div class="detail-row-v2">
               <v-icon size="16" class="detail-row-v2__icon">map-pin</v-icon>
@@ -320,6 +367,13 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 <span class="detail-row-v2__value">{{ field.value }}</span>
               </div>
             </template>
+            <!-- For a support request or an import, not for reading: last, and copied whole. -->
+            <div class="detail-row-v2">
+              <v-icon size="16" class="detail-row-v2__icon">fingerprint</v-icon>
+              <span class="detail-row-v2__label">UID</span>
+              <span class="detail-row-v2__value detail-row-v2__value--id" :title="detail.uid">{{ detail.uid }}</span>
+              <v-btn icon variant="text" size="x-small" class="detail-row-v2__copy" aria-label="Copy UID" @click="copyUid"><v-icon size="16">copy</v-icon></v-btn>
+            </div>
           </div>
         </v-card>
 
@@ -329,7 +383,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
           <div class="d-flex align-center ga-2 mb-4">
             <v-chip size="small" variant="tonal" color="primary">{{ LOYALTY_TIER_LABELS[contact.loyalty.tier] }}</v-chip>
             <span class="text-body-2 text-medium-emphasis">
-              Member since {{ contact.loyalty.memberSince }}
+              Member since {{ calendarDay(contact.loyalty.memberSince) }}
             </span>
           </div>
           <v-row dense>
@@ -415,39 +469,6 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
           </div>
         </v-card>
 
-        <!-- Card 4: Insights (eRFM · Brands · Keywords) -->
-        <v-card flat border rounded="lg" class="dc-card">
-          <MpSectionHeader title="Insights" />
-
-          <div class="dc-sublabel mb-2">eRFM Customer Group</div>
-          <dl class="mp-label-value dc-label-value mb-4">
-            <div>
-              <dt>RFM group</dt>
-              <dd>{{ detail.erfm.rfmGroup }}</dd>
-            </div>
-            <div>
-              <dt>Engagement level</dt>
-              <dd>{{ detail.erfm.engagementLevel }}</dd>
-            </div>
-          </dl>
-
-          <v-divider class="mb-4" />
-
-          <div class="dc-sublabel mb-2">Brands ({{ detail.brands.length }})</div>
-          <div v-if="detail.brands.length" class="d-flex flex-wrap gap-2 mb-4">
-            <v-chip v-for="b in detail.brands" :key="b" size="small" variant="tonal">{{ b }}</v-chip>
-          </div>
-          <div v-else class="text-body-2 text-medium-emphasis mb-4">No brands yet — add the customer to a branded list to send emails.</div>
-
-          <v-divider class="mb-4" />
-
-          <div class="dc-sublabel mb-2">Most Engaging Keywords ({{ detail.keywords.length }})</div>
-          <div v-if="detail.keywords.length" class="d-flex flex-wrap gap-2">
-            <v-chip v-for="kw in detail.keywords" :key="kw" size="small" variant="tonal">{{ kw }}</v-chip>
-          </div>
-          <div v-else class="text-body-2 text-medium-emphasis">No keywords data available.</div>
-        </v-card>
-
         </div><!-- end inner flex column -->
       </div>
 
@@ -481,63 +502,33 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                   </MpKpiCard>
                 </v-col>
                 <v-col cols="6" lg="3"><MpKpiCard label="Ideal Response Time" :value="detail.idealResponseTime" icon="clock" color="info" class="h-100" /></v-col>
-                <v-col cols="6" lg="3"><MpKpiCard label="Lifetime Value" :value="formatCurrencyCents(detail.lifetimeValue)" icon="banknote" color="success" sub-stat="vs. $310 average" class="h-100" /></v-col>
-                <v-col cols="6" lg="3"><MpKpiCard label="Number of Orders" :value="contact.orders" icon="shopping-cart" color="secondary" :sub-stat="`vs. average ${detail.avgOrders} orders`" class="h-100" /></v-col>
+                <v-col cols="6" lg="3"><MpKpiCard label="Lifetime Value" :value="formatCurrencyCents(lifetimeValue)" icon="banknote" color="success" :sub-stat="`vs. ${formatCurrency(averageBuyer.value)} for the average buyer`" class="h-100" /></v-col>
+                <v-col cols="6" lg="3"><MpKpiCard label="Number of Orders" :value="contactOrders.length" icon="shopping-cart" color="secondary" :sub-stat="`vs. ${averageBuyer.orders.toFixed(1)} for the average buyer`" class="h-100" /></v-col>
               </v-row>
 
               <!-- Customer Engagement Section -->
               <v-card flat border rounded="lg" class="dc-card">
-                <MpSectionHeader title="Customer Engagement (Last 7 days)" />
+                <MpSectionHeader title="Customer Engagement" />
 
                 <v-tabs v-model="engagementSubTab" density="compact" color="primary" show-arrows class="mb-3">
                   <v-tab value="emails">Emails</v-tab>
                   <v-tab value="tickets">Tickets</v-tab>
                 </v-tabs>
 
-                <!-- Email engagement — quiet stat strip -->
-                <div v-if="engagementSubTab === 'emails'" class="ce-stats mb-5">
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.email.sends }}</div>
-                    <div class="ce-stat__label mp-meta-label">Sends</div>
+                <dl class="ce-stats">
+                  <div v-for="figure in engagementFigures" :key="figure.label">
+                    <dt class="ce-stat__label">{{ figure.label }}</dt>
+                    <dd class="ce-stat__value">
+                      {{ figure.value.toLocaleString() }}
+                      <span v-if="figure.rate" class="ce-stat__rate">{{ figure.rate }}</span>
+                    </dd>
                   </div>
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.email.opens }}</div>
-                    <div class="ce-stat__label mp-meta-label">Opens · {{ detail.engagement.email.openRate }}</div>
-                  </div>
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.email.clicks }}</div>
-                    <div class="ce-stat__label mp-meta-label">Clicks · {{ detail.engagement.email.clickRate }}</div>
-                  </div>
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.email.bounceRate }}</div>
-                    <div class="ce-stat__label mp-meta-label">Bounces</div>
-                  </div>
-                </div>
-
-                <!-- Tickets engagement — quiet stat strip -->
-                <div v-else class="ce-stats mb-5">
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.tickets.total }}</div>
-                    <div class="ce-stat__label mp-meta-label">Total</div>
-                  </div>
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.tickets.open }}</div>
-                    <div class="ce-stat__label mp-meta-label">Open</div>
-                  </div>
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.tickets.solved }}</div>
-                    <div class="ce-stat__label mp-meta-label">Solved</div>
-                  </div>
-                  <div class="ce-stat">
-                    <div class="ce-stat__value num">{{ detail.engagement.tickets.onHold }}</div>
-                    <div class="ce-stat__label mp-meta-label">On-hold</div>
-                  </div>
-                </div>
+                </dl>
 
                 <!-- History Timeline -->
                 <div class="d-flex align-center justify-space-between mb-3">
                   <div class="mp-section-title">History Timeline</div>
-                  <span class="mp-meta-label text-medium-emphasis">{{ detail.timeline.length }} events</span>
+                  <span class="mp-meta-label text-medium-emphasis">{{ timeline.length }} events</span>
                 </div>
                 <div class="ce-timeline">
                   <div v-for="(entry, idx) in visibleTimeline" :key="entry.id" class="ce-event">
@@ -545,15 +536,13 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                       <v-icon size="16">{{ entry.icon }}</v-icon>
                     </span>
                     <div class="ce-event__body" :class="{ 'ce-event__body--last': idx === visibleTimeline.length - 1 }">
-                      <div class="ce-event__title">{{ entry.title }}</div>
-                      <div class="d-flex align-center gap-2 mt-1 flex-wrap">
-                        <MpStatusChip v-for="s in entry.statuses" :key="s" :status="s" type="campaign" size="sm" variant="outlined" />
-                        <span class="ce-event__time">{{ entry.date }}</span>
-                      </div>
+                      <span class="ce-event__title">{{ entry.title }}</span>
+                      <MpStatusChip v-for="s in entry.statuses" :key="s" :status="s" :type="entry.type === 'order_placed' ? 'order' : 'campaign'" size="sm" />
+                      <span class="ce-event__time">{{ entry.date }}</span>
                     </div>
                   </div>
                 </div>
-                <div v-if="detail.timeline.length > TIMELINE_PREVIEW" class="mt-2">
+                <div v-if="timeline.length > TIMELINE_PREVIEW" class="mt-2">
                   <v-btn
                     variant="text"
                     size="small"
@@ -562,8 +551,42 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                     :append-icon="showAllTimeline ? 'chevron-up' : 'chevron-down'"
                     @click="showAllTimeline = !showAllTimeline"
                   >
-                    {{ showAllTimeline ? 'Show less' : `Show all ${detail.timeline.length} events` }}
+                    {{ showAllTimeline ? 'Show less' : `Show all ${timeline.length} events` }}
                   </v-btn>
+                </div>
+              </v-card>
+
+              <!-- Insights (eRFM · Brands · Keywords) -->
+              <v-card flat border rounded="lg" class="dc-card">
+                <MpSectionHeader title="Insights" />
+                <div class="dc-insights">
+                  <div>
+                    <div class="dc-sublabel mb-2">eRFM Customer Group</div>
+                    <dl class="mp-label-value dc-label-value">
+                      <div>
+                        <dt>RFM group</dt>
+                        <dd>{{ detail.erfm.rfmGroup }}</dd>
+                      </div>
+                      <div>
+                        <dt>Engagement level</dt>
+                        <dd>{{ detail.erfm.engagementLevel }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div>
+                    <div class="dc-sublabel mb-2">Brands ({{ detail.brands.length }})</div>
+                    <div v-if="detail.brands.length" class="d-flex flex-wrap gap-2">
+                      <v-chip v-for="b in detail.brands" :key="b" size="small" variant="tonal">{{ b }}</v-chip>
+                    </div>
+                    <div v-else class="text-body-2 text-medium-emphasis">No brands yet. Add the customer to a branded list to send emails.</div>
+                  </div>
+                  <div>
+                    <div class="dc-sublabel mb-2">Most Engaging Keywords ({{ detail.keywords.length }})</div>
+                    <div v-if="detail.keywords.length" class="d-flex flex-wrap gap-2">
+                      <v-chip v-for="kw in detail.keywords" :key="kw" size="small" variant="tonal">{{ kw }}</v-chip>
+                    </div>
+                    <div v-else class="text-body-2 text-medium-emphasis">No keywords data available.</div>
+                  </div>
                 </div>
               </v-card>
 
@@ -623,7 +646,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
               <v-card v-if="detail.tickets.length" flat border rounded="lg">
                 <v-data-table
                   :headers="visibleTicketHeaders"
-                  :items="detail.tickets"
+                  :items="tickets"
                   items-per-page="10"
                   density="comfortable"
                   class="bg-transparent"
@@ -690,11 +713,17 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
               <v-card v-if="detail.abandonedCarts.length" flat border rounded="lg">
                 <v-data-table
                   :headers="visibleCartHeaders"
-                  :items="detail.abandonedCarts"
+                  :items="abandonedCarts"
                   items-per-page="10"
                   density="comfortable"
                   class="bg-transparent"
                 >
+                  <template v-slot:item.id="{ item }">
+                    <div class="py-2">
+                      <div>{{ item.id }}</div>
+                      <div class="text-caption text-medium-emphasis">{{ item.items.map((line) => line.name).join(', ') }}</div>
+                    </div>
+                  </template>
                   <template v-slot:item.items="{ item }">
                     {{ item.items.length }} item{{ item.items.length !== 1 ? 's' : '' }}
                   </template>
@@ -861,6 +890,18 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
   text-align: right;
 }
 
+.detail-row-v2__value--id {
+  flex: 0 1 calc(2 * var(--mp-space-64));
+  font-family: var(--mp-fontFamily-mono);
+  font-weight: var(--mp-fontWeight-regular);
+  color: var(--on-surface-muted);
+}
+
+/* The button is as tall as the row's text, so its row is no taller than the others. */
+.detail-row-v2__copy {
+  margin-block: calc(-1 * var(--mp-space-6));
+}
+
 .detail-row-v2__link {
   color: var(--on-surface);
   text-decoration: none;
@@ -890,44 +931,65 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 }
 .dc-dot--on { background: var(--accent-default); }
 
-/* eRFM pairs stack in one column inside the narrow sidebar card. */
+.dc-insights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mp-space-24);
+}
+
+/* eRFM pairs stack in the first of the three columns. */
 .dc-label-value {
   grid-template-columns: 1fr;
   gap: var(--mp-space-12);
 }
 
-/* ── Engagement — quiet stat strip on a soft fill (no box-in-box border) ─── */
+/* ── Engagement figures ─────────────────────────────── */
 .ce-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--mp-space-4);
-  background: var(--surface-secondary);
-  color: var(--on-surface);
-  border-radius: var(--mp-radius-12);
-  padding: var(--mp-space-4);
-}
-
-.ce-stat {
-  padding: var(--mp-space-16);
-}
-
-.ce-stat__value {
-  font-size: var(--mp-fontSize-28);
-  font-weight: var(--mp-fontWeight-bold);
-  line-height: var(--mp-lineHeight-tight);
-  letter-spacing: var(--mp-letterSpacing-tight);
-  color: var(--on-surface);
-  font-variant-numeric: tabular-nums;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mp-space-16);
+  margin: 0 0 var(--mp-space-20);
+  padding-block-end: var(--mp-space-20);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .ce-stat__label {
-  margin-top: var(--mp-space-6);
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
+}
+
+.ce-stat__value {
+  margin: 0;
+  font-size: var(--mp-fontSize-20);
+  font-weight: var(--mp-fontWeight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+
+.ce-stat__rate {
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-regular);
   color: var(--on-surface-muted);
 }
 
 @media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
   .ce-stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dc-insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
+  .detail-row-v2__label {
+    min-width: 0;
+  }
+
+  .detail-row-v2__link {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -968,8 +1030,13 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 }
 
 .ce-event__body {
+  display: flex;
   flex-grow: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-4) var(--mp-space-8);
   min-width: 0;
+  min-height: var(--mp-space-24);
   padding-bottom: var(--mp-space-16);
 }
 
@@ -985,8 +1052,17 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 }
 
 .ce-event__time {
+  margin-inline-start: auto;
   font-size: var(--mp-fontSize-12);
   color: var(--on-surface-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* No room beside the title: the date takes its own line under it. */
+@media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
+  .ce-event__time {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
 }
 </style>

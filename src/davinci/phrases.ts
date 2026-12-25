@@ -14,7 +14,9 @@ function clauses(text: string): string[] {
 }
 
 const EXIT_CLAUSE =
-  /^(?:no|nope|nah|no thanks|no thank you|not now|not right now|(?:maybe )?later|never ?mind|forget (?:it|about it)|cancel(?: (?:it|this|that|the campaign|setup))?|stop(?: (?:it|this|that))?|exit|quit|pause)$/
+  /^(?:no|nope|nah|no thanks|no thank you|not (?:now|yet|today|right now)|(?:maybe )?later|never ?mind|forget (?:it|about it)|cancel(?: (?:it|this|that|the campaign|setup))?|stop(?: (?:it|this|that))?|exit|quit|pause|i(?:'ve| have)? changed my mind|i(?:'m| am) not ready(?: yet)?|(?:please )?(?:don't|do not) (?:draft|create|make|save|do|send|start|continue)(?: (?:it|this|that|anything|the (?:draft|campaign)|a (?:draft|campaign)))?(?: yet)?|i (?:don't|do not) (?:want|need) (?:it|this|that|one|(?:a|the|this) campaign)(?: (?:anymore|any more|now|right now|after all))?)$/
+/** Said along with a no: "no, thanks" is one, "thanks" alone is not. */
+const EXIT_MANNERS = /^(?:thanks?|thank you|thanks anyway|sorry|please)$/
 
 /**
  * The message IS an exit ("never mind", "No thanks, cancel it") — every clause is
@@ -23,7 +25,7 @@ const EXIT_CLAUSE =
  */
 export function isFlowExit(text: string): boolean {
   const parts = clauses(text)
-  return parts.length > 0 && parts.every((part) => EXIT_CLAUSE.test(part))
+  return parts.some((part) => EXIT_CLAUSE.test(part)) && parts.every((part) => EXIT_CLAUSE.test(part) || EXIT_MANNERS.test(part))
 }
 
 const DECLINE_REST =
@@ -40,11 +42,11 @@ export function isDecline(text: string): boolean {
 }
 
 // Dictation drops commas, so the small words around a goodbye are allowed inside one clause ("okay thanks that's all for now").
-const SIGN_OFF_LEAD = '(?:(?:ok(?:ay)?|alright|all right|great|perfect|thanks?(?: you)?|thank you|cheers)\\s+)*'
+const SIGN_OFF_LEAD = '(?:(?:no|nope|ok(?:ay)?|alright|all right|great|perfect|thanks?(?: you)?|thank you|cheers)\\s+(?:da ?vinci\\s+)?)*'
 const SIGN_OFF_TAIL = '(?:\\s+(?:thanks?(?: you)?|thank you|for now|for today|da ?vinci))*'
 const THANKS = new RegExp(`^${SIGN_OFF_LEAD}(?:ok(?:ay)?|great|perfect|thanks?(?: you)?|thank you|cheers)(?:\\s+(?:a lot|so much|very much))?(?:\\s+da ?vinci)?$`)
 const SIGN_OFF = new RegExp(
-  `^${SIGN_OFF_LEAD}(?:(?:that'?s|that is|that will be|that'll be) (?:all|it|everything)|good ?bye|bye(?: bye)?|see you(?: later)?|talk (?:to you )?later|i'?m (?:done|finished)|we'?re (?:done|finished)|stop listening|end (?:the )?(?:conversation|session|call))${SIGN_OFF_TAIL}$`,
+  `^${SIGN_OFF_LEAD}(?:(?:that'?s|that is|that will be|that'll be) (?:all|it|everything)|good ?bye|bye(?: bye)?|see you(?: later)?|talk (?:to you )?later|(?:i'?m|i am|we'?re|we are) (?:all )?(?:done|finished)|(?:that'?s|that is) enough|nothing else|no more questions|(?:you can |please )?stop (?:now|listening|talking)|end (?:the )?(?:conversation|session|call))${SIGN_OFF_TAIL}$`,
 )
 
 /**
@@ -55,7 +57,7 @@ const SIGN_OFF = new RegExp(
 export function isSignOff(text: string): boolean {
   if (/\?\s*$/.test(text.trim())) return false
   const parts = clauses(text)
-  return parts.some((part) => SIGN_OFF.test(part)) && parts.every((part) => SIGN_OFF.test(part) || THANKS.test(part))
+  return parts.some((part) => SIGN_OFF.test(part)) && parts.every((part) => SIGN_OFF.test(part) || THANKS.test(part) || /^(?:no|nope)$/.test(part))
 }
 
 const AFFIRM =

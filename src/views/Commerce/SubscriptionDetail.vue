@@ -7,6 +7,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useRenewalCharge } from '@/composables/useRenewalCharge'
 import { useToast } from '@/composables/useToast'
+import { productPicture } from '@/utils/productPicture'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import { localDateKey } from '@/maropay/model'
 import { addressProblems, countryName, regionRequired } from '@/storefront/addressRules'
@@ -480,7 +481,7 @@ function confirmCancel(): void {
           <MpSectionHeader title="Subscription" :heading-level="2" />
           <div class="d-flex align-center ga-3 mb-4">
             <v-avatar :size="48" rounded="lg" class="border flex-shrink-0" color="surface-variant">
-              <v-img v-if="product?.imageUrls?.length" :src="product.imageUrls[0]" alt="" cover />
+              <v-img v-if="product && productPicture(product)" :src="productPicture(product)" alt="" cover />
               <v-icon v-else size="20">package</v-icon>
             </v-avatar>
             <div class="min-width-0">

@@ -24,8 +24,10 @@ if (typeof window !== 'undefined') {
   })
 }
 
-recoverFromStaleChunks(router, () => {
-  useToast().error('This page couldn’t load. Refresh to try again, or go back.', { title: 'Something went wrong' })
+recoverFromStaleChunks(router, (what) => {
+  if (what === 'gone') useToast().error('This page couldn’t load. Refresh to try again, or go back.', { title: 'Something went wrong' })
+  else if (what === 'offline') useToast().warning('Try again once you’re connected. Nothing on this page was lost.', { title: 'You’re offline' })
+  else useToast().warning('A part of this page couldn’t load. Save your work, then refresh the page.', { title: 'Something is missing' })
 })
 
 registerPlugins(app)
