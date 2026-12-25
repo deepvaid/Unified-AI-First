@@ -440,3 +440,8 @@ test('a size chart is a page of the shop, not a chart on a dashboard', () => {
     assert.deepEqual(route, { lane: 'navigate', places: ['products/size-charts'] }, text)
   }
 })
+
+test('an average a day is one figure, and "by day" is a chart', () => {
+  for (const text of ['average daily revenue last month', 'what is the average daily revenue in november', 'average revenue per day last month']) assert.deepEqual(routePrompt(text, ctx({ onDashboard: false })), { lane: 'intent', intent: 'revenue' }, text)
+  assert.equal(routePrompt('show me revenue by day', ctx({ onDashboard: false })).lane, 'widget')
+})

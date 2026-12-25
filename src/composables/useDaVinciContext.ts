@@ -87,17 +87,12 @@ export function useDaVinciContext() {
     const activeProducts = commerce.products.filter((product) => product.status !== 'Archived')
     const lowStock = lowOnStock(commerce.products)
     const outOfStock = activeProducts.filter((product) => product.inventory === 0)
-    // A product counts all its variants together here, each SKU for itself on the Inventory page an answer
-    // links to: with both counts, and what each one counts, an answer cannot pass one off as the other.
-    const skus = (status: string) => count(commerce.inventory.filter((item) => item.status === status).length)
-    const lowSkuProducts = new Set(commerce.inventory.filter((item) => item.status === 'Low Stock').map((item) => /^product-(\d+)-/.exec(String(item.id))?.[1] ?? item.id)).size
+    // One count of each, by product. With the Inventory page's own counts beside them, by size and color, "16 SKUs out
+    // of stock" was told as "16 products".
+    const few = (products: typeof lowStock, name: (product: (typeof lowStock)[number]) => string) =>
+      products.length ? `${count(products.length)}: ${products.slice(0, 3).map(name).join(', ')}${products.length > 3 ? ` +${products.length - 3} more` : ''}` : 'none'
     lines.push(
-      `Catalog: ${count(activeProducts.length)} products; products low on stock (<${LOW_STOCK_THRESHOLD} units over all variants): ${
-        lowStock.length
-          ? `${count(lowStock.length)}: ` + lowStock.slice(0, 3).map((product) => `${product.name} (${product.inventory})`).join(', ') +
-            (lowStock.length > 3 ? ` +${lowStock.length - 3} more` : '')
-          : 'none'
-      }; products out of stock: ${count(outOfStock.length)}. The Inventory page counts SKUs, each variant on its own: ${skus('Low Stock')} SKUs low, across ${count(lowSkuProducts)} products, ${skus('Out of Stock')} out of stock. The two low counts are different lists: never say one is made of the other or belongs to it. Always say whether a stock count is products or SKUs, and give both low counts when sending the merchant to Inventory`,
+      `Catalog: ${count(activeProducts.length)} products; products low on stock (<${LOW_STOCK_THRESHOLD} units over all variants): ${few(lowStock, (product) => `${product.name} (${product.inventory})`)}; products out of stock: ${few(outOfStock, (product) => product.name)}. The Inventory page lists every size and color on its own, so it shows more lines than there are products. No page splits revenue by product or category; the dashboard's Sales by product name widget shows the best sellers`,
     )
 
     const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed').length

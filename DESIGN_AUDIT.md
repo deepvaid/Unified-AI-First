@@ -5999,6 +5999,8 @@ After the round above went live, reviewers used it the way a merchant would. Eac
   calls go too far.
 - **The app bar on a narrow phone:** Quick create gives way to the trial chip up to 400 px (without the chip, at
   344 px and below).
+- **Stock is told to the advisor once, by product** (`useDaVinciContext.ts`), with the first names. With the Inventory page's
+  count by size and color beside it, one was passed off as the other.
 
 
 ## Da Vinci: useful first — 2026-12-25

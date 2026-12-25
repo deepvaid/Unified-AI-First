@@ -126,12 +126,14 @@ export function useDaVinciJobs() {
       : named.by === 'customer' ? `I can’t find an order from a customer called ${named.name}. Check the spelling, or give me the order number.`
         : 'There are no orders in this account yet.'
 
-  /** "2 customers are called Olivia Murphy. ", when the orders are not all one person's. */
-  function sameName(orders: Order[], named: OrderNamed): string {
-    if (named.by !== 'customer' || new Set(orders.map(({ customer }) => customer.email)).size < 2) return ''
-    const names = new Set(orders.map(({ customer }) => customer.name))
+  /** "3 customers called Willa have an order that can still be cancelled", when the orders are not all one person's. */
+  function whichOf(orders: Order[], named: OrderNamed, verb: 'refund' | 'cancel'): string {
     const people = new Set(orders.map(({ customer }) => customer.email)).size
-    return `${people} customers are called ${names.size === 1 ? orders[0]!.customer.name : named.name.replace(/(^|[ -])\p{Ll}/gu, (letter) => letter.toUpperCase())}${named.latest ? ', here with the last order of each' : ''}. `
+    const done = verb === 'refund' ? 'refunded' : 'cancelled'
+    if (named.by !== 'customer' || people < 2) return `Which one should I ${verb}? These can still be ${done}.`
+    const names = new Set(orders.map(({ customer }) => customer.name))
+    const name = names.size === 1 ? orders[0]!.customer.name : named.name.replace(/(^|[ -])\p{Ll}/gu, (letter) => letter.toUpperCase())
+    return `${people} customers called ${name} have an order that can still be ${done}${named.latest ? ', and this is the last one of each' : ''}. Which one should I ${verb}?`
   }
 
   function severalOrders(orders: Order[], reply: string, act: (order: Order) => JobAct, named?: string): DvIntentResult {
@@ -157,10 +159,10 @@ export function useDaVinciJobs() {
   function findOrder(named: OrderNamed): DvIntentResult {
     const orders = ordersNamed(named)
     const [order] = orders
-    // "Orders from Texas", "from our Berlin store": no customer, and the page can filter by it.
-    if (!order && named.by === 'customer' && !named.latest) {
-      return show(`I find orders by their number or their customer, and no customer is called ${named.name}. For a place, a store or a date, use the filters in Sales Orders.`, {
-        icon: 'package-search', title: 'Sales Orders', subtitle: 'Filter by status, channel, store or date',
+    // "Orders from Texas", "from our Berlin store": no customer. The page has filters, but none for a place or a date.
+    if (!order && named.by === 'customer') {
+      return show(`I find orders by their number or their customer, and no customer is called ${named.name}. In Sales Orders you can filter them by status, payment and sales channel.`, {
+        icon: 'package-search', title: 'Sales Orders', subtitle: 'Filter by status, payment or sales channel',
         button: { label: 'Open Sales Orders', does: 'open', act: { kind: 'open-page', routeName: 'SalesOrders' } }, state: 'open',
       })
     }
@@ -213,7 +215,7 @@ export function useDaVinciJobs() {
     // Orders that were sent free have no shipping to give back.
     const paidShipping = (order: Order) => !refund || ask.part !== 'shipping' || parseFloat(order.shipping) > 0
     const possible = orders.filter((order) => (refund ? refundState(order) : commerce.cancelStateOf(order)).allowed && (orders.length === 1 || paidShipping(order)))
-    if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `${sameName(possible, ask.order)}Which one should I ${verb}? These can still be ${refund ? 'refunded' : 'cancelled'}.${ask.unclear ? ` I refund an amount, not single items: you set it on the order’s page.` : ''}`, act, ask.order.by === 'customer' ? ask.order.name : undefined)
+    if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `${whichOf(possible, ask.order, verb)}${ask.unclear ? ` I refund an amount, not single items: you set it on the order’s page.` : ''}`, act, ask.order.by === 'customer' ? ask.order.name : undefined)
     const order = possible[0] ?? orders[0]!
     const state = refund ? refundState(order) : commerce.cancelStateOf(order)
     if (!state.allowed) {
@@ -316,16 +318,19 @@ export function useDaVinciJobs() {
     const unused = [...ask.unused, ...(ask.freeShipping ? ['free shipping'] : [])]
     const leftOut = unused.length ? ` I left out ${unused.map((words) => `“${words}”`).join(' and ')}: a coupon made here works on every order.` : ''
     if (ask.code && taken(ask.code)) return askFor('code', said, `The code ${ask.code} is already in use. Which code should it be instead?`)
+    // "Until December 20", said on the 24th: a day that has passed is next year's, and that is said.
+    const passed = ask.ends && !/\b(?:20\d\d|years?)\b/i.test(said) && (parseLocalDateKey(ask.ends).getTime() - Date.now()) / 86_400_000 > 300
+    const nextYears = passed ? ` That day has passed this year, so it ends on ${day(ask.ends!)}.` : ''
     // Offered where coupons are used at a checkout of the shop's own.
     const channels = ['Online Store']
     const input: PromotionInput = {
-      title: `${off}${ask.ends ? ` until ${shortDate(parseLocalDateKey(ask.ends))}` : ''}`,
+      title: `${off}${ask.ends ? ` until ${ask.ends.slice(0, 4) === isoDate(new Date()).slice(0, 4) ? shortDate(parseLocalDateKey(ask.ends)) : day(ask.ends)}` : ''}`,
       method: 'Order', mechanism: 'Code', code, discountType: type, value,
       salesChannels: channels, startDate: ask.starts, endDate: ask.ends ?? undefined, status: 'Active', limit: ask.limit,
     }
     const check = `Check it, then press Create coupon. It is active ${ask.starts > isoDate(new Date()) ? `from ${day(ask.starts)}` : 'as soon as you do'}.`
     return show(
-      `Here is the coupon.${leftOut} ${check}`,
+      `Here is the coupon.${leftOut}${nextYears} ${check}`,
       {
         title: input.title,
         coupon: {

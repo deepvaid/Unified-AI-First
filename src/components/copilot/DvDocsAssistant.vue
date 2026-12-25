@@ -128,6 +128,7 @@ onBeforeUnmount(() => abort?.abort())
             color="primary"
             variant="flat"
             type="submit"
+            @click.stop
             :disabled="!draft.trim() || loading"
             aria-label="Send question"
           />
