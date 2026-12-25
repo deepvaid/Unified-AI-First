@@ -65,6 +65,8 @@ function clearAllFilters() {
   filterStatus.value = []
 }
 
+// A draft has no send date, so it is in no report.
+const empty = computed(() => !store.campaigns.some((c) => c.sentDate))
 const filteredCampaigns = computed(() =>
   store.campaigns.filter(
     (c) =>
@@ -117,9 +119,9 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Campaign Reports"
-      :subtitle="`${store.campaigns.length} campaigns. Open and click rates are out of the emails delivered.`"
+      :subtitle="empty ? undefined : `${store.campaigns.length} ${store.campaigns.length === 1 ? 'campaign' : 'campaigns'}. Open and click rates are out of the emails delivered.`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
@@ -127,6 +129,7 @@ function exportCsv() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterStatus"
         :quick-filter="filterStatusQuickFilter"
         v-model:search="search"
@@ -137,6 +140,16 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="6" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        title="No campaign reports yet"
+        description="Opens, clicks and revenue for each email campaign show here once it is sent."
+        action-label="New campaign"
+        action-icon="plus"
+        @action="$router.push({ name: 'CreateCampaign', params: $route.params })"
+      />
 
       <v-data-table
         v-else

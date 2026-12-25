@@ -2,6 +2,7 @@
 // What is scheduled or running in the account and not done yet: the email and text campaigns that
 // wait for their time or are being sent. A job leaves the list when it is done.
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -13,6 +14,7 @@ import { useSmsStore } from '@/stores/useSms'
 import { shortDate } from '@/utils/displayDate'
 
 const accounts = useAccountsStore()
+const router = useRouter()
 const campaigns = useCampaignsStore()
 const sms = useSmsStore()
 
@@ -53,13 +55,14 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
 
     <v-card variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="jobs.length"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         search-placeholder="Search jobs"
         :headers="headers"
         :total-count="shown.length"
       />
-      <v-data-table :headers="visibleHeaders" :items="shown" item-value="id" density="comfortable" :items-per-page="10" hover aria-label="Background jobs">
+      <v-data-table v-if="jobs.length" :headers="visibleHeaders" :items="shown" item-value="id" density="comfortable" :items-per-page="10" hover aria-label="Background jobs">
         <template #item.name="{ item }">
           <RouterLink class="mp-link" :to="{ name: item.page, params: { accountId: accounts.activeId } }">{{ item.name }}</RouterLink>
         </template>
@@ -70,14 +73,19 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
         <template #no-data>
-          <MpEmptyState
-            icon="list-checks"
-            :heading-level="3"
-            :title="jobs.length ? 'No jobs match' : 'Nothing is running'"
-            :description="jobs.length ? 'Try another name.' : 'Scheduled campaigns show here until they are sent.'"
-          />
+          <MpEmptyState icon="list-checks" :heading-level="3" title="No jobs match" description="Try another name." />
         </template>
       </v-data-table>
+
+      <MpEmptyState
+        v-else
+        icon="list-checks"
+        :heading-level="3"
+        title="Nothing is running"
+        description="Scheduled campaigns show here until they are sent."
+        :action-label="accounts.hasSubscription('marketing') ? 'Go to campaigns' : undefined"
+        @action="router.push({ name: 'EmailCampaigns', params: { accountId: accounts.activeId } })"
+      />
     </v-card>
   </div>
 </template>

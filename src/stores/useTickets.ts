@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { TicketChannel, TicketFolder, TicketPriority, TicketStatus } from '@/service/model'
 import { hasDraftContent, type ComposerMode, type TicketDraft } from '@/service/drafts'
-import { changedTickets, draftsKey, readDesk, readDrafts, serviceKey, withKeptTickets, writeDrafts, writeService } from '@/service/storage'
+import { changedTickets, draftsKey, readDesk, readDrafts, serviceKey, withKeptTickets, withoutOpenedSamples, writeDrafts, writeService } from '@/service/storage'
 import { nextInTurn } from '@/service/replies'
 import { emptyTicketFilters, moveView as moveSavedView, viewsWithout } from '@/service/ticketFilters'
 import { browserStorage } from '@/stores/demoKeep'
 import { keepPerAccount } from '@/stores/serviceKeep'
+import { usePlgStore } from '@/stores/usePlg'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
@@ -330,6 +331,8 @@ export const useTicketsStore = defineStore('tickets', () => {
   ])
 
   const samples = sampleTickets()
+  /** An account someone signed up for has only the tickets made in it. */
+  const samplesOf = (accountId: string) => (usePlgStore().signedUp(accountId) ? [] : samples)
   const tickets = ref<Ticket[]>([])
 
   const activeTicketId = ref(0)
@@ -342,6 +345,12 @@ export const useTicketsStore = defineStore('tickets', () => {
     { name: 'From the webstore', inboxId: 'orders', filters: { ...emptyTicketFilters(), channel: ['Webstore'] } },
   ]
   const customViews = ref<SavedTicketView[]>([])
+  function viewsOf(accountId: string, kept: SavedTicketView[] | null): SavedTicketView[] {
+    if (!usePlgStore().signedUp(accountId)) return kept ?? sampleViews()
+    // Views kept before 25 December 2026 have the samples among them.
+    const sample = sampleViews().map(view => JSON.stringify(view))
+    return (kept ?? []).filter(view => !sample.includes(JSON.stringify(view)))
+  }
 
   /** The reply, forward or note open on a ticket, by ticket id. One with nothing in it is dropped when its ticket is left. */
   const drafts = ref<Record<number, TicketDraft>>({})
@@ -356,11 +365,13 @@ export const useTicketsStore = defineStore('tickets', () => {
     state: () => [tickets.value, customViews.value],
     load: accountId => {
       const kept = readDesk(browserStorage(), accountId)
-      tickets.value = withKeptTickets(structuredClone(samples), kept.tickets)
-      customViews.value = kept.views ?? sampleViews()
+      tickets.value = usePlgStore().signedUp(accountId)
+        ? withoutOpenedSamples(kept.tickets, samples)
+        : withKeptTickets(structuredClone(samples), kept.tickets)
+      customViews.value = viewsOf(accountId, kept.views)
     },
     save: accountId => writeService(browserStorage(), accountId, {
-      desk: { tickets: changedTickets(tickets.value, samples), views: customViews.value },
+      desk: { tickets: changedTickets(tickets.value, samplesOf(accountId)), views: customViews.value },
     }),
   })
   const draftsWithContent = () => Object.fromEntries(Object.entries(drafts.value)
@@ -517,6 +528,13 @@ export const useTicketsStore = defineStore('tickets', () => {
     customViews.value = customViews.value.filter(v => v.inboxId !== fromId)
   }
 
+  /** Tickets in none of the account's inboxes (made before it had one, or theirs is gone) go to this one. */
+  function moveLooseTo(inboxId: string, inboxIds: readonly string[]) {
+    tickets.value.forEach(t => { if (!inboxIds.includes(t.inboxId)) t.inboxId = inboxId })
+    // A saved view of an inbox that is gone is still the merchant's: it goes under All inboxes.
+    customViews.value.forEach(view => { if (view.inboxId !== 'all' && !inboxIds.includes(view.inboxId)) view.inboxId = 'all' })
+  }
+
   /** Types, tags and agents are referenced by name: a rename follows into tickets (an agent's messages too) and saved views. */
   function renameValue(kind: 'type' | 'tag' | 'agent', from: string, to: string) {
     const swap = (list: string[]) => list.map(v => (v === from ? to : v))
@@ -667,6 +685,7 @@ export const useTicketsStore = defineStore('tickets', () => {
     markSpam,
     markNotSpam,
     moveInbox,
+    moveLooseTo,
     renameValue,
     removeValue,
     linkOrder,

@@ -147,10 +147,12 @@ const canShip = (item: FulfillmentQueueItem) => shipState(item).allowed
 const awaiting = computed(() => fulfillments.value.filter(canShip).length)
 /** Never sent, and not going to be: the chips count these too, so the page says how many there are. */
 const stopped = computed(() => fulfillments.value.filter((f) => !canShip(f) && !hasLeft(f.status)).length)
-const subtitle = computed(() => [
+/** Nothing to pack or ship yet: no counts, filters or exports of nothing. */
+const none = computed(() => !fulfillments.value.length)
+const subtitle = computed(() => (none.value ? undefined : [
   `${awaiting.value} fulfillment${awaiting.value === 1 ? '' : 's'} still to ship`,
   ...(stopped.value ? [`${stopped.value} stopped because the order was cancelled or refunded`] : []),
-].join(' · '))
+].join(' · ')))
 
 // Ship dialog (row + bulk) with optional tracking number
 const shipDialog = ref(false)
@@ -207,7 +209,7 @@ function exportFulfillments() {
       title="Fulfillment"
       :subtitle="subtitle"
     >
-      <template #actions>
+      <template v-if="!none" #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportFulfillments">Export</v-btn>
         <v-btn variant="outlined" prepend-icon="printer" class="text-none" @click="printPackingSlips">Print Packing Slips</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="truck" class="text-none" :disabled="selected.length === 0" @click="askShip([...selected])">Mark Shipped{{ selected.length > 0 ? ` (${selected.length})` : '' }}</v-btn>
@@ -215,7 +217,7 @@ function exportFulfillments() {
     </MpPageHeader>
 
     <!-- Status Summary Chips — colour-coded + click to filter -->
-    <div class="d-flex gap-2 flex-wrap">
+    <div v-if="!none" class="d-flex gap-2 flex-wrap">
       <v-chip
         v-for="s in FULFILLMENT_QUEUE_STATUSES"
         :key="s"
@@ -233,6 +235,7 @@ function exportFulfillments() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!none"
         v-model:quick-filter-value="locationFilter"
         :quick-filter="locationQuickFilter"
         v-model:search="search"
@@ -264,6 +267,8 @@ function exportFulfillments() {
         v-model="selected"
         :headers="visibleHeaders"
         :items="shownFulfillments"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         :search="search"
         no-filter
         item-value="id"
@@ -347,8 +352,8 @@ function exportFulfillments() {
             :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
             illustration="empty-orders"
             icon="truck"
-            :title="search || activeFilterEntries.length ? 'No fulfillments match' : 'No fulfillments found'"
-            :description="search || activeFilterEntries.length ? 'Try a different search term or clear the filters.' : 'Fulfillment orders will appear here once customers place orders.'"
+            :title="search || activeFilterEntries.length ? 'No fulfillments match' : 'Nothing to ship yet'"
+            :description="search || activeFilterEntries.length ? 'Try a different search term or clear the filters.' : 'Each order your customers place appears here, ready to pack and ship.'"
           />
         </template>
       </v-data-table>

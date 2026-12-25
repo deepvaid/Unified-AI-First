@@ -4,12 +4,14 @@ import { browserStorage, keepInBrowser } from './demoKeep'
 import { totalStock } from '@/storefront/catalog'
 import { slotAt } from '@/storefront/demoStorage'
 import { lineImage } from '@/storefront/shopperOrders'
-import { locations } from '@/commerce/stockLocations'
+import { HOME_WAREHOUSE, locations } from '@/commerce/stockLocations'
 import { demoBarcode } from '@/commerce/barcode'
 import { CATALOGUE } from '@/business/catalogue'
 import { productPicture } from '@/utils/productPicture'
 import { canPost, canSubmit, difference, isGone, isOpen, linesToPost, overlappingCounts, reopen, snapshot, stockStatus, submit, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
 import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/stocktake'
+import { usePlgStore } from './usePlg'
+import { useSalesChannelsStore } from './useSalesChannels'
 import { adjustmentRequest, requestProblem } from '@/commerce/stockAdjustment'
 import { isWebOrderStock, kitUnits, madeFromParts, orderItems, pickUnits, stockedVariant } from '@/commerce/webOrderStock'
 import type { TakenUnits, WebOrderStock } from '@/commerce/webOrderStock'
@@ -60,7 +62,8 @@ function posStock(sku: string, location: string) {
 
 // Like the shared Commerce catalogue and Retail price list, this ledger belongs to
 // the demo browser. Storefront variants already persist in their channel's product slot.
-export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry[]>) {
+// `madeHere` marks what is counted or moved in an account someone signed up for as that account's.
+export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry[]>, madeHere: () => { accountId?: string }) {
   const slot = slotAt('mp.commerce.inventory.v1', browserStorage(), validLedger)
   const ledger = ref<Ledger>(slot.load() ?? { balances: {}, counts: [], history: [] })
   keepInBrowser(slot, () => ledger.value, saved => {
@@ -98,6 +101,10 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     }
   }, { immediate: true })
 
+  /** A product of an account someone signed up for: none of it is in the demo company's stores and warehouses. */
+  const isOwn = (p: Product) => !!p.accountId || !!p.channelIds?.some(id =>
+    usePlgStore().signedUp(useSalesChannelsStore().channels.find(channel => channel.id === id)?.accountId ?? ''))
+
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
     function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, cost?: number, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku), productId?: number) {
@@ -115,12 +122,15 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           if (!v.manageInventory) continue
           const split = byLocation(v.stock)
           const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
-          add(variantKey(p, v), variantName(p, v), v.sku || p.sku, p.category, catalogue && primary in split ? primary : Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || catalogue?.cost, catalogue?.incoming, lineImage(p, { sku: v.sku, variantId: v.id }), gtin, p.id)
+          add(variantKey(p, v), variantName(p, v), v.sku || p.sku, p.category, catalogue && primary in split ? primary : Object.keys(split)[0] ?? (isOwn(p) ? HOME_WAREHOUSE : warehouses[0]!.id), split, Number(v.costPrice) || catalogue?.cost, catalogue?.incoming, lineImage(p, { sku: v.sku, variantId: v.id }), gtin, p.id)
         }
       } else {
         const saved = keptStock(p)
-        const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, productPicture(p), undefined, p.id)
+        const kept = saved && totalUnits(saved) === p.inventory ? saved : undefined
+        if (isOwn(p)) {
+          const split = kept && !locations.some(l => l.id in kept) ? kept : { [HOME_WAREHOUSE]: p.inventory }
+          add(key(p), p.name, p.sku, p.category, Object.keys(split)[0] ?? HOME_WAREHOUSE, split, undefined, 0, productPicture(p), undefined, p.id)
+        } else add(key(p), p.name, p.sku, p.category, primary, kept ?? splitStock(p.inventory, i, primary), CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, productPicture(p), undefined, p.id)
         if (madeFromParts(p)) rows[rows.length - 1]!.fromParts = true
       }
     }
@@ -170,7 +180,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       // What nobody has counted yet is expected to be what is there now.
       if (before !== after) for (const line of countsOf(row.id, location)) if (line.counted === null) line.expected = after
       if (before !== after) ledger.value.history.unshift({
-        at: new Date().toISOString(), item: row.id, actor, location, before, after, sku: row.sku, name: row.name, reason, reference, ...(counted ? { counted } : {}),
+        at: new Date().toISOString(), item: row.id, actor, location, before, after, sku: row.sku, name: row.name, reason, reference, ...(counted ? { counted } : {}), ...madeHere(),
       })
     }
   }
@@ -230,7 +240,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     const row = inventoryById.value.get(id)
     if (requestProblem(ledger.value.counts, row, location, qty, reason)) return ''
     const take = adjustmentRequest(nextId(), row!, location, qty, by, reason, comment, new Date().toISOString(), ledger.value.history.length)
-    ledger.value.counts.unshift(take)
+    ledger.value.counts.unshift({ ...take, ...madeHere() })
     return take.id
   }
   /** What a product keeps stock of: the product itself, or each of its variants. A kit made from its parts keeps none. */
@@ -281,7 +291,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     if (!location || !rows.length || overlappingCounts(ledger.value.counts, location, rows).length) return ''
     const id = nextId()
     ledger.value.counts.unshift({ id, name: name.trim(), location, scope, blind, owner, started: new Date().toISOString(),
-      status: 'In progress', lines: snapshot(rows, location), note: '' })
+      status: 'In progress', lines: snapshot(rows, location), note: '', ...madeHere() })
     return id
   }
   function postStocktake(id: string, actor: string) {
@@ -338,7 +348,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     if (!row) return
     const held = row.stockByLocation[location] ?? 0
     ledger.value.history.unshift({ at: new Date().toISOString(), item: id, actor, location, before: held, after: held, sku: row.sku, name: row.name,
-      reason: `Sold ${units} more than in stock. Recount it.`, reference })
+      reason: `Sold ${units} more than in stock. Recount it.`, reference, ...madeHere() })
   }
   /** A sale took fewer units than were sold: the system held too few, so a count that found more cannot just add them. */
   function soldBeyond(id: string, location: string) {
@@ -416,7 +426,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   function productStock(product: Product) {
     const row = inventoryById.value.get(key(product))
-    if (!row) return { 'Main Warehouse': product.inventory }
+    if (!row) return { [HOME_WAREHOUSE]: product.inventory }
     return Object.fromEntries(Object.entries(row.stockByLocation).map(([id, qty]) => [locationName(id), qty]))
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.

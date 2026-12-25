@@ -25,6 +25,7 @@ const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useDemoTourNav, useDemoTourStore } = await import('@/stores/useDemoTour')
 const { useMerchandisingStore } = await import('@/stores/useMerchandising')
 const { usePlgStore } = await import('@/stores/usePlg')
+const { useProfitStore } = await import('@/stores/useProfit')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { storefrontProducts } = await import('@/views/Storefront/storefrontCatalog')
 const { useCommerceStore } = await import('@/stores/useCommerce')
@@ -203,4 +204,25 @@ test('its buttons leave the sample trial before it goes, and never a trial of th
   assert.equal(went[0]!.params.accountId, mine)
   assert.equal(accounts.activeId, mine)
   assert.equal(tour.progress, null)
+})
+
+test('the profit tour fills in no sample costs for an account someone signed up for', () => {
+  const tour = useDemoTourStore()
+  const accounts = useAccountsStore()
+  const profit = useProfitStore()
+  const costsAfterTour = (accountId: string) => {
+    accounts.switchTo(accountId)
+    profit.clearCosts()
+    tour.offer('profit')
+    tour.start()
+    while (tour.step?.id !== 'net-income') tour.next()
+    const { note } = tour
+    tour.end()
+    return { ...profit.inputs, note }
+  }
+  const mine = usePlgStore().createTrialAccount({ firstName: '', lastName: '', email: 'me@example.com', companyName: 'Mine', ownerName: null })
+  const own = costsAfterTour(mine)
+  assert.deepEqual([own.operating, own.taxRatePct, own.note], [null, null, ''])
+  const demo = costsAfterTour('2000290')
+  assert.ok(demo.operating && demo.note)
 })

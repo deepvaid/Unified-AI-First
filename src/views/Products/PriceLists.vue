@@ -142,7 +142,7 @@ function doDelete() {
     <MpPageHeader
       eyebrow="Commerce"
       title="Price lists"
-      :subtitle="`${store.pricingConfigurations.filter(p => p.status === 'Active').length} active of ${store.pricingConfigurations.length}`"
+      :subtitle="store.pricingConfigurations.length ? `${store.pricingConfigurations.filter(p => p.status === 'Active').length} active of ${store.pricingConfigurations.length}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="createConfig">
@@ -153,6 +153,7 @@ function doDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.pricingConfigurations.length"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         v-model:search="search"
@@ -181,6 +182,8 @@ function doDelete() {
         v-else
         :headers="visibleHeaders"
         :items="filtered"
+        :hide-default-header="!store.pricingConfigurations.length"
+        :hide-default-footer="!store.pricingConfigurations.length"
         :items-per-page="10"
         hover
         density="comfortable"

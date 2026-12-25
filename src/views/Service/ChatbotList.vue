@@ -136,7 +136,7 @@ function doCreate() {
       </template>
     </MpPageHeader>
 
-    <MpFilterTabs v-if="hasChatbotAccess" v-model="tab" :tabs="filterTabs" aria-label="Filter chatbots by status" controls-id="chatbots-table" />
+    <MpFilterTabs v-if="hasChatbotAccess && active.length" v-model="tab" :tabs="filterTabs" aria-label="Filter chatbots by status" controls-id="chatbots-table" />
 
     <MpAlert v-if="hasChatbotAccess && limitReached" tone="warning">
       {{ usage.limit === 0 ? 'Your plan doesn’t include new chatbots.' : 'You’ve used all the chatbots on your plan.' }}
@@ -162,6 +162,7 @@ function doCreate() {
 
     <v-card v-else id="chatbots-table" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="active.length"
         v-model:search="search"
         title="Chatbots"
         search-placeholder="Search by store or URL..."

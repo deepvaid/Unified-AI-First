@@ -11,6 +11,7 @@ import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { matchingRows } from '@/utils/matchingCount'
@@ -18,6 +19,7 @@ import { matchingRows } from '@/utils/matchingCount'
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const { orders } = useAccountRecords(() => route.params.accountId as string)
 const toast = useToast()
 const search = ref('')
 const filterCourier = ref<string[]>([])
@@ -51,12 +53,13 @@ const filterCourierQuickFilter = {
 // Dispatched = it has left, by the fulfillment status and courier its own page shows (order.status carries the
 // sales state, not dispatch). A sale at the register is "Shipped" too, over the counter: no courier took it, so
 // it is not a dispatch.
+const isDispatched = (o: Order): boolean => o.channelType !== 'offline_store' && hasLeft(store.shownFulfillmentOf(o).status)
+const empty = computed(() => !orders.value.some(isDispatched))
 const dispatchedOrders = computed(() =>
-  store.orders.filter(
+  orders.value.filter(
     (o) =>
-      o.channelType !== 'offline_store' &&
       isWithinRange(o.date, dateRange.value) &&
-      hasLeft(store.shownFulfillmentOf(o).status) &&
+      isDispatched(o) &&
       (filterCourier.value.length === 0 || filterCourier.value.includes(courierOf(o))),
   ),
 )
@@ -99,9 +102,9 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Dispatched Orders"
-      :subtitle="`${dispatchedOrders.length.toLocaleString('en-US')} dispatched orders`"
+      :subtitle="empty ? undefined : `${dispatchedOrders.length.toLocaleString('en-US')} dispatched ${dispatchedOrders.length === 1 ? 'order' : 'orders'}`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
@@ -109,6 +112,7 @@ function exportCsv() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:quick-filter-value="filterCourier"
         :quick-filter="filterCourierQuickFilter"
         v-model:search="search"
@@ -119,6 +123,15 @@ function exportCsv() {
         @clear-filters="clearAllFilters"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-orders"
+        title="Nothing dispatched yet"
+        description="An order is listed here, with its courier, once it has been shipped."
+        action-label="Go to Sales Orders"
+        @action="$router.push({ name: 'SalesOrders', params: $route.params })"
+      />
 
       <v-data-table
         v-else

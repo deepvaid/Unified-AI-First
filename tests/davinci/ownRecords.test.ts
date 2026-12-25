@@ -76,7 +76,7 @@ test('a new account has none of the demo company’s records, and Da Vinci says 
     assert.deepEqual(answer.cards, [], request)
   }
   assert.match(facts.value, /Orders: none yet/)
-  assert.match(facts.value, /are samples\. Never give their names or figures/)
+  assert.match(facts.value, /0 total, 0 subscribed; no segments yet/)
   assert.doesNotMatch(facts.value, DEMO)
 })
 
@@ -121,7 +121,7 @@ test('what a new account sells is counted, and nothing else', async () => {
   await nextTick()
   const revenue = intents.handle('Revenue today')
   assert.match(revenue.reply, /\$43 across 1 order\b/)
-  assert.match(intents.handle('What was our profit this month?').reply, /can’t work that out for this account yet\. So far it has 1 order, worth \$42\.50/)
+  assert.match(intents.handle('What was our profit this month?').reply, /^Contribution profit this month/)
   assert.match(intents.handle('Compare revenue this month and last month').reply, /Last month there were no orders\./)
   assert.match(intents.handle('What was the best sales day last month?').reply, /^There were no orders last month/)
   assert.match(intents.handle('Average revenue per day in the last 30 days').reply, /\$1\.42 a day/)

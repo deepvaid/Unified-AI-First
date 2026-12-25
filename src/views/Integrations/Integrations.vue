@@ -5,19 +5,23 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import AppMark from '@/components/apps/AppMark.vue'
-import { APPS, CONNECTED_APPS } from '@/navigation/apps'
+import { appsFor } from '@/navigation/apps'
+import { useAccountsStore } from '@/stores/useAccounts'
 
 const route = useRoute()
+const accounts = useAccountsStore()
+const apps = computed(() => appsFor(accounts.signedUp))
+const connected = computed(() => apps.value.filter((a) => a.connected))
 // Clearing the field leaves it null.
 const search = ref<string | null>('')
 const query = computed(() => (search.value ?? '').trim().toLowerCase())
 
-const found = computed(() => APPS.filter((a) => [a.name, a.category, a.desc].some((text) => text.toLowerCase().includes(query.value))))
+const found = computed(() => apps.value.filter((a) => [a.name, a.category, a.desc].some((text) => text.toLowerCase().includes(query.value))))
 const sections = computed(() => (query.value
   ? [{ title: `${found.value.length} ${found.value.length === 1 ? 'result' : 'results'} for “${search.value!.trim()}”`, apps: found.value }]
   : [
-      { title: 'Connected', apps: CONNECTED_APPS },
-      { title: 'Ready to add', apps: APPS.filter((a) => !a.connected) },
+      { title: 'Connected', apps: connected.value },
+      { title: 'Ready to add', apps: apps.value.filter((a) => !a.connected) },
     ]))
 
 // The side menu opens this page at one app (`?app=`): bring its card into view and mark it.
@@ -33,7 +37,7 @@ watch(opened, async (id) => {
   <div class="d-flex flex-column gap-5">
     <MpPageHeader
       title="App Directory"
-      :subtitle="`${CONNECTED_APPS.length} connected · ${APPS.length} available`"
+      :subtitle="connected.length ? `${connected.length} connected · ${apps.length} available` : `${apps.length} apps available`"
     >
       <template #actions>
         <!-- hide-details: a toolbar search with no message of its own, kept flush at control height. -->

@@ -1,17 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { segmentSpecFor } from '../../src/davinci/segmentRequest.ts'
-import { countOwnContacts, type OwnContact } from '../../src/segments/ownCount.ts'
+import { contactsInOwnSegment, type OwnContact } from '../../src/segments/ownCount.ts'
 
 const TODAY = '2026-12-25'
-const never: OwnContact = { email: 'a@oak.example', createdAt: '2026-12-20', orders: [] }
-const once: OwnContact = { email: 'b@gmail.com', createdAt: '2026-06-01', orders: [{ date: '2026-07-01', total: 900 }] }
-const twice: OwnContact = { email: 'c@oak.example', createdAt: '2026-10-01', orders: [{ date: '2026-12-01', total: 40 }, { date: '2026-12-10', total: 60 }] }
+const never: OwnContact = { email: 'a@oak.example', createdAt: '2026-12-20', subscribed: true, orders: [] }
+const once: OwnContact = { email: 'b@gmail.com', createdAt: '2026-06-01', subscribed: true, orders: [{ date: '2026-07-01', total: 900 }] }
+const twice: OwnContact = { email: 'c@oak.example', createdAt: '2026-10-01', subscribed: true, orders: [{ date: '2026-12-01', total: 40 }, { date: '2026-12-10', total: 60 }] }
 
 const count = (request: string, contacts: OwnContact[]) => {
   const { spec } = segmentSpecFor(request, new Date(2026, 11, 25))
   assert.ok(spec, request)
-  return countOwnContacts(spec.model, contacts, TODAY)
+  return contactsInOwnSegment({ nextGen: spec.model }, contacts, TODAY).length
 }
 
 test('a segment holds the contacts that fit it, not a share of them', () => {

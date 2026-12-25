@@ -74,7 +74,7 @@ const links = useServiceLinks()
 const ticket = computed(() => store.find(props.ticketId))
 
 const eyebrow = computed(() =>
-  [ticket.value?.number, ticket.value?.channel, ticket.value && settings.inboxName(ticket.value.inboxId)]
+  [ticket.value?.number, ticket.value?.channel, inbox.value?.name]
     .filter(Boolean)
     .join(' · '),
 )
@@ -781,8 +781,14 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
 
             <!-- Above what scrolls: it says why Send is off. -->
             <MpAlert v-if="draft.mode !== 'Note' && repliesOff" tone="warning" class="mx-3 mt-3 flex-shrink-0">
-              Replies are off for {{ inbox?.name ?? 'this inbox' }}. {{ repliesOff }}
-              <RouterLink :to="links.inbox(accountId, ticket.inboxId, 'emails')" class="mp-link">Open support emails</RouterLink>
+              <template v-if="inbox">
+                Replies are off for {{ inbox.name }}. {{ repliesOff }}
+                <RouterLink :to="links.inbox(accountId, inbox.id, 'emails')" class="mp-link">Open support emails</RouterLink>
+              </template>
+              <template v-else>
+                Replies are off: you have no inbox to send them from yet.
+                <RouterLink :to="links.inboxCreate(accountId)" class="mp-link">Create an inbox</RouterLink>
+              </template>
             </MpAlert>
 
             <!-- Only the middle scrolls: the head row above and the Send row below
@@ -918,6 +924,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
                 label="Tags"
                 multiple
                 chips
+                no-data-text="No tags yet. Create them in Settings › Tags."
                 @update:model-value="setTags"
               >
                 <template #chip="{ item }">

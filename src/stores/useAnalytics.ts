@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { daysToNow, shiftDateKey } from '@/utils/sampleDates'
 import { parseLocalDateKey } from '@/utils/localDate'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useCampaignsStore } from '@/stores/useCampaigns'
-import { useContactsStore } from '@/stores/useContacts'
+import { keepOwnRows } from '@/stores/ownRows'
 import { EMAIL_FLOOR, IN_STORE, SOURCES, emailShareByDay, sourceOf } from '@/business/attribution'
-import { monthlyTotals } from '@/business/series'
+import { monthlyTotals, type MonthTotal } from '@/business/series'
 import { hasResults } from '@/marketing/campaignRules'
 
 // Transactional and test-campaign report rows were dated up to 10 July, so both pages opened empty on
@@ -393,9 +394,10 @@ export interface AbCampaignReport extends ReportMetricCounts {
 }
 
 export const useAnalyticsStore = defineStore('analytics', () => {
-  const commerce = useCommerceStore()
+  const accounts = useAccountsStore()
   const campaigns = useCampaignsStore()
-  const contacts = useContactsStore()
+  // The orders and contacts of the account on screen: the demo company's, or its own when someone signed up for it.
+  const { own, orders, contacts } = useAccountRecords(() => accounts.activeId)
 
   // --- Where each order came from --------------------------------------------
   //
@@ -404,8 +406,10 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   // calls for, and otherwise to one of the ways shoppers find the site. Sales Summary used to show six
   // typed-in channel totals that came to $1.25M beside a dashboard reading $24,530.
   const orderSources = computed(() => {
+    // An account of someone's own has no attribution to go by: a web order there came directly.
+    if (own.value) return new Map(orders.value.map((order) => [order.id, order.channelType === 'offline_store' ? IN_STORE : 'Direct']))
     const dayRevenue: number[] = []
-    for (const order of commerce.orders) {
+    for (const order of orders.value) {
       if (order.channelType === 'offline_store') continue
       const daysAgo = daysAgoOf(order.date)
       if (daysAgo >= 0) dayRevenue[daysAgo] = (dayRevenue[daysAgo] ?? 0) + parseFloat(order.total)
@@ -416,7 +420,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       .filter((send) => send.daysAgo >= 0)
     const emailShare = emailShareByDay(sends, Array.from(dayRevenue, (taken) => taken ?? 0))
     const sources = new Map<number, string>()
-    for (const order of commerce.orders) {
+    for (const order of orders.value) {
       sources.set(order.id, order.channelType === 'offline_store'
         ? IN_STORE
         : sourceOf(order.id, emailShare[daysAgoOf(order.date)] ?? EMAIL_FLOOR))
@@ -431,11 +435,11 @@ export const useAnalyticsStore = defineStore('analytics', () => {
    */
   const returningOrderIds = computed(() => {
     const onRecord = new Map<string, number>()
-    for (const order of commerce.orders) onRecord.set(order.customer.email, (onRecord.get(order.customer.email) ?? 0) + 1)
-    const lifetime = new Map(contacts.contacts.map((contact) => [contact.email, contact.orders]))
+    for (const order of orders.value) onRecord.set(order.customer.email, (onRecord.get(order.customer.email) ?? 0) + 1)
+    const lifetime = new Map(contacts.value.map((contact) => [contact.email, contact.orders]))
     const seen = new Set<string>()
     const returning = new Set<number>()
-    const oldestFirst = [...commerce.orders].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    const oldestFirst = [...orders.value].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
     for (const order of oldestFirst) {
       const email = order.customer.email
       if (!email.includes('@')) continue
@@ -448,7 +452,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   /** Revenue and orders per source for the orders `inPeriod` accepts. */
   function tallyBySource(inPeriod: (dateKey: string) => boolean): Map<string, { revenue: number; orders: number }> {
     const tally = new Map<string, { revenue: number; orders: number }>()
-    for (const order of commerce.orders) {
+    for (const order of orders.value) {
       if (!inPeriod(order.date)) continue
       const source = orderSources.value.get(order.id) ?? 'Direct'
       const row = tally.get(source) ?? { revenue: 0, orders: 0 }
@@ -495,13 +499,29 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   // month for the season (src/business/series.ts). Subscribers are the subscribed contacts who had
   // joined by the end of the month, sends are the campaigns sent in it. It used to be seven typed-in
   // rows, January to July, with revenue of a few thousand dollars.
+  //
+  // An account of someone's own is counted from its records alone: from the month of its first one to
+  // this month, so a first sale shows at once.
+  function ownMonths(): MonthTotal[] {
+    const days = [
+      ...orders.value.map((order) => order.date),
+      ...contacts.value.map((contact) => contact.createdAt),
+      ...campaigns.campaigns.filter(hasResults).map((campaign) => campaign.sentDate),
+    ].filter((day): day is string => !!day)
+    if (!days.length) return []
+    const first = days.reduce((a, b) => (b < a ? b : a)).slice(0, 7)
+    const next = new Date()
+    next.setMonth(next.getMonth() + 1, 1)
+    return monthlyTotals(next).filter(({ month }) => month >= first)
+  }
+
   const chartData = computed<MonthlyRow[]>(() => {
-    const firstOrderDay = commerce.orders.reduce((first, order) => (order.date < first ? order.date : first), '9999-12-31')
-    const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
-    return monthlyTotals(new Date()).map((month) => {
+    const firstOrderDay = orders.value.reduce((first, order) => (order.date < first ? order.date : first), '9999-12-31')
+    const subscribed = contacts.value.filter((contact) => contact.status === 'Subscribed')
+    return (own.value ? ownMonths() : monthlyTotals(new Date())).map((month) => {
       const [year = 0, monthNumber = 1] = month.month.split('-').map(Number)
       const monthEnd = `${month.month}-31`
-      const ordered = firstOrderDay <= `${month.month}-01` ? commerce.orders.filter((order) => order.date.startsWith(month.month)) : null
+      const ordered = own.value || firstOrderDay <= `${month.month}-01` ? orders.value.filter((order) => order.date.startsWith(month.month)) : null
       return {
         date: new Date(year, monthNumber - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
         revenue: ordered ? Math.round(ordered.reduce((sum, order) => sum + parseFloat(order.total), 0)) : month.revenue,
@@ -515,8 +535,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   })
 
   // --- eRFM: recency / frequency / monetary segmentation ---
-  const rfmAnalyzed = ref(48250)
-  const rfmSegments = ref<RfmSegment[]>([
+  const RFM_SEGMENTS: RfmSegment[] = [
     { key: 'champions',   name: 'Champions',           count: 6142, share: 12.7, avgValue: 842, recencyDays: 8,   frequency: 14, action: 'Reward & upsell',        tone: 'success' },
     { key: 'loyal',       name: 'Loyal Customers',     count: 8430, share: 17.5, avgValue: 517, recencyDays: 21,  frequency: 9,  action: 'Cross-sell, referrals',  tone: 'success' },
     { key: 'potential',   name: 'Potential Loyalists', count: 7215, share: 15.0, avgValue: 321, recencyDays: 18,  frequency: 4,  action: 'Membership offers',      tone: 'info' },
@@ -526,7 +545,11 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     { key: 'cant-lose',   name: "Can't Lose Them",     count: 2110, share: 4.4,  avgValue: 978, recencyDays: 142, frequency: 12, action: 'Reactivate urgently',    tone: 'error' },
     { key: 'hibernating', name: 'Hibernating',         count: 5320, share: 11.0, avgValue: 92,  recencyDays: 210, frequency: 2,  action: 'Re-engage or sunset',    tone: 'warning' },
     { key: 'lost',        name: 'Lost',                count: 3523, share: 7.3,  avgValue: 61,  recencyDays: 315, frequency: 1,  action: 'Low-cost reactivation',  tone: 'neutral' },
-  ])
+  ]
+  /** The groups below compare two dates of the demo company's history. An account of someone's own has none to compare yet. */
+  const erfmReady = computed(() => !own.value)
+  const rfmAnalyzed = computed(() => (erfmReady.value ? 48250 : 0))
+  const rfmSegments = computed<RfmSegment[]>(() => (erfmReady.value ? RFM_SEGMENTS : []))
 
   // --- Custom Reports: saved report definitions ---
   const customReports = ref<CustomReport[]>([
@@ -880,6 +903,8 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     erfmComparisonDate.value = comparison
   }
 
+  keepOwnRows('analytics', { customReports, transactionalReports, websiteReports, testCampaignReports, recurringReports, abReports })
+
   return {
     chartData,
     recurringReports,
@@ -893,6 +918,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     transactionalReports,
     websiteReports,
     testCampaignReports,
+    erfmReady,
     erfmBaseDate,
     erfmComparisonDate,
     erfmBaseMatrix,

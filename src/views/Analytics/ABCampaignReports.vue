@@ -37,6 +37,8 @@ const filtered = computed(() =>
   store.abReports.filter(r => isWithinRange(r.sentAt ?? r.updatedAt, dateRange.value)),
 )
 
+const empty = computed(() => !store.abReports.length)
+
 // Name + revenue identify the row and always show; the funnel metrics and the
 // two timestamps drop out progressively so the table never side-scrolls on a
 // phone. The variant child rows render the same visible columns.
@@ -106,21 +108,32 @@ function detailLink(campaignId: number) {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="A/B Campaign Reports"
-      :subtitle="`${filtered.length} A/B tests`"
+      :subtitle="empty ? undefined : `${filtered.length} A/B tests`"
     >
-      <template #actions>
+      <template v-if="!empty" #actions>
         <MpDateRangeSelect v-model="dateRange" />
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:search="search"
         title="A/B tests"
         search-placeholder="Search A/B tests"
         :total-count="shownCampaigns.length"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="8" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No A/B test reports yet"
+        description="The versions of a test are compared here by opens, clicks and revenue once it has results."
+        action-label="New A/B test"
+        action-icon="plus"
+        @action="$router.push({ name: 'CreateAbCampaign', params: $route.params })"
+      />
 
       <v-data-table
         v-else

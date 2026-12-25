@@ -173,6 +173,7 @@ function clearFilters() {
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="customReports.length"
         v-model:quick-filter-value="typeFilter"
         :quick-filter="typeQuickFilter"
         v-model:search="search"

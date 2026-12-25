@@ -64,6 +64,8 @@ function newImport() {
       <v-data-table
         :headers="visibleHeaders"
         :items="imports.runs"
+        :hide-default-header="!imports.runs.length"
+        :hide-default-footer="!imports.runs.length"
         :items-per-page="10"
         hover
         density="comfortable"

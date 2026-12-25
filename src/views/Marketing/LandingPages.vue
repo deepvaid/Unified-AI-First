@@ -121,10 +121,6 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
-const hasFilters = computed(
-  () => Boolean(search.value.trim()) || editorTypeFilter.value.length > 0 || selectedFolderId.value !== null,
-)
-
 function removeFilter(key: string) {
   if (key === 'editorType') editorTypeFilter.value = []
   if (key === 'folder') selectedFolderId.value = null
@@ -274,6 +270,7 @@ function onBulkMove(folderId: string | null) {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="pages.length"
         v-model:search="search"
         v-model:quick-filter-value="editorTypeFilter"
         :quick-filter="editorTypeQuickFilter"
@@ -308,7 +305,7 @@ function onBulkMove(folderId: string | null) {
       />
 
       <v-data-table
-        v-else
+        v-else-if="pages.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="items"
@@ -414,7 +411,6 @@ function onBulkMove(folderId: string | null) {
 
         <template #no-data>
           <MpEmptyState
-            v-if="hasFilters"
             icon="search-x"
             title="No landing pages match your filters"
             :description="selectedFolderId && !search.trim() && !editorTypeFilter.length
@@ -423,19 +419,18 @@ function onBulkMove(folderId: string | null) {
             action-label="Clear filters"
             @action="clearAllFilters"
           />
-          <MpEmptyState
-            v-else
-            emphasis="prominent"
-            illustration="empty-content"
-            variant="launcher"
-            title="No landing pages yet"
-            description="A landing page lives on your own domain and captures sign-ups from campaigns, ads and social posts."
-            action-label="New page"
-            action-icon="plus"
-            @action="newPage"
-          />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No landing pages yet"
+        description="A landing page lives on your own domain and captures sign-ups from campaigns, ads and social posts."
+        action-label="New page"
+        action-icon="plus"
+        @action="newPage"
+      />
     </v-card>
 
     <MpFloatingBulkBar

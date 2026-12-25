@@ -48,6 +48,7 @@ const headers = [
 ]
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const empty = computed(() => !rows.value.length)
 const shownRows = computed(() => matchingRows(rows.value, headers, search.value))
 
 function occurrenceCell(occ: RecurringOccurrence, key: string): string {
@@ -90,17 +91,28 @@ function reportLink(campaignId: number) {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Recurring Campaign Reports"
-      :subtitle="`${rows.length} recurring campaigns`"
+      :subtitle="empty ? undefined : `${rows.length} recurring campaigns`"
     />
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!empty"
         v-model:search="search"
         title="Recurring campaigns"
         search-placeholder="Search recurring campaigns"
         :total-count="shownRows.length"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="7" />
+      <MpEmptyState
+        v-else-if="empty"
+        emphasis="prominent"
+        illustration="empty-reports"
+        title="No recurring campaign reports yet"
+        description="A campaign that repeats is listed here with the results of every send."
+        action-label="New campaign"
+        action-icon="plus"
+        @action="$router.push({ name: 'CreateCampaign', params: $route.params })"
+      />
 
       <v-data-table
         v-else
@@ -159,11 +171,9 @@ function reportLink(campaignId: number) {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
-            illustration="empty-reports"
             icon="repeat"
-            :title="search ? 'No recurring campaigns match your search' : 'No recurring campaign reports yet'"
-            :description="search ? 'Try a different search.' : 'Reports appear here after a recurring campaign has sent.'"
+            title="No recurring campaigns match your search"
+            description="Try a different search."
           />
         </template>
       </v-data-table>

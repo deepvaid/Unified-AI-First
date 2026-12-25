@@ -5,12 +5,16 @@ import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
 import { localDateKey } from '@/utils/localDate'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { usePlgStore } from '@/stores/usePlg'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { slotAt } from '@/storefront/demoStorage'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { calendarDay } from '@/utils/displayDate'
 import type { Segment } from '@/segments/model'
-import { seedSegments } from '@/segments/seeds'
-import { readSegments, writeSegments } from '@/segments/storage'
+import { canGetText, contactsInOwnSegment, type OwnContact } from '@/segments/ownCount'
+import { isSampleSegment, seedSegments } from '@/segments/seeds'
+import { noteDeleted, readLastDeleted, readSegments, writeSegments } from '@/segments/storage'
 
 // ── Seeded random for deterministic mock data ──────────────────────────────────
 function seededRandom(seed: number) {
@@ -103,6 +107,8 @@ export interface Contact {
   optedInSms?: boolean
   customFields?: Record<string, string | boolean>
   triggerJourneys?: boolean
+  doNotEmail?: boolean
+  doNotSms?: boolean
 }
 
 /** Contacts saved from the register, by account: enough of each to be read back as one. */
@@ -319,21 +325,69 @@ export const useContactsStore = defineStore('contacts', () => {
     keptOwn.value = saved ?? []
     showOwn()
   })
-  /** After a change to one of them. */
+  /** After a change to one of them. A shopper an order made is kept from their first change on. */
   function keepOwn(contact: Contact): void {
-    if (keptOwn.value.some((c) => c.id === contact.id)) keptOwn.value = keptOwn.value.map((c) => (c.id === contact.id ? withStoreOrders(copyOf(contact), -1) : c))
+    if (!contact.accountId) return
+    const kept = withStoreOrders(copyOf(contact), -1)
+    if (keptOwn.value.some((c) => c.id === contact.id)) keptOwn.value = keptOwn.value.map((c) => (c.id === contact.id ? kept : c))
+    else keptOwn.value = [kept, ...keptOwn.value]
+    madeByOrder.delete(contact.id)
+  }
+
+  // ── The contacts of an account someone signed up for ─────────────────────────
+  let records: ReturnType<typeof useAccountRecords> | undefined
+  /** Asked for when it is needed: the orders' store reads this one. */
+  const here = () => (records ??= useAccountRecords(() => accounts.activeId))
+
+  /** Each with what is on record about them, for the segments. */
+  const ownPeople = computed((): OwnContact[] => {
+    const ordersOf = new Map<string, OwnContact['orders']>()
+    for (const { customer, date, total } of here().orders.value) {
+      const email = customer.email.toLowerCase()
+      ordersOf.set(email, [...(ordersOf.get(email) ?? []), { date: date.slice(0, 10), total: parseFloat(total) }])
+    }
+    const listNames = new Map(useCdpEntitiesStore().lists.map((list) => [list.id, list.name]))
+    return here().contacts.value.map((c) => {
+      const list = c.listId === undefined ? undefined : listNames.get(c.listId)
+      return {
+        ...c,
+        company: c.company ?? undefined,
+        createdAt: c.createdAt.slice(0, 10),
+        subscribed: c.status === 'Subscribed',
+        orders: (c.email && ordersOf.get(c.email.toLowerCase())) || [],
+        list: list === undefined ? undefined : { name: list, email: c.optedInEmail ?? !!c.email, sms: c.optedInSms ?? false },
+      }
+    })
+  })
+
+  const inSegment = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>) => contactsInOwnSegment(segment, ownPeople.value, localDateKey(new Date()))
+  /** How many contacts of the account on screen a segment holds, counted one by one: for an account someone signed up for. */
+  const sizeHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number => inSegment(segment).length
+  /** How many of them would get a text sent to this segment or list, by its name, or to all contacts. */
+  function textsHere(audience: string): number {
+    const segment = segmentRows.value.find((s) => s.name === audience)
+    const people = segment ? inSegment(segment) : ownPeople.value.filter((c) => c.list?.name === audience || audience === 'All contacts')
+    return people.filter(canGetText).length
   }
 
   // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
-  const segments = ref<Segment[]>(readSegments(browserStorage(), accounts.activeId) ?? seedSegments())
-  watch(() => accounts.activeId, (accountId) => {
-    segments.value = readSegments(browserStorage(), accountId) ?? seedSegments()
-  })
-  const keepSegments = () => writeSegments(browserStorage(), accounts.activeId, segments.value)
+  // An account someone signed up for starts with none.
+  const readHere = (): Segment[] => {
+    const kept = readSegments(browserStorage(), accounts.activeId)
+    return accounts.signedUp ? (kept ?? []).filter((segment) => !isSampleSegment(segment)) : kept ?? seedSegments()
+  }
+  const segmentRows = ref<Segment[]>(readHere())
+  // Sync, so a segment made just after the switch is not saved beside the last account's.
+  watch(() => accounts.activeId, () => { segmentRows.value = readHere() }, { flush: 'sync' })
+  const keepSegments = () => writeSegments(browserStorage(), accounts.activeId, segmentRows.value)
+  /** With so few contacts, a segment of such an account is counted as they come in. */
+  const segments = computed((): Segment[] => (accounts.signedUp
+    ? segmentRows.value.map((segment) => ({ ...segment, count: sizeHere(segment), lastCalc: localDateKey(new Date()) }))
+    : segmentRows.value))
 
-  const statusCount = (status: string) => contacts.value.filter((c) => c.status === status).length
+  const statusCount = (status: string) => contacts.value.filter((c) => c.status === status && !c.accountId).length
 
-  const lists = ref([
+  const demoLists = ref([
     // Every subscribed contact, counted; its bounces and unsubscribes are the contacts in those states.
     { id: 1, name: 'Master Subscriber List', subscribers: statusCount('Subscribed'), bounced: statusCount('Bounced'), unsubscribed: statusCount('Unsubscribed'), type: 'General', created: '2023-01-15' },
     { id: 2, name: 'Newsletter Opt-in', subscribers: 18432, bounced: 342, unsubscribed: 891, type: 'Newsletter', created: '2023-02-01' },
@@ -344,6 +398,15 @@ export const useContactsStore = defineStore('contacts', () => {
     { id: 7, name: 'Re-engagement 2024', subscribers: 8912, bounced: 1232, unsubscribed: 3421, type: 'Campaign', created: '2024-01-10' },
     { id: 8, name: 'SMS Marketing List', subscribers: 7892, bounced: 34, unsubscribed: 123, type: 'SMS', created: '2024-03-01' },
   ])
+  /** An account someone signed up for has the lists made in it. */
+  const lists = computed((): typeof demoLists.value => {
+    if (!accounts.signedUp) return demoLists.value
+    return useCdpEntitiesStore().lists.map(({ id, name, type, created }) => {
+      const on = here().contacts.value.filter((c) => c.listId === id)
+      const being = (status: string) => on.filter((c) => c.status === status).length
+      return { id, name, subscribers: being('Subscribed'), bounced: being('Bounced'), unsubscribed: being('Unsubscribed'), type, created }
+    })
+  })
 
   // ── Getters & Detail Generator ───────────────────────────────────────────────
   function getContactById(id: number) {
@@ -352,9 +415,49 @@ export const useContactsStore = defineStore('contacts', () => {
 
   const _detailCache = new Map<number, ContactDetail>()
 
+  const uidOf = (rng: () => number) => `01J${Array.from({ length: 24 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(rng() * 36)]).join('')}`
+
+  /** What is on record about a contact of an account someone signed up for: no sample history. */
+  function ownDetail(contact: Contact): ContactDetail {
+    const cdp = useCdpEntitiesStore()
+    const list = cdp.lists.find((l) => l.id === contact.listId)
+    const subscribed = contact.status === 'Subscribed'
+    return {
+      uid: uidOf(seededRandom(contact.id * 7919)),
+      customFields: Object.entries(contact.customFields ?? {}).map(([name, value]) => ({
+        label: cdp.fields.find((f) => f.name === name)?.displayName || name,
+        value: typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value,
+      })),
+      lists: !list ? [] : [
+        ...(contact.email ? [{ name: list.name, type: 'email' as const, subscribed: subscribed && contact.optedInEmail !== false }] : []),
+        ...(contact.optedInSms ? [{ name: list.name, type: 'sms' as const, subscribed }] : []),
+      ],
+      brands: list?.brand ? [list.brand] : [],
+      erfm: { rfmGroup: '', engagementLevel: '' },
+      keywords: [],
+      doNotEmail: contact.doNotEmail ?? false,
+      doNotSms: contact.doNotSms ?? false,
+      engagement: {
+        email: { sends: 0, opens: 0, clicks: 0, bounces: 0, openRate: '', clickRate: '', bounceRate: '' },
+        tickets: { total: 0, open: 0, solved: 0, onHold: 0 },
+      },
+      responseRate: { email: '', sms: '' },
+      idealResponseTime: '',
+      lifetimeValue: parseFloat(contact.revenue) || 0,
+      avgLifetimeValue: 0,
+      avgOrders: 0,
+      campaigns: [],
+      orders: [],
+      tickets: [],
+      abandonedCarts: [],
+      timeline: [{ id: 1, type: 'contact_added', icon: 'user', color: 'secondary', title: 'Contact added', date: calendarDay(contact.createdAt), statuses: [] }],
+    }
+  }
+
   function getContactDetail(id: number): ContactDetail | undefined {
     const contact = getContactById(id)
     if (!contact) return undefined
+    if (accounts.signedUp) return ownDetail(contact)
     if (_detailCache.has(id)) return _detailCache.get(id)!
 
     const rng = seededRandom(id * 7919)
@@ -537,7 +640,7 @@ export const useContactsStore = defineStore('contacts', () => {
     }).sort((a, b) => b.id - a.id)
 
     // UID
-    const uid = `01J${Array.from({ length: 24 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(rng() * 36)]).join('')}`
+    const uid = uidOf(rng)
 
     const detail: ContactDetail = {
       uid,
@@ -705,24 +808,26 @@ export const useContactsStore = defineStore('contacts', () => {
 
   // ── Segment mutations ────────────────────────────────────────────────────────
   function addSegment(input: Omit<Segment, 'id' | 'lastCalc'>): Segment {
-    const id = segments.value.reduce((max, s) => Math.max(max, s.id), 0) + 1
+    const deleted = accounts.signedUp ? readLastDeleted(browserStorage(), accounts.activeId) : 0
+    const id = segmentRows.value.reduce((max, s) => Math.max(max, s.id), deleted) + 1
     const segment: Segment = { ...input, id, lastCalc: new Date().toISOString().slice(0, 10) }
-    segments.value.unshift(segment)
+    segmentRows.value.unshift(segment)
     keepSegments()
     return segment
   }
 
   function updateSegment(id: number, patch: Partial<Omit<Segment, 'id'>>): void {
-    const segment = segments.value.find(s => s.id === id)
+    const segment = segmentRows.value.find(s => s.id === id)
     if (!segment) return
     Object.assign(segment, patch)
     keepSegments()
   }
 
   function deleteSegment(id: number): void {
-    const ix = segments.value.findIndex(s => s.id === id)
+    const ix = segmentRows.value.findIndex(s => s.id === id)
     if (ix === -1) return
-    segments.value.splice(ix, 1)
+    segmentRows.value.splice(ix, 1)
+    if (accounts.signedUp) noteDeleted(browserStorage(), accounts.activeId, id)
     keepSegments()
   }
 
@@ -737,6 +842,8 @@ export const useContactsStore = defineStore('contacts', () => {
     recordLoyaltyPurchase,
     takeBackLoyalty,
     segments,
+    sizeHere,
+    textsHere,
     lists,
     getContactById,
     getContactDetail,

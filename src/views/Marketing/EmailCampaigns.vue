@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
 import { useContentStore } from '@/stores/useContent'
+import { useCopilotStore } from '@/stores/useCopilot'
 import { useFoldersStore } from '@/stores/useFolders'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -27,6 +29,8 @@ import { useToast } from '@/composables/useToast'
 import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
+const accounts = useAccountsStore()
+const copilot = useCopilotStore()
 const contentStore = useContentStore()
 const foldersStore = useFoldersStore()
 const route = useRoute()
@@ -164,6 +168,11 @@ const sentSubStat = computed(() => [
   countOf('Scheduled') ? `${countOf('Scheduled')} scheduled` : '',
 ].filter(Boolean).join(' · '))
 
+/** "42 campaigns · $1,359,733 total attributed revenue"; the money once there is some. */
+const subtitle = computed(() => store.campaigns.length
+  ? [`${store.campaigns.length} campaign${store.campaigns.length === 1 ? '' : 's'}`, totalRevenue.value && `${formatCurrency(totalRevenue.value)} total attributed revenue`].filter(Boolean).join(' · ')
+  : undefined)
+
 const openCreator = () => {
   router.push({ name: 'CreateCampaign', params: { accountId: route.params.accountId } })
 }
@@ -175,7 +184,7 @@ const openCreator = () => {
     <MpPageHeader
       eyebrow="Marketing · Campaigns"
       title="Email Campaigns"
-      :subtitle="`${store.campaigns.length} campaigns · ${formatCurrency(totalRevenue)} total attributed revenue`"
+      :subtitle="subtitle"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="folder" class="text-none" @click="manageFoldersOpen = true">Manage Folders</v-btn>
@@ -183,8 +192,8 @@ const openCreator = () => {
       </template>
     </MpPageHeader>
 
-    <!-- Summary Stats -->
-    <v-row class="mp-enter-stagger" dense>
+    <!-- Summary Stats, once a campaign has results -->
+    <v-row v-if="goneOut" class="mp-enter-stagger" dense>
       <!-- Four equal cards, every figure the same size. Revenue was a 48px figure with small grey cents beside
            three 32px ones, and read as a font fault. Whole dollars: the total always ended ".00". -->
       <v-col cols="12" sm="6" md="3">
@@ -203,6 +212,7 @@ const openCreator = () => {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 bg-surface d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.campaigns.length"
         v-model:search="search"
         title="Campaigns"
         search-placeholder="Search campaigns..."
@@ -225,7 +235,7 @@ const openCreator = () => {
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />
 
       <v-data-table
-        v-else
+        v-else-if="store.campaigns.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="shownCampaigns"
@@ -326,7 +336,7 @@ const openCreator = () => {
             description="Try a different term or clear the search."
           />
           <MpEmptyState
-            v-else-if="selectedFolderId"
+            v-else
             icon="folder"
             title="This folder is empty"
             :description="`No campaigns filed under ${folderName(selectedFolderId)} yet.`"
@@ -334,20 +344,20 @@ const openCreator = () => {
             action-icon="plus"
             @action="openCreator"
           />
-          <MpEmptyState
-            v-else
-            emphasis="prominent"
-            illustration="empty-campaigns"
-            variant="launcher"
-            title="Create your first campaign"
-            description="Start from scratch, adapt a template, or let Da Vinci draft it."
-          >
-            <v-btn variant="outlined" class="text-none" prepend-icon="pencil" @click="openCreator">Start from scratch</v-btn>
-            <v-btn variant="tonal" class="text-none" prepend-icon="layout-template" @click="openCreator">Use a template</v-btn>
-            <v-btn variant="tonal" color="primary" class="text-none" prepend-icon="sparkles" @click="openCreator">Draft with Da Vinci</v-btn>
-          </MpEmptyState>
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        variant="launcher"
+        title="Create your first campaign"
+        description="Start from scratch, adapt a template, or let Da Vinci draft it."
+      >
+        <v-btn variant="outlined" class="text-none" prepend-icon="pencil" @click="openCreator">Start from scratch</v-btn>
+        <v-btn variant="tonal" class="text-none" prepend-icon="layout-template" :to="{ name: 'ContentTemplates', params: { accountId: route.params.accountId } }">Use a template</v-btn>
+        <v-btn v-if="accounts.hasSubscription('davinci')" variant="tonal" color="primary" class="text-none" prepend-icon="sparkles" @click="copilot.openWithPrompt('Draft my first campaign')">Draft with Da Vinci</v-btn>
+      </MpEmptyState>
     </v-card>
 
     <MpManageFoldersDrawer

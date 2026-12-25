@@ -15,6 +15,11 @@ const email = (field: string, patch: Partial<StoredCriterion> = {}) => c({ categ
 const list = (patch: Partial<StoredCriterion>) => c({ category: 'Membership', field: 'Lists', ...patch })
 const none = (days: number) => ({ frequency: 'Nothing', recency: 'In The Past', recencyValue: String(days) })
 
+/** A sample as it came: an account someone signed up for listed them too, and one that saved a segment then has them kept beside it. */
+export function isSampleSegment(segment: Segment): boolean {
+  return seedSegments().some(({ id, name, description }) => segment.id === id && segment.name === name && segment.description === description)
+}
+
 export function seedSegments(): Segment[] {
   return [
     { id: 1, name: 'High Value Customers', description: 'Contacts with LTV > $500', count: 1842, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-07',

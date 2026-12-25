@@ -37,6 +37,7 @@ import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
 import { PROVIDER_LABELS, STORE_ACTIVATION_LABELS } from '@/maropay/model'
 import { activeConnections, connectionOfferedMethods } from '@/maropay/providers'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useRetailStore } from '@/stores/useRetail'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useStorefrontStore } from '@/stores/useStorefront'
@@ -438,7 +439,8 @@ const stockLocations = computed(() => {
   const own = new Set(commerceStore.products
     .filter((product) => product.channelIds?.includes(channelId.value))
     .flatMap((product) => product.detail?.variantsList.flatMap((variant) => Object.keys(variant.stock)) ?? []))
-  return own.size ? [...own] : [...WAREHOUSE_LOCATIONS]
+  if (own.size) return [...own]
+  return useAccountsStore().signedUp ? retailStore.locationList.map((location) => location.name) : [...WAREHOUSE_LOCATIONS]
 })
 const launchSteps = computed(() => {
   const current = channel.value

@@ -172,7 +172,7 @@ const toast = useToast()
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Preference Management"
-      :subtitle="`${store.preferencePages.length} pages`"
+      :subtitle="store.preferencePages.length ? `${store.preferencePages.length} ${store.preferencePages.length === 1 ? 'page' : 'pages'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">New Page</v-btn>
@@ -181,6 +181,7 @@ const toast = useToast()
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.preferencePages.length"
         v-model:quick-filter-value="pageTypeFilter"
         :quick-filter="pageTypeQuickFilter"
         v-model:search="search"
@@ -206,7 +207,7 @@ const toast = useToast()
         </template>
       </MpDataTableToolbar>
 
-      <v-data-table :headers="visibleHeaders" :items="shownPages" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table v-if="store.preferencePages.length" :headers="visibleHeaders" :items="shownPages" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
         </template>
@@ -220,18 +221,19 @@ const toast = useToast()
           </MpRowActionsMenu>
         </template>
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
-            illustration="empty-content"
-            icon="user-cog"
-            :title="search || activeFilterEntries.length ? 'No pages match your filters' : 'No preference pages yet'"
-            :description="search || activeFilterEntries.length ? 'Try a different search term or clear your filters.' : 'Create a page for subscribers to manage subscriptions, unsubscribe, or update their profile.'"
-            :action-label="search || activeFilterEntries.length ? undefined : 'New Page'"
-            :action-icon="search || activeFilterEntries.length ? undefined : 'plus'"
-            @action="openCreate"
-          />
+          <MpEmptyState icon="user-cog" title="No pages match your filters" description="Try a different search term or clear your filters." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No preference pages yet"
+        description="Create a page for subscribers to manage subscriptions, unsubscribe, or update their profile."
+        action-label="New Page"
+        action-icon="plus"
+        @action="openCreate"
+      />
     </v-card>
 
     <!-- New / edit modal (UAT uses a small centred modal) -->

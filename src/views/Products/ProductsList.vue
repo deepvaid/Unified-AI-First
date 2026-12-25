@@ -433,10 +433,10 @@ onMounted(() => {
     <MpPageHeader
       eyebrow="Commerce"
       title="Products"
-      :subtitle="`${filteredProducts.length} of ${products.length} products`"
+      :subtitle="products.length ? `${filteredProducts.length} of ${products.length} ${products.length === 1 ? 'product' : 'products'}` : undefined"
     >
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="openExport">Export</v-btn>
+        <v-btn v-if="products.length" variant="outlined" prepend-icon="download" class="text-none" @click="openExport">Export</v-btn>
 
         <MpSplitButton label="Import" icon="upload" :items="importActions" @select="onImportAction" />
 
@@ -458,7 +458,7 @@ onMounted(() => {
         />
       </template>
 
-      <template #tabs>
+      <template v-if="products.length" #tabs>
         <div class="d-flex align-center ga-2">
           <MpFilterTabs
             :model-value="activeView"
@@ -485,6 +485,7 @@ onMounted(() => {
 
     <v-card id="products-table" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="products.length"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         v-model:quick-filter-value="publishStatusFilter"
@@ -545,6 +546,8 @@ onMounted(() => {
         v-model:page="page"
         :headers="visibleHeaders"
         :items="filteredProducts"
+        :hide-default-header="!products.length"
+        :hide-default-footer="!products.length"
         :items-per-page="ITEMS_PER_PAGE"
         item-value="id"
         show-select

@@ -272,6 +272,7 @@ function performDelete() {
 
     <v-card id="reply-templates-table" variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="rows.length"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         v-model:quick-filter-value="inboxFilterModel"
@@ -285,6 +286,7 @@ function performDelete() {
       />
 
       <v-data-table
+        v-if="rows.length"
         :key="activeTab"
         :headers="visibleHeaders"
         :items="filteredRows"
@@ -331,7 +333,6 @@ function performDelete() {
 
         <template #no-data>
           <MpEmptyState
-            v-if="search.trim() || inboxFilterActive"
             icon="search"
             :heading-level="3"
             title="No templates match"
@@ -339,26 +340,27 @@ function performDelete() {
             :action-label="inboxFilterActive ? 'Clear filters' : 'Clear search'"
             @action="clearSearchAndFilters"
           />
-          <MpEmptyState
-            v-else-if="isReplyTab"
-            emphasis="prominent"
-            illustration="empty-messages"
-            :heading-level="3"
-            title="No reply templates yet"
-            description="Save the answers your team types most, so agents can insert them in one click."
-            action-label="New template"
-            action-icon="plus"
-            @action="openCreate"
-          />
-          <MpEmptyState
-            v-else
-            icon="bell"
-            :heading-level="3"
-            title="No notification emails"
-            description="The emails the desk sends on ticket events appear here."
-          />
         </template>
       </v-data-table>
+
+      <MpEmptyState
+        v-else-if="isReplyTab"
+        emphasis="prominent"
+        illustration="empty-messages"
+        :heading-level="3"
+        title="No reply templates yet"
+        description="Save the answers your team types most, so agents can insert them in one click."
+        action-label="New template"
+        action-icon="plus"
+        @action="openCreate"
+      />
+      <MpEmptyState
+        v-else
+        icon="bell"
+        :heading-level="3"
+        title="No notification emails"
+        description="The emails the desk sends on ticket events appear here."
+      />
     </v-card>
 
     <MpDrawerWrapper

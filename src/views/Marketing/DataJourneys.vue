@@ -180,6 +180,7 @@ function confirmBulkDelete() {
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.dataJourneys.length"
         v-model:search="search"
         v-model:quick-filter-value="filterModel"
         title="Data journeys"
@@ -191,7 +192,7 @@ function confirmBulkDelete() {
       <MpTableSkeleton v-if="loading" :rows="8" :columns="5" />
 
       <v-data-table
-        v-else
+        v-else-if="store.dataJourneys.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="searchedRows"
@@ -271,16 +272,6 @@ function confirmBulkDelete() {
 
         <template #no-data>
           <MpEmptyState
-            v-if="!search && (filter === 'all' || filter === 'recent')"
-            emphasis="prominent"
-            illustration="empty-campaigns"
-            title="No data journeys yet"
-            description="Create one to automate imports, exports and sends."
-            actionLabel="New data journey"
-            @action="openNew"
-          />
-          <MpEmptyState
-            v-else
             icon="workflow"
             :title="search ? 'No data journeys match your search' : 'No data journeys match this filter'"
             :description="search ? 'Try a different search term.' : 'Change the filter, or create a new data journey to automate imports, exports and sends.'"
@@ -289,6 +280,16 @@ function confirmBulkDelete() {
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        title="No data journeys yet"
+        description="Create one to automate imports, exports and sends."
+        actionLabel="New data journey"
+        action-icon="plus"
+        @action="openNew"
+      />
     </v-card>
 
     <MpFloatingBulkBar :count="selected.length" :total="rows.length" @clear="selected = []">

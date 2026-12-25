@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import EmailContentBlock from '@/components/marketing/EmailContentBlock.vue'
+import { senderOf } from '@/marketing/sender'
+import { useAccountsStore } from '@/stores/useAccounts'
 import type { EmailBlock } from '@/marketing/emailBlocks'
 
 /**
@@ -21,6 +23,8 @@ withDefaults(defineProps<{
   showPreviewLink: false,
   dark: false,
 })
+
+const accounts = useAccountsStore()
 </script>
 
 <template>
@@ -30,7 +34,7 @@ withDefaults(defineProps<{
     </p>
     <div class="cep__brand">
       <v-icon size="18" aria-hidden="true">send</v-icon>
-      <span>MAROPOST STORE</span>
+      <span>{{ senderOf(accounts.activeAccount).name.toUpperCase() }}</span>
     </div>
     <div v-if="blocks" class="cep__blocks" :class="{ 'v-theme--maropostDark': dark }">
       <EmailContentBlock v-for="block in blocks" :key="block.id" :block="block" />

@@ -20,7 +20,11 @@ import { useCopilotStore } from '@/stores/useCopilot'
 import { useContentStore } from '@/stores/useContent'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useFormsStore } from '@/stores/useForms'
+import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import type { CatalogItem, FlowNode } from '@/stores/journeyFlowData'
 import { catalogByKind, dataNodeCatalog, fieldError, isOff, makeNode, nameTrigger, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
 import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, isEnd, removeNode, swapWithNext, type FlowSegment } from '@/composables/useFlowTree'
@@ -45,19 +49,58 @@ const listRoute = computed(() => ({ name: isData.value ? 'DataJourneys' : 'Journ
 
 const store = useCampaignsStore()
 const dataStore = useDataJourneysStore()
+const { own, products } = useAccountRecords(accountId)
 const contentStore = useContentStore()
 const contentNames = computed(() => contentStore.activeItems.map(c => c.name))
 /** The email a step sends, for its card. */
-const emailFor = (name: string) => (name ? contentStore.activeItems.find(c => c.name === name)?.blocks ?? sampleEmailNamed(name) : undefined)
+const emailFor = (name: string) => (name ? contentStore.activeItems.find(c => c.name === name)?.blocks ?? (own.value ? undefined : sampleEmailNamed(name)) : undefined)
 const contactsStore = useContactsStore()
 const cdpStore = useCdpEntitiesStore()
-const commerce = useCommerceStore()
+const formsStore = useFormsStore()
+const assetsStore = useMarketingAssetsStore()
+const salesChannels = useSalesChannelsStore()
+/** What an account someone signed up for has, in place of the choices a step comes with. */
+const ownOptions: Record<NonNullable<ConfigField['ownFrom']>, () => string[]> = {
+  stores: () => salesChannels.webStoreChannels(accountId.value).map(s => s.name),
+  forms: () => formsStore.forms.map(f => f.name),
+  fields: () => [...cdpStore.defaultFields.map(f => f.name), ...cdpStore.fields.map(f => f.displayName || f.name)],
+  brands: () => [useAccountsStore().activeAccount.name],
+  campaigns: () => store.campaigns.map(c => c.name),
+  campaignTags: () => assetsStore.tags.map(t => t.name),
+  secureLists: () => cdpStore.secureLists.map(l => l.name),
+  journeys: () => store.journeys.map(j => j.name),
+  tables: () => cdpStore.tables.map(t => t.name),
+  tableFields: () => cdpStore.tables.flatMap(t => t.columns.map(c => `${t.name}.${c.name}`)),
+  // Nothing outside is connected yet; its own tables can always be written to.
+  imports: () => [],
+  uploads: () => ['Manual upload'],
+  exports: () => ['Relational Tables'],
+  audiences: () => [],
+}
 /** A field's choices: the account's own segments, lists or products, or the ones the step comes with. */
 function optionsOf(f: ConfigField): string[] {
   if (f.optionsFrom === 'segments') return contactsStore.segments.map(s => s.name)
   if (f.optionsFrom === 'lists') return cdpStore.lists.filter(l => l.type === 'Normal').map(l => l.name)
-  if (f.optionsFrom === 'products') return [...new Set(commerce.products.map(p => p.name))]
-  return f.options ?? []
+  if (f.optionsFrom === 'products') return [...new Set(products.value.map(p => p.name))]
+  const options = f.options ?? []
+  return own.value && f.ownFrom ? [...options.filter(o => o.startsWith('Any ')), ...ownOptions[f.ownFrom]()] : options
+}
+
+/** Where the account makes what a step has to choose from. */
+const MAKE: Partial<Record<string, { none: string; label: string; to: string }>> = {
+  lists: { none: 'You have no lists yet.', label: 'Create a list', to: 'CreateList' },
+  segments: { none: 'You have no segments yet.', label: 'Create a segment', to: 'SegmentBuilderChooser' },
+  products: { none: 'You have no products yet.', label: 'Open Products', to: 'Products' },
+  forms: { none: 'You have no forms yet.', label: 'Create a form', to: 'FormSelection' },
+  stores: { none: 'You have no web store yet.', label: 'Open Sales channels', to: 'SalesChannels' },
+  content: { none: 'You have no email content yet.', label: 'Create email content', to: 'ContentTemplates' },
+}
+/** Set for a required field the account has nothing for. */
+function missingFor(f: ConfigField) {
+  if (!f.label.endsWith('*')) return undefined
+  if (f.type === 'content-picker') return contentNames.value.length ? undefined : MAKE.content
+  const from = f.optionsFrom ?? (own.value ? f.ownFrom : undefined)
+  return from && !optionsOf(f).length ? MAKE[from] : undefined
 }
 const journeyId = computed(() => Number(route.params.id))
 const journey = computed(() =>
@@ -1161,6 +1204,9 @@ onBeforeUnmount(() => {
                   <v-text-field v-else :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :placeholder="f.placeholder"
                     :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-text-field>
+                  <p v-if="missingFor(f)" class="text-body-2 text-medium-emphasis mb-0">
+                    {{ missingFor(f)!.none }} <RouterLink :to="{ name: missingFor(f)!.to, params: { accountId } }" class="mp-link">{{ missingFor(f)!.label }}</RouterLink>
+                  </p>
                 </template>
                 </template>
               </template>

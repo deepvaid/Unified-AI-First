@@ -49,7 +49,6 @@ function openCreateWizard() {
 }
 const search = ref('')
 const activeTab = ref('all')
-const filtering = computed(() => Boolean(search.value) || activeTab.value !== 'all')
 const { loading } = useInitialLoad()
 
 // Mirror the real Maropost journeys table structure
@@ -141,18 +140,18 @@ function confirmDelete() {
     <!-- Page Header -->
     <MpPageHeader
       title="Automation Journeys"
-      :subtitle="`${store.journeys.filter(j => j.status === 'Active').length} active · ${store.journeys.reduce((a, j) => a + j.enrolled, 0).toLocaleString()} total enrolled`"
+      :subtitle="store.journeys.some(j => j.status === 'Active' || j.enrolled) ? `${store.journeys.filter(j => j.status === 'Active').length} active · ${store.journeys.reduce((a, j) => a + j.enrolled, 0).toLocaleString()} total enrolled` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreateWizard()">New Journey</v-btn>
       </template>
-      <template #tabs>
+      <template v-if="store.journeys.length" #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabsWithCounts" aria-label="Filter journeys by status" />
       </template>
     </MpPageHeader>
 
-    <!-- KPI row -->
-    <v-row dense>
+    <!-- KPI row, once someone has entered a journey -->
+    <v-row v-if="store.journeys.some(j => j.enrolled)" dense>
       <v-col v-for="k in kpis" :key="k.label" cols="12" sm="6" md="3">
         <MpKpiCard :label="k.label" :value="k.value" :icon="k.icon" :color="k.color" />
       </v-col>
@@ -161,6 +160,7 @@ function confirmDelete() {
     <!-- Main Table Card -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.journeys.length"
         v-model:search="search"
         title="Journeys"
         search-placeholder="Search journeys..."
@@ -170,7 +170,7 @@ function confirmDelete() {
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />
 
       <v-data-table
-        v-else
+        v-else-if="store.journeys.length"
         :headers="visibleHeaders"
         :items="shownJourneys"
         :search="search"
@@ -265,18 +265,19 @@ function confirmDelete() {
 
         <!-- Empty state -->
         <template v-slot:no-data>
-          <MpEmptyState
-            :emphasis="filtering ? 'default' : 'prominent'"
-            illustration="empty-campaigns"
-            icon="git-branch"
-            :title="filtering ? 'No journeys match' : 'No journeys yet'"
-            :description="filtering ? 'Try another status or search.' : 'Create your first automation journey to engage customers at the right moment.'"
-            :action-label="!filtering ? 'New Journey' : undefined"
-            action-icon="plus"
-            @action="openCreateWizard()"
-          />
+          <MpEmptyState icon="git-branch" title="No journeys match" description="Try another status or search." />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        title="No journeys yet"
+        description="Create your first automation journey to engage customers at the right moment."
+        action-label="New Journey"
+        action-icon="plus"
+        @action="openCreateWizard()"
+      />
     </v-card>
 
     <MpConfirmDialog

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   uniqueSlug,
   withoutEmail,
@@ -11,10 +11,12 @@ import {
   type TicketTag,
   type TicketTypeDef,
 } from '@/service/model'
-import { clearService, readServiceConfig, serviceKey, writeService, type ServiceConfig } from '@/service/storage'
+import { clearService, ownConfig, readServiceConfig, serviceKey, writeService, type ServiceConfig } from '@/service/storage'
 import { browserStorage } from '@/stores/demoKeep'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { keepPerAccount } from '@/stores/serviceKeep'
+import { usePlgStore } from '@/stores/usePlg'
+import { useRbacStore } from '@/stores/useRbac'
 import { useTicketsStore } from '@/stores/useTickets'
 
 /**
@@ -33,6 +35,8 @@ export const DEFAULT_SIGNATURE = '<p>Best regards,</p><p>{{AGENT_NAME}}<br>{{AGE
 const SEED_DATE = '2026-09-01T09:00:00Z'
 
 export const useServiceSettingsStore = defineStore('serviceSettings', () => {
+  const accounts = useAccountsStore()
+  const rbac = useRbacStore()
   let seq = 100
   /** An id none of `rows` has: they may come from an earlier visit. */
   function nextId(prefix: string, rows: readonly { id: string }[]): string {
@@ -97,7 +101,13 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
       createdAt: now(),
     })
     if (payload.email) addSupportEmail(id, payload.email)
+    takeLooseTickets(id)
     return id
+  }
+
+  /** The inbox takes the tickets that are in none: made before there was one, or theirs is gone. */
+  function takeLooseTickets(inboxId: string) {
+    useTicketsStore().moveLooseTo(inboxId, inboxes.value.map(i => i.id))
   }
 
   function updateInbox(id: string, patch: Partial<Omit<Inbox, 'id' | 'createdAt'>>) {
@@ -306,11 +316,27 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     agents: agents.value,
   })
   const samples = JSON.stringify(config())
+  const sampleAgents = agents.value.map(a => a.name)
+  /** The desk of an account someone signed up for: the ticket types and notification emails every desk has, and its owner as the one agent. */
+  function ownStart(accountId: string): ServiceConfig {
+    const { ticketTypes, replyTemplates } = JSON.parse(samples) as ServiceConfig
+    const email = accounts.accounts.find(account => account.id === accountId)?.owner?.email ?? ''
+    return {
+      inboxes: [],
+      supportEmails: [],
+      replyTemplates: replyTemplates.filter(t => t.kind === 'notification'),
+      ticketTypes,
+      tags: [],
+      agents: [{ id: 'agent-owner', name: rbac.myName, email, nickname: '', jobTitle: '', phone: '', userName: rbac.myName }],
+    }
+  }
   const kept = keepPerAccount({
     key: serviceKey,
     state: config,
     load: accountId => {
-      const now: ServiceConfig = { ...(JSON.parse(samples) as ServiceConfig), ...readServiceConfig(browserStorage(), accountId) }
+      const sample = JSON.parse(samples) as ServiceConfig
+      const saved = readServiceConfig(browserStorage(), accountId)
+      const now: ServiceConfig = usePlgStore().signedUp(accountId) ? ownConfig(saved, sample, ownStart(accountId)) : { ...sample, ...saved }
       inboxes.value = now.inboxes
       supportEmails.value = now.supportEmails
       replyTemplates.value = now.replyTemplates
@@ -321,9 +347,28 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     save: accountId => writeService(browserStorage(), accountId, { settings: config() }),
   })
 
+  // The owner's name as an agent follows their name in Users, into their tickets too, until it is changed here.
+  // Not when `agents` is replaced by what another tab saved: the two would answer each other without end.
+  watch([() => rbac.myName, () => accounts.activeId], ([name]) => {
+    const me = agents.value.find(a => a.userName === a.name && a.name !== name)
+    if (!me) return
+    useTicketsStore().renameValue('agent', me.name, name)
+    Object.assign(me, { name, userName: name })
+  }, { immediate: true })
+
+  // A ticket kept before 25 December 2026 can be in a sample inbox, or with a sample agent, that an account
+  // someone signed up for no longer has.
+  watch(() => accounts.activeId, () => {
+    if (!accounts.signedUp) return
+    if (inboxes.value[0]) takeLooseTickets(inboxes.value[0].id)
+    for (const name of sampleAgents) {
+      if (!agents.value.some(a => a.name === name)) useTicketsStore().renameValue('agent', name, currentAgent.value.name)
+    }
+  }, { immediate: true })
+
   /** Forgets everything done in this account's Service: tickets, replies, drafts, views and settings. */
   function restoreSampleData() {
-    clearService(browserStorage(), useAccountsStore().activeId)
+    clearService(browserStorage(), accounts.activeId)
     kept.reload()
     useTicketsStore().reload()
   }

@@ -12,6 +12,7 @@ export type SegmentStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export const SEGMENTS_STORAGE_PREFIX = 'mp.segments.v1'
 export const segmentsStorageKey = (accountId: string): string => `${SEGMENTS_STORAGE_PREFIX}:${accountId}`
+const lastDeletedKey = (accountId: string): string => `mp.segments.last-deleted.v1:${accountId}`
 
 const LOGICS: SegmentMatchLogic[] = ['all', 'any', 'active']
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -85,5 +86,22 @@ export function writeSegments(storage: SegmentStorage | null | undefined, accoun
     storage?.setItem(segmentsStorageKey(accountId), JSON.stringify(segments))
   } catch {
     // Blocked or full: the segments live in memory for this page.
+  }
+}
+
+/** The highest number a deleted segment had; 0 when none was. Campaigns point at a segment by its number, so it is not given again. */
+export function readLastDeleted(storage: SegmentStorage | null | undefined, accountId: string): number {
+  try {
+    return Number(storage?.getItem(lastDeletedKey(accountId))) || 0
+  } catch {
+    return 0
+  }
+}
+
+export function noteDeleted(storage: SegmentStorage | null | undefined, accountId: string, id: number): void {
+  try {
+    storage?.setItem(lastDeletedKey(accountId), String(Math.max(id, readLastDeleted(storage, accountId))))
+  } catch {
+    // Blocked or full, as above.
   }
 }

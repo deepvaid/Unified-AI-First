@@ -171,6 +171,7 @@ function performDelete() {
 
     <v-card variant="flat" border rounded="lg" class="d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="rows.length"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         search-placeholder="Search tags"
@@ -179,6 +180,7 @@ function performDelete() {
       />
 
       <v-data-table
+        v-if="rows.length"
         :headers="visibleHeaders"
         :items="filteredRows"
         item-value="id"
@@ -222,7 +224,6 @@ function performDelete() {
 
         <template #no-data>
           <MpEmptyState
-            v-if="search.trim()"
             icon="search"
             :heading-level="3"
             :title="`No tags match “${search.trim()}”`"
@@ -230,19 +231,20 @@ function performDelete() {
             action-label="Clear search"
             @action="search = ''"
           />
-          <MpEmptyState
-            v-else
-            emphasis="prominent"
-            illustration="empty-generic"
-            :heading-level="3"
-            title="No tags yet"
-            description="Create tags like VIP or Refund so agents can spot and group tickets at a glance."
-            action-label="New tag"
-            action-icon="plus"
-            @action="openCreate"
-          />
         </template>
       </v-data-table>
+
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-generic"
+        :heading-level="3"
+        title="No tags yet"
+        description="Create tags like VIP or Refund so agents can spot and group tickets at a glance."
+        action-label="New tag"
+        action-icon="plus"
+        @action="openCreate"
+      />
     </v-card>
 
     <MpDialog

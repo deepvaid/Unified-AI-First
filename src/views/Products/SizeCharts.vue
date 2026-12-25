@@ -254,6 +254,7 @@ const pendingUsers = computed(() => (pending.value ? sizeCharts.productsUsing(pe
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="charts.length"
         v-model:search="search"
         v-model:quick-filter-value="storeFilter"
         title="All size charts"
@@ -268,6 +269,8 @@ const pendingUsers = computed(() => (pending.value ? sizeCharts.productsUsing(pe
       <v-data-table
         :headers="visibleHeaders"
         :items="rows"
+        :hide-default-header="!charts.length"
+        :hide-default-footer="!charts.length"
         item-value="id"
         :items-per-page="15"
         hover

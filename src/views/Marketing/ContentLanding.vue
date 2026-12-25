@@ -34,18 +34,23 @@ const banks = computed(() => assets.coupons.map((bank) => {
   return { ...bank, all, left: all ? bank.unused / all : 0, low: bank.alertThreshold !== null && bank.unused <= bank.alertThreshold }
 }).sort((a, b) => a.unused - b.unused).slice(0, 5))
 
-const PROMPTS = ['Write five subject lines for a winter gear sale', 'Draft a back in stock email for helmets', 'Write a product description for the Boltline Glide 350']
+const prompts = computed(() => accounts.signedUp
+  ? ['Write five subject lines for a welcome email', 'Draft a thank you email for a first order', 'Write a product description for my newest product']
+  : ['Write five subject lines for a winter gear sale', 'Draft a back in stock email for helmets', 'Write a product description for the Boltline Glide 350'])
+
+/** A page's fact, or that there is nothing in it yet. */
+const factOf = (count: number, one: string) => (count ? plural(count, one) : 'None yet')
 
 const pages = computed<ChildPage[]>(() => [
-  { icon: 'file-text', title: 'Email content', fact: plural(content.activeItems.length, 'email'), to: `${base.value}/contents` },
-  { icon: 'image', title: 'Image library', fact: plural(images.items.length, 'image'), to: `${base.value}/images` },
-  { icon: 'layers', title: 'Dynamic content', fact: plural(assets.dynamicContents.reduce((sum, item) => sum + item.rules.length, 0), 'rule'), to: `${base.value}/dynamic_contents` },
-  { icon: 'panel-bottom', title: 'Footers', fact: `Default: ${assets.footers.find((f) => f.isDefault)?.name ?? 'none'}`, to: `${base.value}/footers` },
-  { icon: 'timer', title: 'Optimise on Open', fact: plural(assets.imageGroups.length, 'image group'), to: `${base.value}/image_groups` },
-  { icon: 'rss', title: 'Content feeds', fact: plural(assets.feeds.length, 'feed'), to: `${base.value}/content_feeds` },
-  { icon: 'shopping-bag', title: 'Product recommendations', fact: plural(products.productFeeds.length, 'product feed'), to: `/commerce/${accountId.value}/product_recommendations` },
-  { icon: 'ticket-percent', title: 'Coupon banks', fact: `${assets.coupons.reduce((sum, bank) => sum + bank.unused, 0).toLocaleString('en-US')} codes left`, to: `${base.value}/coupon_banks` },
-  { icon: 'sliders-horizontal', title: 'Preference pages', fact: plural(assets.preferencePages.length, 'page'), to: `${base.value}/preference_pages` },
+  { icon: 'file-text', title: 'Email content', fact: factOf(content.activeItems.length, 'email'), to: `${base.value}/contents` },
+  { icon: 'image', title: 'Image library', fact: factOf(images.items.length, 'image'), to: `${base.value}/images` },
+  { icon: 'layers', title: 'Dynamic content', fact: factOf(assets.dynamicContents.reduce((sum, item) => sum + item.rules.length, 0), 'rule'), to: `${base.value}/dynamic_contents` },
+  { icon: 'panel-bottom', title: 'Footers', fact: assets.footers.length ? `Default: ${assets.footers.find((f) => f.isDefault)?.name ?? 'none'}` : 'None yet', to: `${base.value}/footers` },
+  { icon: 'timer', title: 'Optimise on Open', fact: factOf(assets.imageGroups.length, 'image group'), to: `${base.value}/image_groups` },
+  { icon: 'rss', title: 'Content feeds', fact: factOf(assets.feeds.length, 'feed'), to: `${base.value}/content_feeds` },
+  { icon: 'shopping-bag', title: 'Product recommendations', fact: factOf(products.productFeeds.length, 'product feed'), to: `/commerce/${accountId.value}/product_recommendations` },
+  { icon: 'ticket-percent', title: 'Coupon banks', fact: assets.coupons.length ? `${assets.coupons.reduce((sum, bank) => sum + bank.unused, 0).toLocaleString('en-US')} codes left` : 'None yet', to: `${base.value}/coupon_banks` },
+  { icon: 'sliders-horizontal', title: 'Preference pages', fact: factOf(assets.preferencePages.length, 'page'), to: `${base.value}/preference_pages` },
 ])
 </script>
 
@@ -112,7 +117,7 @@ const pages = computed<ChildPage[]>(() => [
         <MpEmptyState v-else icon="ticket-percent" title="No coupon banks yet" description="Upload codes and see how many are left here." />
       </MpWidgetCard>
 
-      <DvPromptCard v-if="accounts.hasSubscription('davinci')" :prompts="PROMPTS" />
+      <DvPromptCard v-if="accounts.hasSubscription('davinci')" :prompts="prompts" />
     </div>
   </ModuleLandingPage>
 </template>

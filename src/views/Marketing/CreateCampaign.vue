@@ -14,7 +14,9 @@ import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useToast } from '@/composables/useToast'
 import { useAudience } from '@/composables/useAudience'
-import { emailCampaignGaps, isEditable, isPastSend, isWaiting, reachText, sentence } from '@/marketing/campaignRules'
+import { emailCampaignGaps, isEditable, isPastSend, isWaiting, reachText, sentence, stillThere } from '@/marketing/campaignRules'
+import { senderOf } from '@/marketing/sender'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { localDateKey } from '@/utils/localDate'
 import {
   useCampaignsStore,
@@ -63,8 +65,8 @@ const tagOptions = computed(() => assetsStore.tags.map(t => t.name))
 const audienceListIds = ref<number[]>([])
 const audienceSegmentIds = ref<number[]>([])
 const audienceTableIds = ref<number[]>([])
-const brand = ref('Maropost')
-const BRAND_OPTIONS = ['Maropost', 'Storefront Co', 'Wholesale Division']
+const sender = senderOf(useAccountsStore().activeAccount)
+const brand = ref(sender.brands[0]!)
 
 const suppressListIds = ref<number[]>([])
 const suppressJourneyIds = ref<number[]>([])
@@ -78,17 +80,19 @@ const { listItems, segmentItems, tableItems, journeyItems, secureListItems, chos
   { listIds: audienceListIds, segmentIds: audienceSegmentIds, tableIds: audienceTableIds },
   { listIds: suppressListIds, segmentIds: suppressSegmentIds, journeyIds: suppressJourneyIds, secureListIds: suppressSecureListIds },
 )
+/** There is nobody to pick yet: the step says where to add them. */
+const noSources = computed(() => !listItems.value.length && !segmentItems.value.length && !tableItems.value.length)
 const audienceCount = computed(() => audienceListIds.value.length + audienceSegmentIds.value.length + audienceTableIds.value.length)
 const zeroContactAudience = computed(() => audienceCount.value > 0 && reach.value.contacts === 0)
 
 // Sender — UAT autofills these from the selected list's saved profile. The
 // source does it silently; here the fill is announced (autofilledFrom alert)
 // and the fields stay editable.
-const senderName = ref('Maropost Store')
-const senderEmail = ref('hello@maropoststore.com')
-const replyTo = ref('support@maropoststore.com')
+const senderName = ref(sender.name)
+const senderEmail = ref(sender.email)
+const replyTo = ref(sender.replyTo)
 const language = ref('English (US)')
-const address = ref('100 King St, Sydney NSW 2000')
+const address = ref(sender.address)
 const LANGUAGES = ['English (US)', 'English (UK)', 'French', 'German', 'Spanish', 'Italian']
 const autofilledFrom = ref<string | null>(null)
 
@@ -96,9 +100,10 @@ function onAudienceListsChanged(ids: number[]) {
   if (!ids.length) { autofilledFrom.value = null; return }
   const last = cdpStore.lists.find(l => l.id === ids[ids.length - 1])
   if (!last) return
-  senderName.value = last.fromName
-  senderEmail.value = last.fromEmail
-  replyTo.value = last.replyTo
+  // A list can be made without a sender.
+  senderName.value = last.fromName || sender.name
+  senderEmail.value = last.fromEmail || sender.email
+  replyTo.value = last.replyTo || sender.replyTo
   language.value = last.language
   address.value = last.address
   autofilledFrom.value = last.name
@@ -301,6 +306,13 @@ const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll
   },
 })
 
+/** To the page that makes what is missing here. The campaign waits in the list, as a draft. */
+function leaveToMake(name: string) {
+  if (!saveProgress(false)) return
+  allowNextLeave()
+  router.push({ name, params: { accountId: accountId.value } })
+}
+
 function saveDraft() {
   if (!saveProgress(false)) return
   allowNextLeave()
@@ -371,19 +383,19 @@ function hydrateFrom(campaign: Campaign) {
   subject.value = c.subject
   preheader.value = c.preheader
   tag.value = c.tag || null
-  audienceListIds.value = [...c.audienceListIds]
-  audienceSegmentIds.value = [...c.audienceSegmentIds]
-  audienceTableIds.value = [...c.audienceTableIds]
+  audienceListIds.value = stillThere(c.audienceListIds, listItems.value)
+  audienceSegmentIds.value = stillThere(c.audienceSegmentIds, segmentItems.value)
+  audienceTableIds.value = stillThere(c.audienceTableIds, tableItems.value)
   brand.value = c.brand
   senderName.value = c.senderName
   senderEmail.value = c.senderEmail
   replyTo.value = c.replyTo
   language.value = c.language
   address.value = c.address
-  suppressListIds.value = [...c.suppressListIds]
-  suppressJourneyIds.value = [...c.suppressJourneyIds]
-  suppressSegmentIds.value = [...c.suppressSegmentIds]
-  suppressSecureListIds.value = [...c.suppressSecureListIds]
+  suppressListIds.value = stillThere(c.suppressListIds, listItems.value)
+  suppressJourneyIds.value = stillThere(c.suppressJourneyIds, journeyItems.value)
+  suppressSegmentIds.value = stillThere(c.suppressSegmentIds, segmentItems.value)
+  suppressSecureListIds.value = stillThere(c.suppressSecureListIds, secureListItems.value)
   contentId.value = c.contentId
   showPreviewLink.value = c.showPreviewLink
   dynamicPreview.value = c.dynamicPreview
@@ -531,7 +543,7 @@ const scheduleSummary = computed(() => {
     <MpWizardStepCard v-if="step === 2" title="Contacts" description="Choose who receives this campaign — at least one list, segment, or table.">
 
           <MpFormGrid :cols="2">
-            <v-select v-model="brand" class="mp-form-grid__full" label="Brand" :items="BRAND_OPTIONS" />
+            <v-select v-model="brand" class="mp-form-grid__full" label="Brand" :items="sender.brands" />
             <v-select
               v-model="audienceListIds"
               :items="listItems"
@@ -539,25 +551,31 @@ const scheduleSummary = computed(() => {
               multiple chips closable-chips
               @update:model-value="onAudienceListsChanged"
             >
-              <template #prepend-item>
+              <template v-if="listItems.length" #prepend-item>
                 <v-list-item title="Select all" @click="toggleAllLists" />
                 <v-divider class="mt-1" />
               </template>
             </v-select>
             <v-select v-model="audienceSegmentIds" :items="segmentItems" :label="`Select segment (${audienceSegmentIds.length})`" multiple chips closable-chips>
-              <template #prepend-item>
+              <template v-if="segmentItems.length" #prepend-item>
                 <v-list-item title="Select all" @click="toggleAllSegments" />
                 <v-divider class="mt-1" />
               </template>
             </v-select>
             <v-select v-model="audienceTableIds" class="mp-form-grid__full" :items="tableItems" :label="`Select table (${audienceTableIds.length})`" multiple chips closable-chips>
-              <template #prepend-item>
+              <template v-if="tableItems.length" #prepend-item>
                 <v-list-item title="Select all" @click="toggleAllTables" />
                 <v-divider class="mt-1" />
               </template>
             </v-select>
 
-            <v-alert v-if="audienceCount === 0" type="info" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
+            <MpAlert v-if="noSources && audienceCount === 0" tone="info" live="off" class="mp-form-grid__full" title="You have no lists or segments yet">
+              Put the people you write to in a list first. This campaign waits for you as a draft.
+              <template #actions>
+                <v-btn variant="text" class="text-none" append-icon="arrow-right" @click="leaveToMake('CreateList')">Create a list</v-btn>
+              </template>
+            </MpAlert>
+            <v-alert v-else-if="audienceCount === 0" type="info" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
               Select at least one list, segment, or table.
             </v-alert>
             <v-alert v-else-if="zeroContactAudience" type="warning" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
@@ -610,6 +628,13 @@ const scheduleSummary = computed(() => {
               persistent-hint
               @update:model-value="contentId = $event"
             />
+
+            <MpAlert v-if="!contentOptions.length" tone="info" live="off" title="You have no email content yet">
+              Write the email first, then choose it here. This campaign waits for you as a draft.
+              <template #actions>
+                <v-btn variant="text" class="text-none" append-icon="arrow-right" @click="leaveToMake('ContentTemplates')">Create email content</v-btn>
+              </template>
+            </MpAlert>
 
             <MpFormField label="Preview options">
               <div class="d-flex flex-wrap align-center ga-6">

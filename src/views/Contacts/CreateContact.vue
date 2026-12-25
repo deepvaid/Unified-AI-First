@@ -239,12 +239,17 @@ function save() {
         <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="List subscription"
-            :description="hasIdentifier
+            :description="!cdp.lists.length
+              ? 'Lists hold the contacts a campaign goes to. You can save this contact without one.'
+              : hasIdentifier
               ? 'Choosing a list opts this contact in to every channel you have a value for. Uncheck any you do not have consent for.'
               : 'Add an email address or phone number above to subscribe this contact to a list.'"
             :heading-level="2"
           />
-          <MpFormGrid :cols="2">
+          <p v-if="!cdp.lists.length" class="text-body-2 text-medium-emphasis mt-3 mb-0">
+            No lists yet. <RouterLink class="mp-link" :to="{ name: 'CreateList', params: { accountId } }">Create a list</RouterLink>
+          </p>
+          <MpFormGrid v-else :cols="2">
             <v-select
               v-model="listId"
               label="List"
@@ -282,7 +287,10 @@ function save() {
             description="Tags group contacts for segments and campaign targeting."
             :heading-level="2"
           />
-          <MpFormGrid>
+          <p v-if="!cdp.tags.length" class="text-body-2 text-medium-emphasis mt-3 mb-0">
+            No tags yet. <RouterLink class="mp-link" :to="{ name: 'ContactTags', params: { accountId } }">Create a tag</RouterLink>
+          </p>
+          <MpFormGrid v-else>
             <v-select
               v-model="tags"
               label="Tags"
@@ -309,6 +317,7 @@ function save() {
           </div>
 
           <v-text-field
+            v-if="cdp.fields.length"
             v-model="fieldSearch"
             label="Search custom fields"
             prepend-inner-icon="search"
@@ -344,6 +353,7 @@ function save() {
             </template>
           </MpFormGrid>
 
+          <p v-else-if="!cdp.fields.length" class="text-body-2 text-medium-emphasis mt-3 mb-0">No custom fields yet.</p>
           <MpEmptyState
             v-else
             icon="search-x"

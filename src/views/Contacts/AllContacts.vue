@@ -5,7 +5,7 @@ import { parseCsv } from '@/utils/parseCsv'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Contact } from '@/stores/useContacts'
-import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
+import { useCdpEntitiesStore, type CdpField } from '@/stores/useCdpEntities'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -97,20 +97,23 @@ const importFtpPath = ref<string | null>(null)
 const fileInputEl = ref<HTMLInputElement | null>(null)
 
 /** Files on the account's SFTP drop, mirroring the source's server-path picker. */
-const ftpPaths = [
+const ftpPaths = computed(() => own.value ? [] : [
   'abhishek/import/tab_work.txt',
   'nightly/crm_contacts.csv',
   'partners/loyalty_export.csv',
   'archive/2026-08-subscribers.txt',
-]
+])
 
 /** Scheduled import jobs. The source account has none — its table renders empty. */
-const automatedJobs = ref<{ id: number; name: string; modifiedAt: string; createdAt: string }[]>([
+const automatedJobs = computed((): { id: number; name: string; modifiedAt: string; createdAt: string }[] => own.value ? [] : [
   { id: 1, name: 'Nightly CRM sync', modifiedAt: 'Aug 27, 2026', createdAt: 'Mar 02, 2026' },
   { id: 2, name: 'Weekly loyalty export', modifiedAt: 'Aug 24, 2026', createdAt: 'Jan 18, 2026' },
 ])
 
-const importFieldOptions = ['Email', 'Phone', 'First Name', 'Last Name', 'Contact Tags', 'List Subscription', 'Custom: Source', 'Custom: Age Group', '— Skip —']
+const customOption = (field: CdpField) => `Custom: ${field.displayName || field.name}`
+const importFieldOptions = computed(() => own.value
+  ? ['Email', 'Phone', 'First Name', 'Last Name', 'Contact Tags', ...cdp.fields.map(customOption), '— Skip —']
+  : ['Email', 'Phone', 'First Name', 'Last Name', 'Contact Tags', 'List Subscription', 'Custom: Source', 'Custom: Age Group', '— Skip —'])
 const importMappings = ref([
   { csvCol: 'email', field: 'Email' },
   { csvCol: 'first_name', field: 'First Name' },
@@ -126,19 +129,21 @@ const fileAccept = '.csv,.txt,.zip'
 const importFileRequired = computed(() => importMethod.value !== 'automated')
 
 const canContinueImport = computed(() => {
-  if (!importList.value) return false
+  if (listNames.value.length && !importList.value) return false
   if (importMethod.value === 'file') return importFileName.value != null
   if (importMethod.value === 'ftp') return importFtpPath.value != null
-  return true
+  return automatedJobs.value.length > 0
 })
 
 /** Why Continue is disabled — the source explains nothing. */
 const importBlockedReason = computed(() => {
   if (canContinueImport.value) return ''
+  if (importMethod.value === 'automated' && !automatedJobs.value.length) return 'There is no scheduled import to set up yet.'
+  if (importMethod.value === 'ftp' && !ftpPaths.value.length) return 'There is no file on your FTP server to import yet.'
   const missing: string[] = []
   if (importMethod.value === 'file' && !importFileName.value) missing.push('a file')
   if (importMethod.value === 'ftp' && !importFtpPath.value) missing.push('a file from the FTP server')
-  if (!importList.value) missing.push('a list')
+  if (listNames.value.length && !importList.value) missing.push('a list')
   return `Choose ${missing.join(' and ')} to continue.`
 })
 
@@ -195,7 +200,11 @@ function runImport() {
     toast.success('Import started — contacts will appear once processing completes')
     return
   }
+  const listId = cdp.lists.find((list) => list.name === importList.value)?.id
+  const mapped = cdp.fields.filter((field) => importMappings.value.some((m) => m.field === customOption(field)))
   const added = importValid.value.map((row) => store.addContact({
+    listId,
+    customFields: Object.fromEntries(mapped.map((field) => [field.name, importCell(row, customOption(field))]).filter(([, value]) => value)),
     email: importCell(row, 'Email'),
     firstName: importCell(row, 'First Name'),
     lastName: importCell(row, 'Last Name'),
@@ -389,11 +398,11 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
     <MpPageHeader
       eyebrow="Audiences · Contacts"
       title="Contacts"
-      :subtitle="`${contacts.length.toLocaleString()} total ${contacts.length === 1 ? 'contact' : 'contacts'} · ${contacts.filter(c => c.status === 'Subscribed').length.toLocaleString()} subscribed`"
+      :subtitle="contacts.length ? `${contacts.length.toLocaleString()} total ${contacts.length === 1 ? 'contact' : 'contacts'} · ${contacts.filter(c => c.status === 'Subscribed').length.toLocaleString()} subscribed` : undefined"
     >
       <template #actions>
         <v-btn variant="flat" prepend-icon="upload" class="text-none" @click="startImport" color="surface">Import</v-btn>
-        <v-btn variant="flat" prepend-icon="share" class="text-none" @click="exportContacts" color="surface">Export</v-btn>
+        <v-btn v-if="contacts.length" variant="flat" prepend-icon="share" class="text-none" @click="exportContacts" color="surface">Export</v-btn>
         <v-btn
           color="primary"
           variant="flat"
@@ -409,6 +418,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
 
       <!-- Toolbar: title, search, filter, filter chips, bulk bar -->
       <MpDataTableToolbar
+        v-if="contacts.length"
         v-model:search="search"
         v-model:hidden-columns="hiddenColumns"
         v-model:quick-filter-value="statusFilter"
@@ -439,7 +449,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />
 
       <v-data-table
-        v-else
+        v-else-if="contacts.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="filteredContacts"
@@ -512,7 +522,9 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         </template>
 
         <template v-slot:item.score="{ item }">
-          <span class="contact-score text-no-wrap">
+          <!-- Nobody scores the contacts of a new account yet. -->
+          <span v-if="own && !item.score" class="text-medium-emphasis">—</span>
+          <span v-else class="contact-score text-no-wrap">
             <span class="contact-score__dot" :class="`contact-score__dot--${scoreColor(item.score)}`" />
             {{ item.score }}
           </span>
@@ -533,25 +545,24 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         </template>
         <template #no-data>
           <MpEmptyState
-            v-if="search || activeFilterEntries.length"
             icon="search"
             title="No matches for that search"
             description="Try adjusting your filters or spelling."
             class="py-10"
           />
-          <MpEmptyState
-            v-else
-            emphasis="prominent"
-            illustration="empty-contacts"
-            title="No contacts yet"
-            description="Import a list or connect a store to start building your audience."
-            action-label="Add Contact"
-            action-icon="plus"
-            class="py-10"
-            @action="router.push({ name: 'CreateContact', params: { accountId } })"
-          />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-contacts"
+        title="No contacts yet"
+        description="Import a list or connect a store to start building your audience."
+        action-label="Add Contact"
+        action-icon="plus"
+        class="py-10"
+        @action="router.push({ name: 'CreateContact', params: { accountId } })"
+      />
     </v-card>
 
     <MpFloatingBulkBar
@@ -677,7 +688,8 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
               :items="ftpPaths"
               :aria-labelledby="labelId"
               :aria-describedby="descriptionId"
-              placeholder="Choose a file from the FTP server"
+              :placeholder="ftpPaths.length ? 'Choose a file from the FTP server' : 'No files on your FTP server yet'"
+              :disabled="!ftpPaths.length"
               hide-details
             />
             <div v-else class="d-flex align-center ga-3 flex-wrap">
@@ -725,7 +737,12 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
           </template>
         </MpFormField>
 
+        <p v-if="!listNames.length" class="text-body-2 text-medium-emphasis mb-0">
+          No lists yet. You can import these contacts without one, or
+          <RouterLink class="mp-link" :to="{ name: 'CreateList', params: { accountId } }">create a list</RouterLink> first.
+        </p>
         <v-select
+          v-else
           v-model="importList"
           label="Select list *"
           :items="listNames"
@@ -764,7 +781,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
             <strong>{{ importRows?.length ?? 0 }}</strong> rows detected · <strong>{{ importValid.length }}</strong> valid · <strong>{{ (importRows?.length ?? 0) - importValid.length }}</strong> skipped.
           </template>
           <template v-else><strong>1,284</strong> rows detected · <strong>1,241</strong> valid · <strong>43</strong> skipped.</template>
-          Importing into <strong>{{ importList }}</strong>.
+          <template v-if="importList">Importing into <strong>{{ importList }}</strong>.</template>
         </MpAlert>
       </template>
 

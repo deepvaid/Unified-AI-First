@@ -2,7 +2,7 @@ import { stockLedger } from './stockLedger'
 import { stockStatus } from '@/commerce/stocktake'
 export type { InventoryItem } from '@/commerce/stocktake'
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRaw, watch } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -14,6 +14,7 @@ import { usePlgStore } from '@/stores/usePlg'
 import { useContactsStore } from '@/stores/useContacts'
 import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
+import { keepOwnRows } from '@/stores/ownRows'
 import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, ShownFulfillment } from '@/commerce/fulfillment'
 import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundedByHand, refundState, stillToSend } from '@/commerce/orderRules'
@@ -24,7 +25,7 @@ import { applyChange, changeOf, isRegisterBooks, nextReceipt, refundGoes, taxIn 
 import type { RegisterBook, RegisterBooks, RegisterTotals } from '@/commerce/registerSales'
 import { pointsBack, unitsLeft } from '@/commerce/registerRefunds'
 import type { OrderRefund } from '@/commerce/refunds'
-import { locations } from '@/commerce/stockLocations'
+import { HOME_WAREHOUSE, locations } from '@/commerce/stockLocations'
 import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
 import { slotAt } from '@/storefront/demoStorage'
@@ -323,6 +324,8 @@ export interface InventoryImport {
   user: string
   at: string
   status: 'completed' | 'partial' | 'failed'
+  /** The account someone signed up for that made it. Absent: the demo company's. */
+  accountId?: string
 }
 
 // ── Promotions (coupons & automatic discounts) ─────────────────────────
@@ -602,6 +605,8 @@ export interface Order {
   trackingNumber: string | null
   courier: string | null
   date: string
+  /** The moment it was placed, for an order made in this browser. A sample order has its day alone. */
+  placedAt?: string
   lineItems: OrderLineItem[]
   notes: string | null
   tags: string[]
@@ -652,6 +657,8 @@ export interface CheckoutOrderInput {
   id: number
   orderNumber: string
   date: string
+  /** The moment it was placed. */
+  placedAt?: string
   channelId: string
   /** The store's own name, for a store with products of its own. Absent: "Online Store", the shared catalogue's channel. */
   salesChannel?: string
@@ -759,7 +766,8 @@ function buildAddress(name: string, cityState: string, seed: number): OrderAddre
 }
 
 /** A sale in a store has no address to send to or to bill. */
-const inStoreAddress = (name: string): OrderAddress => ({ name, line1: 'Bought in store', city: '', region: '', postalCode: '', country: '' })
+const inStoreAddress = (name: string): OrderAddress => noAddress(name, 'Bought in store')
+const noAddress = (name: string, why: string): OrderAddress => ({ name, line1: why, city: '', region: '', postalCode: '', country: '' })
 
 const copyOf = (order: Order): Order => JSON.parse(JSON.stringify(order)) as Order
 /** Rung up here, not a sample sale. */
@@ -1009,6 +1017,30 @@ function isProductList(value: unknown): value is Product[] {
     && Array.isArray(p.collections) && Array.isArray(p.channelIds))
 }
 
+/** What a SKU's product costs the shop, where that is known, its category, and whether it is sent at all. */
+export interface SkuFact {
+  sku: string
+  cost?: number
+  category: string
+  sent: boolean
+}
+
+/** A product's own SKUs. Its cost prices are on its variants. */
+export function skuFactsOf({ sku, category, productType, detail }: Product): SkuFact[] {
+  const variants = detail?.variantsList ?? []
+  const factOf = (of: string, costPrice?: string): SkuFact => ({ sku: of, cost: Number(costPrice) || undefined, category, sent: productType !== 'Digital' && productType !== 'Service' })
+  return [factOf(sku, variants[0]?.costPrice), ...variants.filter((variant) => variant.sku).map((variant) => factOf(variant.sku, variant.costPrice))]
+}
+
+/** An order a signed-up account made from a draft. */
+const isManual = (order: Order): boolean => !!order.accountId && !!order.paidOutside
+
+/** Saved drafts and orders are only read back when each still names the account it was made in. */
+function isMade<T extends { accountId?: string }>(value: unknown): value is T[] {
+  return Array.isArray(value) && value.every((row: { id?: unknown; accountId?: unknown; lineItems?: unknown } | null) =>
+    !!row && typeof row.id === 'number' && typeof row.accountId === 'string' && Array.isArray(row.lineItems))
+}
+
 const inChannel = (channelId: string) => (product: Product): boolean => !!product.channelIds?.includes(channelId)
 
 /** `product` taken out of one store (`channelId`, named `storeName`), staying in the others it is in. */
@@ -1166,6 +1198,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   function reseedDemo(channelId: string): void {
     const channel = demoChannel(channelId)
     if (!channel) return
+    rememberSkus(products.value.filter(inChannel(channelId)))
     keptProducts.clear(channelId)
     setChannelProducts(channelId, seededProducts(channel))
     // The stock is as seeded too, so cancelling an order from before puts nothing on top of it.
@@ -1193,13 +1226,24 @@ export const useCommerceStore = defineStore('commerce', () => {
     return usePlgStore().signedUp(accountId) ? { accountId } : {}
   }
 
+  /** Where an order leaves from when its products do not say. */
+  const usualWarehouse = (orderId: number): string => (madeHere().accountId ? HOME_WAREHOUSE : WAREHOUSE_LOCATIONS[orderId % WAREHOUSE_LOCATIONS.length]!)
+
   /** Everything an account made, once it is gone. Its stores' own products go with the stores (useDemoStores.remove). */
   function forgetAccount(accountId: string): void {
     const others = <T extends { accountId?: string }>(list: T[]) => (list.some((row) => row.accountId === accountId) ? list.filter((row) => row.accountId !== accountId) : list)
     products.value = others(products.value)
     orders.value = others(orders.value)
+    manualOrders.value = others(manualOrders.value)
     draftOrders.value = others(draftOrders.value)
     forgetCheckoutFulfillments(accountId)
+  }
+
+  /** The SKUs of the products an account someone signed up for changed or took away, as they last were: the profit of its past orders goes by them. */
+  const pastSkus = ref<SkuFact[]>([])
+  function rememberSkus(list: Product[]): void {
+    if (!madeHere().accountId) return
+    pastSkus.value = [...new Map([...pastSkus.value, ...list.flatMap(skuFactsOf)].map((fact) => [fact.sku, fact])).values()]
   }
 
   function createProduct(input: ProductDraftInput): Product {
@@ -1241,6 +1285,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   function updateProductDraft(id: number, input: ProductDraftInput): void {
     const product = products.value.find((p) => p.id === id)
     if (!product) return
+    rememberSkus([product])
     product.name = input.name
     product.sku = input.sku || product.sku
     product.category = input.category
@@ -1285,6 +1330,12 @@ export const useCommerceStore = defineStore('commerce', () => {
   function setProductsCollection(ids: number[], collection: string): void {
     products.value.forEach((p) => {
       if (ids.includes(p.id) && !p.collections.includes(collection)) p.collections.push(collection)
+    })
+  }
+
+  function removeProductsCollection(ids: number[], collection: string): void {
+    products.value.forEach((p) => {
+      if (ids.includes(p.id)) p.collections = p.collections.filter((name) => name !== collection)
     })
   }
 
@@ -1338,6 +1389,7 @@ export const useCommerceStore = defineStore('commerce', () => {
    */
   function changeStoreProducts(channelId: string, next: readonly Omit<Product, 'status'>[], actor: string): void {
     const own = products.value.filter(inChannel(channelId))
+    rememberSkus(own)
     const rows = next.map((row): Product => {
       const now: Product = { ...row, status: stockStatus(row.inventory) }
       const product = own.find((p) => p.id === row.id)
@@ -1355,11 +1407,12 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   function deleteProduct(id: number): void {
-    products.value = products.value.filter((p) => p.id !== id)
+    deleteProducts([id])
   }
 
   function deleteProducts(ids: number[]): void {
     const remove = new Set(ids)
+    rememberSkus(products.value.filter((p) => remove.has(p.id)))
     products.value = products.value.filter((p) => !remove.has(p.id))
   }
 
@@ -1398,10 +1451,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const { webOrders: webOrderStock, soldBeyond, noteOversold, saveProductForm: squareStock, adoptIds, forgetStock, ...stock } = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, soldBeyond, noteOversold, saveProductForm: squareStock, adoptIds, forgetStock, ...stock } = stockLedger(products, priceLists, madeHere)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
-      ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
+      ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const, ...(t.accountId ? { accountId: t.accountId } : {}),
     }))).sort((a, b) => b.at.localeCompare(a.at)),
     ...initialImports,
   ])
@@ -1543,7 +1596,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (!key) return []
     return orders.value
       .filter((o) => o.customer.email.toLowerCase() === key)
-      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.placedAt ?? '').localeCompare(a.placedAt ?? '') || b.id - a.id)
   }
 
   // ── Order actions (mock-persistent) ──────────────────────────────
@@ -1551,8 +1604,11 @@ export const useCommerceStore = defineStore('commerce', () => {
     return orders.value.find((o) => o.id === id)
   }
 
-  /** Orders taken at a register — the retail transactions log. */
-  const posOrders = computed(() => orders.value.filter((o) => o.channelType === 'offline_store'))
+  /** Orders taken at a register — the retail transactions log. The sample sales are not those of an account someone signed up for. */
+  const posOrders = computed(() => {
+    const own = !!madeHere().accountId
+    return orders.value.filter((o) => o.channelType === 'offline_store' && (!own || isKeptSale(o)))
+  })
 
   // ── The registers' book ──────────────────────────────────────────
   // What is done at the registers here is kept per account, as the stock ledger keeps the stock it
@@ -1673,6 +1729,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ],
       channelType: 'offline_store',
       channelId: 'pos-store',
+      ...madeHere(),
       pos: {
         rungAt: rungAt.toISOString(),
         locationId: payload.locationId,
@@ -2040,6 +2097,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: null,
       courier: null,
       date: input.date,
+      ...(input.placedAt ? { placedAt: input.placedAt } : {}),
       lineItems,
       notes: input.notes ?? null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
@@ -2057,7 +2115,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillmentStage: 'Picked',
       // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
       // An order saved before the warehouse had one spelling takes the one it has now.
-      fulfilledFromLocation: input.shipsFrom?.replace('Oxford warehouse', 'Oxford Warehouse') ?? shipsFrom(input.currency, stockedAt(lineItems[0]) ?? (input.placing && lineItems[0] ? webOrderStock.stockedIn(lineItems[0]) : undefined), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
+      fulfilledFromLocation: input.shipsFrom?.replace('Oxford warehouse', 'Oxford Warehouse') ?? shipsFrom(input.currency, stockedAt(lineItems[0]) ?? (input.placing && lineItems[0] ? webOrderStock.stockedIn(lineItems[0]) : undefined), usualWarehouse(input.id)),
       timeline: [
         ...input.timeline,
         ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),
@@ -2138,10 +2196,14 @@ export const useCommerceStore = defineStore('commerce', () => {
   ]
   // The list is kept once it is changed: a coupon made here, by hand or by Da Vinci, was gone after a refresh.
   const promotionsSlot = slotAt('mp.commerce.promotions.v1', browserStorage(), isPromotions)
-  const promotions = ref<Promotion[]>(promotionsSlot.load() ?? samplePromotions.map((promotion) => ({ ...promotion })))
-  keepInBrowser(promotionsSlot, () => promotions.value, (saved) => {
-    promotions.value = saved ?? samplePromotions.map((promotion) => ({ ...promotion }))
+  const demoPromotions = ref<Promotion[]>(promotionsSlot.load() ?? samplePromotions.map((promotion) => ({ ...promotion })))
+  keepInBrowser(promotionsSlot, () => demoPromotions.value, (saved) => {
+    demoPromotions.value = saved ?? samplePromotions.map((promotion) => ({ ...promotion }))
   })
+  /** Those of the account someone signed up for that is on screen (keepOwnRows, below). */
+  const ownPromotions = ref<Promotion[]>([])
+  const promotionsHere = () => (madeHere().accountId ? ownPromotions : demoPromotions)
+  const promotions = computed<Promotion[]>({ get: () => promotionsHere().value, set: (list) => { promotionsHere().value = list } })
 
   function nextPromotionId(): number {
     return promotions.value.reduce((max, p) => Math.max(max, p.id), 0) + 1
@@ -2359,6 +2421,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     webOrderStock.forget((key) => [...removed].some((id) => key === `${accountId}:${id}`))
     for (const id of removed) clearPaymentSummary(id)
     orders.value = orders.value.filter(o => !removed.has(o.id))
+    manualOrders.value = manualOrders.value.filter(o => !removed.has(o.id))
     fulfillments.value = fulfillments.value.filter(f => !removed.has(f.orderId))
     seedTradeOrders(channelId)
     return true
@@ -2417,6 +2480,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
   }))
 
+  /** The number after the highest one an account has used, or its first. */
+  const nextNumber = (used: string[], first: number): number => used.reduce((max, number) => Math.max(max, Number(number.replace(/\D/g, '')) || 0), first - 1) + 1
+
   // ── Draft-order actions (mock-persistent) ────────────────────────
   function nextDraftId(): number {
     return draftOrders.value.reduce((max, d) => Math.max(max, d.id), 0) + 1
@@ -2424,9 +2490,10 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   function createDraftOrder(input: DraftOrderInput): DraftOrder {
     const id = nextDraftId()
+    const own = madeHere().accountId
     const draft: DraftOrder = {
       id,
-      draftNumber: `D-${499 + id}`,
+      draftNumber: `D-${nextNumber(draftOrders.value.filter((d) => d.accountId === own).map((d) => d.draftNumber), own ? 1 : 500)}`,
       customer: input.customer,
       email: input.email,
       phone: input.phone,
@@ -2474,20 +2541,48 @@ export const useCommerceStore = defineStore('commerce', () => {
     draftOrders.value = draftOrders.value.filter((d) => !remove.has(d.id))
   }
 
+  // A signed-up account's drafts, and the orders it made from them, are kept: nothing makes them again after a
+  // reload, as Maropay does a shopper's order. `manualOrders` has every account's; `orders` has the same
+  // records, but only those of the account on screen, so no other account's figures count them.
+  const draftsSlot = slotAt('mp.commerce.drafts.v1', browserStorage(), isMade<DraftOrder>)
+  const keptDrafts = () => draftOrders.value.filter((draft) => draft.accountId)
+  const showDrafts = (saved: DraftOrder[] | null) => { draftOrders.value = [...(saved ?? []), ...draftOrders.value.filter((draft) => !draft.accountId)] }
+  showDrafts(draftsSlot.load())
+  keepInBrowser(draftsSlot, keptDrafts, showDrafts)
+
+  const manualSlot = slotAt('mp.commerce.manual-orders.v1', browserStorage(), isMade<Order>)
+  const manualOrders = ref<Order[]>([])
+  function showManual(): void {
+    const mine = manualOrders.value.filter((order) => order.accountId === useAccountsStore().activeId)
+    const list = toRaw(orders.value)
+    if (mine.length || list.some(isManual)) orders.value = [...mine, ...list.filter((order) => !isManual(order))]
+  }
+  const takeManual = (saved: Order[] | null) => { manualOrders.value = saved ?? []; showManual() }
+  takeManual(manualSlot.load())
+  keepInBrowser(manualSlot, () => manualOrders.value, takeManual)
+  // Sync, as Maropay swaps the checkout orders.
+  watch(() => useAccountsStore().activeId, showManual, { flush: 'sync' })
+
   /** Convert a draft to a real sales order (Mark as Paid); removes the draft. */
   function convertDraftToOrder(id: number): Order | undefined {
     const draft = draftOrders.value.find((d) => d.id === id)
     if (!draft) return undefined
     // The next web order: the id after the highest web id, the number after the highest web number.
     const webOrders = orders.value.filter((o) => o.id < POS_ORDER_ID_BASE)
-    const orderId = webOrders.reduce((max, o) => Math.max(max, o.id), 0) + 1
-    const orderNumber = webOrders.reduce((max, o) => Math.max(max, Number(o.orderNumber.slice(1)) || 0), 0) + 1
+    const orderId = [...webOrders, ...manualOrders.value].reduce((max, o) => Math.max(max, o.id), 0) + 1
+    const own = madeHere().accountId
+    // A signed-up account's count from #1001. The checkout numbers its own orders, from #20001.
+    const orderNumber = own
+      ? nextNumber(manualOrders.value.filter((o) => o.accountId === own).map((o) => o.orderNumber), 1001)
+      : webOrders.reduce((max, o) => Math.max(max, Number(o.orderNumber.slice(1)) || 0), 0) + 1
     const nameParts = draft.customer.trim().split(/\s+/)
     const avatar = `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}`
     const subtotal = draft.lineItems.reduce((sum, li) => sum + li.price * li.qty, 0)
     const shipping = draft.lineItems.length ? (SHIPPING_RATES[draft.shippingMethod] ?? 0) : 0
-    const today = new Date().toISOString().split('T')[0]!
-    const address = draft.shippingAddress ?? buildAddress(draft.customer, cities[orderId % cities.length]!, orderId)
+    const placedAt = new Date().toISOString()
+    const today = placedAt.split('T')[0]!
+    // The demo company's get a made-up address, as its seeded orders do.
+    const address = draft.shippingAddress ?? (own ? noAddress(draft.customer, 'No address given') : buildAddress(draft.customer, cities[orderId % cities.length]!, orderId))
     // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
     // order, tagged Wholesale when it is for one of the store's approved trade buyers.
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
@@ -2496,7 +2591,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       id: orderId,
       orderNumber: `#${orderNumber}`,
       customer: { name: draft.customer, email: draft.email, avatar },
-      city: `${address.city}, ${address.region}`,
+      city: [address.city, address.region].filter(Boolean).join(', ') || '—',
       itemCount: draft.lineItems.reduce((sum, li) => sum + li.qty, 0),
       subtotal: subtotal.toFixed(2),
       shipping: shipping.toFixed(2),
@@ -2511,6 +2606,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: null,
       courier: null,
       date: today,
+      placedAt,
       lineItems: draft.lineItems.map((li): OrderLineItem => ({
         product: li.name,
         sku: li.sku || '—',
@@ -2531,7 +2627,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingAddress: { ...address },
       billingAddress: draft.billingAddress ? { ...draft.billingAddress } : { ...address },
       fulfillmentStage: 'Picked',
-      fulfilledFromLocation: WAREHOUSE_LOCATIONS[orderId % WAREHOUSE_LOCATIONS.length]!,
+      fulfilledFromLocation: usualWarehouse(orderId),
       timeline: [
         { id: 1, kind: 'event', text: `Order placed via Draft Order ${draft.draftNumber}`, date: today },
         { id: 2, kind: 'event', text: `Payment of ${formatMoneyParts(Number(draft.total)).formatted} captured (marked as paid)`, date: today },
@@ -2539,6 +2635,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(store ? { channelType: 'web_store' as const, channelId: store.id } : channelIdentity(draft.salesChannel)),
       ...madeHere(),
     }
+    if (order.accountId) manualOrders.value.unshift(order)
     orders.value.unshift(order)
     draftOrders.value = draftOrders.value.filter((d) => d.id !== id)
     return order
@@ -2684,12 +2781,15 @@ export const useCommerceStore = defineStore('commerce', () => {
     purchasableGiftCards.value = purchasableGiftCards.value.filter((p) => !remove.has(p.id))
   }
 
+  // What an account someone signed up for has of its own. Its products, orders and drafts carry its number (madeHere).
+  keepOwnRows('commerce', { promotions: ownPromotions, customGiftCards, purchasableGiftCards, priceLists, priceOverrides, productViews, pastSkus })
+
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     ...stock,
     forgetAccount,
     nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, changeStoreProducts, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
-    setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
+    setProductsPublishStatus, setProductsCategory, setProductsCollection, removeProductsCollection, addProductsSalesChannel, pastSkus,
     productViews, addProductView, removeProductView,
     inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,

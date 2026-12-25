@@ -1,12 +1,16 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { toHandle } from '@/storefront/handles'
 import { canApplyTheme } from '@/storefront/demoStores'
 import type { StoreSnapshot } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { priceListIsFor } from '@/b2b/pricing'
 import { keepPerChannel } from './demoKeep'
-import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows } from './useSalesChannels'
+import { keepOwnRows } from './ownRows'
+import { useAccountsStore } from './useAccounts'
+import { useCommerceStore } from './useCommerce'
+import { usePlgStore } from './usePlg'
+import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows, useSalesChannelsStore } from './useSalesChannels'
 import { BRANDS, CATEGORIES } from '@/business/catalogue'
 
 /**
@@ -19,6 +23,10 @@ import { BRANDS, CATEGORIES } from '@/business/catalogue'
  * lists in this browser, under `price-lists.v1`, so its storefront tab prices from
  * the list the merchant just edited, and Apply and Restore carry the lists a theme
  * seeds. Every other channel's price lists live for the tab, as before.
+ *
+ * An account someone signed up for has lists of its own (src/stores/ownRows.ts): the catalog, feeds,
+ * templates, reservations and tax categories start empty but for one tax category, its collections are
+ * the ones its stores' themes bring and the ones made in it, and its price lists are its stores'.
  */
 
 // ── Product Recommendations: catalog ─────────────────────────────────
@@ -286,7 +294,12 @@ function isPriceListArray(value: unknown): value is PricingConfiguration[] {
 /** The price lists a store is seeded with: those of the theme it runs now; none for a store that started blank. */
 const seededPriceLists = (channel: InstallChannel | undefined): PricingConfiguration[] => demoSnapshotOf(channel)?.trade?.priceLists ?? []
 
+/** The one tax category a new account starts with: without any, a product could not say how it is taxed. */
+const DEFAULT_TAX_CATEGORY: TaxCategory = { id: 'TAX-001', name: 'Standard General Merchandise', type: 'Physical', description: 'Default rate map — varies by location' }
+
 export const useProductExtrasStore = defineStore('productExtras', () => {
+  const accounts = useAccountsStore()
+  const signedUp = (channelId: string) => usePlgStore().signedUp(demoChannelRecord(channelId)?.accountId ?? '')
   // ── Catalog ────────────────────────────────────────────────────────
   // The shop's own products (src/business/catalogue.ts). A picture is the one Merchandising shows for
   // the same product; a row without one is "incomplete", which the page is there to show.
@@ -326,7 +339,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
         name: `${fileName.replace(/\.[^.]+$/, '')} item ${i + 1}`,
         price: 19.99 + i,
         imageUrl: '',
-        storeUrl: 'https://demo-store.example.com/products/imported',
+        storeUrl: `https://${accounts.signedUp ? 'www' : 'demo-store'}.example.com/products/imported`,
         source: 'Default',
         categories: [],
         description: 'Imported from CSV',
@@ -417,44 +430,54 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   }
 
   // ── Pricing configurations ─────────────────────────────────────────
-  const pricingConfigurations = ref<PricingConfiguration[]>([
+  const allPriceLists = ref<PricingConfiguration[]>([
     { id: 1, title: 'Winter clearance — Online Store', description: 'Seasonal markdown across the outdoor range.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Newsletter subscribers', startDate: '2026-06-01', startTime: '09:00', endDate: '2026-08-31', endTime: '23:59', adjustment: 'Decrease', percentage: 15, productCount: 42, status: 'Active' },
     { id: 2, title: 'Trade pricing — wholesale list', description: 'Standing discount for business accounts.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Business accounts', startDate: '2026-01-01', startTime: '00:00', endDate: '', endTime: '', adjustment: 'Decrease', percentage: 25, productCount: 128, status: 'Active' },
     { id: 3, title: 'POS counter uplift', description: 'Counter pricing to cover in-store handling.', salesChannel: 'POS', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: '', startDate: '2026-09-01', startTime: '08:00', endDate: '2026-12-24', endTime: '18:00', adjustment: 'Increase', percentage: 5, productCount: 96, status: 'Draft' },
   ])
 
+  /** Those of the account on screen. An account someone signed up for has its own stores' lists, which all name their store. */
+  const pricingConfigurations = computed(() => {
+    const mine = new Set(accounts.signedUp ? useSalesChannelsStore().channelsForAccount(accounts.activeId).map((channel) => channel.id) : [])
+    return allPriceLists.value.filter((p) => (accounts.signedUp ? !!p.channelId && mine.has(p.channelId) : !p.channelId || !signedUp(p.channelId)))
+  })
+
   function nextPricingId(): number {
-    return pricingConfigurations.value.reduce((max, p) => Math.max(max, p.id), 0) + 1
+    return allPriceLists.value.reduce((max, p) => Math.max(max, p.id), 0) + 1
   }
 
   function addPricingConfiguration(input: PricingInput): PricingConfiguration {
-    const config: PricingConfiguration = { id: nextPricingId(), ...input, productCount: 0 }
-    pricingConfigurations.value.unshift(config)
+    const config: PricingConfiguration = { id: nextPricingId(), ...input, ...ownStore(input.salesChannel), productCount: 0 }
+    allPriceLists.value.unshift(config)
     return config
   }
 
   function updatePricingConfiguration(id: number, input: PricingInput): void {
     const config = pricingConfigurations.value.find((p) => p.id === id)
     if (!config) return
-    Object.assign(config, input)
+    Object.assign(config, input, ownStore(input.salesChannel))
     // Moved to another sales channel: it is no longer the list of the store it was seeded for.
-    if (config.channelId && config.salesChannel !== priceListStores.get(config.channelId)) delete config.channelId
+    if (!accounts.signedUp && config.channelId && config.salesChannel !== priceListStores.get(config.channelId)) delete config.channelId
   }
 
   function deletePricingConfiguration(id: number): void {
-    pricingConfigurations.value = pricingConfigurations.value.filter((p) => p.id !== id)
+    allPriceLists.value = allPriceLists.value.filter((p) => p.id !== id)
   }
 
   /** The stores that keep their own price lists (attachStore), with the name the price list form knows each by. */
   const priceListStores = new Map<string, string>()
-  const ownsPriceList = (channelId: string) => (p: PricingConfiguration): boolean => priceListIsFor(p, { id: channelId, name: priceListStores.get(channelId) ?? '' })
+  const ownsPriceList = (channelId: string) => (p: PricingConfiguration): boolean => (signedUp(channelId)
+    ? p.channelId === channelId
+    : priceListIsFor(p, { id: channelId, name: priceListStores.get(channelId) ?? '' }))
 
   /** A store's price lists; other channels' lists stay where they are. */
   function priceListsFor(channelId: string): PricingConfiguration[] {
-    return pricingConfigurations.value.filter(ownsPriceList(channelId))
+    return allPriceLists.value.filter(ownsPriceList(channelId))
   }
   const setStorePriceLists = (channelId: string, lists: PricingConfiguration[]): void => {
-    pricingConfigurations.value = replaceStoreRows(pricingConfigurations.value, ownsPriceList(channelId), lists)
+    // Those a signed-up account saved before they named their store were kept with it, so they are that store's.
+    const own = signedUp(channelId) ? lists.map((list) => ({ ...list, channelId })) : lists
+    allPriceLists.value = replaceStoreRows(allPriceLists.value, ownsPriceList(channelId), own)
   }
   /** Puts a store's price list in place by its id, or takes it out (`null`). */
   function putPriceList(channelId: string, id: number, list: PricingConfiguration | null): void {
@@ -467,6 +490,19 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     read: priceListsFor,
     take: (channelId, saved) => setStorePriceLists(channelId, saved ?? seededPriceLists(demoChannelRecord(channelId))),
   })
+  /** Which of its stores a price list of a signed-up account is for, by the name its form has. */
+  function ownStore(name: string): { channelId?: string } {
+    if (!accounts.signedUp) return {}
+    const channel = useSalesChannelsStore().channelsForAccount(accounts.activeId).find((each) => each.name === name)
+    if (!channel) return {}
+    keepOwnPriceLists()
+    return { channelId: channel.id }
+  }
+  /** A signed-up account's channels that take no theme (attachStore keeps the others') have their price lists kept too. */
+  function keepOwnPriceLists(): void {
+    if (!accounts.signedUp) return
+    for (const channel of useSalesChannelsStore().channelsForAccount(accounts.activeId)) if (!canApplyTheme(channel)) keptPriceLists.attach(channel.id)
+  }
 
   // ── Reservations ───────────────────────────────────────────────────
   const reservations = ref<Reservation[]>([])
@@ -505,7 +541,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     }
   }
 
-  const collections = ref<Collection[]>([
+  const demoCollections = ref<Collection[]>([
     seedCollection(1, 'Electric Scooters', 'Automated', '2026-05-18T04:45:00Z', 6),
     seedCollection(2, 'E-Bikes', 'Automated', '2026-05-18T04:45:00Z', 4),
     seedCollection(3, 'Helmets', 'Automated', '2026-05-18T04:45:00Z', 5),
@@ -530,8 +566,24 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     { ...seedCollection(22, 'Clearance — Inactive', 'Manual', '2026-03-02T11:00:00Z', 0, 'Inactive'), productItemIds: [], rules: [] },
   ])
 
-  /** A demo store's collections, as the theme it runs has them. */
-  function demoCollections(channelId: string, snapshot: StoreSnapshot | null): Collection[] {
+  /** Those of the account someone signed up for that is on screen: what its stores' themes brought and what was made in it (keepOwnRows, below). */
+  const ownCollections = ref<Collection[]>([])
+  const here = () => (accounts.signedUp ? ownCollections : demoCollections)
+  const collections = computed(() => here().value)
+  /** The stores whose collections are in `ownCollections` already, so what the merchant deleted stays deleted. */
+  const listedStores = new Set<string>()
+
+  /** Puts a store's collections in place as the theme it runs now has them. An account that is not on screen gets them when it is. */
+  function seedCollections(channel: InstallChannel): void {
+    const own = signedUp(channel.id)
+    if (own && demoChannelRecord(channel.id)?.accountId !== accounts.activeId) return
+    const list = own ? ownCollections : demoCollections
+    if (own) listedStores.add(channel.id)
+    list.value = replaceStoreRows(list.value, (c) => c.salesChannels.includes(channel.id), themeCollections(channel.id, demoSnapshotOf(channel)))
+  }
+
+  /** A store's collections, as the theme it runs has them. */
+  function themeCollections(channelId: string, snapshot: StoreSnapshot | null): Collection[] {
     return (snapshot?.collections ?? []).map((c) => ({ ...seedCollection(c.id, c.title, 'Manual', c.updatedAt, c.productCount), description: c.description ?? '', salesChannels: [channelId] }))
   }
 
@@ -546,7 +598,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   function attachStore(channel: InstallChannel): void {
     if (attached.has(channel.id)) return
     attached.add(channel.id)
-    collections.value = replaceStoreRows(collections.value, (c) => c.salesChannels.includes(channel.id), demoCollections(channel.id, demoSnapshotOf(channel)))
+    if (!listedStores.has(channel.id)) seedCollections(channel)
     priceListStores.set(channel.id, channel.name)
     setStorePriceLists(channel.id, seededPriceLists(channel))
     keptPriceLists.attach(channel.id)
@@ -569,7 +621,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     const channel = demoChannelRecord(channelId)
     if (!channel || !canApplyTheme(channel)) return
     attached.add(channelId)
-    collections.value = replaceStoreRows(collections.value, (c) => c.salesChannels.includes(channelId), demoCollections(channelId, demoSnapshotOf(channel)))
+    seedCollections(channel)
     priceListStores.set(channelId, channel.name)
     keptPriceLists.clear(channelId)
     setStorePriceLists(channelId, seededPriceLists(channel))
@@ -578,7 +630,18 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   }
 
   function nextCollectionId(): number {
-    return collections.value.reduce((max, c) => Math.max(max, c.id), 0) + 1
+    return [...demoCollections.value, ...ownCollections.value].reduce((max, c) => Math.max(max, c.id), 0) + 1
+  }
+
+  /** Hand-picked in a signed-up account, a collection is its store's: the picked products list it, so the storefront has it too. */
+  function listInStore({ title, productItemIds }: CollectionInput): string[] {
+    const commerce = useCommerceStore()
+    const stores = new Set(useSalesChannelsStore().webStoreChannels(accounts.activeId).map((channel) => channel.id))
+    const picked = commerce.products.filter((p) => productItemIds.includes(p.sku) && p.channelIds?.some((id) => stores.has(id)))
+    const store = picked[0]?.channelIds?.find((id) => stores.has(id))
+    if (!store) return []
+    commerce.setProductsCollection(picked.filter((p) => p.channelIds!.includes(store)).map((p) => p.id), title)
+    return [store]
   }
 
   function addCollection(input: CollectionInput): Collection {
@@ -598,9 +661,9 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
       productItemIds: input.productItemIds,
       seo: { ...input.seo, urlHandle: handle },
       imageName: input.imageName,
-      salesChannels: [],
+      salesChannels: accounts.signedUp && input.type === 'Manual' ? listInStore(input) : [],
     }
-    collections.value.unshift(collection)
+    here().value.unshift(collection)
     return collection
   }
 
@@ -627,12 +690,22 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     })
   }
 
+  /** In a signed-up account, a deleted collection leaves its store's products too, unless another there has the same title. */
+  function unlist({ title, salesChannels }: Collection): void {
+    const commerce = useCommerceStore()
+    const kept = new Set(here().value.filter((c) => c.title === title).flatMap((c) => c.salesChannels))
+    const listed = commerce.products.filter((p) => p.channelIds?.some((id) => salesChannels.includes(id)) && !p.channelIds.some((id) => kept.has(id)))
+    commerce.removeProductsCollection(listed.map((p) => p.id), title)
+  }
+
   function deleteCollection(id: number): void {
-    collections.value = collections.value.filter((c) => c.id !== id)
+    deleteCollections([id])
   }
 
   function deleteCollections(ids: number[]): void {
-    collections.value = collections.value.filter((c) => !ids.includes(c.id))
+    const gone = here().value.filter((c) => ids.includes(c.id))
+    here().value = here().value.filter((c) => !ids.includes(c.id))
+    if (accounts.signedUp) gone.forEach(unlist)
   }
 
   function setCollectionsStatus(ids: number[], status: CollectionStatus): void {
@@ -646,7 +719,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
 
   // ── Tax categories ─────────────────────────────────────────────────
   const taxCategories = ref<TaxCategory[]>([
-    { id: 'TAX-001', name: 'Standard General Merchandise', type: 'Physical', description: 'Default rate map — varies by location' },
+    { ...DEFAULT_TAX_CATEGORY },
     { id: 'TAX-DIG-05', name: 'Digital Services / SaaS', type: 'Services', description: '0% in most states' },
     { id: 'TAX-APP-12', name: 'Apparel & Clothing', type: 'Physical', description: 'Exempt under $110 (NY)' },
     { id: 'TAX-FOOD-00', name: 'Grocery / Unprepared Food', type: 'Physical', description: 'Exempt' },
@@ -673,6 +746,18 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   function deleteTaxCategory(id: string): void {
     taxCategories.value = taxCategories.value.filter((c) => c.id !== id)
   }
+
+  // What an account someone signed up for has of its own. Read before its stores are attached, so their themes'
+  // collections come from here.
+  keepOwnRows<{
+    catalog: CatalogProduct[]; productFeeds: ProductFeed[]; feedTemplates: FeedTemplate[]
+    reservations: Reservation[]; taxCategories: TaxCategory[]; collections: Collection[]
+  }>('products', { catalog, productFeeds, feedTemplates, reservations, taxCategories, collections: ownCollections }, (accountId) => {
+    const stores = useSalesChannelsStore().channelsForAccount(accountId).filter(canApplyTheme)
+    for (const channel of stores) listedStores.add(channel.id)
+    return { taxCategories: [{ ...DEFAULT_TAX_CATEGORY }], collections: stores.flatMap((channel) => themeCollections(channel.id, demoSnapshotOf(channel))) }
+  })
+  watch(() => accounts.activeId, keepOwnPriceLists, { immediate: true })
 
   return {
     catalog, updateCatalogProduct, importCatalog,

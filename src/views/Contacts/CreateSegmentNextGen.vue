@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -13,6 +14,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
@@ -35,6 +37,7 @@ const route = useRoute()
 const router = useRouter()
 const contacts = useContactsStore()
 const cdp = useCdpEntitiesStore()
+const { own, contacts: accountContacts } = useAccountRecords(() => useAccountsStore().activeId)
 const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
@@ -79,7 +82,7 @@ const CONNECTOR_ITEMS = [
 const fieldOptions = computed(() => [
   { type: 'subheader' as const, title: 'Standard fields' },
   ...STANDARD_FIELDS.map(f => ({ title: f.name, value: f.name })),
-  { type: 'subheader' as const, title: 'Custom fields' },
+  ...(cdp.fields.length ? [{ type: 'subheader' as const, title: 'Custom fields' }] : []),
   ...cdp.fields.map(f => ({ title: f.displayName || f.name, value: f.name })),
 ])
 
@@ -313,7 +316,7 @@ const saving = ref(false)
 
 /** Who a segment is cut from: subscribed contacts, or every contact when all active are included. */
 const audience = computed(() =>
-  includeAllActive.value ? contacts.contacts.length : contacts.contacts.filter(c => c.status === 'Subscribed').length,
+  includeAllActive.value ? accountContacts.value.length : accountContacts.value.filter(c => c.status === 'Subscribed').length,
 )
 
 function save() {
@@ -326,7 +329,7 @@ function save() {
   // A rename alone keeps the segment's count and description.
   const same = editing?.nextGen && modelKey(editing.nextGen, editing.matchLogic ?? 'all') === key
   const previous = editing?.nextGen ? { count: editing.count, model: editing.nextGen, logic: editing.matchLogic ?? 'all' } : undefined
-  const count = same ? editing!.count : countForModel({ audience: audience.value, model, logic: matchLogic, previous })
+  const count = own.value ? contacts.sizeHere({ matchLogic, nextGen: model }) : same ? editing!.count : countForModel({ audience: audience.value, model, logic: matchLogic, previous })
   const description = same ? editing!.description : describeModel(model, typeOf)
   if (editing) {
     contacts.updateSegment(editing.id, {
@@ -401,7 +404,9 @@ function save() {
 
             <MpFormField
               label="Include all active contacts"
-              hint="By default a segment only includes contacts subscribed to at least one list. Turn this on to also include contacts with no list subscription and those unsubscribed from all lists. Contacts on the Do Not Mail list are still excluded."
+              :hint="own
+                ? 'By default a segment only includes subscribed contacts. Turn this on to also include those who are not subscribed. Contacts on the Do Not Email list are still excluded.'
+                : 'By default a segment only includes contacts subscribed to at least one list. Turn this on to also include contacts with no list subscription and those unsubscribed from all lists. Contacts on the Do Not Mail list are still excluded.'"
             >
               <template #default="{ labelId, descriptionId }">
                 <v-switch

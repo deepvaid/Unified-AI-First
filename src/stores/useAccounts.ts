@@ -182,7 +182,7 @@ function readStoredId(all: Account[], fallback: string): string {
 }
 
 export const useAccountsStore = defineStore('accounts', () => {
-  const known = ref<Account[]>([...DEFAULT_ACCOUNTS, ...readStoredCustomAccounts()])
+  const known = ref<Account[]>([...DEFAULT_ACCOUNTS.map((account) => ({ ...account })), ...readStoredCustomAccounts()])
 
   // What an account subscribes to follows its plan (usePlg gives the reader; null = no plan of its own,
   // so the account as listed above). One place, so the route gate, the menu and Da Vinci cannot disagree.
@@ -239,11 +239,13 @@ export const useAccountsStore = defineStore('accounts', () => {
     persistCustomAccounts()
   }
 
-  /** Takes in the accounts another tab has made since this one was opened. */
+  /** Takes in the accounts another tab has made or changed since this one was opened. */
   function catchUp() {
-    const here = new Set(known.value.map(a => a.id))
-    const missing = readStoredCustomAccounts().filter(a => !here.has(a.id))
-    if (missing.length) known.value = [...known.value, ...missing]
+    const stored = new Map(readStoredCustomAccounts().map(a => [a.id, a]))
+    const next = known.value.map(a => stored.get(a.id) ?? a)
+    for (const account of next) stored.delete(account.id)
+    next.push(...stored.values())
+    if (JSON.stringify(next) !== JSON.stringify(known.value)) known.value = next
   }
 
   /** Edits a self-created account in place (name, initials, owner). Seed accounts are immutable. */
@@ -274,6 +276,12 @@ export const useAccountsStore = defineStore('accounts', () => {
       // ignore storage quota / disabled errors
     }
   })
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key === CUSTOM_ACCOUNTS_KEY) catchUp()
+    })
+  }
 
   return { accounts, activeId, activeAccount, canManage, signedUp, trialEnded, hasSubscription, hasAnySubscription, followPlans, switchTo, catchUp, addAccount, updateAccount, removeAccount }
 })

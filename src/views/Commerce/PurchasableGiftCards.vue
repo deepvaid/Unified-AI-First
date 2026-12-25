@@ -19,7 +19,9 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
-import { BRANDS as CATALOGUE_BRANDS } from '@/business/catalogue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
@@ -31,9 +33,10 @@ const money = (n: number) => `$${n.toLocaleString('en-US')}`
 
 // Organise option sets (small static sets, mirrors product organise).
 const TAX_CATEGORIES = ['Standard', 'Reduced', 'Zero-rated', 'Exempt']
-const BRANDS: string[] = [...CATALOGUE_BRANDS]
 const TAGS = ['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']
-const COLLECTIONS = ['Gifts', 'Best Sellers', 'Holiday', 'Corporate']
+// An account someone signed up for picks from its own brands and collections.
+const { own, brands } = useAccountRecords(() => useAccountsStore().activeId)
+const collectionOptions = computed(() => (own.value ? useProductExtrasStore().collections.map((c) => c.title) : ['Gifts', 'Best Sellers', 'Holiday', 'Corporate']))
 const KIND_ITEMS = [
   { value: 'Digital', label: 'Digital' },
   { value: 'Physical', label: 'Physical' },
@@ -266,12 +269,14 @@ function exportCsv() {
 }
 
 // ── Summary ──────────────────────────────────────────────────────
+const none = computed(() => !store.purchasableGiftCards.length)
 const summary = computed(() => {
+  if (none.value) return undefined
   const cards = store.purchasableGiftCards
   const active = cards.filter(p => p.status === 'Active').length
   const sold = cards.reduce((sum, p) => sum + p.sold, 0)
   const revenue = cards.reduce((sum, p) => sum + p.revenue, 0)
-  return `${cards.length} products · ${active} active · ${sold.toLocaleString()} sold · ${money(revenue)} revenue`
+  return `${cards.length} ${cards.length === 1 ? 'product' : 'products'} · ${active} active · ${sold.toLocaleString()} sold · ${money(revenue)} revenue`
 })
 
 // ── Table ────────────────────────────────────────────────────────
@@ -294,13 +299,14 @@ function notify(text: string) { toast.success(text) }
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader title="Purchasable Gift Cards" :subtitle="summary">
       <template #actions>
-        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
+        <v-btn v-if="!none" variant="outlined" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openCreate">New purchasable gift card</v-btn>
       </template>
     </MpPageHeader>
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="!none"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
         v-model:search="search"
@@ -327,6 +333,8 @@ function notify(text: string) { toast.success(text) }
         v-model="selected"
         :headers="visibleHeaders"
         :items="shownProducts"
+        :hide-default-header="none"
+        :hide-default-footer="none"
         :search="search"
         no-filter
         item-value="id"
@@ -508,9 +516,9 @@ function notify(text: string) { toast.success(text) }
           <v-expansion-panel-text>
             <MpFormGrid>
               <v-select v-model="form.taxCategory" label="Tax Category" :items="TAX_CATEGORIES" clearable />
-              <v-select v-model="form.brand" label="Brand" :items="BRANDS" clearable />
+              <v-select v-model="form.brand" label="Brand" :items="brands" clearable />
               <v-select v-model="form.tags" label="Tags" :items="TAGS" multiple chips closable-chips />
-              <v-select v-model="form.collections" label="Collections" :items="COLLECTIONS" multiple chips closable-chips />
+              <v-select v-model="form.collections" label="Collections" :items="collectionOptions" multiple chips closable-chips />
             </MpFormGrid>
           </v-expansion-panel-text>
         </v-expansion-panel>

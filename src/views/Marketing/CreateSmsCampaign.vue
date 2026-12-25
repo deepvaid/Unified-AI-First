@@ -16,7 +16,9 @@ import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useSmsStore, type SmsCampaign } from '@/stores/useSms'
 import { usePlgStore } from '@/stores/usePlg'
 import { useToast } from '@/composables/useToast'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore } from '@/stores/useContacts'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { isEditable, isWaiting, PAST_SEND, reachText, smsCampaignGaps } from '@/marketing/campaignRules'
 import { smsSize, smsText } from '@/marketing/smsLength'
 import { localDateKey } from '@/utils/localDate'
@@ -57,29 +59,36 @@ function sendTest() {
   toast.success(`Test message sent to ${testPhone.value}`)
 }
 
+const { signedUp, activeAccount } = useAccountsStore()
+const textOf = (typed: string) => smsText(typed, signedUp ? activeAccount.name : undefined)
+
 // Counted as it is sent: with the store's name, the short link and the opt-out line (src/marketing/smsLength.ts).
-const size = computed(() => smsSize(smsText(message.value)))
-const previewText = computed(() => smsText(message.value.trim() || 'Your message preview appears here.'))
+const size = computed(() => smsSize(textOf(message.value)))
+const previewText = computed(() => textOf(message.value.trim() || 'Your message preview appears here.'))
 
 // ── Compliance ────────────────────────────────────────────────────────────────
 const optOutConfirmed = ref(false)
-const audience = ref('SMS Opted-In')
-const AUDIENCES = ['SMS Opted-In', 'SMS Marketing List', 'All contacts']
+const contacts = useContactsStore()
+const audiences = computed(() => signedUp
+  ? [...new Set(['All contacts', ...contacts.segments.map(s => s.name), ...contacts.lists.map(l => l.name)])]
+  : ['SMS Opted-In', 'SMS Marketing List', 'All contacts'])
+const audience = ref(audiences.value[0]!)
 const scheduleType = ref<'now' | 'scheduled'>('now')
 const scheduleDate = ref('')
 const scheduleTime = ref('09:00')
 
-const contacts = useContactsStore()
-/** How many contacts the audience holds. */
-const audienceSize = computed(() =>
-  contacts.segments.find(s => s.name === audience.value)?.count
-  ?? contacts.lists.find(l => l.name === audience.value)?.subscribers
-  ?? contacts.contacts.length)
+const { contacts: accountContacts } = useAccountRecords(accountId)
+/** How many contacts the audience holds: in an account someone signed up for, those a text can be sent to. */
+const audienceSize = computed(() => signedUp
+  ? contacts.textsHere(audience.value)
+  : contacts.segments.find(s => s.name === audience.value)?.count
+    ?? contacts.lists.find(l => l.name === audience.value)?.subscribers
+    ?? accountContacts.value.length)
 
 // ── Validity ──────────────────────────────────────────────────────────────────
 // One list of what is missing, for the steps and the final button (src/marketing/campaignRules.ts).
 // A function, not only a computed: a date can pass while the page is open.
-const findGaps = () => smsCampaignGaps(buildInput(), new Date())
+const findGaps = () => smsCampaignGaps(buildInput(), new Date(), audienceSize.value)
 const gaps = computed(findGaps)
 const stepValid = computed(() => !gaps.value.some(g => step.value === stepTitles.length || g.step === step.value))
 const stepHint = computed(() => (step.value === stepTitles.length ? gaps.value[0] : gaps.value.find(g => g.step === step.value))?.message)
@@ -216,7 +225,8 @@ onMounted(() => {
   name.value = existing.name
   message.value = existing.message ?? existing.messagePreview
   fromNumber.value = existing.fromNumber ?? '+61481074914'
-  audience.value = existing.audience
+  // A list or segment that was deleted reads as not chosen.
+  audience.value = signedUp && !audiences.value.includes(existing.audience) ? '' : existing.audience
   optOutConfirmed.value = existing.optOutConfirmed ?? false
   scheduleType.value = existing.scheduleType ?? 'now'
   scheduleDate.value = existing.scheduleDate ?? ''
@@ -321,7 +331,7 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
               </template>
             </v-checkbox>
 
-            <v-select v-model="audience" label="Audience list *" :items="AUDIENCES"></v-select>
+            <v-select v-model="audience" label="Audience list *" :items="audiences"></v-select>
 
             <MpFormField label="When to send" class="mp-form-grid__full">
               <template #default="{ labelId }">

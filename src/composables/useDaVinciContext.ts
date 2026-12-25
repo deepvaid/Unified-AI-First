@@ -99,10 +99,8 @@ export function useDaVinciContext() {
 
     const subscribed = records.contacts.value.filter((contact) => contact.status === 'Subscribed').length
     const segmentNames = contacts.segments.slice(0, 3).map((segment) => `${segment.name} (${count(segment.count)})`)
-    lines.push(`Contacts: ${count(records.contacts.value.length)} total, ${count(subscribed)} subscribed${records.own.value ? '' : `; ${count(contacts.segments.length)} segments incl. ${segmentNames.join(', ')}`}`)
+    lines.push(`Contacts: ${count(records.contacts.value.length)} total, ${count(subscribed)} subscribed${contacts.segments.length ? `; ${count(contacts.segments.length)} segments incl. ${segmentNames.join(', ')}` : '; no segments yet'}`)
     const domain = `Sending domain: ${guide.completed['sending-domain'] ? 'verified' : 'NOT verified (emails may land in spam)'}`
-    // Its pages list the demo company's campaigns, journeys and segments as samples.
-    if (records.own.value) return [...lines, 'Campaigns, journeys and segments: the ones listed in this new account are samples. Never give their names or figures as the merchant’s own', domain]
 
     const sentCampaigns = campaigns.campaigns
       .filter((campaign) => hasResults(campaign) && campaign.sentDate)

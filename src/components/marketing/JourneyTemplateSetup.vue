@@ -19,10 +19,10 @@ import {
   type SetupBindings,
   type TemplateSetupMeta,
 } from '@/stores/journeyTemplateSetup'
-import { useCdpEntitiesStore, LIST_BRANDS } from '@/stores/useCdpEntities'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { useContactsStore } from '@/stores/useContacts'
 import { useContentStore } from '@/stores/useContent'
-import { useCommerceStore } from '@/stores/useCommerce'
 
 /**
  * Step 2 of the template wizard — "Setup for <Template> journey". Checks the
@@ -59,16 +59,16 @@ function setContent(index: number, id: number | null) {
 const cdp = useCdpEntitiesStore()
 const contacts = useContactsStore()
 const content = useContentStore()
-const commerce = useCommerceStore()
+const { products: ownProducts } = useAccountRecords(accountId)
 
 const lists = computed(() => cdp.lists.filter(l => l.type === 'Normal').map(l => ({ id: l.id, name: l.name, count: l.count })))
 const segments = computed(() => contacts.segments.map(s => ({ id: s.id, name: s.name, count: s.count })))
 const contents = computed(() => content.activeItems.map(c => ({ id: c.id, name: c.name })))
-const products = computed(() => commerce.products.map(p => ({ id: p.id, name: p.name })))
-const productCount = computed(() => commerce.products.length)
-const categories = computed(() => Array.from(new Set(commerce.products.map(p => p.category))).sort())
-const brands = LIST_BRANDS
-const dnmBrands = ['All Brands', ...LIST_BRANDS]
+const products = computed(() => ownProducts.value.map(p => ({ id: p.id, name: p.name })))
+const productCount = computed(() => ownProducts.value.length)
+const categories = computed(() => Array.from(new Set(ownProducts.value.map(p => p.category))).sort())
+const brands = computed(() => cdp.brands)
+const dnmBrands = computed(() => ['All Brands', ...cdp.brands])
 
 // ── Prerequisites ───────────────────────────────────────────────────────────
 const present: Record<PrerequisiteKind, () => boolean> = {
@@ -180,7 +180,7 @@ function setProductMode(mode: 'product' | 'categories') {
         <v-text-field
           :model-value="modelValue.fromEmail"
           label="From email address *"
-          placeholder="name@mp2203.com"
+          placeholder="name@example.com"
           type="email"
           hint="The domain of this address is your account’s default sending domain."
           persistent-hint

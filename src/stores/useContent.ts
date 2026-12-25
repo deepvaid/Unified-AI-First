@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
+import { keepOwnRows } from '@/stores/ownRows'
 import { campaignContentIds, useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
 import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
@@ -314,6 +315,7 @@ export const useContentStore = defineStore('content', () => {
     take: (rows) => { items.value = rows.map(row => (isEmailBlocks(row.blocks) ? row : { ...row, blocks: samples.find(s => s.id === row.id)?.blocks ?? startingBlocks() })) },
   })
   const templates = ref<ContentTemplate[]>(seedTemplates())
+  keepOwnRows('content-templates', { templates })
   const library = ref<LibraryTemplate[]>(LIBRARY)
 
   const activeItems = computed(() => items.value.filter(i => !i.archived))

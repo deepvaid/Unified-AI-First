@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { keepOwnRows } from '@/stores/ownRows'
 
 export interface ProductImport {
   id: number
@@ -24,8 +25,10 @@ export const useProductImportsStore = defineStore('productImports', () => {
     const now = new Date()
     const day = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
     const time = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-    runs.value.unshift({ id: runs.value[0]!.id + 1, fileReference, status: problems.length ? 'Partial' : 'Completed', totalJobs: 1, completedJobs: 1, createdAt: `${day} at ${time}`, problems })
+    runs.value.unshift({ id: (runs.value[0]?.id ?? 0) + 1, fileReference, status: problems.length ? 'Partial' : 'Completed', totalJobs: 1, completedJobs: 1, createdAt: `${day} at ${time}`, problems })
   }
+
+  keepOwnRows('product-imports', { runs })
 
   return { runs, addRun }
 })

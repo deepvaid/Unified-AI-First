@@ -119,8 +119,8 @@ export interface StatementOptions {
   operatingMonths?: number
   /** The whole business: overheads and tax apply, and all ad spend is its own. */
   whole: boolean
-  /** What the period's ads cost, by source (adSpendBetween in src/business/profile.ts). */
-  adSpend: Record<PaidSource, number>
+  /** What the period's ads cost, by source (adSpendBetween in src/business/profile.ts). Null with no ad account connected: there is no Marketing line. */
+  adSpend: Record<PaidSource, number> | null
 }
 
 /** The cost share assumed where nothing sold in a period has a cost price at all. */
@@ -230,10 +230,11 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
 
   // Marketing: each ad source's spend, by the scope's part of the revenue that source brought.
   const broughtBy = (facts: readonly SaleFact[], source: PaidSource): number => sum(facts.filter((fact) => fact.counts && fact.paidSource === source), netOf)
-  const marketing = PAID_SOURCES.map((source) => {
+  const { adSpend } = options
+  const marketing = adSpend === null ? [] : PAID_SOURCES.map((source) => {
     const everywhere = broughtBy(all, source)
     const share = options.whole ? 1 : everywhere > 0 ? broughtBy(scope, source) / everywhere : 0
-    return { source, share, spend: options.adSpend[source] * share }
+    return { source, share, spend: adSpend[source] * share }
   })
 
   const lines: StatementLine[] = [
@@ -253,10 +254,8 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
   }
   if (hasOnline) {
     const entered = inputs.shippingCostPerOrder !== null
-    lines.push(
-      { key: 'shipping', label: 'Shipping and packaging', amount: minus(sent * perOrder), provenance: entered ? 'entered' : 'estimated', source: entered ? 'Your cost per order' : 'Per-order estimate', action: 'refine' },
-      { key: 'marketing', label: 'Marketing', amount: minus(sum(marketing, (row) => row.spend)), provenance: 'data', source: 'Ads connected', action: 'view' },
-    )
+    lines.push({ key: 'shipping', label: 'Shipping and packaging', amount: minus(sent * perOrder), provenance: entered ? 'entered' : 'estimated', source: entered ? 'Your cost per order' : 'Per-order estimate', action: 'refine' })
+    if (adSpend) lines.push({ key: 'marketing', label: 'Marketing', amount: minus(sum(marketing, (row) => row.spend)), provenance: 'data', source: 'Ads connected', action: 'view' })
   }
   const contribution = sum(lines, (line) => line.amount ?? 0)
 

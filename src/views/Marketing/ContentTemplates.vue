@@ -300,6 +300,7 @@ function doDeleteTemplate() {
       class="flex-grow-1 d-flex flex-column overflow-hidden"
     >
       <MpDataTableToolbar
+        v-if="templates.length"
         v-model:search="templateSearch"
         title="My templates"
         search-placeholder="Search your templates"
@@ -320,6 +321,7 @@ function doDeleteTemplate() {
       </MpDataTableToolbar>
 
       <v-data-table
+        v-if="templates.length"
         :headers="templateHeaders"
         :items="filteredTemplates"
         :items-per-page="10"
@@ -352,20 +354,25 @@ function doDeleteTemplate() {
         </template>
         <template #no-data>
           <MpEmptyState
-            :emphasis="templateSearch || selectedFolderId ? 'default' : 'prominent'"
-            illustration="empty-content"
-            :icon="templateSearch || selectedFolderId ? 'search-x' : 'layout-template'"
-            :variant="templateSearch || selectedFolderId ? 'stack' : 'launcher'"
-            :title="templateSearch || selectedFolderId ? 'No templates match your filters' : 'No saved templates yet'"
-            :description="templateSearch || selectedFolderId
-              ? 'Try a different search term, or switch back to all folders.'
-              : 'Save an email body as a template and it becomes a starting point for everyone on your team.'"
-            :action-label="templateSearch || selectedFolderId ? 'Clear filters' : 'New template'"
+            icon="search-x"
+            title="No templates match your filters"
+            description="Try a different search term, or switch back to all folders."
+            action-label="Clear filters"
             class="py-10"
-            @action="templateSearch || selectedFolderId ? (templateSearch = '', selectedFolderId = null) : newTemplate()"
+            @action="templateSearch = ''; selectedFolderId = null"
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-content"
+        title="No templates of your own yet"
+        description="Start from one of Maropost’s designs in the Library, and change it as you like."
+        action-label="Open the library"
+        action-icon="layout-template"
+        @action="tab = 'library'"
+      />
     </v-card>
 
     <MpConfirmDialog

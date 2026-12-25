@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useCdpEntitiesStore, type SqlQuery } from '@/stores/useCdpEntities'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
@@ -20,6 +22,7 @@ import { selectedWith } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
+const route = useRoute()
 const search = ref('')
 
 // ── Formatting ────────────────────────────────────────────────────────────────
@@ -255,7 +258,7 @@ function confirmBulkDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="SQL Queries"
-      :subtitle="`${store.queries.length} saved queries`"
+      :subtitle="store.queries.length ? `${store.queries.length} ${store.queries.length === 1 ? 'saved query' : 'saved queries'}` : undefined"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openDialog()">
@@ -266,6 +269,7 @@ function confirmBulkDelete() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.queries.length"
         v-model:search="search"
         title="All queries"
         search-placeholder="Search by name or SQL"
@@ -275,7 +279,7 @@ function confirmBulkDelete() {
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />
 
       <v-data-table
-        v-else
+        v-else-if="store.queries.length"
         v-model="selected"
         :headers="visibleHeaders"
         :items="filteredQueries"
@@ -355,20 +359,28 @@ function confirmBulkDelete() {
           <!-- DEFECT FIX (audit F14): the source's empty state is a bare, centred
                "No data available" cell — no icon, no explanation, no CTA. -->
           <MpEmptyState
-            :emphasis="search ? 'default' : 'prominent'"
             illustration="empty-generic"
             icon="database"
-            :title="search ? 'No queries match your search' : 'No saved queries'"
-            :description="search
-              ? 'Try a different name, table or SQL fragment.'
-              : 'A SQL query moves rows out of relational tables and into other relational tables.'"
-            :action-label="search ? 'Clear search' : 'Create query'"
-            :action-icon="search ? 'x' : 'plus'"
+            title="No queries match your search"
+            description="Try a different name, table or SQL fragment."
+            action-label="Clear search"
+            action-icon="x"
             class="py-10"
-            @action="search ? (search = '') : openDialog()"
+            @action="search = ''"
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-generic"
+        title="No saved queries"
+        description="A SQL query moves rows out of relational tables and into other relational tables."
+        action-label="Create query"
+        action-icon="plus"
+        class="py-10"
+        @action="openDialog()"
+      />
     </v-card>
 
     <MpFloatingBulkBar
@@ -401,6 +413,11 @@ function confirmBulkDelete() {
       <p class="text-body-2 text-medium-emphasis mb-0">
         SQL Queries move data out of relational tables and into other relational tables.
       </p>
+
+      <MpAlert v-if="!store.relationalTargets.length" tone="info" live="off" title="No relational tables yet">
+        A query needs a table to load its rows into.
+        <RouterLink class="mp-link" :to="{ name: 'RelationalTables', params: { accountId: route.params.accountId } }">Create a relational table</RouterLink>
+      </MpAlert>
 
       <MpFormGrid>
         <v-text-field

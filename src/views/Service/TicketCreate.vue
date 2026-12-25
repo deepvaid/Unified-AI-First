@@ -6,6 +6,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpTagChip from '@/components/MpTagChip.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import {
   useTicketsStore,
@@ -17,17 +18,17 @@ import {
   type TicketStatus,
 } from '@/stores/useTickets'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { contactChoice, contactChoices, type TicketContact } from '@/service/contacts'
 import { isEmailAddress } from '@/service/model'
 import { formatOrderDate, money, productsLabel } from '@/service/orderSummary'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useCustomerOrders } from '@/composables/useCustomerOrders'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const store = useTicketsStore()
 const settings = useServiceSettingsStore()
-const commerce = useCommerceStore()
 const contacts = useContactsStore()
 const inboxOptions = computed(() => settings.inboxes.map(inbox => ({ title: inbox.name, value: inbox.id })))
 const route = useRoute()
@@ -35,6 +36,8 @@ const router = useRouter()
 const toast = useToast()
 const accountId = computed(() => route.params.accountId as string)
 const links = useServiceLinks()
+const records = useAccountRecords(accountId)
+const ordersOf = useCustomerOrders(accountId)
 
 const form = reactive({
   inboxId: '',
@@ -59,12 +62,12 @@ function attachFile() {
 // contact's own while nothing else is typed, and that is not a search.
 const contactSearch = ref('')
 const contactOptions = computed(() =>
-  contactChoices(contactSearch.value === form.contact?.title ? '' : contactSearch.value ?? '', store.tickets, contacts.contacts))
+  contactChoices(contactSearch.value === form.contact?.title ? '' : contactSearch.value ?? '', store.tickets, records.contacts.value))
 
 // The order the ticket is about: one of the chosen contact's Commerce orders.
 // Optional, and only offered once there is a contact to look orders up for.
 const contactEmail = computed(() => form.contact?.email ?? '')
-const contactOrders = computed(() => (contactEmail.value ? commerce.ordersForCustomer(contactEmail.value) : []))
+const contactOrders = computed(() => (contactEmail.value ? ordersOf(contactEmail.value) : []))
 const orderOptions = computed(() => contactOrders.value.map(order => ({
   value: order.id,
   title: `${order.orderNumber} · ${formatOrderDate(order.date)} · ${money(order.total, order.currency)}`,
@@ -79,9 +82,9 @@ watch(() => form.contact, () => { form.orderId = null })
 const agentHint = computed(() =>
   !form.assignee && settings.findInbox(form.inboxId)?.assignment === 'round-robin' ? 'Left empty, it goes to the next agent in turn.' : '')
 
-// Required: who it's for, where it lives, what it says.
+// Required: who it's for, where it lives (once there is an inbox), what it says.
 const canCreate = computed(() =>
-  !!form.inboxId && !!form.contact && !!form.subject.trim() && !!form.description.trim(),
+  (!!form.inboxId || !inboxOptions.value.length) && !!form.contact && !!form.subject.trim() && !!form.description.trim(),
 )
 
 const formState = () => JSON.stringify([form, attachments.value])
@@ -171,7 +174,11 @@ function saveContact() {
 
     <v-card flat border rounded="lg" class="mt-4 mp-card-inset" style="max-width: 960px;">
       <MpFormGrid :cols="2">
-        <v-select v-model="form.inboxId" :items="inboxOptions" label="Inbox *"></v-select>
+        <MpAlert v-if="!inboxOptions.length" live="off" class="mp-form-grid__full">
+          You have no inbox yet. You can still create this ticket: it goes into the first inbox you make.
+          <RouterLink :to="links.inboxCreate(accountId)" class="mp-link">Create an inbox</RouterLink>
+        </MpAlert>
+        <v-select v-else v-model="form.inboxId" :items="inboxOptions" label="Inbox *"></v-select>
         <v-autocomplete
           v-model="form.contact"
           v-model:search="contactSearch"
@@ -182,6 +189,7 @@ function saveContact() {
           clearable
           label="Contacts *"
           placeholder="Search by name, email or phone"
+          :no-data-text="records.contacts.value.length ? undefined : 'No contacts yet. Use Add new contact above.'"
         ></v-autocomplete>
         <!-- Keyed by the contact: Vuetify's autocomplete keeps its typed text when
              the model is cleared from outside, so a new contact gets a fresh field. -->
@@ -200,7 +208,7 @@ function saveContact() {
         <v-select v-model="form.status" :items="TICKET_STATUSES" label="Status"></v-select>
         <v-select v-model="form.priority" :items="TICKET_PRIORITIES" label="Priority"></v-select>
         <v-select v-model="form.assignee" :items="settings.agentNames" label="Agent" :clearable="!!form.assignee" :hint="agentHint" persistent-hint></v-select>
-        <v-select v-model="form.tags" :items="settings.tagNames" label="Tags" multiple chips>
+        <v-select v-model="form.tags" :items="settings.tagNames" label="Tags" multiple chips no-data-text="No tags yet. Create them in Settings › Tags.">
           <template #chip="{ item }">
             <span class="d-inline-flex" @mousedown.stop @click.stop>
               <MpTagChip :name="item.title" :color="settings.tagColor(item.title)" size="md" removable

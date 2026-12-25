@@ -73,8 +73,6 @@ const activeFilterEntries = computed(() =>
   statusFilter.value.length ? [{ key: 'status', label: `Status: ${statusFilter.value.join(', ')}` }] : [],
 )
 
-const hasFilters = computed(() => Boolean(search.value.trim()) || statusFilter.value.length > 0)
-
 function clearFilters() {
   search.value = ''
   statusFilter.value = []
@@ -161,6 +159,7 @@ const deleteMessage = computed(() => {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
+        v-if="store.leadAds.length"
         v-model:search="search"
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
@@ -185,7 +184,7 @@ const deleteMessage = computed(() => {
       />
 
       <v-data-table
-        v-else
+        v-else-if="store.leadAds.length"
         :headers="visibleHeaders"
         :items="filtered"
         :items-per-page="10"
@@ -260,20 +259,24 @@ const deleteMessage = computed(() => {
 
         <template #no-data>
           <MpEmptyState
-            :emphasis="hasFilters ? 'default' : 'prominent'"
-            illustration="empty-campaigns"
-            :icon="hasFilters ? 'search-x' : 'megaphone'"
-            :variant="hasFilters ? 'stack' : 'launcher'"
-            :title="hasFilters ? 'No lead ads match your filters' : 'No lead ads yet'"
-            :description="hasFilters
-              ? 'Try a different search term, or clear the status filter.'
-              : 'Connect a Meta instant form to a contact list and every lead it captures lands in Maropost automatically.'"
-            :action-label="hasFilters ? 'Clear filters' : 'New Meta lead ad'"
-            :action-icon="hasFilters ? undefined : 'plus'"
-            @action="hasFilters ? clearFilters() : newLeadAd()"
+            icon="search-x"
+            title="No lead ads match your filters"
+            description="Try a different search term, or clear the status filter."
+            action-label="Clear filters"
+            @action="clearFilters"
           />
         </template>
       </v-data-table>
+      <MpEmptyState
+        v-else
+        emphasis="prominent"
+        illustration="empty-campaigns"
+        title="No lead ads yet"
+        description="Connect a Meta instant form to a contact list and every lead it captures lands in Maropost automatically."
+        action-label="New Meta lead ad"
+        action-icon="plus"
+        @action="newLeadAd"
+      />
     </v-card>
 
     <MpConfirmDialog

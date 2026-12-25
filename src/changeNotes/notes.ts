@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'a-new-account-starts-empty',
+    date: '2026-12-25',
+    title: 'A free trial starts empty, on every page',
+    body: 'An account someone signs up for no longer shows the demo shop’s lists, campaigns, invoices, users, tickets or reports. Each empty page says what it is for and how to start. What is made there is kept in this browser, and reports are worked out from its own orders.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'davinci-knows-a-new-account-is-empty',
     date: '2026-12-25',
     title: 'Da Vinci knows a new account is empty',

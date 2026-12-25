@@ -23,6 +23,8 @@ export interface ConfigField {
   format?: 'email'
   /** The choices are the account's own segments, lists or products, by name, in place of `options`. */
   optionsFrom?: 'segments' | 'lists' | 'products'
+  /** `options` are the demo company's: an account someone signed up for has its own of these instead, after an "Any …" choice. */
+  ownFrom?: 'stores' | 'forms' | 'fields' | 'brands' | 'campaigns' | 'campaignTags' | 'secureLists' | 'journeys' | 'tables' | 'tableFields' | 'imports' | 'exports' | 'uploads' | 'audiences'
   /** The least a number can be. */
   min?: number
   /** Not asked for while the step's switch with this key is on. */
@@ -150,7 +152,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'abandoned-cart', category: 'trigger', title: 'Abandoned Cart', subtitle: 'Cart left without purchase', icon: 'shopping-basket',
     description: 'The Abandoned Cart trigger is initiated when a customer leaves items in their cart but does not purchase them. The dropdown lets you choose which web store will trigger this Journey.',
     fields: [
-      { key: 'store', label: 'Select Store *', type: 'select', options: ['myShop.neto.com.au'] },
+      { key: 'store', label: 'Select Store *', type: 'select', options: ['myShop.neto.com.au'], ownFrom: 'stores' },
     ] },
   { kind: 'total-revenue', category: 'trigger', title: 'Total Revenue', subtitle: 'Lifetime spend reaches a value', icon: 'circle-dollar-sign',
     description: 'The Total Revenue trigger is initiated when a contact’s revenue equals to what is set in the trigger.',
@@ -160,7 +162,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'form-event', category: 'trigger', title: 'Form Event', subtitle: 'Acquisition form submitted', icon: 'list-checks',
     description: 'The Form Event trigger is initiated when a subscriber fills the form selected in the trigger. You can select multiple forms.',
     fields: [
-      { key: 'form', label: 'Select SignUp *', type: 'select', options: ['Footer Signup', 'Exit Intent Popup', 'Newsletter Signup'] },
+      { key: 'form', label: 'Select SignUp *', type: 'select', options: ['Footer Signup', 'Exit Intent Popup', 'Newsletter Signup'], ownFrom: 'forms' },
     ] },
   { kind: 'subscription-changed', category: 'trigger', title: 'Subscription Changed', subtitle: 'Subscribe / unsubscribe event', icon: 'repeat',
     description: 'The Subscription Changed trigger is initiated when a subscription of a contact changes, for example, from unsubscribed to subscribed.',
@@ -170,7 +172,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'contact-field-updated', category: 'trigger', title: 'Contact Field Updated', subtitle: 'A contact field changes', icon: 'pencil',
     description: 'The Contact Field Updated trigger contains all the default and custom fields created in your account.',
     fields: [
-      { key: 'fields', label: 'Contact Fields *', type: 'multi-select', options: fieldOptions },
+      { key: 'fields', label: 'Contact Fields *', type: 'multi-select', options: fieldOptions, ownFrom: 'fields' },
     ] },
 
   // Actions
@@ -186,9 +188,9 @@ export const nodeCatalog: CatalogItem[] = [
       { section: 'Send email', key: 'content', label: 'Content *', type: 'content-picker' },
       { section: 'Send email', key: 'previewLink', label: 'Preview Link', type: 'switch' },
       { section: 'Send email', key: 'address', label: 'Address *', type: 'text' },
-      { section: 'Send email', key: 'brand', label: 'Brand', type: 'select', options: brandOptions },
-      { section: 'Send email', key: 'campaignTags', label: 'Campaign Tags', type: 'multi-select', options: ['VIP', 'Promo', 'Newsletter', 'Automated'] },
-      { section: 'Send email', key: 'secureSuppressionList', label: 'Secure Suppression List', type: 'multi-select', options: ['Do Not Mail', 'Legal Hold', 'Bounced Hard'] },
+      { section: 'Send email', key: 'brand', label: 'Brand', type: 'select', options: brandOptions, ownFrom: 'brands' },
+      { section: 'Send email', key: 'campaignTags', label: 'Campaign Tags', type: 'multi-select', options: ['VIP', 'Promo', 'Newsletter', 'Automated'], ownFrom: 'campaignTags' },
+      { section: 'Send email', key: 'secureSuppressionList', label: 'Secure Suppression List', type: 'multi-select', options: ['Do Not Mail', 'Legal Hold', 'Bounced Hard'], ownFrom: 'secureLists' },
       { section: 'Send email', key: 'language', label: 'Language *', type: 'select', options: ['English', 'Spanish', 'French', 'German'], default: 'English' },
       { section: 'Send email', key: 'report', label: 'View Journey Campaign Report', type: 'link', to: 'JourneyReports' },
       { section: 'Send test email', key: 'testNote', label: 'Select contacts to send test email. You can send test email to a maximum 10 emails and a total of 20 contacts.', type: 'note' },
@@ -216,18 +218,18 @@ export const nodeCatalog: CatalogItem[] = [
     description: "The Add to Do Not Mail action allows you to move inactive contacts to 'Do Not Mail' (DNM), preventing them from receiving further emails.",
     fields: [
       { section: 'General Do Not Mail list', key: 'generalDnm', label: 'Add contacts to General Do Not Mail list', type: 'switch', default: true, hint: 'This will unsubscribe contacts from all future communications across your entire account' },
-      { section: 'Brand Do Not Mail list', key: 'brand', label: 'Select Brand', type: 'select', options: brandOptions },
+      { section: 'Brand Do Not Mail list', key: 'brand', label: 'Select Brand', type: 'select', options: brandOptions, ownFrom: 'brands' },
       { section: 'Brand Do Not Mail list', key: 'allBrands', label: 'Add all brands to DNM', type: 'switch' },
     ] },
   { kind: 'change-contact-field', category: 'action', title: 'Change Contact Field', subtitle: 'Set a contact field value', icon: 'pencil',
     fields: [
-      { key: 'field', label: 'Contact field', type: 'select', options: fieldOptions },
+      { key: 'field', label: 'Contact field', type: 'select', options: fieldOptions, ownFrom: 'fields' },
       { key: 'value', label: 'New field value', type: 'text' },
     ] },
   { kind: 'change-table-field', category: 'action', title: 'Change Table Field', subtitle: 'Update relational table data', icon: 'table',
     description: 'The Change Table Field action enables you to change the table field for a contact in a table.',
     fields: [
-      { key: 'tableField', label: 'Table Field', type: 'select', options: ['orders.status', 'orders.total', 'loyalty_points.balance', 'store_visits.last_seen'] },
+      { key: 'tableField', label: 'Table Field', type: 'select', options: ['orders.status', 'orders.total', 'loyalty_points.balance', 'store_visits.last_seen'], ownFrom: 'tableFields' },
       { key: 'value', label: 'New Field Value', type: 'text' },
     ] },
 
@@ -285,7 +287,7 @@ export const legacyNodeCatalog: CatalogItem[] = [
     { key: 'journey', label: 'Journey', type: 'select', options: ['Welcome Series', 'Win-Back', 'VIP Upgrade'] },
   ] },
   { kind: 'send-to-facebook', category: 'action', title: 'Send to Facebook', subtitle: 'Sync to a custom audience', icon: 'facebook', fields: [
-    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'] },
+    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'], ownFrom: 'audiences' },
   ] },
   { kind: 'end-journey', category: 'action', title: 'End Journey', subtitle: 'Exit contact from this journey', icon: 'square', fields: [] },
   { kind: 'change-subscription', category: 'action', title: 'Change Subscription', subtitle: 'Subscribe or unsubscribe', icon: 'repeat', fields: [
@@ -326,19 +328,19 @@ export const dataNodeCatalog: CatalogItem[] = [
     { key: 'time', label: 'At time', type: 'text' },
   ] },
   { kind: 'dj-import-finished', category: 'trigger', title: 'Import Finished', subtitle: 'An import completes', icon: 'download', fields: [
-    { key: 'import', label: 'Import', type: 'select', options: ['Any import', ...importSources] },
+    { key: 'import', label: 'Import', type: 'select', options: ['Any import', ...importSources], ownFrom: 'imports' },
   ] },
   { kind: 'dj-export-finished', category: 'trigger', title: 'Export Finished', subtitle: 'An export completes', icon: 'upload', fields: [
-    { key: 'export', label: 'Export', type: 'select', options: ['Any export', ...exportTargets] },
+    { key: 'export', label: 'Export', type: 'select', options: ['Any export', ...exportTargets], ownFrom: 'exports' },
   ] },
   { kind: 'dj-campaign-sent', category: 'trigger', title: 'Campaign Sent', subtitle: 'A campaign finishes sending', icon: 'send', fields: [
-    { key: 'campaign', label: 'Campaign', type: 'select', options: ['Any campaign', ...dataCampaigns] },
+    { key: 'campaign', label: 'Campaign', type: 'select', options: ['Any campaign', ...dataCampaigns], ownFrom: 'campaigns' },
   ] },
   { kind: 'dj-report-generated', category: 'trigger', title: 'Report Generated', subtitle: 'A report becomes available', icon: 'file-text', fields: [
     { key: 'report', label: 'Report', type: 'select', options: ['Campaign report', 'Journey report', 'Sales summary'] },
   ] },
   { kind: 'dj-file-uploaded', category: 'trigger', title: 'File Uploaded', subtitle: 'A file lands in a location', icon: 'file-plus', fields: [
-    { key: 'location', label: 'Location', type: 'select', options: ['SFTP /inbox', 'S3 bucket', 'Manual upload'] },
+    { key: 'location', label: 'Location', type: 'select', options: ['SFTP /inbox', 'S3 bucket', 'Manual upload'], ownFrom: 'uploads' },
   ] },
   { kind: 'dj-api-event', category: 'trigger', title: 'API Event', subtitle: 'External webhook received', icon: 'code', fields: [
     { key: 'event', label: 'Event name', type: 'text' },
@@ -358,7 +360,7 @@ export const dataNodeCatalog: CatalogItem[] = [
     { section: 'Campaign', key: 'fromName', label: 'From name', type: 'text' },
     { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text', format: 'email' },
     { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text', format: 'email' },
-    { section: 'Campaign', key: 'brand', label: 'Brand', type: 'select', options: ['Maropost', 'Atlas Outfitters'] },
+    { section: 'Campaign', key: 'brand', label: 'Brand', type: 'select', options: ['Maropost', 'Atlas Outfitters'], ownFrom: 'brands' },
     { section: 'Campaign', key: 'content', label: 'Content', type: 'content-picker' },
     { section: 'Campaign', key: 'previewLink', label: 'Preview link', type: 'switch' },
     { section: 'Campaign', key: 'address', label: 'Address', type: 'text' },
@@ -366,20 +368,20 @@ export const dataNodeCatalog: CatalogItem[] = [
     { section: 'Recipients', key: 'lists', label: 'Lists', type: 'multi-select', optionsFrom: 'lists' },
     { section: 'Recipients', key: 'segments', label: 'Segments', type: 'multi-select', optionsFrom: 'segments' },
     { section: 'Recipients', key: 'suppressLists', label: 'Suppress lists', type: 'multi-select', optionsFrom: 'lists' },
-    { section: 'Recipients', key: 'suppressSecureLists', label: 'Suppress secure lists', type: 'multi-select', options: ['Hashed Purchasers'] },
+    { section: 'Recipients', key: 'suppressSecureLists', label: 'Suppress secure lists', type: 'multi-select', options: ['Hashed Purchasers'], ownFrom: 'secureLists' },
     { section: 'Recipients', key: 'suppressSegments', label: 'Suppress segments', type: 'multi-select', optionsFrom: 'segments' },
-    { section: 'Recipients', key: 'suppressJourneys', label: 'Suppress journeys', type: 'multi-select', options: ['Welcome Series', 'Win-back'] },
-    { section: 'Recipients', key: 'tables', label: 'Tables', type: 'multi-select', options: ['orders', 'loyalty_points'] },
-    { section: 'Campaign tags', key: 'campaignTags', label: 'Campaign tags', type: 'multi-select', options: ['Promo', 'Lifecycle', 'Transactional'] },
+    { section: 'Recipients', key: 'suppressJourneys', label: 'Suppress journeys', type: 'multi-select', options: ['Welcome Series', 'Win-back'], ownFrom: 'journeys' },
+    { section: 'Recipients', key: 'tables', label: 'Tables', type: 'multi-select', options: ['orders', 'loyalty_points'], ownFrom: 'tables' },
+    { section: 'Campaign tags', key: 'campaignTags', label: 'Campaign tags', type: 'multi-select', options: ['Promo', 'Lifecycle', 'Transactional'], ownFrom: 'campaignTags' },
   ] },
   { kind: 'dj-start-import', category: 'action', title: 'Start Import', subtitle: 'Pull data into Maropost', icon: 'download', fields: [
-    { key: 'source', label: 'Source', type: 'select', options: importSources },
+    { key: 'source', label: 'Source', type: 'select', options: importSources, ownFrom: 'imports' },
   ] },
   { kind: 'dj-start-export', category: 'action', title: 'Start Export', subtitle: 'Push data out of Maropost', icon: 'upload', fields: [
-    { key: 'destination', label: 'Destination', type: 'select', options: exportTargets },
+    { key: 'destination', label: 'Destination', type: 'select', options: exportTargets, ownFrom: 'exports' },
   ] },
   { kind: 'dj-send-to-facebook', category: 'action', title: 'Send to Facebook', subtitle: 'Sync to a custom audience', icon: 'facebook', fields: [
-    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'] },
+    { key: 'audience', label: 'Audience', type: 'select', options: ['Lookalike Seed', 'Retargeting Pool'], ownFrom: 'audiences' },
   ] },
   { kind: 'dj-secure-list-import', category: 'action', title: 'Secure List Import', subtitle: 'Import a hashed list', icon: 'shield', fields: [
     { key: 'list', label: 'List name', type: 'text' },

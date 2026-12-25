@@ -9,6 +9,7 @@ import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore, type Order, type Product, type PromotionInput } from '@/stores/useCommerce'
 import { useCopilotStore } from '@/stores/useCopilot'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useRbacStore } from '@/stores/useRbac'
 import { variantLine } from '@/views/Commerce/orderLines'
 import { addDays, shortDate, startOfDay } from '@/stores/dashboards/period'
@@ -327,7 +328,7 @@ export function useDaVinciJobs() {
     const passed = ask.ends && !/\b(?:20\d\d|years?)\b/i.test(said) && (parseLocalDateKey(ask.ends).getTime() - Date.now()) / 86_400_000 > 300
     const nextYears = passed ? ` That day has passed this year, so it ends on ${day(ask.ends!)}.` : ''
     // Offered where coupons are used at a checkout of the shop's own.
-    const channels = ['Online Store']
+    const channels = records.own.value ? useSalesChannelsStore().webStoreChannels(accountId()).map((channel) => channel.name) : ['Online Store']
     const input: PromotionInput = {
       title: `${off}${ask.ends ? ` until ${ask.ends.slice(0, 4) === isoDate(new Date()).slice(0, 4) ? shortDate(parseLocalDateKey(ask.ends)) : day(ask.ends)}` : ''}`,
       method: 'Order', mechanism: 'Code', code, discountType: type, value,

@@ -1,4 +1,6 @@
 import { computed, isReactive, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useAnalyticsStore } from '@/stores/useAnalytics'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useFoldersStore } from '@/stores/useFolders'
@@ -261,6 +263,8 @@ export function useWidgetData(
   const folders = useFoldersStore()
   const commerce = useCommerceStore()
   const contacts = useContactsStore()
+  /** Without the products and contacts of the accounts signed up for in this browser. */
+  const records = useAccountRecords(() => useAccountsStore().activeId)
   const merchandising = useMerchandisingStore()
   const profit = useProfitStore()
   const retail = useRetailStore()
@@ -614,17 +618,17 @@ export function useWidgetData(
           grain: 'monthly',
         }
       case 'contacts_total':
-        return audience(contacts.contacts, 'Total audience records')
+        return audience(records.contacts.value, 'Total audience records')
       case 'analytics_active_subscribers':
       case 'contacts_subscribed':
-        return audience(contacts.contacts.filter((contact) => contact.status === 'Subscribed'), 'Subscribed contacts in the audience')
+        return audience(records.contacts.value.filter((contact) => contact.status === 'Subscribed'), 'Subscribed contacts in the audience')
       case 'contacts_growth': {
         // Audience size at the end of each day: everyone signed up before the window plus the
         // running total inside it. This used to plot the index 1…7 — a straight line whatever
         // the data said.
         const signedUp = (contact: { createdAt?: string }) => parseLocalDateKey(contact.createdAt)
-        const before = contacts.contacts.filter((contact) => signedUp(contact) < dateWindow.currentStart).length
-        const { cur } = bucketDaily(contacts.contacts, signedUp, () => 1, dateWindow)
+        const before = records.contacts.value.filter((contact) => signedUp(contact) < dateWindow.currentStart).length
+        const { cur } = bucketDaily(records.contacts.value, signedUp, () => 1, dateWindow)
         let running = before
         return groupedSeries(dateWindow, filters.grain, 'count', [{ name: 'Total contacts', data: cur.map((added) => (running += added)) }], 'last')
       }
@@ -800,7 +804,7 @@ export function useWidgetData(
       }
       case 'contacts_by_domain': {
         const domainCounts = new Map<string, number>()
-        contacts.contacts.forEach((c) => {
+        records.contacts.value.forEach((c) => {
           const domain = c.email?.split('@')[1] ?? 'unknown'
           domainCounts.set(domain, (domainCounts.get(domain) ?? 0) + 1)
         })
@@ -813,7 +817,7 @@ export function useWidgetData(
             variant: 'ring',
             // The ring is all the contacts its centre counts.
             segments: (rest ? [...top, ['Other', rest] as const] : top).map(([domain, count]) => ({ label: domain, value: count, formattedValue: formatNumber(count, 'count') })),
-            centerValue: formatNumber(contacts.contacts.length, 'count'),
+            centerValue: formatNumber(records.contacts.value.length, 'count'),
             centerCaption: 'contacts',
           }
         }
@@ -824,10 +828,10 @@ export function useWidgetData(
       // chassis: lifetime total as the headline, subscribed share as the
       // progress read, then the movement rows.
       case 'contacts_subscriber_health': {
-        const subscribed = contacts.contacts.filter((c) => c.status === 'Subscribed').length
-        const unsubscribed = contacts.contacts.filter((c) => c.status === 'Unsubscribed').length
+        const subscribed = records.contacts.value.filter((c) => c.status === 'Subscribed').length
+        const unsubscribed = records.contacts.value.filter((c) => c.status === 'Unsubscribed').length
         const net = subscribed - unsubscribed
-        const total = contacts.contacts.length
+        const total = records.contacts.value.length
         const subscribedPct = total > 0 ? (subscribed / total) * 100 : 0
         return {
           kind: 'breakdown',
@@ -847,8 +851,8 @@ export function useWidgetData(
         } as DashboardWidgetData
       }
       case 'contacts_subscriber_summary': {
-        const subscribed = contacts.contacts.filter((c) => c.status === 'Subscribed').length
-        const unsubscribed = contacts.contacts.filter((c) => c.status === 'Unsubscribed').length
+        const subscribed = records.contacts.value.filter((c) => c.status === 'Subscribed').length
+        const unsubscribed = records.contacts.value.filter((c) => c.status === 'Unsubscribed').length
         const net = subscribed - unsubscribed
         return buildTableData(
           [
@@ -1181,7 +1185,7 @@ export function useWidgetData(
           centerCaption: 'attributed',
           footerStats: [
             { label: 'Email open rate', value: sentCampaigns.length ? formatRate(averageRate(sentCampaigns.map((c) => c.metrics), openRate)) : '—' },
-            { label: 'Total contacts', value: formatNumber(contacts.contacts.length, 'count') },
+            { label: 'Total contacts', value: formatNumber(records.contacts.value.length, 'count') },
           ],
         }
       }
@@ -1627,7 +1631,7 @@ export function useWidgetData(
             occurredAt: hoursAgo(2),
           })
         }
-        const lowStock = commerce.products.filter((product) => product.inventory > 0 && product.inventory < 20)
+        const lowStock = records.products.value.filter((product) => product.inventory > 0 && product.inventory < 20)
         if (lowStock.length) {
           items.push({
             id: 'att-stock', severity: 'warning', icon: 'package', dataSource: 'commerce', routeName: 'Products', actionLabel: 'View products',

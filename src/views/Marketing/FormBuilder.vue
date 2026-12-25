@@ -15,7 +15,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
-  useFormsStore, formBackground, formFromTemplate, newFormDefaults, SUBSCRIPTION_LISTS, POPUP_POSITIONS, defaultFormBlock,
+  useFormsStore, formBackground, formFromTemplate, newFormDefaults, POPUP_POSITIONS, defaultFormBlock,
 } from '@/stores/useForms'
 import type {
   FormType, FormBlock, FormBlockType, FormDisplayRules, FormDesign, FormOptionalFunctions, FormBuilderInput,
@@ -64,9 +64,10 @@ function addDomain() {
 function removeDomain(d: string) {
   domains.value = domains.value.filter(x => x !== d)
 }
+const lists = computed(() => formsStore.subscriptionLists)
 const selectAllLists = computed({
-  get: () => selectedListIds.value.length === SUBSCRIPTION_LISTS.length,
-  set: (v: boolean) => { selectedListIds.value = v ? SUBSCRIPTION_LISTS.map(l => l.id) : [] },
+  get: () => selectedListIds.value.length === lists.value.length,
+  set: (v: boolean) => { selectedListIds.value = v ? lists.value.map(l => l.id) : [] },
 })
 
 // ─── Step 2: Content (Main Form / Thank You) ────────────────────────────
@@ -217,7 +218,7 @@ async function copyText(text: string) {
     // clipboard unavailable — no-op in this prototype
   }
 }
-const listNames = computed(() => selectedListIds.value.map(id => SUBSCRIPTION_LISTS.find(l => l.id === id)?.name).filter(Boolean).join(', ') || '—')
+const listNames = computed(() => selectedListIds.value.map(id => lists.value.find(l => l.id === id)?.name).filter(Boolean).join(', ') || '—')
 const positionLabel = computed(() => POPUP_POSITIONS.find(p => p.value === design.value.position)?.label ?? '—')
 const persistedForm = computed(() => (persistedId.value ? formsStore.forms.find(f => f.id === persistedId.value) : null))
 /** Store timestamps are ISO; the review panel shows them the way the list does. */
@@ -274,7 +275,8 @@ onMounted(() => {
       persistedId.value = f.id
       formName.value = f.name
       formType.value = f.type
-      selectedListIds.value = [...f.subscriptionListIds]
+      // A list that was deleted reads as not chosen.
+      selectedListIds.value = f.subscriptionListIds.filter(id => lists.value.some(l => l.id === id))
       domains.value = [...f.domains]
       display.value = { ...f.display, urlTargets: [...f.display.urlTargets] }
       design.value = { ...f.design }
@@ -396,12 +398,18 @@ function publishForm() {
               required
               :error="detailsSubmitted && !selectedListIds.length ? 'Choose at least one list' : undefined"
             >
-              <div class="d-flex justify-end">
+              <MpAlert v-if="!lists.length" live="off">
+                This account has no contact lists yet. Make one for the people who sign up.
+                <template #actions>
+                  <v-btn variant="outlined" size="small" class="text-none" prepend-icon="plus" :to="{ name: 'CreateList', params: { accountId } }">New list</v-btn>
+                </template>
+              </MpAlert>
+              <div v-if="lists.length" class="d-flex justify-end">
                 <v-checkbox v-model="selectAllLists" label="Select All" class="fb-select-all" />
               </div>
-              <v-card variant="flat" border rounded="lg">
+              <v-card v-if="lists.length" variant="flat" border rounded="lg">
                 <v-list density="compact" class="py-1">
-                  <v-list-item v-for="list in SUBSCRIPTION_LISTS" :key="list.id">
+                  <v-list-item v-for="list in lists" :key="list.id">
                     <template #prepend>
                       <!-- The only deliberate density/hide-details suppression in this file:
                            these checkboxes belong to compact list rows, not to the form's

@@ -8,6 +8,8 @@ import {
   type CatalogProduct, type ProductFeed, type FeedTemplate,
   type FeedInput, type FeedType,
 } from '@/stores/useProductExtras'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useToast } from '@/composables/useToast'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -36,6 +38,12 @@ const router = useRouter()
 const toast = useToast()
 
 const accountId = computed(() => String(route.params.accountId))
+// An account someone signed up for picks from what its own catalog, products and stores have.
+const { own, brands, categories } = useAccountRecords(accountId)
+const sources = computed(() => CATALOG_SOURCES.filter((source) => !own.value || source !== 'Sk Test'))
+const brandOptions = computed(() => (own.value ? brands.value : FEED_BRANDS))
+const categoryOptions = computed(() => (own.value ? [...new Set([...categories.value, ...store.catalog.flatMap((p) => p.categories)])] : CATALOG_CATEGORIES))
+const storeOptions = computed(() => (own.value ? useSalesChannelsStore().webStoreChannels(accountId.value).map((channel) => channel.name) : FEED_STORES))
 const commerceBase = computed(() => `/commerce/${accountId.value}/product_recommendations`)
 
 // ── Tabs (route-backed, like UAT) ────────────────────────────────────
@@ -69,11 +77,11 @@ const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 // ══ Tab 1 — Product Catalog ═════════════════════════════════════════
 // Source is the promoted filter: a multi-select pill in the toolbar, so the
 // cut merchants make most often doesn't cost a trip to the drawer.
-const sourceQuickFilter = {
+const sourceQuickFilter = computed(() => ({
   key: 'source',
   label: 'Source',
-  options: CATALOG_SOURCES.map((s) => ({ label: s, value: s })),
-}
+  options: sources.value.map((s) => ({ label: s, value: s })),
+}))
 const sourceFilter = ref<string[]>([])
 const catalogSearch = ref('')
 
@@ -402,6 +410,7 @@ function restore(template: FeedTemplate) {
 
         <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
           <MpDataTableToolbar
+            v-if="store.catalog.length"
             v-model:search="catalogSearch"
             title="Product catalog"
             search-placeholder="Search name or item ID"
@@ -416,6 +425,8 @@ function restore(template: FeedTemplate) {
           <v-data-table
             :headers="catalogVisibleHeaders"
             :items="filteredCatalog"
+            :hide-default-header="!store.catalog.length"
+            :hide-default-footer="!store.catalog.length"
             :items-per-page="10"
             hover
             density="comfortable"
@@ -483,6 +494,7 @@ function restore(template: FeedTemplate) {
 
         <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
           <MpDataTableToolbar
+            v-if="store.productFeeds.length"
             v-model:search="feedSearch"
             title="Product feeds"
             search-placeholder="Search feed name"
@@ -492,6 +504,8 @@ function restore(template: FeedTemplate) {
           <v-data-table
             :headers="feedVisibleHeaders"
             :items="filteredFeeds"
+            :hide-default-header="!store.productFeeds.length"
+            :hide-default-footer="!store.productFeeds.length"
             :items-per-page="10"
             hover
             density="comfortable"
@@ -547,6 +561,7 @@ function restore(template: FeedTemplate) {
       <template v-else>
         <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
           <MpDataTableToolbar
+            v-if="store.feedTemplates.length"
             v-model:search="templateSearch"
             v-model:quick-filter-value="templateScopeFilter"
             title="Feed templates"
@@ -558,6 +573,8 @@ function restore(template: FeedTemplate) {
           <v-data-table
             :headers="templateVisibleHeaders"
             :items="filteredTemplates"
+            :hide-default-header="!store.feedTemplates.length"
+            :hide-default-footer="!store.feedTemplates.length"
             :items-per-page="10"
             hover
             density="comfortable"
@@ -593,6 +610,8 @@ function restore(template: FeedTemplate) {
             </template>
             <template #no-data>
               <MpEmptyState
+                :emphasis="store.feedTemplates.length ? 'default' : 'prominent'"
+                illustration="empty-content"
                 icon="layout-grid"
                 :title="templateScope === 'archived' ? 'No archived templates' : templateSearch ? 'No templates match your search' : 'No feed templates yet'"
                 :description="templateScope === 'archived' ? 'Templates you archive are kept here and can be restored.' : templateSearch ? 'Try a different search term.' : 'A template lays out how recommended products render inside an email.'"
@@ -659,7 +678,7 @@ function restore(template: FeedTemplate) {
         />
         <v-select
           v-model="editForm.categories"
-          :items="CATALOG_CATEGORIES"
+          :items="categoryOptions"
           label="Category"
           multiple
           chips
@@ -782,20 +801,20 @@ function restore(template: FeedTemplate) {
       <MpFormGrid :cols="2">
         <v-select
           v-model="feedForm.source"
-          :items="[...CATALOG_SOURCES]"
+          :items="sources"
           label="Source *"
           :class="feedNeedsStore ? '' : 'mp-form-grid__full'"
         />
         <v-select
           v-if="feedNeedsStore"
           v-model="feedForm.storeName"
-          :items="FEED_STORES"
+          :items="storeOptions"
           label="Store name *"
           :error-messages="feedForm.storeName ? [] : ['Choose the store this feed reads from']"
         />
         <v-select
           v-model="feedForm.brands"
-          :items="FEED_BRANDS"
+          :items="brandOptions"
           label="Brand"
           multiple
           chips
@@ -818,7 +837,7 @@ function restore(template: FeedTemplate) {
       <v-select
         v-if="feedForm.categoryMode !== 'all'"
         v-model="feedForm.categories"
-        :items="CATALOG_CATEGORIES"
+        :items="categoryOptions"
         :label="feedForm.categoryMode === 'limit' ? 'Categories to include *' : 'Categories to exclude *'"
         multiple
         chips
