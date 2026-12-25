@@ -248,6 +248,21 @@ test('collections: only Fashion Boutique’s need a look, each is put right in o
   assert.deepEqual(merch.collectionProducts('fc5').map((p) => p.id).sort(), ['fp18', 'fp2', 'fp3', 'fp9'])
   undo()
   assert.ok(open(merch).includes('fc5 differs'))
+  // What was saved after the press stays when the press is undone.
+  const undoMove = merch.settleIssue('fc4', merch.issuesOf(row('fc4'))[0]!)
+  merch.toggleCollectionStatus('fc4')
+  undoMove()
+  assert.deepEqual([row('fc4').status, merch.collectionUrl(row('fc4'))], ['inactive', 'collections/sale'])
+  merch.toggleCollectionStatus('fc4')
+  // Its own rules in place of Shopify's: it no longer has to match.
+  merch.saveCollectionConfig('fc5', { useShopifyFilters: false, pageUrl: 'collections/office-edit', filters: [], sortBy: 'Newest' })
+  assert.deepEqual(merch.issuesOf(row('fc5')), [])
+  merch.saveCollectionConfig('fc5', { useShopifyFilters: true, pageUrl: 'collections/office-edit', filters: [], sortBy: 'Newest' })
+  // One made here holds what its conditions say, which is not worked out: no number, and no false alarm.
+  const made = merch.createCollection({ name: 'collections/skirts', filterType: 'manual' })
+  assert.equal(merch.countIn(made), null)
+  assert.deepEqual(merch.issuesOf(made), [])
+  merch.deleteCollection(made.id)
   for (const id of ['fc4', 'fc5', 'fc6', 'fc7']) merch.settleIssue(id, merch.issuesOf(row(id))[0]!)
   assert.deepEqual(open(merch), [])
   assert.deepEqual([merch.collectionUrl(row('fc4')), row('fc6').filterType, row('fc7').status], ['collections/winter-sale', 'manual', 'inactive'])

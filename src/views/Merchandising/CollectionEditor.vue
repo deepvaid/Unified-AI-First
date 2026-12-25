@@ -32,14 +32,15 @@ const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
-const listRoute = computed(() => (links.to('MerchandisingChannelCollections')))
+const listRoute = computed(() => links.to('MerchandisingChannelCollections', {}, route.query.tab ? { tab: route.query.tab } : undefined))
 
 const collectionId = computed(() => String(route.params.collectionId))
 const collection = computed(() => store.collectionList.find((c) => c.id === collectionId.value))
 const notFound = computed(() => !collection.value)
 const { issuesOf, textOf, settle } = useCollectionIssues()
 const issues = computed(() => (collection.value ? issuesOf(collection.value) : []))
-const nameOf = (id: string) => store.merchProduct(id)?.title ?? id
+const pinnedHere = computed(() => new Set(store.pinningRuleList.find((rule) => rule.collectionId === collectionId.value)?.pinnedProductIds))
+const nameOf = (id: string) => `${store.merchProduct(id)?.title ?? id}${pinnedHere.value.has(id) ? ' (pinned)' : ''}`
 
 const SORT_OPTIONS = ['Popularity', 'Newest', 'Price: low to high', 'Price: high to low', 'Best selling']
 const OPERATOR_OPTIONS: Array<{ title: string; value: CollectionFilterOperator }> = [
@@ -149,7 +150,7 @@ function save() {
           color="success"
           label="Use Shopify filters for this collection"
         />
-        <MpAlert v-if="draft.useShopifyFilters" tone="info">
+        <MpAlert v-if="draft.useShopifyFilters && !issues.some((issue) => issue.kind === 'differs' || issue.kind === 'unsupported')" tone="info">
           Membership mirrors the Shopify collection. Changes made in Shopify sync automatically.
         </MpAlert>
       </MpFormGrid>

@@ -1085,12 +1085,14 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   /** What needs a look on a collection of the active store (src/merchandising/collectionHealth.ts). */
   function issuesOf(row: SmartCollection): CollectionIssue[] {
+    if (countIn(row) === null) return []
     // What the merchant left out on purpose is not missing.
     const waiting = missingProducts.value.filter(({ leftOut }) => !leftOut).map(({ product }) => product)
     const shown = collectionProducts(row.id)
     return collectionIssues({
       status: row.status,
-      filterType: row.filterType,
+      // Its Shopify rules turned off, it is looked after here.
+      filterType: row.useShopifyFilters === false ? 'manual' : row.filterType,
       pageUrl: collectionUrl(row),
       held: [...shown, ...collectionProducts(row.id, waiting)].map((p) => p.id),
       shown: shown.map((p) => p.id),
@@ -1098,32 +1100,36 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     })
   }
 
-  /** The press that puts an issue right, and the way back; one answered on another page changes nothing here. */
+  /**
+   * The press that puts an issue right, and the way back: only what the press set, and only where it
+   * is still so. One answered on another page changes nothing here.
+   */
   function settleIssue(collectionId: string, issue: CollectionIssue): () => void {
     const row = collectionRow(collectionId)
-    if (!row) return () => {}
-    const before = JSON.stringify(row)
-    switch (issue.kind) {
-      case 'unsupported':
-        row.products = collectionProducts(collectionId).map((p) => p.id)
-        row.filterType = 'manual'
-        break
-      case 'moved':
-        row.pageUrl = issue.to
-        break
-      case 'differs':
-        row.products = [...row.onPlatform!.products!]
-        break
-      case 'empty':
-        row.status = 'inactive'
-        break
-      case 'not_in_search':
-        return () => {}
-    }
-    row.updatedAt = todayLabel()
+    const set: Partial<SmartCollection> | null = !row ? null
+      : issue.kind === 'unsupported' ? { products: collectionProducts(collectionId).map((p) => p.id), filterType: 'manual', useShopifyFilters: false }
+        : issue.kind === 'moved' ? { pageUrl: issue.to }
+          : issue.kind === 'differs' ? { products: [...row.onPlatform!.products!] }
+            : issue.kind === 'empty' ? { status: 'inactive' }
+              : null
+    if (!row || !set) return () => {}
+    const changed = Object.keys(set) as (keyof SmartCollection)[]
+    const before = JSON.parse(JSON.stringify(Object.fromEntries([...changed, 'updatedAt'].map((key) => [key, row[key as keyof SmartCollection]])))) as Partial<SmartCollection>
+    Object.assign(row, set, { updatedAt: todayLabel() })
     return () => {
-      allCollections.value = allCollections.value.map((c) => (c.id === row.id ? JSON.parse(before) as SmartCollection : c))
+      const now = allCollections.value.find((c) => c.id === collectionId)
+      if (!now || changed.some((key) => JSON.stringify(now[key]) !== JSON.stringify(set[key]))) return
+      for (const key of [...changed, 'updatedAt'] as const) {
+        if (before[key] === undefined) delete now[key]
+        else Object.assign(now, { [key]: before[key] })
+      }
     }
+  }
+
+  /** How many products a collection shows; null for one made here, whose conditions Merchandising does not work out yet. */
+  function countIn(row: SmartCollection): number | null {
+    const known = row.products || row.copyOf || isCatalogueCollection(row.id) || inSampleCollection(row.id, [])
+    return known ? collectionProducts(row.id).length : null
   }
 
   /** A product by its id, in search or not. */
@@ -2289,6 +2295,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     setLeftOut,
     issuesOf,
     settleIssue,
+    countIn,
     collectionUrl,
     merchProduct,
     isSellable,

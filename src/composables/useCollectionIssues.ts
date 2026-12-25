@@ -22,7 +22,7 @@ export function useCollectionIssues() {
     if (issue.kind === 'not_in_search') return void router.push(links.to('MerchandisingChannelProductSync'))
     const undo = store.settleIssue(collection.id, issue)
     const done = {
-      unsupported: `${collection.name} keeps its products and is looked after here from now on.`,
+      unsupported: `${collection.name} keeps its products. ${platform.value} no longer changes them.`,
       moved: issue.kind === 'moved' ? `${collection.name} is shown at /${issue.to}.` : '',
       differs: `${collection.name} holds what ${platform.value} has.`,
       empty: `${collection.name} is turned off.`,

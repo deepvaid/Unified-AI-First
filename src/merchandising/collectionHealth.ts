@@ -58,13 +58,13 @@ export function issueText(issue: CollectionIssue, platform: string): { short: st
     case 'unsupported': return {
       short: `Uses ${issue.what}, which do not sync yet`,
       title: `${platform}’s ${issue.what} do not sync yet`,
-      text: `Changes made to this collection in ${platform} do not reach it here. Keep the products it has now, and look after it here.`,
+      text: `Changes made to this collection in ${platform} do not reach it here. Keep the products it has now; ${platform} no longer changes them.`,
       action: 'Keep these products',
     }
     case 'moved': return {
       short: `Has a new address in ${platform}`,
       title: `${platform} shows this collection at a new address`,
-      text: `It is at /${issue.to} now. Until this is changed, shoppers see it there without your pins and rules.`,
+      text: `It is at /${issue.to} now. Here it still has the old address.`,
       action: 'Use the new address',
     }
     case 'differs': {
@@ -72,19 +72,19 @@ export function issueText(issue: CollectionIssue, platform: string): { short: st
       return {
         short: `Differs from ${platform}: ${parts.join(', ')}`,
         title: `This collection is not what ${platform} has`,
-        text: `It was changed in ${platform} and the change did not come over.`,
+        text: `It was changed in ${platform} and the change did not come over. Syncing again does not bring it.`,
         action: `Match ${platform}`,
       }
     }
     case 'not_in_search': return {
       short: `${some(issue.products.length)} missing from search`,
       title: `${some(issue.products.length)} of this collection ${issue.products.length === 1 ? 'is' : 'are'} missing from search`,
-      text: 'They are left out here too, until they are back in search.',
+      text: `${issue.products.length === 1 ? 'It does' : 'They do'} not show in this collection until ${issue.products.length === 1 ? 'it is' : 'they are'} back in search.`,
       action: 'See product sync',
     }
     case 'empty': return {
-      short: 'Shoppers see an empty page',
-      title: 'Shoppers see an empty page',
+      short: 'Has no products',
+      title: 'This collection has no products',
       text: 'Nothing in the store fits this collection now. Turn it off until something does.',
       action: 'Turn it off',
     }
