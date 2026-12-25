@@ -230,12 +230,56 @@ test('a store whose syncs fail is connected again from here, also in the list of
   memory.clear()
 })
 
+test('collections: only Fashion Boutique’s need a look, each is put right in one press, and it can be undone', async () => {
+  memory.clear()
+  const { merch } = startApp()
+  for (const id of [ATLAS, NORTHFOLD, HOME]) {
+    merch.setActiveChannel(id)
+    assert.deepEqual(merch.collectionList.flatMap((c) => merch.issuesOf(c)), [], id)
+  }
+  merch.setActiveChannel(FASHION)
+  const open = (store: typeof merch) => store.collectionList.flatMap((c) => store.issuesOf(c).map(({ kind }) => `${c.id} ${kind}`))
+  assert.deepEqual(open(merch), ['fc1 not_in_search', 'fc2 not_in_search', 'fc3 not_in_search', 'fc4 moved', 'fc4 not_in_search', 'fc5 differs', 'fc6 unsupported', 'fc7 empty'])
+  // The products missing from search are back with a sync, and only those.
+  merch.syncNow(FASHION)
+  assert.deepEqual(open(merch), ['fc4 moved', 'fc5 differs', 'fc6 unsupported', 'fc7 empty'])
+  const row = (id: string) => merch.collectionList.find((c) => c.id === id)!
+  const undo = merch.settleIssue('fc5', merch.issuesOf(row('fc5'))[0]!)
+  assert.deepEqual(merch.collectionProducts('fc5').map((p) => p.id).sort(), ['fp18', 'fp2', 'fp3', 'fp9'])
+  undo()
+  assert.ok(open(merch).includes('fc5 differs'))
+  // What was saved after the press stays when the press is undone.
+  const undoMove = merch.settleIssue('fc4', merch.issuesOf(row('fc4'))[0]!)
+  merch.toggleCollectionStatus('fc4')
+  undoMove()
+  assert.deepEqual([row('fc4').status, merch.collectionUrl(row('fc4'))], ['inactive', 'collections/sale'])
+  merch.toggleCollectionStatus('fc4')
+  // Its own rules in place of Shopify's: it no longer has to match.
+  merch.saveCollectionConfig('fc5', { useShopifyFilters: false, pageUrl: 'collections/office-edit', filters: [], sortBy: 'Newest' })
+  assert.deepEqual(merch.issuesOf(row('fc5')), [])
+  merch.saveCollectionConfig('fc5', { useShopifyFilters: true, pageUrl: 'collections/office-edit', filters: [], sortBy: 'Newest' })
+  // One made here holds what its conditions say, which is not worked out: no number, and no false alarm.
+  const made = merch.createCollection({ name: 'collections/skirts', filterType: 'manual' })
+  assert.equal(merch.countIn(made), null)
+  assert.deepEqual(merch.issuesOf(made), [])
+  merch.deleteCollection(made.id)
+  for (const id of ['fc4', 'fc5', 'fc6', 'fc7']) merch.settleIssue(id, merch.issuesOf(row(id))[0]!)
+  assert.deepEqual(open(merch), [])
+  assert.deepEqual([merch.collectionUrl(row('fc4')), row('fc6').filterType, row('fc7').status], ['collections/winter-sale', 'manual', 'inactive'])
+  await nextTick()
+  const again = startApp().merch
+  again.setActiveChannel(FASHION)
+  assert.deepEqual(open(again), [])
+  memory.clear()
+})
+
 test('a sample collection holds its own products, and what is pinned in it is one of them', () => {
   const { merch } = startApp()
   for (const id of [ATLAS, FASHION]) {
     merch.setActiveChannel(id)
     const holds = (collectionId: string) => merch.collectionProducts(collectionId).map((p) => p.id)
-    for (const collection of merch.collectionList) assert.ok(holds(collection.id).length > 0, collection.name)
+    // One is empty on purpose: it shows the warning.
+    for (const collection of merch.collectionList.filter((c) => c.id !== 'fc7')) assert.ok(holds(collection.id).length > 0, collection.name)
     for (const rule of merch.pinningRuleList) for (const pin of rule.pinnedProductIds) assert.ok(holds(rule.collectionId).includes(pin), `${rule.id}: ${pin}`)
     for (const campaign of merch.campaignList) for (const rule of campaign.rules) for (const pin of rule.pinnedProductIds ?? []) {
       assert.ok(rule.collectionIds.every((collection) => holds(collection).includes(pin)), `${rule.id}: ${pin}`)

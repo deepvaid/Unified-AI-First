@@ -25,6 +25,7 @@ import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
 import { formatSyncTime, merchandisingStatus, syncsOf } from '@/utils/merchandisingChannels'
 import { inSampleCollection } from '@/merchandising/sampleCollections'
+import { collectionIssues, type CollectionIssue, type OnPlatform } from '@/merchandising/collectionHealth'
 import { SAMPLE_INCIDENTS, countHistory, lostNow, syncStateOf, type LostProduct, type SyncState } from '@/merchandising/syncHealth'
 import { copiedFor, isAsStarted, withoutUntouched, withUntouched } from '@/merchandising/sampleRows'
 import { optionKind } from '@/storefront/variants'
@@ -85,6 +86,10 @@ export interface SmartCollection {
   updatedAt: string
   /** The collection it was duplicated from, whose products it holds. */
   copyOf?: string
+  /** The products it holds, where they are listed one by one. */
+  products?: string[]
+  /** What the store's platform has for it, where that is not what is here. */
+  onPlatform?: OnPlatform
   /** Findify collection-edit config (Shopify Filters / Activation / Filters & Sorting tabs). */
   useShopifyFilters?: boolean
   pageUrl?: string
@@ -454,7 +459,10 @@ const fashionCollections: SmartCollection[] = withChannel<SmartCollection>(FASHI
   { id: 'fc1', name: 'collections/dresses', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM' },
   { id: 'fc2', name: 'collections/outerwear', status: 'active', filterType: 'synced', updatedAt: 'May 15, 2026 at 2:40 PM' },
   { id: 'fc3', name: 'collections/new-season', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 9:05 AM' },
-  { id: 'fc4', name: 'collections/sale', status: 'inactive', filterType: 'synced', updatedAt: 'Apr 30, 2026 at 4:18 PM' },
+  { id: 'fc4', name: 'collections/sale', status: 'active', filterType: 'synced', updatedAt: 'Apr 30, 2026 at 4:18 PM', onPlatform: { pageUrl: 'collections/winter-sale' } },
+  { id: 'fc5', name: 'collections/office-edit', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM', products: ['fp2', 'fp6', 'fp9'], onPlatform: { products: ['fp2', 'fp9', 'fp18', 'fp3'] } },
+  { id: 'fc6', name: 'collections/made-of-linen', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM', products: ['fp6'], onPlatform: { unsupported: 'metafield conditions' } },
+  { id: 'fc7', name: 'collections/spring-preview', status: 'active', filterType: 'synced', updatedAt: 'May 18, 2026 at 6:12 PM', products: [] },
 ])
 
 /** The fashion store's samples have no photographs either: a garment in the piece's own colour. */
@@ -1052,13 +1060,69 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
    * The products a collection shows. A collection of the store's own catalogue holds the products
    * in it, a sample store's the ones its name says; one made here stands for the whole catalogue.
    */
-  function collectionProducts(collectionId: string): MerchProduct[] {
+  function collectionProducts(collectionId: string, products: MerchProduct[] = merchProductList.value): MerchProduct[] {
     const row = collectionList.value.find((c) => c.id === collectionId)
-    if (row?.copyOf && row.copyOf !== collectionId) return collectionProducts(row.copyOf)
+    if (row?.products) return products.filter((p) => row.products!.includes(p.id))
+    if (row?.copyOf && row.copyOf !== collectionId) return collectionProducts(row.copyOf, products)
     const name = isCatalogueCollection(collectionId) ? row?.name : undefined
-    if (name) return merchProductList.value.filter((p) => p.tags.includes(name))
-    return inSampleCollection(collectionId, merchProductList.value) ?? merchProductList.value
+    if (name) return products.filter((p) => p.tags.includes(name))
+    return inSampleCollection(collectionId, products) ?? products
   }
+
+  /** The address a collection is shown at. */
+  const collectionUrl = (row: SmartCollection): string => row.pageUrl?.trim() || row.name
+
+  /** What needs a look on a collection of the active store (src/merchandising/collectionHealth.ts). */
+  function issuesOf(row: SmartCollection): CollectionIssue[] {
+    if (countIn(row) === null) return []
+    // What the merchant left out on purpose is not missing.
+    const waiting = missingProducts.value.filter(({ leftOut }) => !leftOut).map(({ product }) => product)
+    const shown = collectionProducts(row.id)
+    return collectionIssues({
+      status: row.status,
+      // Its Shopify rules turned off, it is looked after here.
+      filterType: row.useShopifyFilters === false ? 'manual' : row.filterType,
+      pageUrl: collectionUrl(row),
+      held: [...shown, ...collectionProducts(row.id, waiting)].map((p) => p.id),
+      shown: shown.map((p) => p.id),
+      onPlatform: row.onPlatform,
+    })
+  }
+
+  /**
+   * The press that puts an issue right, and the way back: only what the press set, and only where it
+   * is still so. One answered on another page changes nothing here.
+   */
+  function settleIssue(collectionId: string, issue: CollectionIssue): () => void {
+    const row = collectionRow(collectionId)
+    const set: Partial<SmartCollection> | null = !row ? null
+      : issue.kind === 'unsupported' ? { products: collectionProducts(collectionId).map((p) => p.id), filterType: 'manual', useShopifyFilters: false }
+        : issue.kind === 'moved' ? { pageUrl: issue.to }
+          : issue.kind === 'differs' ? { products: [...row.onPlatform!.products!] }
+            : issue.kind === 'empty' ? { status: 'inactive' }
+              : null
+    if (!row || !set) return () => {}
+    const changed = Object.keys(set) as (keyof SmartCollection)[]
+    const before = JSON.parse(JSON.stringify(Object.fromEntries([...changed, 'updatedAt'].map((key) => [key, row[key as keyof SmartCollection]])))) as Partial<SmartCollection>
+    Object.assign(row, set, { updatedAt: todayLabel() })
+    return () => {
+      const now = allCollections.value.find((c) => c.id === collectionId)
+      if (!now || changed.some((key) => JSON.stringify(now[key]) !== JSON.stringify(set[key]))) return
+      for (const key of [...changed, 'updatedAt'] as const) {
+        if (before[key] === undefined) delete now[key]
+        else Object.assign(now, { [key]: before[key] })
+      }
+    }
+  }
+
+  /** How many products a collection shows; null for one made here, whose conditions Merchandising does not work out yet. */
+  function countIn(row: SmartCollection): number | null {
+    const known = row.products || row.copyOf || isCatalogueCollection(row.id) || inSampleCollection(row.id, [])
+    return known ? collectionProducts(row.id).length : null
+  }
+
+  /** A product by its id, in search or not. */
+  const merchProduct = (id: string): MerchProduct | undefined => merchProductList.value.find((p) => p.id === id) ?? allMerchProducts.value.find((p) => p.id === id)
   /**
    * The products a store's Merchandising holds: the published ones its shop sells. On the shared
    * catalogue a product keeps its sample row (its photo, colour and size), and the fashion store its
@@ -1563,6 +1627,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       name: `Copy of ${source.name}`,
       updatedAt: todayLabel(),
       copyOf: source.copyOf ?? source.id,
+      onPlatform: undefined,
       filters: source.filters ? source.filters.map((f) => ({ ...f })) : undefined,
     }
     allCollections.value.unshift(copy)
@@ -2189,6 +2254,11 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     missingProducts,
     productsOf,
     setLeftOut,
+    issuesOf,
+    settleIssue,
+    countIn,
+    collectionUrl,
+    merchProduct,
     // computed
     activeStore,
     // actions
