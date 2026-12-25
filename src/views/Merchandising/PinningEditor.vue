@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { countLabel } from '@/merchandising/countLabel'
-import { moveFilter } from '@/merchandising/filters'
-import { computed, ref } from 'vue'
+import { movedTo } from '@/merchandising/pinHealth'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { limitSentence } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -81,12 +81,24 @@ const unpinnedProducts = computed(() => {
   return sortMerchProducts(rows, sortKey.value)
 })
 
+/** Saved in another tab: the editor takes it over, and keeps what is being changed here. */
+watch(() => rule.value?.pinnedProductIds, (ids) => {
+  if (!ids) return
+  const saved = JSON.parse(savedSnapshot.value) as { p: string[] }
+  if (saved.p.join() === ids.join()) return
+  if (saved.p.join() === pinnedIds.value.join()) pinnedIds.value = [...ids]
+  savedSnapshot.value = JSON.stringify({ ...saved, p: ids })
+})
+
 /* ── Pins that no longer work, and earlier saves ─────────────── */
 const held = computed(() => store.idsHeldBy(collectionId.value))
-const { toCheck, replace, unpinIssue, historyOpen, history, restore, nameOf, showsHistory } = usePinHealth({ pinnedIds, rule: () => rule.value, issueOf: (id) => store.pinIssue(id, held.value), candidates: () => store.collectionProducts(collectionId.value) })
+const { pinnedCount, toCheck, replace, unpinIssue, historyOpen, history, restore, nameOf, showsHistory } = usePinHealth({ pinnedIds, rule: () => rule.value, issueOf: (id) => store.pinIssue(id, held.value), candidates: () => store.collectionProducts(collectionId.value), onGone: deselect })
 
 /* ── Pin / unpin / select ─────────────────────────────────────── */
 const selectedIds = ref<string[]>([])
+function deselect(id: string) {
+  selectedIds.value = selectedIds.value.filter((s) => s !== id)
+}
 
 function pin(id: string) {
   if (!pinnedIds.value.includes(id)) pinnedIds.value.push(id)
@@ -134,10 +146,7 @@ function onDragOver(index: number, event: DragEvent) {
 
 function onDrop(index: number) {
   if (dragIndex.value === null || dragIndex.value === index) { resetDrag(); return }
-  const next = [...pinnedIds.value]
-  const [moved] = next.splice(dragIndex.value, 1)
-  next.splice(index, 0, moved!)
-  pinnedIds.value = next
+  pinnedIds.value = movedTo(pinnedIds.value, pinnedProducts.value[dragIndex.value]!.id, pinnedProducts.value[index]!.id)
   resetDrag()
 }
 
@@ -149,11 +158,11 @@ function resetDrag() {
 /* ── Move by menu (the order without a mouse) ─────────────────── */
 const announcement = ref('')
 function move(id: string, by: -1 | 1) {
-  // A pinned id whose product is gone is not on screen: the order moves among the ones that are.
+  // By the pins on screen: one whose product is gone keeps its place.
   const shown = pinnedProducts.value.map((p) => p.id)
-  const next = moveFilter(shown, id, by)
-  pinnedIds.value = [...next, ...pinnedIds.value.filter((p) => !shown.includes(p))]
-  announcement.value = `${pinnedProducts.value.find((p) => p.id === id)?.title} moved to position ${next.indexOf(id) + 1} of ${next.length}`
+  const at = shown.indexOf(id) + by
+  if (shown[at]) pinnedIds.value = movedTo(pinnedIds.value, id, shown[at])
+  announcement.value = `${pinnedProducts.value.find((p) => p.id === id)?.title} moved to position ${pinnedProducts.value.findIndex((p) => p.id === id) + 1} of ${shown.length}`
 }
 
 /* ── Save / delete ────────────────────────────────────────────── */
@@ -188,7 +197,7 @@ function performDelete() {
   <div v-if="!notFound" class="h-100 d-flex flex-column gap-4">
     <MpPageHeader
       :title="collectionName"
-      :subtitle="`${pinnedProducts.length} pinned · ${countLabel(store.collectionProducts(collectionId).length, 'product')}`"
+      :subtitle="`${pinnedCount(pinnedProducts.length)} pinned · ${countLabel(store.collectionProducts(collectionId).length, 'product')}`"
       :back-to="listRoute"
     >
       <template #actions>
@@ -263,7 +272,7 @@ function performDelete() {
       <!-- Pinned pane -->
       <section class="pin-pane pin-pane--pinned d-flex flex-column">
         <div class="pin-pane__head px-4 py-3 d-flex align-center justify-space-between ga-3">
-          <h2 class="mp-section-title text-no-wrap">Pinned ({{ pinnedProducts.length }})</h2>
+          <h2 class="mp-section-title text-no-wrap">Pinned ({{ pinnedCount(pinnedProducts.length) }})</h2>
           <span class="text-caption text-medium-emphasis">Drag, or use a product's menu, to reorder</span>
         </div>
         <v-divider />

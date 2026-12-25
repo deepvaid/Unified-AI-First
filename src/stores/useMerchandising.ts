@@ -1132,8 +1132,17 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return known ? collectionProducts(row.id).length : null
   }
 
-  /** A product by its id, in search or not. */
-  const merchProduct = (id: string): MerchProduct | undefined => merchProductList.value.find((p) => p.id === id) ?? allMerchProducts.value.find((p) => p.id === id)
+  /** A product by its id: its name, and whether the store still has it, in search or not. */
+  function merchProduct(id: string): { title: string; there: boolean } | undefined {
+    const listed = merchProductList.value.find((p) => p.id === id)
+    if (listed) return { title: listed.title, there: true }
+    const sample = allMerchProducts.value.find((p) => p.id === id)
+    if (sample?.channelId === FASHION_CHANNEL_ID) return { title: sample.title, there: true }
+    // The others sell Commerce products: one that is not published is still there.
+    const own = commerce.products.find((p) => (sample ? p.name === sample.title : String(p.id) === id))
+    const title = own?.name ?? sample?.title
+    return title ? { title, there: !!own } : undefined
+  }
   /**
    * The products a store's Merchandising holds: the published ones its shop sells. On the shared
    * catalogue a product keeps its sample row (its photo, colour and size), and the fashion store its
@@ -1147,7 +1156,11 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const listed = catalogueProducts(channelId)
     if (storesWithOwnCatalogue(commerce.products).includes(channelId)) return listed
     const samples = new Map(merchProducts.map((p) => [p.title, p]))
-    return listed.map((product) => samples.get(product.title) ?? product)
+    return listed.map((product) => {
+      const sample = samples.get(product.title)
+      // Its stock is the shop's: a sample row's number is made up.
+      return sample ? { ...sample, qty: product.qty, sellable: product.sellable } : product
+    })
   }
   const merchProductList = computed(() => (activeChannelId.value ? productsOf(activeChannelId.value) : allMerchProducts.value))
   const pinningRuleList = channelView(allPinningRules)
@@ -1868,9 +1881,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   function savePins(rule: { pinnedProductIds: string[]; updatedAt: string; names?: Record<string, string>; history?: PinVersion[] }, pinned: string[]): void {
     const before = { at: rule.updatedAt, pinnedProductIds: [...rule.pinnedProductIds] }
     const at = `${formatSyncTime(new Date().toISOString())}`
-    rule.history = withVersion(rule.history, before, { at, by: useRbacStore().currentUser?.name, pinnedProductIds: [...pinned] })
+    // A save that leaves the pins as they are (another query) is no version of them.
+    if (before.pinnedProductIds.join() !== pinned.join()) rule.history = withVersion(rule.history, before, { at, by: useRbacStore().currentUser?.name, pinnedProductIds: [...pinned] })
     // The names of every product it held lately, so that one deleted later still has one.
-    const names = [...new Set(rule.history.flatMap((version) => version.pinnedProductIds))].map((id) => [id, merchProduct(id)?.title ?? rule.names?.[id]] as const)
+    const names = [...new Set([...pinned, ...(rule.history ?? []).flatMap((version) => version.pinnedProductIds)])].map((id) => [id, merchProduct(id)?.title ?? rule.names?.[id]] as const)
     rule.names = Object.fromEntries(names.filter((entry): entry is readonly [string, string] => !!entry[1]))
     rule.pinnedProductIds = [...pinned]
     rule.updatedAt = todayLabel()
@@ -1880,8 +1894,13 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   /** What is wrong with a pin; `holds` are the ids its collection holds, absent for a search, which can pin any product. */
   function pinIssue(id: string, holds?: ReadonlySet<string>): PinIssue | null {
-    const product = merchProduct(id)
-    return pinIssueOf({ product: product && { sellable: isSellable(product) }, inSearch: merchProductList.value.some((p) => p.id === id), belongs: !holds || holds.has(id) })
+    const listed = merchProductList.value.find((p) => p.id === id)
+    return pinIssueOf({
+      product: merchProduct(id)?.there ? { sellable: !listed || isSellable(listed) } : undefined,
+      inSearch: !!listed,
+      blacklisted: !holds && blacklistedProductList.value.some((row) => row.active && row.productId === id),
+      belongs: !holds || holds.has(id),
+    })
   }
   /** The ids a collection holds, those missing from search among them. */
   const idsHeldBy = (collectionId: string): Set<string> =>
@@ -2008,9 +2027,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       id: `sp${Date.now()}`,
       channelId: seedChannelId(),
       query: payload.query,
-      pinnedProductIds: [...payload.pinnedProductIds],
+      pinnedProductIds: [],
       updatedAt: todayLabel(),
     }
+    savePins(pin, payload.pinnedProductIds)
     allSearchPins.value.unshift(pin)
     return pin
   }

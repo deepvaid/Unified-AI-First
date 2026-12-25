@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changeText, pinIssueOf, replacementFor, withVersion, type PinVersion } from '../../src/merchandising/pinHealth.ts'
+import { changeText, movedTo, pinIssueOf, replacementFor, withVersion, type PinVersion } from '../../src/merchandising/pinHealth.ts'
 
 const sellable = { sellable: true }
 
@@ -10,6 +10,20 @@ test('a pin works, or says the first reason it does not', () => {
   assert.equal(pinIssueOf({ product: { sellable: false }, inSearch: false, belongs: true }), 'not_in_search')
   assert.equal(pinIssueOf({ product: { sellable: false }, inSearch: true, belongs: false }), 'sold_out')
   assert.equal(pinIssueOf({ product: sellable, inSearch: true, belongs: false }), 'left')
+})
+
+test('a pin the merchant blacklisted says so, unless the store no longer has it', () => {
+  assert.equal(pinIssueOf({ product: sellable, inSearch: true, blacklisted: true, belongs: true }), 'blacklisted')
+  assert.equal(pinIssueOf({ inSearch: false, blacklisted: true, belongs: true }), 'deleted')
+})
+
+test('moving a pin by its card leaves one that is not on screen where it is', () => {
+  // "gone" has no card: the merchant sees a, b, c.
+  const pinned = ['a', 'gone', 'b', 'c']
+  assert.deepEqual(movedTo(pinned, 'b', 'a'), ['b', 'a', 'gone', 'c'])
+  assert.deepEqual(movedTo(pinned, 'a', 'c'), ['gone', 'b', 'c', 'a'])
+  assert.deepEqual(movedTo(pinned, 'c', 'b'), ['a', 'gone', 'c', 'b'])
+  assert.deepEqual(movedTo(pinned, 'a', 'a'), pinned)
 })
 
 test('the replacement is the most popular product that is not pinned yet', () => {

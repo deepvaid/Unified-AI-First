@@ -14,12 +14,18 @@ export function usePinHealth(input: {
   issueOf: (productId: string) => PinIssue | null
   /** Where a replacement is looked for: the collection, or what the query finds. */
   candidates: () => MerchProduct[]
+  /** The product left the pins by a press in the warning: it is not selected any more. */
+  onGone: (productId: string) => void
 }) {
   const store = useMerchandisingStore()
   const links = useMerchLinks()
   const toast = useToast()
 
-  const nameOf = (id: string): string => store.merchProduct(id)?.title ?? input.rule()?.names?.[id] ?? 'A deleted product'
+  const nameOf = (id: string): string => {
+    const known = store.merchProduct(id)?.title ?? input.rule()?.names?.[id]
+    const place = input.pinnedIds.value.indexOf(id)
+    return known ?? (place < 0 ? 'A deleted product' : `A deleted product (pin ${place + 1})`)
+  }
 
   // The live app has none of this, so its replica does not either.
   const toCheck = computed<PinToCheck[]>(() => {
@@ -37,20 +43,27 @@ export function usePinHealth(input: {
 
   function replace(id: string, by: string): void {
     input.pinnedIds.value = input.pinnedIds.value.map((pinned) => (pinned === id ? by : pinned))
+    input.onGone(id)
+    input.onGone(by)
     void nextTick(keepFocusOnPage)
   }
 
   function unpin(id: string): void {
     input.pinnedIds.value = input.pinnedIds.value.filter((pinned) => pinned !== id)
+    input.onGone(id)
     void nextTick(keepFocusOnPage)
   }
 
   const historyOpen = ref(false)
   const history = computed(() => input.rule()?.history ?? [])
   function restore(version: PinVersion): void {
+    const before = [...input.pinnedIds.value]
     input.pinnedIds.value = [...version.pinnedProductIds]
-    toast.info('These pins are back in the editor. Save to use them.', { title: `Pins of ${version.at}` })
+    toast.info('These pins are back in the editor. Save to use them.', { title: `Pins of ${version.at}`, action: { label: 'Undo', onClick: () => { input.pinnedIds.value = before } } })
   }
 
-  return { toCheck, replace, unpinIssue: unpin, historyOpen, history, restore, nameOf, showsHistory: !links.liveOnly }
+  /** How many are pinned, one whose product is gone among them: as the list counts them. */
+  const pinnedCount = (shown: number): number => (links.liveOnly ? shown : input.pinnedIds.value.length)
+
+  return { pinnedCount, toCheck, replace, unpinIssue: unpin, historyOpen, history, restore, nameOf, showsHistory: !links.liveOnly }
 }

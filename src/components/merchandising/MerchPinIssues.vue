@@ -17,7 +17,7 @@ defineEmits<{ unpin: [id: string]; replace: [id: string, by: string] }>()
 
 <template>
   <MpAlert tone="warning" live="off" :title="`${pins.length} ${pins.length === 1 ? 'pin needs' : 'pins need'} a look`">
-    Shoppers do not see {{ pins.length === 1 ? 'it' : 'them' }} pinned. Replace or unpin {{ pins.length === 1 ? 'it' : 'them' }}, or leave {{ pins.length === 1 ? 'it' : 'one' }} as it is until it works again.
+    {{ pins.length === 1 ? 'It does' : 'They do' }} not work as {{ pins.length === 1 ? 'a pin' : 'pins' }} now. Replace or unpin {{ pins.length === 1 ? 'it' : 'them' }}, or leave {{ pins.length === 1 ? 'it' : 'one' }} as it is until it works again.
     <ul class="pin-issues">
       <li v-for="pin in pins" :key="pin.id" class="pin-issues__row">
         <div class="pin-issues__text">

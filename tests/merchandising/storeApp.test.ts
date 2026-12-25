@@ -297,6 +297,44 @@ test('pins: only Fashion Boutique’s need a look, and a save keeps what was the
   memory.clear()
 })
 
+test('a pin is told apart by what became of its product: blacklisted, not published, deleted, sold out', () => {
+  memory.clear()
+  const { commerce, merch } = startApp()
+  merch.setActiveChannel('aurora-demo')
+  const hiking = merch.searchPinList.find((pin) => pin.query === 'hiking')!
+  const [first, second] = hiking.pinnedProductIds as [string, string]
+  commerce.products.find((p) => String(p.id) === first)!.publishStatus = 'Draft'
+  assert.equal(merch.pinIssue(first), 'not_in_search')
+  assert.ok(merch.merchProduct(first)!.title)
+  commerce.deleteProduct(Number(second))
+  assert.equal(merch.pinIssue(second), 'deleted')
+  // On the shared catalogue: the stock and the products are the shop's, not the sample rows'.
+  merch.setActiveChannel(ATLAS)
+  const helmet = merch.searchPinList.find((pin) => pin.query === 'helmet')!.pinnedProductIds[0]!
+  const product = commerce.products.find((p) => p.name === merch.merchProduct(helmet)!.title)!
+  assert.equal(merch.pinIssue(helmet), null)
+  product.inventory = 0
+  assert.equal(merch.pinIssue(helmet), merch.searchRulesFor(ATLAS).pins.find((pin) => pin.query === 'helmet')!.pinnedProductIds.includes(String(product.id)) ? null : 'sold_out')
+  assert.equal(merch.pinIssue(helmet), 'sold_out')
+  commerce.deleteProduct(product.id)
+  assert.equal(merch.pinIssue(helmet), 'deleted')
+  const listed = merch.merchProductList[0]!.id
+  merch.addBlacklistedProduct(listed)
+  assert.equal(merch.pinIssue(listed), 'blacklisted')
+  assert.notEqual(merch.pinIssue(listed, new Set([listed])), 'blacklisted')
+  memory.clear()
+})
+
+test('a new search pin has a history from its first save, and another query is no change of the pins', () => {
+  const { merch } = startApp()
+  merch.setActiveChannel(FASHION)
+  const pin = merch.createSearchPin({ query: 'coat', pinnedProductIds: ['fp4'] })!
+  merch.saveSearchPin(pin.id, { query: 'winter coat', pinnedProductIds: ['fp4'] })
+  const kept = merch.getSearchPin(pin.id)!
+  assert.deepEqual([kept.query, kept.history!.length, kept.names], ['winter coat', 1, { fp4: 'Oversized Trench Coat in Camel' }])
+  memory.clear()
+})
+
 test('the shop does not lead with a pin that is sold out', () => {
   const { commerce, merch } = startApp()
   const [first, second] = searchStore('jacket', catalogFor(commerce.products, 'aurora-demo'), merch.searchRulesFor('aurora-demo')).products

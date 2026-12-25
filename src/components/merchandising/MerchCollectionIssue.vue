@@ -10,6 +10,8 @@ const props = defineProps<{
   text: { title: string; text: string; action: string }
   /** A product's name by its id. */
   nameOf: (productId: string) => string
+  /** The page has the same press already. */
+  noAction?: boolean
 }>()
 defineEmits<{ settle: [] }>()
 
@@ -35,7 +37,7 @@ const lists = computed(() => {
         </ul>
       </div>
     </div>
-    <template #actions>
+    <template v-if="!noAction" #actions>
       <v-btn variant="outlined" size="small" class="text-none" @click="$emit('settle')">{{ text.action }}</v-btn>
     </template>
   </MpAlert>

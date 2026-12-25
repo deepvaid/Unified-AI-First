@@ -156,6 +156,13 @@ function editRule(row: CollectionCampaignRule) {
   drawer.value = true
 }
 
+/** How many of a pinning rule's products no longer work as a pin. */
+function pinsToCheck(item: CollectionCampaignRule): number {
+  if (links.liveOnly || !item.pinnedProductIds?.length || expired.value) return 0
+  const holds = store.idsHeldBy(item.collectionIds[0] ?? '')
+  return item.pinnedProductIds.filter((id) => store.pinIssue(id, holds)).length
+}
+
 /** Collections another rule of this kind already holds on the chosen days. */
 const booked = computed(() => (campaign.value ? bookedCollections(campaign.value, rule.value.kind, rule.value.start, rule.value.end, rule.value.id) : []))
 const collectionOptions = computed(() => store.collectionChoices(rule.value.collectionIds).map((c) => ({ ...c, props: { disabled: booked.value.includes(c.value), subtitle: booked.value.includes(c.value) ? 'Taken by another rule on these dates' : undefined } })))
@@ -278,6 +285,7 @@ function deleteRule() {
         </template>
         <template #item.pinned="{ item }">
           <span class="text-body-2">{{ item.pinnedProductIds?.length ?? 0 }}</span>
+          <div v-if="pinsToCheck(item)" class="rule-check text-caption">{{ pinsToCheck(item) }} {{ pinsToCheck(item) === 1 ? 'needs' : 'need' }} a look</div>
         </template>
         <template #item.actions="{ item }">
           <MpRowActionsMenu :ariaLabel="`${kindOf(item.kind).title} actions`" :item-label="item.name">
@@ -392,3 +400,9 @@ function deleteRule() {
     />
   </div>
 </template>
+
+<style scoped>
+.rule-check {
+  color: var(--warn-ink);
+}
+</style>

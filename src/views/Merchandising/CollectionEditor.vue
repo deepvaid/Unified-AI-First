@@ -133,7 +133,7 @@ function save() {
     </MpPageHeader>
 
     <div v-if="issues.length" class="d-flex flex-column ga-3">
-      <MerchCollectionIssue v-for="issue in issues" :key="issue.kind" :issue="issue" :text="textOf(issue)" :name-of="nameOf" @settle="onSettle(issue)" />
+      <MerchCollectionIssue v-for="issue in issues" :key="issue.kind" :issue="issue" :text="textOf(issue)" :name-of="nameOf" :no-action="issue.kind === 'not_in_search' && store.syncStateFor(links.channelId.value) === 'missing'" @settle="onSettle(issue)" />
     </div>
 
     <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Collection configuration tabs" />
