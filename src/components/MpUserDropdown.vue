@@ -1,35 +1,36 @@
 <script setup lang="ts">
-// The user menu: an avatar that opens who is signed in, their own settings, the account and its
-// switcher, the theme, and Sign Out. It was part of AppBar; it is the last part of the bar
-// (MpHeader's #end). Store-driven like MpNotificationsMenu: it reads the active account, the
+// The menu under your name, the same in every product and every account (One account menu
+// proposal, December 2026): who you are, which account you are in and a way to switch, the
+// account's own pages, your own settings, and Sign out. Its items never follow the account's
+// products or the role: a page that a member may not change says so, and who to ask. Help is
+// in MpHelpMenu. Store-driven like MpNotificationsMenu: it reads the active account, the
 // visitor's profile and the theme itself.
 //
-// `#extra` is a place before Sign Out for rows the app adds (AppBar puts its demo controls
+// `#extra` is a place before Sign out for rows the app adds (AppBar puts its demo controls
 // there). It receives `close`, which closes the menu.
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAccountsStore, type Account } from '@/stores/useAccounts'
+import { roleIn, useAccountsStore, type Account } from '@/stores/useAccounts'
 import { LANGUAGES, LANGUAGE_NOTE, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
 import { forgetStartChoice } from '@/visitor/startChoice'
-import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
+import { useAppTheme, type ThemeChoice } from '@/composables/useAppTheme'
 import { useToast } from '@/composables/useToast'
+import { commandKey } from '@/utils/commandKey'
+import AccountSwitchList from '@/components/account/AccountSwitchList.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 
-const { accounts: accountsProp } = defineProps<{
+defineProps<{
   /** The accounts the switcher lists. Defaults to every account. */
   accounts?: Account[]
 }>()
+/** "Find any page or setting": the app opens its search. */
+const emit = defineEmits<{ find: [] }>()
 
 const toast = useToast()
 const router = useRouter()
 const accountsStore = useAccountsStore()
 const profileStore = useUserProfile()
-const { mode, setMode } = useAppTheme()
-
-const themeToggleValue = computed({
-  get: () => mode.value,
-  set: (value: ThemeMode) => setMode(value),
-})
+const { choice, setMode } = useAppTheme()
 
 // Identity follows the active account. Accounts created by a signup carry an
 // `owner`; the seed accounts have none, and there the person signed in is the
@@ -40,7 +41,6 @@ const owner = computed(() => accountsStore.activeAccount.owner ?? null)
 const userName = computed(() => (owner.value ? (owner.value.name ?? owner.value.email) : profileStore.displayName))
 const userInitials = computed(() => (owner.value ? initialsOf(owner.value.name) : profileStore.initials))
 const userEmail = computed(() => owner.value?.email ?? '')
-const userRole = computed(() => owner.value?.role ?? 'Super Admin')
 const userAvatarUrl = computed(() => (owner.value ? '' : profileStore.avatarUrl))
 
 function initialsOf(name: string | null): string {
@@ -48,49 +48,53 @@ function initialsOf(name: string | null): string {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('')
 }
 
-const currentAccountId = computed(() => accountsStore.activeId)
-const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
-const billingRoute = computed(() => ({ name: 'Billing' as const, params: { accountId: currentAccountId.value } }))
-const profileRoute = computed(() => ({ name: 'SettingsGeneral' as const, params: { accountId: currentAccountId.value } }))
-const whatsNewRoute = computed(() => ({ name: 'WhatsNew' as const, params: { accountId: currentAccountId.value } }))
-
-const accounts = computed(() => accountsProp ?? accountsStore.accounts)
-const activeAccountId = computed(() => accountsStore.activeId)
-
-const accountSearch = ref('')
-const sortedFilteredAccounts = computed(() => {
-  const sorted = [...accounts.value].sort((a, b) => a.name.localeCompare(b.name))
-  const query = accountSearch.value.trim().toLowerCase()
-  if (!query) return sorted
-  return sorted.filter((a) => a.name.toLowerCase().includes(query))
-})
-
 const activeAccount = computed(() => accountsStore.activeAccount)
+const page = (name: string) => ({ name, params: { accountId: accountsStore.activeId } })
 
-const AVATAR_PALETTE = [
-  'primary', 'secondary', 'info', 'success', 'warning', 'error',
-] as const
-
-function accountColor(id: string): string {
-  let hash = 0
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0
-  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length] ?? 'primary'
-}
+const ACCOUNT_PAGES = [
+  { title: 'Account & billing', icon: 'credit-card', route: 'Billing' },
+  { title: 'Users & roles', icon: 'users', route: 'SettingsUsersPermissions' },
+  { title: 'API keys', icon: 'key-round', route: 'SettingsApiKeys' },
+  { title: 'Integrations', icon: 'plug', route: 'SettingsIntegrations' },
+  { title: 'Background jobs', icon: 'list-checks', route: 'SettingsBackgroundJobs' },
+  { title: 'All settings', icon: 'settings', route: 'Settings' },
+]
+const YOUR_PAGES = [
+  { title: 'Profile & security', icon: 'user', route: 'SettingsGeneral', aside: '' },
+  { title: 'Preferences', icon: 'sliders-horizontal', route: 'SettingsNotifications', aside: 'Time zone, alerts' },
+]
 
 const userMenuOpen = ref(false)
-// The user menu has one side panel; it shows the account list or the language list, never both.
+// One side panel: the account list or the language list, never both. On a narrow screen it
+// takes the menu's place, with Back above it.
 const sidePanel = ref<'accounts' | 'language' | null>(null)
-const switchAccountOpen = computed(() => sidePanel.value === 'accounts')
-const languageOpen = computed(() => sidePanel.value === 'language')
+const sideCard = ref<HTMLElement | null>(null)
+let openedFrom: HTMLElement | null = null
 
-function toggleSidePanel(panel: 'accounts' | 'language') {
+/** The focus goes with the panel: to Back where it shows, else to the panel's first control, and back again. */
+async function toggleSidePanel(panel: 'accounts' | 'language', event: MouseEvent) {
   sidePanel.value = sidePanel.value === panel ? null : panel
+  openedFrom = event.currentTarget as HTMLElement
+  await nextTick()
+  const controls = [...(sideCard.value?.querySelectorAll<HTMLElement>('button, input') ?? [])]
+  controls.find((control) => control.offsetParent)?.focus()
+}
+async function closeSidePanel() {
+  sidePanel.value = null
+  await nextTick()
+  openedFrom?.focus()
 }
 
 function closeUserMenu() {
   userMenuOpen.value = false
-  sidePanel.value = null
-  accountSearch.value = ''
+}
+watch(userMenuOpen, (open) => {
+  if (!open) sidePanel.value = null
+})
+
+function find() {
+  closeUserMenu()
+  emit('find')
 }
 
 /** "Not you?" / "Add your name": forget the visitor's name and open Da Vinci, whose first screen asks for it. */
@@ -98,38 +102,14 @@ function askNameAgain() {
   profileStore.clearName()
   forgetStartChoice()
   closeUserMenu()
-  router.push({ name: 'DaVinciExperience', params: { accountId: currentAccountId.value } })
+  router.push(page('DaVinciExperience'))
 }
-
-watch(userMenuOpen, (open) => {
-  if (!open) {
-    sidePanel.value = null
-    accountSearch.value = ''
-  }
-})
 
 // The menu stays open so the Language row shows the new choice.
 function chooseLanguage(code: LanguageCode) {
   profileStore.setLanguage(code)
-  sidePanel.value = null
+  void closeSidePanel()
   toast.success(`Language set to ${profileStore.currentLanguage.label}. ${LANGUAGE_NOTE}`)
-}
-
-async function switchAccount(id: string) {
-  closeUserMenu()
-  // Reflect the chosen account in the URL so it stays the source of truth for
-  // gating; keep the current page, swapping only the accountId.
-  const current = router.currentRoute.value
-  if (current.name && current.params.accountId && current.params.accountId !== id) {
-    // A conversation is one account's own.
-    const { conversationId: _theirs, ...params } = current.params
-    const stayed = await router
-      .push({ name: current.name, params: { ...params, accountId: id }, query: current.query })
-      .catch(() => router.push({ name: 'DaVinciAI', params: { accountId: id } }))
-    // The page has unsaved changes and is asking about them: the account is as it was.
-    if (stayed) return
-  }
-  accountsStore.switchTo(id)
 }
 
 /** The sign-in page is a static page beside the app, so this leaves the app. */
@@ -164,64 +144,17 @@ function signOut() {
         </v-avatar>
       </button>
     </template>
-      <div class="um-cascade-wrap">
-        <div v-if="switchAccountOpen" class="um-cascade-card">
-          <div class="um-cascade-card__header">All accounts</div>
-          <div class="um-switch-search">
-            <v-icon size="16" class="um-account-search__icon">search</v-icon>
-            <input
-              v-model="accountSearch"
-              type="text"
-              class="um-account-search__input"
-              placeholder="Search accounts…"
-              aria-label="Filter accounts"
-            />
-          </div>
-          <div class="um-switch-list">
-            <button
-              v-for="account in sortedFilteredAccounts"
-              :key="account.id"
-              type="button"
-              class="um-item"
-              :class="{ 'um-item--active': account.id === activeAccountId }"
-              :aria-pressed="account.id === activeAccountId"
-              @click="switchAccount(account.id)"
-            >
-              <v-avatar size="28" variant="tonal" :color="accountColor(account.id)" class="flex-shrink-0 um-item__avatar">
-                {{ account.name.slice(0, 2).toUpperCase() }}
-              </v-avatar>
-              <div class="um-item__body">
-                <div class="um-item__title">{{ account.name }}</div>
-                <div class="um-item__sub">Account #{{ account.id }}</div>
-              </div>
-              <v-icon v-if="account.id === activeAccountId" size="16" color="primary" class="ml-auto">check-circle-2</v-icon>
-            </button>
-            <div v-if="sortedFilteredAccounts.length === 0" class="um-account-empty">
-              No accounts match "{{ accountSearch.trim() }}"
-            </div>
-          </div>
-          <div class="um-divider" />
-          <!-- A section, so the row keeps the list's inset. -->
-          <div class="um-section um-section--last">
-            <button
-              type="button"
-              class="um-item um-start-trial"
-              @click="$router.push('/signup'); closeUserMenu()"
-            >
-              <v-avatar size="28" variant="tonal" color="primary" class="flex-shrink-0 um-item__avatar">
-                <v-icon size="15">plus</v-icon>
-              </v-avatar>
-              <div class="um-item__body">
-                <div class="um-item__title">Start free trial</div>
-                <div class="um-item__sub">Create a new workspace — 14 days free</div>
-              </div>
+      <div class="um-cascade-wrap" :class="{ 'um-cascade-wrap--open': sidePanel }">
+        <div v-if="sidePanel" ref="sideCard" class="um-cascade-card">
+          <div class="um-section um-back">
+            <button type="button" class="um-item" @click="closeSidePanel">
+              <v-icon class="um-item__icon" size="20">chevron-left</v-icon>
+              <span class="um-item__body um-item__title">Back</span>
             </button>
           </div>
-        </div>
-
-        <div v-else-if="languageOpen" class="um-cascade-card">
-          <div class="um-cascade-card__header">Language</div>
-          <div class="um-switch-list">
+          <AccountSwitchList v-if="sidePanel === 'accounts'" :accounts="accounts" @close="closeUserMenu" />
+          <div v-else class="um-section">
+            <div class="um-subheader">Language</div>
             <button
               v-for="entry in LANGUAGES"
               :key="entry.code"
@@ -232,29 +165,29 @@ function signOut() {
               :lang="entry.code"
               @click="chooseLanguage(entry.code)"
             >
-              <div class="um-item__body">
-                <div class="um-item__title">{{ entry.label }}</div>
-                <div class="um-item__sub" lang="en">{{ entry.english }}</div>
-              </div>
-              <v-icon v-if="entry.code === profileStore.language" size="16" color="primary" class="ml-auto">check-circle-2</v-icon>
+              <span class="um-item__body">
+                <span class="um-item__title d-block">{{ entry.label }}</span>
+                <span class="um-item__sub d-block" lang="en">{{ entry.english }}</span>
+              </span>
+              <v-icon v-if="entry.code === profileStore.language" size="16" color="primary">check</v-icon>
             </button>
           </div>
         </div>
 
         <div class="user-menu-card">
           <div class="um-header">
-            <v-avatar size="56" class="flex-shrink-0">
+            <v-avatar size="40" class="flex-shrink-0">
               <v-img v-if="userAvatarUrl" :src="userAvatarUrl" :alt="userName" cover>
                 <template #placeholder>
-                  <div class="user-avatar-fallback user-avatar-fallback--lg">{{ userInitials }}</div>
+                  <div class="user-avatar-fallback">{{ userInitials }}</div>
                 </template>
                 <template #error>
-                  <div class="user-avatar-fallback user-avatar-fallback--lg">{{ userInitials }}</div>
+                  <div class="user-avatar-fallback">{{ userInitials }}</div>
                 </template>
               </v-img>
-              <div v-else class="user-avatar-fallback user-avatar-fallback--lg" aria-hidden="true">
+              <div v-else class="user-avatar-fallback" aria-hidden="true">
                 <span v-if="userInitials">{{ userInitials }}</span>
-                <v-icon v-else size="26">user</v-icon>
+                <v-icon v-else size="20">user</v-icon>
               </div>
             </v-avatar>
             <div class="um-header__info">
@@ -265,95 +198,83 @@ function signOut() {
               <button v-if="!owner" type="button" class="mp-link um-header__notyou" @click="askNameAgain">
                 {{ profileStore.isGuest ? 'Add your name' : 'Not you?' }}
               </button>
-              <v-chip size="x-small" variant="tonal" color="primary" class="align-self-start">{{ userRole }}</v-chip>
             </div>
           </div>
 
+          <button
+            type="button"
+            class="um-account-trigger"
+            :aria-expanded="sidePanel === 'accounts'"
+            @click.stop="toggleSidePanel('accounts', $event)"
+          >
+            <v-icon class="um-item__icon" size="20">building-2</v-icon>
+            <span class="um-item__body">
+              <span class="um-item__title d-block">{{ activeAccount.name }}</span>
+              <span class="um-item__sub d-block">Account {{ activeAccount.id }} · {{ roleIn(activeAccount) }}</span>
+            </span>
+            <span class="um-account-trigger__switch">Switch <v-icon size="14">chevron-right</v-icon></span>
+          </button>
+
           <div class="um-divider" />
 
           <div class="um-section">
-            <div class="um-subheader">Personal</div>
-            <button type="button" class="um-item" @click="$router.push(profileRoute); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">user</v-icon>
-              <div class="um-item__body">
-                <div class="um-item__title">My Profile</div>
-                <div class="um-item__sub">View and edit your info</div>
-              </div>
-            </button>
-            <button
-              type="button"
-              class="um-item um-language-trigger"
-              :class="{ 'um-item--active': languageOpen }"
-              :aria-expanded="languageOpen"
-              @click.stop="toggleSidePanel('language')"
-            >
-              <v-icon class="um-item__icon" size="20">languages</v-icon>
-              <div class="um-item__body">
-                <div class="um-item__title">Language</div>
-                <div class="um-item__sub">{{ profileStore.currentLanguage.label }}</div>
-              </div>
-              <v-icon size="16" class="um-item__chevron">chevron-right</v-icon>
-            </button>
+            <div class="um-subheader">This account</div>
+            <RouterLink v-for="entry in ACCOUNT_PAGES" :key="entry.route" class="um-item" :to="page(entry.route)" @click="closeUserMenu">
+              <v-icon class="um-item__icon" size="20">{{ entry.icon }}</v-icon>
+              <span class="um-item__body um-item__title">{{ entry.title }}</span>
+            </RouterLink>
           </div>
 
           <div class="um-divider" />
 
           <div class="um-section">
-            <div class="um-subheader">Account</div>
-            <button type="button" class="um-item" @click="$router.push(settingsRoute); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">settings</v-icon>
-              <div class="um-item__body"><div class="um-item__title">Account Settings</div><div class="um-item__sub">Company, users, permissions</div></div>
-            </button>
-            <button type="button" class="um-item" @click="$router.push(billingRoute); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">credit-card</v-icon>
-              <div class="um-item__body"><div class="um-item__title">Billing</div><div class="um-item__sub">Plan, usage, invoices</div></div>
-            </button>
+            <div class="um-subheader">You</div>
+            <RouterLink v-for="entry in YOUR_PAGES" :key="entry.route" class="um-item" :to="page(entry.route)" @click="closeUserMenu">
+              <v-icon class="um-item__icon" size="20">{{ entry.icon }}</v-icon>
+              <span class="um-item__body um-item__title">{{ entry.title }}</span>
+              <span v-if="entry.aside" class="um-item__aside">{{ entry.aside }}</span>
+            </RouterLink>
             <button
               type="button"
-              class="um-item um-account-trigger"
-              :class="{ 'um-item--active': switchAccountOpen }"
-              :aria-expanded="switchAccountOpen"
-              @click.stop="toggleSidePanel('accounts')"
+              class="um-item um-language-trigger"
+              :class="{ 'um-item--active': sidePanel === 'language' }"
+              :aria-expanded="sidePanel === 'language'"
+              @click.stop="toggleSidePanel('language', $event)"
             >
-              <v-avatar size="28" variant="tonal" :color="accountColor(activeAccount.id)" class="flex-shrink-0 um-item__avatar">
-                {{ activeAccount.name.slice(0, 2).toUpperCase() }}
-              </v-avatar>
-              <div class="um-item__body">
-                <div class="um-item__title">{{ activeAccount.name }}</div>
-                <div class="um-item__sub">Account #{{ activeAccount.id }}</div>
-              </div>
-              <v-icon size="16" class="um-item__chevron">chevron-right</v-icon>
+              <v-icon class="um-item__icon" size="20">languages</v-icon>
+              <span class="um-item__body um-item__title">Language</span>
+              <span class="um-item__aside">{{ profileStore.currentLanguage.label }}</span>
+              <v-icon size="16" class="um-item__icon">chevron-right</v-icon>
             </button>
-            <button type="button" class="um-item" @click="$router.push(whatsNewRoute); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">megaphone</v-icon>
-              <div class="um-item__body"><div class="um-item__title">What's new</div><div class="um-item__sub">Recent changes</div></div>
-            </button>
+            <div class="um-item um-look">
+              <v-icon class="um-item__icon" size="20">sun-moon</v-icon>
+              <span class="um-item__body um-item__title">Look</span>
+              <MpSegmentedControl
+                :model-value="choice"
+                size="sm"
+                ariaLabel="Look"
+                :items="[
+                  { value: 'light', icon: 'sun', label: 'Light' },
+                  { value: 'dark', icon: 'moon', label: 'Dark' },
+                  { value: 'auto', label: 'Auto' },
+                ]"
+                @update:model-value="(picked) => { if (picked) setMode(picked as ThemeChoice) }"
+              />
+            </div>
           </div>
 
           <div class="um-divider" />
 
           <div class="um-section um-section--last">
-            <div class="um-item">
-              <v-icon class="um-item__icon" size="20">sun-moon</v-icon>
-              <div class="um-item__body">
-                <div class="um-item__title">Theme</div>
-                <div class="um-item__sub">Toggle light or dark mode</div>
-              </div>
-              <MpSegmentedControl
-                :model-value="themeToggleValue"
-                ariaLabel="Theme"
-                class="ml-auto"
-                :items="[
-                  { value: 'light', icon: 'sun', label: 'Light theme' },
-                  { value: 'dark', icon: 'moon', label: 'Dark theme' },
-                ]"
-                @update:model-value="(v) => { if (v) themeToggleValue = v as ThemeMode }"
-              />
-            </div>
+            <button type="button" class="um-item" @click="find">
+              <v-icon class="um-item__icon" size="20">search</v-icon>
+              <span class="um-item__body um-item__title">Find any page or setting</span>
+              <kbd class="um-kbd">{{ commandKey('K') }}</kbd>
+            </button>
             <slot name="extra" :close="closeUserMenu" />
             <button type="button" class="um-item um-item--danger" @click="signOut">
               <v-icon class="um-item__icon" size="20">log-out</v-icon>
-              <div class="um-item__body"><div class="um-item__title">Sign Out</div></div>
+              <span class="um-item__body um-item__title">Sign out</span>
             </button>
           </div>
         </div>
@@ -408,15 +329,12 @@ function signOut() {
   justify-content: center;
   background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
+  font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-bold);
 }
 
 .user-avatar-fallback--sm {
   font-size: var(--mp-fontSize-12);
-}
-
-.user-avatar-fallback--lg {
-  font-size: var(--mp-fontSize-20);
 }
 
 /* ── Profile dropdown ───────────────────────────── */
@@ -427,7 +345,7 @@ function signOut() {
 }
 
 .um-cascade-card {
-  width: 280px;
+  width: 320px;
   background: var(--surface-primary);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-menu-radius);
@@ -440,16 +358,6 @@ function signOut() {
 /* Dark mode: see .assistant-menu-card override above for context. */
 .v-theme--maropostDark .um-cascade-card {
   background: var(--surface-overlay);
-}
-
-.um-cascade-card__header {
-  padding: var(--mp-space-14) var(--mp-space-16) var(--mp-space-10);
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-bold);
-  line-height: 1.25;
-  color: rgb(var(--v-theme-primary));
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .user-menu-card {
@@ -470,34 +378,30 @@ function signOut() {
 
 .um-header {
   display: flex;
-  align-items: flex-start;
-  gap: var(--mp-space-14);
-  padding: var(--mp-component-card-padding);
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklch, rgb(var(--v-theme-primary)) 10%, var(--surface-primary)) 0%,
-    color-mix(in oklch, rgb(var(--v-theme-primary)) 4%, var(--surface-primary)) 100%
-  );
-  border-bottom: 1px solid color-mix(in oklch, rgb(var(--v-theme-primary)) 14%, var(--border-subtle));
+  align-items: center;
+  gap: var(--mp-component-listItem-gap);
+  padding: var(--mp-space-16) var(--mp-component-card-padding) var(--mp-space-12);
 }
 
 .um-header__info {
   display: flex;
   flex-direction: column;
-  gap: var(--mp-space-4);
+  gap: var(--mp-space-2);
   min-width: 0;
 }
 
 .um-header__name {
-  font-size: var(--mp-fontSize-18);
-  font-weight: var(--mp-fontWeight-bold);
-  line-height: 1.2;
+  font-size: var(--mp-fontSize-15);
+  font-weight: var(--mp-fontWeight-semibold);
+  line-height: 1.3;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .um-header__email {
   font-size: var(--mp-fontSize-13);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 /* A link that is a button: it asks for the visitor's name again, on the Da Vinci page. */
@@ -512,76 +416,90 @@ function signOut() {
   cursor: pointer;
 }
 
+/* The account you are in, as one button that opens the others. */
 .um-account-trigger {
-  cursor: pointer;
-}
-
-/* The one avatar among the panel's 20px icons: it hangs 4px either side of the icons'
-   column, centred on it, so its title starts on the same edge as every other row's
-   (AppBar's #extra rows and demo controls included). */
-.um-account-trigger .um-item__avatar {
-  margin-inline: calc(-1 * var(--mp-space-4));
-}
-
-.um-item__chevron {
-  color: var(--muted);
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.um-switch-search {
   display: flex;
   align-items: center;
-  gap: var(--mp-space-8);
-  padding: 0 var(--mp-space-10);
-  margin: 0 var(--mp-component-listItem-paddingInline) var(--mp-space-8);
-  height: var(--mp-component-control-height);
+  gap: var(--mp-component-listItem-gap);
+  width: calc(100% - 2 * var(--mp-space-12));
+  margin: 0 var(--mp-space-12) var(--mp-space-12);
+  padding: var(--mp-space-10) var(--mp-space-12);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-component-input-radius);
+  border-radius: var(--mp-radius-12);
   background: var(--surface-secondary);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  color: var(--on-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
-.um-switch-search:focus-within {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.15);
+.um-account-trigger:hover,
+.um-account-trigger[aria-expanded='true'] {
+  border-color: var(--border-hover);
 }
 
-.um-account-search__icon {
-  color: var(--muted);
+.um-account-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.um-account-trigger .um-item__title {
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.um-account-trigger__switch {
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
-}
-
-.um-account-search__input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
+  gap: var(--mp-space-2);
+  color: var(--accent-default);
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
-  font-family: inherit;
-  color: var(--text-primary);
-  line-height: 1.3;
 }
 
-.um-account-search__input::placeholder {
-  color: var(--muted);
+/* One-line rows are menu rows: denser than a page's. */
+.user-menu-card .um-section > .um-item {
+  min-height: var(--mp-component-menu-itemHeight);
+  padding-block: var(--mp-component-menu-itemPaddingBlock);
 }
 
-.um-switch-list {
-  /* Scroll measure, not a spacing step. */
-  max-height: 380px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 var(--mp-space-8) var(--mp-space-12);
+/* Not a button: the switch in it is. */
+.um-look {
+  cursor: default;
 }
 
-.um-account-empty {
-  padding: var(--mp-space-16) var(--mp-component-listItem-paddingInline);
-  text-align: center;
-  font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-medium);
-  color: var(--muted);
+.um-look:hover {
+  background: none;
+}
+
+.um-look:active {
+  transform: none;
+}
+
+/* Side by side there is no way back to show; on a narrow screen the panel takes the menu's place. */
+.um-back {
+  display: none;
+}
+
+@media (max-width: $mp-layout-breakpointCompact) {
+  .um-back {
+    display: block;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .um-cascade-wrap--open .user-menu-card {
+    display: none;
+  }
+
+  /* No keyboard to press it on. */
+  .user-menu-card .um-kbd {
+    display: none;
+  }
+
+  .um-cascade-card,
+  .user-menu-card {
+    width: min(360px, calc(100vw - var(--mp-space-24)));
+  }
 }
 </style>
