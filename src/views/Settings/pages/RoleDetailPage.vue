@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -9,6 +10,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import PermissionMatrix from '@/components/rbac/PermissionMatrix.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useRbacStore } from '@/stores/useRbac'
 import { PERMISSION_INDEX, PRODUCT_META, PRODUCT_ORDER, type ProductKey } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
@@ -16,6 +18,7 @@ import { useToast } from '@/composables/useToast'
 const route = useRoute()
 const router = useRouter()
 const rbac = useRbacStore()
+const accounts = useAccountsStore()
 
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -120,7 +123,8 @@ function statusLabel(status: string): string {
 </script>
 
 <template>
-  <div class="settings-page d-flex flex-column gap-4">
+  <SettingsAskAdmin v-if="!accounts.canManage" title="Roles &amp; Permissions" subtitle="What each role may see and change." />
+  <div v-else class="settings-page d-flex flex-column gap-4">
     <MpErrorState
       v-if="!role"
       emphasis="prominent"
