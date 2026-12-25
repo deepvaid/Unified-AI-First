@@ -14,6 +14,7 @@ import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { selectedWith } from '@/utils/matchingCount'
+import LandingThumb from '@/components/marketing/landing/LandingThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -137,15 +138,21 @@ function clearAllFilters() {
 
 // ── Columns ──────────────────────────────────────────────────────────
 const headers = [
-  { title: 'Name', key: 'name', sortable: true, minWidth: '200px' },
-  { title: 'Editor Type', key: 'editorType', sortable: false, minWidth: '150px', hideBelow: 'md' as const },
+  { title: 'Name', key: 'name', sortable: true, minWidth: '260px' },
+  { title: 'Editor Type', key: 'editorType', sortable: false, minWidth: '130px', hideBelow: 'lg' as const },
   { title: 'Domain Status', key: 'status', sortable: false, minWidth: '130px', hideBelow: 'sm' as const },
-  { title: 'Publish At', key: 'publishAt', sortable: true, minWidth: '170px', hideBelow: 'lg' as const },
-  { title: 'Expire At', key: 'expireAt', sortable: true, minWidth: '170px', hideBelow: 'lg' as const },
+  { title: 'Publish At', key: 'publishAt', sortable: true, minWidth: '130px', hideBelow: 'lg' as const },
+  { title: 'Expire At', key: 'expireAt', sortable: true, minWidth: '130px', hideBelow: 'lg' as const },
   { title: 'Updated At', key: 'updatedAt', sortable: true, minWidth: '170px', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+
+/** The folder, unless the list shows only that one, and the editor type while it has no column. */
+const underName = (page: LandingPage) => [
+  page.folderId && !selectedFolderId.value ? folderName(page.folderId) : '',
+  isVisible('editorType') ? '' : EDITOR_TYPE_LABEL[page.editorType],
+].filter(Boolean).join(' · ')
 
 /** UAT's own format: `Mar 26, 2026 at 02:30 PM`. */
 function formatDateTime(iso: string) {
@@ -154,7 +161,8 @@ function formatDateTime(iso: string) {
   if (Number.isNaN(d.getTime())) return iso
   const date = d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
   const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-  return `${date} at ${time}`
+  // A column too narrow for both breaks between them, never inside one.
+  return `${date} at ${time}`.replace(/ (?!at)/g, '\u00a0')
 }
 
 function editorRoute(page: LandingPage) {
@@ -331,16 +339,19 @@ function onBulkMove(folderId: string | null) {
         </template>
 
         <template #item.name="{ item }">
-          <RouterLink :to="editorRoute(item)" class="lp-name" :class="{ 'text-break': !isVisible('status') }">{{ item.name }}</RouterLink>
-          <div v-if="item.folderId && !selectedFolderId" class="text-caption text-medium-emphasis">
-            {{ folderName(item.folderId) }}
+          <!-- A phone has no room for the picture beside all that is said here: it goes on top. -->
+          <div class="d-flex flex-column flex-sm-row align-start align-sm-center ga-2 ga-sm-3">
+            <LandingThumb size="sm" :blocks="item.blocks" :page-style="item.style" />
+            <div class="min-width-0">
+              <RouterLink :to="editorRoute(item)" class="lp-name" :class="{ 'text-break': !isVisible('status') }">{{ item.name }}</RouterLink>
+              <!-- What has no room for its own column is said here, the editor type on the folder's line. -->
+              <div v-if="underName(item)" class="text-caption text-medium-emphasis">{{ underName(item) }}</div>
+              <div v-if="!isVisible('status')" class="text-caption text-medium-emphasis">Domain <MpStatusChip :status="item.status" type="general" size="sm" /></div>
+              <div v-if="!isVisible('publishAt') && item.publishAt" class="text-caption text-medium-emphasis">Publish at {{ formatDateTime(item.publishAt) }}</div>
+              <div v-if="!isVisible('expireAt') && item.expireAt" class="text-caption text-medium-emphasis">Expire at {{ formatDateTime(item.expireAt) }}</div>
+              <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ formatDateTime(item.updatedAt) }}</div>
+            </div>
           </div>
-          <!-- What has no room for its own column is said here. -->
-          <div v-if="!isVisible('editorType')" class="text-caption text-medium-emphasis">{{ EDITOR_TYPE_LABEL[item.editorType as EditorType] }}</div>
-          <div v-if="!isVisible('status')" class="text-caption text-medium-emphasis">Domain <MpStatusChip :status="item.status" type="general" size="sm" /></div>
-          <div v-if="!isVisible('publishAt') && item.publishAt" class="text-caption text-medium-emphasis">Publish at {{ formatDateTime(item.publishAt) }}</div>
-          <div v-if="!isVisible('expireAt') && item.expireAt" class="text-caption text-medium-emphasis">Expire at {{ formatDateTime(item.expireAt) }}</div>
-          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ formatDateTime(item.updatedAt) }}</div>
         </template>
 
         <template #item.editorType="{ item }">

@@ -8,9 +8,11 @@ const OPT_OUT = ' Text STOP to opt-out'
 /** What a {{link}} becomes when click tracking shortens it. */
 const SHORT_LINK = '0.mpt1.co/x7Fh2'
 
+/** What the merchant wrote, with its links as the contact sees them. */
+export const smsBody = (message: string): string => message.trim().split('{{link}}').join(SHORT_LINK)
+
 /** The message as it is sent. */
-export const smsText = (message: string): string =>
-  `${SENDER}${message.trim().split('{{link}}').join(SHORT_LINK)}${OPT_OUT}`
+export const smsText = (message: string): string => `${SENDER}${smsBody(message)}${OPT_OUT}`
 
 // The GSM alphabet: seven bits a character. Those in the second set take two places. Any other
 // character (an emoji, most accents of other alphabets) turns the whole text into 16-bit characters.

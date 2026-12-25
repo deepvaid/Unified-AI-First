@@ -4,7 +4,7 @@ import { invoiceStanding, isUnpaid } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, FULFILLMENT_STAGES, TENDER_LABELS, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -19,6 +19,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MaropayRefundDrawer from '@/components/maropay/MaropayRefundDrawer.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useChannelLabel } from '@/composables/useChannelLabel'
+import { useResponsiveTableHeaders, type ResponsiveHeader } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -31,14 +32,15 @@ import { allowedActions, deliveryText, orderSequence, sendsText, statusLabel } f
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
-import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
+import { STEP_HINTS, canSend, fulfillmentNumber, nextStep, orderStagePosition } from '@/commerce/fulfillment'
 import { amountRefunded, leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
 import { useRetailStore } from '@/stores/useRetail'
+import { useContactsStore } from '@/stores/useContacts'
 import { cancelConsequences } from './cancelOrder'
 import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
-import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
+import { lineImage as imageOf, linkedProduct, placeLine, variantLine as variantOf } from './orderLines'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
 import { calendarDay } from '@/utils/displayDate'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -166,25 +168,33 @@ const canRefund = computed(() => {
   return !!order.value && refundState(order.value).allowed
 })
 
-// ── Info grid (legacy parity) ─────────────────────────────────────
-const infoGrid = computed(() => order.value ? [
-  { label: 'Currency', value: order.value.currency },
-  { label: 'Payment Method', value: order.value.paymentMethod },
-  { label: 'Email', value: order.value.customer.email },
-  { label: 'Sales Channel', value: channelLabel(order.value) },
-  // A register sale says where it was rung up; it has no address or phone.
-  ...(order.value.pos ? [
-    { label: 'Store', value: order.value.pos.locationName ?? retail.locationName(order.value.pos.locationId) },
-    { label: 'Register', value: order.value.pos.registerName ?? retail.registerName(order.value.pos.registerId) },
-    { label: 'Staff', value: retail.staffName(order.value.pos.staffId) },
-  ] : [
-    { label: 'Region', value: order.value.region },
-    { label: 'Country', value: order.value.country },
-    { label: 'Phone', value: order.value.phone },
-  ]),
-  // A trade buyer's own purchase order number, when they gave one at checkout.
-  ...(order.value.poNumber ? [{ label: 'PO Number', value: order.value.poNumber }] : []),
-] : [])
+// Da Vinci sends the merchant here to finish a refund or a cancellation (`?start=refund&amount=25`): the form
+// opens filled in, and nothing happens until it is confirmed here. Once, so a reload does not open it again.
+watch(() => route.query.start, async (start) => {
+  if (!start || !order.value) return
+  const amount = Number(route.query.amount)
+  const { start: _start, amount: _amount, ...query } = route.query
+  await router.replace({ query })
+  if (start === 'refund' && canRefund.value) {
+    openRefund()
+    if (amount > 0 && amount <= refundable.value) refundAmount.value = amount.toFixed(2)
+  } else if (start === 'cancel' && canCancel.value) cancelDialog.value = true
+}, { immediate: true })
+
+// ── Customer ──────────────────────────────────────────────────────
+/** The buyer's own page in Contacts, when they are a contact. */
+const contact = computed(() => {
+  const email = order.value?.customer.email.trim().toLowerCase()
+  return email?.includes('@') ? useContactsStore().contacts.find((c) => c.email.trim().toLowerCase() === email) : undefined
+})
+/** Their phone; null on an order that came without one (kept as a dash). */
+const phone = computed(() => (order.value && /\d/.test(order.value.phone) ? order.value.phone : null))
+/** Where a register sale was rung up; it has no address or phone. */
+const soldAt = computed(() => (order.value?.pos ? [
+  { label: 'Store', value: order.value.pos.locationName ?? retail.locationName(order.value.pos.locationId) },
+  { label: 'Register', value: order.value.pos.registerName ?? retail.registerName(order.value.pos.registerId) },
+  { label: 'Staff', value: retail.staffName(order.value.pos.staffId) },
+] : []))
 
 // ── Address editing (small drawers) ───────────────────────────────
 const addressDrawer = ref(false)
@@ -209,6 +219,35 @@ function saveAddress() {
 }
 
 // ── Line items ────────────────────────────────────────────────────
+/**
+ * The status, coupon and discount columns are there when they say something: lines that stand apart,
+ * or that share a status the top of the page does not show ("Processing" only means not shipped yet);
+ * a line that has a coupon or a discount.
+ */
+const lineStatus = (li: OrderLineItem): string => shown.value?.lineStatus ?? li.status
+const showStatus = computed(() => {
+  const statuses = new Set(order.value?.lineItems.map(lineStatus))
+  // Worked out from the fulfillment, a line's status can only repeat it.
+  return statuses.size > 1 || (!shown.value?.lineStatus && [...statuses].some((s) => s !== 'Processing' && s !== shown.value?.status))
+})
+const { visibleHeaders: itemColumns, isVisible } = useResponsiveTableHeaders(computed((): (ResponsiveHeader & { title: string; class?: string })[] => {
+  const lines = order.value?.lineItems ?? []
+  return [
+    { title: 'Product', key: 'product' },
+    ...(showStatus.value ? [{ title: 'Status', key: 'status', hideBelow: 'sm' as const }] : []),
+    { title: 'Price', key: 'price', class: 'text-right', hideBelow: 'sm' as const },
+    { title: 'Qty', key: 'qty', class: 'text-center', hideBelow: 'sm' as const },
+    ...(lines.some((li) => li.coupon) ? [{ title: 'Coupon', key: 'coupon', hideBelow: 'md' as const }] : []),
+    ...(lines.some((li) => li.discountPct) ? [{ title: 'Discount', key: 'discount', class: 'text-right', hideBelow: 'md' as const }] : []),
+    { title: 'Total', key: 'total', class: 'text-right' },
+  ]
+}))
+const discountText = (li: OrderLineItem): string => `${+li.discountPct.toFixed(1)}%`
+function productRoute(li: OrderLineItem) {
+  const product = linkedProduct(store.products, li)
+  return product && { name: 'ProductEdit', params: { accountId: accountId.value, productId: product.id } }
+}
+
 function lineTotal(qty: number, price: string, discountPct: number): string {
   return (qty * parseFloat(price) * (1 - discountPct / 100)).toFixed(2)
 }
@@ -277,6 +316,13 @@ const stageIndex = computed(() => shown.value && order.value ? orderStagePositio
 /** An order with a fulfillment is packed and shipped there; one without is marked fulfilled here. */
 const canMarkFulfilled = computed(() => !!order.value && !linkedFulfillment.value && store.fulfillStateOf(order.value).allowed)
 const fulfillDialog = ref(false)
+/** What to do next: its fulfillment's step while the order reads as its fulfillment does, or why there is none. */
+const nextHint = computed(() => {
+  if (!order.value || !shown.value) return null
+  if (!canSend(order.value)) return stageIndex.value > 3 ? null : `The order is ${order.value.status === 'Cancelled' ? 'cancelled' : 'refunded'}. Nothing more is sent for it.`
+  const step = linkedFulfillment.value && shown.value.lineStatus ? nextStep(linkedFulfillment.value.status) : null
+  return step && STEP_HINTS[step]
+})
 
 // ── Tags ──────────────────────────────────────────────────────────
 const tagSuggestions = ['VIP', 'Wholesale', 'Repeat Customer', 'Gift', 'Rush', 'Local Pickup']
@@ -317,20 +363,23 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 
 <template>
   <div v-if="order && shown" class="d-flex flex-column gap-4">
-    <!-- Header: back + order # + inline status chips -->
-    <MpPageHeader :title="`Order ${order.orderNumber}`" eyebrow="Commerce · Orders" :back-to="ordersListRoute">
+    <MpPageHeader
+      :title="`Order ${order.orderNumber}`"
+      eyebrow="Commerce · Orders"
+      :subtitle="`Placed ${calendarDay(order.date)} · ${channelLabel(order)}`"
+      :back-to="ordersListRoute"
+    >
+      <template #title-append>
+        <div class="d-flex align-center flex-wrap ga-2">
+          <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" title="Order status" />
+          <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" title="Payment status" />
+          <MpStatusChip :status="shown.status" type="fulfillment" size="sm" title="Fulfillment status" />
+        </div>
+      </template>
       <template #actions>
         <v-btn variant="flat" color="surface" prepend-icon="printer" class="text-none" @click="printInvoice">Print Invoice</v-btn>
         <v-btn variant="flat" color="surface" prepend-icon="undo-2" class="text-none" :disabled="!canRefund" @click="openRefund">Refund</v-btn>
         <v-btn variant="tonal" color="error" prepend-icon="ban" class="text-none" :disabled="!canCancel" @click="cancelDialog = true">Cancel Order</v-btn>
-      </template>
-      <template #tabs>
-        <div class="d-flex align-center gap-2 flex-wrap mt-1">
-          <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
-          <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
-          <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
-          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ channelLabel(order) }}</span>
-        </div>
       </template>
     </MpPageHeader>
 
@@ -338,81 +387,26 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       <!-- ═══ LEFT COLUMN ═══════════════════════════════════════════ -->
       <div class="d-flex flex-column gap-4 min-width-0">
 
-        <!-- Customer + info grid -->
-        <v-card flat border rounded="lg" class="pa-5">
-          <div class="d-flex align-center gap-4 mb-4">
-            <v-avatar color="primary" size="44" class="font-weight-bold text-white">{{ order.customer.avatar }}</v-avatar>
-            <div class="min-width-0">
-              <div class="text-subtitle-1 font-weight-bold">{{ order.customer.name }}</div>
-              <a v-if="order.customer.email.includes('@')" :href="`mailto:${order.customer.email}`" class="text-body-2 text-medium-emphasis od-link">{{ order.customer.email }}</a>
-            </div>
-          </div>
-          <v-divider class="mb-5" style="opacity: 0.5" />
-          <dl class="mp-label-value">
-            <div v-for="cell in infoGrid" :key="cell.label">
-              <dt>{{ cell.label }}</dt>
-              <dd>{{ cell.value }}</dd>
-            </div>
-          </dl>
-        </v-card>
-
-        <!-- Addresses -->
-        <div v-if="!order.pos" class="od-address-row">
-          <v-card v-for="kind in (['shipping', 'billing'] as const)" :key="kind" flat border rounded="lg" class="pa-5 flex-grow-1">
-            <MpSectionHeader :icon="kind === 'shipping' ? 'truck' : 'receipt'" :title="kind === 'shipping' ? 'Shipping Address' : 'Billing Address'">
-              <template #actions>
-                <v-btn icon="pencil" variant="text" size="small" density="comfortable" :aria-label="`Edit ${kind} address`" @click="openAddressDrawer(kind)" />
-              </template>
-            </MpSectionHeader>
-            <dl class="mp-label-value od-address-grid mt-1">
-              <div>
-                <dt>Recipient</dt>
-                <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).name }}</dd>
-              </div>
-              <div>
-                <dt>Address</dt>
-                <dd>
-                  {{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).line1 }}<br>
-                  {{ placeLine(kind === 'shipping' ? order.shippingAddress : order.billingAddress) }}
-                </dd>
-              </div>
-              <div>
-                <dt>Country</dt>
-                <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).country }}</dd>
-              </div>
-              <!-- The signature choice and delivery instructions the shopper gave at checkout. -->
-              <div v-if="kind === 'shipping' && order.notes">
-                <dt>Notes</dt>
-                <dd class="text-pre-line">{{ order.notes }}</dd>
-              </div>
-            </dl>
-          </v-card>
-        </div>
-
-        <!-- Line items -->
+        <!-- What was bought, and what it comes to -->
         <v-card flat border rounded="lg" class="overflow-hidden">
-          <div class="pa-5 pb-2"><MpSectionHeader icon="package" :title="`Line items (${order.lineItems.length})`" /></div>
+          <div class="mp-card-inset pb-0"><MpSectionHeader icon="package" :title="`Products (${order.lineItems.length})`" /></div>
           <v-table density="comfortable" class="od-items-table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th>Status</th>
-                <th class="text-right">Price</th>
-                <th class="text-center">Qty</th>
-                <th>Coupon</th>
-                <th class="text-right">Discount</th>
-                <th class="text-right">Total</th>
+                <th v-for="column in itemColumns" :key="column.key" scope="col" :class="column.class">{{ column.title }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(li, i) in order.lineItems" :key="i">
                 <td>
                   <div class="d-flex align-center ga-3">
-                    <v-avatar v-if="lineImage(li)" :size="36" rounded="lg" class="border flex-shrink-0">
-                      <v-img :src="lineImage(li)" alt="" cover />
+                    <v-avatar :size="48" rounded="lg" class="border flex-shrink-0" color="surface-variant">
+                      <v-img v-if="lineImage(li)" :src="lineImage(li)" alt="" cover />
+                      <v-icon v-else size="20">package</v-icon>
                     </v-avatar>
-                    <div>
-                      <div class="text-body-2 font-weight-medium">{{ li.product }}</div>
+                    <div class="min-width-0">
+                      <RouterLink v-if="productRoute(li)" :to="productRoute(li)!" class="mp-link text-body-2">{{ li.product }}</RouterLink>
+                      <div v-else class="text-body-2 font-weight-medium">{{ li.product }}</div>
                       <div v-if="variantLine(li)" class="text-body-2">{{ variantLine(li) }}</div>
                       <div v-if="li.vehicle" class="text-caption d-flex align-center ga-1">
                         <v-icon size="12">car</v-icon>
@@ -423,14 +417,19 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                         <v-icon size="12">repeat</v-icon>
                         Subscription: {{ li.plan.name }} ({{ deliveryText({ qty: li.qty, plan: li.plan }) }})
                       </div>
+                      <!-- What has no room for its own column is said here. -->
+                      <MpStatusChip v-if="showStatus && !isVisible('status')" :status="lineStatus(li)" type="fulfillment" size="sm" class="my-1" />
+                      <div v-if="!isVisible('price')" class="text-body-2">{{ li.qty }} × {{ money(li.price).formatted }}</div>
+                      <div v-if="li.coupon && !isVisible('coupon')" class="text-caption">Coupon {{ li.coupon }}</div>
+                      <div v-if="li.discountPct && !isVisible('discount')" class="text-caption">{{ discountText(li) }} off</div>
                     </div>
                   </div>
                 </td>
-                <td><MpStatusChip :status="shown.lineStatus ?? li.status" type="fulfillment" size="sm" /></td>
-                <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
-                <td class="text-center text-medium-emphasis">{{ li.qty }}</td>
-                <td class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
-                <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${+li.discountPct.toFixed(1)}%` : '—' }}</td>
+                <td v-if="isVisible('status')"><MpStatusChip :status="lineStatus(li)" type="fulfillment" size="sm" /></td>
+                <td v-if="isVisible('price')" class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
+                <td v-if="isVisible('qty')" class="text-center text-medium-emphasis">{{ li.qty }}</td>
+                <td v-if="isVisible('coupon')" class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
+                <td v-if="isVisible('discount')" class="text-right text-medium-emphasis">{{ li.discountPct ? discountText(li) : '—' }}</td>
                 <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
               </tr>
             </tbody>
@@ -438,7 +437,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <div class="pa-5 pt-4 d-flex flex-column gap-2 od-totals">
             <div v-for="(row, i) in totalRows(order)" :key="i" class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div class="d-flex justify-space-between align-baseline pt-3 mt-1 od-total-row">
-              <span class="text-body-2 text-medium-emphasis">Net payable</span>
+              <span class="text-body-2 font-weight-medium">Net payable ({{ order.currency }})</span>
               <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
             <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
@@ -498,9 +497,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <dt>Captured</dt>
               <dd>{{ calendarDay(order.paymentCapturedAt) }}</dd>
             </div>
-            <div>
-              <dt>Amount</dt>
-              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
+            <!-- A trade buyer's own purchase order number, when they gave one at checkout. -->
+            <div v-if="order.poNumber">
+              <dt>PO number</dt>
+              <dd>{{ order.poNumber }}</dd>
             </div>
             <div v-if="paymentBreakdown && isPositive(paymentBreakdown.refunded)">
               <dt>Refunded</dt>
@@ -518,24 +518,21 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <MpSectionHeader icon="package-check" title="Fulfillment">
             <template #actions>
               <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon class="align-self-center" />
-              <v-btn v-if="canMarkFulfilled" size="small" variant="outlined" class="text-none" @click="fulfillDialog = true">Mark fulfilled</v-btn>
             </template>
           </MpSectionHeader>
           <div class="my-5">
             <MpWizardSteps :steps="[...FULFILLMENT_STAGES]" :current="stageIndex" />
+            <!-- The next step and the way to it; the button goes under the sentence where there is no room beside it. -->
+            <div v-if="nextHint || linkedFulfillment || canMarkFulfilled" class="d-flex flex-wrap align-center justify-space-between ga-3 mt-4">
+              <p v-if="nextHint" class="text-body-2 text-medium-emphasis mb-0">{{ nextHint }}</p>
+              <v-btn v-if="canMarkFulfilled" size="small" variant="outlined" class="text-none" @click="fulfillDialog = true">Mark fulfilled</v-btn>
+              <v-btn v-if="linkedFulfillment" size="small" variant="outlined" class="text-none" append-icon="arrow-right" :to="{ name: 'FulfillmentDetail', params: { accountId, fulfillmentId: linkedFulfillment.id } }">Open {{ fulfillmentNumber(linkedFulfillment.id) }}</v-btn>
+            </div>
           </div>
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
               <dd>{{ store.pickedFrom(order) }}</dd>
-            </div>
-            <div v-if="linkedFulfillment">
-              <dt>Fulfillment</dt>
-              <dd>
-                <RouterLink :to="{ name: 'FulfillmentDetail', params: { accountId, fulfillmentId: linkedFulfillment.id } }" class="mp-link">
-                  {{ fulfillmentNumber(linkedFulfillment.id) }}
-                </RouterLink>
-              </dd>
             </div>
             <div v-if="shown.tracking">
               <dt>Tracking</dt>
@@ -543,28 +540,64 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
           </dl>
         </v-card>
+
+        <!-- Addresses -->
+        <div v-if="!order.pos" class="od-address-row">
+          <v-card v-for="kind in (['shipping', 'billing'] as const)" :key="kind" flat border rounded="lg" class="pa-5">
+            <MpSectionHeader :icon="kind === 'shipping' ? 'truck' : 'receipt'" :title="kind === 'shipping' ? 'Shipping Address' : 'Billing Address'">
+              <template #actions>
+                <v-btn icon="pencil" variant="text" size="small" density="comfortable" :aria-label="`Edit ${kind} address`" @click="openAddressDrawer(kind)" />
+              </template>
+            </MpSectionHeader>
+            <dl class="mp-label-value od-address-grid mt-1">
+              <div>
+                <dt>Recipient</dt>
+                <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).name }}</dd>
+              </div>
+              <div>
+                <dt>Address</dt>
+                <dd>
+                  {{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).line1 }}<br>
+                  {{ placeLine(kind === 'shipping' ? order.shippingAddress : order.billingAddress) }}
+                </dd>
+              </div>
+              <div>
+                <dt>Country</dt>
+                <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).country }}</dd>
+              </div>
+              <!-- The signature choice and delivery instructions the shopper gave at checkout. -->
+              <div v-if="kind === 'shipping' && order.notes">
+                <dt>Notes</dt>
+                <dd class="text-pre-line">{{ order.notes }}</dd>
+              </div>
+            </dl>
+          </v-card>
+        </div>
       </div>
 
       <!-- ═══ RIGHT SIDEBAR (sticky) ════════════════════════════════ -->
       <div class="od-sidebar d-flex flex-column gap-4">
-        <v-card flat border rounded="lg" class="pa-5">
-          <div class="mp-meta-label od-hero-label">Net payable</div>
-          <div class="od-hero-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></div>
-          <v-divider class="my-4" style="opacity: 0.5" />
-          <div class="d-flex flex-column gap-3">
-            <div class="d-flex align-center justify-space-between">
-              <span class="text-body-2 text-medium-emphasis">Order</span>
-              <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
-            </div>
-            <div class="d-flex align-center justify-space-between">
-              <span class="text-body-2 text-medium-emphasis">Payment</span>
-              <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
-            </div>
-            <div class="d-flex align-center justify-space-between">
-              <span class="text-body-2 text-medium-emphasis">Fulfillment</span>
-              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" />
+        <!-- Customer -->
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader icon="user" title="Customer" />
+          <div class="d-flex align-center ga-3">
+            <v-avatar color="primary" size="40" class="font-weight-bold flex-shrink-0" aria-hidden="true">{{ order.customer.avatar }}</v-avatar>
+            <div class="od-customer">
+              <RouterLink v-if="contact" :to="{ name: 'ContactDetail', params: { accountId, id: contact.id } }" class="mp-link text-body-2">{{ order.customer.name }}</RouterLink>
+              <div v-else class="text-body-2 font-weight-medium">{{ order.customer.name }}</div>
+              <div v-if="order.customer.email.includes('@')"><a :href="`mailto:${order.customer.email}`" class="text-body-2 text-medium-emphasis od-link">{{ order.customer.email }}</a></div>
+              <div v-if="phone"><a :href="`tel:${phone}`" class="text-body-2 text-medium-emphasis od-link">{{ phone }}</a></div>
             </div>
           </div>
+          <template v-if="soldAt.length">
+            <v-divider class="my-4" />
+            <dl class="mp-label-value mp-label-value--inline">
+              <div v-for="row in soldAt" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </div>
+            </dl>
+          </template>
         </v-card>
 
         <!-- Subscriptions this order started or renewed -->
@@ -787,10 +820,17 @@ function timelineIcon(entry: { kind: string; text: string }): string {
   display: flex;
   gap: 16px;
 }
+.od-address-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
 
 @media (max-width: 800px) {
   .od-address-row {
     flex-direction: column;
+  }
+  .od-address-row > * {
+    flex-basis: auto;
   }
 }
 
@@ -817,16 +857,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
   font-weight: 700;
 }
 
-/* Hero amount */
-.od-hero-label {
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.od-hero-amount {
-  margin-top: 4px;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+/* A long email wraps inside the side column. */
+.od-customer {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .od-link {

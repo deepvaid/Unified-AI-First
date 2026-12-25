@@ -1,11 +1,12 @@
 import { computed, ref } from 'vue'
 import { formatAgo } from '@/composables/useRelativeTime'
 import {
-  HISTORY_KEY,
   HISTORY_LIMITS,
   LEGACY_HISTORY_KEYS,
+  adoptShared,
   fitToBudget,
   groupConversations,
+  historyKey,
   parseHistory,
   persistList,
   subtitleFor,
@@ -14,9 +15,10 @@ import {
   type HistoryConversation,
 } from '@/davinci/history'
 
-// The stored list of Da Vinci conversations. What a record holds, its caps and how a stored
+// The stored lists of Da Vinci conversations, one per account. What a record holds, its caps and how a stored
 // list is validated live in src/davinci/history.ts (pure, tested); this is the reactive,
-// localStorage-backed singleton around it. The copilot store records the live thread here.
+// localStorage-backed singleton around it. The copilot store records the live thread here, and says whose
+// list is on screen (`useAccount`).
 
 export type { GroupedHistory, HistoryConversation }
 
@@ -29,57 +31,76 @@ function storage(): Storage | null {
   }
 }
 
-function load(): HistoryConversation[] {
+function load(id: string): HistoryConversation[] {
   const store = storage()
   if (!store) return []
   try {
     for (const key of LEGACY_HISTORY_KEYS) store.removeItem(key)
-    return parseHistory(store.getItem(HISTORY_KEY))
+    adoptShared(store, id)
+    return parseHistory(store.getItem(historyKey(id)))
   } catch {
     return []
   }
 }
 
-const conversations = ref<HistoryConversation[]>(load())
+/** The browser would not keep a conversation (its storage is full or blocked): it is gone with the page, and that is said. */
+const cannotKeep = ref(false)
+
+/** Whose conversations are shown. */
+const accountId = ref('')
+const lists = ref<Record<string, HistoryConversation[]>>({})
+const listOf = (id: string): HistoryConversation[] => lists.value[id] ?? []
+
+/** Shows another account's conversations. */
+function useAccount(id: string) {
+  if (!lists.value[id]) lists.value[id] = load(id)
+  accountId.value = id
+}
 
 // Another tab recorded, deleted or cleared: adopt its list, so this tab's next write builds on it instead
 // of overwriting it with a copy that was current when the page opened.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== null && event.key !== HISTORY_KEY) return
-    conversations.value = parseHistory(event.key === null ? null : event.newValue)
+    for (const id of Object.keys(lists.value)) {
+      if (event.key !== null && event.key !== historyKey(id)) continue
+      lists.value[id] = parseHistory(event.key === null ? null : event.newValue)
+    }
   })
 }
 
-/** Writes the list within its budget (see `persistList`) and keeps the in-memory list equal to what was kept. */
-function persist(keepId?: string) {
+/** Writes an account's list within its budget (see `persistList`) and keeps the in-memory list equal to what was kept. */
+function persist(id: string, keepId?: string) {
   const store = storage()
-  conversations.value = store ? persistList(store, conversations.value, keepId) : fitToBudget(conversations.value, HISTORY_LIMITS.bytes, keepId)
+  if (!store) cannotKeep.value = true
+  lists.value[id] = store ? persistList(store, listOf(id), historyKey(id), keepId, undefined, () => { cannotKeep.value = true }) : fitToBudget(listOf(id), HISTORY_LIMITS.bytes, keepId)
 }
 
 /** Newest activity first — the order the list, the search and the groups all read. */
-const items = computed(() => [...conversations.value].sort((a, b) => b.updatedAt - a.updatedAt))
+const items = computed(() => [...listOf(accountId.value)].sort((a, b) => b.updatedAt - a.updatedAt))
 const groupedItems = computed<GroupedHistory>(() => groupConversations(items.value))
 
-function save(record: HistoryConversation) {
-  conversations.value = upsert(conversations.value, record)
-  persist(record.id)
+/** Records a conversation, in the account it was held in: the one on screen unless said otherwise. */
+function save(record: HistoryConversation, id = accountId.value) {
+  if (!lists.value[id]) lists.value[id] = load(id)
+  lists.value[id] = upsert(listOf(id), record)
+  persist(id, record.id)
 }
 
-function get(id: string): HistoryConversation | undefined {
-  return conversations.value.find((conversation) => conversation.id === id)
+function get(recordId: string, id = accountId.value): HistoryConversation | undefined {
+  return listOf(id).find((conversation) => conversation.id === recordId)
 }
 
-function remove(id: string) {
-  conversations.value = conversations.value.filter((conversation) => conversation.id !== id)
-  persist()
+function remove(recordId: string) {
+  const id = accountId.value
+  lists.value[id] = listOf(id).filter((conversation) => conversation.id !== recordId)
+  persist(id)
 }
 
 function clearAll() {
-  conversations.value = []
-  persist()
+  lists.value[accountId.value] = []
+  persist(accountId.value)
 }
 
 export function useDaVinciHistory() {
-  return { items, groupedItems, formatAgo, subtitleFor, save, get, remove, clearAll }
+  return { cannotKeep, items, groupedItems, formatAgo, subtitleFor, useAccount, save, get, remove, clearAll }
 }

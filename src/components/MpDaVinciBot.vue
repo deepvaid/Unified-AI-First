@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
 import DvWidgetDraftCard from './copilot/DvWidgetDraftCard.vue'
+import MpMenuItem from './MpMenuItem.vue'
 import DvHistoryDrawer from './copilot/DvHistoryDrawer.vue'
 import DvToastStack from './copilot/DvToastStack.vue'
 import DvIntentCardList from './copilot/voice/DvIntentCardList.vue'
@@ -34,8 +35,9 @@ import {
   type DraftSetProps,
   type IntentCardsProps,
   type SetupOnboardingProps,
+  type ThreadHome,
 } from '@/stores/useCopilot'
-import { useCatalogCopilotStore, type CatalogApplyResult } from '@/stores/useCatalogCopilot'
+import { useCatalogCopilotStore, type CatalogApplyResult, type CatalogContext } from '@/stores/useCatalogCopilot'
 import {
   SIMULATED_TIMEOUT_RE,
   type CatalogDraft,
@@ -47,16 +49,20 @@ import {
 import type { CatalogGateAction } from '@/composables/catalogCopilotConfig'
 import { promptLengthBucket } from '@/composables/useCatalogCopilotAnalytics'
 import { useDashboardsStore } from '@/stores/useDashboards'
-import { geminiHistory, makeId } from '@/davinci/conversation'
+import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
+import { asksForNewProduct, isAside } from '@/davinci/promptRouting'
 import { draftFollowUps, landingPrompts, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
 import {
   draftCountLabel,
   useDaVinciResponder,
   type DvAssistantTurn,
+  type DvReplyLane,
   type DvFlowResponse,
 } from '@/composables/useDaVinciResponder'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
+import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
+import { useKeptFocus } from '@/composables/useKeptFocus'
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import { setupHandoffFollowText, useDaVinciSetupOnboarding } from '@/composables/useDaVinciSetupOnboarding'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
@@ -123,9 +129,14 @@ if (props.initialMessages.length && messages.value.length === 0) {
 }
 if (props.initialChatMode) chatMode.value = true
 
+/** Set as the surface goes. Declared first: a line waiting to be said is taken up while this component is still being set up. */
+let unmounted = false
+
 const inputText = ref('')
 const isTyping = ref(false)
 const generatingStatus = ref('')
+/** What is being made, for the words on the placeholder. */
+const generatingLane = ref<DvReplyLane | null>(null)
 const bodyEl = ref<HTMLElement | null>(null)
 const historyOpen = ref(false)
 
@@ -147,7 +158,6 @@ if (route.query.source === 'davinci' && targetAccountId.value) {
   const campaignSession = onboarding.peek(targetAccountId.value)
   if (setupSession && isStartedSetupStage(setupSession.stage)) {
     setupStore.begin(targetAccountId.value)
-    copilot.beginOnboarding(targetAccountId.value)
     copilot.open()
     if (!copilot.resumeMessage && messages.value.length === 0) {
       copilot.queueResume(setupHandoffFollowText(setupGuide.taskById(setupSession.currentTaskId)))
@@ -211,6 +221,21 @@ function scrollToBottom(smooth = true) {
     if (bodyEl.value) {
       bodyEl.value.scrollTo({ top: bodyEl.value.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
     }
+  })
+}
+
+/**
+ * Brings the newest message into view from its start: at the very bottom, a tall card had pushed the answer's own
+ * sentence off a phone's screen. A short message still ends up at the bottom, where the browser stops the scroll.
+ */
+function scrollToAnswer(smooth = true) {
+  nextTick(() => {
+    const body = bodyEl.value
+    const last = [...(body?.querySelectorAll<HTMLElement>('.dv-msg-user, .dv-msg-bot') ?? [])].pop()
+    if (!body || !last) return
+    const inset = parseFloat(getComputedStyle(body).paddingTop) || 0
+    const top = last.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - inset
+    body.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
   })
 }
 
@@ -281,6 +306,8 @@ function stopVoiceActivity() {
 
 // ─── Orbit voice surface — drawer-local UI state machine ───────────────
 const orbitError = ref(false) // dictation resolved silent (didn't catch that)
+/** What the voice surface heads an error with; empty for "Didn't catch that". */
+const orbitErrorTitle = ref('')
 const orbitErrorMessage = ref('It was a bit noisy. Try again, or type your request instead.')
 // Persistent voice-failure notice for TEXT mode (voice mode surfaces orbitErrorMessage).
 // Replaces the old transient toasts so denial recovery stays visible and instructional.
@@ -289,6 +316,12 @@ const orbitPaused = ref(false) // user stopped the mic without speaking
 const orbitLastRequest = ref('') // echo pill while thinking
 const orbitResponse = ref<{ draft: DashboardWidgetDraft | null; caption: string; note?: string | null; messageId?: string } | null>(null)
 const orbitAdded = ref<AddedWidgetRef | null>(null)
+/** The message behind the answer on the voice surface: its cards and quick replies show there too. */
+const orbitMessage = computed(() => messages.value.find((message) => message.id === orbitResponse.value?.messageId) ?? null)
+const orbitChips = computed(() => {
+  const replies = orbitMessage.value && quickRepliesLive(orbitMessage.value) ? getIntentCardsProps(orbitMessage.value)?.quickReplies : undefined
+  return replies?.length ? replies.map((reply) => reply.value) : suggestionPills.value.map((pill) => pill.text)
+})
 let orbitCancelRequested = false
 
 // Deferred reply timers (the "thinking" delay) — tracked so they're cleared on
@@ -365,14 +398,22 @@ function setUiMode(mode: 'text' | 'voice') {
   if (mode === 'voice' && !voice.sttSupported) return
   uiMode.value = mode
   if (mode === 'text') stopVoiceActivity()
-  else resetOrbit()
+  else {
+    resetOrbit()
+    voice.setMuted(false) // asked to talk: voice turned off on the voice page would have left it silent here
+  }
+  // The parts of the panel are swapped: the keyboard goes to the one that took their place.
+  void nextTick(() => {
+    if (!document.activeElement || document.activeElement === document.body) focusFirst()
+  })
 }
 
 function toggleTts() {
   const next = !readAloudOn.value
   ttsEnabled.value = next
   writeStored('davinci-drawer-tts', next ? '1' : '0')
-  if (!next) copilot.setReadAloud(false)
+  if (next) voice.setMuted(false) // the same switch as the voice page's
+  else copilot.setReadAloud(false)
   if (!next && !isVoiceMode.value) voice.cancelSpeech()
 }
 
@@ -386,7 +427,9 @@ async function toggleMic() {
     voice.stopListening()
     return
   }
-  // A fresh capture clears any prior Orbit outcome
+  // A fresh capture clears any prior Orbit outcome, and what went wrong with the last one
+  voiceNotice.value = ''
+  orbitErrorTitle.value = ''
   orbitError.value = false
   orbitPaused.value = false
   orbitResponse.value = null
@@ -410,6 +453,7 @@ async function toggleMic() {
   } catch (err) {
     // Persistent, instructional recovery — no transient toasts. The voice surface
     // shows orbitErrorMessage; text mode shows the same copy as a composer notice.
+    if (err instanceof VoiceError) orbitErrorTitle.value = { permission: 'Microphone blocked', audio: 'No microphone', network: 'Voice unavailable' }[err.code as string] ?? ''
     if (err instanceof VoiceError && err.code === 'permission') {
       orbitErrorMessage.value = 'Microphone access is blocked. Allow it in browser settings — click the lock icon in the address bar. Typing works fully in the meantime.'
       orbitError.value = true
@@ -432,7 +476,8 @@ watch(voice.interimTranscript, (t) => {
 })
 
 function maybeSpeak(text: string) {
-  if (unmounted || !surfaceVisible.value || !speakReplies.value) return
+  // Not while the merchant is dictating the next question: the microphone would hear it.
+  if (unmounted || !surfaceVisible.value || !speakReplies.value || isDictating.value) return
   void voice.speak(text)
 }
 
@@ -451,7 +496,6 @@ watch(surfaceVisible, (visible) => {
 // session. A reply still being worked out is NOT dropped: the thread it was asked in is shared
 // (the drawer shows it), so it lands there silently — leaving used to strand the merchant's
 // question without an answer.
-let unmounted = false
 onBeforeUnmount(() => {
   unmounted = true
   if (isVoiceMode.value) stopVoiceActivity()
@@ -490,7 +534,7 @@ function finishGeneration(gen: number) {
   voice.setThinking(false)
   liveSteps.value = []
   generatingStatus.value = ''
-  scrollToBottom()
+  scrollToAnswer()
   runNextQueued()
 }
 
@@ -500,12 +544,25 @@ function runNextQueued() {
   if (next) answerTurn(next.text, next.turnId)
 }
 
-/** Composer Stop button — cancels the in-flight reply AND any queued follow-ups. */
+/** The Stop button. It says so in the conversation: questions with no answer under them read as a fault. */
+function onStop() {
+  const unanswered = queuedPrompts.value.length
+  stopGeneration()
+  messages.value.push({ id: makeId('a'), role: 'assistant', text: unanswered ? 'Stopped. I didn’t answer the questions after it either: ask again for the ones you still want.' : 'Stopped.' })
+  scrollToAnswer()
+}
+
+/** Cancels the in-flight reply AND any queued follow-ups. */
 function stopGeneration() {
-  generationSeq++
   geminiAbort?.abort()
-  geminiAbort = null
   clearPendingTimers()
+  letGo()
+}
+
+/** Goes back to rest without cancelling the reply being worked out: it lands in the conversation it was asked in. */
+function letGo() {
+  generationSeq++
+  geminiAbort = null
   queuedPrompts.value = []
   isTyping.value = false
   voice.setThinking(false)
@@ -514,10 +571,10 @@ function stopGeneration() {
 }
 
 /** A finished reply lands in the transcript (and on the voice surface), then is spoken. */
-function landTurn(turn: DvAssistantTurn, gen: number, epoch: number) {
-  // Superseded (Stop, a newer turn) or asked in a thread that has since been swapped (New chat, History).
-  if (gen !== generationSeq || epoch !== copilot.threadEpoch) return
-  messages.value.push(turn.message)
+function landTurn(turn: DvAssistantTurn, gen: number, home: ThreadHome) {
+  if (copilot.isElsewhere(home)) return void copilot.land(home, turn.message) // silently: the merchant is in another account
+  // Superseded (Stop, a newer turn), or asked in a thread that has since been swapped (New chat, History).
+  if (gen !== generationSeq || !copilot.land(home, turn.message)) return
   if (isVoiceMode.value) {
     orbitResponse.value = { draft: turn.draft, caption: turn.caption, note: turn.note, messageId: turn.message.id }
   }
@@ -527,13 +584,15 @@ function landTurn(turn: DvAssistantTurn, gen: number, epoch: number) {
 
 /** A guided-flow response (setup or campaign wizard) as a chat message. */
 function appendFlowResponse(res: DvFlowResponse) {
-  messages.value.push(responder.flowMessage(res))
+  const message = responder.flowMessage(res)
+  messages.value.push(message)
   chatMode.value = true
+  if (isVoiceMode.value) orbitResponse.value = { draft: null, caption: res.reply, messageId: message.id }
   if ('onboardingCard' in res && res.onboardingCard && targetAccountId.value) {
     const blockers = res.onboardingCard.items?.filter((item) => item.status !== 'ready').length ?? 0
     trackDaVinciOnboardingEvent('readiness_shown', targetAccountId.value, { blockers })
   }
-  scrollToBottom()
+  scrollToAnswer()
   maybeSpeak(res.speech ?? res.reply)
 }
 
@@ -547,9 +606,7 @@ function onSetupOnboardingAction(action: string) {
         ? setupHandoffFollowText(setupOnboarding.currentTask.value)
         : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.',
     )
-    copilot.setWidthMode('panel')
-    copilot.open()
-    void router.push(setupOnboarding.destinationOf(action, routeName, accountId))
+    void router.push(setupOnboarding.destinationOf(action, routeName, accountId)).then(() => copilot.openBeside())
     return
   }
   const response = setupOnboarding.handleAction(action)
@@ -576,51 +633,53 @@ function openCampaignDraft(draftId: number) {
   if (!accountId) return
   const refused = intents.refusal('CreateCampaign')
   if (refused) return void pushToast(refused)
-  onboarding.markHandoff()
+  onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
-  copilot.setWidthMode('panel')
-  copilot.open()
   void router.push({
     name: 'CreateCampaign',
     params: { accountId },
     query: { id: String(draftId), source: 'davinci' },
-  })
+  }).then(() => copilot.openBeside())
 }
 
-function openCampaignPrerequisite(action: string) {
+function openCampaignPrerequisite(action: string, card: CampaignOnboardingProps) {
   const accountId = targetAccountId.value
-  const routeName = campaignOnboarding.routeForAction(action)
+  const routeName = campaignOnboarding.routeForAction(action, card.items)
   if (!accountId || !routeName) return
   const refused = intents.refusal(routeName)
   if (refused) return void pushToast(refused)
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId, { routeName })
   copilot.queueResume('I’m still with you. Complete this step, then I’ll check campaign readiness again.')
-  copilot.open()
-  void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
+  void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } }).then(() => copilot.openBeside())
 }
 
-function onCampaignOnboardingAction(action: string) {
+function onCampaignOnboardingAction(action: string, readiness: CampaignOnboardingProps) {
+  const pressed = { accountId: targetAccountId.value ?? '', brief: readiness.brief, draftId: readiness.draftId }
   if (action === 'continue-draft') {
-    const response = campaignOnboarding.createDraft()
+    const response = campaignOnboarding.createDraft(pressed)
     appendFlowResponse(response)
     const card = response.cards?.find((item) => item.type === 'campaign')
     if (card?.type === 'campaign' && card.props.draftId && targetAccountId.value) {
+      readiness.draftId = card.props.draftId // pressed again, it is this draft, not a second one
       trackDaVinciOnboardingEvent('draft_created', targetAccountId.value, { draftId: card.props.draftId })
     }
     return
   }
   if (action === 'change-brief') {
     if (targetAccountId.value) trackDaVinciOnboardingEvent('brief_corrected', targetAccountId.value)
-    appendFlowResponse(campaignOnboarding.changeBrief())
+    appendFlowResponse(campaignOnboarding.changeBrief(pressed))
     return
   }
-  if (action.startsWith('open-')) openCampaignPrerequisite(action)
+  if (action.startsWith('open-')) openCampaignPrerequisite(action, readiness)
 }
 
 function onIntentCardAction(payload: { card: DvCardDescriptor; action: string }) {
+  if (payload.card.type === 'insight' && payload.card.props.ask) return sendSuggestion(payload.card.props.ask)
   if (payload.card.type === 'campaign') {
+    const { brief, draftId: ofCard } = payload.card.props
+    const pressed = { accountId: targetAccountId.value ?? '', brief, draftId: ofCard }
     if (payload.action === 'review-draft') {
       if (payload.card.props.draftId) {
         openCampaignDraft(payload.card.props.draftId)
@@ -629,7 +688,7 @@ function onIntentCardAction(payload: { card: DvCardDescriptor; action: string })
       // A campaign card with no draft id can only come from a restored snapshot
       // predating the real-draft flow. Create the draft instead of reporting a
       // success that never happened.
-      const draft = campaignOnboarding.createDraft()
+      const draft = campaignOnboarding.createDraft(pressed)
       const draftId = draft.cards?.find((card) => card.type === 'campaign')?.props.draftId
       if (draftId) openCampaignDraft(draftId)
       else appendFlowResponse(draft)
@@ -637,7 +696,7 @@ function onIntentCardAction(payload: { card: DvCardDescriptor; action: string })
     }
     if (payload.action === 'change-brief') {
       if (targetAccountId.value) trackDaVinciOnboardingEvent('brief_corrected', targetAccountId.value)
-      appendFlowResponse(campaignOnboarding.changeBrief())
+      appendFlowResponse(campaignOnboarding.changeBrief(pressed))
       return
     }
   }
@@ -702,6 +761,16 @@ watch(
   },
 )
 
+// "Complete this step, then I'll check campaign readiness again": it does, once the step is done.
+watch(
+  () => setupGuide.completed['sending-domain'],
+  () => {
+    if (!surfaceVisible.value || !onboarding.isEngagedFor(targetAccountId.value)) return
+    const response = campaignOnboarding.recheck()
+    if (response) appendFlowResponse(response)
+  },
+)
+
 /** Answer `text` (the user turn `turnId` is already in the transcript). */
 function runGeneration(text: string, turnId: string) {
   const gen = ++generationSeq
@@ -713,30 +782,32 @@ function runGeneration(text: string, turnId: string) {
   }
   scrollToBottom()
 
-  copilot.ensureConversationId()
-  const epoch = copilot.threadEpoch
+  const home = copilot.home()
 
   // Catalog Co-Pilot. "Add a product called…" from anywhere enters catalog create
   // mode and drafts for real (instead of the canned description card). Inside the
   // context every prompt is a catalog ask — unless it is another job entirely
   // ("how's revenue this week?"), which leaves the context and routes normally.
   // This sits in runGeneration, not processQuery: queued follow-ups land here too.
-  // A reply that answers an open clarification ("which engine?") is not a product ask.
-  if (!catalog.context && !intents.claimsPendingSlot(text) && catalog.ctaVisible && intents.classify(text) === 'product') {
+  // A reply that answers an open clarification ("which engine?") is not a product ask, and a description of a
+  // product the shop has is written in the chat: only something new to sell opens create mode.
+  if (!catalog.context && !intents.claimsPendingSlot(text) && catalog.ctaVisible && asksForNewProduct(text)) {
     catalog.openCreate('chat', { greet: false })
   }
   if (catalog.context) {
     const kind = intents.classify(text)
-    if (kind === 'product' || kind === 'fallback') {
-      runCatalogLane(text, gen)
+    if (kind === 'product' || (kind === 'fallback' && !isAside(text))) {
+      runCatalogLane(text, gen, home)
       return
     }
-    catalog.exit()
+    // A question, or the way to a page, is answered here and leaves the draft as it is; another job ends it.
+    if (kind !== 'fallback') catalog.exit()
   }
 
   // Which lane answers, and what to show while it works — the rules are pure and unit-tested
   // (src/davinci/promptRouting.ts); the responder turns them into a reply.
   const plan = responder.plan(text)
+  generatingLane.value = plan.lane
   if (plan.lane !== 'slot') generatingStatus.value = plan.status
   startStepTicker(plan.steps, gen, plan.paceMs)
   // Voice mode has no queue, so generations can overlap: a newer one replaces (and cancels) the older,
@@ -745,19 +816,22 @@ function runGeneration(text: string, turnId: string) {
   const controller = plan.lane === 'gemini' ? new AbortController() : null
   geminiAbort = controller
 
+  // Worked out at once, with the account and the figures of the moment it was asked, and shown when the
+  // steps have had their time.
+  const work = responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal })
+    // Stop aborted it; anything else must not leave the composer stuck.
+    .catch(() => (controller?.signal.aborted ? null : responder.offlineTurn()))
   pendingTimers.push(setTimeout(async () => {
-    if (gen !== generationSeq) return
-    let turn: DvAssistantTurn
-    try {
-      turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal })
-    } catch {
-      // Stop aborted it (generationSeq is already stale); anything else must not leave the composer stuck.
-      if (gen !== generationSeq) return
-      turn = responder.offlineTurn()
-    } finally {
-      if (geminiAbort === controller) geminiAbort = null
+    const turn = await work
+    if (geminiAbort === controller) geminiAbort = null
+    if (!turn) return
+    // Asked for in words only the advisor could read: drafted all the same.
+    if (turn.newProduct && gen === generationSeq && !copilot.isElsewhere(home) && catalog.ctaVisible) {
+      catalog.openCreate('chat', { greet: false })
+      runCatalogLane(turn.newProduct, gen, home)
+      return
     }
-    landTurn(turn, gen, epoch)
+    landTurn(turn, gen, home)
   }, plan.paceMs))
 }
 
@@ -771,14 +845,14 @@ const talkToSalesOpen = ref(false)
 const catalogGated = computed(() => !!catalog.context && !!catalog.gateReason)
 
 const composerPlaceholder = computed(() => {
-  if (catalogGated.value) return 'Drafting is unavailable — see the options above'
+  if (catalogGated.value) return catalog.gateReason === 'role' ? 'Your role can’t draft products' : 'Drafting is unavailable — see the options above'
   if (isTyping.value) return 'Queue a follow-up…'
   if (catalog.context?.mode === 'create') return 'Describe the product, or refine the draft…'
   if (catalog.context) return 'Ask for a change…'
   return 'Ask Da Vinci…'
 })
 
-const skeletonEyebrow = computed(() => (catalog.context ? 'Drafting product' : 'Drafting · last 30 days'))
+const skeletonEyebrow = computed(() => (catalog.context ? 'Drafting product' : generatingLane.value === 'widget' ? 'Drafting widget' : 'Working on it'))
 
 const NOTICE_HEADLINES: Record<CatalogGenErrorCode, string> = {
   timeout: 'Da Vinci didn’t respond in time',
@@ -787,7 +861,7 @@ const NOTICE_HEADLINES: Record<CatalogGenErrorCode, string> = {
   no_changes: 'Nothing to change',
 }
 
-function runCatalogLane(text: string, gen: number) {
+function runCatalogLane(text: string, gen: number, home: ThreadHome) {
   const ctx = catalog.context
   if (!ctx) return
   intents.reset()
@@ -809,6 +883,8 @@ function runCatalogLane(text: string, gen: number) {
   generatingStatus.value = 'Drafting…'
   startStepTicker(outcome.steps, gen, delay)
   pendingTimers.push(setTimeout(() => {
+    // The merchant changed account: the draft lands where it was asked for, for a form that is no longer open.
+    if (outcome.ok && copilot.isElsewhere(home)) copilot.land(home, catalogDraftMessage(outcome, ctx, 'inactive'))
     if (gen !== generationSeq) return
     const latency = Date.now() - started
     if (outcome.ok) {
@@ -828,19 +904,29 @@ function runCatalogLane(text: string, gen: number) {
 }
 
 function pushCatalogDraft(outcome: CatalogGenSuccess) {
-  const ctx = catalog.context
-  if (!ctx) return
+  if (!catalog.context) {
+    messages.value.push({ id: makeId('a'), role: 'assistant', text: 'I stopped drafting because that page was closed. Open the product again and ask once more.' })
+    return
+  }
   catalog.closeOpenDrafts('superseded')
+  catalog.draftShown()
+  messages.value.push(catalogDraftMessage(outcome, catalog.context))
+  chatMode.value = true
+  maybeSpeak(outcome.explanation)
+}
+
+function catalogDraftMessage(outcome: CatalogGenSuccess, ctx: CatalogContext, status: CatalogDraftProps['status'] = 'draft'): ChatMessage {
   const card: CatalogDraftProps = {
     draftId: makeId('draft'),
     mode: ctx.mode,
     field: ctx.field,
     productId: ctx.productId,
+    product: ctx.product,
     draft: outcome.draft,
     current: outcome.current,
     keys: outcome.keys,
     target: { name: ctx.target.name, params: { ...ctx.target.params } },
-    status: 'draft',
+    status,
     gaps: outcome.gaps,
     notes: outcome.notes,
   }
@@ -856,9 +942,7 @@ function pushCatalogDraft(outcome: CatalogGenSuccess) {
     })
   }
   // One sentence in the bubble; the card carries the detail. Speech keeps the full version.
-  messages.value.push({ id: makeId('a'), role: 'assistant', text: outcome.intro, toolSteps: outcome.steps, componentData })
-  chatMode.value = true
-  maybeSpeak(outcome.explanation)
+  return { id: makeId('a'), role: 'assistant', text: outcome.intro, toolSteps: outcome.steps, componentData }
 }
 
 function pushCatalogNotice(outcome: CatalogGenFailure, prompt: string) {
@@ -901,6 +985,7 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
       target: card.target,
       fields,
       keys,
+      product: card.product,
     })
   } finally {
     applyingDraftId.value = null
@@ -909,8 +994,9 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
   // Applied state) — no toast on top.
   if (result.ok) {
     catalog.markDraft(card.draftId, 'applied', keys)
+    copilot.makeWay() // on a phone the form it filled is behind this panel
   } else if (result.reason === 'navigation') {
-    pushToast({ title: 'Nothing was applied', sub: 'You stayed on this page, so no credits were used.' })
+    pushToast({ tone: 'info', title: 'Nothing was applied', sub: 'You stayed on this page, so no credits were used.' })
   }
   // A gate reason: the store has already posted the gate card.
 }
@@ -918,6 +1004,7 @@ async function onCatalogApply(card: CatalogDraftProps, keys: CatalogFieldKey[]) 
 function onCatalogDiscard(card: CatalogDraftProps) {
   if (card.status !== 'draft') return
   catalog.markDraft(card.draftId, 'discarded')
+  catalog.finishDraft()
   catalog.track('MCC - Da Vinci Catalog - Discarded', { mode: card.mode, had_draft: true })
 }
 
@@ -962,49 +1049,45 @@ function sendQuery() {
 }
 
 function sendSuggestion(text: string) {
+  // The second click of a double-click: that question is on screen and being answered.
+  if (isTyping.value && messages.value[messages.value.length - 1]?.text === text) return
   voice.unlockSpeech()
   lastInputWasVoice.value = false
   processQuery(text)
 }
 
 function newChat() {
-  stopGeneration()
+  letGo() // an answer on its way lands in the conversation it was asked in, which the history keeps
   stopVoiceActivity()
   catalog.exit('user')
-  // A campaign brief that began in passing ("run a campaign") ends with its thread — it used to stay
-  // engaged and take the first message of the new chat as its answer. Guided onboarding is kept.
-  const accountId = targetAccountId.value
-  if (accountId && copilot.activeOnboardingAccountId !== accountId && onboarding.isEngagedFor(accountId)) {
-    onboarding.reset(accountId)
-  }
   copilot.resetConversation()
   inputText.value = ''
   historyOpen.value = false
   pushToast({ title: 'New chat started' })
 }
 
-// The thread was swapped — New chat, a conversation chosen from History, one deleted. Whatever was
-// still working for the old thread (a reply on its way, an open mic, a half-typed line) lets go, so
-// nothing lands in a conversation it doesn't belong to.
+// The thread was swapped — New chat, a conversation chosen from History, one deleted, another account.
+// Whatever was still working for the old thread (an open mic, a half-typed line) lets go. A reply on its
+// way lands in the thread it was asked in, unless that one was deleted.
 watch(
   () => copilot.threadEpoch,
   () => {
-    stopGeneration()
+    letGo()
     stopVoiceActivity()
     inputText.value = ''
-    scrollToBottom(false)
+    scrollToAnswer(false)
   },
 )
 
 // Arriving at a conversation shows its latest message, not the top of it: on mount (the drawer opens
 // on a live thread), back from voice mode (the body is rebuilt), and when a hidden surface reopens
 // (replies may have landed silently meanwhile).
-onMounted(() => scrollToBottom(false))
+onMounted(() => scrollToAnswer(false))
 watch(isVoiceMode, (voiceOn) => {
-  if (!voiceOn) scrollToBottom(false)
+  if (!voiceOn) scrollToAnswer(false)
 })
 watch(surfaceVisible, (visible) => {
-  if (visible) scrollToBottom(false)
+  if (visible) scrollToAnswer(false)
 })
 
 function onWidgetSaved(payload: AddedWidgetRef, msg: ChatMessage, index: number) {
@@ -1032,7 +1115,7 @@ function getIntentCardsProps(msg: ChatMessage): IntentCardsProps | null {
 
 /** Quick replies hide once stale: their session ended, or the draft they refine was replaced, applied or discarded. */
 function quickRepliesLive(msg: ChatMessage): boolean {
-  if (getIntentCardsProps(msg)?.retired) return false
+  if (!repliesLive(messages.value, msg)) return false
   return catalogDrafts(msg).every((card) => card.status === 'draft')
 }
 
@@ -1047,6 +1130,10 @@ function getSetupOnboardingProps(msg: ChatMessage): SetupOnboardingProps | null 
   if (!comp || comp.type !== 'setupOnboarding') return null
   return comp.props as SetupOnboardingProps
 }
+
+/** The message holds a card to show, beside its words and quick replies. */
+const hasCards = (msg: ChatMessage): boolean =>
+  !!getIntentCardsProps(msg)?.cards?.length || !!getCampaignOnboardingProps(msg) || !!getSetupOnboardingProps(msg)
 
 const clearAllOpen = ref(false)
 
@@ -1064,16 +1151,26 @@ function confirmClearAll() {
 function onPanelKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   if (props.headerless || historyOpen.value) return
+  // The open menu is the top layer, and closes itself.
+  if (document.querySelector('.v-menu.v-overlay--active')) return
   emit('close')
 }
 
 const panel = ref<HTMLElement | null>(null)
 /** Where the keyboard goes when the panel opens: the message box, or the first button while there is none (voice mode). */
 function focusFirst() {
-  const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled') ?? panel.value?.querySelector<HTMLElement>('button')
+  const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled, .dv-orbit-micbar__mic') ?? panel.value?.querySelector<HTMLElement>('button')
   box?.focus({ preventScroll: true })
 }
-defineExpose({ focusFirst })
+defineExpose({ focusFirst, newChat })
+// Stop, a pill and Add to dashboard go away or switch off as they are pressed: the keyboard goes on to the message box.
+useKeptFocus(panel, () => panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled, .dv-orbit-micbar__mic') ?? panel.value?.querySelector<HTMLElement>('button:enabled'))
+
+// A browser that keeps nothing (storage full or blocked): said once, not found out after a refresh.
+const { cannotKeep } = useDaVinciHistory()
+watch(() => cannotKeep.value && surfaceVisible.value, (say) => {
+  if (say) pushToast({ tone: 'warning', title: 'This browser can’t keep our conversation', sub: 'It will be gone when you refresh or close this page.' })
+}, { immediate: true })
 
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
@@ -1127,29 +1224,22 @@ function onComposerKeydown(event: KeyboardEvent) {
               <v-icon size="18">more-vertical</v-icon>
             </v-btn>
           </template>
-          <v-list density="compact" class="dv-panel__menu">
-            <v-list-item v-if="copilot.widthMode !== 'full'" @click="copilot.setWidthMode('full')">
-              <template #prepend><v-icon size="18">maximize-2</v-icon></template>
-              <v-list-item-title>Full width</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-else @click="copilot.setWidthMode('panel')">
-              <template #prepend><v-icon size="18">minimize-2</v-icon></template>
-              <v-list-item-title>Exit full width</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-if="isVoiceMode" @click="setUiMode('text')">
-              <template #prepend><v-icon size="18">keyboard</v-icon></template>
-              <v-list-item-title>Switch to text mode</v-list-item-title>
-            </v-list-item>
-            <v-list-item v-if="voice.ttsSupported" @click="toggleTts">
-              <template #prepend><v-icon size="18">{{ readAloudOn ? 'volume-2' : 'volume-x' }}</v-icon></template>
-              <v-list-item-title>Read replies aloud</v-list-item-title>
-              <template #append><v-icon v-if="readAloudOn" size="16" color="primary">check</v-icon></template>
-            </v-list-item>
+          <v-list density="compact" class="dv-panel__menu" role="menu" aria-label="More">
+            <MpMenuItem v-if="copilot.widthMode !== 'full'" icon="maximize-2" title="Full width" @click="copilot.setWidthMode('full')" />
+            <MpMenuItem v-else icon="minimize-2" title="Exit full width" @click="copilot.setWidthMode('panel')" />
+            <MpMenuItem v-if="isVoiceMode" icon="keyboard" title="Switch to text mode" @click="setUiMode('text')" />
+            <MpMenuItem
+              v-if="voice.ttsSupported"
+              role="menuitemcheckbox"
+              :aria-checked="readAloudOn"
+              :icon="readAloudOn ? 'volume-2' : 'volume-x'"
+              title="Read replies aloud"
+              @click="toggleTts"
+            >
+              <template #append><v-icon v-if="readAloudOn" size="16" color="primary" aria-hidden="true">check</v-icon></template>
+            </MpMenuItem>
             <v-divider class="my-1" />
-            <v-list-item class="text-error" @click="handleClearAll">
-              <template #prepend><v-icon size="18" color="error">trash-2</v-icon></template>
-              <v-list-item-title>Delete all conversations</v-list-item-title>
-            </v-list-item>
+            <MpMenuItem icon="trash-2" title="Delete all conversations" danger @click="handleClearAll" />
           </v-list>
         </v-menu>
         <v-btn icon size="34" variant="text" aria-label="Close" class="dv-panel__icon-btn" @click="emit('close')">
@@ -1206,9 +1296,10 @@ function onComposerKeydown(event: KeyboardEvent) {
       :filters="targetDashboard?.filters"
       :draft-note="orbitResponse?.note ?? null"
       :draft-added="orbitAdded"
-      :chips="suggestionPills.map((pill) => pill.text)"
+      :chips="orbitChips"
       :added-to="orbitAdded?.dashboardName ?? ''"
       :error-message="orbitErrorMessage"
+      :error-title="orbitErrorTitle"
       @mic="toggleMic"
       @cancel="orbitCancelListening"
       @suggestion="sendSuggestion"
@@ -1218,7 +1309,25 @@ function onComposerKeydown(event: KeyboardEvent) {
       @open-dashboard="orbitOpenDashboard"
       @add-another="orbitAddAnother"
       @widget-saved="onOrbitWidgetSaved"
-    />
+    >
+      <template v-if="orbitMessage && hasCards(orbitMessage)" #answer>
+        <DvIntentCardList
+          v-if="getIntentCardsProps(orbitMessage)?.cards?.length"
+          :cards="getIntentCardsProps(orbitMessage)?.cards ?? []"
+          @action="onIntentCardAction"
+        />
+        <DvCampaignOnboardingCard
+          v-if="getCampaignOnboardingProps(orbitMessage)"
+          v-bind="getCampaignOnboardingProps(orbitMessage)!"
+          @action="onCampaignOnboardingAction($event, getCampaignOnboardingProps(orbitMessage)!)"
+        />
+        <DvSetupOnboardingCard
+          v-if="getSetupOnboardingProps(orbitMessage)"
+          v-bind="getSetupOnboardingProps(orbitMessage)!"
+          @action="onSetupOnboardingAction"
+        />
+      </template>
+    </DvOrbitVoiceSurface>
 
     <!-- ═══ BODY (text mode) ═══ -->
     <!-- The transcript is a live log: a reply that lands is announced (once it is complete — aria-busy
@@ -1281,6 +1390,7 @@ function onComposerKeydown(event: KeyboardEvent) {
                   :key="`${msg.id}-${idx}`"
                   :account-id="targetAccountId ?? ''"
                   :dashboard-id="targetDashboard?.id ?? ''"
+                  :named-dashboard-id="getDraftSetProps(msg)?.dashboardId"
                   :draft="draft"
                   :note="getDraftSetProps(msg)?.notes?.[idx] ?? null"
                   :added="getDraftSetProps(msg)?.added?.[idx] ?? null"
@@ -1333,7 +1443,7 @@ function onComposerKeydown(event: KeyboardEvent) {
             <DvCampaignOnboardingCard
               v-if="getCampaignOnboardingProps(msg)"
               v-bind="getCampaignOnboardingProps(msg)!"
-              @action="onCampaignOnboardingAction"
+              @action="onCampaignOnboardingAction($event, getCampaignOnboardingProps(msg)!)"
             />
             <DvSetupOnboardingCard
               v-if="getSetupOnboardingProps(msg)"
@@ -1479,7 +1589,7 @@ function onComposerKeydown(event: KeyboardEvent) {
               type="button"
               class="dv-composer__send dv-composer__stop"
               aria-label="Stop generating"
-              @click="stopGeneration"
+              @click="onStop"
             >
               <v-icon size="13" class="dv-composer__stop-icon">square</v-icon>
             </button>
@@ -1697,6 +1807,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 }
 
 .dv-msg-user__bubble {
+  overflow-wrap: anywhere; /* a pasted web address wraps instead of widening the conversation */
   max-width: 88%;
   padding: var(--mp-space-10) var(--mp-space-14);
   background: var(--dv-accent);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useKeptFocus } from '@/composables/useKeptFocus'
 import { useDaVinciHistory, type GroupedHistory, type HistoryConversation } from '@/composables/useDaVinciHistory'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { useCopilotStore } from '@/stores/useCopilot'
@@ -79,10 +80,17 @@ watch(() => props.open, (isOpen) => {
 })
 
 // Focus-in/restore + Tab cycling + Escape → close, inert in rail mode.
-const { onKeydown } = useFocusTrap(panel, () => props.open, {
+const { onKeydown: trapKeydown } = useFocusTrap(panel, () => props.open, {
   onEscape: () => emit('close'),
   enabled: () => isDialog.value,
 })
+function onKeydown(event: KeyboardEvent) {
+  const closes = event.key === 'Escape' && isDialog.value && props.open
+  trapKeydown(event)
+  if (closes) event.preventDefault() // it closed the history, not the panel the history is in
+}
+// A deleted conversation's row goes with its button: the keyboard goes on to the search box.
+useKeptFocus(panel, () => panel.value?.querySelector<HTMLElement>('.dv-history__search input'))
 
 function filterGroup(items: HistoryConversation[]): HistoryConversation[] {
   const q = search.value.trim().toLowerCase()

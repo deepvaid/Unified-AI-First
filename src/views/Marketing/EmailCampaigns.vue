@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
+import { useContentStore } from '@/stores/useContent'
 import { useFoldersStore } from '@/stores/useFolders'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -25,6 +27,7 @@ import { useToast } from '@/composables/useToast'
 import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
+const contentStore = useContentStore()
 const foldersStore = useFoldersStore()
 const route = useRoute()
 const router = useRouter()
@@ -84,10 +87,16 @@ function viewReport(id: number) {
   router.push({ name: 'CampaignReport', params: { accountId: route.params.accountId, id } })
 }
 
-function editCampaign(id: number) {
-  const target = store.getCampaign(id)?.config?.kind === 'ab_email' ? 'CreateAbCampaign' : 'CreateEmailCampaign'
-  router.push({ name: target, params: { accountId: route.params.accountId }, query: { id } })
-}
+const editorOf = (campaign: Campaign) => ({
+  name: campaign.config?.kind === 'ab_email' ? 'CreateAbCampaign' : 'CreateEmailCampaign',
+  params: { accountId: route.params.accountId as string },
+  query: { id: campaign.id },
+})
+
+/** A campaign opens where it stands: its editor until it goes out, its report from then on. */
+const pageOf = (campaign: Campaign) => isEditable(campaign.status)
+  ? editorOf(campaign)
+  : { name: 'CampaignReport', params: { accountId: route.params.accountId as string, id: campaign.id } }
 
 const toast = useToast()
 function pauseCampaign(id: number, name: string) {
@@ -123,7 +132,7 @@ function onBulkMove(folderId: string | null) {
 const headers = [
   { title: 'Campaign Name', key: 'name', sortable: true },
   { title: 'List', key: 'listName', hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', hideBelow: 'md' as const },
   { title: 'Sent Date', key: 'sentDate', nowrap: true, hideBelow: 'md' as const },
   { title: 'Open Rate', key: 'openRate', align: 'end' as const, nowrap: true, hideBelow: 'md' as const },
   { title: 'Click Rate', key: 'clickRate', align: 'end' as const, hideBelow: 'lg' as const },
@@ -139,8 +148,9 @@ const totalRevenue = computed(() => store.campaigns.reduce((a, c) => a + c.metri
 const totalSent = computed(() => store.campaigns.reduce((a, c) => a + c.metrics.sent, 0))
 const withResults = computed(() => store.campaigns.filter(hasResults))
 const sentCount = computed(() => store.campaigns.filter(c => c.status === 'Sent').length)
-// The average of the sent campaigns' own open rates, as the table below shows them and as the
-// dashboards and Da Vinci state it (src/marketing/campaignRates.ts). It used to be squeezed into a
+// The average of the sent campaigns' own open rates, as the dashboards and Da Vinci state it
+// (src/marketing/campaignRates.ts). One still sending shows its rates in the table, as in the campaign
+// reports, but stays out of the average until it is sent: the card says it counts sent ones. It used to be squeezed into a
 // 24–32% band, which put the card below every row of the table.
 const avgOpenRate = computed(() => averageRate(withResults.value.map(c => c.metrics), openRate))
 // The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
@@ -184,7 +194,7 @@ const openCreator = () => {
         <MpKpiCard label="Sent" :value="sentCount" :sub-stat="sentSubStat" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${withResults.length} campaigns with results`" />
+        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${withResults.length} sent campaigns`" />
       </v-col>
       <v-col cols="12" sm="6" md="3">
         <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${averageOf(totalSent).toLocaleString()} across ${goneOut} campaigns`" />
@@ -247,12 +257,11 @@ const openCreator = () => {
           />
         </template>
         <template v-slot:item.name="{ item }">
-          <div class="d-flex align-center py-2 gap-3">
-            <v-icon :color="item.status === 'Sent' ? 'success' : item.status === 'Sending' ? 'warning' : 'medium-emphasis'" size="16">
-              {{ item.status === 'Sent' ? 'mail-check' : 'mail' }}
-            </v-icon>
-            <div>
-              <div class="font-weight-medium text-body-2">{{ item.name }}</div>
+          <!-- A phone has no room for the picture beside the name: it goes on top. -->
+          <div class="d-flex flex-column flex-sm-row align-start align-sm-center ga-2 ga-sm-3">
+            <EmailThumb size="sm" :blocks="contentStore.emailsOf(item)[0]?.blocks" />
+            <div class="min-width-0">
+              <div><RouterLink :to="pageOf(item)" class="mp-link font-weight-medium text-body-2 text-break">{{ item.name }}</RouterLink></div>
               <div v-if="item.folderId" class="text-caption text-medium-emphasis">{{ folderName(item.folderId) }}</div>
               <!-- What has no room for its own column is said here. -->
               <div v-if="!isVisible('revenue') && item.metrics.revenue > 0" class="text-caption text-medium-emphasis">{{ formatCurrency(item.metrics.revenue) }} revenue</div>
@@ -274,7 +283,7 @@ const openCreator = () => {
         </template>
 
         <template v-slot:item.openRate="{ item }">
-          <div v-if="hasResults(item)" class="text-right">
+          <div v-if="item.metrics.sent > 0" class="text-right">
             <div class="mp-cell-figure text-body-2">{{ formatRate(openRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.opens.toLocaleString() }} opens</div>
           </div>
@@ -282,7 +291,7 @@ const openCreator = () => {
         </template>
 
         <template v-slot:item.clickRate="{ item }">
-          <div v-if="hasResults(item)" class="text-right">
+          <div v-if="item.metrics.sent > 0" class="text-right">
             <div class="mp-cell-figure text-body-2">{{ formatRate(clickRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.clicks.toLocaleString() }} clicks</div>
           </div>
@@ -300,7 +309,7 @@ const openCreator = () => {
           <div class="action-btns d-flex justify-end pr-2 gap-1">
             <v-btn v-if="item.status === 'Sent' || item.status === 'Sending'" icon="bar-chart-2" variant="text" size="small" color="primary" aria-label="View report" @click="viewReport(item.id)"></v-btn>
             <MpRowActionsMenu :ariaLabel="`Actions for ${item.name}`">
-              <MpMenuItem v-if="isEditable(item.status)" title="Edit" icon="pencil" @click="editCampaign(item.id)" />
+              <MpMenuItem v-if="isEditable(item.status)" title="Edit" icon="pencil" @click="router.push(editorOf(item))" />
               <MpMenuItem v-if="isWaiting(item.status)" title="Pause" icon="circle-pause" @click="pauseCampaign(item.id, item.name)" />
               <MpMenuItem title="Duplicate" icon="copy" @click="store.duplicateCampaign(item.id)" />
               <MpMenuItem title="Move to folder…" icon="folder-input" @click="moveTarget = { id: item.id, name: item.name, folderId: item.folderId }" />

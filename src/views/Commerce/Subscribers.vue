@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useRenewalCharge } from '@/composables/useRenewalCharge'
@@ -9,6 +10,7 @@ import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
 import { formatStorePrice } from '@/storefront/price'
 import { downloadCsv } from '@/utils/exportCsv'
+import { productPicture } from '@/utils/productPicture'
 import { FAILURE_REASON_LABELS, STATUS_LABELS, allowedActions, chargeAmount, dayLabel, deliveryText, failedChargeText, statusCounts, statusLabel } from '@/subscriptions/contracts'
 import type { StatusLabel, SubscriptionContract } from '@/subscriptions/contracts'
 import { UPCOMING_DAYS, UPCOMING_ORDER_COLUMNS, upcomingOrders } from '@/subscriptions/orders'
@@ -31,6 +33,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  */
 const route = useRoute()
 const router = useRouter()
+const commerce = useCommerceStore()
 const subscriptions = useSubscriptionsStore()
 const toast = useToast()
 const renewals = useRenewalCharge()
@@ -44,6 +47,13 @@ const accountId = computed(() => {
 const stores = useProductStores(accountId).stores
 function price(contract: SubscriptionContract): string {
   return formatStorePrice(chargeAmount(contract), stores.value.find((s) => s.id === contract.channelId)?.webStore?.locale)
+}
+
+/** The picture of what they get: the product renewals send now, as the subscription's page shows. */
+const productsById = computed(() => new Map(commerce.products.map((p) => [p.id, p])))
+function picture(contract: SubscriptionContract): string | undefined {
+  const product = contract.productId === null ? undefined : productsById.value.get(contract.productId)
+  return product && productPicture(product)
 }
 
 // ── Tabs + search ────────────────────────────────────────────────────
@@ -74,10 +84,10 @@ const filtering = computed(() => !!search.value.trim() || activeTab.value !== 'a
 // ── Table ────────────────────────────────────────────────────────────
 const headers = [
   { title: 'Subscriber', key: 'customer', sortable: false },
-  { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Subscription', key: 'product', sortable: true, minWidth: 220, hideBelow: 'sm' as const },
   { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Next charge', key: 'nextChargeOn', sortable: true, hideBelow: 'md' as const },
-  { title: 'Status', key: 'status', value: statusLabel, sortable: true, hideBelow: 'sm' as const },
+  { title: 'Next charge', key: 'nextChargeOn', sortable: true, hideBelow: 'lg' as const },
+  { title: 'Status', key: 'status', value: statusLabel, sortable: true, hideBelow: 'md' as const },
   { title: 'Started', key: 'startedOn', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
@@ -88,7 +98,7 @@ const failedHeaders = [
   { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Reason', key: 'reason', sortable: false, hideBelow: 'sm' as const },
   { title: 'Attempts', key: 'attempts', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Next retry', key: 'nextRetry', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Next retry', key: 'nextRetry', sortable: false, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
 const allColumns = useResponsiveTableHeaders(headers)
@@ -196,23 +206,40 @@ function resume(contract: SubscriptionContract): void {
 
       <v-data-table :headers="visibleHeaders" :items="rows" :items-per-page="15" hover density="comfortable" fixed-header class="flex-grow-1" @click:row="(_: Event, row: { item: SubscriptionContract }) => router.push(detailRoute(row.item))">
         <template #item.customer="{ item }">
-          <div class="py-2">
-            <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.customer.name }}</RouterLink>
-            <div class="text-caption text-medium-emphasis">{{ item.customer.email }}</div>
-            <!-- A dropped Subscription column folds in here rather than disappearing. -->
-            <div v-if="!isVisible('product')" class="text-caption text-medium-emphasis">{{ item.product }} · {{ item.plan.name }}</div>
-            <div v-if="!failedTab && !isVisible('nextChargeOn') && item.status === 'Active'" class="text-caption text-medium-emphasis">Next charge {{ nextCharge(item) }}</div>
-            <div v-if="failedTab && !isVisible('reason')" class="text-body-2">{{ reasonOf(item) }}</div>
-            <div v-if="failedTab && !isVisible('nextRetry')" class="text-caption text-medium-emphasis">Next retry: {{ nextRetry(item) }}</div>
-            <div v-if="!failedTab && !isVisible('status')" class="d-flex align-center flex-wrap ga-2 mt-1">
-              <MpStatusChip :status="statusLabel(item)" type="subscription" size="sm" />
-              <span v-if="item.status === 'Payment failed'" class="text-caption text-medium-emphasis">{{ reasonOf(item) }}</span>
+          <div class="d-flex align-center ga-3 py-2">
+            <!-- The picture comes along when the Subscription column has no room. -->
+            <v-avatar v-if="!isVisible('product')" :size="40" rounded="lg" class="border flex-shrink-0" color="surface-variant">
+              <v-img v-if="picture(item)" :src="picture(item)" alt="" cover />
+              <v-icon v-else size="18">package</v-icon>
+            </v-avatar>
+            <div class="min-width-0" :class="{ 'text-break': !isVisible('product') }">
+              <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.customer.name }}</RouterLink>
+              <div class="text-caption text-medium-emphasis">{{ item.customer.email }}</div>
+              <!-- A dropped Subscription column folds in here rather than disappearing. -->
+              <div v-if="!isVisible('product')" class="text-caption text-medium-emphasis">{{ item.product }} · {{ item.plan.name }}</div>
+              <div v-if="failedTab && !isVisible('reason')" class="text-body-2">{{ reasonOf(item) }}</div>
+              <div v-if="failedTab && !isVisible('nextRetry')" class="text-caption text-medium-emphasis">Next retry: {{ nextRetry(item) }}</div>
+              <div v-if="!failedTab && !isVisible('nextChargeOn')" class="d-flex align-center flex-wrap gc-2">
+                <template v-if="!isVisible('status')">
+                  <MpStatusChip :status="statusLabel(item)" type="subscription" size="sm" />
+                  <span v-if="item.status === 'Payment failed'" class="text-caption text-medium-emphasis">{{ reasonOf(item) }}</span>
+                </template>
+                <span v-if="nextCharge(item) !== '—'" class="text-caption text-medium-emphasis">{{ item.status === 'Active' ? `Next charge ${nextCharge(item)}` : nextCharge(item) }}</span>
+              </div>
             </div>
           </div>
         </template>
         <template #item.product="{ item }">
-          <div class="text-body-2">{{ item.product }}</div>
-          <div class="text-caption text-medium-emphasis">{{ item.plan.name }} · {{ deliveryText(item) }}</div>
+          <div class="d-flex align-center ga-3">
+            <v-avatar :size="40" rounded="lg" class="border flex-shrink-0" color="surface-variant">
+              <v-img v-if="picture(item)" :src="picture(item)" alt="" cover />
+              <v-icon v-else size="18">package</v-icon>
+            </v-avatar>
+            <div class="min-width-0">
+              <div class="text-body-2">{{ item.product }}</div>
+              <div class="text-caption text-medium-emphasis">{{ item.plan.name }} · {{ deliveryText(item) }}</div>
+            </div>
+          </div>
         </template>
         <template #item.price="{ item }">
           <span class="text-body-2 text-no-wrap">{{ price(item) }}</span>
