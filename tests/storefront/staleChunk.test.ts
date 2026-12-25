@@ -41,7 +41,7 @@ function tab(gone: string[], blocked = false, unstyled: string[] = []) {
         return Promise.resolve(undefined as never)
       } })),
     })
-    recoverFromStaleChunks(router, () => messages.push('gave up'))
+    recoverFromStaleChunks(router, (what) => messages.push(what === 'gone' ? 'gave up' : what))
     const open = (to: string) => router.push(to).catch(() => {})
     await open(address)
     /** The browser's Back to an address: it is in the address bar before the router looks for the page. */
@@ -79,20 +79,30 @@ test('two broken pages that lead to each other do not load for ever', async () =
   assert.deepEqual([loads, messages], [['/detail'], ['gave up', 'gave up']])
 })
 
-test('a file the page on screen misses reloads that page, also after another page failed', async () => {
-  const first = tab([])
-  const { open, fails } = await first.load('/list')
+test('the page on screen is never thrown away for a part of it', async () => {
+  const { load, loads, messages } = tab([])
+  const { open, fails } = await load('/list')
   await open('/other?q=1')
   fails()
-  assert.deepEqual(first.loads, ['/other?q=1'])
+  fails() // a page can miss several files at once
+  assert.deepEqual([loads, messages], [[], ['part']])
+})
 
-  const second = tab(['/detail'])
-  const list = await second.load('/list')
-  await list.open('/detail')
-  second.forget()
-  await list.open('/other')
-  list.fails()
-  assert.deepEqual(second.loads, ['/detail', '/other'])
+test('without a connection nothing is loaded afresh: that would end on the browser’s own error page', async () => {
+  const { load, loads, messages } = tab(['/detail'])
+  const { open } = await load('/list')
+  const online = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true })
+  try {
+    await open('/detail')
+  } finally {
+    if (online) Object.defineProperty(globalThis, 'navigator', online)
+    else delete (globalThis as { navigator?: unknown }).navigator
+  }
+  assert.deepEqual([loads, messages], [[], ['offline']])
+  // Connected again, the page is loaded.
+  await open('/detail')
+  assert.deepEqual(loads, ['/detail'])
 })
 
 test('with storage blocked nothing is loaded again', async () => {

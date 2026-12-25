@@ -1,15 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  HISTORY_KEY,
   HISTORY_LIMITS,
   MESSAGE_TEXT_MAX,
+  SHARED_HISTORY_KEY,
+  adoptShared,
   buildRecord,
   fitToBudget,
   groupConversations,
+  historyKey,
   isQuotaError,
   parseHistory,
   persistList,
+  settle,
   subtitleFor,
   titleFrom,
   upsert,
@@ -20,6 +23,7 @@ import type { ChatMessage } from '../../src/stores/useCopilot.ts'
 const NOW = new Date(2026, 8, 29, 15, 0, 0).getTime() // 29 Sep 2026, local
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
+const KEY = historyKey('2000290')
 
 const user = (id: string, text: string): ChatMessage => ({ id, role: 'user', text })
 const bot = (id: string, text: string, componentData?: ChatMessage['componentData']): ChatMessage => ({ id, role: 'assistant', text, componentData })
@@ -170,11 +174,24 @@ test('a stored list is trusted only where it is well-formed', () => {
     older,
     { id: 'no-messages', title: 'x', createdAt: 1, updatedAt: 1 },
     { ...good, messages: [{ id: 'm', role: 'system', text: 'x' }] },
-    { ...good, messages: [{ id: 'm', role: 'user', text: 'x', componentData: [{ type: 'mystery', props: {} }] }] },
     null,
     good,
   ])
   assert.deepEqual(parseHistory(raw).map((conversation) => conversation.id), ['good', 'older'])
+})
+
+test('a part that cannot be drawn is dropped, and the words it came with stay', () => {
+  const damaged = [
+    { type: 'mystery', props: {} }, { type: 'widgetDraftSet', props: {} }, { type: 'widgetDraftSet', props: { drafts: [null] } }, { type: 'intentCards', props: { cards: [null] } },
+    { type: 'intentCards', props: { cards: [{ type: 'chart' }] } }, { type: 'catalogDraft', props: {} }, { type: 'catalogGate', props: {} }, null, 'x',
+  ]
+  const fine = { type: 'intentCards', props: { cards: [], quickReplies: [{ label: 'a', value: 'a' }] } }
+  const good = record({ id: 'good', updatedAt: NOW })
+  const raw = JSON.stringify([{ ...good, messages: [
+    { id: 'u', role: 'user', text: 'Hello' }, { id: 'a', role: 'assistant', text: 'Hi', componentData: [...damaged, fine] }, { id: 'b', role: 'assistant', text: 'There', componentData: damaged }, { id: 'c', role: 'assistant', text: 'You', componentData: 'x' },
+  ] }])
+  const [{ messages }] = parseHistory(raw) as [HistoryConversation]
+  assert.deepEqual(messages.map((m) => [m.text, m.componentData?.length ?? 0]), [['Hello', 0], ['Hi', 1], ['There', 0], ['You', 0]])
 })
 
 test('a place card and a list of tours come back as they were said', () => {
@@ -272,7 +289,7 @@ test('a full storage drops the oldest conversation and retries — never the liv
       writes.push(ids)
     },
   }
-  const kept = persistList(storage, list, 'live')
+  const kept = persistList(storage, list, KEY, 'live')
   assert.deepEqual(kept.map((c) => c.id), ['live', 'b'])
   assert.deepEqual(writes, [['live', 'b']])
 })
@@ -286,16 +303,16 @@ test('a blocked storage is not a reason to forget anything', () => {
       throw Object.assign(new Error('access denied'), { name: 'SecurityError' })
     },
   }
-  assert.deepEqual(persistList(blocked, list, 'live').map((c) => c.id), ['live', 'b'])
+  assert.deepEqual(persistList(blocked, list, KEY, 'live').map((c) => c.id), ['live', 'b'])
   assert.equal(attempts, 1, 'no retry loop')
   // No storage at all (SSR, storage access denied): the list is just budget-fitted in memory.
-  assert.deepEqual(persistList(null, list, 'live').map((c) => c.id), ['live', 'b'])
+  assert.deepEqual(persistList(null, list, KEY, 'live').map((c) => c.id), ['live', 'b'])
 })
 
-test('persistList writes under the history key', () => {
+test('persistList writes under the account\'s own key', () => {
   const seen: string[] = []
-  persistList({ setItem: (key) => void seen.push(key) }, [record({ id: 'a' })])
-  assert.deepEqual(seen, [HISTORY_KEY])
+  persistList({ setItem: (key) => void seen.push(key) }, [record({ id: 'a' })], KEY)
+  assert.deepEqual(seen, ['davinci-history-v3:2000290'])
 })
 
 test('a storage too full for even the live conversation forgets nothing', () => {
@@ -303,5 +320,69 @@ test('a storage too full for even the live conversation forgets nothing', () => 
   const full = { setItem() { throw quota() } }
   // Nothing could be written, so nothing may be evicted from memory: the next write that does succeed
   // would otherwise erase conversations that were only dropped from an attempt.
-  assert.deepEqual(persistList(full, list, 'live').map((c) => c.id), ['live', 'b', 'c'])
+  assert.deepEqual(persistList(full, list, KEY, 'live').map((c) => c.id), ['live', 'b', 'c'])
+})
+
+// ── Every part of a conversation survives a reload ───────────────────────────
+
+const catalogDraft = (status = 'draft'): NonNullable<ChatMessage['componentData']>[number] => ({
+  type: 'catalogDraft',
+  props: { draftId: 'd1', mode: 'create', draft: { title: 'Trail Lamp' }, keys: ['title'], target: { name: 'ProductNew', params: {} }, status } as never,
+})
+
+test('a conversation with a product draft, a credit gate or a notice is read back after a reload', () => {
+  const messages = [
+    user('u1', 'Add a product called Trail Lamp'),
+    bot('a1', 'Here is a draft', [catalogDraft()]),
+    bot('a2', '', [{ type: 'catalogGate', props: { reason: 'no_credits', wallet: { kind: 'none', limit: 0, used: 0, expired: false } } }]),
+    bot('a3', '', [{ type: 'catalogNotice', props: { tone: 'error', headline: 'Too slow', description: 'Try again' } }]),
+  ]
+  const [read] = parseHistory(JSON.stringify([buildRecord('c1', messages, undefined, NOW)]))
+  assert.equal(read?.messages.length, 4)
+  assert.equal(read.messages[1]!.componentData?.[0]?.type, 'catalogDraft')
+})
+
+test('a conversation that is opened again has no draft waiting for a form that is closed', () => {
+  const messages = [
+    bot('a1', 'Pick a starting point', [{ type: 'intentCards', props: { cards: [], quickReplies: [{ label: 'A', value: 'A' }], layout: 'list' } }]),
+    bot('a2', 'Draft', [catalogDraft()]),
+    bot('a3', 'Applied', [catalogDraft('applied')]),
+    bot('a4', 'Try one of these:', [{ type: 'intentCards', props: { cards: [], quickReplies: [{ label: 'B', value: 'B' }] } }]),
+  ]
+  settle(messages)
+  const props = messages.map((message) => message.componentData![0]!.props as { status?: string; retired?: boolean })
+  assert.equal(props[0]!.retired, true)
+  assert.equal(props[1]!.status, 'inactive')
+  assert.equal(props[2]!.status, 'applied')
+  assert.equal(props[3]!.retired, undefined)
+})
+
+// ── One list per account ─────────────────────────────────────────────────────
+
+const memoryStorage = (entries: Record<string, string>) => {
+  const kept = new Map(Object.entries(entries))
+  return { kept, getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) }
+}
+
+test('the list all accounts shared goes to the first account that looks for it, once', () => {
+  const storage = memoryStorage({
+    [SHARED_HISTORY_KEY]: JSON.stringify([record({ id: 'old', updatedAt: NOW - DAY }), record({ id: 'both', updatedAt: NOW - HOUR })]),
+    [historyKey('a')]: JSON.stringify([record({ id: 'own', updatedAt: NOW }), record({ id: 'both', title: 'Its own', updatedAt: NOW - HOUR })]),
+  })
+  adoptShared(storage, 'a')
+  assert.deepEqual(parseHistory(storage.getItem(historyKey('a'))).map(({ id, title }) => [id, title]), [['own', 'Show revenue'], ['both', 'Its own'], ['old', 'Show revenue']])
+  assert.equal(storage.getItem(SHARED_HISTORY_KEY), null)
+  adoptShared(storage, 'b')
+  assert.equal(storage.getItem(historyKey('b')), null)
+})
+
+test('one conversation open in two tabs keeps what each of them said', () => {
+  const say = (id: string, role: 'user' | 'assistant' = 'user'): ChatMessage => ({ id, role, text: id })
+  const start = [say('u1'), say('a1', 'assistant')]
+  const first = buildRecord('c', start)!
+  const other = buildRecord('c', [...start, say('u2'), say('a2', 'assistant')], first)!
+  const mine = buildRecord('c', [...start, say('u3'), say('a3', 'assistant')], other)!
+  assert.deepEqual(mine.messages.map((m) => m.id), ['u1', 'a1', 'u2', 'a2', 'u3', 'a3'])
+  // Recorded again by either tab, nothing moves and nothing doubles.
+  assert.equal(buildRecord('c', [...start, say('u3'), say('a3', 'assistant')], mine), mine)
 })

@@ -4,8 +4,9 @@
 // per-segment deltas and the footer stat row are unchanged; only the mark
 // engine moved off the hand-rolled SVG so every donut on the dashboards reads
 // the same (rounded ends, surface-coloured gaps, centre readout).
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, unref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, unref } from 'vue'
 import { useTheme } from 'vuetify'
+import { ApexChart } from './apexChart'
 import { mp_color_chart_light_series1 } from '@/design-tokens/generated/tokens'
 import type { ApexOptions } from 'apexcharts'
 import DtLegendList, { type DtLegendRow } from '../dotted/DtLegendList.vue'
@@ -16,11 +17,6 @@ import { useElementSize } from '@/composables/useElementSize'
 const props = defineProps<{
   data: DashboardDonutData
 }>()
-
-const ApexChart = defineAsyncComponent({
-  loader: async () => (await import('vue3-apexcharts')).default,
-  suspensible: false,
-})
 
 // Defer mounting until layout settles (same idiom as DashboardChartWidget) —
 // vue3-apexcharts' options watcher crashes on a null chart if reactive options

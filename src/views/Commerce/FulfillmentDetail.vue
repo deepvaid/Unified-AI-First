@@ -4,13 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, type OrderLineItem } from '@/stores/useCommerce'
 import { orderStatusOf } from '@/commerce/orderRules'
 import {
-  FULFILLMENT_STEPS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
+  FULFILLMENT_STEPS, STEP_HINTS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
 } from '@/commerce/fulfillment'
 import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
 import { packedLine } from '@/subscriptions/orders'
 import { lineImage, placeLine, variantLine } from './orderLines'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useChannelLabel } from '@/composables/useChannelLabel'
+import { useResponsiveTableHeaders, type ResponsiveHeader } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -47,12 +48,6 @@ const stoppedAs = computed(() => (order.value?.status === 'Cancelled' ? 'cancell
 const step = computed<FulfillmentStep | null>(() => (item.value && !stopped.value ? nextStep(item.value.status) : null))
 
 const STEP_ICONS: Record<FulfillmentStep, string> = { pack: 'package', carrier: 'tag', ship: 'truck', deliver: 'package-check' }
-const STEP_HINTS: Record<FulfillmentStep, string> = {
-  pack: 'The items are picked. Pack them, then choose a carrier.',
-  carrier: 'The parcel is packed. Choose a carrier to create its label.',
-  ship: 'The label is ready. Mark the parcel shipped when the carrier has it.',
-  deliver: 'The parcel is on its way. Mark it delivered once it arrives.',
-}
 
 const dayFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const timeFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -67,6 +62,16 @@ function money(value: string | number): string {
 function lineAmount(li: OrderLineItem): string {
   return money(li.qty * parseFloat(li.price) * (1 - li.discountPct / 100))
 }
+
+/** The products table's columns; on a phone what has no column is said under the product. */
+const { visibleHeaders: itemColumns, isVisible } = useResponsiveTableHeaders<ResponsiveHeader & { title: string; class?: string }>([
+  { title: 'Product', key: 'product' },
+  { title: 'Unit price', key: 'price', class: 'text-end', hideBelow: 'sm' },
+  { title: 'Qty', key: 'qty', class: 'text-end', hideBelow: 'sm' },
+  { title: 'Location', key: 'location', hideBelow: 'sm' },
+  { title: 'Amount', key: 'amount', class: 'text-end' },
+])
+const lineLocation = (li: OrderLineItem): string => (item.value!.savedAs ? store.pickedFrom(order.value!, li) : item.value!.location)
 
 const eventsNewestFirst = computed(() => (item.value ? [...item.value.events].reverse() : []))
 const packageSize = computed(() => {
@@ -208,11 +213,7 @@ async function copyTracking(): Promise<void> {
           <v-table>
             <thead>
               <tr>
-                <th scope="col">Product</th>
-                <th scope="col" class="text-end">Unit price</th>
-                <th scope="col" class="text-end">Qty</th>
-                <th scope="col">Location</th>
-                <th scope="col" class="text-end">Amount</th>
+                <th v-for="column in itemColumns" :key="column.key" scope="col" :class="column.class">{{ column.title }}</th>
               </tr>
             </thead>
             <tbody>
@@ -226,13 +227,17 @@ async function copyTracking(): Promise<void> {
                     <div class="min-width-0">
                       <div class="text-body-2 font-weight-medium">{{ li.product }}</div>
                       <div v-if="variantLine(store.products, li)" class="text-body-2">{{ variantLine(store.products, li) }}</div>
-                      <div class="text-caption text-medium-emphasis">SKU {{ li.sku }}</div>
+                      <div class="text-caption text-medium-emphasis">{{ li.sku }}</div>
+                      <template v-if="!isVisible('qty')">
+                        <div class="text-body-2 fd-num">{{ packedLine(li).qty }} × {{ money(packedLine(li).unitPrice) }}</div>
+                        <div class="text-caption text-medium-emphasis">{{ lineLocation(li) }}</div>
+                      </template>
                     </div>
                   </div>
                 </td>
-                <td class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
-                <td class="text-end fd-num">{{ packedLine(li).qty }}</td>
-                <td>{{ item.savedAs ? store.pickedFrom(order, li) : item.location }}</td>
+                <td v-if="isVisible('price')" class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
+                <td v-if="isVisible('qty')" class="text-end fd-num">{{ packedLine(li).qty }}</td>
+                <td v-if="isVisible('location')">{{ lineLocation(li) }}</td>
                 <td class="text-end text-no-wrap font-weight-medium fd-num">{{ lineAmount(li) }}</td>
               </tr>
             </tbody>

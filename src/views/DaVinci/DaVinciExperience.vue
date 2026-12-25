@@ -18,9 +18,10 @@ import DvVisitorWelcome from '@/components/copilot/DvVisitorWelcome.vue'
 import DvWidgetDraftCard from '@/components/copilot/DvWidgetDraftCard.vue'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import type { DvCardDescriptor, DvIntentResult, DvQuickReply } from '@/composables/useDaVinciIntents'
-import { geminiHistory, makeId } from '@/davinci/conversation'
+import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
 import { describeBrowser } from '@/davinci/browserName'
 import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor, tourGreetingFor } from '@/davinci/greeting'
+import { catalogLines } from '@/davinci/catalogLine'
 import { isSignOff } from '@/davinci/phrases'
 import { useDaVinciResponder, type DvAssistantTurn, type DvFlowResponse } from '@/composables/useDaVinciResponder'
 import {
@@ -33,7 +34,9 @@ import {
   type SetupOnboardingResponse,
 } from '@/composables/useDaVinciSetupOnboarding'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
+import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
+import { useKeptFocus } from '@/composables/useKeptFocus'
 import {
   useCopilotStore,
   type CampaignOnboardingProps,
@@ -47,6 +50,7 @@ import { useDaVinciSetupStore, type SetupEntry } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { dashboardTipSeen, markDashboardTipSeen } from '@/visitor/dashboardTip'
+import { samePerson } from '@/visitor/visitorName'
 import { markStartChosen, startChosen } from '@/visitor/startChoice'
 import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 
@@ -261,6 +265,24 @@ const stageHint = computed(() => {
   return voice.sttSupported ? 'Tap to talk' : 'Voice input is not available in this browser. Type below.'
 })
 
+/** The state of the conversation in words, read out as it changes. Answers are announced by the thread itself. */
+const stateSaid = computed(() => {
+  if (voice.state.value === 'listening') return 'Listening'
+  if (voice.state.value === 'thinking') return 'Thinking'
+  if (voice.state.value === 'speaking') return ''
+  return hasThread.value && !liveActive.value ? 'Not listening' : ''
+})
+
+// A browser that keeps nothing (storage full or blocked): said once, not found out after a refresh.
+const { cannotKeep } = useDaVinciHistory()
+watch(cannotKeep, (say) => {
+  if (say) pushToast({ tone: 'warning', title: 'This browser can’t keep our conversation', sub: 'It will be gone when you refresh or close this page.' })
+}, { immediate: true })
+
+// Interrupt, End conversation and the starters go away as they are pressed: the keyboard goes on to the microphone.
+const page = ref<HTMLElement | null>(null)
+useKeptFocus(page, () => page.value?.querySelector<HTMLElement>('.dvx__centermic:enabled, .dvx__input'))
+
 /**
  * Brings the newest message into view from its START. Scrolling to the very bottom hid a reply's own
  * sentence above a tall card (a revenue reply showed the chart's lower half and nothing else on a laptop
@@ -279,6 +301,32 @@ function scrollThread() {
     thread.scrollTo({ top, behavior: 'smooth' })
   })
 }
+
+// An answer shows from its first line, so a tall card's button ("Select Add widget…") can be under the fold of the
+// thread: said, and one press away.
+const moreBelow = ref(false)
+function lookBelow() {
+  const thread = threadEl.value
+  moreBelow.value = !!thread && thread.scrollHeight - thread.clientHeight - thread.scrollTop > 48
+}
+function showMore() {
+  const thread = threadEl.value
+  thread?.scrollBy({ top: thread.clientHeight * 0.8, behavior: 'smooth' })
+}
+let threadSize: ResizeObserver | null = null
+watch(threadEl, (thread) => {
+  threadSize?.disconnect()
+  if (!thread || typeof ResizeObserver === 'undefined') return lookBelow()
+  threadSize = new ResizeObserver(lookBelow) // a chart draws itself after the answer has landed
+  threadSize.observe(thread)
+  for (const turn of thread.children) threadSize.observe(turn)
+})
+watch(() => messages.value.length, () => nextTick(() => {
+  const last = threadEl.value?.lastElementChild
+  if (last) threadSize?.observe(last)
+  lookBelow()
+}))
+onBeforeUnmount(() => threadSize?.disconnect())
 
 type ExperienceResponse = CampaignOnboardingResponse | DvIntentResult | SetupOnboardingResponse
 
@@ -318,17 +366,36 @@ function setupCardFor(message: ChatMessage): SetupOnboardingProps | null {
 let generation = 0
 let replyAbort: AbortController | null = null
 
-/** Generate + render a reply; speak it (awaiting in live mode so the loop waits for TTS). */
-async function respond(text: string, { awaitSpeech = false } = {}) {
-  if (disposed) return
-  const gen = ++generation
-  const epoch = copilot.threadEpoch
-  replyAbort?.abort()
+interface Turn {
+  text: string
+  turnId: string
+  /** The conversation it was asked in. */
+  home: ReturnType<typeof copilot.home>
+}
+
+/** An answer is being worked out. What is sent meanwhile waits its turn: it used to drop the first question, or itself. */
+let working = false
+let waiting: Turn[] = []
+/** Each run of the conversation takes a number: one that a newer message has taken over neither speaks nor listens. */
+let talk = 0
+/** The conversation was ended while an answer was on its way: the answer still lands, and is not spoken. */
+let hushed = false
+
+/** Puts the merchant's words on screen at once. */
+function showTurn(text: string): Turn {
   const turnId = makeId('u')
   messages.value.push({ id: turnId, role: 'user', text })
   chatMode.value = true
   inputText.value = ''
   scrollThread()
+  return { text, turnId, home: copilot.home() }
+}
+
+/** Works out one answer and shows it. Returns what to say aloud, or null when there is nobody to say it to. */
+async function respond({ text, turnId, home }: Turn): Promise<string | null> {
+  const gen = ++generation
+  const epoch = copilot.threadEpoch
+  replyAbort?.abort()
 
   voice.setThinking(true)
   // Small pacing floor so a cached/canned reply doesn't pop in jarringly. Trimmed from
@@ -348,9 +415,8 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
     const controller = plan.lane === 'gemini' ? new AbortController() : null
     replyAbort = controller
     try {
-      turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal })
+      turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal, handOverProducts: true })
     } catch {
-      if (gen !== generation || epoch !== copilot.threadEpoch) return // superseded (New chat / another conversation) — never lands
       turn = responder.offlineTurn()
     } finally {
       // Only this turn's controller: a stale finally must not null a newer turn's.
@@ -360,37 +426,78 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
     flowResponse = flow.response
   }
   await minDelay
-  if (gen !== generation || epoch !== copilot.threadEpoch) return
+  if (copilot.isElsewhere(home)) {
+    if (turn) copilot.land(home, turn.message) // another account, or another conversation, is on screen: the answer stays with the question
+    return null
+  }
+  if (gen !== generation || epoch !== copilot.threadEpoch) return null
   if (disposed) {
     // Left mid-reply: the answer belongs to the thread it was asked in, so it lands — but silently
     // (no speech, no mic, no navigation).
     notices.forEach((notice) => appendAssistantResponse(notice))
     if (flowResponse) appendAssistantResponse(flowResponse)
-    else if (turn) messages.value.push(turn.message)
-    return
+    else if (turn) copilot.land(home, turn.message)
+    return null
   }
 
   voice.setThinking(false)
   notices.forEach((notice) => appendAssistantResponse(notice))
-  let speech: string
   if (flowResponse) {
     appendAssistantResponse(flowResponse)
-    speech = flowResponse.speech ?? flowResponse.reply
+    const speech = flowResponse.speech ?? flowResponse.reply
     if ('exitToDashboard' in flowResponse && flowResponse.exitToDashboard) {
       captionText.value = speech
       exitSetupToDashboard()
-      return
+      return null
     }
-  } else {
-    const landed = turn!
-    messages.value.push(landed.message)
-    chatMode.value = true
-    scrollThread()
-    speech = landed.speech
+    return speech
   }
-  captionText.value = speech
-  if (awaitSpeech) await voice.speak(speech)
-  else void voice.speak(speech)
+  const landed = turn!
+  messages.value.push(landed.message)
+  chatMode.value = true
+  scrollThread()
+  return landed.speech
+}
+
+/** "I'm done", to a setup task or a campaign check that asked to be told so: no goodbye. */
+const reportsDone = (text: string): boolean =>
+  /\b(?:done|finished)\b/i.test(text) && (setupStore.isEngagedFor(accountId.value) || onboarding.isEngagedFor(accountId.value))
+
+/**
+ * The conversation: answers what was asked, then whatever was sent meanwhile, says the last answer aloud, and in a
+ * hands-free session listens again. The one place that opens the microphone after an answer, so it is never open
+ * while Da Vinci speaks.
+ */
+async function converse(first: Turn) {
+  const run = ++talk
+  hushed = false
+  loopToken++ // the listen under way is over
+  voice.abortListening()
+  voice.cancelSpeech() // and so is the answer being spoken: it is not talked over while the next is worked out
+  let turn: Turn | undefined = first
+  while (turn) {
+    // It waited, and another conversation was begun meanwhile: it is not asked there.
+    if (copilot.isElsewhere(turn.home)) return
+    if (isSignOff(turn.text) && !reportsDone(turn.text)) {
+      if (!waiting.length) return signOff(run)
+      turn = waiting.shift() // "that's all", and then one more thing
+      continue
+    }
+    working = true
+    let speech: string | null
+    try {
+      speech = await respond(turn)
+    } finally {
+      if (run === talk) working = false
+    }
+    if (run !== talk) return
+    turn = waiting.shift()
+    if (turn || disposed || hushed || speech === null) continue // on screen; what comes after it is what is heard
+    captionText.value = speech
+    await voice.speak(speech)
+    if (run !== talk) return
+  }
+  if (!disposed && liveActive.value) void armListening()
 }
 
 /** Typed / quick-reply turn. In live mode it interjects, then resumes the listen loop. */
@@ -399,21 +506,10 @@ function sendText(raw: string) {
   const text = raw.trim()
   if (!text) return
   audioBlocked.value = false // this click or key press is the one the browser was waiting for
-  if (liveActive.value) {
-    loopToken++ // supersede the in-flight listen so its continuation bails
-    voice.abortListening()
-    void (async () => {
-      await respond(text, { awaitSpeech: true })
-      if (liveActive.value) void armListening()
-    })()
-  } else {
-    // One reply at a time: while an answer is still being worked out, the composer keeps what was typed.
-    if (voice.state.value === 'thinking') return
-    // Typing over a spoken reply (or the greeting) interrupts it, as the live session does — Send used to
-    // be disabled until Da Vinci had finished talking, with nothing to say why.
-    voice.cancelSpeech()
-    void respond(text)
-  }
+  greetRun++ // a greeting on its way gives way
+  const turn = showTurn(text)
+  if (working) waiting.push(turn)
+  else void converse(turn)
 }
 
 function onSend() {
@@ -421,13 +517,17 @@ function onSend() {
 }
 
 function onQuickReply(value: string) {
+  // The second click of a double-click: that question is on screen and being answered.
+  if (working && messages.value[messages.value.length - 1]?.text === value) return
   sendText(value)
 }
 
 function prepareOnboardingSession() {
   if (setupEntry.value) setupStore.begin(accountId.value, { entry: setupEntryKind() })
-  else onboarding.begin(accountId.value)
-  copilot.beginOnboarding(accountId.value)
+  else {
+    onboarding.begin(accountId.value)
+    copilot.beginOnboarding(accountId.value)
+  }
 }
 
 /** First flow turn — guided setup on the primary arrival, campaign wizard on back-compat links. */
@@ -445,6 +545,7 @@ function appendGreeting() {
 }
 
 function continueByTyping() {
+  talk++ // the greeting being said, and the question that would follow it
   prepareOnboardingSession()
   endLive()
   copilot.setReadAloud(false)
@@ -460,6 +561,9 @@ function continueByTyping() {
 
 async function enableVoiceOnboarding() {
   if (disposed) return
+  const run = ++talk
+  /** A press, a typed message or New chat took over: what is left of this neither speaks nor listens. */
+  const over = () => disposed || run !== talk
   prepareOnboardingSession()
   voiceRecoveryMessage.value = ''
   copilot.setReadAloud(true)
@@ -472,15 +576,16 @@ async function enableVoiceOnboarding() {
   const greeting = appendGreeting()
   captionText.value = greeting
   await voice.playChime('open')
-  if (disposed) return
+  if (over()) return
   await voice.speak(greeting)
-  if (disposed) return
+  if (over()) return
+  // From here the conversation is hands-free: a goal pressed while the question is said is answered, and then heard.
+  liveActive.value = voice.sttSupported
   const response = startFlowResponse('voice')
   appendAssistantResponse(response)
   captionText.value = response.speech ?? response.reply
   await voice.speak(response.speech ?? response.reply)
-  if (disposed || !voice.sttSupported) return
-  liveActive.value = true
+  if (over() || !liveActive.value) return
   void armListening()
 }
 
@@ -559,22 +664,16 @@ async function armListening(silent = false) {
     return
   }
   cutShort = 0
-  if (isSignOff(text)) {
-    await signOff(text)
-    return
-  }
-  await respond(text, { awaitSpeech: true })
-  if (!disposed && myToken === loopToken && liveActive.value) void armListening()
+  void converse(showTurn(text))
 }
 
 /** "Thanks, that's all" ends a hands-free session the way it ends a call: a short goodbye, then the mic closes. */
-async function signOff(text: string) {
+async function signOff(run: number) {
   const reply = 'Anytime. I’m here when you need me.'
-  messages.value.push({ id: makeId('u'), role: 'user', text })
   appendAssistantResponse({ intent: 'fallback', reply, speech: reply, cards: [] })
   captionText.value = reply
   await voice.speak(reply)
-  if (!disposed) endLive()
+  if (!disposed && run === talk) endLive()
 }
 
 /** Tap to begin a hands-free conversation. */
@@ -583,18 +682,31 @@ function startLive() {
   if (liveActive.value) return
   voiceRecoveryMessage.value = ''
   cutShort = 0
+  greetRun++ // a greeting on its way, or being said, gives way: the microphone never opens over Da Vinci's voice
+  hushed = false
   liveActive.value = true
+  if (working) return // it listens once that answer has been given
+  talk++
+  voice.cancelSpeech()
   void armListening()
 }
 
-function endLive() {
+/** Interrupt: stops the voice. In a hands-free session, and over the greeting that opens one, it listens at once. */
+function interrupt() {
+  if (!liveActive.value && !hasThread.value && voice.sttSupported) startLive()
+  else voice.cancelSpeech()
+}
+
+/** `quietly`: without the closing chime, when the page is being left. */
+function endLive({ quietly = false } = {}) {
   const wasLive = liveActive.value
   liveActive.value = false
   loopToken++ // any in-flight listen continuation bails
+  hushed = true // an answer on its way lands on screen, and is not spoken into a conversation that is over
   voice.abortListening()
   voice.cancelSpeech()
-  voice.setThinking(false)
-  if (wasLive) void voice.playChime('close') // comm channel signs off
+  if (!working) voice.setThinking(false)
+  if (wasLive && !quietly) void voice.playChime('close') // comm channel signs off
 }
 
 /** Primary live control: interrupt while speaking, otherwise end the conversation. */
@@ -671,8 +783,8 @@ async function autoGreet() {
     }
     // Headroom for the voices gate (≤700ms) + one watchdog retry (450ms) before giving up. A greeting by
     // name has no clip to hand: it comes from the voice service, whose first sound takes about two
-    // seconds, and is said by the browser's own voice when that service does not answer.
-  }, greetingText.value === GUEST_GREETING ? 2400 : 5000)
+    // seconds, and is said by the browser's own voice when that service has not answered within four.
+  }, greetingText.value === GUEST_GREETING ? 2400 : 6500)
 }
 
 /** The greeting was heard to its end: open the mic, and it is now the moment for the dashboard tip. */
@@ -863,9 +975,19 @@ async function startGreeting({ offerOnBlock = false } = {}) {
 
 // ── The first screen's two ways in, and "Not you?" ────────────────────────────
 
+/** The name that "Not you?" was pressed on, until the next one is given. */
+let askedAgain = ''
+
 /** Keeps who the visitor is: the name the first screen sent. It needs one for either way in. */
 function keepVisitor(name: string): boolean {
   if (!profile.setName(name)) return false
+  // Someone else: the conversation on screen is not theirs. It stays in the history. A corrected spelling keeps it.
+  if (askedAgain && !samePerson(askedAgain, name)) {
+    dropWork()
+    intents.reset()
+    copilot.resetConversation()
+  }
+  askedAgain = ''
   markStartChosen()
   // The first screen offered the application already: the "New here?" tip that points at it would repeat it.
   markDashboardTipSeen()
@@ -924,6 +1046,7 @@ function reopenNamePrompt() {
   captionText.value = ''
   greetingPrefetch = null
   closeTipForNow()
+  askedAgain = profile.isGuest ? '' : profile.displayName
   profile.clearName()
   greetingStatus.value = 'waiting for a name'
   namePromptOpen.value = true
@@ -1008,8 +1131,7 @@ function appendAndSpeak(response: ExperienceResponse) {
 function exitSetupToDashboard() {
   endLive()
   copilot.queueResume('I’m here if you need me — the Get Started guide in the sidebar has your full setup list.')
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }
 
@@ -1021,8 +1143,7 @@ function openSetupRoute(routeName: string, action: string) {
     ? setupHandoffFollowText(setupOnboarding.currentTask.value)
     : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.'
   copilot.queueResume(followText)
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push(setupOnboarding.destinationOf(action, routeName, accountId.value))
 }
 
@@ -1046,8 +1167,7 @@ function openProductRoute(routeName: string) {
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId.value, { routeName })
   copilot.queueResume('I’m still with you. Complete this step, then return here and I’ll check your campaign readiness again.')
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({ name: routeName, params: { accountId: accountId.value }, query: { source: 'davinci' } })
 }
 
@@ -1055,11 +1175,10 @@ function reviewDraft(draftId: number) {
   const refused = intents.refusal('CreateCampaign')
   if (refused) return void pushToast(refused)
   endLive()
-  onboarding.markHandoff()
+  onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId.value, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({
     name: 'CreateCampaign',
     params: { accountId: accountId.value },
@@ -1067,29 +1186,34 @@ function reviewDraft(draftId: number) {
   })
 }
 
-function onOnboardingAction(action: string) {
+function onOnboardingAction(action: string, readiness: CampaignOnboardingProps) {
+  const pressed = { accountId: accountId.value, brief: readiness.brief, draftId: readiness.draftId }
   if (action === 'continue-draft') {
-    const response = campaignOnboarding.createDraft()
+    const response = campaignOnboarding.createDraft(pressed)
     appendAndSpeak(response)
     const card = response.cards?.find((item) => item.type === 'campaign')
     if (card?.type === 'campaign' && card.props.draftId) {
+      readiness.draftId = card.props.draftId // pressed again, it is this draft, not a second one
       trackDaVinciOnboardingEvent('draft_created', accountId.value, { draftId: card.props.draftId })
     }
     return
   }
   if (action === 'change-brief') {
     trackDaVinciOnboardingEvent('brief_corrected', accountId.value)
-    appendAndSpeak(campaignOnboarding.changeBrief())
+    appendAndSpeak(campaignOnboarding.changeBrief(pressed))
     return
   }
   if (action.startsWith('open-')) {
-    const routeName = campaignOnboarding.routeForAction(action)
+    const routeName = campaignOnboarding.routeForAction(action, readiness.items)
     if (routeName) openProductRoute(routeName)
   }
 }
 
 function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
+  if (payload.card.type === 'insight' && payload.card.props.ask) return sendText(payload.card.props.ask)
   if (payload.card.type === 'campaign') {
+    const { brief, draftId: ofCard } = payload.card.props
+    const pressed = { accountId: accountId.value, brief, draftId: ofCard }
     if (payload.action === 'review-draft') {
       if (payload.card.props.draftId) {
         reviewDraft(payload.card.props.draftId)
@@ -1098,7 +1222,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
       // A campaign card with no draft id can only come from a restored snapshot
       // predating the real-draft flow. Create the draft instead of reporting a
       // success that never happened.
-      const draft = campaignOnboarding.createDraft()
+      const draft = campaignOnboarding.createDraft(pressed)
       const draftId = draft.cards?.find((card) => card.type === 'campaign')?.props.draftId
       if (draftId) reviewDraft(draftId)
       else appendAndSpeak(draft)
@@ -1106,7 +1230,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
     }
     if (payload.action === 'change-brief') {
       trackDaVinciOnboardingEvent('brief_corrected', accountId.value)
-      appendAndSpeak(campaignOnboarding.changeBrief())
+      appendAndSpeak(campaignOnboarding.changeBrief(pressed))
       return
     }
   }
@@ -1114,7 +1238,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // there leaves it. Da Vinci goes along, docked beside the page it opens, and says where they are.
   const destination = intents.cardDestination(payload.card, payload.action)
   if (destination && !('refused' in destination)) {
-    handOffTo(destination.to, destination.line)
+    handOffTo(destination.to, destination.line, destination.prompt)
     return
   }
   // A tour leaves this page too, as its own Start button does.
@@ -1122,29 +1246,48 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // Shared with the drawer: creates the segment / copies the draft and navigates, then reports
   // what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
-    if (toast) pushToast(toast)
+    if (!toast) return
+    // "Open product editor" leaves this page, and a toast is left behind with it: Da Vinci comes along and says it there.
+    const left = payload.card.type === 'content' && payload.action === 'use' && !toast.tone
+    if (!left) return void pushToast(toast)
+    endLive({ quietly: true })
+    copilot.queueResume([toast.title, toast.sub].filter(Boolean).join('. '))
+    copilot.openBeside()
   })
 }
 
 /** Leaves for a page of the app with Da Vinci docked beside it: the queued line is said on arrival. */
-function handOffTo(to: RouteLocationRaw, line: string) {
-  endLive()
-  copilot.queueResume(line)
-  copilot.setWidthMode('panel')
-  copilot.open()
-  void router.push(to)
+function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
+  // Da Vinci's own full page holds the same conversation: nothing goes along, and no drawer waits for the page after it.
+  if (router.resolve(to).name === 'DaVinciCopilot') {
+    endLive({ quietly: true })
+    void router.push(to)
+    return
+  }
+  endLive({ quietly: true })
+  if (!prompt) copilot.queueResume(line)
+  copilot.openBeside()
+  // Asked again there, once the page is on screen: its answer belongs to that page.
+  void router.push(to).then(() => { if (prompt) copilot.openWithPrompt(prompt) })
+}
+
+/** A reply still being worked out is let go: it lands in the conversation it was asked in, not in a fresh one. */
+function dropWork() {
+  generation++
+  replyAbort = null // it goes on there, and the next question must not stop it
+  talk++
+  waiting = []
+  working = false
 }
 
 function newChat() {
-  generation++ // a reply still being worked out must not land in the fresh thread
-  replyAbort?.abort()
+  dropWork()
   endLive()
   intents.reset()
   copilot.resetConversation()
   if (setupEntry.value) {
     setupStore.reset(accountId.value)
     setupStore.begin(accountId.value, { restart: true, entry: setupEntryKind() })
-    copilot.beginOnboarding(accountId.value)
   } else if (campaignEntry.value) {
     onboarding.reset(accountId.value)
     // Only the guided first-campaign arrival starts over at its welcome screen. A brief that began with
@@ -1163,6 +1306,7 @@ function newChat() {
 
 /** "Go to dashboard" and Esc leave for the dashboard, the page most people came from, not the Da Vinci landing page. */
 function exitExperience() {
+  endLive({ quietly: true }) // silent now, not when the next page has loaded
   markDashboardTipSeen() // going there is what the tip asked for
   router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }
@@ -1192,6 +1336,7 @@ function onKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
+  if (hasThread.value) scrollThread() // arriving with a conversation shows its latest message, not its first
   for (const type of GESTURE_EVENTS) document.addEventListener(type, unlockOnGesture, true)
   if (showDebug.value) {
     void refreshDebug()
@@ -1204,23 +1349,10 @@ onMounted(() => {
   // Warm the HTTP cache for the session earcons (decode happens on first playChime).
   void fetch('/davinci/chime-open.wav').catch(() => {})
   void fetch('/davinci/chime-close.wav').catch(() => {})
-  // Seed every pre-baked canned reply line (scripts/bake-lines.mjs) the same way, so
-  // deterministic replies speak instantly too. Missing manifest ⇒ lines just stream.
-  void (async () => {
-    try {
-      const resp = await fetch('/davinci/lines/manifest.json')
-      if (!resp.ok) return
-      const entries = (await resp.json()) as Array<{ text: string; file: string }>
-      for (const entry of entries) void voice.prefetchSpeech(entry.text, `/davinci/lines/${entry.file}`)
-    } catch {
-      /* optional asset — canned lines fall back to streaming synth */
-    }
-  })()
   if (route.query.onboarding === 'setup') {
     // Guided setup arrival — the primary post-signup / post-checkout flow.
     trackDaVinciOnboardingEvent('onboarding_viewed', accountId.value)
     const session = setupStore.begin(accountId.value, { entry: setupEntryKind() })
-    copilot.beginOnboarding(accountId.value)
     // Voice-first signup handoff: the mic was already granted and audio unlocked
     // in this document, so skip the welcome screen and start speaking.
     // If the unlock probe fails we fall through to the normal welcome — never a dead end.
@@ -1299,7 +1431,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="dvx" :data-orb-state="voice.state.value" :data-live="liveActive">
+  <div ref="page" class="dvx" :data-orb-state="voice.state.value" :data-live="liveActive">
     <!-- Diagnostic overlay (append ?debug=1) — voice path visibility without DevTools -->
     <div v-if="showDebug" class="dvx__debug">
       <div><strong>Da Vinci voice debug</strong></div>
@@ -1365,7 +1497,6 @@ onBeforeUnmount(() => {
           size="small"
           variant="text"
           :aria-label="voice.muted.value ? 'Turn voice on' : 'Turn voice off'"
-          :aria-pressed="!voice.muted.value"
           @click="voice.setMuted(!voice.muted.value)"
         >
           <v-icon size="18">{{ voice.muted.value ? 'volume-x' : 'volume-2' }}</v-icon>
@@ -1402,6 +1533,8 @@ onBeforeUnmount(() => {
       :style="tipClear > 0 ? { '--dvx-tip-clear': `${tipClear}px` } : undefined"
       :inert="settling"
     >
+      <h1 v-if="!namePromptOpen && !welcomeVisible && !(startShowing && startVariant === 'welcome')" class="d-sr-only">Da Vinci</h1>
+
       <!-- The link's first screen: a name, and a choice. Talk to Da Vinci starts the greeting; Open Maropost leaves. -->
       <DvVisitorWelcome
         v-if="namePromptOpen"
@@ -1489,7 +1622,7 @@ onBeforeUnmount(() => {
 
       <!-- Conversation thread -->
       <div v-if="!welcomeVisible && !namePromptOpen && hasThread" class="dvx__thread-shell dv-glass-field">
-        <section ref="threadEl" class="dvx__thread" aria-live="polite">
+        <section ref="threadEl" class="dvx__thread" :class="{ 'dvx__thread--more': moreBelow }" aria-live="polite" @scroll.passive="lookBelow">
         <div
           v-for="msg in messages"
           :key="msg.id"
@@ -1502,7 +1635,9 @@ onBeforeUnmount(() => {
             class="dvx__steps"
             :steps="msg.toolSteps.map((label) => ({ label, status: 'done' as const }))"
           />
-          <p class="dvx__msg">{{ msg.text }}</p>
+          <p v-if="msg.text" class="dvx__msg">{{ msg.text }}</p>
+          <!-- Product drafts are worked on in the drawer, beside the product form: here they are a line. -->
+          <p v-for="line in catalogLines(msg)" :key="line" class="dvx__msg">{{ line }}</p>
           <div v-if="draftSetFor(msg)" class="dvx__drafts">
             <p v-if="draftSetFor(msg)?.rationale" class="dvx__rationale">{{ draftSetFor(msg)?.rationale }}</p>
             <DvWidgetDraftCard
@@ -1510,6 +1645,7 @@ onBeforeUnmount(() => {
               :key="`${msg.id}-${idx}`"
               :account-id="accountId"
               :dashboard-id="responder.target.dashboard.value?.id ?? ''"
+              :named-dashboard-id="draftSetFor(msg)?.dashboardId"
               :draft="draft"
               :note="draftSetFor(msg)?.notes?.[idx] ?? null"
               :added="draftSetFor(msg)?.added?.[idx] ?? null"
@@ -1526,7 +1662,7 @@ onBeforeUnmount(() => {
             v-if="onboardingCardFor(msg)"
             v-bind="onboardingCardFor(msg)!"
             class="dvx__cards"
-            @action="onOnboardingAction"
+            @action="onOnboardingAction($event, onboardingCardFor(msg)!)"
           />
           <DvSetupOnboardingCard
             v-if="setupCardFor(msg)"
@@ -1534,7 +1670,7 @@ onBeforeUnmount(() => {
             class="dvx__cards"
             @action="onSetupAction"
           />
-          <div v-if="intentCardsFor(msg)?.quickReplies?.length" class="dvx__quick">
+          <div v-if="intentCardsFor(msg)?.quickReplies?.length && repliesLive(messages, msg)" class="dvx__quick">
             <button
               v-for="reply in intentCardsFor(msg)!.quickReplies"
               :key="reply.value"
@@ -1548,6 +1684,10 @@ onBeforeUnmount(() => {
           </div>
         </div>
         </section>
+        <button v-if="moreBelow" type="button" class="dvx__live-btn dvx__more" @click="showMore">
+          <v-icon size="16">chevron-down</v-icon>
+          More below
+        </button>
       </div>
 
       <!-- Focal voice control — small mic centered in the orb -->
@@ -1574,8 +1714,11 @@ onBeforeUnmount(() => {
             Voice input needs Chrome, Edge or Safari — you can type below
           </v-tooltip>
         </button>
+        <!-- What the hint shows, for a screen reader: the state only, not every word being heard. -->
+        <p class="d-sr-only" role="status">{{ stateSaid }}</p>
         <p
           class="dvx__hint"
+          aria-hidden="true"
           :class="{
             'dvx__hint--live': liveActive && voice.state.value === 'listening',
             'dvx__hint--caption': (voice.state.value === 'speaking' && !!captionText) || mutedStart,
@@ -1605,12 +1748,12 @@ onBeforeUnmount(() => {
         <p v-else-if="voice.muted.value" class="dvx__mic-notice text-caption text-medium-emphasis mb-0" role="status">
           Voice is off, so Da Vinci won’t speak. Switch it on at the top right.
         </p>
-        <div v-if="liveActive" class="dvx__live-controls">
-          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="voice.cancelSpeech()">
+        <div v-if="liveActive || voice.state.value === 'speaking'" class="dvx__live-controls">
+          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="interrupt">
             <v-icon size="16">square</v-icon>
             Interrupt
           </button>
-          <button type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive">
+          <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
             <v-icon size="16">x</v-icon>
             End conversation
           </button>
@@ -1631,7 +1774,7 @@ onBeforeUnmount(() => {
             type="submit"
             class="dvx__iconbtn dvx__iconbtn--send"
             aria-label="Send"
-            :disabled="!inputText.trim() || (!liveActive && voice.state.value === 'thinking')"
+            :disabled="!inputText.trim()"
           >
             <v-icon size="18">arrow-up</v-icon>
             <v-tooltip activator="parent" location="top">Send</v-tooltip>
@@ -1860,6 +2003,19 @@ onBeforeUnmount(() => {
   min-height: 0;
   max-height: 52vh;
   display: flex;
+  position: relative;
+}
+
+/* More of the thread is under its lower edge: it fades out there, with the way down on top. */
+.dvx__thread--more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mp-space-64)), transparent);
+}
+
+.dvx__more {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
 }
 
 .dvx__thread {
@@ -1901,6 +2057,7 @@ onBeforeUnmount(() => {
 }
 
 .dvx__msg {
+  overflow-wrap: anywhere; /* a pasted web address wraps instead of widening the thread */
   font-size: var(--mp-fontSize-14);
   line-height: 1.55;
   max-width: 90%;
@@ -2005,6 +2162,9 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--mp-space-6);
   margin: 0;
+  padding: var(--mp-space-2) var(--mp-space-10);
+  border-radius: var(--mp-radius-full);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
   color: var(--dv-text-secondary);
   font-size: var(--mp-fontSize-13);
 }
@@ -2098,6 +2258,10 @@ onBeforeUnmount(() => {
   color: var(--dv-text-secondary);
   min-height: 14px;
   max-width: min(440px, 88vw);
+  /* The caption's soft wash, because the orb's ring runs behind it on a phone. */
+  padding: var(--mp-space-4) var(--mp-space-10);
+  border-radius: var(--mp-radius-full);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
   transition: color 0.3s;
 }
 
@@ -2126,9 +2290,14 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(8px);
 }
 
-/* A line about the microphone: kept to the hint's measure so it wraps instead of running across the orb. */
+/* A line about the microphone: kept to the hint's measure so it wraps, and on the caption's soft wash, because the
+   orb's ring runs behind it. */
 .dvx__mic-notice {
   max-width: min(440px, 88vw);
+  padding: var(--mp-space-6) var(--mp-space-12);
+  border-radius: var(--mp-radius-12);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
+  backdrop-filter: blur(8px);
 }
 
 /* ─── Live conversation controls ──────────────────────────────────────────── */
@@ -2228,7 +2397,7 @@ onBeforeUnmount(() => {
 
 .dvx__input::placeholder {
   color: var(--dv-text-secondary);
-  opacity: 0.75;
+  opacity: 1;
 }
 
 .dvx__iconbtn {
@@ -2342,6 +2511,21 @@ onBeforeUnmount(() => {
   to {
     transform: none;
     opacity: 1;
+  }
+}
+
+/* A window with little height (200% zoom, a phone held sideways): only the conversation gave way, down to one line.
+   Here it keeps room for an answer and the page scrolls. */
+@media (max-height: 600px) {
+  .dvx__center {
+    justify-content: safe center;
+    overflow: hidden auto;
+    padding-top: var(--mp-space-80);
+  }
+
+  .dvx__thread-shell {
+    flex: 0 0 auto;
+    max-height: max(52vh, var(--mp-component-state-minHeight));
   }
 }
 

@@ -5,23 +5,35 @@ import { goalOptions, type JourneyGoal } from '@/composables/useJourneyGenerator
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
+import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
+import { answerJob, jobAsked } from '@/davinci/jobs/ask'
+import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
+import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
+import type { CampaignBrief } from '@/stores/useDaVinciOnboarding'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } from '@/stores/useCopilot'
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { BUSINESS } from '@/business/profile'
 import { describeModel, type SegmentBuilderModel } from '@/segments/model'
-import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupDays, groupValues, startOfDay } from '@/stores/dashboards/period'
+import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupValues, startOfDay } from '@/stores/dashboards/period'
 import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
 import { templateById } from '@/stores/journeyFlowData'
 import { templateSetupById } from '@/stores/journeyTemplateSetup'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { isTextCampaign } from '@/davinci/campaignBrief'
 import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
-import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
-import { displayName, matchProductName } from '@/davinci/productMatch'
-import { revenuePeriod } from '@/davinci/revenuePeriod'
+import { detectEngineKey, detectEnginePage, detectJourneyGoal, emailsAsked, journeyTheme, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
+import { displayName, matchProductName, productAsked } from '@/davinci/productMatch'
+import { chartPoints } from '@/davinci/revenueChart'
+import { revenuePeriod, type RevenuePeriod } from '@/davinci/revenuePeriod'
+import { moneyAsked, type MoneyFigure } from '@/davinci/moneyAsked'
+import { revenueSource } from '@/davinci/revenueSource'
+import type { LineKey } from '@/profit/statement'
+import { useProfitStore } from '@/stores/useProfit'
+import { useRefundsStore } from '@/stores/useRefunds'
 import { isoDate } from '@/segments/describedDates'
 import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
 import { PLACES, placeById, type Place } from '@/davinci/places'
@@ -61,6 +73,8 @@ export type DvCardDescriptor =
         status?: string
         draftId?: number
         remaining?: string[]
+        /** The brief it was made from: what "Change brief" starts from. */
+        brief?: CampaignBrief
       }
     }
   | {
@@ -111,14 +125,22 @@ export type DvCardDescriptor =
         severity?: 'info' | 'warning' | 'success' | 'error'
         icon?: string
         actionLabel?: string
-        /** Where the action button goes (route name, resolved with the current account). */
+        /** Where the action button goes: a place's id in src/davinci/places.ts. */
+        placeId?: string
+        /** Where it went before places were offered: a route name, on a card of an older conversation. */
         routeName?: string
+        /** The button drafts this product in Products, with Da Vinci beside it. */
+        newProduct?: string
+        /** The button asks this again: the advisor could not be reached. */
+        ask?: string
       }
     }
   /** The way to a page: one place, or the two that fit as well as each other. */
   | { type: 'place'; props: { places: DvPlaceRef[] } }
   /** Guided tours to start: the one asked about, or all of them. */
   | { type: 'tours'; props: { tours: DvTourRef[] } }
+  /** Something found, or something to do in the account, with its one button (DvJobCard). */
+  | { type: 'job'; props: JobCardProps }
 
 /** A place as a card shows it. Plain data, so it reads the same after the conversation is restored. */
 export interface DvPlaceRef {
@@ -170,12 +192,13 @@ export interface DvIntentResult {
   steps?: string[]
   /** The campaign wizard's readiness card, when a request said enough to go straight to it. */
   onboardingCard?: CampaignOnboardingProps
+  /** The quick replies answer a question of a guided flow, so they end with it. */
+  bound?: boolean
+  /** The message written out by the advisor as a request for one of Da Vinci's own skills. */
+  request?: string
+  /** What it is about, for a short message after it (src/davinci/followOn.ts). */
+  about?: string
 }
-
-// ── Mock data (Maropost-flavored) ────────────────────────────────────────────
-// Data + speech templates live in dvIntentData.ts (imported above) — shared with
-// scripts/bake-lines.mjs so every canned speech line is pre-baked to audio whose
-// text matches the runtime string byte-for-byte (the text is the audio-cache key).
 
 /** What a segment can be made of, for a request that named nothing it can use. */
 const SEGMENT_CHIPS: DvQuickReply[] = [
@@ -196,6 +219,7 @@ export const INTENT_STEPS: Record<DvIntentKind, string[]> = {
   segment: ['Scan contacts', 'Assemble rules'],
   engine: ['Match engine to page'],
   journey: ['Match journey template'],
+  job: ['Look it up'],
   fallback: ['Consult Da Vinci brain'],
 }
 
@@ -211,6 +235,7 @@ export function useDaVinciIntents() {
   // full-page experience share one thread, so they share one slot.
   const { pendingSlot: pending } = storeToRefs(useCopilotStore())
   const campaignOnboarding = useDaVinciCampaignOnboarding()
+  const jobs = useDaVinciJobs()
   const commerce = useCommerceStore()
   const contacts = useContactsStore()
   const accounts = useAccountsStore()
@@ -226,6 +251,10 @@ export function useDaVinciIntents() {
    */
   function startCampaignDiscovery(audienceHint: string): DvIntentResult {
     if (refusal('CreateCampaign')) return placeAnswer(['marketing/campaigns/email-campaigns'])
+    // The brief is an email's. A text message used to come back as an email campaign without a word.
+    if (isTextCampaign(audienceHint)) {
+      return placeAnswer(['marketing/campaigns/sms-campaigns'], 'I can only draft email campaigns so far, so a text message starts on its own page.')
+    }
     const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
     const response = campaignOnboarding.requestCampaign(accountId, audienceHint)
 
@@ -236,8 +265,28 @@ export function useDaVinciIntents() {
       cards: response.cards ?? [],
       quickReplies: response.quickReplies,
       onboardingCard: response.onboardingCard,
+      bound: true,
       pending: null,
       steps: INTENT_STEPS.campaign,
+    }
+  }
+
+  /**
+   * A new product, asked for where the product form's cards are not drawn (the voice page): said to be
+   * something Da Vinci does, with a button that goes to Products and drafts it there. Null when this account
+   * has no Catalog Co-Pilot; the description in the chat is what it gets instead.
+   */
+  function productHandOver(request: string): DvIntentResult | null {
+    if (!useCatalogCopilotStore().ctaVisible) return null
+    if (refusal('ProductNew')) return placeAnswer(['products/products'])
+    const reply = 'I can draft that product. In Products I fill in the title, description, sizes and search listing for you to check, and nothing is saved until you save it.'
+    return {
+      intent: 'product',
+      reply,
+      speech: 'I can draft that for you in Products. Nothing is saved until you save it.',
+      cards: [{ type: 'insight', props: { headline: 'Draft it in Products', description: `“${request}”`, severity: 'info', icon: 'package-plus', actionLabel: 'Draft it in Products', newProduct: request } }],
+      pending: null,
+      steps: INTENT_STEPS.product,
     }
   }
 
@@ -298,12 +347,113 @@ export function useDaVinciIntents() {
     // No product named: the best seller is the one most worth a fresh description.
     const topName = productSales(commerce.orders)[0]?.name
     const bestSeller = commerce.products.find((entry) => entry.name === topName) ?? commerce.products[0]
+    // One named that the shop does not have: said, rather than a description of another product.
+    const asked = productAsked(text)
+    if (asked && bestSeller) {
+      const other = displayName(bestSeller.name)
+      const reply = `I couldn’t find “${asked}” in your products. Name one that is there, or tell me what it is and I’ll write from that.`
+      return {
+        intent: 'product', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.product,
+        quickReplies: [{ label: `Write one for ${other}`, value: `Write a product description for ${other}`, icon: 'package' }],
+      }
+    }
     if (bestSeller) {
       const title = displayName(bestSeller.name)
       return result(title, describe(bestSeller), `You didn’t name a product, so I drafted one for your best seller, “${title}”. Name another and I’ll write that instead.`, bestSeller.id)
     }
     const reply = 'There are no products in this catalogue yet. Add one in Products and I’ll draft its description.'
     return { intent: 'product', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.product }
+  }
+
+  /** How many calendar months a span covers: running costs are paid by the month, and the report counts them so. */
+  function monthsBetween(from: Date, to: Date): number {
+    let months = 0
+    for (let day = from; day <= to; day = addDays(day, 1)) months += 1 / new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate()
+    return months
+  }
+
+  /**
+   * A figure of the Profit report for the dates the question names: worked out by the report's own statement, so
+   * it is the one the dashboard's Net revenue card and the report show.
+   */
+  function buildMoney(figure: MoneyFigure, text: string, now: Date): DvIntentResult {
+    const answer = (reply: string, rest: Partial<DvIntentResult> = {}): DvIntentResult =>
+      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
+    const page = placeById(figure === 'refunds' ? 'analytics/refunds' : 'analytics/profit')!
+    const open = { cards: [placeCard([page])] }
+    // "Facebook ads" names where they ran, not a sales channel.
+    if (figure !== 'marketing' && revenueSource(text).counts) return answer(`I work that out for the whole business. ${page.label} splits it by sales channel.`, open)
+
+    const named = revenuePeriod(text, now)
+    // "October and November compared": told from the later one, as revenue is.
+    const later = named.against && getDateWindow(named.against.filters, now).currentStart > getDateWindow(named.filters, now).currentStart
+    const { phrase, filters, unread } = later ? named.against! : named
+    const other = later ? named : named.against
+    if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
+    const window = getDateWindow(filters, now)
+    const against = other && getDateWindow(other.filters, now)
+    if (window.currentStart > now) return answer(`There is nothing to count ${phrase} yet: those dates are still to come.`)
+    const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
+    const early = window.currentStart < firstDay ? phrase : against && against.currentStart < firstDay ? other!.phrase : null
+    if (early) {
+      const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      return answer(`Your orders here go back to ${since}, so I can’t give you that ${early}.`, open)
+    }
+
+    const money = (value: number) => Math.abs(value).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+    const ago = (day: Date) => Math.round((startOfDay(now).getTime() - startOfDay(day).getTime()) / 86_400_000)
+    const read = (from: Date, to: Date) => {
+      const statement = useProfitStore().totalsFor(Math.max(0, ago(to)), ago(from) + 1, from.getDate() === 1 ? monthsBetween(from, to) : undefined)
+      const line = (key: LineKey) => Math.abs(statement.lines.find((entry) => entry.key === key)?.amount ?? 0)
+      const between = (day: string) => day >= isoDate(from) && day <= isoDate(to)
+      const refunds = figure === 'refunds' ? useRefundsStore().refunds.filter((refund) => between(refund.day.slice(0, 10))) : []
+      return { statement, line, refunds, refunded: refunds.reduce((sum, refund) => sum + refund.amount, 0) }
+    }
+    const current = read(window.currentStart, window.currentEnd)
+    const previous = against ? read(against.currentStart, against.currentEnd)
+      : canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
+    const amountOf = (period: typeof current): number => {
+      switch (figure) {
+        case 'net': return period.statement.revenue
+        case 'refunds': return period.refunded
+        case 'marketing': return period.line('marketing')
+        case 'fees': return period.line('paymentFees') + period.line('marketplaceFees')
+        case 'shipping': return period.line('shipping')
+        case 'cogs': return period.line('cogs')
+        case 'profit': return period.statement.contribution
+      }
+    }
+    const amount = amountOf(current)
+    const before = previous ? amountOf(previous) : 0
+    const change = before ? ((amount - before) / Math.abs(before)) * 100 : null
+    const compared = comparedWith(filters, window)
+    const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
+    const versus = other ? `, against ${before < 0 ? 'a loss of ' : ''}${money(before)} ${other.phrase}${change === null ? '' : ` (${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}%)`}`
+      : change === null ? '' : `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}% on ${filters.rangePreset === 'last_7_days' ? 'the week before' : than}`
+    const when = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${dateSpan(window.currentStart, window.currentEnd)})`
+    const is = window.currentEnd >= now ? 'is' : 'was'
+    const { detail, netIncome } = current.statement
+    const estimate = figure === 'shipping' ? detail.shipping.estimated : figure === 'cogs' ? detail.cogs.estimated > 0 : false
+
+    const NAMES: Record<MoneyFigure, string> = {
+      net: 'Net revenue', refunds: 'Refunds', marketing: 'Ad spend', fees: 'Fees', shipping: 'Shipping and packaging', cogs: 'Cost of goods', profit: 'Contribution profit',
+    }
+    const reply = {
+      net: `Net revenue ${when} ${is} ${money(amount)}${versus}. That is what you kept of ${money(detail.revenue.booked)} in sales, after refunds, cancelled orders and tax.`,
+      refunds: `You gave back ${money(amount)} ${when}, in ${current.refunds.length} ${current.refunds.length === 1 ? 'refund' : 'refunds'}${versus}.`,
+      marketing: `You spent ${money(amount)} on ads ${when}${versus}.${/\b(?:google|meta|facebook|instagram|tiktok)\b/i.test(text) ? ' That is all your ads together: I can’t split it by where they ran.' : ''}`,
+      fees: `Fees ${when} came to ${money(amount)}${versus}: ${money(current.line('paymentFees'))} for payments and ${money(current.line('marketplaceFees'))} to marketplaces.`,
+      shipping: `Shipping and packaging ${when} cost ${estimate ? 'about ' : ''}${money(amount)}${versus}, for ${detail.shipping.orders.toLocaleString('en-US')} orders.${estimate ? ' It is an estimate per order.' : ''}`,
+      cogs: `Cost of goods ${when} ${is} ${estimate ? 'about ' : ''}${money(amount)}${versus}.${estimate ? ' Products with no cost price are estimated.' : ''}`,
+      profit: `Contribution profit ${when} ${is} ${amount < 0 ? 'a loss of ' : ''}${money(amount)}${versus}: what is left of ${money(current.statement.revenue)} net revenue after goods, fees, shipping and ads.${
+        netIncome === null ? '' : ` After running costs and tax, net income is ${netIncome < 0 ? 'a loss of ' : ''}${money(netIncome)}.`}`,
+    }[figure]
+    return answer(reply, {
+      cards: [
+        { type: 'kpis', props: { kpis: [{ label: NAMES[figure], value: `${amount < 0 ? '−' : ''}${money(amount)}`, ...(change === null ? {} : { trend: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, trendUp: figure === 'net' || figure === 'profit' ? change >= 0 : undefined }), icon: figure === 'refunds' ? 'undo-2' : 'dollar-sign' }] } },
+        placeCard([page]),
+      ],
+    })
   }
 
   /**
@@ -318,13 +468,29 @@ export function useDaVinciIntents() {
     // to show the (global) mock store's revenue to a marketing-only account.
     const account = accounts.accounts.find((entry) => entry.id === currentAccountId())
     if (account && !isDashboardSourceAvailable('commerce', account)) {
+      if (accounts.trialEnded) return answer(trialOver('revenue is closed for now'), { cards: [plansCard()] })
       return answer('This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.', { quickReplies: SUGGESTION_CHIPS })
     }
 
     const now = new Date()
-    const { phrase, filters } = revenuePeriod(text, now)
+    const figure = moneyAsked(text)
+    if (figure) return buildMoney(figure, text, now)
+    const source = revenueSource(text)
+    if (source.elsewhere) {
+      const summary = placeById('analytics/sales-summary')!
+      return answer(`I count revenue by where an order was placed, not by what brought the shopper. Sales Summary splits it by source, ${source.elsewhere} included.`, { cards: [placeCard([summary])] })
+    }
+    const named = revenuePeriod(text, now)
+    // "October and November compared": told from the later one, whichever was said first.
+    const starts = (period: RevenuePeriod) => getDateWindow(period.filters, now).currentStart
+    const later = named.against && starts(named.against) > starts(named)
+    const { phrase, filters, unread } = later ? named.against! : named
+    const other = later ? named : named.against
+    if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
+    const counted = source.counts ? commerce.orders.filter((order) => source.counts!(order.salesChannel)) : commerce.orders
+    if (source.counts && !counted.length) return answer(`There are no orders ${source.phrase} in this account.`)
     const asked = getDateWindow(filters, now)
-    const isWeek = filters.rangePreset === 'last_7_days'
+    const isWeek = filters.rangePreset === 'last_7_days' && !other
     const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
     const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     if (asked.currentStart > now) return answer(`There is no revenue ${phrase} yet: those dates are still to come.`)
@@ -339,7 +505,7 @@ export function useDaVinciIntents() {
       // Days are built from date parts, not `+ N * 86_400_000`, so a DST change can't slide an order into its neighbouring day.
       const daily = new Map<number, number>()
       for (let day = startOfDay(from); day <= to; day = addDays(day, 1)) daily.set(day.getTime(), 0)
-      const orders = commerce.orders.filter((order) => {
+      const orders = counted.filter((order) => {
         const day = startOfDay(parseLocalDateKey(order.date)).getTime()
         if (!daily.has(day)) return false
         daily.set(day, daily.get(day)! + parseFloat(order.total))
@@ -348,7 +514,10 @@ export function useDaVinciIntents() {
       return { orders: orders.length, revenue: sumTotal(orders), daily: [...daily.values()] }
     }
     const current = read(window.currentStart, window.currentEnd)
-    const before = canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
+    const against = other && getDateWindow(other.filters, now)
+    if (against && against.currentStart < firstDay) return answer(`Your orders here go back to ${since}, so I can’t compare with revenue ${other!.phrase}.`)
+    const before = against ? read(against.currentStart, against.currentEnd)
+      : canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
     const previous = before?.revenue ? before : null
     const aov = (period: typeof current) => (period.orders ? period.revenue / period.orders : 0)
 
@@ -363,40 +532,54 @@ export function useDaVinciIntents() {
       value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
     const count = (value: number) => value.toLocaleString('en-US')
 
+    const from = source.phrase && ` ${source.phrase}`
     const revenueChange = pct(current.revenue, previous?.revenue ?? 0)
     const direction = revenueChange >= 0 ? 'up' : 'down'
     const span = dateSpan(window.currentStart, window.currentEnd)
-    const compared = comparedWith(filters, window)
-    const against = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
+    const compared = other ? { long: other.phrase.replace(/^(?:in|on) (?:the )?/, '') } : comparedWith(filters, window)
+    const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
     const orders = `${count(current.orders)} ${current.orders === 1 ? 'order' : 'orders'}`
     // The dates beside a name for them: "last month (Nov 1–30)", but not "on Dec 5 (Dec 5)".
     const dated = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${span})`
     const partly = cut ? ` Your orders here go back to ${since}, so it is counted from then.` : ''
 
+    /** A week beside a year: both are told, and no percentage or second line makes them look alike. */
+    const uneven = !!against && Math.abs(against.days - window.days) > 3
+    const capital = (words: string) => words.replace(/^./, (letter) => letter.toUpperCase())
+
     // Each day of this week beside the same weekday a week earlier; a longer period in weeks or months.
-    const { labels, groups } = groupDays(window, window.days <= 31 ? 'daily' : window.days <= 120 ? 'weekly' : 'monthly')
+    const { labels, groups, by } = chartPoints(window)
     const chart: DvCardDescriptor = {
       type: 'chart',
       props: {
-        title: isWeek ? 'Revenue · last 7 days' : `Revenue · ${phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
-        subtitle: `${money(current.revenue)} total${previous ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
+        title: `Revenue${from} · ${isWeek ? 'last 7 days' : phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
+        subtitle: `${money(current.revenue)} total${by && ` ${by}`}${previous && !uneven ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
         labels: isWeek ? groups.map(({ from }) => addDays(window.currentStart, from).toLocaleDateString('en-US', { weekday: 'short' })) : labels,
         series: [
           { name: 'Revenue', data: groupValues(current.daily, groups).map(Math.round) },
-          ...(previous ? [{ name: isWeek ? 'Previous 7 days' : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
+          ...(previous && !uneven ? [{ name: isWeek ? 'Previous 7 days' : other ? capital(compared.long) : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
         ],
         unit: 'currency',
-        saveMetricId: 'commerce_revenue_over_time',
+        // The dashboard's widget counts every channel, so a chart of one is not offered as that widget.
+        saveMetricId: source.counts ? undefined : 'commerce_revenue_over_time',
       },
     }
 
-    const reply = isWeek
+    const is = window.currentEnd >= now ? 'is' : 'was'
+    const change = previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${isWeek ? 'the week before' : than}` : ''
+    // What was asked for comes first: orders, or the average order value, with the revenue behind it.
+    const focus = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'orders' : /\b(?:aov|average order value|average order)\b/i.test(text) ? 'average' : 'revenue'
+    const plain = isWeek && !source.counts && previous && focus === 'revenue'
+    const reply = plain
       ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
-      : `Revenue ${dated} ${window.currentEnd >= now ? 'is' : 'was'} ${money(current.revenue)} across ${orders}${previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${against}` : ''}.${partly}`
+      : other && previous ? `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}. ${capital(other.phrase)} it was ${money(previous.revenue)} across ${count(previous.orders)}${uneven ? '' : `, so it is ${direction} ${Math.abs(revenueChange).toFixed(1)}%`}.${partly}`
+      : focus === 'orders' ? `You had ${orders}${from} ${dated}, worth ${money(current.revenue)}.${partly}`
+        : focus === 'average' ? `The average order${from} ${dated} ${is} ${money(aov(current))}: ${money(current.revenue)} across ${orders}.${partly}`
+          : `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}${change}.${partly}`
 
     return answer(reply, {
       // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
-      speech: !isWeek ? `Revenue ${phrase} ${window.currentEnd >= now ? 'is' : 'was'} ${money(current.revenue)}, across ${orders}.`
+      speech: !plain ? (focus === 'revenue' && !other ? `Revenue${from} ${phrase} ${is} ${money(current.revenue)}, across ${orders}.` : reply.replace(` (${span})`, ''))
         : Math.round(revenueChange) === 0
           ? `Revenue is about level with last week — ${money(current.revenue)}, across ${orders}.`
           : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(current.revenue)}, across ${orders}.`,
@@ -405,9 +588,9 @@ export function useDaVinciIntents() {
           type: 'kpis',
           props: {
             kpis: [
-              { label: 'Revenue', value: money(current.revenue), ...trend(current.revenue, previous?.revenue), icon: 'dollar-sign' },
-              { label: 'Orders', value: count(current.orders), ...trend(current.orders, previous?.orders), icon: 'shopping-cart' },
-              { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous ? aov(previous) : undefined), icon: 'receipt' },
+              { label: 'Revenue (gross)', value: money(current.revenue), ...trend(current.revenue, uneven ? undefined : previous?.revenue), icon: 'dollar-sign' },
+              { label: 'Orders', value: count(current.orders), ...trend(current.orders, uneven ? undefined : previous?.orders), icon: 'shopping-cart' },
+              { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous && !uneven ? aov(previous) : undefined), icon: 'receipt' },
             ],
           },
         },
@@ -469,7 +652,16 @@ export function useDaVinciIntents() {
    * merchant cannot tell a real answer from the fallback. `busy` (rate-limited / too slow) is worth
    * retrying in a moment; `offline` is not reachable at all.
    */
-  function buildFallback(unavailable?: GeminiFailure): DvIntentResult {
+  function buildFallback(unavailable?: GeminiFailure, asked?: string): DvIntentResult {
+    // The question has left the message box: the card sends it again.
+    const again = asked ? { actionLabel: 'Try again', ask: asked } : {}
+    if (unavailable === 'no-connection') {
+      const reply = 'You’re offline, so I can’t reach the advisor. Figures, segments and drafts still work. Ask again once you’re connected.'
+      return {
+        intent: 'fallback', reply, speech: 'You’re offline, so I can’t answer that one yet.', quickReplies: SUGGESTION_CHIPS, pending: null,
+        cards: [{ type: 'insight', props: { headline: 'You’re offline', description: 'Check your internet connection, then try again.', severity: 'warning', icon: 'wifi-off', ...again } }],
+      }
+    }
     if (unavailable === 'busy') {
       return {
         intent: 'fallback',
@@ -483,6 +675,7 @@ export function useDaVinciIntents() {
               description: 'Too many requests, or the answer took too long. Try again in a moment — the actions below work without it.',
               severity: 'warning',
               icon: 'hourglass',
+              ...again,
             },
           },
         ],
@@ -503,6 +696,7 @@ export function useDaVinciIntents() {
               description: 'Open-ended answers need the Da Vinci connection. Try again in a moment — the actions below work without it.',
               severity: 'warning',
               icon: 'wifi-off',
+              ...again,
             },
           },
         ],
@@ -603,12 +797,14 @@ export function useDaVinciIntents() {
 
     if (!goal || !template) {
       pending.value = { intent: 'journey', slot: 'goal', context: {} }
+      const theme = journeyTheme(text)
+      const none = theme ? `I don’t have a template for “${theme}”. Pick one of these to start from, or build your own from scratch in Journeys.` : null
       return {
         intent: 'journey',
-        reply: 'With pleasure. What should the journey do?',
-        speech: 'Happy to draft that journey. What should it do?',
+        reply: none ?? 'With pleasure. What should the journey do?',
+        speech: none ?? 'Happy to draft that journey. What should it do?',
         cards: [],
-        quickReplies: goalOptions.slice(0, 4).map(g => ({ label: g.label, value: g.label, icon: g.icon })),
+        quickReplies: goalOptions.slice(0, theme ? goalOptions.length : 4).map(g => ({ label: g.label, value: g.label, icon: g.icon })),
         pending: pending.value,
       }
     }
@@ -618,12 +814,18 @@ export function useDaVinciIntents() {
     // The count the wizard's Setup step asks content for (a template's graph can hold more send nodes than that).
     const emails = templateSetupById[goal]?.emails.length ?? 0
     const emailCopy = emails ? ` You choose the content for ${emails} ${emails === 1 ? 'email' : 'emails'} in the wizard.` : ''
+    // What the request asked for that the template does not have.
+    const wanted = emailsAsked(text)
+    const differs = [
+      wanted && emails && wanted !== emails ? `It has ${emails} ${emails === 1 ? 'email' : 'emails'}, not ${wanted}: change that in the builder.` : '',
+      /\b(?:sms|text messages?)\b/i.test(text) ? 'It sends emails: add text messages in the builder.' : '',
+    ].filter(Boolean).join(' ')
     pending.value = { intent: 'journey', slot: 'open', context: { goal } }
 
     return {
       intent: 'journey',
-      reply: `The ${template.name} template fits that. I can open it in the journey wizard — you name it and choose the list and content there, and nothing is created until you finish.`,
-      speech: `The ${template.name} journey fits that. Want me to open the journey wizard?`,
+      reply: `The ${template.name} template ${differs ? `is the closest. ${differs}` : 'fits that.'} I can open it in the journey wizard — you name it and choose the list and content there, and nothing is created until you finish.`,
+      speech: `The ${template.name} journey ${differs ? `is the closest. ${differs}` : 'fits that.'} Want me to open the journey wizard?`,
       cards: [
         {
           type: 'insight',
@@ -651,6 +853,7 @@ export function useDaVinciIntents() {
       : slot.intent === 'journey'
         ? 'No problem. Tell me what the journey should do whenever you’re ready.'
         : slot.intent === 'segment' ? 'No problem. Tell me who the segment is for whenever you’re ready.'
+        : slot.intent === 'job' ? 'No problem. Nothing was changed.'
         : 'No problem — ask me about recommendation engines any time.'
     return { intent: slot.intent, reply, speech: reply, cards: [], quickReplies: SUGGESTION_CHIPS, pending: null }
   }
@@ -669,6 +872,7 @@ export function useDaVinciIntents() {
     if (verdict === 'decline') return acknowledgeDecline(slot)
     if (slot.intent === 'engine') return buildEngineAdvice(text, slot.context)
     if (slot.intent === 'segment') return buildSegment(text)
+    if (slot.intent === 'job') return doJob(slot.context.said ?? '', answerJob(slot.context.said ?? '', slot.slot, text, new Date()))
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
       if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
@@ -695,6 +899,14 @@ export function useDaVinciIntents() {
       return false
     }
     return true
+  }
+
+  /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
+  function doJob(text: string, ask = jobAsked(text, new Date())): DvIntentResult {
+    if (!ask) return buildFallback()
+    const page = ask.job === 'new-coupon' ? 'commerce/promotions/promotions' : 'commerce/orders/sales-orders'
+    if (refusal(ask.job === 'new-coupon' ? 'Coupons' : 'SalesOrders')) return placeAnswer([page])
+    return { steps: INTENT_STEPS.job, ...jobs.prepare(ask, text) }
   }
 
   function handle(text: string): DvIntentResult {
@@ -745,16 +957,21 @@ export function useDaVinciIntents() {
       // The pages it may name when asked where something is done: checked again here before a button is shown.
       places: PLACES.map(({ id, label }) => ({ id, label })),
     })
-    if (!result.ok) return buildFallback(result.failure)
+    if (!result.ok) return buildFallback(result.failure, trimmed)
     const smart = result.reply
-    // The page it names is offered only when the merchant asked where something is: asked for advice or a
-    // figure, the model still tends to name one, and a button nobody asked for is noise.
-    const named = smart.placeId && asksTheWay(trimmed) ? placeById(smart.placeId) : undefined
+    // The page it means is offered when the merchant asked where something is, or when the answer sends them
+    // there by name. Otherwise the model still tends to give one, and a button nobody expects is noise.
+    const meant = smart.placeId ? placeById(smart.placeId) : undefined
+    const named = meant && (asksTheWay(trimmed) || smart.reply.includes(meant.label)) ? meant : undefined
+    // The takeaway's button is named after the page it opens, and is there only when the account can open it.
+    const at = smart.card?.placeId && !named ? placeById(smart.card.placeId) : undefined
+    const opens = at && !placeRef(at).locked ? at : undefined
 
     return {
       intent: 'fallback',
       reply: smart.reply,
       speech: smart.speech,
+      request: smart.request,
       steps: INTENT_STEPS.fallback,
       cards: smart.card
         ? [
@@ -765,8 +982,8 @@ export function useDaVinciIntents() {
                 description: smart.card.description,
                 severity: smart.card.severity ?? 'info',
                 icon: 'sparkles',
-                actionLabel: smart.action?.label,
-                routeName: smart.action?.routeName,
+                actionLabel: opens && `Open ${opens.label}`,
+                placeId: opens?.id,
               },
             },
             ...(named ? [placeCard([named])] : []),
@@ -839,11 +1056,16 @@ export function useDaVinciIntents() {
   function whereLine(place: DvPlaceRef): string {
     const above = place.trail.split(' › ').slice(0, -1)
     if (above[0] === 'User menu') return `${place.label} is in the user menu.`
-    return above.length ? `${place.label} is under ${above.join(' › ')}.` : `${place.label} is in the side menu.`
+    // "Products is under Products" says nothing: a page named like its module is the module's own.
+    return above.length && above.join(' › ') !== place.label ? `${place.label} is under ${above.join(' › ')}.` : `${place.label} is in the side menu.`
   }
 
+  /** A trial that is over closed it, and the data is still there: said so, not that the account never had it. */
+  const trialOver = (closed: string): string => `Your trial has ended, so ${closed}. Your data is kept: choose a plan to open it again.`
+
   const notInPlan = (label: string, missing: string | undefined): string =>
-    missing
+    accounts.trialEnded && missing ? trialOver(`${label} is closed for now`)
+    : missing
       ? `${label} is part of ${missing}, which this account does not have, so I can’t open it for you.`
       : `${label} is not available in this account, so I can’t open it for you.`
 
@@ -851,26 +1073,56 @@ export function useDaVinciIntents() {
   const spoken = (text: string): string => text.replace(/ › /g, ', ')
 
   /** The answer to "take me to…": the page (or the two that fit), what it is for, and a card to open it. */
-  function placeAnswer(ids: string[]): DvIntentResult {
+  function placeAnswer(ids: string[], first = ''): DvIntentResult {
     const places = ids.map((id) => placeById(id)).filter((place): place is Place => !!place)
     if (!places.length) return buildFallback()
     const refs = places.map(placeRef)
     const [only] = refs
-    const reply = refs.length > 1 ? 'There are two places for that.'
-      : only!.locked ? notInPlan(only!.label, only!.missing)
-        : `${whereLine(only!)} ${only!.about}`
-    return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
+    const closed = refs.filter((ref) => ref.locked)
+    // The page on screen: said, and no button that would do nothing. (Behind a drawer that covers it, the button shows it.)
+    const here = refs.length === 1 && !only!.locked && !useCopilotStore().overlays && isHere(places[0]!)
+    const names = listed(refs.map((ref) => ref.label))
+    const way = refs.length > 1
+      ? closed.length === refs.length ? notInPlan(names, closed[0]!.missing).replace(' is part of', ' are part of').replace(' is closed', ' are closed') : `${names}: open the one you want.`
+      : here ? `You are on ${only!.label} now. ${only!.about}`
+        : only!.locked ? notInPlan(only!.label, only!.missing)
+          : `${whereLine(only!)} ${only!.about}`
+    const reply = first ? `${first} ${way}` : way
+    const cards: DvCardDescriptor[] = here ? [] : [{ type: 'place', props: { places: refs } }]
+    if (closed.length && accounts.trialEnded) cards.push(plansCard())
+    return { intent: 'fallback', reply, speech: spoken(reply), cards, pending: null }
   }
 
+  const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '')
+
+  /** Whether a place is the page on screen. */
+  function isHere(place: Place): boolean {
+    const target = router.resolve(place.to(currentAccountId()))
+    return target.path === router.currentRoute.value.path && Object.entries(target.query).every(([key, value]) => router.currentRoute.value.query[key] === value)
+  }
+
+  const plansCard = (): DvCardDescriptor => ({
+    type: 'insight',
+    props: { headline: 'Choose a plan', description: 'Everything you set up during the trial is still there.', severity: 'info', icon: 'credit-card', actionLabel: 'See plans', routeName: 'Plans' },
+  })
+
   const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
+
+  /** A tour of a sample store runs in that store's own account: said before it moves there. */
+  function tourAccount(id: TourId): string {
+    const { channelId } = tourFor(id)
+    const owner = channelId && useSalesChannelsStore().channels.find((channel) => channel.id === channelId)?.accountId
+    const account = owner && owner !== currentAccountId() ? accounts.accounts.find((entry) => entry.id === owner) : undefined
+    return account ? ` It runs in the sample account ${account.name}, so you will see that account until you switch back.` : ''
+  }
 
   /** The answer to "show me around" (every tour) or "how does … work?" (the one that covers it). */
   function tourAnswer(id: TourId | null): DvIntentResult {
     const tours = (id ? [tourFor(id)] : allTours()).map(tourRef)
     const [only] = tours
     const reply = id
-      ? only!.locked ? notInPlan(`The ${only!.name}`, only!.missing) : only!.pitch
-      : `Here are ${NUMBER_WORDS[tours.length] ?? tours.length} short tours. Pick one and I will lead you through it, page by page.`
+      ? only!.locked ? notInPlan(`The ${only!.name}`, only!.missing) : `I can take you through it, page by page: ${only!.steps} steps.${tourAccount(id)}`
+      : `Here are ${NUMBER_WORDS[tours.length] ?? tours.length} tours. Pick one and I will lead you through it, page by page.`
     return { intent: 'fallback', reply, speech: reply, cards: [{ type: 'tours', props: { tours } }], pending: null }
   }
 
@@ -884,10 +1136,21 @@ export function useDaVinciIntents() {
    * Where a card's button leads, when it leads to a page: the page and the line Da Vinci says on
    * arrival, or why this account cannot open it. `null` for a button that opens no page.
    */
-  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string } | { refused: DaVinciToastInput } | null {
+  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; prompt?: string } | { refused: DaVinciToastInput } | null {
     const accountId = currentAccountId()
-    if (card.type === 'place' && action.startsWith('open:')) {
-      const place = placeById(action.slice('open:'.length))
+    if (card.type === 'job') {
+      const act = action.startsWith('job:') ? (JSON.parse(action.slice('job:'.length)) as JobAct) : null
+      if (act?.kind === 'open-page') return { to: jobs.open(act), line: 'Here it is.' }
+      if (act?.kind !== 'open-order') return null
+      return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
+    }
+    if (card.type === 'insight' && card.props.newProduct) {
+      const refused = refusal('Products')
+      return refused ? { refused } : { to: { name: 'Products', params: { accountId } }, line: '', prompt: card.props.newProduct }
+    }
+    const placeId = card.type === 'place' && action.startsWith('open:') ? action.slice('open:'.length) : card.type === 'insight' ? card.props.placeId : undefined
+    if (placeId) {
+      const place = placeById(placeId)
       if (!place) return null
       const to = place.to(accountId)
       const access = routeAccess(router, accounts, to, place.needs)
@@ -936,9 +1199,11 @@ export function useDaVinciIntents() {
    */
   async function performCardAction(card: DvCardDescriptor, action: string): Promise<DaVinciToastInput | null> {
     const accountId = currentAccountId()
+    if (card.type === 'job' && action === 'confirm') return jobs.confirm(card.props)
+    if (card.type === 'job' && action === 'undo') return jobs.undo(card.props)
     if (card.type === 'segment') {
       const openSegments = () => {
-        void router.push({ name: 'Segments', params: { accountId } })
+        void router.push({ name: 'Segments', params: { accountId } }).then(() => useCopilotStore().makeWay())
       }
       if (action === 'save') {
         // Saving the same card twice — or a segment the account already has — must not add a duplicate.
@@ -989,7 +1254,12 @@ export function useDaVinciIntents() {
     const destination = cardDestination(card, action)
     if (destination) {
       if ('refused' in destination) return destination.refused
-      void router.push(destination.to)
+      const { prompt } = destination
+      const copilot = useCopilotStore()
+      void router.push(destination.to).then(() => {
+        if (prompt) copilot.openWithPrompt(prompt)
+        else copilot.makeWay() // on a phone Da Vinci lies over the page: the page asked for is what is shown
+      })
       if (card.type !== 'insight' || !card.props.routeName) return null
       return { title: `Opening ${card.props.routeName.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}` }
     }
@@ -1035,7 +1305,9 @@ export function useDaVinciIntents() {
     claimsPendingSlot,
     offline: () => buildFallback('offline'),
     handle,
+    doJob,
     placeAnswer,
+    productHandOver,
     tourAnswer,
     refusal,
     cardDestination,

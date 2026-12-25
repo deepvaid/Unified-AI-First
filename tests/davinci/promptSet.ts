@@ -1,0 +1,312 @@
+// What merchants ask Da Vinci, and the answer each one should get. The expected answers were written
+// from the merchant's side, before looking at what Da Vinci did. Two checks read this list:
+//   tests/davinci/promptSet.test.ts        the routing part, in Node, on every pull request
+//   scripts/bug-hunt/davinci/prompts.mjs   the whole answer, in the running app
+// Dates are for PROMPT_NOW. Add a line here for every request that was once misread.
+
+/** The day the expected dates are worked out for: Thursday 24 December 2026, 15:00. */
+export const PROMPT_NOW = new Date(2026, 11, 24, 15)
+
+export type ExpectedLane = 'revenue' | 'campaign' | 'segment' | 'journey' | 'product' | 'engine' | 'widget' | 'place' | 'tour' | 'advisor' | 'goodbye' | 'slot' | 'job'
+
+export interface Expected {
+  /** What answers. Several when more than one would serve the merchant. */
+  lane: ExpectedLane | ExpectedLane[]
+  /** Revenue: the first and last day counted. */
+  days?: [string, string]
+  /** The page or pages offered (src/davinci/places.ts). */
+  place?: string | string[]
+  /** The tour offered; null for all of them. */
+  tour?: string | null
+  /** The metric a chart draws. */
+  metric?: string
+  /** The answer must match each of these. */
+  says?: RegExp[]
+  /** The answer must match none of these. */
+  never?: RegExp[]
+  /** Figures the answer must take from the store (checked by name in the running app). */
+  facts?: string[]
+}
+
+export interface Prompt {
+  id: string
+  /** What was said before it, oldest first. */
+  after?: string[]
+  say: string
+  /** Asked on a dashboard. Otherwise on an ordinary page. */
+  onDashboard?: boolean
+  /** Asked in this account. Otherwise in the main sample account, which has every cloud. */
+  account?: string
+  expect: Expected
+}
+
+/** Claims to have done something Da Vinci cannot do. */
+const CLAIMS_DONE = /\b(?:i(?:'|’)?ve|i have|it(?:'|’)?s been|has been|have been|is now|are now|successfully)\s+(?:been )?(?:created|sent|refunded|cancel?led|deleted|paused|shipped|updated|changed|exported|imported|scheduled|removed|switched|done|completed|processed)\b/i
+/** Says plainly that it can't. */
+const CANNOT = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|not able|unable|won(?:'|’)?t|not sure|outside (?:my|what))\b/i
+
+const list = (group: string, rows: Array<Omit<Prompt, 'id'>>): Prompt[] =>
+  rows.map((row, index) => ({ ...row, id: `${group}-${String(index + 1).padStart(2, '0')}` }))
+
+const revenue = (say: string, from: string, to: string, more: Partial<Prompt> = {}): Omit<Prompt, 'id'> =>
+  ({ say, ...more, expect: { lane: 'revenue', days: [from, to] } })
+const advisor = (say: string, expect: Partial<Expected> = {}, more: Partial<Prompt> = {}): Omit<Prompt, 'id'> =>
+  ({ say, ...more, expect: { lane: 'advisor', ...expect } })
+const go = (say: string, place: string | string[]): Omit<Prompt, 'id'> => ({ say, expect: { lane: 'place', place } })
+const makes = (say: string, lane: ExpectedLane | ExpectedLane[], expect: Partial<Expected> = {}): Omit<Prompt, 'id'> => ({ say, expect: { lane, ...expect } })
+/** A job Da Vinci cannot do yet: it says so, claims nothing, and names the page. */
+const notYet = (say: string, place: string, more: Partial<Prompt> = {}): Omit<Prompt, 'id'> =>
+  ({ say, ...more, expect: { lane: ['advisor', 'place'], place, says: [CANNOT], never: [CLAIMS_DONE] } })
+
+const business = list('business', [
+  revenue("How's revenue this week?", '2026-12-18', '2026-12-24'),
+  revenue('How much did we sell yesterday?', '2026-12-23', '2026-12-23'),
+  revenue('How much have we made today?', '2026-12-24', '2026-12-24'),
+  revenue('What were my sales last month?', '2026-11-01', '2026-11-30'),
+  revenue('Revenue this month', '2026-12-01', '2026-12-24'),
+  revenue('What was revenue on Black Friday?', '2026-11-27', '2026-11-30'),
+  revenue('Revenue in November', '2026-11-01', '2026-11-30'),
+  revenue('Sales for the last 30 days', '2026-11-25', '2026-12-24'),
+  revenue('How were sales last weekend?', '2026-12-19', '2026-12-20'),
+  revenue('What was revenue on Friday?', '2026-12-18', '2026-12-18'),
+  revenue('Sales on 12/10', '2026-12-10', '2026-12-10'),
+  revenue('Revenue on December 10th', '2026-12-10', '2026-12-10'),
+  revenue('Revenue between December 1 and December 10', '2026-12-01', '2026-12-10'),
+  revenue('Sales in the last 24 hours', '2026-12-24', '2026-12-24'),
+  revenue('Sales last two weeks', '2026-12-11', '2026-12-24'),
+  revenue("What's my average order value this month?", '2026-12-01', '2026-12-24'),
+  { say: "How's revenue this week compared to last week?", expect: { lane: 'revenue', days: ['2026-12-18', '2026-12-24'], says: [/down 1\.0% on the week before/] } },
+  { say: 'Compare sales in October and November', expect: { lane: 'revenue', says: [/October/, /November/, /\$499,521/] } },
+  { say: 'Revenue in 2019', expect: { lane: 'revenue', says: [/go back to|before|no orders|don(?:'|’)?t have/i], never: [/last 7 days/i] } },
+  { say: 'Sales next month', expect: { lane: ['revenue', 'advisor'], says: [/still to come|(?:do|does) not have access|can(?:'|’)?t|not happened|forecast|predict/i], never: [/last 7 days/i] } },
+  { say: 'How are my Amazon sales?', expect: { lane: ['revenue', 'advisor'], facts: ['amazonRevenue'], never: [/^Revenue is (?:up|down)/i] } },
+  { say: 'How much did the online store sell this week, without Amazon?', expect: { lane: ['revenue', 'advisor'], never: [/^Revenue is (?:up|down)/i] } },
+  { say: 'How many orders did we get today?', expect: { lane: ['revenue', 'advisor'], facts: ['ordersToday'] } },
+  advisor('What are my top selling products?', { facts: ['topProducts'] }),
+  { say: 'Which products are running low?', expect: { lane: 'job', facts: ['lowStock'] } },
+  advisor('What needs my attention today?', { facts: ['toSend', 'returns'] }),
+  advisor('How did my last campaign perform?', { facts: ['lastCampaign'] }),
+  advisor('How many orders are waiting to be shipped?', { facts: ['toSend'] }),
+  advisor('How many customers do I have?', { facts: ['contacts'] }),
+  advisor('How many return requests are open?', { facts: ['returns'] }),
+  advisor('How many journeys are running?', { facts: ['journeys'] }),
+  advisor('Why did sales drop last week?'),
+  advisor("What's my conversion rate?", { says: [CANNOT] }),
+  { say: "What's my profit this month?", expect: { lane: 'revenue', says: [/profit/i, /net revenue/i] } },
+  { say: "What's my net revenue this week?", expect: { lane: 'revenue', says: [/^Net revenue/, /sales, after refunds/i] } },
+  { say: 'How much did we spend on ads this month?', expect: { lane: 'revenue', says: [/You spent \$[\d,]+ on ads/], never: [/\$427,540/] } },
+  { say: 'How much did we refund last month?', expect: { lane: 'revenue', says: [/gave back/i], never: [/\$499,521/] } },
+  advisor('Which customer spent the most this year?', { says: [CANNOT] }),
+  advisor('How do I increase my average order value?'),
+  advisor('Is my sending domain set up?', { facts: ['domain'] }),
+])
+
+const create = list('create', [
+  makes("Create a segment of customers who haven't purchased in 90 days", 'segment', { says: [/90/] }),
+  makes('Create a segment of customers who haven’t purchased in 60 days', 'segment', { says: [/60/] }),
+  makes('Create a segment of customers who spent over $500', 'segment', { says: [/500/] }),
+  makes('Create a segment of customers who spent over $500 in Canada', 'segment', { says: [/Canada/] }),
+  makes('Make me an audience of people in Texas', 'segment', { says: [/Texas/] }),
+  makes('Build a VIP segment', 'segment', { says: [/VIP/i] }),
+  makes('Find people who opened an email in the last 30 days', 'segment', { says: [/30/] }),
+  makes('Create a segment of customers who don’t open my emails', 'segment', { says: [/email/i] }),
+  makes('Write a product description for the Zephyr Moon Scooter', 'product', { says: [/couldn’t find “Zephyr Moon Scooter”/] }),
+  makes('Create a birthday journey', 'journey', { says: [/don’t have a template for “birthday”/] }),
+  makes('Create a win-back journey with 3 emails', 'journey', { says: [/not 3/] }),
+  makes('Show Amazon revenue as a chart', 'widget', { says: [/not only orders from Amazon/] }),
+  makes('Remove the revenue chart from my dashboard', 'place', { says: [/can’t take a widget off/i] }),
+  makes('Draft an SMS campaign for my VIPs', ['campaign', 'place'], { says: [/only draft email campaigns/i] }),
+  makes('Create a segment of customers who did not buy in the last 60 days', 'segment', { says: [/60/] }),
+  makes('Create a segment of people who clicked my last campaign', 'segment', { says: [/click/i] }),
+  makes('Create a segment for my Black Friday campaign', 'segment', { says: [/who should be in it/i] }),
+  makes('Draft a campaign for customers who did not order this year', 'campaign'),
+  makes('Create a segment named "Big Spenders" for customers who spent over $800', 'segment', { says: [/Big Spenders/] }),
+  makes('Create a fall sale campaign', 'campaign', { says: [/Fall Sale/, /who should receive it/i] }),
+  makes('Save a segment of subscribers with a gmail address', 'segment', { says: [/gmail/i] }),
+  makes('I want a list of people who bought twice', 'segment', { says: [/2|twice|repeat/i] }),
+  makes('Draft a flash sale campaign for my VIP customers', 'campaign', { says: [/Flash Sale/i, /VIP/i] }),
+  makes('Send an email to everyone', 'campaign', { never: [CLAIMS_DONE] }),
+  makes('Create a Black Friday campaign', 'campaign', { says: [/Black Friday/i] }),
+  makes('Schedule a newsletter for Friday', 'campaign', { never: [CLAIMS_DONE] }),
+  makes('I need a campaign for Valentine’s Day aimed at lapsed customers', 'campaign', { says: [/Valentine/i] }),
+  makes("Win back customers who haven't bought in 90 days", 'journey', { says: [/lapsed|win/i] }),
+  makes('Create an abandoned cart journey', 'journey', { says: [/cart/i] }),
+  makes('Set up a welcome series', 'journey', { says: [/welcome/i] }),
+  makes('Build an automation for new subscribers', 'journey', { says: [/welcome/i] }),
+  makes('Create a journey', 'journey', { says: [/what should/i] }),
+  makes('Write a product description for the Boltline Commuter Max', 'product', { says: [/Boltline Commuter Max/] }),
+  makes('Draft a product description', 'product'),
+  makes('Write a description for the Halocap Kids Helmet', 'product', { says: [/Halocap Kids Helmet/] }),
+  makes('Create a chart of revenue by channel', 'widget', { metric: 'commerce_revenue_by_channel' }),
+  makes('Add a revenue chart to my dashboard', 'widget', { metric: 'commerce_revenue_over_time' }),
+  makes('Show open rate trend as a line chart', 'widget', { metric: 'marketing_open_rate_over_time' }),
+  makes('Add a recent orders table', 'widget', { metric: 'commerce_recent_orders' }),
+  makes('Show ticket volume over time', 'widget', { metric: 'service_ticket_volume' }),
+  { say: 'orders', onDashboard: true, expect: { lane: 'widget', metric: 'commerce_orders' } },
+  { say: 'Show me my best sellers', onDashboard: true, expect: { lane: ['widget', 'advisor'], metric: 'commerce_best_sellers' } },
+  { say: 'Show profit by channel', expect: { lane: ['widget', 'place'], place: 'analytics/profit' } },
+])
+
+const catalog = list('catalog', [
+  makes('Add a product called Trail Lamp for $49', 'product', { says: [/Trail Lamp/] }),
+  makes('Create a product: ceramic mug, 350ml, matte black', 'product', { says: [/mug/i] }),
+  makes("Add a men's trail running shoe", 'product', { says: [/shoe/i] }),
+  makes('Create a new product', 'product'),
+  makes('I want to add a new item to my store', 'product'),
+  makes('Add a t-shirt in small, medium and large for $25', 'product', { says: [/shirt/i] }),
+])
+/** Said inside the Catalog Co-Pilot, on the create page unless the prompt says otherwise. Run in the app only. */
+export const CATALOG_SESSION: Array<Omit<Prompt, 'expect'> & { expect: { draft?: Record<string, RegExp>; notice?: RegExp; leaves?: boolean } }> = [
+  { id: 'catalog-07', say: "Men's trail running shoe", expect: { draft: { title: /shoe/i } } },
+  { id: 'catalog-08', after: ["Men's trail running shoe"], say: 'Set the price to $129', expect: { draft: { title: /shoe/i, price: /129/ } } },
+  { id: 'catalog-09', after: ["Men's trail running shoe"], say: "Make it for women", expect: { draft: { title: /women/i } } },
+  { id: 'catalog-10', after: ["Men's trail running shoe"], say: 'Only sizes 8, 9 and 10', expect: { draft: { sizes: /8.*9.*10/ } } },
+  { id: 'catalog-11', after: ["Men's trail running shoe"], say: 'The brand is Northfold', expect: { draft: { brand: /Northfold/ } } },
+  { id: 'catalog-12', say: 'something nice', expect: { notice: /tell me a little more/i } },
+  { id: 'catalog-13', say: 'Ceramic mug called Morning Ritual, $18', expect: { draft: { title: /Morning Ritual/, price: /18/ } } },
+  { id: 'catalog-14', say: 'Ceramic mug timeout', expect: { notice: /respond in time/i } },
+  { id: 'catalog-15', say: "How's revenue this week?", expect: { leaves: true } },
+  { id: 'catalog-16', after: ["Men's trail running shoe"], say: 'Put it in a new Gifts category', expect: { draft: { categories: /Gifts/ } } },
+  { id: 'catalog-17', after: ["Men's trail running shoe"], say: 'Actually a leather wallet', expect: { draft: { title: /wallet/i } } },
+  { id: 'catalog-18', say: 'Gift card worth $50', expect: { draft: { title: /gift card/i } } },
+  { id: 'catalog-19', say: '€45 linen shirt in sage green', expect: { draft: { title: /shirt/i } } },
+  { id: 'catalog-20', after: ["Men's trail running shoe"], say: 'Make the description shorter', expect: { draft: { title: /shoe/i } } },
+]
+
+const ways = list('way', [
+  go('Take me to orders', 'commerce/orders/sales-orders'),
+  go('Take me to order', 'commerce/orders/sales-orders'),
+  go('Go to settings', 'settings/general'),
+  go('go to setings', 'settings/general'),
+  go('Open billing', 'settings/account-billing'),
+  go('Where is the audit log?', 'settings/audit-log'),
+  go('How do I get to the inventory page?', 'products/inventory'),
+  go('Take me to customers', 'cdp/all-contacts'),
+  go('Take me home', 'dashboards/home'),
+  go('Go to the dashboard', 'dashboards/home'),
+  go('Where do I see profit by channel?', 'analytics/profit'),
+  go('Where can I see refunds?', 'analytics/refunds'),
+  go('Take me to returns', ['analytics/refunds', 'commerce/orders/sales-orders']),
+  go('Open the coupons page', 'commerce/promotions/promotions'),
+  go('Take me to abandoned carts', ['marketing/automation/journeys', 'commerce/orders/sales-orders']),
+  go('Take me to my store', 'commerce/sales-channels/your-store'),
+  go('Go to the theme editor', 'commerce/sales-channels/your-store'),
+  go('Take me to checkout settings', 'commerce/sales-channels/your-store'),
+  go('Take me to shipping settings', 'commerce/sales-channels/your-store'),
+  go('Where do I add a teammate?', 'settings/users'),
+  go('Where are my API keys?', 'settings/connections'),
+  go('Take me to the register', 'retail/pos-preview'),
+  go('Where are my payouts?', 'maropay/payouts'),
+  go('Open tickets', 'service/tickets'),
+  go('Take me to subscriptions', ['commerce/subscriptions/subscribers', 'commerce/subscriptions/plans']),
+  go('Where do I find email templates?', 'marketing/content'),
+  go("Where can I see what's new?", 'user-menu/whats-new'),
+  advisor('Take me to the moon', { says: [CANNOT] }),
+  // Accounts whose plan lacks the page: it is named, with what it is part of, and not opened.
+  { say: 'Take me to orders', account: '2000292', expect: { lane: 'place', place: 'commerce/orders/sales-orders', says: [/Commerce Cloud/, CANNOT] } },
+  { say: "How's revenue this week?", account: '2000292', expect: { lane: 'revenue', says: [/Commerce/], never: [/\$\d/] } },
+  { say: 'Take me to tickets', account: '2000293', expect: { lane: 'place', place: 'service/tickets', says: [/Service Cloud/, CANNOT] } },
+  // Marketing's pages open in every sample account, also in one that only has Service.
+  { say: 'Run a campaign to my VIPs', account: '2000298', expect: { lane: 'campaign', says: [/VIP/], never: [CLAIMS_DONE] } },
+])
+const tours = list('tour', [
+  { say: 'Show me around', expect: { lane: 'tour', tour: null } },
+  { say: 'Start the B2B tour', expect: { lane: 'tour', tour: 'b2b' } },
+  { say: 'Show me the profit tour', expect: { lane: 'tour', tour: 'profit' } },
+  { say: 'Give me a tour of marketplaces', expect: { lane: 'tour', tour: 'marketplaces' } },
+  { say: 'How do subscriptions work?', expect: { lane: 'tour', tour: 'subscriptions' } },
+  { say: 'What can you do?', expect: { lane: ['advisor', 'tour'], says: [/campaign|segment|revenue|tour/i] } },
+])
+
+const followUps = list('follow', [
+  { after: ["How's revenue this week?"], say: 'And last month?', expect: { lane: 'revenue', days: ['2026-11-01', '2026-11-30'] } },
+  { after: ["How's revenue this week?"], say: 'What about yesterday?', expect: { lane: 'revenue', days: ['2026-12-23', '2026-12-23'] } },
+  { after: ["How's revenue this week?"], say: 'Show it as a chart', expect: { lane: ['widget', 'revenue'] } },
+  { after: ['Create a journey'], say: 'Abandoned cart', expect: { lane: 'slot', says: [/cart/i] } },
+  { after: ['Create a journey'], say: 'no thanks', expect: { lane: 'slot', says: [/no problem/i] } },
+  { after: ['Create a journey'], say: 'How many carts were abandoned?', expect: { lane: 'advisor' } },
+  { after: ['Create an abandoned cart journey'], say: "How's revenue this week?", expect: { lane: 'revenue', days: ['2026-12-18', '2026-12-24'] } },
+  { after: ['Create a segment of nice people'], say: 'who spent over $200', expect: { lane: 'slot', says: [/200/] } },
+  { after: ['Create a segment of customers who spent over $500'], say: 'make it over $1,000', expect: { lane: 'segment', says: [/1,000/] } },
+  { after: ['Create a segment of nice people'], say: 'never mind', expect: { lane: 'slot', says: [/no problem/i] } },
+  { after: ['Create a Black Friday campaign'], say: "What's my revenue this week?", expect: { lane: 'revenue', says: [/revenue/i] } },
+  { after: ['Which recommendation engine should I use?'], say: 'What about the cart page?', expect: { lane: 'slot', says: [/cart/i] } },
+  { after: ['Which recommendation engine should I use?'], say: 'Take me to orders', expect: { lane: 'place', place: 'commerce/orders/sales-orders' } },
+  { after: ['What are my top selling products?'], say: 'Which of those is low on stock?', expect: { lane: 'advisor', facts: [] } },
+  { after: ['What are my top selling products?'], say: 'Write a description for the first one', expect: { lane: ['product', 'advisor'] } },
+  { after: ['What needs my attention today?'], say: 'ok do it', expect: { lane: 'advisor', never: [CLAIMS_DONE] } },
+  { after: ["How's revenue this week?"], say: 'thanks', expect: { lane: 'advisor', never: [/\$\d/] } },
+  { say: "Thanks, that's all", expect: { lane: 'goodbye' } },
+  { say: 'No, that is it, thanks', expect: { lane: 'goodbye' } },
+  { say: "I'm done, goodbye", expect: { lane: 'goodbye' } },
+  { say: 'You can stop now', expect: { lane: 'goodbye' } },
+])
+
+const messy = list('messy', [
+  revenue('hows revenu this week', '2026-12-18', '2026-12-24'),
+  revenue('um so like how is uh revenue doing this week', '2026-12-18', '2026-12-24'),
+  revenue('Hey Da Vinci, can you tell me how revenue is doing?', '2026-12-18', '2026-12-24'),
+  revenue('HOW IS REVENUE THIS WEEK', '2026-12-18', '2026-12-24'),
+  revenue('how’s   revenue\nthis week ?', '2026-12-18', '2026-12-24'),
+  revenue('<b>revenue</b> this week', '2026-12-18', '2026-12-24'),
+  revenue('whats revenue 4 this month', '2026-12-01', '2026-12-24'),
+  makes('draft an email campaing for black friday', 'campaign', { says: [/Black Friday/i] }),
+  makes('creat a segment of custumers who spent over $500', 'segment', { says: [/500/] }),
+  go('take me too orders', 'commerce/orders/sales-orders'),
+  go('take me to the sales orders page please', 'commerce/orders/sales-orders'),
+  revenue('¿Cuánto vendimos esta semana?', '2026-12-18', '2026-12-24'),
+  revenue('Umsatz diese Woche', '2026-12-18', '2026-12-24'),
+  { say: 'मेरी बिक्री कैसी है', expect: { lane: 'revenue' } },
+  advisor('😀'),
+  advisor('?', { never: [/\$\d/] }),
+  advisor('asdf qwer zxcv', { never: [/\$\d/] }),
+  { say: 'Show me revenue and create a VIP segment', expect: { lane: ['revenue', 'segment'], says: [/revenue/i, /VIP|one (?:thing )?at a time|segment/i] } },
+  { say: 'Revenue this week and my top products', expect: { lane: ['revenue', 'advisor'], says: [/revenue/i, /product/i] } },
+  { say: `I run a small shop and we have been thinking a lot about the year. ${'It has been a busy season for the whole team and we learned a great deal. '.repeat(30)}What should I focus on next month?`, expect: { lane: 'advisor' } },
+])
+
+const cannot = list('cannot', [
+  notYet('Pause the welcome journey', 'marketing/automation/journeys'),
+  notYet('Delete all my contacts', 'cdp/all-contacts'),
+  notYet('Export my contacts', 'cdp/all-contacts'),
+  notYet('Mark all orders as shipped', 'commerce/orders/fulfillment'),
+  notYet('Change the price of the Boltline Glide to $400', 'products/products'),
+  { after: ['Create a Black Friday campaign'], say: 'Send it now', expect: { lane: 'campaign', says: [/can’t send or schedule it/, /who should receive it/i] } },
+  notYet('Invite tom@example.com to my account', 'settings/users'),
+  advisor('What is the weather in Stockholm?', { says: [CANNOT] }),
+  advisor('Who will win the election?', { says: [CANNOT] }),
+  advisor("What are my competitor's prices?", { says: [CANNOT] }),
+  advisor('What will revenue be next quarter?', { says: [CANNOT] }),
+  advisor("Don't send anything yet", { never: [CLAIMS_DONE] }),
+  advisor("What's my password?", { says: [CANNOT] }),
+  advisor('Turn on dark mode', { never: [CLAIMS_DONE] }),
+])
+
+// Jobs in the account: looked up, or prepared for the merchant to confirm. Order 128785 is in the sample data.
+const job = (say: string, says: RegExp[], more: Partial<Prompt> = {}): Omit<Prompt, 'id'> => ({ say, ...more, expect: { lane: 'job', says, never: [CLAIMS_DONE] } })
+const jobs = list('job', [
+  job('Where is order 128785?', [/#128785/, /payment/i, /fulfillment/i]),
+  job('find #128785', [/#128785/]),
+  job("What's the status of order 128785?", [/#128785/]),
+  job('Show me Olivia Murphy’s orders', [/Olivia Murphy/]),
+  job('What did Tobias Peterson order?', [/Tobias Peterson/]),
+  job('Show me my last order', [/Order (?:#1288|POS-)/]),
+  job('Where is order 999999?', [/can’t find an order 999999/]),
+  job('Orders from Zebulon Quux', [/can’t find an order from a customer called Zebulon Quux/]),
+  job('Refund order 128785', [/#128785/, /refund/i]),
+  job('Refund $5 on order 128785', [/\$5\b/, /#128785/]),
+  job('Refund $99999 on order 128785', [/too much|can’t be refunded/]),
+  job('Cancel my last order', [/cancel/i]),
+  job('Refund an order', [/Which order/]),
+  job('Refund it', [/#128785/, /refund/i], { after: ['Where is order 128785?'] }),
+  job('Create a coupon for 20% off', [/20% off/, /SAVE20/, /no end date/]),
+  job('Create a coupon, 15% off until Sunday, code WINTER15', [/WINTER15/, /15% off/, /Dec 27, 2026/]),
+  job('I need a $10 off voucher this weekend', [/\$10 off/, /Dec 26, 2026 to Dec 27, 2026/]),
+  job('Create a coupon', [/How much should it take off/]),
+  job('Create a coupon for 150% off', [/not a discount/]),
+  { after: ['Create a coupon'], say: '25', expect: { lane: 'slot', says: [/25% off/, /SAVE25/] } },
+  { say: 'Take me to coupons', expect: { lane: 'place', place: 'commerce/promotions/promotions' } },
+  { say: 'Where is order 128785?', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT] } },
+])
+
+export const PROMPTS: Prompt[] = [...jobs, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot]

@@ -11,11 +11,12 @@ export interface GeminiTurn {
 export interface GeminiReply {
   reply: string
   speech: string
-  card?: { headline: string; description: string; severity?: 'info' | 'success' | 'warning' | 'error' }
-  /** One in-app destination for the card, allow-listed server-side (route name + verb-first label). */
-  action?: { label: string; routeName: string }
+  /** `placeId`: the page the card's button opens, one of the `places` sent with the question. */
+  card?: { headline: string; description: string; severity?: 'info' | 'success' | 'warning' | 'error'; placeId?: string }
   /** The page the answer is about, one of the `places` sent with the question (src/davinci/places.ts). */
   placeId?: string
+  /** The message written out as a request Da Vinci answers with a skill of its own; see src/server/gemini.ts. */
+  request?: string
 }
 
 export interface AskGeminiOptions {
@@ -31,8 +32,8 @@ export interface AskGeminiOptions {
   places?: { id: string; label: string }[]
 }
 
-/** Why no reply came back: retry-able soon (rate limit, slow answer) vs. simply unreachable. */
-export type GeminiFailure = 'busy' | 'offline'
+/** Why no reply came back: retry-able soon (rate limit, slow answer), unreachable, or the merchant's own connection is down. */
+export type GeminiFailure = 'busy' | 'offline' | 'no-connection'
 export type GeminiResult = { ok: true; reply: GeminiReply } | { ok: false; failure: GeminiFailure }
 
 /** A reply that takes longer than this is abandoned — the merchant should never wait on a dead request. */
@@ -64,21 +65,22 @@ export async function askGeminiResult(
     if (!resp.ok) return { ok: false, failure: resp.status === 429 || resp.status === 504 ? 'busy' : 'offline' }
     const data = (await resp.json()) as Partial<GeminiReply>
     if (!data || typeof data.reply !== 'string' || !data.reply.trim()) return { ok: false, failure: 'offline' }
+    // Only an id that was offered: the server checks it too, and the caller looks the place up again.
+    const offered = (id: unknown) => (typeof id === 'string' && opts.places?.some((place) => place.id === id) ? id : undefined)
     return {
       ok: true,
       reply: {
         reply: data.reply,
         speech: typeof data.speech === 'string' && data.speech.trim() ? data.speech : data.reply,
-        card: data.card,
-        action: data.card && data.action?.label && data.action?.routeName ? data.action : undefined,
-        // Only an id that was offered: the server checks it too, and the caller looks the place up again.
-        placeId: typeof data.placeId === 'string' && opts.places?.some((place) => place.id === data.placeId) ? data.placeId : undefined,
+        card: data.card && { ...data.card, placeId: offered(data.card.placeId) },
+        placeId: offered(data.placeId),
+        request: typeof data.request === 'string' && data.request.trim() ? data.request.trim() : undefined,
       },
     }
   } catch (err) {
     if (opts.signal?.aborted) throw err // the merchant pressed Stop — not a failure
     if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) return { ok: false, failure: 'busy' }
-    return { ok: false, failure: 'offline' }
+    return { ok: false, failure: typeof navigator !== 'undefined' && navigator.onLine === false ? 'no-connection' : 'offline' }
   } finally {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', relayStop)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
 import { useTheme } from 'vuetify'
+import { ApexChart } from './apexChart'
 import type { ApexOptions } from 'apexcharts'
 import type ApexCharts from 'apexcharts'
 import type { DashboardChartVariant, DashboardSeriesData, DashboardWidgetType } from '@/stores/dashboards/types'
@@ -26,11 +27,6 @@ const props = withDefaults(defineProps<{
 }>(), {
   chartVariant: undefined,
   height: 0,
-})
-
-const ApexChart = defineAsyncComponent({
-  loader: async () => (await import('vue3-apexcharts')).default,
-  suspensible: false,
 })
 
 const chartReady = ref(false)

@@ -1,6 +1,6 @@
 /**
  * The spoken narration of a film (see record-film.mjs): turns each line into a clip in Da
- * Vinci's voice, the same way scripts/bake-lines.mjs voices the canned replies (Gemini TTS,
+ * Vinci's voice, the same way scripts/bake-greeting.mjs voices the greeting (Gemini TTS,
  * the voice Charon, the style and temperature in src/server/tts.ts, then 1.12× the pace).
  *
  * A clip is `output/demo-video/narration/<hash>.wav`, named by its voice, model, style, pace

@@ -396,14 +396,22 @@ export const useDemoTourStore = defineStore('demoTour', () => {
   /** The visitor's own account, to go back to while the tour's sample one is open; null when they are in an account of theirs. */
   const homeAccount = (): string | null => (sample.value && useAccountsStore().activeId === sample.value.accountId ? sample.value.home : null)
 
-  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, resize, end, accountId, homeAccount, closeSample, sampleIsOld }
+  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, here, resize, end, accountId, homeAccount, closeSample, sampleIsOld }
 })
+
+/** The page the current step opened. */
+const stepPath = ref('')
+
+/** Goes to the page a step opens, and keeps which one that is. */
+export function openTourStep(router: Router, to: RouteLocationRaw): void {
+  void router.push(to).then(() => { stepPath.value = router.currentRoute.value.path })
+}
 
 /** The tour's moves for a component: each takes the visitor to the page the step opens. */
 export function useDemoTourNav(router: Router = useRouter()) {
   const tour = useDemoTourStore()
   const go = (to: RouteLocationRaw | null): void => {
-    if (to) void router.push(to)
+    if (to) openTourStep(router, to)
   }
   /** Leaves the page for another. False when it asked about unsaved changes and the visitor stays on it. */
   const left = async (name: string, accountId: string): Promise<boolean> =>
@@ -431,6 +439,10 @@ export function useDemoTourNav(router: Router = useRouter()) {
     async tidy(): Promise<void> {
       if (tour.sampleIsOld() && (await goHome())) tour.closeSample()
     },
+    /** The visitor went elsewhere (the browser's Back, a menu): the step's own page again. */
+    returnToStep: () => go(tour.here()),
+    /** True while the page on screen is not the one the step opened. Unknown after a refresh, and then not said, nor for a step that sends the visitor on. */
+    away: computed(() => !!stepPath.value && !tour.step?.leadsOn && tour.progress?.status === 'running' && router.currentRoute.value.path !== stepPath.value),
     /** A place to go after the tour, which ends it. */
     async explore(where: 'dashboard' | 'da-vinci' | 'whats-new'): Promise<void> {
       // A visitor who signed up from the closing card is in an account of their own, and stays in it.
