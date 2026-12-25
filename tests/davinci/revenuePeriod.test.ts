@@ -36,6 +36,15 @@ test('the dates a revenue question names are the ones it is answered for', () =>
     ['How much did we make on 5 December?', 'on Dec 5', '2026-12-05', '2026-12-05'],
     ['What was revenue over Black Friday?', 'from Black Friday to Cyber Monday', '2026-11-27', '2026-11-30'],
     ['How does this month compare to last month?', 'this month so far', '2026-12-01', '2026-12-23'],
+    ['How were sales last weekend?', 'last weekend', '2026-12-19', '2026-12-20'],
+    ['What was revenue on Friday?', 'on Friday, Dec 18', '2026-12-18', '2026-12-18'],
+    ['revenue last Wednesday', 'on Wednesday, Dec 16', '2026-12-16', '2026-12-16'],
+    ['Sales on 12/10', 'on Dec 10', '2026-12-10', '2026-12-10'],
+    ['Sales on 12/24', 'on Dec 24, 2025', '2025-12-24', '2025-12-24'],
+    ['revenue in Q3', 'in Q3 2026', '2026-07-01', '2026-09-30'],
+    ['revenue in q4', 'in Q4 2026', '2026-10-01', '2026-12-23'],
+    ['sales on Christmas', 'on Dec 25, 2025', '2025-12-25', '2025-12-25'],
+    ['Sales in the last 24 hours', 'today', '2026-12-23', '2026-12-23'],
   ]
   for (const [text, ...want] of table) assert.deepEqual(read(text), want, text)
 })
@@ -49,4 +58,19 @@ test('with no period named, or "this week", it is the last 7 days', () => {
 test('last month in January is December of the year before', () => {
   assert.deepEqual(read('revenue last month', new Date(2027, 0, 5)), ['last month', '2026-12-01', '2026-12-31'])
   assert.deepEqual(read('revenue last quarter', new Date(2027, 0, 5)), ['last quarter', '2026-10-01', '2026-12-31'])
+})
+
+test('on a weekend, "this weekend" is the one under way and "last weekend" the one before', () => {
+  const sunday = new Date(2026, 11, 20, 11)
+  assert.deepEqual(read('sales this weekend', sunday), ['this weekend', '2026-12-19', '2026-12-20'])
+  assert.deepEqual(read('sales last weekend', sunday), ['last weekend', '2026-12-12', '2026-12-13'])
+  const saturday = new Date(2026, 11, 19, 11)
+  assert.deepEqual(read('sales this weekend', saturday), ['this weekend', '2026-12-19', '2026-12-19'])
+})
+
+test('a time of the year it does not know is named, not quietly answered for another', () => {
+  assert.equal(revenuePeriod('revenue last summer', NOW).unread, 'last summer')
+  assert.equal(revenuePeriod('sales over Easter', NOW).unread, 'over easter')
+  assert.equal(revenuePeriod('revenue this week', NOW).unread, undefined)
+  assert.equal(revenuePeriod('sales in 13/45', NOW).unread, undefined)
 })

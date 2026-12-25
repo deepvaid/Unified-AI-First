@@ -22,6 +22,7 @@ import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
 import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
 import { displayName, matchProductName } from '@/davinci/productMatch'
 import { revenuePeriod } from '@/davinci/revenuePeriod'
+import { revenueSource } from '@/davinci/revenueSource'
 import { isoDate } from '@/segments/describedDates'
 import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
 import { PLACES, placeById, type Place } from '@/davinci/places'
@@ -110,8 +111,12 @@ export type DvCardDescriptor =
         severity?: 'info' | 'warning' | 'success' | 'error'
         icon?: string
         actionLabel?: string
-        /** Where the action button goes (route name, resolved with the current account). */
+        /** Where the action button goes: a place's id in src/davinci/places.ts. */
+        placeId?: string
+        /** Where it went before places were offered: a route name, on a card of an older conversation. */
         routeName?: string
+        /** The button drafts this product in Products, with Da Vinci beside it. */
+        newProduct?: string
       }
     }
   /** The way to a page: one place, or the two that fit as well as each other. */
@@ -169,6 +174,8 @@ export interface DvIntentResult {
   steps?: string[]
   /** The campaign wizard's readiness card, when a request said enough to go straight to it. */
   onboardingCard?: CampaignOnboardingProps
+  /** The message written out by the advisor as a request for one of Da Vinci's own skills. */
+  request?: string
 }
 
 // ── Mock data (Maropost-flavored) ────────────────────────────────────────────
@@ -321,7 +328,15 @@ export function useDaVinciIntents() {
     }
 
     const now = new Date()
-    const { phrase, filters } = revenuePeriod(text, now)
+    const source = revenueSource(text)
+    if (source.elsewhere) {
+      const summary = placeById('analytics/sales-summary')!
+      return answer(`I count revenue by where an order was placed, not by what brought the shopper. Sales Summary splits it by source, ${source.elsewhere} included.`, { cards: [placeCard([summary])] })
+    }
+    const { phrase, filters, unread } = revenuePeriod(text, now)
+    if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
+    const counted = source.counts ? commerce.orders.filter((order) => source.counts!(order.salesChannel)) : commerce.orders
+    if (source.counts && !counted.length) return answer(`There are no orders ${source.phrase} in this account.`)
     const asked = getDateWindow(filters, now)
     const isWeek = filters.rangePreset === 'last_7_days'
     const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
@@ -338,7 +353,7 @@ export function useDaVinciIntents() {
       // Days are built from date parts, not `+ N * 86_400_000`, so a DST change can't slide an order into its neighbouring day.
       const daily = new Map<number, number>()
       for (let day = startOfDay(from); day <= to; day = addDays(day, 1)) daily.set(day.getTime(), 0)
-      const orders = commerce.orders.filter((order) => {
+      const orders = counted.filter((order) => {
         const day = startOfDay(parseLocalDateKey(order.date)).getTime()
         if (!daily.has(day)) return false
         daily.set(day, daily.get(day)! + parseFloat(order.total))
@@ -362,6 +377,7 @@ export function useDaVinciIntents() {
       value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
     const count = (value: number) => value.toLocaleString('en-US')
 
+    const from = source.phrase && ` ${source.phrase}`
     const revenueChange = pct(current.revenue, previous?.revenue ?? 0)
     const direction = revenueChange >= 0 ? 'up' : 'down'
     const span = dateSpan(window.currentStart, window.currentEnd)
@@ -377,7 +393,7 @@ export function useDaVinciIntents() {
     const chart: DvCardDescriptor = {
       type: 'chart',
       props: {
-        title: isWeek ? 'Revenue · last 7 days' : `Revenue · ${phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
+        title: `Revenue${from} · ${isWeek ? 'last 7 days' : phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
         subtitle: `${money(current.revenue)} total${previous ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
         labels: isWeek ? groups.map(({ from }) => addDays(window.currentStart, from).toLocaleDateString('en-US', { weekday: 'short' })) : labels,
         series: [
@@ -385,17 +401,25 @@ export function useDaVinciIntents() {
           ...(previous ? [{ name: isWeek ? 'Previous 7 days' : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
         ],
         unit: 'currency',
-        saveMetricId: 'commerce_revenue_over_time',
+        // The dashboard's widget counts every channel, so a chart of one is not offered as that widget.
+        saveMetricId: source.counts ? undefined : 'commerce_revenue_over_time',
       },
     }
 
-    const reply = isWeek
+    const is = window.currentEnd >= now ? 'is' : 'was'
+    const change = previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${isWeek ? 'the week before' : against}` : ''
+    // What was asked for comes first: orders, or the average order value, with the revenue behind it.
+    const focus = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'orders' : /\b(?:aov|average order value|average order)\b/i.test(text) ? 'average' : 'revenue'
+    const plain = isWeek && !source.counts && previous && focus === 'revenue'
+    const reply = plain
       ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
-      : `Revenue ${dated} ${window.currentEnd >= now ? 'is' : 'was'} ${money(current.revenue)} across ${orders}${previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${against}` : ''}.${partly}`
+      : focus === 'orders' ? `You had ${orders}${from} ${dated}, worth ${money(current.revenue)}.${partly}`
+        : focus === 'average' ? `The average order${from} ${dated} ${is} ${money(aov(current))}: ${money(current.revenue)} across ${orders}.${partly}`
+          : `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}${change}.${partly}`
 
     return answer(reply, {
       // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
-      speech: !isWeek ? `Revenue ${phrase} ${window.currentEnd >= now ? 'is' : 'was'} ${money(current.revenue)}, across ${orders}.`
+      speech: !plain ? (focus === 'revenue' ? `Revenue${from} ${phrase} ${is} ${money(current.revenue)}, across ${orders}.` : reply.replace(` (${span})`, ''))
         : Math.round(revenueChange) === 0
           ? `Revenue is about level with last week — ${money(current.revenue)}, across ${orders}.`
           : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(current.revenue)}, across ${orders}.`,
@@ -741,14 +765,19 @@ export function useDaVinciIntents() {
     })
     if (!result.ok) return buildFallback(result.failure)
     const smart = result.reply
-    // The page it names is offered only when the merchant asked where something is: asked for advice or a
-    // figure, the model still tends to name one, and a button nobody asked for is noise.
-    const named = smart.placeId && asksTheWay(trimmed) ? placeById(smart.placeId) : undefined
+    // The page it means is offered when the merchant asked where something is, or when the answer sends them
+    // there by name. Otherwise the model still tends to give one, and a button nobody expects is noise.
+    const meant = smart.placeId ? placeById(smart.placeId) : undefined
+    const named = meant && (asksTheWay(trimmed) || smart.reply.includes(meant.label)) ? meant : undefined
+    // The takeaway's button is named after the page it opens, and is there only when the account can open it.
+    const at = smart.card?.placeId && !named ? placeById(smart.card.placeId) : undefined
+    const opens = at && !placeRef(at).locked ? at : undefined
 
     return {
       intent: 'fallback',
       reply: smart.reply,
       speech: smart.speech,
+      request: smart.request,
       steps: INTENT_STEPS.fallback,
       cards: smart.card
         ? [
@@ -759,8 +788,8 @@ export function useDaVinciIntents() {
                 description: smart.card.description,
                 severity: smart.card.severity ?? 'info',
                 icon: 'sparkles',
-                actionLabel: smart.action?.label,
-                routeName: smart.action?.routeName,
+                actionLabel: opens && `Open ${opens.label}`,
+                placeId: opens?.id,
               },
             },
             ...(named ? [placeCard([named])] : []),
@@ -878,8 +907,9 @@ export function useDaVinciIntents() {
    */
   function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string } | { refused: DaVinciToastInput } | null {
     const accountId = currentAccountId()
-    if (card.type === 'place' && action.startsWith('open:')) {
-      const place = placeById(action.slice('open:'.length))
+    const placeId = card.type === 'place' && action.startsWith('open:') ? action.slice('open:'.length) : card.type === 'insight' ? card.props.placeId : undefined
+    if (placeId) {
+      const place = placeById(placeId)
       if (!place) return null
       const to = place.to(accountId)
       const access = routeAccess(router, accounts, to, place.needs)

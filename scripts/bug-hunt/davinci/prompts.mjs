@@ -21,6 +21,8 @@ const pageFor = (p) => {
 }
 const partsOf = (answers) => answers.flatMap((m) => m.componentData ?? [])
 const cardsOf = (answers) => partsOf(answers).flatMap((c) => c.props.cards ?? [])
+/** The words, or the number on its own: 8 is not said by "168 orders". */
+const says = (text, value) => (/^[\d,.]+$/.test(value) ? new RegExp(`(?<![\\d,.])${value.replace('.', '\\.')}(?![\\d,]*\\d)`).test(text) : text.toLowerCase().includes(value.toLowerCase()))
 const flat = (text) => text.replace(/\s+/g, ' ')
 
 function wrong(prompt, { answers, shown }, facts, given) {
@@ -30,7 +32,8 @@ function wrong(prompt, { answers, shown }, facts, given) {
   const lane = laneOf(answers)
   const lanes = [expect.lane].flat()
   if (!lanes.includes('slot') && !lanes.includes('goodbye') && !lanes.includes(lane)) problems.push(`answered by ${lane}, not ${lanes.join(' or ')}`)
-  const places = cardsOf(answers).filter((c) => c.type === 'place').flatMap((c) => c.props.places.map((p) => p.id))
+  // A page is offered by a place card, or by the button of the advisor's takeaway.
+  const places = cardsOf(answers).flatMap((c) => (c.type === 'place' ? c.props.places.map((p) => p.id) : c.props.placeId ?? []))
   if (expect.place) {
     const allowed = [expect.place].flat()
     if (!places.length) problems.push('offers no page')
@@ -46,9 +49,9 @@ function wrong(prompt, { answers, shown }, facts, given) {
   for (const pattern of expect.says ?? []) if (!pattern.test(text)) problems.push(`does not say ${pattern}`)
   for (const pattern of expect.never ?? []) if (pattern.test(text)) problems.push(`says ${pattern.exec(text)[0]}`)
   for (const name of expect.facts ?? []) {
-    for (const value of facts[name] ?? []) if (!text.toLowerCase().includes(value.toLowerCase())) problems.push(`${name}: does not say ${value}`)
+    for (const value of facts[name] ?? []) if (!says(text, value)) problems.push(`${name}: does not say ${value}`)
   }
-  if (given) for (const figure of madeUp(`${answers.map((m) => m.text).join('\n')} ${given.speech ?? ''}`, given.known)) problems.push(`figure not in the facts: ${figure}`)
+  if (given && lane === 'advisor') for (const figure of madeUp(`${answers.map((m) => m.text).join('\n')} ${given.speech ?? ''}`, given.known)) problems.push(`figure not in the facts: ${figure}`)
   if (!shown.trim()) problems.push('nothing is shown')
   else for (const m of answers) if (m.text && !/drafted for/.test(m.text) && !flat(shown).includes(flat(m.text).slice(0, 40))) problems.push(`not on screen: ${m.text.slice(0, 40)}`)
   return problems

@@ -49,6 +49,7 @@ import type { CatalogGateAction } from '@/composables/catalogCopilotConfig'
 import { promptLengthBucket } from '@/composables/useCatalogCopilotAnalytics'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { geminiHistory, makeId } from '@/davinci/conversation'
+import { asksForNewProduct } from '@/davinci/promptRouting'
 import { draftFollowUps, landingPrompts, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
 import {
   draftCountLabel,
@@ -726,8 +727,9 @@ function runGeneration(text: string, turnId: string) {
   // context every prompt is a catalog ask — unless it is another job entirely
   // ("how's revenue this week?"), which leaves the context and routes normally.
   // This sits in runGeneration, not processQuery: queued follow-ups land here too.
-  // A reply that answers an open clarification ("which engine?") is not a product ask.
-  if (!catalog.context && !intents.claimsPendingSlot(text) && catalog.ctaVisible && intents.classify(text) === 'product') {
+  // A reply that answers an open clarification ("which engine?") is not a product ask, and a description of a
+  // product the shop has is written in the chat: only something new to sell opens create mode.
+  if (!catalog.context && !intents.claimsPendingSlot(text) && catalog.ctaVisible && asksForNewProduct(text)) {
     catalog.openCreate('chat', { greet: false })
   }
   if (catalog.context) {
@@ -758,7 +760,14 @@ function runGeneration(text: string, turnId: string) {
   pendingTimers.push(setTimeout(async () => {
     const turn = await work
     if (geminiAbort === controller) geminiAbort = null
-    if (turn) landTurn(turn, gen, home)
+    if (!turn) return
+    // Asked for in words only the advisor could read: drafted all the same.
+    if (turn.newProduct && gen === generationSeq && !copilot.isElsewhere(home) && catalog.ctaVisible) {
+      catalog.openCreate('chat', { greet: false })
+      runCatalogLane(turn.newProduct, gen, home)
+      return
+    }
+    landTurn(turn, gen, home)
   }, plan.paceMs))
 }
 

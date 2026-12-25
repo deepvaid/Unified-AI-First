@@ -11,7 +11,7 @@ import type { TourId } from '../tour/tour.ts'
  * "where is…", "where do I find…", "how do I get to…". It is answered with the place even
  * where another lane would have had a go ("go to the sales summary report").
  */
-const HARD_WAY = /^(?:please |can you |could you )?(?:take|bring|get) me (?:to|into|back to)\b|\b(?:go|navigate|jump|head) (?:to|into|back to)\b|\bopen (?:the|my|up)\b|\bwhere(?:’s|'s| is| are)\b|\bwhere (?:do|can|would|should) i (?:find|go|change|set up|manage|edit|add|create)\b|\bhow (?:do|can) i (?:get to|find|reach)\b|\bwhich (?:page|screen)\b/i
+const HARD_WAY = /^(?:please |can you |could you )?(?:take|bring|get) me (?:too?|into|back to)\b|(?:take|bring|get) me (?=home\b|back\b)|\b(?:go|navigate|jump|head) (?:to|into|back to)\b|\bopen (?:the|my|up)\b|\bwhere(?:’s|'s| is| are)\b|\bwhere (?:do|can|would|should) i (?:find|go|change|set up|manage|edit|add|create|invite)\b|\bhow (?:do|can) i (?:get to|find|reach)\b|\bwhich (?:page|screen)\b/i
 
 /**
  * A request that may be asking for a page or for an answer here: "where do I see…",

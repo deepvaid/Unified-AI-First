@@ -159,6 +159,8 @@ export interface ChatMessage {
   componentData?: ChatComponent[]
   /** Named tool steps the assistant "ran" for this reply (DvToolSteps disclosure). */
   toolSteps?: string[]
+  /** What a revenue answer or a chart is about, as a request: what "and last month?" after it changes. */
+  about?: string
 }
 
 /** Where a question was asked: its answer belongs there, wherever the merchant has gone since. */

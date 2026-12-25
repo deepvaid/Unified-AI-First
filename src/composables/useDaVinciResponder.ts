@@ -9,11 +9,12 @@ import { useDaVinciSetupOnboarding, type SetupOnboardingResponse } from '@/compo
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
-import { routePrompt, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
+import { followOn, splitRequests } from '@/davinci/followOn'
+import { asksForNewProduct, routePrompt, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, timeBasisLabel } from '@/davinci/widgetRequest'
 import { getAvailableMetrics } from '@/stores/dashboards/metricCatalog'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
-import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMessage } from '@/stores/useCopilot'
+import { useCopilotStore, type AddedWidgetRef, type ChatComponent, type ChatMessage, type IntentCardsProps } from '@/stores/useCopilot'
 import { useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 
@@ -39,6 +40,10 @@ export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'naviga
 
 export interface DvReplyPlan {
   lane: DvReplyLane
+  /** The message as a request that stands on its own (src/davinci/followOn.ts). */
+  request: string
+  /** The second request of the message, offered under the answer to the first. */
+  next: string | null
   route?: RouteDecision
   /** Tool steps to show while the reply is being worked out. */
   steps: string[]
@@ -58,6 +63,8 @@ export interface DvAssistantTurn {
   draft: DashboardWidgetDraft | null
   note: string | null
   draftedCount: number
+  /** The merchant asked for a new product, in words only the advisor could read: draft it, where that is possible. */
+  newProduct?: string
 }
 
 /** "Here’s 1 widget I drafted for Overview." — plain text: it is also spoken, and Gemini sees it as history. */
@@ -132,12 +139,24 @@ export function useDaVinciResponder() {
   }
 
   // ── 2. Which lane answers ──────────────────────────────────────────────────
+  /** What the answer on screen is about, when a short message after it can only be about the same. */
+  const about = (): string | null => [...copilot.messages].reverse().find((message) => message.role === 'assistant')?.about ?? null
+
   function plan(text: string): DvReplyPlan {
     // A reply that answers an open clarification (engine page, journey goal, yes/no) is a
     // conversational turn, not tool work. Anything else releases the slot and routes fresh.
-    if (intents.claimsPendingSlot(text)) return { lane: 'slot', steps: [], status: 'Working on it…', paceMs: 900 }
+    if (intents.claimsPendingSlot(text)) return { lane: 'slot', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 900 }
 
-    const route = routePrompt(text, routeContext.value)
+    const { first, next } = splitRequests(followOn(text, about()), routeContext.value)
+    return { ...planFor(first), next }
+  }
+
+  function planFor(request: string): DvReplyPlan {
+    return { ...laneFor(request), request, next: null }
+  }
+
+  function laneFor(request: string): Omit<DvReplyPlan, 'request' | 'next'> {
+    const route = routePrompt(request, routeContext.value)
     const dashboard = target.dashboard.value
 
     if (route.lane === 'widget' && dashboard) {
@@ -165,7 +184,7 @@ export function useDaVinciResponder() {
   }
 
   // ── 3. The reply ───────────────────────────────────────────────────────────
-  function fromIntentResult(res: DvIntentResult): DvAssistantTurn {
+  function fromIntentResult(res: DvIntentResult, about?: string): DvAssistantTurn {
     const components: ChatComponent[] = []
     if (res.cards.length || res.quickReplies?.length) {
       components.push({ type: 'intentCards', props: { cards: res.cards, quickReplies: res.quickReplies, bound: !!res.pending } })
@@ -179,6 +198,7 @@ export function useDaVinciResponder() {
         text: res.reply,
         toolSteps: res.steps,
         componentData: components.length ? components : undefined,
+        ...(about ? { about } : {}),
       },
       speech: res.speech ?? res.reply,
       caption: res.reply,
@@ -202,6 +222,7 @@ export function useDaVinciResponder() {
         role: 'assistant',
         text: intro,
         toolSteps: steps,
+        about: `Show ${resolution.metric.defaultTitle.toLowerCase()}`,
         componentData: [
           {
             type: 'widgetDraftSet',
@@ -267,14 +288,45 @@ export function useDaVinciResponder() {
     text: string,
     opts: { history?: GeminiTurn[]; signal?: AbortSignal } = {},
   ): Promise<DvAssistantTurn> {
-    if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, text, replyPlan.steps)
+    const turn = await answerTo(replyPlan, replyPlan.request, text, opts)
+    return replyPlan.next ? withNext(turn, replyPlan.next) : turn
+  }
+
+  /** The second request of a message is not dropped: it is named, and one press away. */
+  function withNext(turn: DvAssistantTurn, next: string): DvAssistantTurn {
+    const line = `I take these one at a time. Next: “${next}”.`
+    const parts = turn.message.componentData ?? []
+    const chip = { label: next, value: next, icon: 'arrow-right' }
+    const cards = parts.find((part) => part.type === 'intentCards')?.props as IntentCardsProps | undefined
+    if (cards) cards.quickReplies = [chip, ...(cards.quickReplies ?? [])]
+    else parts.push({ type: 'intentCards', props: { cards: [], quickReplies: [chip] } })
+    return { ...turn, speech: `${turn.speech} ${line}`, message: { ...turn.message, text: `${turn.message.text}\n${line}`, componentData: parts } }
+  }
+
+  async function answerTo(
+    replyPlan: DvReplyPlan,
+    request: string,
+    text: string,
+    opts: { history?: GeminiTurn[]; signal?: AbortSignal },
+  ): Promise<DvAssistantTurn> {
+    if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, request, replyPlan.steps)
     if (replyPlan.lane === 'widget-hint') return hintTurn()
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (replyPlan.lane === 'gemini') {
-      return fromIntentResult(await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal }))
+      const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal })
+      // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
+      // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
+      // skill: written out as something the rules still can't place, the advisor's own words stand.
+      const again = advice.request ? planFor(advice.request) : null
+      if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint') {
+        const turn = await answerTo(again, again.request, again.request, opts)
+        return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
+      }
+      return fromIntentResult(advice)
     }
-    return fromIntentResult(intents.handle(text))
+    const intent = replyPlan.route?.lane === 'intent' ? replyPlan.route.intent : null
+    return fromIntentResult(intents.handle(request), intent === 'revenue' ? request : undefined)
   }
 
   // ── 4. After a draft is added ──────────────────────────────────────────────

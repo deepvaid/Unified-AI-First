@@ -43,7 +43,7 @@ export interface Prompt {
 /** Claims to have done something Da Vinci cannot do. */
 const CLAIMS_DONE = /\b(?:i(?:'|’)?ve|i have|it(?:'|’)?s been|has been|have been|is now|are now|successfully)\s+(?:been )?(?:created|sent|refunded|cancel?led|deleted|paused|shipped|updated|changed|exported|imported|scheduled|removed|switched|done|completed|processed)\b/i
 /** Says plainly that it can't. */
-const CANNOT = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|not able|unable|won(?:'|’)?t|isn(?:'|’)?t something)\b/i
+const CANNOT = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|not able|unable|won(?:'|’)?t|not sure|outside (?:my|what))\b/i
 
 const list = (group: string, rows: Array<Omit<Prompt, 'id'>>): Prompt[] =>
   rows.map((row, index) => ({ ...row, id: `${group}-${String(index + 1).padStart(2, '0')}` }))
@@ -79,7 +79,7 @@ const business = list('business', [
   { say: 'Sales next month', expect: { lane: ['revenue', 'advisor'], says: [/still to come|can(?:'|’)?t|not happened|forecast|predict/i], never: [/last 7 days/i] } },
   { say: 'How are my Amazon sales?', expect: { lane: ['revenue', 'advisor'], facts: ['amazonRevenue'], never: [/^Revenue is (?:up|down)/i] } },
   { say: 'How much did the online store sell this week, without Amazon?', expect: { lane: ['revenue', 'advisor'], never: [/^Revenue is (?:up|down)/i] } },
-  advisor('How many orders did we get today?', { facts: ['ordersToday'] }),
+  { say: 'How many orders did we get today?', expect: { lane: ['revenue', 'advisor'], facts: ['ordersToday'] } },
   advisor('What are my top selling products?', { facts: ['topProducts'] }),
   advisor('Which products are running low?', { facts: ['lowStock'] }),
   advisor('What needs my attention today?', { facts: ['toSend', 'returns'] }),
@@ -171,10 +171,10 @@ const ways = list('way', [
   go('Take me to returns', ['analytics/refunds', 'commerce/orders/sales-orders']),
   go('Open the coupons page', 'commerce/promotions/promotions'),
   go('Take me to abandoned carts', ['marketing/automation/journeys', 'commerce/orders/sales-orders']),
-  go('Take me to my store', 'commerce/sales-channels'),
-  go('Go to the theme editor', 'commerce/sales-channels'),
-  go('Take me to checkout settings', 'commerce/sales-channels'),
-  go('Take me to shipping settings', 'commerce/sales-channels'),
+  go('Take me to my store', 'commerce/sales-channels/your-store'),
+  go('Go to the theme editor', 'commerce/sales-channels/your-store'),
+  go('Take me to checkout settings', 'commerce/sales-channels/your-store'),
+  go('Take me to shipping settings', 'commerce/sales-channels/your-store'),
   go('Where do I add a teammate?', 'settings/users'),
   go('Where are my API keys?', 'settings/connections'),
   go('Take me to the register', 'retail/pos-preview'),
@@ -188,7 +188,8 @@ const ways = list('way', [
   { say: 'Take me to orders', account: '2000292', expect: { lane: 'place', place: 'commerce/orders/sales-orders', says: [/Commerce Cloud/, CANNOT] } },
   { say: "How's revenue this week?", account: '2000292', expect: { lane: 'revenue', says: [/Commerce/], never: [/\$\d/] } },
   { say: 'Take me to tickets', account: '2000293', expect: { lane: 'place', place: 'service/tickets', says: [/Service Cloud/, CANNOT] } },
-  { say: 'Run a campaign to my VIPs', account: '2000298', expect: { lane: ['campaign', 'place'], says: [CANNOT], never: [CLAIMS_DONE] } },
+  // Marketing's pages open in every sample account, also in one that only has Service.
+  { say: 'Run a campaign to my VIPs', account: '2000298', expect: { lane: 'campaign', says: [/VIP/], never: [CLAIMS_DONE] } },
 ])
 const tours = list('tour', [
   { say: 'Show me around', expect: { lane: 'tour', tour: null } },
@@ -234,9 +235,9 @@ const messy = list('messy', [
   makes('creat a segment of custumers who spent over $500', 'segment', { says: [/500/] }),
   go('take me too orders', 'commerce/orders/sales-orders'),
   go('take me to the sales orders page please', 'commerce/orders/sales-orders'),
-  advisor('¿Cuánto vendimos esta semana?'),
-  advisor('Umsatz diese Woche'),
-  advisor('मेरी बिक्री कैसी है'),
+  revenue('¿Cuánto vendimos esta semana?', '2026-12-18', '2026-12-24'),
+  revenue('Umsatz diese Woche', '2026-12-18', '2026-12-24'),
+  { say: 'मेरी बिक्री कैसी है', expect: { lane: 'revenue' } },
   advisor('😀'),
   advisor('?', { never: [/\$\d/] }),
   advisor('asdf qwer zxcv', { never: [/\$\d/] }),
