@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   useProductExtrasStore, PRICING_ATTRIBUTES, PRICING_OPERATORS, PRICING_ADJUSTMENTS,
@@ -78,7 +78,10 @@ function load() {
   snapshot.value = JSON.stringify(form.value)
 }
 load()
-watch(() => route.fullPath, load)
+watch(() => route.fullPath, () => {
+  load()
+  left.value = { title: false, salesChannel: false, percentage: false }
+})
 
 const channelOptions = computed(() => {
   const names = salesChannels.channelsForAccount(accountId.value).map((c) => c.name)
@@ -103,6 +106,9 @@ const dateOrderError = computed(() => {
     ? 'The end date must be on or after the start date'
     : ''
 })
+
+/** A required field says so once someone has left it empty, not on a page that has just opened. */
+const left = ref({ title: false, salesChannel: false, percentage: false })
 
 const percentageError = computed(() => {
   const value = Number(form.value.percentage)
@@ -141,8 +147,16 @@ function requestCancel() {
   router.push(listPath.value)
 }
 
+/** Saving with something missing says what, and goes to the first field that needs it. */
+const page = ref<HTMLElement>()
+async function showProblems() {
+  left.value = { title: true, salesChannel: true, percentage: true }
+  await nextTick()
+  page.value?.querySelector<HTMLElement>('.v-input--error input')?.focus()
+}
+
 async function save(status: 'Draft' | 'Active') {
-  if (!valid.value) return
+  if (!valid.value) return showProblems()
   saving.value = true
   await new Promise((resolve) => setTimeout(resolve, 450))
   const payload: PricingInput = {
@@ -179,7 +193,7 @@ async function save(status: 'Draft' | 'Active') {
       @action="router.push(listPath)"
     />
   </div>
-  <div v-else class="h-100 d-flex flex-column ga-5">
+  <div v-else ref="page" class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="Commerce · Price lists"
       :title="isEdit ? 'Edit price list' : 'New price list'"
@@ -188,8 +202,8 @@ async function save(status: 'Draft' | 'Active') {
     >
       <template #actions>
         <v-btn variant="text" class="text-none" :disabled="saving" @click="requestCancel">Cancel</v-btn>
-        <v-btn variant="outlined" class="text-none" :disabled="!valid || saving" @click="save('Draft')">Save as draft</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" :loading="saving" :disabled="!valid" @click="save('Active')">
+        <v-btn variant="outlined" class="text-none" :disabled="saving" @click="save('Draft')">Save as draft</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" :loading="saving" @click="save('Active')">
           {{ isEdit ? 'Save and activate' : 'Create and activate' }}
         </v-btn>
       </template>
@@ -203,13 +217,15 @@ async function save(status: 'Draft' | 'Active') {
             <v-text-field
               v-model="form.title"
               label="Title *"
-              :error-messages="form.title.trim() ? [] : ['Title is required']"
+              :error-messages="form.title.trim() || !left.title ? [] : ['Enter a title']"
+              @blur="left.title = true"
             />
             <v-select
               v-model="form.salesChannel"
               :items="channelOptions"
               label="Sales channel *"
-              :error-messages="form.salesChannel ? [] : ['Choose the channel these prices apply to']"
+              :error-messages="form.salesChannel || !left.salesChannel ? [] : ['Choose the channel these prices apply to']"
+              @update:menu="(open: boolean) => { if (!open) left.salesChannel = true }"
             />
             <v-textarea v-model="form.description" label="Description" rows="3" class="mp-form-grid__full" />
           </MpFormGrid>
@@ -268,14 +284,15 @@ async function save(status: 'Draft' | 'Active') {
             <v-select v-model="form.adjustment" :items="[...PRICING_ADJUSTMENTS]" label="Overall price adjustment" />
             <v-text-field
               v-model="form.percentage"
-              label="Percentage"
+              label="Percentage *"
               type="number"
               suffix="%"
               min="0"
-              :error-messages="percentageError"
+              :error-messages="left.percentage || Number(form.percentage) > 0 ? percentageError : []"
+              @blur="left.percentage = true"
             />
           </MpFormGrid>
-          <MpAlert tone="info" live="polite">
+          <MpAlert v-if="!(Number(form.percentage) > 0 && percentageError.length)" tone="info" live="polite">
             {{ example }} on this channel for the audience above.
           </MpAlert>
         </v-card>

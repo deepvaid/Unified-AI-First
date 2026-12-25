@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useClearOfDocked } from '@/composables/useClearOfDocked'
 import { useDaVinciToasts, type DaVinciToastTone } from '@/composables/useDaVinciToasts'
 
 const { toasts, triggerAction, pause, resume } = useDaVinciToasts()
+
+/** Above the message box and what is docked over it: on a phone it lay on the Send button. */
+const stack = ref<HTMLElement | null>(null)
+const dockedTop = useClearOfDocked(stack, () => toasts.value.length > 0, () => 20, true)
 
 const TONE_ICONS: Record<DaVinciToastTone, string> = {
   success: 'check',
@@ -16,7 +22,7 @@ const TONE_ICONS: Record<DaVinciToastTone, string> = {
     <!-- Always mounted — only the toasts inside come and go. A screen reader needs the live region itself to
          persist in the DOM for a toast to be announced reliably (docs/ui-system-audit/03-accessibility-audit.md §3),
          which is how MpToastStack does it too; an error additionally says role="alert". -->
-    <div class="dv-toast-stack" aria-live="polite">
+    <div ref="stack" class="dv-toast-stack" :style="{ '--dv-toast-docked-top': `${dockedTop}px` }" aria-live="polite">
       <div
         v-for="toast in toasts"
         :key="toast.id"
@@ -51,7 +57,7 @@ const TONE_ICONS: Record<DaVinciToastTone, string> = {
 <style scoped lang="scss">
 .dv-toast-stack {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(var(--dv-toast-docked-top, 0px) + var(--mp-space-20));
   left: 50%;
   transform: translateX(-50%);
   display: flex;

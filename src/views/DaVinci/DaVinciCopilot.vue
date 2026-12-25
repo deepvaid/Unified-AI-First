@@ -37,22 +37,23 @@ watch(
 watch(
   () => copilot.conversationId,
   (id) => {
+    // Changing account: the other one's conversation is on screen before its address is, and an address
+    // written now would cancel the change. The page is made again for that account, and writes its own.
+    if (copilot.threadAccountId !== route.params.accountId) return
     if (id !== routeConversationId.value) setAddress(id)
   },
   { immediate: true },
 )
 
 const activeConversationId = computed(() => copilot.conversationId)
-const botKey = ref(0)
-
-function startNewChat() {
-  copilot.resetConversation()
-  botKey.value += 1
-}
+const bot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
+/** The conversation's own New chat, the same as the drawer's: it also ends what the old one had begun. */
+const startNewChat = () => bot.value?.newChat()
 </script>
 
 <template>
   <div class="davinci-copilot">
+    <h1 class="d-sr-only">Da Vinci</h1>
     <header class="davinci-copilot__topbar">
       <v-btn
         size="small"
@@ -79,7 +80,7 @@ function startNewChat() {
       <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
       <div class="davinci-copilot__main">
         <MpDaVinciBot
-          :key="botKey"
+          ref="bot"
           :headerless="true"
         />
       </div>
@@ -137,7 +138,9 @@ function startNewChat() {
    gives its rail. Hiding the rail here is not an option: it is the only history
    surface on this page (MpDaVinciBot is headerless, so its own history trigger
    is not rendered), and F6 keeps a side panel reachable below the breakpoint. */
-@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {
+/* Not in a window with little height (200% zoom, a phone held sideways): above the conversation the history left it
+   one line. There it stays beside it. */
+@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) and (min-height: 600.02px) {
   .davinci-copilot__body {
     flex-direction: column;
   }
@@ -148,6 +151,13 @@ function startNewChat() {
     max-height: 35vh;
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
+  }
+}
+
+@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) and (max-height: 600px) {
+  .davinci-copilot__rail {
+    width: 30%;
+    flex-basis: 30%;
   }
 }
 

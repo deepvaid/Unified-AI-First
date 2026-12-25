@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import AppMark from '@/components/apps/AppMark.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { APPS } from '@/navigation/apps'
 
@@ -21,7 +22,7 @@ const directory = computed(() => ({ name: 'AppStore', params: { accountId: Strin
       <div class="integration-grid">
         <div v-for="intg in APPS" :key="intg.id" class="integration-card">
           <div class="integration-card__header">
-            <v-icon size="20" class="text-medium-emphasis">{{ intg.icon }}</v-icon>
+            <AppMark :app="intg" />
             <MpStatusChip :status="intg.connected ? 'Connected' : 'Disconnected'" type="connection" size="sm" />
           </div>
           <div class="integration-card__name">{{ intg.name }}</div>
@@ -55,7 +56,7 @@ const directory = computed(() => ({ name: 'AppStore', params: { accountId: Strin
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: var(--mp-space-8);
+  margin-bottom: var(--mp-space-12);
 }
 
 .integration-card__name {

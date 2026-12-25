@@ -81,6 +81,39 @@ export function objectiveKey(text: string): CampaignObjectiveKey {
   return 'promotion'
 }
 
+/** What else a request says, beyond the occasion, the goal and the audience. */
+export interface CampaignDetails {
+  /** The subject line it gives, word for word. */
+  subject: string | null
+  /** The discount it names: "20% off", "$10 off". */
+  offer: string | null
+  /** When it should go out, as written ("January 5 at 9am"): Da Vinci sets no date, so it says so. */
+  sendTime: string | null
+}
+
+const SUBJECT_SAID = /\bsubject(?: line)?(?: (?:is|of|should be))?\s*:?\s*["“]([^"“”]+)["”]/i
+const OFFER_SAID = /\b(\d{1,2}) ?(?:%|percent) off\b|[$€£] ?(\d[\d,]*(?:\.\d{2})?) off\b/i
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const NTH = '\\d{1,2}(?:st|nd|rd|th)?'
+const DAY_PART = '(?: (?:morning|afternoon|evening|night))?'
+const SEND_DAY = `(?:${MONTH}\\.? ${NTH}|${NTH} (?:of )?${MONTH}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|(?:(?:next|this) )?(?<!\\b(?:black|good|cyber) )(?:mon|tues|wednes|thurs|fri|satur|sun)day${DAY_PART}|tomorrow${DAY_PART}|tonight|next (?:week|month))`
+const SEND_HOUR = '(?:\\d{1,2}(?::\\d{2})? ?(?:am|pm)\\b|\\d{1,2}:\\d{2}|noon|midnight)'
+const SEND_TIME = new RegExp(`\\b(?:${SEND_DAY}\\b(?:,? (?:at )?${SEND_HOUR})?|${SEND_HOUR}(?: (?:on )?${SEND_DAY}\\b)?)`, 'i')
+
+export function readCampaignDetails(text: string): CampaignDetails {
+  const subject = SUBJECT_SAID.exec(text)?.[1]?.trim() || null
+  const rest = subject ? text.replace(SUBJECT_SAID, ' ') : text
+  const offer = OFFER_SAID.exec(rest)
+  return {
+    subject,
+    offer: offer ? (offer[1] ? `${offer[1]}% off` : offer[0].replace(/\s+(?=\d)/, '')) : null,
+    sendTime: SEND_TIME.exec(rest)?.[0].trim() ?? null,
+  }
+}
+
+/** A text message, not an email: a campaign Da Vinci has no brief for. */
+export const isTextCampaign = (text: string): boolean => /\b(?:sms|mms|text messages?|text campaigns?|texts|whats ?app|push notifications?)\b/i.test(text) && !/\be-?mails?\b/i.test(text)
+
 export interface CampaignCopy {
   name: string
   subject: string
@@ -117,9 +150,17 @@ const BASE_COPY: Record<CampaignObjectiveKey, CampaignCopy> = {
 
 /**
  * The name, subject and preheader a draft starts with. A named occasion leads all three; `first` keeps
- * the "First campaign" framing for an account that has never sent one (guided onboarding).
+ * the "First campaign" framing for an account that has never sent one (guided onboarding). A subject
+ * line the request gave is used as it is, and a discount it named is in the subject.
  */
-export function campaignCopy(objective: CampaignObjectiveKey, topic: string | null, first: boolean): CampaignCopy {
+export function campaignCopy(objective: CampaignObjectiveKey, topic: string | null, first: boolean, details: Partial<CampaignDetails> = {}): CampaignCopy {
+  const copy = baseCopy(objective, topic, first)
+  const { subject, offer } = details
+  if (subject) return { ...copy, subject }
+  return offer && objective === 'promotion' ? { ...copy, subject: topic ? `${topic}: ${offer}, picked for you` : `${offer}, picked for you` } : copy
+}
+
+function baseCopy(objective: CampaignObjectiveKey, topic: string | null, first: boolean): CampaignCopy {
   const base = BASE_COPY[objective]
   if (topic) {
     switch (objective) {

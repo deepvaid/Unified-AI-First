@@ -178,39 +178,20 @@ export interface PricingInput {
 }
 
 // ── Inventory reservations ───────────────────────────────────────────
-/** Stock locations shared by reservations and the product variant grid. */
+/** Stock locations of the product variant grid. */
 export const INVENTORY_LOCATIONS = ['Main Warehouse', 'Oxford Warehouse'] as const
-export type InventoryLocation = (typeof INVENTORY_LOCATIONS)[number]
 
+/** Units held by hand. What an order holds is worked out from the order (`orderHolds` in useCommerce). */
 export interface Reservation {
   id: number
-  item: string
-  sku: string
-  orderNumber: string
-  location: InventoryLocation
-  description: string
-  qty: number
-  /** On-hand at this location, shown in the reserve dialog's summary. */
-  inStock: number
-  available: number
-}
-
-export interface ReservationInput {
-  item: string
-  sku: string
-  location: InventoryLocation
+  /** The item's id in the inventory. */
+  itemId: string
+  location: string
   description: string
   qty: number
 }
 
-/** A variant the reservation dialog can hold stock against (inventory-managed only). */
-export interface ReservableVariant {
-  label: string
-  sku: string
-  inStock: number
-  available: number
-  manageInventory: boolean
-}
+export type ReservationInput = Omit<Reservation, 'id'>
 
 // ── Collections ──────────────────────────────────────────────────────
 export type CollectionType = 'Automated' | 'Manual'
@@ -488,79 +469,36 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   })
 
   // ── Reservations ───────────────────────────────────────────────────
-  const reservations = ref<Reservation[]>([
-    { id: 1, item: 'Plymor Rectangle 5mm Beveled Glass', sku: 'B09F3SGZ8Y-V1', orderNumber: '#9', location: 'Main Warehouse', description: 'Items reserved for order #9', qty: 1, inStock: 4, available: 3 },
-    { id: 2, item: 'Plymor Rectangle 5mm Beveled Glass', sku: 'B09F3SGZ8Y-V2', orderNumber: '#9', location: 'Main Warehouse', description: 'Items reserved for order #9', qty: 1, inStock: 6, available: 5 },
-    { id: 3, item: 'AMHANCIBLE C Shaped Side Table', sku: 'B0BT9SVN1V-V1', orderNumber: '#8', location: 'Oxford Warehouse', description: 'Items reserved for order #8', qty: 1, inStock: 12, available: 11 },
-    { id: 4, item: 'JOIN IRON Foldable TV Trays for Eating', sku: 'B0CG1N9QRC-V1', orderNumber: '#7', location: 'Oxford Warehouse', description: 'Items reserved for order #7', qty: 2, inStock: 9, available: 7 },
-    { id: 5, item: 'Casual Home 5 Piece Tray Table Set', sku: 'B0069H9BYO-V2', orderNumber: '#7', location: 'Oxford Warehouse', description: 'Items reserved for order #7', qty: 1, inStock: 5, available: 4 },
-    { id: 6, item: 'Harbor Oval Coffee Table', sku: 'COF-1928-C-MATTE--SOLID-', orderNumber: '#6', location: 'Oxford Warehouse', description: 'Items reserved for order #6', qty: 1, inStock: 3, available: 2 },
-    { id: 7, item: 'Blue Eyeliner', sku: 'BLESH012', orderNumber: '#5', location: 'Oxford Warehouse', description: 'Items reserved for order #5', qty: 1, inStock: 8, available: 7 },
-  ])
-
-  /**
-   * Variants the reservation dialog can hold stock against. UAT queries
-   * `manage_inventory=true`, so non-managed products never appear — the rebuild
-   * keeps the same rule but says so in the field hint.
-   */
-  const reservableVariants = ref<ReservableVariant[]>([
-    { label: 'Plymor Rectangle 5mm Beveled Glass — V1', sku: 'B09F3SGZ8Y-V1', inStock: 4, available: 3, manageInventory: true },
-    { label: 'Plymor Rectangle 5mm Beveled Glass — V2', sku: 'B09F3SGZ8Y-V2', inStock: 6, available: 5, manageInventory: true },
-    { label: 'AMHANCIBLE C Shaped Side Table — V1', sku: 'B0BT9SVN1V-V1', inStock: 12, available: 11, manageInventory: true },
-    { label: 'AMHANCIBLE C Shaped Side Table — V2', sku: 'B0BT9SVN1V-V2', inStock: 7, available: 7, manageInventory: true },
-    { label: 'JOIN IRON Foldable TV Trays for Eating — V1', sku: 'B0CG1N9QRC-V1', inStock: 9, available: 7, manageInventory: true },
-    { label: 'Casual Home 5 Piece Tray Table Set — V2', sku: 'B0069H9BYO-V2', inStock: 5, available: 4, manageInventory: true },
-    { label: 'Harbor Oval Coffee Table — Matte Black / Solid Wood', sku: 'COF-1928-C-MATTE--SOLID-', inStock: 3, available: 2, manageInventory: true },
-    { label: '1 Pack Adjustable Height Center Support — V1', sku: 'B09BVQZM3S-V1', inStock: 14, available: 14, manageInventory: true },
-    { label: 'Blue Eyeliner', sku: 'BLESH012', inStock: 8, available: 7, manageInventory: true },
-  ])
-
-  function nextReservationId(): number {
-    return reservations.value.reduce((max, r) => Math.max(max, r.id), 0) + 1
-  }
+  const reservations = ref<Reservation[]>([])
 
   function addReservation(input: ReservationInput): Reservation {
-    const variant = reservableVariants.value.find((v) => v.sku === input.sku)
-    const reservation: Reservation = {
-      id: nextReservationId(),
-      item: input.item,
-      sku: input.sku,
-      orderNumber: '—',
-      location: input.location,
-      description: input.description,
-      qty: input.qty,
-      inStock: variant?.inStock ?? 0,
-      available: Math.max(0, (variant?.available ?? 0) - input.qty),
-    }
-    if (variant) variant.available = reservation.available
+    const id = reservations.value.reduce((max, r) => Math.max(max, r.id), 0) + 1
+    const reservation: Reservation = { ...input, id }
     reservations.value.unshift(reservation)
     return reservation
   }
 
   function updateReservation(id: number, input: ReservationInput): void {
     const reservation = reservations.value.find((r) => r.id === id)
-    if (!reservation) return
-    Object.assign(reservation, input)
+    if (reservation) Object.assign(reservation, input)
   }
 
   function deleteReservation(id: number): void {
-    const reservation = reservations.value.find((r) => r.id === id)
-    if (reservation) {
-      const variant = reservableVariants.value.find((v) => v.sku === reservation.sku)
-      if (variant) variant.available += reservation.qty
-    }
     reservations.value = reservations.value.filter((r) => r.id !== id)
   }
 
   // ── Collections ────────────────────────────────────────────────────
   const emptySeo = (): CollectionSeo => ({ title: '', metaDescription: '', urlHandle: '', ogTitle: '', ogDescription: '' })
 
+  const contains = (field: CollectionField, value: string): CollectionRule => ({ field, operator: 'Contains', value })
+
+  /** An automated one takes the products of the category it is named after, unless its row gives other rules. */
   function seedCollection(id: number, title: string, type: CollectionType, updatedAt: string, productCount: number, status: CollectionStatus = 'Active'): Collection {
     const handle = `${toHandle(title)}-1`
     return {
       id, title, handle, type, parent: 'Root', productCount, status, updatedAt,
       description: '', matchMode: 'all',
-      rules: type === 'Automated' ? [{ field: 'Category', operator: 'Contains', value: title }] : [],
+      rules: type === 'Automated' ? [contains('Category', title)] : [],
       productItemIds: [],
       seo: { ...emptySeo(), urlHandle: handle },
       imageName: '', salesChannels: [],
@@ -574,20 +512,20 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     seedCollection(4, 'Safety & Lights', 'Automated', '2026-05-18T04:45:00Z', 6),
     seedCollection(5, 'Parts & Service', 'Automated', '2026-05-18T04:45:00Z', 8),
     seedCollection(6, 'Accessories', 'Automated', '2026-05-18T04:45:00Z', 11),
-    seedCollection(7, 'Folding Scooters', 'Automated', '2026-05-18T04:45:00Z', 2),
-    seedCollection(8, 'Kids', 'Automated', '2026-05-18T04:45:00Z', 2),
-    seedCollection(9, 'Lights', 'Automated', '2026-05-18T04:44:00Z', 3),
-    seedCollection(10, 'Protective Pads', 'Automated', '2026-05-18T04:44:00Z', 2),
-    seedCollection(11, 'Locks', 'Automated', '2026-05-18T04:44:00Z', 2),
-    seedCollection(12, 'Tyres & Tubes', 'Automated', '2026-05-18T04:44:00Z', 3),
-    seedCollection(13, 'Chargers & Batteries', 'Automated', '2026-05-18T04:44:00Z', 2),
-    seedCollection(14, 'Workshop Services', 'Automated', '2026-05-18T04:44:00Z', 2),
-    seedCollection(15, 'Bags & Panniers', 'Automated', '2026-05-18T04:44:00Z', 2),
-    seedCollection(16, 'Boltline', 'Automated', '2026-05-18T04:44:00Z', 8),
-    seedCollection(17, 'Northlane', 'Automated', '2026-05-18T04:44:00Z', 4),
-    seedCollection(18, 'Halocap', 'Automated', '2026-05-18T04:44:00Z', 5),
-    seedCollection(19, 'Gift Cards', 'Automated', '2026-05-18T04:44:00Z', 1),
-    seedCollection(20, 'All Products', 'Automated', '2025-10-10T19:06:00Z', 40),
+    { ...seedCollection(7, 'Folding Scooters', 'Automated', '2026-05-18T04:45:00Z', 1), rules: [contains('Category', 'Scooters'), contains('Title', 'Folding')] },
+    { ...seedCollection(8, 'Kids', 'Automated', '2026-05-18T04:45:00Z', 2), rules: [contains('Title', 'Kids')] },
+    { ...seedCollection(9, 'Lights', 'Automated', '2026-05-18T04:44:00Z', 3), rules: [contains('Category', 'Lights'), contains('Title', 'Light')] },
+    { ...seedCollection(10, 'Protective Pads', 'Automated', '2026-05-18T04:44:00Z', 1), rules: [contains('Title', 'Elbow Pad')] },
+    { ...seedCollection(11, 'Locks', 'Automated', '2026-05-18T04:44:00Z', 2), rules: [contains('Title', 'Lock')] },
+    { ...seedCollection(12, 'Tyres & Tubes', 'Automated', '2026-05-18T04:44:00Z', 3), matchMode: 'any', rules: [contains('Title', 'Tyre'), contains('Title', 'Tube')] },
+    { ...seedCollection(13, 'Chargers & Batteries', 'Automated', '2026-05-18T04:44:00Z', 2), matchMode: 'any', rules: [contains('Title', 'Charger'), contains('Title', 'Battery')] },
+    { ...seedCollection(14, 'Workshop Services', 'Automated', '2026-05-18T04:44:00Z', 2), matchMode: 'any', rules: [contains('Title', 'Tune-Up'), contains('Title', 'Repair')] },
+    { ...seedCollection(15, 'Bags & Panniers', 'Automated', '2026-05-18T04:44:00Z', 2), matchMode: 'any', rules: [contains('Title', 'Bag'), contains('Title', 'Pannier')] },
+    { ...seedCollection(16, 'Boltline', 'Automated', '2026-05-18T04:44:00Z', 8), rules: [contains('Brand', 'Boltline')] },
+    { ...seedCollection(17, 'Northlane', 'Automated', '2026-05-18T04:44:00Z', 4), rules: [contains('Brand', 'Northlane')] },
+    { ...seedCollection(18, 'Halocap', 'Automated', '2026-05-18T04:44:00Z', 5), rules: [contains('Brand', 'Halocap')] },
+    { ...seedCollection(19, 'Gift Cards', 'Automated', '2026-05-18T04:44:00Z', 1), rules: [contains('Title', 'Gift Card')] },
+    { ...seedCollection(20, 'All Products', 'Automated', '2025-10-10T19:06:00Z', 40), rules: [{ field: 'Price', operator: 'Greater than', value: '0' }] },
     { ...seedCollection(21, 'Summer Feature Picks', 'Manual', '2026-07-12T09:15:00Z', 3), productItemIds: ['SKU-10021', 'SKU-10016', 'SKU-10031'], rules: [] },
     { ...seedCollection(22, 'Clearance — Inactive', 'Manual', '2026-03-02T11:00:00Z', 0, 'Inactive'), productItemIds: [], rules: [] },
   ])
@@ -741,7 +679,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     productFeeds, addFeed, updateFeed,
     feedTemplates, addTemplate, updateTemplate, archiveTemplate, restoreTemplate,
     pricingConfigurations, addPricingConfiguration, updatePricingConfiguration, deletePricingConfiguration,
-    reservations, reservableVariants, addReservation, updateReservation, deleteReservation,
+    reservations, addReservation, updateReservation, deleteReservation,
     taxCategories, addTaxCategory, updateTaxCategory, deleteTaxCategory,
     collections, addCollection, updateCollection, deleteCollection, deleteCollections, setCollectionsStatus,
     priceListsFor,

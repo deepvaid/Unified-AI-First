@@ -40,6 +40,8 @@ const props = withDefaults(
     /** Dashboard name shown in the success strip (added) */
     addedTo?: string
     errorMessage?: string
+    /** What the error is headed with; "Didn't catch that" when empty. */
+    errorTitle?: string
   }>(),
   {
     name: undefined,
@@ -92,6 +94,16 @@ const micBar = computed(() => {
   }
 })
 
+const said = computed(() => {
+  switch (props.state) {
+    case 'thinking': return 'Thinking'
+    case 'error': return [props.errorTitle || 'Didn’t catch that', props.errorMessage].join('. ')
+    case 'responding': return props.caption
+    case 'added': return `Added to your ${props.addedTo} dashboard`
+    default: return ''
+  }
+})
+
 const isHeroState = computed(() => ['ready', 'listening', 'error', 'paused'].includes(props.state))
 
 function onGhost() {
@@ -113,6 +125,7 @@ function onGhost() {
           v-if="state !== 'ready'"
           class="dv-orbit__pill"
           :state="state"
+          :error-title="errorTitle"
         />
 
         <DvLandingHero
@@ -197,6 +210,12 @@ function onGhost() {
           />
         </div>
 
+        <!-- The cards of the answer: a page to open, figures, a segment to save, the campaign's check. The host
+             draws them, as it does in the text conversation. -->
+        <div v-if="!draft && $slots.answer" class="dv-orbit__card">
+          <slot name="answer" />
+        </div>
+
         <div class="dv-orbit__chips dv-orbit__chips--row">
           <template v-if="state === 'added'">
             <button type="button" class="dv-orbit__chip" @click="emit('open-dashboard')">Open dashboard</button>
@@ -218,8 +237,12 @@ function onGhost() {
       </div>
     </Transition>
 
+    <!-- What the surface shows, for a screen reader: the state, the trouble, the answer. -->
+    <p class="d-sr-only" role="status">{{ said }}</p>
+
     <!-- ── Footer: mic bar ── -->
     <DvOrbitMicBar
+      :mic-label="state === 'listening' ? 'Stop listening' : 'Tap to talk'"
       :mic-size="micBar.micSize"
       :ripple="micBar.ripple"
       :muted="micBar.muted"

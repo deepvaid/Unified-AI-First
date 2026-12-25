@@ -384,6 +384,27 @@ test('subscriptions: the first order and each renewal take a whole delivery, a h
   assert.deepEqual([units(kit.id), units(VITAHEAL_UNWIND_REFILL_ID)], [had[0]! - 1, had[1]! - 3])
 })
 
+test('an open order holds what it took, a whole delivery included, until it ships or is cancelled', () => {
+  openBrowser()
+  const tab = openTab()
+  const samples = tab.commerce.orderHolds.length
+  assert.ok(samples > 0 && tab.commerce.orderHolds.every((held) => !held.offCount), 'the sample orders hold units still in the count')
+  const held = (orderId: number) => tab.commerce.orderHolds.filter((h) => h.orderId === orderId)
+  const item = stocked(tab, 4, VH)
+  const plan = tab.subscriptions.plans.find((p) => p.channelId === VH && linePlan(p).unitsPerDelivery === 3)!
+  const order = buy([{ ...item, qty: 1, plan: linePlan(plan) }], VH)(tab)!
+  assert.equal(held(order.id).reduce((sum, h) => sum + h.qty, 0), 3)
+  assert.ok(held(order.id).every((h) => h.offCount))
+  tab.commerce.markShipped([tab.commerce.fulfillments.find((f) => f.orderId === order.id)!.id])
+  assert.deepEqual(held(order.id), [])
+
+  const next = buy([{ ...item, qty: 1 }], VH)(tab)!
+  assert.equal(held(next.id).length, 1)
+  assert.equal(tab.commerce.cancelOrder(next.id), true)
+  assert.deepEqual(held(next.id), [])
+  assert.equal(tab.commerce.orderHolds.length, samples)
+})
+
 test('Restore puts the stock back as seeded; an order from before then takes and puts back nothing', async () => {
   openBrowser()
   let tab = openTab()

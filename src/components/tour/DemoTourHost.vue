@@ -39,6 +39,12 @@ const shown = computed(() => !!tour.progress && !waits.value)
 watch(() => tour.progress, (progress) => {
   if (progress && narrow.value) copilot.close()
 })
+/** The card goes with its button: the keyboard goes on to the page. */
+async function end() {
+  await nav.end()
+  if (tour.progress) return // They stay on a page with changes to save, and the tour with them.
+  document.getElementById('main-content')?.focus({ preventScroll: true })
+}
 const mode = computed(() => (tour.progress?.status === 'offered' ? 'offer' : tour.progress?.status === 'finished' ? 'closing' : 'step'))
 const title = computed(() => (mode.value === 'offer' ? `Take the ${tour.tour!.name}` : mode.value === 'closing' ? tour.tour!.closing.title : tour.step!.title))
 const actor = computed(() => {
@@ -67,11 +73,13 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
       :first="tour.progress!.step === 0"
       :last="tour.progress!.step === tour.tour!.steps.length - 1"
       @start="nav.start"
-      @decline="nav.end"
+      @decline="end"
+      :away="nav.away.value"
       @back="nav.back"
       @next="nav.next"
+      @return="nav.returnToStep"
       @resize="tour.resize"
-      @end="nav.end"
+      @end="end"
       @explore="nav.explore"
     />
   </div>
@@ -102,6 +110,11 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 /* A page's bulk bar takes the foot of the window while rows are selected: the card moves up. */
 body:has(.mp-floating-bulk-bar.is-visible) .demo-tour-host {
   inset-block: var(--mp-space-12) auto;
+}
+
+/* A wizard's buttons are fixed to the foot of the window: the card sits above them, as steps ask to press them. */
+body:has(.mp-wizard-shell__foot) .demo-tour-host {
+  inset-block-end: calc(var(--mp-space-16) + var(--mp-space-80));
 }
 
 /* The menu open over the page (a phone, an upright tablet) is as tall as the window: the card would lie on

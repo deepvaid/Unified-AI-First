@@ -15,7 +15,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
-  useFormsStore, formFromTemplate, newFormDefaults, SUBSCRIPTION_LISTS, POPUP_POSITIONS, defaultFormBlock,
+  useFormsStore, formBackground, formFromTemplate, newFormDefaults, SUBSCRIPTION_LISTS, POPUP_POSITIONS, defaultFormBlock,
 } from '@/stores/useForms'
 import type {
   FormType, FormBlock, FormBlockType, FormDisplayRules, FormDesign, FormOptionalFunctions, FormBuilderInput,
@@ -142,6 +142,7 @@ function removeUrlTarget(u: string) {
 
 // ─── Step 4: Style ──────────────────────────────────────────────────────
 const design = ref<FormDesign>({ ...seed.design })
+const ground = computed(() => formBackground(design.value))
 const optional = ref<FormOptionalFunctions>({ ...seed.optional })
 const previewDevice = ref<'desktop' | 'mobile' | 'fullscreen'>('desktop')
 const STYLE_THEMES: { id: string; label: string; backgroundColor: string; overlayOpacity: number }[] = [
@@ -680,12 +681,13 @@ function publishForm() {
             <div class="fb-page" :style="positionStyle">
               <div class="fb-overlay" :style="{ background: `${design.overlayColor}${Math.round(design.overlayOpacity * 2.55).toString(16).padStart(2, '0')}` }" />
               <div
-                class="fb-form"
+                class="fb-form mp-force-light v-theme--maropostLight"
+                :class="{ 'fb-form--dark': ground.dark }"
                 :style="{
                   width: design.width + 'px',
                   height: design.fitHeight ? 'auto' : (design.height || undefined) + 'px',
                   padding: `${design.paddingTop}px ${design.paddingRight}px ${design.paddingBottom}px ${design.paddingLeft}px`,
-                  background: design.backgroundType === 'color' ? design.backgroundColor : `center/cover url(${design.backgroundImage})`,
+                  background: ground.background,
                   borderRadius: design.borderRadius + 'px',
                   border: `${design.borderThickness}px solid ${design.borderColor}`,
                   boxShadow: `${design.shadowOffsetH}px ${design.shadowOffsetV}px ${design.shadowBlur}px ${design.shadowColor}`,
@@ -889,11 +891,12 @@ function publishForm() {
                 <div class="fb-page" :style="positionStyle">
                   <div class="fb-overlay" :style="{ background: `${design.overlayColor}${Math.round(design.overlayOpacity * 2.55).toString(16).padStart(2, '0')}` }" />
                   <div
-                    class="fb-form"
+                    class="fb-form mp-force-light v-theme--maropostLight"
+                    :class="{ 'fb-form--dark': ground.dark }"
                     :style="{
                       width: design.width + 'px',
                       padding: `${design.paddingTop}px ${design.paddingRight}px ${design.paddingBottom}px ${design.paddingLeft}px`,
-                      background: design.backgroundType === 'color' ? design.backgroundColor : `center/cover url(${design.backgroundImage})`,
+                      background: ground.background,
                       borderRadius: design.borderRadius + 'px',
                       border: `${design.borderThickness}px solid ${design.borderColor}`,
                       boxShadow: `${design.shadowOffsetH}px ${design.shadowOffsetV}px ${design.shadowBlur}px ${design.shadowColor}`,
@@ -977,21 +980,22 @@ function publishForm() {
 }
 .fb-overlay { position: absolute; inset: 0; border-radius: 8px; z-index: 1; }
 /* Inside .fb-form the colors are the MERCHANT's popup design (user-picked
-   backgroundColor etc.), not app surfaces — the white ink and white-alpha
-   accents are preview artifacts and stay hardcoded on purpose. */
+   backgroundColor etc.), not app surfaces: the same in either theme, with dark words
+   on a light background and light ones on a dark one, as FormThumb draws it. */
 .fb-form {
   z-index: 2;
   max-width: 100%;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
   overflow: hidden;
-  color: #fff;
+  color: var(--on-surface);
 }
+.fb-form--dark { color: var(--mp-color-neutral-0); }
 .fb-block { margin-bottom: 8px; }
 .fb-block__title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
 .fb-block__paragraph { font-size: 12px; opacity: 0.75; }
 .fb-block__list { font-size: 12px; opacity: 0.85; padding-left: 18px; }
 .fb-block__field, .fb-form__field {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, currentColor 14%, transparent);
   border-radius: 8px;
   height: 36px;
   margin-bottom: 8px;
@@ -1001,7 +1005,7 @@ function publishForm() {
   font-size: 12px;
   opacity: 0.85;
 }
-.fb-block__divider { border: none; border-top: 1px solid rgba(255, 255, 255, 0.2); margin: 8px 0; }
+.fb-block__divider { border: none; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); margin: 8px 0; }
 .fb-form__btn {
   height: 38px;
   margin-top: 6px;

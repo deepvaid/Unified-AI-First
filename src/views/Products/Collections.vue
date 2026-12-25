@@ -6,6 +6,8 @@ import {
   type Collection, type CollectionType, type CollectionStatus,
 } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { conditionsLine } from '@/commerce/collectionRules'
+import { useCollectionProducts } from '@/composables/useCollectionProducts'
 import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -26,6 +28,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
  */
 const store = useProductExtrasStore()
 const salesChannels = useSalesChannelsStore()
+const { held } = useCollectionProducts()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -50,10 +53,10 @@ const parentFilter = ref<'All parents' | string>('All parents')
 const selected = ref<number[]>([])
 
 const headers = [
-  { title: 'Title', key: 'title', sortable: true, minWidth: '260px' },
+  { title: 'Title', key: 'title', sortable: true, minWidth: '180px' },
   { title: 'Handle', key: 'handle', sortable: true, hideBelow: 'lg' as const },
   { title: 'Type', key: 'type', sortable: true, hideBelow: 'md' as const },
-  { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true, hideBelow: 'sm' as const },
+  { title: 'Products', key: 'productCount', align: 'end' as const, sortable: true, hideBelow: 'md' as const },
   { title: 'Status', key: 'status', sortable: true, hideBelow: 'sm' as const },
   { title: 'Store', key: 'store', sortable: false, hideBelow: 'lg' as const },
   { title: 'Updated at', key: 'updatedAt', sortable: true, hideBelow: 'lg' as const },
@@ -66,9 +69,16 @@ const folded = (key: string) => !isVisible(key) && !hiddenColumns.value.includes
 
 const parents = computed(() => Array.from(new Set(store.collections.map((c) => c.parent))))
 
+/** What each collection holds right now: its count and its pictures come from the same products, a picture they share shown once. */
+const PICTURES = 3
+const rows = computed(() => store.collections.map((c) => {
+  const { count, pictures } = held(c)
+  return { ...c, productCount: count, pictures: [...new Set(pictures)].slice(0, PICTURES) }
+}))
+
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
-  return store.collections.filter((c) => {
+  return rows.value.filter((c) => {
     const byTerm = !term || c.title.toLowerCase().includes(term) || c.handle.toLowerCase().includes(term)
       || storeName(c).toLowerCase().includes(term)
     const byType = typeFilter.value === 'All types' || c.type === typeFilter.value
@@ -105,10 +115,7 @@ function removeFilter(key: string) {
 }
 
 function ruleSummary(collection: Collection): string {
-  if (collection.type !== 'Automated' || collection.rules.length === 0) return ''
-  const [first] = collection.rules
-  const suffix = collection.rules.length > 1 ? ` +${collection.rules.length - 1} more` : ''
-  return `${first!.field} ${first!.operator.toLowerCase()} “${first!.value}”${suffix}`
+  return collection.type === 'Automated' ? conditionsLine(collection.rules, collection.matchMode) : ''
 }
 
 // ── Create / edit ───────────────────────────────────────────────────
@@ -237,12 +244,18 @@ function doBulkDelete() {
               {{ item.parent }}<template v-if="folded('store') && storeName(item)"> · {{ storeName(item) }}</template><template v-if="ruleSummary(item)"> · {{ ruleSummary(item) }}</template>
             </div>
             <!-- What has no room for its own column is said here. -->
-            <div v-if="folded('productCount')" class="text-caption text-medium-emphasis">{{ item.productCount }} {{ item.productCount === 1 ? 'product' : 'products' }}</div>
+            <div v-if="folded('productCount')" class="d-flex align-center flex-wrap ga-1 mt-1">
+              <v-avatar v-for="(picture, n) in item.pictures" :key="n" size="32" rounded="lg" class="border flex-shrink-0">
+                <v-img v-if="picture" :src="picture" alt="" cover />
+                <v-icon v-else size="16" class="text-medium-emphasis">image</v-icon>
+              </v-avatar>
+              <span class="text-caption text-medium-emphasis text-no-wrap" :class="{ 'ml-1': item.productCount }">{{ item.productCount || 'No' }} {{ item.productCount === 1 ? 'product' : 'products' }}</span>
+            </div>
             <div v-if="folded('status')" class="mt-1"><MpStatusChip :status="item.status" type="general" size="sm" /></div>
           </div>
         </template>
         <template #item.handle="{ item }">
-          <span class="col-mono text-body-2 text-medium-emphasis">{{ item.handle }}</span>
+          <span class="col-mono text-no-wrap text-body-2 text-medium-emphasis">{{ item.handle }}</span>
         </template>
         <template #item.type="{ item }">
           <v-chip size="small" variant="tonal" :color="item.type === 'Automated' ? 'primary' : 'secondary'" label>
@@ -251,7 +264,14 @@ function doBulkDelete() {
           </v-chip>
         </template>
         <template #item.productCount="{ item }">
-          <span class="text-body-2 font-weight-medium">{{ item.productCount }}</span>
+          <div v-if="item.productCount" class="d-flex align-center justify-end ga-1">
+            <v-avatar v-for="(picture, n) in item.pictures" :key="n" size="40" rounded="lg" class="border flex-shrink-0">
+              <v-img v-if="picture" :src="picture" alt="" cover />
+              <v-icon v-else size="16" class="text-medium-emphasis">image</v-icon>
+            </v-avatar>
+            <span class="col-count text-body-2 font-weight-medium">{{ item.productCount }}</span>
+          </div>
+          <span v-else class="text-body-2 text-medium-emphasis text-no-wrap">No products</span>
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />
@@ -260,7 +280,8 @@ function doBulkDelete() {
           <span class="text-body-2">{{ storeName(item) || '—' }}</span>
         </template>
         <template #item.updatedAt="{ item }">
-          <span class="text-body-2 text-medium-emphasis">{{ formatStamp(item.updatedAt) }}</span>
+          <!-- The day and the time on a line each, so neither breaks in the middle. -->
+          <div v-for="part in formatStamp(item.updatedAt).split(' at ')" :key="part" class="text-body-2 text-medium-emphasis text-no-wrap">{{ part }}</div>
         </template>
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Collection actions" :item-label="item.title">
@@ -313,5 +334,11 @@ function doBulkDelete() {
 <style scoped>
 .col-mono {
   font-family: var(--mp-fontFamily-mono);
+}
+
+/* As wide for 6 as for 40, so the pictures line up down the column. */
+.col-count {
+  min-width: var(--mp-space-28);
+  font-variant-numeric: tabular-nums;
 }
 </style>

@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { GeminiError, generateReply, parseModelOutput, usablePlaces } from '../../src/server/gemini.ts'
+import { GeminiError, generateReply, parseModelOutput, unfoundedFigures, usablePlaces, withoutUnfounded } from '../../src/server/gemini.ts'
 import { PLACES } from '../../src/davinci/places.ts'
 
 test('JSON as asked is parsed', () => {
@@ -140,7 +140,7 @@ test('the model is told the places, must answer with one or "none", and only an 
   const plain = await generateReply('hi', { apiKey: 'k' })
   assert.equal(plain.placeId, undefined)
   assert.equal(sent!.generationConfig.responseSchema.properties.placeId, undefined)
-  assert.deepEqual(sent!.generationConfig.responseSchema.required, ['reply', 'speech'])
+  assert.deepEqual(sent!.generationConfig.responseSchema.required, ['reply', 'speech', 'request'])
   assert.ok(!sent!.systemInstruction.parts[0]!.text.includes('Pages of Maropost'))
 
   // The docs assistant has its own grounding: places are for the store advisor only.
@@ -164,20 +164,77 @@ test('the context keeps its own cap, whatever places ride along', async () => {
   assert.ok(block.length < 6000, `the places block is ${block.length} characters`)
 })
 
+test('a request written out by the model comes back on one line; its card button is only ever an offered page', async () => {
+  const answering = (body: unknown) => { globalThis.fetch = upstream(200, modelText(JSON.stringify(body))) as never }
+  answering({ reply: 'ok', speech: 'ok', request: ' Create a segment of\ncustomers who spent over $500 ', placeId: 'none', card: { headline: 'H', description: 'D', placeId: 'analytics/profit' } })
+  const good = await generateReply('hi', { apiKey: 'k', places: SOME_PLACES })
+  assert.equal(good.request, 'Create a segment of customers who spent over $500')
+  assert.equal(good.card?.placeId, 'analytics/profit')
+  answering({ reply: 'ok', speech: 'ok', request: '', placeId: 'none', card: { headline: 'H', description: 'D', placeId: 'https://example.com' } })
+  const none = await generateReply('hi', { apiKey: 'k', places: SOME_PLACES })
+  assert.equal(none.request, undefined)
+  assert.equal(none.card?.placeId, undefined)
+})
+
+// ── Figures ──────────────────────────────────────────────────────────────────
+const FACTS = 'Revenue: last 7 days $123,869 across 741 orders (prior 7 days $125,142)\n321 SKUs low\nopen rate 45%, click rate 15%\n54,019 total contacts'
+
+test('a figure about the store that nobody gave the model is caught; its own figures, said round, are not', () => {
+  for (const fine of [
+    'Revenue is $123,869 across 741 orders.',
+    'You made about 124 thousand dollars last week.',
+    'You have over 300 SKUs running low.',
+    'You have about 54 thousand contacts and an open rate of 45%.',
+    'Pick one or two orders to look at.',
+    'Wait 24 hours, then send it to 10% of your list.',
+  ]) assert.deepEqual(unfoundedFigures(fine, FACTS), [], fine)
+  assert.deepEqual(unfoundedFigures('You made $98,400 from 512 orders, with a 62% open rate.', FACTS), ['$98,400', '512 orders', '62% open'])
+})
+
+test('a figure that follows from the facts is not an invented one', () => {
+  const facts = [
+    '- Revenue: last 7 days $123,869 across 741 orders (prior 7 days $125,142); last 30 days $536,717 across 3,068 orders',
+    '- Orders needing action: 168 awaiting fulfilment, 5 with payment pending, 8 return requests',
+    '- Contacts: 54,019 total, 45,250 subscribed',
+    'What is 20% of $500?', // the question counts too
+  ].join('\n')
+  for (const fine of [
+    '181 orders need attention: 168 to ship, 5 with payment pending and 8 returns.', 'That is about $167 an order.', 'You get about 106 orders a day.',
+    '8,769 contacts are not subscribed.', 'Revenue is $1,273 lower than the week before.', '20% of $500 is $100.', 'Ask your last 50 customers for a review.',
+  ]) assert.equal(withoutUnfounded(fine, facts), fine, fine)
+  for (const invented of ['You lost $9,200 on returns.', '412 orders are late.', 'Your best day made $41,000.', 'You have 23,500 contacts in Texas.']) assert.equal(withoutUnfounded(invented, facts), '', invented)
+})
+
+test('the sentence with the invented figure goes, and advice keeps its numbers', () => {
+  assert.equal(withoutUnfounded('Revenue is $123,869 this week. Your best day made $41,000. Restock soon.', FACTS), 'Revenue is $123,869 this week. Restock soon.')
+  assert.equal(withoutUnfounded('Offer free shipping over $75. It lifts the average order.', FACTS), 'Offer free shipping over $75. It lifts the average order.')
+  assert.equal(withoutUnfounded('Your profit was $12,300.', FACTS), '')
+})
+
+test('an answer that was nothing but an invented figure says that it is not known', async () => {
+  globalThis.fetch = upstream(200, modelText('{"reply":"Your profit was $12,300.","speech":"About 12 thousand dollars.","placeId":"none","request":""}')) as never
+  const answer = await generateReply('what is my profit?', { apiKey: 'k', context: FACTS })
+  assert.match(answer.reply, /don’t have that figure/)
+  assert.equal(answer.speech, answer.reply)
+})
+
 // ── The browser client ───────────────────────────────────────────────────────
 import { askGeminiResult } from '../../src/services/geminiClient.ts'
 
-const okBody = { reply: 'Restock the jacket.', speech: 'Restock.', card: { headline: 'H', description: 'D' }, action: { label: 'Open products', routeName: 'Products' } }
+const okBody = { reply: 'Restock the jacket.', speech: 'Restock.', card: { headline: 'H', description: 'D', placeId: 'analytics/profit' }, request: ' Take me to profit ' }
 const hangUntilAborted = (_url: unknown, init?: RequestInit) =>
   new Promise<Response>((_, reject) => {
     init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new DOMException('Aborted', 'AbortError')))
   })
 
-test('client: a good reply comes back with its action', async () => {
+test('client: a good reply comes back with its button\'s page, when that page was offered, and its request', async () => {
   globalThis.fetch = (async () => new Response(JSON.stringify(okBody), { status: 200 })) as never
-  const result = await askGeminiResult('hi')
+  const result = await askGeminiResult('hi', [], { places: SOME_PLACES })
   assert.ok(result.ok)
-  assert.equal(result.ok && result.reply.action?.routeName, 'Products')
+  assert.equal(result.ok && result.reply.card?.placeId, 'analytics/profit')
+  assert.equal(result.ok && result.reply.request, 'Take me to profit')
+  const unasked = await askGeminiResult('hi')
+  assert.equal(unasked.ok && unasked.reply.card?.placeId, undefined)
 })
 
 test('client: the places go out with the question, and only an offered place comes back', async () => {
