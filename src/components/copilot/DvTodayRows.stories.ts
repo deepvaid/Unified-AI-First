@@ -9,7 +9,7 @@ const meta = {
   component: DvTodayRows,
   tags: ['autodocs'],
   decorators: [constrain('compact')],
-  args: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, low: 19 }) },
+  args: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 }) },
   render: (args) => ({
     components: { DvTodayRows, MpWidgetCard },
     setup: () => ({ args }),

@@ -1,9 +1,9 @@
 /**
- * Ten things a merchant does with Da Vinci, start to finish, each by voice, by typing and by keyboard, at
+ * Eleven things a merchant does with Da Vinci, start to finish, each by voice, by typing and by keyboard, at
  * three sizes, in light and dark. "By voice" asks aloud; what must be pressed (a name, Open, Apply, Save) is pressed.
- *   --flow=create     one of the ten      --by=voice | typing | keys
+ *   --flow=create     one of them         --by=voice | typing | keys
  *   --size=phone      --theme=dark        default: typing, desktop, light
- *   --all             every combination (180 walks, some minutes)
+ *   --all             every combination (198 walks, some minutes)
  *   --shots           a picture at the end of every walk, also of those that went well
  */
 import { arg } from '../lib.mjs'
@@ -108,10 +108,31 @@ const FLOWS = {
     await w.expect("How's revenue this week?", 'revenue', revenueOf(facts, ['2026-12-18', '2026-12-24']).revenue)
     await w.expect('What were my sales last month?', 'revenue', revenueOf(facts, ['2026-11-01', '2026-11-30']).revenue)
     await w.expect('What are my top selling products?', 'advisor', ...facts.topProducts)
-    await w.expect('What needs my attention today?', 'advisor', facts.toSend[0])
-    await w.press(w.page.locator('.copilot-drawer .dv-msg-bot').last().getByRole('button', { name: /Review|Open|See|View/ }), 'the button of the answer')
-    await w.arrive('/commerce/')
     await w.expect('How did my last campaign perform?', 'advisor', facts.lastCampaign[0])
+  } },
+  'orders and the day': { async run(w) {
+    await visit(w.page, pathFor.page())
+    const facts = await factsOf(w.page)
+    const state = (number) => store(w.page, 'commerce', (s, n) => { const o = s.orders.find((x) => x.orderNumber === n); return `${s.shownFulfillmentOf(o).status} ${s.shownFulfillmentOf(o).tracking?.number ?? ''}`.trim() }, number)
+    await w.openDrawer()
+    await w.expect('What needs my attention today?', 'job', facts.toSend[0], facts.toAnswer[0])
+    await w.press(w.button(/tickets to answer/), 'the tickets of the answer')
+    await w.arrive('/tickets')
+    if (!/status=New&status=Open/.test(w.page.url())) w.wrong('Tickets opens on others than it counted')
+    await w.press(w.button(/orders to ship/), 'the orders of the answer')
+    await w.arrive('/orders')
+    const before = await state('#128874')
+    await w.expect('Mark order 128874 as shipped with UPS', 'job', '#128874', 'UPS')
+    if ((await state('#128874')) !== before) w.wrong('it is marked before the button is pressed')
+    await w.press(w.button('Mark as shipped').last(), 'Mark as shipped')
+    await w.until(async () => /^Shipped 1Z/.test(await state('#128874')), 'the order is not marked as shipped')
+    await w.page.waitForTimeout(700) // the second click of a double-click is no Undo
+    await w.press(w.button('Undo').last(), 'Undo')
+    await w.until(async () => (await state('#128874')) === before, 'Undo does not bring it back')
+    await w.expect('Mark orders 128874, 128873 and 128871 as shipped', 'job', /3 orders/)
+    await w.press(w.button('Mark 3 as shipped').last(), 'Mark 3 as shipped')
+    await w.until(async () => /^Shipped/.test(await state('#128871')), 'the three are not marked')
+    await w.expect('What needs my attention today?', 'job', String(Number(facts.toSend[0]) - 3))
   } },
   create: { async run(w) {
     await visit(w.page, pathFor.page())

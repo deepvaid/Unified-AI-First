@@ -37,7 +37,7 @@ export const Default: Story = {
   args: {
     name: 'Sarah',
     orbSize: 44,
-    today: todayRows({ toSend: 168, returns: 8, paymentDue: 5, low: 19 }),
+    today: todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 }),
     suggestions: ['Where is my latest order?', 'Refund an order', 'How’s revenue this week?'],
   },
 }

@@ -90,7 +90,6 @@ const advisorPrompts = [
   'What does this revenue chart show?',
   'How can I increase sales?',
   'Which audience should I target?',
-  'What needs my attention this morning?',
   'Which of my products should I put on sale this week and why?',
   'Draft a sales email for Black Friday',
   'Draft an email announcing our new product',

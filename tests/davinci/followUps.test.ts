@@ -47,14 +47,14 @@ test('revenue follow-ups need Commerce', () => {
   assert.deepEqual(revenueFollowUps(ctx({ metrics: SERVICE_ONLY_METRICS })), [])
 })
 
-const EVERYTHING = new Set<AskNeed>(['orders', 'refunds', 'products', 'catalog', 'campaigns', 'segments', 'journeys'])
+const EVERYTHING = new Set<AskNeed>(['orders', 'refunds', 'shipping', 'products', 'catalog', 'campaigns', 'segments', 'journeys'])
 const PAGES: PageGroup[] = ['orders', 'products', 'contacts', 'marketing', 'dashboard', 'other']
-const TODAY = todayRows({ toSend: 168, returns: 8, paymentDue: 5, low: 19 })
-/** What answers each of them: its own skill, never the advisor's guess (which is asked only what needs attention). */
+const TODAY = todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 })
+/** What answers each of them: its own skill, never the advisor's guess. */
 const LANES: Record<string, string> = {
-  'How’s revenue this week?': 'revenue', 'Where is my latest order?': 'find-order', 'Refund an order': 'refund-order', 'Which products are running low?': 'low-stock',
+  'How’s revenue this week?': 'revenue', 'Where is my latest order?': 'find-order', 'Refund an order': 'refund-order', 'Mark an order as shipped': 'ship-orders', 'Which products are running low?': 'low-stock',
   'Draft a product description': 'product', 'Build a VIP customer segment': 'segment', 'Find customers who haven’t bought in 90 days': 'segment',
-  'Run a campaign': 'campaign', 'Create an abandoned cart journey': 'journey', 'Create a win-back journey': 'journey', 'What needs my attention today?': 'gemini', 'Show me around': 'tour',
+  'Run a campaign': 'campaign', 'Create an abandoned cart journey': 'journey', 'Create a win-back journey': 'journey', 'What needs my attention today?': 'today', 'Show me around': 'tour',
 }
 function answeredBy(text: string, onDashboard: boolean): string {
   const route = routePrompt(text, ctx({ onDashboard }))
@@ -100,7 +100,7 @@ test('a page is told by its address', () => {
 })
 
 test('the row of Today that asks a question gets the products', () => {
-  for (const row of todayRows({ toSend: 1, returns: 1, paymentDue: 1, low: 1 })) if (row.ask) assert.equal(routePrompt(row.ask, ctx()).lane, 'job')
+  for (const row of todayRows({ toSend: 1, returns: 1, paymentDue: 1, toAnswer: 1, low: 1 })) if (row.ask) assert.equal(routePrompt(row.ask, ctx()).lane, 'job')
 })
 
 test('an account without orders or products is offered what it has', () => {
@@ -112,7 +112,7 @@ test('after an advisor’s answer: what fits the question, never the question ag
   const after = (question: string, can: ReadonlySet<AskNeed> = EVERYTHING) => advisorFollowUps(question, can)
   assert.deepEqual(after('How do I get more repeat customers?'), ['Create a win-back journey', 'Find customers who haven’t bought in 90 days', 'Run a campaign'])
   assert.deepEqual(after('What are my top selling products?'), ['Which products are running low?', 'Draft a product description', 'How’s revenue this week?'])
-  assert.deepEqual(after('What needs my attention today?'), ['Refund an order', 'Where is my latest order?', 'How’s revenue this week?'])
+  assert.deepEqual(after('What needs my attention today?'), ['Mark an order as shipped', 'Where is my latest order?', 'How’s revenue this week?'])
   assert.deepEqual(after('How did my last campaign perform?'), ['Run a campaign', 'Build a VIP customer segment', 'Create an abandoned cart journey'])
   assert.deepEqual(after('Tell me a joke'), ['How’s revenue this week?', 'What needs my attention today?', 'Show me around'])
   assert.deepEqual(after('Tell me a joke', new Set()), ['Show me around'])

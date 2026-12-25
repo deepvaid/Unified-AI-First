@@ -82,6 +82,12 @@ export function followOn(text: string, about: string | null): string {
   if (order) {
     // "Cancel that", after a refund was prepared: the refund, never the order.
     if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
+    // "Mark it as shipped", "ship it with UPS": the order just shown.
+    const ship = jobAsked(text, new Date())
+    if (ship?.job === 'ship-orders') {
+      const it = !ship.unclear && !ship.noCarrier && !ship.also && (ship.orders === null ? !/\borders?\b/i.test(text) : ship.orders.by === 'shown' && !ship.orders.first && !ship.orders.nth && !ship.orders.count && !/\b(?:them|these|those)\b/i.test(text))
+      return it ? `Mark order ${order} as shipped${ship.carrier ? ` with ${ship.carrier}` : ''}${ship.tracking ? `, tracking ${ship.tracking}` : ''}` : text
+    }
     const request = text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()
     // The order goes before the reason: "refund it on order 128870 because it was late".
     const core = withoutReason(request)
@@ -97,7 +103,8 @@ export function followOn(text: string, about: string | null): string {
   const customer = /^Orders from (.+)$/.exec(about)?.[1]
   if (customer) {
     const ask = jobAsked(text, new Date())
-    return ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i.test(text)) ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
+    const theirLast = ask?.job === 'ship-orders' ? ask.orders?.by === 'latest' : ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i.test(text))
+    return theirLast ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
   }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
   const ofRevenue = classifyIntent(about) === 'revenue'

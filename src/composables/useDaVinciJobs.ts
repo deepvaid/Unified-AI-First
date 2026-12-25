@@ -4,11 +4,12 @@ import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { JobAsk, OrderNamed } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps, JobItem, JobPicture } from '@/davinci/jobs/card'
-import { leftToRefund, orderStatusOf, refundState } from '@/commerce/orderRules'
+import { carriersFor, suggestedTracking, type Parcel } from '@/commerce/fulfillment'
+import { leftToRefund, orderStatusOf, refundState, skippedText, splitByState, type SkippedOrder } from '@/commerce/orderRules'
 import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore, type Order, type Product, type PromotionInput } from '@/stores/useCommerce'
-import { useCopilotStore } from '@/stores/useCopilot'
+import { useCopilotStore, type IntentCardsProps } from '@/stores/useCopilot'
 import { useRbacStore } from '@/stores/useRbac'
 import { variantLine } from '@/views/Commerce/orderLines'
 import { addDays, shortDate, startOfDay } from '@/stores/dashboards/period'
@@ -31,6 +32,8 @@ const day = (iso: string) => {
 const SHOWN = 4
 /** Most products of one order. */
 const PRODUCTS = 3
+/** Most orders marked shipped from one card, which shows every one of them. */
+const SHIPPED_AT_ONCE = 10
 
 export function useDaVinciJobs() {
   const accounts = useAccountsStore()
@@ -61,13 +64,13 @@ export function useDaVinciJobs() {
   function ordersNamed(named: OrderNamed): Order[] {
     if (named.by === 'latest') {
       const day = latestDay()
-      return newestFirst(commerce.orders.filter((order) => order.date === day)).slice(0, 1)
+      return newestFirst(records.orders.value.filter((order) => order.date === day)).slice(0, 1)
     }
     if (named.by === 'number') {
       const wanted = bare(named.number)
-      const exact = commerce.orders.filter((order) => bare(order.orderNumber) === wanted)
+      const exact = records.orders.value.filter((order) => bare(order.orderNumber) === wanted)
       // "1042" for POS-1042, but not for #31042: the digits must be the whole number.
-      return exact.length || !/^\d+$/.test(wanted) ? exact : commerce.orders.filter((order) => bare(order.orderNumber).replace(/^[A-Z]+/, '') === wanted)
+      return exact.length || !/^\d+$/.test(wanted) ? exact : records.orders.value.filter((order) => bare(order.orderNumber).replace(/^[A-Z]+/, '') === wanted)
     }
     const words = named.name.toLowerCase().split(' ')
     const isThem = (order: Order) => {
@@ -75,18 +78,18 @@ export function useDaVinciJobs() {
       const name = order.customer.name.toLowerCase().split(' ')
       return words.every((word) => name.includes(word))
     }
-    let theirs = newestFirst(commerce.orders.filter(isThem))
+    let theirs = newestFirst(records.orders.value.filter(isThem))
     // "Olivia Murphys last order": the apostrophe is left out as often as not.
     if (!theirs.length && /s$/.test(words[words.length - 1]!)) {
       words[words.length - 1] = words[words.length - 1]!.slice(0, -1)
-      theirs = newestFirst(commerce.orders.filter(isThem))
+      theirs = newestFirst(records.orders.value.filter(isThem))
     }
     // "Emma's last order", and there are 165 Emmas: the last one of each.
     if (!named.latest) return theirs
     const seen = new Set<string>()
     return theirs.filter(({ customer }) => !seen.has(customer.email) && seen.add(customer.email))
   }
-  const latestDay = () => commerce.orders.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
+  const latestDay = () => records.orders.value.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
 
   /** What the line's picture is looked up by when the card is drawn. */
   const pictureOf = (line: Order['lineItems'][number]): JobPicture => ({
@@ -177,7 +180,10 @@ export function useDaVinciJobs() {
     const tracking = shown.tracking ? ` Tracking number ${shown.tracking.number}.` : ''
     const status = orderStatusOf(order).toLowerCase()
     const speech = `Order ${order.orderNumber} from ${order.customer.name} is ${status}: payment ${order.paymentStatus.toLowerCase()}, fulfillment ${shown.status.toLowerCase().replace(/ for fulfillment$/, '')}.${tracking}`
-    return show(`Order ${order.orderNumber} is ${status}${commerce.isToSend(order) ? ' and has not shipped yet' : ''}.`, orderCard(order, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: order.id } }), { speech, about: about(order) })
+    return show(`Order ${order.orderNumber} is ${status}${commerce.isToSend(order) ? ' and has not shipped yet' : ''}.`, orderCard(order, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: order.id } }), {
+      speech, about: about(order),
+      ...(commerce.isToSend(order) && may('commerce.fulfillment.manage') ? { quickReplies: [{ label: 'Mark as shipped', value: `Mark order ${order.orderNumber} as shipped`, icon: 'truck' }] } : {}),
+    })
   }
 
   function undoOrder(ask: Extract<JobAsk, { job: 'refund-order' | 'cancel-order' }>, said: string): DvIntentResult {
@@ -294,6 +300,151 @@ export function useDaVinciJobs() {
     )
   }
 
+  // ── Marking as shipped ─────────────────────────────────────────────────────
+
+  /** The orders of the answer before, in the order it listed them; else the one whose page is open. */
+  function shownOrders(): Order[] {
+    const last = [...copilot.messages].reverse().find((message) => message.role === 'assistant')
+    const cards = (last?.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : []))
+    const acts = cards.flatMap((card) => (card.type === 'job' ? [...(card.props.items ?? []).map(({ act }) => act), ...(card.props.items?.length ? [] : [card.props.button?.act])] : []))
+    const ids = acts.flatMap((act) => (act?.kind === 'open-order' ? [act.orderId] : act?.kind === 'ship-orders' ? act.orders.map(({ orderId }) => orderId) : []))
+    const route = router.currentRoute.value
+    const wanted = ids.length ? ids : route.name === 'OrderDetail' ? [Number(route.params.orderId)] : []
+    return wanted.flatMap((id) => records.orders.value.find((order) => order.id === id) ?? [])
+  }
+
+  const ALL_TO_SHIP: JobCardProps['button'] = { label: 'Open orders to ship', does: 'open', act: { kind: 'open-page', routeName: 'SalesOrders', query: { show: 'to-ship' } } }
+
+  function shipOrders(ask: Extract<JobAsk, { job: 'ship-orders' }>, said: string): DvIntentResult {
+    if (!may('commerce.fulfillment.manage')) return say('Your role can’t mark orders as shipped. Someone who manages fulfillment can do it in Sales Orders.')
+    const which = (reply: string) => askFor('order', said, reply)
+    const named = ask.orders
+    const toShip = () => records.orders.value.filter((order) => commerce.isToSend(order) && !ask.except?.some((number) => order.orderNumber === `#${number}`))
+    if (named?.by === 'all' || (named?.by === 'numbers' && named.numbers.length > SHIPPED_AT_ONCE)) {
+      const count = named.by === 'all' ? toShip().length : named.numbers.length
+      if (!count) return say('No order is waiting to ship.')
+      if (count > SHIPPED_AT_ONCE) {
+        return show(`${named.by === 'all' ? `${count.toLocaleString('en-US')} orders are waiting to ship` : `That is ${count} orders`}. I mark up to ${SHIPPED_AT_ONCE} at a time, so that you can check each one. For more, tick them in Sales Orders.`,
+          { title: 'Sales Orders', subtitle: 'Opens on the orders to ship', button: ALL_TO_SHIP, state: 'open' })
+      }
+    }
+    if (ask.unclear) {
+      const [only, ...rest] = named?.by === 'numbers' ? named.numbers : []
+      const whole = only && !rest.length ? [{ label: `Mark ${only} as shipped`, value: `Mark order ${only} as shipped`, icon: 'truck' }] : undefined
+      if (ask.unclear === 'part of an order') return say('I only mark a whole order as shipped, not part of it.', { quickReplies: whole })
+      if (ask.unclear === 'two carriers') return say('I use one carrier at a time. Tell me the orders of one carrier first, and then the others.')
+      return say(`I can’t work out “${ask.unclear}”. I only mark whole orders as shipped, with a carrier and a tracking number.${whole ? '' : ' Which orders do you mean? Give me their numbers.'}`, { quickReplies: whole })
+    }
+
+    // ── Which orders ──
+    let orders: Order[] = []
+    let missing: string[] = []
+    if (!named) return which('Which orders should I mark as shipped? Give me their numbers, or the customer’s name.')
+    if (named.by === 'all') orders = toShip()
+    if (named.by === 'latest') orders = ordersNamed({ by: 'latest' })
+    if (named.by === 'numbers') {
+      const found = named.numbers.map((number) => ({ number, order: ordersNamed({ by: 'number', number })[0] }))
+      orders = found.flatMap(({ order }) => order ?? [])
+      missing = found.filter(({ order }) => !order).map(({ number }) => number)
+      if (!orders.length) return say(missing.length === 1 ? notFound({ by: 'number', number: missing[0]! }) : `I can’t find any of these orders: ${missing.join(', ')}.`)
+    }
+    if (named.by === 'shown') {
+      const shown = shownOrders()
+      if (!shown.length) return which('Which orders should I mark as shipped? Give me their numbers. I can’t see which rows are ticked on a page.')
+      if (named.count && named.count !== shown.length) return which(`I showed ${shown.length} ${shown.length === 1 ? 'order' : 'orders'}. Which ${named.count} do you mean? Give me their numbers.`)
+      if (named.nth && !shown[named.nth - 1]) return which(`I showed ${shown.length} ${shown.length === 1 ? 'order' : 'orders'}. Which one do you mean? Give me its number.`)
+      orders = named.nth ? [shown[named.nth - 1]!] : named.first ? shown.slice(0, named.first) : shown
+    }
+    if (named.by === 'customer') {
+      const theirs = ordersNamed({ by: 'customer', name: named.name, ...(named.latest ? { latest: true } : {}) })
+      if (!theirs.length) return findOrder({ by: 'customer', name: named.name })
+      const waiting = theirs.filter(commerce.isToSend)
+      if (!waiting.length) return say(theirs.length === 1 ? `Order ${theirs[0]!.orderNumber} from ${theirs[0]!.customer.name} can’t be marked as shipped: ${commerce.fulfillStateOf(theirs[0]!).reason.toLowerCase() || 'it was sold in store'}.` : `${theirs[0]!.customer.name} has no order waiting to ship.`)
+      const people = new Set(waiting.map(({ customer }) => customer.email)).size
+      if (waiting.length > 1 && (people > 1 || !named.all)) {
+        const list = severalOrders(waiting, `${people > 1 ? `${people} customers called ${waiting[0]!.customer.name}` : waiting[0]!.customer.name} ${people > 1 ? 'have' : 'has'} ${waiting.length} orders waiting to ship. Which one is it?`, ({ id }) => ({ kind: 'open-order', orderId: id }), named.name)
+        return { ...list, quickReplies: waiting.slice(0, SHOWN).map(({ orderNumber }) => ({ label: `Mark ${orderNumber} as shipped`, value: `Mark order ${orderNumber} as shipped`, icon: 'truck' })) }
+      }
+      orders = waiting.slice(0, SHIPPED_AT_ONCE)
+    }
+
+    if (ask.except) orders = orders.filter(({ orderNumber }) => !ask.except!.includes(orderNumber.replace('#', '')))
+
+    // ── What can go, and how ──
+    const stateOf = (order: Order) => (order.pos ? { allowed: false, reason: 'Sold in store' } : commerce.fulfillStateOf(order))
+    const { allowed, skipped } = splitByState(orders, stateOf, ({ orderNumber }) => orderNumber)
+    const notThere = missing.length ? ` I can’t find ${missing.length === 1 ? 'an order' : 'orders'} ${missing.join(', ')}.` : ''
+    const [first] = allowed
+    if (!first) {
+      return orders.length === 1
+        ? show(`Order ${orders[0]!.orderNumber} can’t be marked as shipped: ${skipped[0]!.reason.toLowerCase()}.${notThere}`, orderCard(orders[0]!, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: orders[0]!.id } }), { about: about(orders[0]!) })
+        : say(`None of these orders can be marked as shipped. ${skippedText(skipped)}${notThere}`)
+    }
+    if (ask.noCarrier) {
+      const offered = carriersFor(first.country).slice(0, SHOWN)
+      return say(`I don’t have ${ask.noCarrier} as a carrier. For ${allowed.length > 1 ? 'these orders' : `order ${first.orderNumber}`} I can use ${offered.slice(0, -1).join(', ')} or ${offered[offered.length - 1]}.`, {
+        quickReplies: offered.map((carrier) => ({ label: carrier, value: `Mark ${allowed.length > 1 ? 'orders' : 'order'} ${allowed.map(({ orderNumber }) => orderNumber).join(', ')} as shipped with ${carrier}${ask.tracking ? `, tracking ${ask.tracking}` : ''}`, icon: 'truck' })),
+      })
+    }
+    if (ask.tracking && allowed.length > 1) {
+      return say(`A tracking number belongs to one parcel. Which order is ${ask.tracking} for?`, {
+        quickReplies: allowed.slice(0, SHOWN).map(({ orderNumber }) => ({ label: orderNumber, value: `Mark order ${orderNumber} as shipped${ask.carrier ? ` with ${ask.carrier}` : ''}, tracking ${ask.tracking}`, icon: 'truck' })),
+      })
+    }
+    const parcels = allowed.map((order) => {
+      const label = commerce.shownFulfillmentOf(order).tracking
+      // A parcel that has its label leaves with it, whatever is said now.
+      const carrier = label?.courier ?? ask.carrier ?? carriersFor(order.country)[0]!
+      const parcel: Parcel = { carrier, service: 'Standard', trackingNumber: label?.number ?? ask.tracking ?? suggestedTracking(carrier, order.id) }
+      return { order, parcel, sample: !label && !ask.tracking, kept: !!label && !!((ask.carrier && ask.carrier !== label.courier) || (ask.tracking && ask.tracking !== label.number)) }
+    })
+    const samples = parcels.filter(({ sample }) => sample).length
+    const several = allowed.length > 1
+    const names = (list: Order[]) => list.map(({ orderNumber }) => orderNumber).join(', ')
+    const onHold = allowed.filter((order) => orderStatusOf(order) === 'On Hold')
+    const unpaid = allowed.filter((order) => !['Paid', 'Partially Refunded'].includes(order.paymentStatus))
+    const notes = [
+      ...(parcels[0]!.kept ? [several ? 'An order that has its label goes with that one.' : 'It already has that label.'] : []),
+      ...(onHold.length ? [several ? `${names(onHold)} ${onHold.length === 1 ? 'is' : 'are'} on hold.` : 'It is on hold.'] : []),
+      ...(unpaid.length ? [several ? `${names(unpaid)} ${unpaid.length === 1 ? 'is' : 'are'} not paid yet.` : 'It is not paid yet.'] : []),
+      ...(skipped.length ? [skippedText(skipped)] : []),
+      ...(notThere ? [notThere.trim()] : []),
+    ].join(' ')
+    const button: JobCardProps['button'] = {
+      label: several ? `Mark ${allowed.length} as shipped` : 'Mark as shipped',
+      does: 'confirm',
+      act: { kind: 'ship-orders', orders: parcels.map(({ order, parcel }) => ({ orderId: order.id, number: order.orderNumber, parcel })) },
+    }
+    const check = `${notes ? `${notes} ` : ''}Check ${several ? 'them' : 'it'}, then press ${button.label}.`
+    if (!several) {
+      const { parcel, sample } = parcels[0]!
+      const card = orderCard(first, button)
+      card.rows = [{ label: 'Carrier', value: parcel.carrier }, { label: 'Tracking', value: `${parcel.trackingNumber}${sample ? ' (sample)' : ''}` }]
+      const goes = `Order ${first.orderNumber} from ${first.customer.name} goes with ${parcel.carrier}`
+      const real = sample ? ` For a real tracking number, say “with ${parcel.carrier}, tracking” and the number.` : ''
+      return show(`${goes}${sample ? ' and a sample tracking number' : `, tracking ${parcel.trackingNumber}`}. ${check}${real}`, card, {
+        speech: `${goes} and ${sample ? 'a sample tracking number' : `a tracking number ending in ${parcel.trackingNumber.slice(-4)}`}. ${check}`,
+        about: about(first),
+      })
+    }
+    const how = samples === allowed.length ? `, each with ${ask.carrier ?? 'its country’s usual carrier'} and a sample tracking number` : ''
+    const some = samples && !how ? ` ${samples} of them ${samples === 1 ? 'has' : 'have'} no label yet and ${samples === 1 ? 'gets' : 'get'} a sample tracking number.` : ''
+    const ready = `${allowed.length} orders are ready to ship${how}.${some}`
+    const items: JobItem[] = parcels.map(({ order, parcel }) => ({
+      id: String(order.id),
+      title: `${order.orderNumber} · ${order.customer.name}`,
+      subtitle: `${parcel.carrier} · ${parcel.trackingNumber}`,
+      // Only what is a reason to look again: every one of them is still to ship.
+      statuses: onHold.includes(order) ? [{ status: 'On Hold', type: 'order' }] : unpaid.includes(order) ? [{ status: order.paymentStatus, type: 'payment' }] : [],
+      ...(order.lineItems[0] ? { picture: pictureOf(order.lineItems[0]) } : {}),
+      act: { kind: 'open-order', orderId: order.id },
+    }))
+    const who = allowed.map(({ orderNumber, customer }) => (allowed.length <= SHOWN ? `${orderNumber} for ${customer.name}` : orderNumber))
+    return show(`${ready} ${check}`, { title: `${allowed.length} orders to mark as shipped`, items, button, state: 'open' }, {
+      speech: `${ready} They are ${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}. ${check}`,
+    })
+  }
+
   // ── Coupons ────────────────────────────────────────────────────────────────
 
   const taken = (code: string) => commerce.promotions.some((promotion) => promotion.code?.toUpperCase() === code)
@@ -351,7 +502,7 @@ export function useDaVinciJobs() {
   // ── Preparing and doing ────────────────────────────────────────────────────
 
   /** The answer to a request for a job: its card, the question it still needs answered, or why it can't be done. */
-  function prepare(ask: JobAsk, said: string): DvIntentResult {
+  function prepare(ask: Exclude<JobAsk, { job: 'today' }>, said: string): DvIntentResult {
     const answer = prepareOne(ask, said)
     if (!('also' in ask) || !ask.also?.length) return answer
     const line = `I take these one at a time. Next: “${ask.also[0]}”.`
@@ -363,8 +514,9 @@ export function useDaVinciJobs() {
     }
   }
 
-  function prepareOne(ask: JobAsk, said: string): DvIntentResult {
+  function prepareOne(ask: Exclude<JobAsk, { job: 'today' }>, said: string): DvIntentResult {
     switch (ask.job) {
+      case 'ship-orders': return may('commerce.orders.view') ? shipOrders(ask, said) : say('Your role can’t see orders.')
       case 'find-order': return may('commerce.orders.view') ? findOrder(ask.order) : say('Your role can’t see orders.')
       case 'refund-order':
       case 'cancel-order': return undoOrder(ask, said)
@@ -374,14 +526,55 @@ export function useDaVinciJobs() {
   }
 
   function open(act: Extract<JobAct, { kind: 'open-order' | 'open-page' }>) {
-    if (act.kind === 'open-page') return { name: act.routeName, params: { accountId: accountId(), ...act.params } }
+    if (act.kind === 'open-page') return { name: act.routeName, params: { accountId: accountId(), ...act.params }, query: act.query ?? {} }
     const query = act.start ? { start: act.start, ...(act.amount ? { amount: String(act.amount) } : {}) } : {}
     return { name: 'OrderDetail', params: { accountId: accountId(), orderId: String(act.orderId) }, query }
+  }
+
+  /** Marks each order of the card shipped, with the parcel it shows. One that has changed since is left alone and named. */
+  function ship(card: JobCardProps, orders: Extract<JobAct, { kind: 'ship-orders' }>['orders']): DaVinciToastInput | null {
+    if (!may('commerce.fulfillment.manage')) return { tone: 'warning', title: 'Your role can’t mark orders as shipped', sub: 'Nothing was changed.' }
+    const by = ['Da Vinci', rbac.currentUser?.name].filter(Boolean).join(' for ')
+    const left: SkippedOrder[] = []
+    const done = orders.filter(({ orderId, number, parcel }) => {
+      const order = commerce.getOrderById(orderId)
+      const state = order ? commerce.fulfillStateOf(order) : { allowed: false, reason: 'No longer there' }
+      const sent = state.allowed && commerce.markOrderFulfilled(orderId, parcel, by)
+      if (!sent) left.push({ name: number, reason: state.reason || 'Could not be sent' })
+      return sent
+    })
+    if (!done.length) {
+      card.state = 'closed'
+      return { tone: 'warning', title: 'Nothing was marked as shipped', sub: skippedText(left) }
+    }
+    const ids = new Set(done.map(({ orderId }) => String(orderId)))
+    card.state = 'done'
+    card.items?.forEach((item) => { if (ids.has(item.id)) item.statuses = [{ status: 'Shipped', type: 'fulfillment' }] })
+    card.statuses = card.statuses?.map((entry) => (entry.type === 'fulfillment' ? { ...entry, status: 'Shipped' } : entry))
+    card.result = [done.length === 1 ? `Marked as shipped with ${done[0]!.parcel.carrier}, tracking ${done[0]!.parcel.trackingNumber}.` : `${done.length} orders are marked as shipped.`, skippedText(left)].filter(Boolean).join(' ')
+    card.undo = { kind: 'ship-orders', orders: done.map(({ orderId, number }) => ({ orderId, number })) }
+    return null
+  }
+
+  /** The orders are to send again, as they were. */
+  function takeBack(card: JobCardProps, orders: Array<{ orderId: number; number: string }>): DaVinciToastInput | null {
+    delete card.undo
+    const stay = orders.filter(({ orderId }) => !commerce.takeBackShipment(orderId))
+    const back = orders.length - stay.length
+    if (!back) return { tone: 'warning', title: orders.length === 1 ? `Order ${orders[0]!.number} stays shipped` : 'These orders stay shipped', sub: 'Something else has happened to it since. Open the order to see what.' }
+    card.state = 'undone'
+    const stays = new Set(stay.map(({ orderId }) => String(orderId)))
+    card.items?.forEach((item) => { if (!stays.has(item.id)) item.statuses = [] })
+    const order = commerce.getOrderById(orders[0]!.orderId)
+    card.statuses = card.statuses?.map((entry) => (entry.type === 'fulfillment' && order ? { ...entry, status: commerce.shownFulfillmentOf(order).status } : entry))
+    card.result = [back === 1 ? 'Taken back: the order is waiting to ship again.' : `Taken back: ${back} orders are waiting to ship again.`, stay.length ? `${stay.map(({ number }) => number).join(', ')} ${stay.length === 1 ? 'stays' : 'stay'} shipped.` : ''].filter(Boolean).join(' ')
+    return null
   }
 
   /** Does what the card says, once. The card keeps the outcome, so it reads as done on every surface and after a reload. */
   function confirm(card: JobCardProps): DaVinciToastInput | null {
     const act = card.button?.act
+    if (card.state === 'open' && act?.kind === 'ship-orders') return ship(card, act.orders)
     if (card.state !== 'open' || act?.kind !== 'new-coupon') return null
     // The card can be older than the role.
     if (!may('commerce.products.edit')) return { tone: 'warning', title: 'Your role can’t create coupons', sub: 'Nothing was created.' }
@@ -401,6 +594,7 @@ const { startDate, endDate } = act.input
 
   function undo(card: JobCardProps): DaVinciToastInput | null {
     if (card.state !== 'done' || !card.undo) return null
+    if (card.undo.kind === 'ship-orders') return takeBack(card, card.undo.orders)
     const { promotionId } = card.undo
     const promotion = commerce.promotions.find(({ id }) => id === promotionId)
     delete card.undo

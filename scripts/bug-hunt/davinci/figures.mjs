@@ -58,6 +58,8 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
   const week = /last 7 days (\$[\d,]+) across ([\d,]+)/.exec(told) ?? []
   wrong('revenue this week: the card and what the advisor is told', number(kpis[0]?.value), number(week[1]))
   wrong('orders this week: the card and what the advisor is told', number(kpis[1]?.value), number(week[2]))
+  // "What needs my attention?": each count beside the list its row opens.
+  const today = (await ask(page, 'drawer', 'What needs my attention today?')).answers.at(-1).componentData?.flatMap((c) => c.props.cards ?? []).find((c) => c.type === 'today')?.props.rows ?? []
   const texts = {}
   for (const [what, [where, onPage, inFacts]] of Object.entries(FIGURES)) {
     if (!(where in texts)) {
@@ -71,6 +73,16 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
     const fact = number(inFacts.exec(told)?.[1])
     compared++
     wrong(what, fact, what === 'average open rate' && shown !== null ? Math.round(shown) : shown)
+  }
+  for (const { count, label, placeId, show, query, ask: question } of today) {
+    if (question) continue // low stock is answered in the conversation, and checked with the products
+    await visit(page, `${placeId === 'service/tickets' ? `/service/${run.account}/tickets` : `/commerce/${run.account}/orders`}?${query ?? `show=${show}`}`)
+    await page.waitForTimeout(400)
+    const text = (await page.locator('main').innerText()).replace(/\s*\n\s*/g, ' | ')
+    const at = (pattern) => number(pattern.exec(text)?.[1])
+    compared++
+    // Tickets counts each of its statuses, Sales Orders the rows it lists.
+    wrong(`today: ${label}`, count, placeId === 'service/tickets' ? at(/\| New \| ([\d,]+)/) + at(/\| Open \| ([\d,]+)/) : at(/([\d,]+) records?\b/i))
   }
   for (const line of page.heard) found.push({ run: run.name, what: 'console', page: line })
   await page.context().close()

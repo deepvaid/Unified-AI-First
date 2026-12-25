@@ -120,3 +120,13 @@ test('the order on screen goes before the reason, and "cancel that" after a refu
   for (const text of ['refund another order', 'refund the order from yesterday', 'cancel the promotion']) assert.equal(followOn(text, 'Order #128870'), text)
   assert.equal(followOn('cancel that', 'Order #128870 (refund)'), 'cancel that')
 })
+
+test('"mark it as shipped" after an order is that order, and "them" is what the list showed', () => {
+  const ORDER = 'Order #128785'
+  assert.equal(followOn('mark it as shipped', ORDER), 'Mark order #128785 as shipped')
+  assert.equal(followOn('ship it with DHL, tracking 123456789', ORDER), 'Mark order #128785 as shipped with DHL, tracking 123456789')
+  assert.equal(followOn('mark as shipped', ORDER), 'Mark order #128785 as shipped')
+  for (const text of ['mark them as shipped', 'mark order 128700 as shipped', 'mark an order as shipped', 'mark the second one as shipped']) assert.equal(followOn(text, ORDER), text)
+  assert.equal(followOn('mark her last order as shipped', 'Orders from Sarah Chen'), "mark Sarah Chen's last order as shipped")
+  assert.equal(followOn('mark both as shipped', 'Orders from Sarah Chen'), 'mark both as shipped')
+})

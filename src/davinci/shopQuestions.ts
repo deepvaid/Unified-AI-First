@@ -16,6 +16,7 @@ const ATTENTION = [
   `what (?:should|do|must) i (?:need to )?(?:do|work on|look at|focus on|take care of|deal with|start with)${TODAY}`,
   `what(?:'s| is) (?:on my plate|on my list|waiting for me|urgent)${TODAY}`,
   `what(?:'s| is)? (?:needs doing|to do)${TODAY}`,
+  `(?:is there |do i have |have i got )?anything (?:urgent|pressing|important|to do|waiting(?: for (?:me|us))?|(?:i|we) (?:should|need to|must|have to) (?:do|know|look at|deal with|take care of))${TODAY}`,
 ].map((words) => new RegExp(`^${words}$`))
 
 /** "What needs my attention today?" */

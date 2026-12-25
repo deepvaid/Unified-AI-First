@@ -188,7 +188,8 @@ test('an order’s number is a look-up however it is asked for, unless something
   for (const text of ['order 128873 please', 'view order 128873', 'order 128873 details', 'tell me about order 128873', 'who placed order 128873', "what's in order 128873", 'when will order 128873 arrive', 'was order 128873 refunded', 'take me to order 128873']) assert.equal(asked(text)?.job, 'find-order', text)
   for (const text of ['hi, please refund order 128873', 'need to refund order 128873']) assert.equal(asked(text)?.job, 'refund-order', text)
   for (const text of ['i need you to cancel order 128873', 'actually cancel order 128873']) assert.equal(asked(text)?.job, 'cancel-order', text)
-  for (const text of ['mark order 128873 as shipped', 'order 128873 arrived broken', 'print order 128873', 'why was order 128873 cancelled']) assert.equal(asked(text), null, text)
+  assert.equal(asked('mark order 128873 as shipped')?.job, 'ship-orders')
+  for (const text of ['order 128873 arrived broken', 'print order 128873', 'why was order 128873 cancelled']) assert.equal(asked(text), null, text)
 })
 
 test('a reason is no amount, and what stays is never what goes back', () => {
@@ -355,4 +356,67 @@ test('new dates for a coupon keep the start that was given', () => {
   const dates = (said: string, answer: string) => { const ask = answerJob(said, 'dates', answer, NOW); return ask?.job === 'new-coupon' ? [ask.starts, ask.ends] : null }
   assert.deepEqual(dates('create a 10% coupon from Dec 30 until Dec 28', 'until January 31'), ['2026-12-30', '2027-01-31'])
   assert.deepEqual(dates('create a 10% coupon from Dec 30 until Dec 28', 'from today until January 31'), ['2026-12-24', '2027-01-31'])
+})
+
+// ── Marking orders as shipped ──
+type Ship = Extract<ReturnType<typeof asked>, { job: 'ship-orders' }>
+/** What a request to ship is read as, without what was not said. */
+const ship = (text: string) => {
+  const ask = asked(text)
+  if (ask?.job !== 'ship-orders') return ask?.job ?? null
+  const { job: _job, orders, carrier, tracking, ...rest } = ask as Ship
+  const { by, ...named } = orders ?? { by: null }
+  return { ...(by ? { [by]: 'numbers' in named ? named.numbers.join(' ') : 'name' in named ? named.name : true } : {}), ...('latest' in named ? { latest: true } : {}), ...('first' in named ? { first: named.first } : {}), ...('nth' in named ? { nth: named.nth } : {}), ...('count' in named ? { count: named.count } : {}), ...(carrier ? { carrier } : {}), ...(tracking ? { tracking } : {}), ...rest }
+}
+
+test('the orders to mark as shipped are the ones that were named', () => {
+  for (const [text, want] of [
+    ['Mark order 128874 as shipped', { numbers: '128874' }], ['hey da vinci, mark 128874 as shipped', { numbers: '128874' }], ['mark 128874 shipped', { numbers: '128874' }],
+    ['I’ve shipped order 128874', { numbers: '128874' }], ['send order 128874', { numbers: '128874' }], ['fulfil order 128874', { numbers: '128874' }],
+    ['mark orders 128874, 128873 and 128871 as shipped', { numbers: '128874 128873 128871' }], ['mark order 128874 as shipped and mark order 128873 as shipped', { numbers: '128874 128873' }],
+    ['ship orders 128869 to 128871', { numbers: '128869 128870 128871' }], ['mark orders 128870 to 128874 except 128872 as shipped', { numbers: '128870 128871 128873 128874' }],
+    ['mark all orders as shipped except 128874', { all: true, except: ['128874'] }], ['ship everything', { all: true }],
+    ['mark Henry Davis’s order as shipped', { customer: 'Henry Davis' }], ['mark the order for olivia murphy as shipped', { customer: 'olivia murphy' }], ["mark olivia's last order as shipped", { customer: 'olivia', latest: true }],
+    ['mark the last order as shipped', { latest: true }],
+    ['mark it as shipped', { shown: true }], ['mark these three as shipped', { shown: true, count: 3 }], ['mark all three as shipped', { shown: true, count: 3 }], ['mark both as shipped', { shown: true, count: 2 }],
+    ['mark the first two as shipped', { shown: true, first: 2 }], ['mark the second one as shipped', { shown: true, nth: 2 }], ['mark an order as shipped', {}],
+  ] as const) assert.deepEqual(ship(text), want, text)
+})
+
+test('the digits of a tracking number are no order, however they are dictated', () => {
+  for (const [text, want] of [
+    ['Mark 128874 as shipped with UPS, tracking 1Z999AA10123456784', { numbers: '128874', carrier: 'UPS', tracking: '1Z999AA10123456784' }],
+    ['mark 128874 as shipped with ups 1Z999AA10123456784', { numbers: '128874', carrier: 'UPS', tracking: '1Z999AA10123456784' }],
+    ['ship order 128874 via fedex tracking number 7946 1234 5678', { numbers: '128874', carrier: 'FedEx', tracking: '794612345678' }],
+    ['mark order 128874 as shipped, tracking is 1Z 999 AA1 01 2345 6784', { numbers: '128874', tracking: '1Z999AA10123456784' }],
+    ['mark order 128874 as shipped without tracking', { numbers: '128874' }],
+    ['mark order 128874 as shipped with royal mail', { numbers: '128874', noCarrier: 'royal mail' }],
+    ['mark order 128874 as shipped with ups and order 128873 with fedex', { numbers: '128874 128873', carrier: 'UPS', unclear: 'two carriers' }],
+  ] as const) assert.deepEqual(ship(text), want, text)
+})
+
+test('a word that is not understood is asked about, never taken for the whole order or for all of them', () => {
+  for (const [text, unclear] of [
+    ['ship the wrist guards on order 128873', 'the wrist guards'], ['ship half of order 128874', 'part of an order'], ['partially ship order 128874', 'part of an order'],
+    ['ship order 128874 to her new address', 'her new address'], ['ship order 128874 tomorrow', 'tomorrow'], ['mark order 128874 as shipped if it’s paid', "if it's paid"],
+    ['mark today’s orders as shipped', "today's orders"], ['mark the last 5 orders as shipped', 'the last 5 orders'], ['mark orders over $100 as shipped', 'orders over $100'], ['ship all vip orders', 'vip orders'],
+    ['mark orders 128874 to 128870 as shipped', 'that span of orders'], ['mark the other two as shipped', 'the other two'],
+  ] as const) assert.equal((asked(text) as Ship).unclear, unclear, text)
+})
+
+test('a question, another thing or the opposite marks nothing', () => {
+  for (const text of ['How do I mark an order as shipped?', 'don’t ship order 128874', 'should I ship order 128874', 'can we ship to Canada', 'mark order 128874 as not shipped', 'mark order 128874 as paid', 'mark the campaign as sent', 'mark them as sent', 'mark ticket 128874 as sent', 'send order 128874 a reminder', 'we shipped order 128874 to the wrong address', 'which orders are shipped']) assert.equal(ship(text), null, text)
+  for (const text of ['Did order 128874 ship?', 'order 128874 has been shipped']) assert.equal(ship(text), 'find-order', text)
+})
+
+test('the answer to "Which orders?" keeps the carrier that was said', () => {
+  const answer = (said: string, text: string) => answerJob(said, 'order', text, NOW)
+  assert.deepEqual(answer('mark an order as shipped with UPS', '128874 and 128873'), { job: 'ship-orders', orders: { by: 'numbers', numbers: ['128874', '128873'] }, carrier: 'UPS', tracking: null })
+  assert.deepEqual(answer('mark an order as shipped', 'Olivia Murphy'), { job: 'ship-orders', orders: { by: 'customer', name: 'Olivia Murphy' }, carrier: null, tracking: null })
+  assert.equal(answer('mark an order as shipped', 'never mind'), null)
+})
+
+test('what is waiting today is counted by the app', () => {
+  for (const text of ['What needs my attention today?', 'what should I do first', 'anything urgent?', 'what’s on my plate']) assert.equal(asked(text)?.job, 'today', text)
+  for (const text of ['what should I do about my low open rate', 'what needs attention in my last campaign', 'anything new?']) assert.equal(asked(text)?.job ?? null, null, text)
 })

@@ -83,6 +83,46 @@ export const SeveralOrders: Story = {
   },
 }
 
+const parcel = (trackingNumber: string) => ({ carrier: 'UPS', service: 'Standard', trackingNumber })
+const shipOne: JobCardProps = {
+  title: 'Order #128874',
+  subtitle: 'Olivia Murphy · Dec 24, 2026',
+  total: '$54.99',
+  statuses: [
+    { status: 'Paid', type: 'payment', label: 'Payment' },
+    { status: 'Ready For Fulfillment', type: 'fulfillment', label: 'Fulfillment' },
+  ],
+  products: [{ name: 'Scooter Village Gift Card $50', qty: 1, productId: 1039 }],
+  rows: [{ label: 'Carrier', value: 'UPS' }, { label: 'Tracking', value: '1Z001284660 (sample)' }],
+  button: { label: 'Mark as shipped', does: 'confirm', act: { kind: 'ship-orders', orders: [{ orderId: 149, number: '#128874', parcel: parcel('1Z001284660') }] } },
+  state: 'open',
+}
+const shipThree: JobCardProps = {
+  title: '3 orders to mark as shipped',
+  items: [
+    { id: '149', title: '#128874 · Olivia Murphy', subtitle: 'UPS · 1Z001284660', picture: { productId: 1039 }, statuses: [], act: { kind: 'open-order', orderId: 149 } },
+    { id: '148', title: '#128873 · Willa Evans', subtitle: 'UPS · 1Z001276741', picture: { productId: 1004 }, statuses: [], act: { kind: 'open-order', orderId: 148 } },
+    { id: '147', title: '#128872 · Bianca Campbell', subtitle: 'UPS · 1Z001268822', picture: { productId: 1035 }, statuses: [{ status: 'On Hold', type: 'order' }], act: { kind: 'open-order', orderId: 147 } },
+  ],
+  button: { label: 'Mark 3 as shipped', does: 'confirm', act: { kind: 'ship-orders', orders: [] } },
+  state: 'open',
+}
+
+/** The carrier and the tracking number it goes with. A made-up number says that it is a sample. */
+export const MarkAsShipped: Story = { args: shipOne }
+
+/** Several at once: each row opens its order, and a reason to look again (on hold, not paid) stands beside it. */
+export const MarkSeveralAsShipped: Story = {
+  render: stack({ DvJobCard }, [
+    { label: 'Before', args: shipThree },
+    {
+      label: 'Done',
+      args: { ...shipThree, state: 'done', items: shipThree.items!.map((item) => ({ ...item, statuses: [{ status: 'Shipped', type: 'fulfillment' as const }] })), result: '3 orders are marked as shipped.', undo: { kind: 'ship-orders', orders: [] } },
+    },
+    { label: 'Taken back', args: { ...shipThree, state: 'undone', items: shipThree.items!.map((item) => ({ ...item, statuses: [] })), result: 'Taken back: 3 orders are waiting to ship again.' } },
+  ]),
+}
+
 /** Running low, and the best sellers: products, each opening its own page. */
 export const Products: Story = {
   args: {

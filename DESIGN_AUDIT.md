@@ -6021,3 +6021,21 @@ the catalogue helper. The orb, the voice, the greeting's words and the first-vis
   the answer.
 - **Full page** — a 760px measure; below 960px the history opens from "Conversations".
 - **API** — `DvKpiRow` is drawn inside `DvFigureCard`; `DvLandingHero` takes `today`; tours have a short `line`.
+
+
+## Da Vinci: orders and the day — 2026-12-25
+
+The first set of merchant jobs after finding an order, a coupon and a refund.
+
+- **"What needs my attention today?"** is answered by the app, not the advisor (`todayAnswer` in `src/davinci/today.ts`): where to
+  begin, then the counts. Tickets that are new or open are counted with the orders, returns, payments and low stock. An account
+  with neither orders nor tickets still gets the advisor.
+- **"Mark orders 128874 and 128873 as shipped"** (`ship-orders` in `src/davinci/jobs/ask.ts`): by number, list, span, customer, "it",
+  "these three" or "the second one", with a carrier and a tracking number, also dictated in pieces. Every word is accounted
+  for: "half of", "tomorrow", "to her new address" are asked about. Ten at most from one card; more is Sales Orders.
+- **The card** says how each order goes. A tracking number nobody gave is marked as a sample; on hold and not paid stand beside
+  the order; what cannot ship is named and left out. Confirm checks the role and each order again.
+- **The order's history** says "by Da Vinci for" the person. `takeBackShipment` (`useCommerce`) brings an order back as it was, while
+  the page is open and nothing else has happened to it.
+- **Sample orders marked shipped stay shipped for the day** (`mp.commerce.sample-shipments.v1`), wherever they were marked. They are
+  made again on every load, so before this a refresh undid it.

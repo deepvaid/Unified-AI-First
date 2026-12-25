@@ -1,14 +1,17 @@
 // What a job shows before anything happens, as plain data: it is kept in the conversation and drawn by
 // DvJobCard on every surface. Pure types and the two rules a kept card needs.
 
+import type { Parcel } from '../../commerce/fulfillment.ts'
 import type { PromotionInput } from '../../stores/useCommerce.ts'
 
 /** What the button does. Everything it needs is in it: the card is acted on as it was read, or not at all. */
 export type JobAct =
   | { kind: 'new-coupon'; input: PromotionInput }
+  /** Marks each order shipped with the parcel the card shows. */
+  | { kind: 'ship-orders'; orders: Array<{ orderId: number; number: string; parcel: Parcel }> }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
-  | { kind: 'open-page'; routeName: 'Inventory' | 'ProductEdit' | 'SalesOrders'; params?: Record<string, string> }
+  | { kind: 'open-page'; routeName: 'Inventory' | 'ProductEdit' | 'SalesOrders'; params?: Record<string, string>; query?: Record<string, string> }
 
 export interface JobRow {
   label: string
@@ -95,7 +98,7 @@ export interface JobCardProps {
   /** What happened, once it is done or undone. */
   result?: string
   /** What Undo takes back. */
-  undo?: { kind: 'new-coupon'; promotionId: number }
+  undo?: { kind: 'new-coupon'; promotionId: number } | { kind: 'ship-orders'; orders: Array<{ orderId: number; number: string }> }
 }
 
 /** A card of a conversation that is opened again: a change nobody confirmed is not confirmed from memory. */

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-mark-as-shipped',
+    date: '2026-12-25',
+    title: 'Da Vinci marks orders as shipped',
+    body: 'Say “Mark orders 128874 and 128873 as shipped”, with a carrier and a tracking number if you have one. A card shows every order and how it goes; nothing changes until you press the button, and Undo takes it back. “What needs my attention today?” now counts the tickets to answer too.',
+    area: 'Commerce',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'merchandising-sync-alerts',
     date: '2026-12-25',
     title: 'Merchandising says when products go missing from search',

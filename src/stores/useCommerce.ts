@@ -14,8 +14,8 @@ import { usePlgStore } from '@/stores/usePlg'
 import { useContactsStore } from '@/stores/useContacts'
 import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
-import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
-import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, ShownFulfillment } from '@/commerce/fulfillment'
+import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, isSampleShipments, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
+import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, SampleShipments, Shipment, ShownFulfillment } from '@/commerce/fulfillment'
 import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundedByHand, refundState, stillToSend } from '@/commerce/orderRules'
 import type { ActionState } from '@/commerce/orderRules'
 import { isOrderEditsMap, withEdit, withEntries } from '@/commerce/orderEdits'
@@ -2093,25 +2093,69 @@ export const useCommerceStore = defineStore('commerce', () => {
     return order
   }
 
+  /** How each order stood before it was marked shipped, so that it can be taken back while the page is open. */
+  const beforeShipping = new Map<number, { progress?: FulfillmentProgress; order: Pick<Order, 'fulfillmentStatus' | 'fulfillmentStage' | 'trackingNumber' | 'courier' | 'shippedAt'>; lines: Order['lineItems'][number]['status'][] }>()
+
   /**
    * Marks an order shipped with the parcel the merchant gave. Without one (several orders at once) it goes
-   * with its country's usual carrier and a sample tracking number. False when there is nothing to send.
+   * with its country's usual carrier and a sample tracking number. `by` says who did it when it was not done
+   * by hand ("Da Vinci for Deepak"). False when there is nothing to send.
    */
-  function markOrderFulfilled(id: number, parcel?: Parcel): boolean {
+  function markOrderFulfilled(id: number, parcel?: Parcel, by?: string): boolean {
     const order = getOrderById(id)
     if (!order || !fulfillStateOf(order).allowed) return false
     const sent = parcel ?? defaultParcel(order.country, id)
-    // An order with a fulfillment ships through it, so the two cannot disagree.
-    const item = fulfillmentByOrder.value.get(id)
-    if (item) return moveFulfillment(item.id, (p, at) => shipNow(p, sent, at))
-    order.fulfillmentStatus = 'Shipped'
-    order.fulfillmentStage = 'Shipped'
-    order.lineItems.forEach((li) => { li.status = 'Shipped' })
-    if (parcel || !order.trackingNumber) {
-      order.trackingNumber = sent.trackingNumber
-      order.courier = sent.carrier
+    // One that has a label leaves with it.
+    const goesWith = parcel || !order.trackingNumber ? sent : { ...sent, trackingNumber: order.trackingNumber, carrier: order.courier ?? sent.carrier }
+    return showShipment(order, { parcel: goesWith, at: new Date().toISOString(), text: `Marked fulfilled${by ? ` by ${by}` : ''} — tracking ${goesWith.trackingNumber}` }, by)
+  }
+
+  /** Puts a shipment on its order, and keeps a sample order's for the day (a store order's fulfillment is kept anyway). */
+  function showShipment(order: Order, shipment: Shipment, by?: string): boolean {
+    const item = fulfillmentByOrder.value.get(order.id)
+    const { fulfillmentStatus, fulfillmentStage, trackingNumber, courier, shippedAt } = order
+    const before = { ...(item ? { progress: progressOf(item) } : {}), order: { fulfillmentStatus, fulfillmentStage, trackingNumber, courier, shippedAt }, lines: order.lineItems.map((li) => li.status) }
+    if (item) {
+      // An order with a fulfillment ships through it, so the two cannot disagree.
+      const moved = moveFulfillment(item.id, (p) => {
+        const next = shipNow(p, shipment.parcel, shipment.at)
+        const last = next?.events[next.events.length - 1]
+        return next && last && by ? { ...next, events: [...next.events.slice(0, -1), { ...last, text: `${last.text}, marked by ${by}` }] } : next
+      })
+      if (!moved) return false
+    } else {
+      order.fulfillmentStatus = 'Shipped'
+      order.fulfillmentStage = 'Shipped'
+      order.lineItems.forEach((li) => { li.status = 'Shipped' })
+      order.trackingNumber = shipment.parcel.trackingNumber
+      order.courier = shipment.parcel.carrier
+      order.shippedAt = shipment.at
+      const id = order.timeline.reduce((max, e) => Math.max(max, e.id), 0) + 1
+      order.timeline.push({ id, kind: 'event', text: shipment.text, date: localDateKey(new Date(shipment.at)), at: shipment.at })
     }
-    order.shippedAt = logOrderEvent(order, `Marked fulfilled — tracking ${order.trackingNumber}`).at
+    beforeShipping.set(order.id, before)
+    if (!item?.savedAs) sampleShipments.value = { day: localDateKey(new Date()), orders: { ...todaysShipments(), [order.id]: { ...shipment, ...(by ? { by } : {}) } } }
+    return true
+  }
+  const todaysShipments = (): Record<string, Shipment> => (sampleShipments.value.day === localDateKey(new Date()) ? sampleShipments.value.orders : {})
+
+  /** Takes back a shipment marked on this page: the order is to send again, as it was. False once something else has happened to it. */
+  function takeBackShipment(id: number): boolean {
+    const order = getOrderById(id)
+    const before = beforeShipping.get(id)
+    if (!order || !before || !canSend(order) || shownFulfillmentOf(order).status !== 'Shipped') return false
+    beforeShipping.delete(id)
+    const item = fulfillmentByOrder.value.get(id)
+    const kept = todaysShipments()[id]
+    if (item && before.progress) {
+      setProgress(item, before.progress)
+      if (item.savedAs) progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: before.progress }
+    } else {
+      order.timeline = order.timeline.filter((e) => !(kept && e.at === kept.at && e.text === kept.text))
+    }
+    Object.assign(order, before.order)
+    order.lineItems.forEach((li, i) => { li.status = before.lines[i] ?? li.status })
+    if (kept) sampleShipments.value = { day: localDateKey(new Date()), orders: Object.fromEntries(Object.entries(todaysShipments()).filter(([key]) => key !== String(id))) }
     return true
   }
 
@@ -2325,6 +2369,25 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (item.savedAs) progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: next }
     return true
   }
+
+  // ── Sample orders marked shipped today ───────────────────────────
+  // Without this an order marked shipped was to send again after a refresh, whatever had been said of it.
+  const shipmentsSlot = slotAt('mp.commerce.sample-shipments.v1', browserStorage(), isSampleShipments)
+  const sampleShipments = ref<SampleShipments>(shipmentsSlot.load() ?? { day: '', orders: {} })
+  function showKeptShipments(): void {
+    for (const [id, shipment] of Object.entries(todaysShipments())) {
+      const order = getOrderById(Number(id))
+      if (order && fulfillStateOf(order).allowed) showShipment(order, shipment, shipment.by)
+    }
+  }
+  showKeptShipments()
+  keepInBrowser(shipmentsSlot, () => sampleShipments.value, (saved) => {
+    // Another tab marked orders shipped, or took one back: follow it.
+    const kept = saved?.orders ?? {}
+    for (const id of Object.keys(todaysShipments())) if (!(id in kept)) takeBackShipment(Number(id))
+    sampleShipments.value = saved ?? { day: '', orders: {} }
+    showKeptShipments()
+  })
 
   const packFulfillment = (id: number): boolean => moveFulfillment(id, pack)
   const pickFulfillmentCarrier = (id: number, parcel: Parcel): boolean => moveFulfillment(id, (p, at) => pickCarrier(p, parcel, at))
@@ -2693,7 +2756,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     productViews, addProductView, removeProductView,
     inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,
-    getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, isToSend, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
+    getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, isToSend, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, takeBackShipment, markOrdersFulfilled,
     applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
     fulfillmentById, pickedFrom, orderHolds, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,

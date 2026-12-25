@@ -259,6 +259,9 @@ const CARRIERS_BY_COUNTRY: Record<string, string[]> = {
 }
 const CARRIERS_ELSEWHERE = ['DHL', 'UPS', 'FedEx']
 
+/** Every carrier a parcel can go with. */
+export const CARRIERS: readonly string[] = [...new Set([...Object.values(CARRIERS_BY_COUNTRY).flat(), ...CARRIERS_ELSEWHERE])]
+
 /** The carriers offered for a destination country, the usual one first. */
 export function carriersFor(country: string): string[] {
   return CARRIERS_BY_COUNTRY[country] ?? CARRIERS_ELSEWHERE
@@ -301,4 +304,31 @@ export function isFulfillmentProgress(value: unknown): value is FulfillmentProgr
 /** The saved progress of store orders, by `<account>:<order id>`. */
 export function isProgressMap(value: unknown): value is Record<string, FulfillmentProgress> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isFulfillmentProgress)
+}
+
+/** What marking an order shipped left on it. */
+export interface Shipment {
+  parcel: Parcel
+  /** ISO date and time. */
+  at: string
+  /** Its line on the order's timeline. */
+  text: string
+  /** Who marked it, when it was not done by hand. */
+  by?: string
+}
+
+/**
+ * Sample orders marked shipped, by order id, and the day it was done. A sample order is made again on every load
+ * and its date moves on with the calendar, so a shipment holds for that day only: tomorrow #128874 is another day's order.
+ */
+export interface SampleShipments {
+  day: string
+  orders: Record<string, Shipment>
+}
+
+export function isSampleShipments(value: unknown): value is SampleShipments {
+  if (typeof value !== 'object' || value === null) return false
+  const { day, orders } = value as Record<string, unknown>
+  return typeof day === 'string' && typeof orders === 'object' && orders !== null && !Array.isArray(orders)
+    && Object.values(orders).every((s) => typeof s === 'object' && s !== null && isParcel((s as Shipment).parcel) && typeof (s as Shipment).at === 'string' && typeof (s as Shipment).text === 'string')
 }
