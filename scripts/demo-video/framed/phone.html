@@ -1,0 +1,7 @@
+<!doctype html>
+<!-- Holds the storefront at a phone's width while it is filmed (record.mjs): Chrome's own window is never narrower than 500px. -->
+<meta charset="utf-8">
+<title>Phone</title>
+<style>body { margin: 0; overflow: hidden; background: #fff } iframe { display: block; border: 0; width: 390px; height: 760px }</style>
+<iframe name="phone" title="The store on a phone"></iframe>
+<script>document.querySelector('iframe').src = new URLSearchParams(location.search).get('at')</script>

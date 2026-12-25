@@ -5846,6 +5846,15 @@ store itself (step 3).
   `useSalesChannels().remake`). A store's `blueprint.original` can now change, so a second tab seeds such a store again.
 - **`storesFull()`** moved from `CreateSalesChannel` to `useDemoStores`; the question page shares it.
 
+## Da Vinci makes a store, step 7: the film — 2026-12-25
+
+- [x] **A framed film** (`scripts/demo-video/framed/`): the app in a window on bold colour, big word cards, camera
+  moves, music, no voice. Backdrops are Da Vinci's blue, violet and teal until the shop has its own colours, then the
+  shop's. The last card is Da Vinci's own page and orb. `films/store-from-idea.mjs` is the first one.
+- [x] `record-film.mjs` hands a film that exports `framed` to it. The build is served by `serve.mjs`, for both.
+
+**Breaking:** none.
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising

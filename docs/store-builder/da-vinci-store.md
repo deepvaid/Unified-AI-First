@@ -80,6 +80,21 @@ off", "take out the bookings". For anything else (a blog, a map) Da Vinci says i
 Shoppers do not pay for a booking online: the page says what it costs and that it is paid when they come. No email is
 sent; the shopper keeps the booking's own link.
 
+## The film
+
+`npm run demo:film -- --film=store-from-idea` (after `npm run build`) makes a film of all of the above from the real
+app: the pottery studio from its first sentence to a booked class, then three other ideas, in 78 seconds, with word
+cards and music and no voice. The finished film is `output/demo-video/store-from-idea.mp4`, which git ignores.
+
+- `scripts/demo-video/films/store-from-idea.mjs` has what is filmed (`takes`), and the cut and the music's plan in
+  beats (`cut`). The app's built-in rules answer, not the AI, so the film is the same every time.
+- `scripts/demo-video/framed/` makes any film of this kind: `record.mjs` films the takes, `cut.mjs` turns beats and
+  named moments into seconds, `stage.html` and `picture.mjs` draw each frame, `score.mjs` plays the music with
+  Chrome's own synthesizer. No recording, sample or stock footage is used.
+- To work on one part: `--steps=takes`, `picture` or `music` (several with commas), `--takes=ask,pay` films only
+  those again, `--stills=20,60.5` draws single beats, `--music=<file>` uses another track.
+- Film on a quiet Mac: a busy one drops frames, and the take shows it.
+
 ## How it is put together
 
 - **The brief** (`src/storeMaker/brief.ts`) is the conversation, the brand, the products and, once made, which store it
