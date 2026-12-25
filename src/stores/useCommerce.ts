@@ -2188,6 +2188,13 @@ export const useCommerceStore = defineStore('commerce', () => {
     })
   }))
 
+  /** What the orders that have not shipped hold back from sale, for Products › Reservations. */
+  const orderHolds = computed(() => fulfillments.value.flatMap((f) => {
+    if (f.status === 'Shipped' || f.status === 'Delivered' || f.orderStatus === 'Cancelled' || f.orderStatus === 'Refunded') return []
+    const order = getOrderById(f.orderId)
+    return order ? webOrderStock.heldBy(order, f.location, f.savedAs).map((held) => ({ ...held, orderId: order.id, orderNumber: order.orderNumber, fulfillmentId: f.id })) : []
+  }))
+
   // ── Fulfillment actions ──────────────────────────────────────────
   // The steps and what they mean for the order are rules in src/commerce/fulfillment.ts.
 
@@ -2628,7 +2635,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, isToSend, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
     applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
-    fulfillmentById, pickedFrom, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
+    fulfillmentById, pickedFrom, orderHolds, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
     createDraftOrder, updateDraftOrder, setDraftOrderStatus, deleteDraftOrders, convertDraftToOrder,
     createPromotion, updatePromotion, duplicatePromotion, setPromotionStatus, deletePromotion, deletePromotions,
     issueGiftCard, updateGiftCard, disableGiftCard, deleteGiftCards,
