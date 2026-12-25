@@ -80,7 +80,6 @@ export const Default: Story = {
     sendTime: 'Tomorrow at 10:00 AM EST',
     channel: 'Email',
     status: 'Draft',
-    draftId: 26,
     remaining: ['Email content', 'Send time'],
   }
 }
@@ -94,7 +93,6 @@ export const NeedsDomainSetup: Story = {
     sendTime: 'Not scheduled',
     channel: 'Email',
     status: 'Draft',
-    draftId: 27,
     remaining: ['Sending domain', 'Email content', 'Send time'],
   }
 }

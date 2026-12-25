@@ -34,7 +34,9 @@ const rows = computed(() => {
   )
 })
 
-const selectedId = ref<string | null>(null)
+// A link may name the conversation to open (a store's Chatbot page does).
+const asked = conversations.value.find(c => c.id === route.query.conversation)?.id ?? null
+const selectedId = ref<string | null>(asked)
 const selected = computed(() => rows.value.find(c => c.id === selectedId.value) ?? null)
 // Keep a conversation open: the first one on arrival, and the first match while searching.
 watch(rows, list => {
@@ -45,7 +47,7 @@ watch(rows, list => {
 const LIST_WIDTH = parseFloat(mp_layout_previewPanelWidth)
 const listWidth = ref(LIST_WIDTH)
 const { mdAndUp } = useDisplay()
-const reading = ref(false)
+const reading = ref(asked !== null)
 const stacked = computed(() => (mdAndUp.value ? null : reading.value && selected.value ? 'end' : 'start'))
 const backButton = ref<{ $el: HTMLElement } | null>(null)
 const list = ref<HTMLElement | null>(null)

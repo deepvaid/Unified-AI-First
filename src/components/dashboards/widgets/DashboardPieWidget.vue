@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, unref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, unref } from 'vue'
 import { useTheme } from 'vuetify'
+import { ApexChart } from './apexChart'
 import type { ApexOptions } from 'apexcharts'
 import {
   CHART_PALETTE_OVERRIDE,
@@ -17,11 +18,6 @@ const props = withDefaults(defineProps<{
   height?: number
 }>(), {
   height: 0,
-})
-
-const ApexChart = defineAsyncComponent({
-  loader: async () => (await import('vue3-apexcharts')).default,
-  suspensible: false,
 })
 
 // Defer mounting until layout settles (same idiom as DashboardChartWidget) —

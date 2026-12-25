@@ -12,6 +12,19 @@ export interface HistoryTurn {
   text: string
 }
 
+/**
+ * Whether the quick replies under a message can still be pressed. Replies that answer a question of Da Vinci's
+ * ("Use VIP Customer Circle") are over once the merchant has said something after it: pressed later they were
+ * sent as a new question. Ones that are prompts to send stay.
+ */
+export function repliesLive<M extends HistoryMessage & { componentData?: Array<{ type: string; props: unknown }> }>(messages: M[], message: M): boolean {
+  const props = message.componentData?.find((part) => part.type === 'intentCards')?.props as { bound?: boolean; retired?: boolean } | undefined
+  if (props?.retired) return false
+  if (!props?.bound) return true
+  const at = messages.findIndex((entry) => entry.id === message.id)
+  return !messages.slice(at + 1).some((entry) => entry.role === 'user')
+}
+
 let counter = 0
 
 /** A short unique id for a message or conversation ("a_lx2k9_4f2z"). */

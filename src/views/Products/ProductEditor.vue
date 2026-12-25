@@ -539,12 +539,12 @@ function buildSnapshot(): ProductSnapshot {
 
 function editWithDaVinci() {
   catalog.ctaClicked('edit', 'enrich', productId.value)
-  catalog.openEnrich({ productId: productId.value, productName: form.value.name.trim(), snapshot: buildSnapshot() })
+  catalog.openEnrich({ productId: productId.value, productName: form.value.name.trim(), read: buildSnapshot })
 }
 
 function generateField(field: CatalogField) {
   catalog.ctaClicked('field', field, productId.value)
-  catalog.openField({ field, snapshot: buildSnapshot(), productId: productId.value, productName: form.value.name.trim() })
+  catalog.openField({ field, read: buildSnapshot, productId: productId.value, productName: form.value.name.trim() })
 }
 
 function applyDaVinci(payload: CatalogApplyPayload) {
@@ -557,7 +557,8 @@ function applyDaVinci(payload: CatalogApplyPayload) {
   if (f.description !== undefined) target.detail.description = f.description
   if (f.brand !== undefined) target.detail.brand = f.brand
   if (f.tag !== undefined) target.detail.tag = f.tag
-  if (f.categories !== undefined) target.detail.categories = [...f.categories]
+  // Da Vinci only ever adds to what is filed: a category chosen since the draft was made stays.
+  if (f.categories !== undefined) target.detail.categories = [...new Set([...(target.detail.categories ?? []), ...f.categories])]
   if (f.collection !== undefined) target.collections = withPrimaryCollection(target.collections, f.collection)
   if (f.seoTitle !== undefined) target.seo.title = f.seoTitle
   if (f.seoMetaDescription !== undefined) target.seo.metaDescription = f.seoMetaDescription
