@@ -13,6 +13,8 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MerchAddButton from '@/components/merchandising/MerchAddButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
 import { useCurrentMinute } from '@/composables/useCurrentMinute'
 import { useToast } from '@/composables/useToast'
 import { campaignStatus, isExpired, runsLabel, sortCampaigns } from '@/merchandising/campaigns'
@@ -91,7 +93,7 @@ function confirmDelete() {
       :subtitle="`Schedule pinning, merchandising rules and promo cards on the collections of ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="openCreate">New campaign</v-btn>
+        <MerchAddButton limit="campaigns" label="New campaign" @click="openCreate" />
       </template>
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Campaigns by status" />
@@ -99,6 +101,7 @@ function confirmDelete() {
     </MpPageHeader>
 
     <MerchNotUsedNote what="collection campaigns" />
+    <MerchLimitNote limit="campaigns" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar v-model:search="search" title="Campaigns" search-placeholder="Search campaigns…" :total-count="shown.length" />
@@ -134,7 +137,7 @@ function confirmDelete() {
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Campaign actions" :item-label="item.name">
             <MpMenuItem icon="calendar-range" title="Campaign details" @click="open(item.id)" />
-            <MpMenuItem icon="copy" title="Duplicate" @click="duplicate(item)" />
+            <MpMenuItem icon="copy" title="Duplicate" :disabled="!store.roomFor('campaigns')" @click="duplicate(item)" />
             <v-divider class="my-1" />
             <MpMenuItem icon="trash-2" title="Delete" danger @click="pendingDelete = item" />
           </MpRowActionsMenu>

@@ -120,6 +120,8 @@ export interface InstalledRecord {
   seedVersion: number
   /** ISO date-time. */
   appliedAt: string
+  /** The store kept its own search rules and engines: the theme's are never put in (sample products on a trial store). */
+  ownRules?: boolean
 }
 
 export const INSTALLED_SLOT_NAME = 'installed'

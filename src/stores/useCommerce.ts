@@ -10,6 +10,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { usePlgStore } from '@/stores/usePlg'
 import { useContactsStore } from '@/stores/useContacts'
 import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
@@ -225,6 +226,8 @@ export interface Product {
    * (src/storefront/catalog.ts).
    */
   channelIds?: string[]
+  /** The account it was made in, when someone signed up for that account (useAccountRecords). */
+  accountId?: string
   /** Product pictures, first one leading. Without any, the storefront and lists draw a placeholder. */
   imageUrls?: string[]
   /** Merchandising type used by the Products filter drawer. */
@@ -612,6 +615,8 @@ export interface Order {
   channelType: OrderChannelType
   /** SalesChannel id, or null for a marketplace that is not a sales channel (Instagram Shop). */
   channelId: string | null
+  /** The account it was made in, when someone signed up for that account (useAccountRecords). */
+  accountId?: string
   /** Set iff channelType === 'offline_store'. */
   pos?: OrderPosMeta
   tenders?: OrderTender[]
@@ -694,6 +699,8 @@ export interface DraftOrder {
   shippingMethod: string
   discount: { type: string; value: number }
   notes: string
+  /** As on an order: the account it was made in, when someone signed up for that account. */
+  accountId?: string
 }
 
 /** Input accepted by createDraftOrder / updateDraftOrder (the full-page composer). */
@@ -1177,6 +1184,21 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   /** Create a product or kit from a full-page wizard payload. */
+  /** What says a record is an account's own. The accounts that came with the prototype share one company, so theirs carry nothing. */
+  function madeHere(): { accountId?: string } {
+    const accountId = useAccountsStore().activeId
+    return usePlgStore().signedUp(accountId) ? { accountId } : {}
+  }
+
+  /** Everything an account made, once it is gone. Its stores' own products go with the stores (useDemoStores.remove). */
+  function forgetAccount(accountId: string): void {
+    const others = <T extends { accountId?: string }>(list: T[]) => (list.some((row) => row.accountId === accountId) ? list.filter((row) => row.accountId !== accountId) : list)
+    products.value = others(products.value)
+    orders.value = others(orders.value)
+    draftOrders.value = others(draftOrders.value)
+    forgetCheckoutFulfillments(accountId)
+  }
+
   function createProduct(input: ProductDraftInput): Product {
     const id = nextProductId()
     const price = input.price || '0.00'
@@ -1185,7 +1207,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       name: input.name,
       sku: input.sku || `SKU-${String(10000 + (id % 90000)).padStart(5, '0')}`,
       price,
-      compareAtPrice: (parseFloat(price) * 1.2).toFixed(2),
+      // The shared catalogue's products are all on sale. A store's own is only when the merchant says so.
+      compareAtPrice: input.compareAtPrice ?? (input.channelIds?.length ? '' : (parseFloat(price) * 1.2).toFixed(2)),
       inventory: input.inventory,
       category: input.category,
       status: stockStatus(input.inventory),
@@ -1202,6 +1225,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.channelIds?.length ? { channelIds: input.channelIds } : {}),
       ...(input.imageUrls?.length ? { imageUrls: input.imageUrls } : {}),
       ...(input.handle ? { handle: input.handle } : {}),
+      ...madeHere(),
     }
     // A product that is not kept over a reload leaves its id, and its stock, to the next one.
     forgetStock(product)
@@ -2042,6 +2066,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ].map((e, i): OrderTimelineEvent => ({ id: i + 1, kind: 'event', ...e })),
       channelType: 'web_store',
       channelId: input.channelId,
+      ...madeHere(),
       ...(input.poNumber ? { poNumber: input.poNumber } : {}),
     }
     orders.value.unshift(order)
@@ -2407,6 +2432,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingMethod: input.shippingMethod,
       discount: { ...input.discount },
       notes: input.notes,
+      ...madeHere(),
     }
     draftOrders.value.unshift(draft)
     return draft
@@ -2502,6 +2528,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         { id: 2, kind: 'event', text: `Payment of ${formatMoneyParts(Number(draft.total)).formatted} captured (marked as paid)`, date: today },
       ],
       ...(store ? { channelType: 'web_store' as const, channelId: store.id } : channelIdentity(draft.salesChannel)),
+      ...madeHere(),
     }
     orders.value.unshift(order)
     draftOrders.value = draftOrders.value.filter((d) => d.id !== id)
@@ -2651,6 +2678,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     ...stock,
+    forgetAccount,
     nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, changeStoreProducts, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,

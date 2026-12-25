@@ -67,6 +67,7 @@ const TOUR_SUBJECT: Record<TourId, RegExp> = {
   profit: /\bprofit\b/i,
   marketplaces: /\b(?:marketplaces?|amazon|ebay|walmart)\b/i,
   subscriptions: /\b(?:subscriptions?|subscribers?|renewals?)\b/i,
+  merchandising: /\b(?:merchandising|merchandise cloud|free trials?)\b/i,
 }
 
 /** "Show me the profit tour", "Start the B2B tour": a tour by its name. */

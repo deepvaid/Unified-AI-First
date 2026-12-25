@@ -182,6 +182,9 @@ export function reasonFor(brand: Brand, brief: StoreBrief): string {
   return `Here is ${brand.name}: ${brand.feel.charAt(0).toLowerCase()}${brand.feel.slice(1)}.`
 }
 
+/** "Same as my company", "use our business name": the name is one Da Vinci knows, not these words. */
+export const sameAsCompany = (text: string): boolean => /\b(?:my|our|the) (?:company|business|firm|account)\b/i.test(text) || /^\W*(?:the )?same(?: name| one| as before| as i signed up with)?\W*$/i.test(text)
+
 export const NAME_NOTE = 'Check that the name is free before you print it on anything.'
 
 /** Said when a message in the brand stage asks for something Da Vinci could not follow. */
@@ -208,6 +211,12 @@ export function storeReady(brief: StoreBrief): string {
 
 /** The browser has no room for the store. */
 export const NO_ROOM = 'I can’t keep your store: this browser has no room left. Take a photo out, or delete a store you started earlier, and then tell me to try again.'
+
+/** Another store took the plan's last place while this one was being talked about. */
+export const NO_STORE_LEFT = 'Your brand and your products are ready, but your plan has no web store left for them. Choose a plan with more stores, or delete the one you have, and then tell me to try again.'
+
+/** Said in Da Vinci's chat, when a new store is asked for and the plan has no room for one. */
+export const NO_STORE_TO_MAKE = 'Your plan has no web store left for a new one. The store you have is there to change by talking to me, and a plan with more stores lets me make another.'
 
 /** The store was deleted from Sales channels while its brief stayed. */
 export const STORE_GONE = 'The store we made was deleted. Your brand and your products are still here: shall I make it again?'

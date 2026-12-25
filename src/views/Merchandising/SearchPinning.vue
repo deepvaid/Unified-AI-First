@@ -10,6 +10,8 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MerchAddButton from '@/components/merchandising/MerchAddButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
 import { useMerchandisingStore, type SearchPin } from '@/stores/useMerchandising'
 
 // As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
@@ -66,11 +68,11 @@ defineExpose({ create: () => openEditor('new') })
       :subtitle="`Fix products to the top of search results for ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="openEditor('new')">
-          New pin
-        </v-btn>
+        <MerchAddButton limit="search_pins" label="New pin" @click="openEditor('new')" />
       </template>
     </MpPageHeader>
+
+    <MerchLimitNote limit="search_pins" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar

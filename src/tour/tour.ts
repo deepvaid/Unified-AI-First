@@ -10,7 +10,7 @@ import type { ReviewStage } from '../storefront/torqlineDemo.ts'
 /** What the tab keeps (sessionStorage): the tour it was offered, and where it is in it. */
 export const TOUR_KEY = 'mp_demo_tour'
 
-export type TourId = 'company' | 'b2b' | 'profit' | 'marketplaces' | 'subscriptions'
+export type TourId = 'company' | 'b2b' | 'profit' | 'marketplaces' | 'subscriptions' | 'merchandising'
 
 /** The page a step opens: a route by its name. The app adds the account, and the tour's store on a Storefront step. */
 export interface TourPlace {
@@ -39,6 +39,8 @@ export type TourSetup =
   | 'noteRenewalFixed'
   /** The visitor is signed in on the store as the tour's `shopper`. */
   | 'signInSubscriber'
+  /** The tour's sample trial, as it stands at this step: each says what the store has by then, so Back works too. */
+  | 'trialNew' | 'trialStocked' | 'trialPinned' | 'trialFull' | 'trialUsedUp' | 'trialEnded' | 'trialPaid'
 
 /** A step whose page is a record picked when the step opens; `to` is where it goes when there is none. */
 export type TourResolver =
@@ -72,6 +74,11 @@ export interface Tour {
   pitch: string
   /** The demo store the tour runs on; none for a tour of the admin alone. */
   channelId?: string
+  /**
+   * The tour runs on an account of its own, made when it starts and gone when it ends, and on that account's
+   * store. A step's query says `:account` and `:store` where their ids belong.
+   */
+  sampleTrial?: { company: string; email: string }
   /** The shopper `signInSubscriber` signs in on that store. */
   shopper?: { email: string; name: string }
   steps: readonly TourStep[]
@@ -426,7 +433,87 @@ export const COMPANY_TOUR: Tour = {
   },
 }
 
-const TOURS: Record<TourId, Tour> = { b2b: B2B_TOUR, company: COMPANY_TOUR, profit: PROFIT_TOUR, marketplaces: MARKETPLACES_TOUR, subscriptions: SUBSCRIPTIONS_TOUR }
+/** What the sample store searches for in the tour: two of the sample products answer it. */
+export const MERCH_TOUR_SEARCH = 'jacket'
+const merchOrder = {
+  tab: 'merchandising', store: ':store', feature: 'report_searches', return: '/accounts/:account/sales_channels/:store/merchandising?tab=search',
+  commerce: 'build', merchandising: ':store:essential', cycle: 'annual',
+}
+
+export const MERCHANDISING_TOUR: Tour = {
+  id: 'merchandising',
+  name: 'Merchandising tour',
+  pitch: 'Twelve short steps: Merchandising in a free trial, what its limits feel like, and buying a package for one store.',
+  sampleTrial: { company: 'Birch Supply', email: 'sam@birchsupply.example' },
+  steps: [
+    {
+      id: 'started', side: 'Admin', title: 'A free trial has Merchandising',
+      body: 'Birch Supply signed up with an email, a country and a company. The trial opens with one empty store, connected to Merchandising, and a short list of steps.',
+      to: { name: 'GetStarted' }, setup: 'trialNew',
+    },
+    {
+      id: 'search', side: 'Admin', title: 'Search starts with the products',
+      body: 'Use sample products fills the store with 20 products and a theme. Type a word here to see what shoppers find, and why each product ranks where it does.',
+      to: { name: 'MerchandisingChannelSearchPreview', query: { q: MERCH_TOUR_SEARCH } }, setup: 'trialStocked',
+    },
+    {
+      id: 'pin', side: 'Admin', title: 'Put a product first',
+      body: 'A pin decides what a search shows first: here, the quilted jacket for “jacket”. Rules, promo cards and synonyms are in the trial too.',
+      to: { name: 'MerchandisingChannelSearchDefaults' }, setup: 'trialPinned',
+    },
+    {
+      id: 'shopper', side: 'Storefront', title: 'What the shopper sees',
+      body: 'The pinned jacket comes first in the store’s own search as soon as the pin is saved.',
+      to: { name: 'StorefrontSearch', query: { q: MERCH_TOUR_SEARCH } }, setup: 'trialPinned',
+    },
+    {
+      id: 'limit', side: 'Admin', title: 'A trial has limits',
+      body: 'Ten synonyms here. The page counts them, and at ten adding switches off and the page says why. A copy or an upload cannot get past it either.',
+      to: { name: 'MerchandisingChannelSynonyms' }, setup: 'trialFull',
+    },
+    {
+      id: 'locked', side: 'Admin', title: 'What a package adds',
+      body: 'Reports are not in the trial. The page names the first package that has them, and See packages leads straight to it.',
+      to: { name: 'MerchandisingChannelOverview', query: { tab: 'search' } }, setup: 'trialFull', leadsOn: true,
+    },
+    {
+      id: 'sessions', side: 'Admin', title: 'When the sessions run out',
+      body: 'A trial has 50,000 sessions. After that shoppers still search and buy, while pins, rules and recommendations pause until a package is chosen.',
+      to: { name: 'MerchandisingChannelOverview' }, setup: 'trialUsedUp',
+    },
+    {
+      id: 'ended', side: 'Admin', title: 'When the trial ends',
+      body: 'One page says what is kept and until when, what has stopped, and the plan that brings it back.',
+      to: { name: 'TrialEnded' }, setup: 'trialEnded', leadsOn: true,
+    },
+    {
+      id: 'packages', side: 'Admin', title: 'Four packages, one suggested',
+      body: 'The lowest package that keeps what this store made is marked, and a cheaper one says what it would not bring back. Every Commerce plan includes Basic.',
+      to: { name: 'Plans', query: merchOrder }, setup: 'trialEnded', leadsOn: true,
+    },
+    {
+      id: 'checkout', side: 'Admin', title: 'Bought for one store',
+      body: 'The order has a line for Commerce and one for the store’s package. Pay with the sample card to see it through, or press Next.',
+      to: { name: 'Checkout', query: merchOrder }, setup: 'trialEnded', leadsOn: true,
+    },
+    {
+      id: 'open', side: 'Admin', title: 'The locked page is open',
+      body: 'After paying, a merchant comes back to the page that was locked. A paid account also sets up two-step sign-in.',
+      to: { name: 'MerchandisingChannelOverview', query: { tab: 'search' } }, setup: 'trialPaid',
+    },
+    {
+      id: 'billing', side: 'Admin', title: 'A package for each store',
+      body: 'Account & Billing lists every store with its package, its sessions and its price. A store without a package has Basic, at no cost.',
+      to: { name: 'Billing' }, setup: 'trialPaid',
+    },
+  ],
+  closing: {
+    title: 'That is Merchandising, from trial to paid',
+    body: 'Birch Supply was made for this tour and goes when you end it. Sign up at /signup to try your own.',
+  },
+}
+
+const TOURS: Record<TourId, Tour> = { b2b: B2B_TOUR, company: COMPANY_TOUR, profit: PROFIT_TOUR, marketplaces: MARKETPLACES_TOUR, subscriptions: SUBSCRIPTIONS_TOUR, merchandising: MERCHANDISING_TOUR }
 
 /** Every tour there is, in the order they are offered. */
 export function allTours(): Tour[] {

@@ -3,13 +3,23 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import PlgPlanCard from '@/components/plg/PlgPlanCard.vue'
 import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { canBuy, cartNotes } from '@/plg/plan'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { merchandisingChannels } from '@/utils/merchandisingChannels'
+import { includes, MERCH_FEATURES, MERCH_PLAN_NAMES, type MerchFeature } from '@/plg/merchandising'
+import {
+  MERCH_PLANS, PACKAGE_TIERS, packageCartParam, packageLines, pausesOn, readPackageCart, SALES_LED, suggestionReason, suggestPackage, yours, type PackageCart,
+} from '@/plg/merchPlans'
+import { canBuy, canBuyPackage, cartNotes, needsCommerce } from '@/plg/plan'
 import { activePromo, isEligible, promoSaving } from '@/plg/promo'
 import { PLG_CURRENCIES, formatMoney, resolveCurrency } from '@/plg/currency'
 import {
@@ -17,7 +27,10 @@ import {
   PLAN_CATALOG,
   ADD_ON_CATALOG,
   ANNUAL_DISCOUNT,
+  addOnPrice,
+  monthlyOn,
   planPrice,
+  storesIn,
   type PlgCloud,
   type PlanTier,
   type PlanDef,
@@ -29,6 +42,7 @@ const route = useRoute()
 const router = useRouter()
 const plg = usePlgStore()
 const accountsStore = useAccountsStore()
+const links = usePlgLinks()
 
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -41,7 +55,8 @@ function queryValue(key: string) {
 }
 
 // Prices live in USD; the chosen currency only changes how they are shown.
-const currencyCode = ref(resolveCurrency(queryValue('currency')).code)
+// A customer keeps the currency they are billed in.
+const currencyCode = ref(resolveCurrency(queryValue('currency') ?? plg.active.currency).code)
 const currencyItems = PLG_CURRENCIES.map(c => ({ title: c.label, value: c.code }))
 function money(n: number) {
   return formatMoney(n, currencyCode.value)
@@ -58,15 +73,30 @@ function initialCycle(): BillingCycle {
   return plg.active.mode === 'paid' ? plg.active.cycle : 'annual'
 }
 const cycle = ref<BillingCycle>(initialCycle())
-// The tab is in the address: a page that is closed to the account opens the plans on its own cloud (?cloud=service).
-// Without one, the first cloud that has a plan in the cart: "Back to plans" from checkout.
-const cloudKey = computed<PlgCloud>({
-  get: () => (PLAN_CATALOG.find(c => c.cloud === queryValue('cloud')) ?? PLAN_CATALOG.find(c => queryValue(c.cloud)) ?? PLAN_CATALOG[0]!).cloud,
-  set: cloud => void router.replace({ query: { ...route.query, cloud } }),
-})
+// The tab is in the address: a page that is closed to the account opens the plans on its own cloud (?cloud=service),
+// a store's limits the packages (?tab=merchandising&store=). Without one, the first cloud that has a plan in the cart:
+// "Back to plans" from checkout.
+const asked = computed(() => queryValue('tab') ?? queryValue('cloud'))
+const cloudKey = computed<PlgCloud>(() => (PLAN_CATALOG.find(c => c.cloud === asked.value) ?? PLAN_CATALOG.find(c => queryValue(c.cloud)) ?? PLAN_CATALOG[0]!).cloud)
 
-const tabs = computed(() => PLAN_CATALOG.map(c => ({ label: c.name, key: c.cloud })))
-const activeCatalog = computed(() => PLAN_CATALOG.find(c => c.cloud === cloudKey.value)!)
+// Merchandising packages are bought for a store, so they are a tab of their own beside the clouds.
+const MERCH_TAB = 'merchandising'
+const merchTab = computed(() => asked.value === MERCH_TAB)
+const tabs = computed(() => PLAN_CATALOG.flatMap(c => [
+  { label: c.name, key: c.cloud as string },
+  ...(c.cloud === 'commerce' ? [{ label: 'Merchandising', key: MERCH_TAB }] : []),
+]))
+const activeTab = computed({
+  get: () => (merchTab.value ? MERCH_TAB : cloudKey.value),
+  set: (tab: string) => {
+    const { cloud: _cloud, ...query } = route.query
+    void router.replace({ query: { ...query, tab } })
+  },
+})
+const activeCatalog = computed(() => merchTab.value
+  ? { name: 'Merchandising', tagline: 'Search, collections and recommendations for one store. Each store has its own package.', icon: 'layout-grid' }
+  : PLAN_CATALOG.find(c => c.cloud === cloudKey.value)!)
+const cloudPlans = computed(() => PLAN_CATALOG.find(c => c.cloud === cloudKey.value)!.plans)
 
 function currentTierFor(cloud: PlgCloud): PlanTier | undefined {
   return plg.active.mode === 'paid' ? plg.active.tiers[cloud] : undefined
@@ -77,14 +107,16 @@ function isFeatured(cloud: PlgCloud, plan: PlanDef) {
   return plan.badge === 'Most popular' && currentTierFor(cloud) !== plan.tier
 }
 
-function badgeColor(badge: string) {
-  return badge === 'Most popular' ? 'primary' : 'default'
-}
-
 const annualPercent = Math.round(ANNUAL_DISCOUNT * 100)
 
 function effectiveMonthly(plan: PlanDef) {
-  return cycle.value === 'annual' ? plan.monthly * (1 - ANNUAL_DISCOUNT) : plan.monthly
+  return monthlyOn(plan, cycle.value)
+}
+
+/** A plan with no yearly price of its own says so, or the switch to Annual looks broken on it. */
+function priceCaption(plan: PlanDef) {
+  if (cycle.value !== 'annual') return ''
+  return monthlyOn(plan, 'annual') === plan.monthly ? 'billed annually, same price as monthly' : 'billed annually'
 }
 
 /** Any tier but the one the customer is already on can go in the cart, and that one to move it to annual. */
@@ -105,6 +137,93 @@ for (const catalog of PLAN_CATALOG) {
   const plan = catalog.plans.find(p => p.tier === queryValue(catalog.cloud))
   if (plan && canSelect(catalog.cloud, plan.tier)) selections[catalog.cloud] = plan.tier
 }
+// ── Merchandising packages, a store at a time ──────────────────────────────
+const merch = useMerchandisingStore()
+const salesChannels = useSalesChannelsStore()
+const stores = computed(() => merchandisingChannels(salesChannels.channels, accountId.value))
+const storeItems = computed(() => stores.value.map(s => ({ title: s.name, value: s.id })))
+const storeName = (id: string) => stores.value.find(s => s.id === id)?.name ?? 'your store'
+const askedStore = queryValue('store')
+const storeId = ref(stores.value.some(s => s.id === askedStore) ? askedStore! : (stores.value[0]?.id ?? ''))
+const storePlan = computed(() => merch.planFor(storeId.value))
+const boughtPackage = computed(() => plg.active.merchandising?.[storeId.value])
+/** The stores that came with the prototype have every feature with no package, so there is none to sell them. */
+const hasEverything = computed(() => !!storeId.value && storePlan.value === 'enterprise' && !boughtPackage.value)
+
+const packages = reactive<PackageCart>(readPackageCart(queryValue('merchandising'), stores.value.map(s => s.id)))
+for (const [id, tier] of Object.entries(packages)) if (!canBuyPackage(plg.active, id, tier, cycle.value) || (merch.planFor(id) === 'enterprise' && !plg.active.merchandising?.[id])) delete packages[id]
+
+function togglePackage(tier: PlanTier) {
+  if (packages[storeId.value] === tier) delete packages[storeId.value]
+  else packages[storeId.value] = tier
+}
+
+// What the merchant came here for, and what the store on show has set up, decide the package suggested.
+const wanted = queryValue('feature')
+const want = computed<MerchFeature | undefined>(() =>
+  storeId.value === askedStore && wanted && wanted in MERCH_FEATURES ? (wanted as MerchFeature) : undefined)
+const inUse = computed(() => (plg.signedUp(accountId.value) ? merch.inUseOf(storeId.value) : []))
+const needs = computed(() => ({
+  used: inUse.value,
+  want: want.value,
+  sessionsOver: merch.trialRanOut(storeId.value),
+}))
+const suggested = computed(() => {
+  const tier = suggestPackage(needs.value)
+  // A store on a package is not told to buy the same one, or a lower one.
+  const has = boughtPackage.value ? PACKAGE_TIERS.indexOf(boughtPackage.value.tier) : -1
+  return tier && PACKAGE_TIERS.indexOf(tier) > has ? tier : null
+})
+
+const packageCards = computed(() => MERCH_PLANS.map((plan) => {
+  const lost = pausesOn(plan.tier, inUse.value)
+  return {
+    plan,
+    current: boughtPackage.value?.tier === plan.tier,
+    featured: suggested.value ? suggested.value === plan.tier : plan.badge === 'Most popular' && !boughtPackage.value && !hasEverything.value,
+    badge: suggested.value === plan.tier ? 'Suggested for this store' : plan.badge,
+    note: suggested.value === plan.tier ? suggestionReason(needs.value) : lost.length ? (lost.every(({ feature }) => !includes(storePlan.value, feature)) ? `Your ${yours(lost)} would stay paused.` : `Would pause your ${yours(lost)}.`) : '',
+    salesLed: SALES_LED.includes(plan.tier),
+    canSelect: !!storeId.value && !hasEverything.value && canBuyPackage(plg.active, storeId.value, plan.tier, cycle.value),
+  }
+}))
+
+function packageLabel(card: { plan: PlanDef; current: boolean }) {
+  if (hasEverything.value) return 'Included'
+  if (packages[storeId.value] === card.plan.tier) return 'Selected'
+  return card.current ? 'Switch to annual' : 'Select package'
+}
+
+/** Where the store stands now, in words, above the packages. */
+const storeStands = computed(() => {
+  if (hasEverything.value) return 'This demo store has every Merchandising feature, so there is nothing to buy. Sign up for a free trial to choose a package.'
+  if (storePlan.value === 'trial') return 'On your free trial. Choose a package to keep it running when the trial ends.'
+  if (plg.isExpired) return 'Your free trial has ended, so this store runs on Basic.'
+  if (storePlan.value === 'basic') return 'On Basic, which comes with every Commerce store.'
+  return `On ${MERCH_PLAN_NAMES[storePlan.value]}.`
+})
+
+const packageItems = computed(() => packageLines(packages, cycle.value, storeName))
+const commerceMissing = computed(() => needsCommerce(plg.active, selections, packages))
+/** The lowest Commerce plan with room for the stores in the order. */
+const commerceToAdd = computed(() => {
+  const plans = PLAN_CATALOG.find(c => c.cloud === 'commerce')!.plans
+  return plans.find(p => storesIn(p.tier) >= Object.keys(packages).length) ?? plans[plans.length - 1]!
+})
+async function addCommerce() {
+  selections.commerce = commerceToAdd.value.tier
+  // Its own button is gone: the keyboard goes on from the order's title, not from the first Remove.
+  await nextTick()
+  summary.value?.querySelector<HTMLElement>('.plans-summary__title')?.focus()
+}
+
+/** Commerce with no package in the order: what the stores get, and what would pause on it. */
+const basicLine = computed(() => {
+  if (!selections.commerce || !plg.signedUp(accountId.value) || packageItems.value.length || Object.keys(plg.active.merchandising ?? {}).length) return null
+  const lost = stores.value.flatMap(s => pausesOn('basic', merch.inUseOf(s.id)))
+  return { lost: lost.length ? `Basic pauses your ${yours(lost)}, kept for when you upgrade.` : '' }
+})
+
 for (const key of (queryValue('addons') ?? '').split(',')) {
   const def = ADD_ON_CATALOG.find(a => a.key === key && a.monthly !== null)
   if (def && !plg.active.addOns.includes(def.key)) selectedAddOns.add(def.key)
@@ -120,15 +239,12 @@ watch(cycle, () => {
   for (const [cloud, tier] of Object.entries(selections) as [PlgCloud, PlanTier][]) {
     if (!canSelect(cloud, tier)) delete selections[cloud]
   }
+  for (const [id, tier] of Object.entries(packages)) if (!canBuyPackage(plg.active, id, tier, cycle.value)) delete packages[id]
 })
 
 function toggleAddOn(key: AddOnKey) {
   if (selectedAddOns.has(key)) selectedAddOns.delete(key)
   else selectedAddOns.add(key)
-}
-
-function addOnCyclePrice(monthly: number) {
-  return cycle.value === 'annual' ? Math.round(monthly * 12 * (1 - ANNUAL_DISCOUNT)) : monthly
 }
 
 // ── Order summary ───────────────────────────────────────────────────────────
@@ -151,18 +267,19 @@ const addOnLineItems = computed(() =>
     return {
       key,
       label: def.name,
-      price: addOnCyclePrice(def.monthly ?? 0),
+      price: addOnPrice(def.monthly ?? 0, cycle.value),
     }
   }),
 )
 
-const hasSelections = computed(() => cloudLineItems.value.length > 0)
+const hasSelections = computed(() => cloudLineItems.value.length > 0 || packageItems.value.length > 0)
 /** For a paying customer: what this order changes, and what it leaves alone. */
-const changeNotes = computed(() => cartNotes(plg.active, selections, cycle.value))
+const changeNotes = computed(() => cartNotes(plg.active, selections, cycle.value, packages, storeName))
 
 const total = computed(
   () =>
     cloudLineItems.value.reduce((sum, i) => sum + i.price, 0) +
+    packageItems.value.reduce((sum, i) => sum + i.price, 0) +
     addOnLineItems.value.reduce((sum, i) => sum + i.price, 0),
 )
 
@@ -182,7 +299,7 @@ function hasOffer(cloud: PlgCloud, plan: PlanDef) {
 
 // The exclusions are said where the customer is looking: on the tab of a cloud
 // the codes don't cover, and on the one tier they skip in a cloud they do.
-const cloudInOffer = computed(() => !!promo && promo.eligibleClouds.includes(cloudKey.value))
+const cloudInOffer = computed(() => !!promo && !merchTab.value && promo.eligibleClouds.includes(cloudKey.value))
 function isExcludedTier(cloud: PlgCloud, plan: PlanDef) {
   return cloudInOffer.value && !!promo && promo.excludedTiers.includes(plan.tier) && canSelect(cloud, plan.tier)
 }
@@ -220,7 +337,7 @@ const offerApplies = computed(() => saving.value > 0)
 const offerTotal = computed(() => total.value - saving.value)
 const offerMissed = computed(() => !!promo && hasSelections.value && !offerApplies.value)
 const hasUndiscounted = computed(
-  () => !!promo && (cloudLineItems.value.some(i => !isEligible(promo, i)) || addOnLineItems.value.length > 0),
+  () => !!promo && (cloudLineItems.value.some(i => !isEligible(promo, i)) || packageItems.value.length > 0 || addOnLineItems.value.length > 0),
 )
 const showCode = computed(() => offerApplies.value && !autoApply.value)
 
@@ -236,7 +353,7 @@ const afterLabel = computed(() =>
 )
 const afterValue = computed(() => `${money(total.value)}/${cycle.value === 'annual' ? 'yr' : 'mo'}`)
 const saveAmount = computed(() => money(saving.value * (coupon.value?.invoices ?? 1)))
-const EXCLUDED_NOTE = 'Build, Retail and add-ons excluded'
+const EXCLUDED_NOTE = 'Build, Retail, Merchandising and add-ons excluded'
 const summaryFootnote = computed(() =>
   [
     'Excl. taxes',
@@ -254,6 +371,13 @@ const pasteNote = computed(() =>
 // On a phone the badges drop to the figure alone; the band above has the terms.
 const { smAndDown } = useDisplay()
 const cycleItems = computed(() => {
+  // The offer is not for Merchandising, whose yearly prices are its own.
+  if (merchTab.value) {
+    return [
+      { value: 'annual', label: 'Annual', badge: `up to −${annualPercent}%` },
+      { value: 'monthly', label: 'Monthly' },
+    ]
+  }
   if (!promo) {
     return [
       { value: 'annual', label: 'Annual', badge: `−${annualPercent}%` },
@@ -318,6 +442,11 @@ function removeCloud(cloud: PlgCloud) {
   void focusSummary()
 }
 
+function removePackage(id: string) {
+  delete packages[id]
+  void focusSummary()
+}
+
 function removeAddOn(key: AddOnKey) {
   selectedAddOns.delete(key)
   void focusSummary()
@@ -338,7 +467,7 @@ const checkoutLabel = computed(() => {
 // current code itself. If the browser refuses, the customer stays here with the
 // code on screen and the next click simply continues.
 async function onCheckout() {
-  if (!hasSelections.value) return
+  if (!hasSelections.value || commerceMissing.value) return
   if (showCode.value && coupon.value && !copyFailed.value) {
     if (!(await copyCode())) return
     toast.success(`${coupon.value.code} copied. Paste it into Apply coupon at checkout.`)
@@ -346,18 +475,29 @@ async function onCheckout() {
   continueToCheckout()
 }
 
-function continueToCheckout() {
+async function continueToCheckout() {
   const query: Record<string, string> = { cycle: cycle.value }
-  if (currencyCode.value !== 'USD') query.currency = currencyCode.value
+  if (currencyCode.value !== resolveCurrency(plg.active.currency).code) query.currency = currencyCode.value
   for (const [cloud, tier] of Object.entries(selections)) {
     if (tier) query[cloud] = tier
   }
   if (selectedAddOns.size) query.addons = [...selectedAddOns].join(',')
+  if (packageItems.value.length) query.merchandising = packageCartParam(packages)
+  // Back to plans opens on the same tab and store, and paying returns to the page the merchant came from.
+  query.tab = activeTab.value
+  if (merchTab.value && storeId.value) query.store = storeId.value
+  for (const key of ['feature', 'return'] as const) {
+    const value = queryValue(key)
+    if (value) query[key] = value
+  }
   if (autoApply.value) {
     query.promo = 'auto'
     if (offerApplies.value && coupon.value) query.coupon = coupon.value.code
   }
-  router.push({ name: 'Checkout', params: { accountId: accountId.value }, query })
+  // The order goes in this page's address too, so the browser's Back finds it as it was left.
+  const { coupon: _coupon, ...order } = query
+  await router.replace({ query: order })
+  router.push(links.checkout(accountId.value, query))
 }
 
 const salesOpen = ref(false)
@@ -409,13 +549,13 @@ const salesOpen = ref(false)
           <v-icon size="14">clock</v-icon>
           Ends {{ promo.endsLabel }}
         </span>
-        <span>Not on Build, Retail Cloud or add-ons</span>
+        <span>Not on Build, Retail Cloud, Merchandising or add-ons</span>
         <span v-if="autoApply">Applied at checkout</span>
       </div>
     </section>
 
     <div class="plans-controls">
-      <MpFilterTabs v-model="cloudKey" :tabs="tabs" aria-label="Plan clouds" class="plans-controls__tabs" />
+      <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Plan clouds" class="plans-controls__tabs" />
       <!-- Chrome, not a form field: aria-label and no visible label keep it flush
            with the switcher, so hide-details is deliberate (nothing to validate). -->
       <v-select
@@ -450,88 +590,109 @@ const salesOpen = ref(false)
           The {{ promo.name }} doesn't apply to {{ activeCatalog.name }}.
         </div>
 
-        <MpSectionHeader title="Choose a plan" :heading-level="3" class="mb-3" />
+        <template v-if="merchTab">
+          <MpAlert v-if="!stores.length" tone="info" class="mb-4">
+            A package is for a store, and this account has none yet. Merchandising Basic comes with every Commerce store.
+            <template #actions>
+              <v-btn v-if="plg.active.mode === 'paid' && plg.active.tiers.commerce" variant="text" size="small" class="text-none" :to="links.newStore(accountId)">Create a store</v-btn>
+              <v-btn v-else variant="text" size="small" class="text-none" @click="activeTab = 'commerce'">See Commerce plans</v-btn>
+            </template>
+          </MpAlert>
+          <div v-else class="plans-store mb-4">
+            <v-select v-if="stores.length > 1" v-model="storeId" :items="storeItems" label="Store" class="plans-store__select" />
+            <div class="min-width-0">
+              <div v-if="stores.length === 1" class="text-body-2 font-weight-bold">{{ stores[0]!.name }}</div>
+              <div class="text-body-2 text-medium-emphasis">{{ storeStands }}</div>
+            </div>
+          </div>
+        </template>
 
-        <div class="plan-grid">
-            <v-card
-              v-for="plan in activeCatalog.plans"
-              :key="plan.tier"
-              flat
-              border
-              rounded="lg"
-              class="plan-card d-flex flex-column"
-              :class="{
-                'plan-card--current': currentTierFor(cloudKey) === plan.tier,
-                'plan-card--featured': isFeatured(cloudKey, plan),
-              }"
-            >
-              <div v-if="currentTierFor(cloudKey) === plan.tier" class="plan-card__ribbon">Current plan</div>
+        <MpSectionHeader :title="merchTab ? 'Choose a package' : 'Choose a plan'" :heading-level="3" class="mb-3" />
 
-              <div class="plan-card__body flex-grow-1">
-                <v-chip size="small" :color="badgeColor(plan.badge)" variant="tonal" class="mb-3">
-                  {{ plan.badge }}
-                </v-chip>
+        <div class="plan-grid-room">
+        <div v-if="merchTab" class="plan-grid">
+          <PlgPlanCard
+            v-for="card in packageCards"
+            :key="card.plan.tier"
+            :name="card.plan.name"
+            :badge="card.badge"
+            :price="money(effectiveMonthly(card.plan))"
+            :caption="priceCaption(card.plan)"
+            :features="card.plan.features"
+            :current="card.current"
+            :featured="card.featured"
+          >
+            <template v-if="card.note" #note>
+              <div class="plan-card__note">{{ card.note }}</div>
+            </template>
+            <template #action>
+              <v-btn v-if="card.current && !card.canSelect" variant="tonal" color="primary" block disabled class="text-none">Current plan</v-btn>
+              <v-btn v-else-if="card.salesLed" variant="outlined" color="primary" block class="text-none" :aria-label="`Talk to sales about ${card.plan.name}`" @click="salesOpen = true">
+                Talk to sales
+              </v-btn>
+              <v-btn
+                v-else
+                :variant="packages[storeId] === card.plan.tier ? 'tonal' : 'flat'"
+                color="primary"
+                block
+                class="text-none"
+                :disabled="!card.canSelect"
+                :aria-pressed="packages[storeId] === card.plan.tier"
+                :aria-label="`${packageLabel(card)}: ${card.plan.name}`"
+                @click="togglePackage(card.plan.tier)"
+              >
+                {{ packageLabel(card) }}
+              </v-btn>
+            </template>
+          </PlgPlanCard>
+        </div>
 
-                <div class="plan-card__name">{{ plan.name }}</div>
-
-                <div class="plan-card__price">
-                  <template v-if="autoApply && hasOffer(cloudKey, plan)">
-                    <s class="plan-card__was"><span class="d-sr-only">Regular price </span>{{ money(plan.monthly) }}</s>
-                    {{ money(offerMonthly(plan)) }}<span class="plan-card__unit">/mo</span>
-                    <v-chip v-if="promo" size="small" color="success" variant="tonal" class="ml-2">
-                      Save {{ promo.headlinePercent }}%
-                    </v-chip>
-                  </template>
-                  <template v-else>
-                    {{ money(effectiveMonthly(plan)) }}<span class="plan-card__unit">/mo</span>
-                  </template>
-                </div>
-                <div v-if="cycle === 'annual'" class="plan-card__caption">billed annually</div>
-                <div
-                  v-if="hasOffer(cloudKey, plan)"
-                  class="plan-card__offer"
-                  :class="autoApply ? 'text-medium-emphasis' : 'text-primary'"
-                >
-                  <v-icon v-if="!autoApply" size="14">tag</v-icon>
-                  <span>{{ offerLine(plan) }}</span>
-                </div>
-                <div v-else-if="isExcludedTier(cloudKey, plan)" class="plan-card__offer text-medium-emphasis">
-                  <span>Offer not included</span>
-                </div>
-
-                <v-divider class="my-3" />
-
-                <ul class="plan-card__features">
-                  <li v-for="f in plan.features" :key="f.label" :class="{ 'plan-card__feature--excluded': !f.included }">
-                    <v-icon size="16" :color="f.included ? 'success' : undefined">{{ f.included ? 'check' : 'minus' }}</v-icon>
-                    <span>{{ f.label }}</span>
-                  </li>
-                </ul>
+        <div v-else class="plan-grid">
+          <PlgPlanCard
+            v-for="plan in cloudPlans"
+            :key="plan.tier"
+            :name="plan.name"
+            :badge="plan.badge"
+            :price="money(effectiveMonthly(plan))"
+            :caption="priceCaption(plan)"
+            :features="plan.features"
+            :current="currentTierFor(cloudKey) === plan.tier"
+            :featured="isFeatured(cloudKey, plan)"
+          >
+            <template v-if="autoApply && hasOffer(cloudKey, plan)" #price>
+              <s class="plan-card__was"><span class="d-sr-only">Regular price </span>{{ money(plan.monthly) }}</s>
+              {{ money(offerMonthly(plan)) }}<span class="plan-card__unit">/mo</span>
+              <v-chip v-if="promo" size="small" color="success" variant="tonal" class="ml-2">Save {{ promo.headlinePercent }}%</v-chip>
+            </template>
+            <template #note>
+              <div
+                v-if="hasOffer(cloudKey, plan)"
+                class="plan-card__offer"
+                :class="autoApply ? 'text-medium-emphasis' : 'text-primary'"
+              >
+                <v-icon v-if="!autoApply" size="14">tag</v-icon>
+                <span>{{ offerLine(plan) }}</span>
               </div>
-
-              <div class="plan-card__footer">
-                <v-btn
-                  v-if="!canSelect(cloudKey, plan.tier)"
-                  variant="tonal"
-                  color="primary"
-                  block
-                  disabled
-                  class="text-none"
-                >
-                  Current plan
-                </v-btn>
-                <v-btn
-                  v-else
-                  :variant="selections[cloudKey] === plan.tier ? 'tonal' : 'flat'"
-                  color="primary"
-                  block
-                  class="text-none"
-                  @click="selectTier(cloudKey, plan.tier)"
-                >
-                  {{ selectLabel(cloudKey, plan.tier) }}
-                </v-btn>
+              <div v-else-if="isExcludedTier(cloudKey, plan)" class="plan-card__offer text-medium-emphasis">
+                <span>Offer not included</span>
               </div>
-            </v-card>
+            </template>
+            <template #action>
+              <v-btn v-if="!canSelect(cloudKey, plan.tier)" variant="tonal" color="primary" block disabled class="text-none">Current plan</v-btn>
+              <v-btn
+                v-else
+                :variant="selections[cloudKey] === plan.tier ? 'tonal' : 'flat'"
+                color="primary"
+                block
+                class="text-none"
+                :aria-label="`${selectLabel(cloudKey, plan.tier)}: ${plan.name}`"
+                @click="selectTier(cloudKey, plan.tier)"
+              >
+                {{ selectLabel(cloudKey, plan.tier) }}
+              </v-btn>
+            </template>
+          </PlgPlanCard>
+        </div>
         </div>
 
         <v-card flat border rounded="lg" class="pa-4 mt-6">
@@ -606,6 +767,28 @@ const salesOpen = ref(false)
                   </button>
                 </span>
                 <span class="num">{{ money(item.price) }}</span>
+              </div>
+              <div v-for="item in packageItems" :key="item.channelId" class="summary-line">
+                <span class="summary-line__label">
+                  <span>{{ item.label }}</span>
+                  <span class="text-caption text-medium-emphasis">{{ item.store }}</span>
+                  <button
+                    type="button"
+                    class="mp-link summary-line__remove"
+                    :aria-label="`Remove ${item.label}, ${item.store}`"
+                    @click="removePackage(item.channelId)"
+                  >
+                    Remove
+                  </button>
+                </span>
+                <span class="num">{{ money(item.price) }}</span>
+              </div>
+              <div v-if="basicLine" class="summary-line">
+                <span class="summary-line__label">
+                  <span>Merchandising — Basic</span>
+                  <span class="text-caption text-medium-emphasis">Included with every store. {{ basicLine.lost }}</span>
+                </span>
+                <span class="num">{{ money(0) }}</span>
               </div>
               <div v-for="item in addOnLineItems" :key="item.key" class="summary-line">
                 <span class="summary-line__label">
@@ -696,12 +879,21 @@ const salesOpen = ref(false)
               </div>
             </template>
 
+            <MpAlert v-if="commerceMissing" tone="warning" class="mt-4">
+              A Merchandising package runs on a Commerce store. Add a Commerce plan to continue.
+              <template #actions>
+                <v-btn variant="text" size="small" class="text-none" @click="addCommerce">
+                  Add Commerce {{ commerceToAdd.name }}, {{ money(planPrice(commerceToAdd, cycle)) }}/{{ cycle === 'annual' ? 'yr' : 'mo' }}
+                </v-btn>
+              </template>
+            </MpAlert>
+
             <v-btn
               block
               color="primary"
               variant="flat"
               class="text-none mt-4"
-              :disabled="!hasSelections"
+              :disabled="!hasSelections || commerceMissing"
               @click="onCheckout"
             >
               {{ checkoutLabel }}
@@ -913,64 +1105,32 @@ const salesOpen = ref(false)
 }
 
 /* ── Tier cards ─────────────────────────────────────────────── */
-/* Auto-fit grid keeps tier cards readable at any content width (e.g. with the
-   copilot drawer open) — reflows 4 → 2 → 1 instead of squeezing. */
+/* Four tiers in a row where there is room for them, else two by two, else one: never three and one. */
+.plan-grid-room {
+  container: plan-grid / inline-size;
+}
+
 .plan-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mp-space-12);
 }
 
-.plan-card {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
+@container plan-grid (min-width: 460px) {
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.plan-card__ribbon {
-  padding: 6px 16px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  text-align: center;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-
-/* The accent belongs to the plan worth choosing, not the one already owned. */
-.plan-card--featured {
-  border-color: rgb(var(--v-theme-primary));
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary));
-}
-
-.plan-card__body {
-  padding: 16px;
-}
-
-.plan-card__name {
-  font-size: 15px;
-  font-weight: 700;
-  color: rgb(var(--v-theme-on-surface));
-  margin-bottom: 6px;
-}
-
-.plan-card__price {
-  font-size: 24px;
-  font-weight: 750;
-  line-height: 1.2;
-  color: rgb(var(--v-theme-on-surface));
+@container plan-grid (min-width: 820px) {
+  .plan-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .plan-card__unit {
   font-size: 13px;
   font-weight: 500;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.plan-card__caption {
-  font-size: 12px;
   color: rgb(var(--v-theme-on-surface-variant));
 }
 
@@ -991,35 +1151,28 @@ const salesOpen = ref(false)
   line-height: 1.4;
 }
 
-.plan-card__offer .v-icon {
-  flex-shrink: 0;
-  margin-top: var(--mp-space-2);
-}
-
-.plan-card__features {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.plan-card__features li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.plan-card__feature--excluded {
+/* What a package would mean for the store: the reason it is suggested, or what it would pause. */
+.plan-card__note {
+  margin-top: var(--mp-space-8);
+  font-size: var(--mp-fontSize-12);
+  line-height: 1.4;
   color: rgb(var(--v-theme-on-surface-variant));
 }
 
-.plan-card__footer {
-  padding: 0 16px 16px;
-  margin-top: auto;
+.plans-store {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mp-space-8) var(--mp-space-16);
+}
+
+.plans-store__select {
+  flex: 0 1 var(--mp-component-toolbar-searchWidth);
+}
+
+.plan-card__offer .v-icon {
+  flex-shrink: 0;
+  margin-top: var(--mp-space-2);
 }
 
 /* ── Add-ons ────────────────────────────────────────────────── */

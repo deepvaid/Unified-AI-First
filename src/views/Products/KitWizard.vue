@@ -13,6 +13,9 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import { validUnits } from '@/commerce/stocktake'
 import { kitSellNotes } from '@/storefront/catalog'
 import { productHandle } from '@/storefront/handles'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useProductStores } from '@/composables/useProductStores'
+import { usePlgStore } from '@/stores/usePlg'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 
@@ -26,6 +29,9 @@ const accountId = computed(() => {
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
 const productsRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
+
+const { products } = useAccountRecords(accountId)
+const productStores = useProductStores(accountId)
 
 const steps = ['Add Product', 'Kit Setup', 'Settings']
 const { step, maxStep, goTo: goStep, next, prev: prevStep } = useWizardSteps(steps.length, {
@@ -48,7 +54,7 @@ const components = ref<KitComponent[]>([])
 
 const searchResults = computed(() => {
   const q = componentSearch.value.trim().toLowerCase()
-  const base = store.products.filter(p => p.type !== 'kit')
+  const base = products.value.filter(p => p.type !== 'kit')
   const matched = q ? base.filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) : base
   return matched.slice(0, 8)
 })
@@ -59,7 +65,7 @@ function isPicked(productId: number) {
 
 function addComponent(productId: number) {
   if (isPicked(productId)) return
-  const product = store.products.find(p => p.id === productId)
+  const product = products.value.find(p => p.id === productId)
   if (!product) return
   components.value.push({
     productId: product.id,
@@ -76,7 +82,9 @@ function removeComponent(productId: number) {
 }
 
 // ── Step 3 — Settings ───────────────────────────────────────────────────
-const salesChannels = ref<string[]>(['Online Store'])
+const ownStore = usePlgStore().signedUp(accountId.value) ? productStores.stores.value[0]?.name : undefined
+const salesChannels = ref<string[]>([ownStore ?? 'Online Store'])
+const salesChannelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map(s => s.name)])
 
 // ── Derived ─────────────────────────────────────────────────────────────
 const titleValid = computed(() => title.value.trim().length > 0)
@@ -139,7 +147,9 @@ function save(publishStatus: PublishStatus) {
     step.value = 2
     return
   }
+  const channelIds = productStores.channelIds(salesChannels.value)
   const input: ProductDraftInput = {
+    ...(channelIds.length ? { channelIds } : {}),
     name: title.value.trim(),
     sku: sku.value.trim(),
     category: 'Kit',
@@ -331,7 +341,7 @@ function save(publishStatus: PublishStatus) {
           </MpAlert>
           <MpWizardStepCard title="Settings" description="Choose where this kit is available. Status is set by the action you take below.">
             <MpFormGrid>
-              <v-select v-model="salesChannels" :items="PRODUCT_CHANNELS" label="Sales Channels" multiple chips closable-chips />
+              <v-select v-model="salesChannels" :items="salesChannelOptions" label="Sales Channels" multiple chips closable-chips />
               <MpAlert tone="info" live="off">
                 Save as Draft keeps this kit hidden; Publish makes it available on the selected channels.
               </MpAlert>

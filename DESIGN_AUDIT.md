@@ -5838,6 +5838,14 @@ store itself (step 3).
   `placeOf`: a change can be on another page of the store, and the frame opens it.
 - **Store data:** `useSubscriptions.putPlan()` and `useProductExtras.putPriceList()` put a record in place by its id.
 
+## Da Vinci makes a store, step 6: new trial merchants — 2026-12-25
+
+- **`/signup` ends on Da Vinci's question** (`DaVinciStore`) instead of Get started, for an account made just now. The
+  replica's sign-up, the comparison lab and an account made earlier open where they did.
+- **Da Vinci fills the empty store a trial comes with** (`useDemoStores().ownStoreOf`, `fill`, `unfill`;
+  `useSalesChannels().remake`). A store's `blueprint.original` can now change, so a second tab seeds such a store again.
+- **`storesFull()`** moved from `CreateSalesChannel` to `useDemoStores`; the question page shares it.
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising

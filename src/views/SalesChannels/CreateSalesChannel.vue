@@ -17,6 +17,7 @@ import {
   useSalesChannelsStore,
   type SalesChannelType,
 } from '@/stores/useSalesChannels'
+import { usePlgStore } from '@/stores/usePlg'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useRetailStore } from '@/stores/useRetail'
 import { localDateKey } from '@/maropay/model'
@@ -71,7 +72,14 @@ const locationOptions = computed(() =>
   })),
 )
 
-const canContinueFromType = computed(() => !!selectedType.value)
+/** The plan's web stores are all used. Only an account someone signed up for is held to its plan. */
+const plg = usePlgStore()
+const storeLimit = computed(() => plg.entitlements.storeLimit)
+const storesFull = computed(() => demoStores.storesFull(accountId.value))
+/** Da Vinci can still make one: another, or the empty one the account came with. */
+const daVinciCan = computed(() => !storesFull.value || !!demoStores.ownStoreOf(accountId.value))
+const overStoreLimit = computed(() => selectedType.value === 'web_store' && storesFull.value)
+const canContinueFromType = computed(() => !!selectedType.value && !overStoreLimit.value)
 /** Only a web store has a domain: one typed before another type was chosen is not used. */
 const domainError = computed(() => (selectedType.value === 'web_store' ? domainProblem(domain.value) : null))
 /** The channel is made: its own name is no longer one to avoid. */
@@ -90,6 +98,7 @@ const { step, maxStep, goTo, next: nextStep, prev: prevStep } = useWizardSteps((
 const isThemeStep = computed(() => hasThemeStep.value && step.value === 3)
 
 const stepHint = computed(() => {
+  if (step.value === 1 && overStoreLimit.value) return 'Choose another type, or a plan with more stores'
   if (step.value === 1 && !canContinueFromType.value) return 'Choose a channel type to continue'
   if (step.value === 2 && isMarketplace.value && !selectedMarketplace.value) return 'Choose a marketplace to continue'
   if (step.value === 2 && !name.value.trim()) return 'Name the channel to continue'
@@ -301,8 +310,9 @@ const reviewRows = computed(() => {
         </v-col>
       </v-row>
       <MpListRow
+        v-if="daVinciCan"
         variant="boxed"
-        title="Or make a web store with Da Vinci"
+        :title="storesFull ? 'Or fill your store with Da Vinci' : 'Or make a web store with Da Vinci'"
         subtitle="Say what you sell. Da Vinci draws the brand, sets out your products and builds the store with you."
         :to="{ name: 'DaVinciStore', params: { accountId, briefId: '' } }"
         class="mt-4"
@@ -310,6 +320,12 @@ const reviewRows = computed(() => {
         <template #lead><v-icon size="20" aria-hidden="true">sparkles</v-icon></template>
         <template #trailing><v-icon size="18" aria-hidden="true">arrow-right</v-icon></template>
       </MpListRow>
+      <MpAlert v-if="overStoreLimit" tone="warning" class="mt-4">
+        {{ plg.isTrial ? 'Your free trial' : 'Your plan' }} includes {{ storeLimit }} web {{ storeLimit === 1 ? 'store' : 'stores' }}, and you have {{ storeLimit === 1 ? 'it' : 'them' }}. Choose a plan with more stores to add another.
+        <template #actions>
+          <v-btn variant="text" size="small" class="text-none" :to="{ name: 'Plans', params: { accountId }, query: { tab: 'commerce' } }">See plans</v-btn>
+        </template>
+      </MpAlert>
     </MpWizardStepCard>
 
     <MpWizardStepCard

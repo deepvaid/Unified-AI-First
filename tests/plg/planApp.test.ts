@@ -25,7 +25,7 @@ const { useAccountsStore } = await import('@/stores/useAccounts')
 const { usePlgStore } = await import('@/stores/usePlg')
 const { useOnboardingStore } = await import('@/stores/useOnboarding')
 const { metaAccess } = await import('@/router/access')
-const { cartNotes, termOf } = await import('@/plg/plan')
+const { cartNotes, endCancelled, termOf } = await import('@/plg/plan')
 
 /** The app after a refresh, with what the browser kept. */
 function startApp(accountId?: string) {
@@ -253,4 +253,107 @@ test('a plan saved by the version before this one still loads', () => {
   assert.equal(termOf(plg.active, 'marketing').cycle, 'monthly')
   assert.equal(plg.active.payments!.length, 3)
   assert.equal(plg.active.card?.last4, '4242')
+})
+
+// ── Merchandising packages, a store at a time ───────────────────────────
+const { needsCommerce, canBuyPackage, packageEnds, renewals } = await import('@/plg/plan')
+const { PLAN_CATALOG, planPrice } = await import('@/stores/usePlg')
+
+test('a package is bought for a store, runs from today and is what the store is on', () => {
+  const { plg, id } = signUp()
+  assert.equal(needsCommerce(plg.active, {}, { shop: 'essential' }), true, 'a trial has no Commerce plan yet')
+  assert.equal(needsCommerce(plg.active, { commerce: 'build' }, { shop: 'essential' }), false)
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'essential' }, cycle: 'annual' })
+  assert.deepEqual([plg.merchPlanFor(id, 'shop'), plg.merchPlanFor(id, 'other shop')], ['essential', 'basic'])
+  assert.equal(day(plg.active.merchandising!.shop!.renewsAt), 365)
+  assert.equal(needsCommerce(plg.active, {}, { 'other shop': 'build' }), false)
+  // Later, by itself: Commerce keeps its own term.
+  const commerceRenews = termOf(plg.active, 'commerce').renewsAt
+  plg.activatePaidPlan({ selections: {}, packages: { 'other shop': 'build' }, cycle: 'monthly' })
+  assert.equal(termOf(plg.active, 'commerce').renewsAt, commerceRenews)
+  assert.equal(day(plg.active.renewsAt), 30, 'the next renewal is the package’s')
+  assert.equal(renewals(plg.active).length, 3)
+})
+
+test('the same package can be bought again only to pay by the year', () => {
+  const { plg } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'essential' }, cycle: 'monthly' })
+  assert.equal(canBuyPackage(plg.active, 'shop', 'essential', 'monthly'), false)
+  assert.equal(canBuyPackage(plg.active, 'shop', 'essential', 'annual'), true)
+  assert.deepEqual(cartNotes(plg.active, {}, 'annual', { shop: 'essential' }, () => 'Birch Supply'), [
+    'Merchandising for Birch Supply Essential moves from monthly to annual billing.',
+    'Commerce Cloud stays as it is and is not charged today.',
+  ])
+  assert.deepEqual(cartNotes(plg.active, { commerce: 'essential' }, 'monthly', {}, () => 'Birch Supply'), [
+    'Commerce Cloud moves from Build, billed monthly, to Essential, billed monthly.',
+    'Merchandising for Birch Supply stays as it is and is not charged today.',
+  ])
+})
+
+test('a package can go down to Basic, and ends with a cancelled Commerce plan', () => {
+  const { plg, id } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'professional', stall: 'build' }, cycle: 'monthly' })
+  plg.changePackage('shop', 'essential')
+  assert.equal(plg.merchPlanFor(id, 'shop'), 'essential')
+  plg.changePackage('stall', 'basic')
+  assert.equal(plg.merchPlanFor(id, 'stall'), 'basic')
+  assert.equal(plg.active.merchandising!.stall, undefined)
+  plg.cancelSubscription({ reason: 'Other' })
+  const over = { ...plg.active, tiers: { ...plg.active.tiers }, merchandising: { ...plg.active.merchandising } }
+  endCancelled(over, Date.now() + 40 * 86_400_000)
+  assert.deepEqual([over.tiers, over.merchandising], [{}, {}])
+})
+
+test('once cancelled, a package stops with Commerce however far it was paid', () => {
+  const { plg } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, cycle: 'monthly' })
+  plg.activatePaidPlan({ selections: {}, packages: { shop: 'essential' }, cycle: 'annual' })
+  plg.cancelSubscription({ reason: 'Other' })
+  assert.equal(day(plg.active.cancelAt), 30, 'the last cloud, not the package’s year')
+  assert.equal(day(packageEnds(plg.active, 'shop')), 30)
+})
+
+test('a deleted store takes its package off the bill', () => {
+  const { plg, id } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'essential', stall: 'build' }, cycle: 'monthly' })
+  plg.dropPackage(id, 'shop')
+  assert.deepEqual(Object.keys(plg.active.merchandising!), ['stall'])
+})
+
+test('resetting an account someone signed up for puts it on day one of its trial', () => {
+  const { plg } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'essential' }, cycle: 'monthly', payment: { description: 'Order', amount: 29 } })
+  plg.resetAccount()
+  assert.deepEqual([plg.active.mode, day(plg.active.trialEndsAt), plg.active.merchandising, plg.needsTwoStep], ['trial', 14, undefined, false])
+})
+
+test('a second tab follows what was bought in the first', async () => {
+  const { plg, id } = signUp()
+  await nextTick()
+  const bought = JSON.parse(memory.get('mp.plg.v1')!)
+  Object.assign(bought[id], { mode: 'paid', status: 'active', tiers: { commerce: 'build' } })
+  memory.set('mp.plg.v1', JSON.stringify(bought))
+  ;(globalThis as unknown as { window: EventTarget }).window.dispatchEvent(Object.assign(new Event('storage'), { key: 'mp.plg.v1' }))
+  assert.equal(plg.active.mode, 'paid')
+})
+
+test('two-step sign-in is asked of an account that paid here, until it is on', () => {
+  const { plg, accounts, id } = signUp()
+  assert.equal(plg.needsTwoStep, false, 'not in a trial')
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, cycle: 'monthly', payment: { description: 'Commerce Cloud — Build', amount: 29 } })
+  assert.equal(plg.needsTwoStep, true)
+  accounts.switchTo('2000290')
+  assert.equal(plg.needsTwoStep, false, 'the demo company is left alone')
+  accounts.switchTo(id)
+  plg.turnOnTwoStep()
+  assert.equal(plg.needsTwoStep, false)
+})
+
+test('Commerce is sold as the packaging sheet has it', () => {
+  const plans = PLAN_CATALOG.find((catalog) => catalog.cloud === 'commerce')!.plans
+  assert.deepEqual(plans.map((plan) => planPrice(plan, 'annual')), [348, 1910, 7574, 19190], 'Build has no yearly discount')
+  const says = (text: RegExp) => plans.map((plan) => plan.features.find((f) => text.test(f.label))?.label)
+  assert.deepEqual(says(/inventory locations/), ['2 inventory locations', '5 inventory locations', '10 inventory locations', 'Unlimited inventory locations'])
+  assert.deepEqual(says(/sales a month/).map((label) => label?.match(/\$\S+/)?.[0]), ['$50K', '$500K', '$2M', '$10M'])
+  assert.ok(says(/Merchandising Basic/).every(Boolean), 'every plan says its stores come with Merchandising')
 })

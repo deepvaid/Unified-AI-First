@@ -24,6 +24,8 @@ export interface MpSectionRailItem {
   count?: number
   /** Renders an external-link glyph after the label. */
   external?: boolean
+  /** The account's plan leaves the section out: a crown after the label. The link still opens its page, which says what has it. */
+  locked?: boolean
 }
 
 export interface MpSectionRailGroup {
@@ -181,6 +183,10 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
           <v-icon v-if="item.icon" size="16" class="mp-section-rail__item-icon">{{ item.icon }}</v-icon>
           <span class="mp-section-rail__item-label text-truncate">{{ item.label }}</span>
           <v-icon v-if="item.external" size="14" class="mp-section-rail__item-external">external-link</v-icon>
+          <template v-if="item.locked">
+            <v-icon size="14" class="mp-section-rail__item-locked">crown</v-icon>
+            <span class="d-sr-only">, upgrade to unlock</span>
+          </template>
           <span v-if="item.count !== undefined" class="mp-section-rail__item-count">{{ item.count }}</span>
         </router-link>
       </div>
@@ -357,7 +363,8 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
   min-width: 0;
 }
 
-.mp-section-rail__item-external {
+.mp-section-rail__item-external,
+.mp-section-rail__item-locked {
   color: var(--muted);
   flex-shrink: 0;
 }

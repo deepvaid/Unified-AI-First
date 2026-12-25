@@ -1145,7 +1145,7 @@ function openSetupRoute(routeName: string, action: string) {
     : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.'
   copilot.queueResume(followText)
   copilot.openBeside()
-  void router.push({ name: routeName, params: { accountId: accountId.value }, query: { source: 'davinci' } })
+  void router.push(setupOnboarding.destinationOf(action, routeName, accountId.value))
 }
 
 function onSetupAction(action: string) {
@@ -1790,7 +1790,7 @@ onBeforeUnmount(() => {
             <v-btn variant="flat" size="large" prepend-icon="route" class="dvx__welcome-primary" @click="tourNav.start()">
               Start the {{ tour.tour!.name }}
             </v-btn>
-            <v-btn variant="text" size="large" @click="tour.end()">Not now</v-btn>
+            <v-btn variant="text" size="large" @click="tourNav.end()">Not now</v-btn>
           </div>
         </div>
         <div v-else-if="!hasThread" class="dvx__starters">

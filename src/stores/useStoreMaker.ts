@@ -12,8 +12,8 @@ import { FEATURE_AGAIN, FEATURE_NAMES, FEATURE_OFF, NOT_THEN, NO_TIMES_LEFT, OTH
 import { mergeBrand, mergeChange, mergeEdits, mergeFeature, mergeIdea, line } from '@/storeMaker/aiAnswers'
 import { colorsNamedIn, colorsTogether } from '@/storeMaker/colors'
 import {
-  AGAIN, ASK_PART, CATALOG_NOT_FOLLOWED, CHANGE_WHAT, DRAFT_FIRST, DRAFT_MORE, HOW_TO_LAUNCH, NAME_NOTE, NOTHING_TO_PUBLISH, NOTHING_TO_UNDO, NOT_FOLLOWED, NO_REVIEWS, NO_ROOM, ONLY_PRODUCT, RESTORED, SAME_CURRENCY, STORE_FOLLOWS, STORE_GONE, WORKING,
-  anotherTheme, approves, ask, askAfterChange, askWords, cannot, foundElsewhere, heard, leavesIt, notNow, published, quoted, reasonFor, storeOpened, storeReady, undone, undoneAll, wantsLaunch, wantsPublish, wantsUndo, wantsUndoAll,
+  AGAIN, ASK_PART, CATALOG_NOT_FOLLOWED, CHANGE_WHAT, DRAFT_FIRST, DRAFT_MORE, HOW_TO_LAUNCH, NAME_NOTE, NOTHING_TO_PUBLISH, NOTHING_TO_UNDO, NOT_FOLLOWED, NO_REVIEWS, NO_ROOM, NO_STORE_LEFT, ONLY_PRODUCT, RESTORED, SAME_CURRENCY, STORE_FOLLOWS, STORE_GONE, WORKING,
+  anotherTheme, approves, ask, askAfterChange, askWords, cannot, foundElsewhere, heard, leavesIt, notNow, published, quoted, reasonFor, sameAsCompany, storeOpened, storeReady, undone, undoneAll, wantsLaunch, wantsPublish, wantsUndo, wantsUndoAll,
 } from '@/storeMaker/conversation'
 import { AUDIENCE_MAX, NAME_MAX, cleanName, feelIn, nameIn, readIdea } from '@/storeMaker/idea'
 import { KINDS, looksFor } from '@/storeMaker/looks'
@@ -21,7 +21,9 @@ import { SAMPLE_HERO, isSampleIdea, sampleAnswer } from '@/storeMaker/sample'
 import { forgetMade, madeStoreOf, saveMade } from '@/storeMaker/madeStores'
 import { MAX_BRIEF_PHOTOS, briefsKey, readBriefs, withBrief, writeBriefs } from '@/storeMaker/storage'
 import { browserStorage } from './demoKeep'
+import { TRIAL_WORKSPACE_FALLBACK, useAccountsStore } from './useAccounts'
 import { useDemoStores } from './useDemoStores'
+import { useOnboardingStore } from './useOnboarding'
 import { useSalesChannelsStore } from './useSalesChannels'
 import { useStoreChangesStore } from './useStoreChanges'
 
@@ -36,6 +38,9 @@ const PACE_MS = 700
 const BUILD_MS = 2200
 /** A message this short is one the rules can follow word for word; a longer one the AI reads better. */
 const PLAIN_WORDS = 6
+
+/** What Get started asks for that a store Da Vinci fills has: products, and a look. */
+const FILLED_TASKS = ['first-product', 'theme']
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -68,10 +73,20 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     return next
   }
 
-  /** Deletes a brief, and the store it made if that never opened: nothing else leads to it. One that is open stays. */
+  /** Whether Da Vinci can make this account a store: its plan has room for one, or the one it came with is still empty. */
+  const canMake = (accountId: string): boolean => !!useDemoStores().ownStoreOf(accountId) || !useDemoStores().storesFull(accountId)
+
+  const accountOf = (accountId: string) => useAccountsStore().accounts.find((account) => account.id === accountId)
+
+  /** Deletes a brief, and the store it made if that never opened: nothing else leads to it. One that is open stays, and the one the account came with is empty again. */
   function remove(accountId: string, id: string): void {
-    const store = find(accountId, id)
-    if (store && channelOf(store)?.webStore?.unopened) useDemoStores().remove(store.store!.channelId)
+    const brief = find(accountId, id)
+    if (brief && channelOf(brief)?.webStore?.unopened) {
+      const { channelId, own } = brief.store!
+      if (own) useDemoStores().unfill(channelId, accountOf(accountId)?.name ?? 'My store')
+      else useDemoStores().remove(channelId)
+      if (own) for (const task of FILLED_TASKS) useOnboardingStore().uncomplete(task)
+    }
     const rest = briefs(accountId).filter((brief) => brief.id !== id)
     lists.value = { ...lists.value, [accountId]: rest }
     kept.value = writeBriefs(browserStorage(), accountId, rest)
@@ -155,7 +170,14 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
         return next({ ...read, settled: [...brief.settled, 'goods'] }, { said: heard('goods', read, false) })
       }
       case 'name': {
-        const ideas = brief.ideas.names
+        // Da Vinci's own: the company's name, offered first, is the merchant's.
+        const ideas = brief.ideas.names.filter((idea) => idea !== companyOf(brief))
+        if (sameAsCompany(text)) {
+          const account = cleanName(accountOf(brief.accountId)?.name)
+          if (!account || account === TRIAL_WORKSPACE_FALLBACK) return again('name')
+          const same = settle('name', { name: account })
+          return next(same, { said: heard('name', same, false) })
+        }
         const chose = leavesIt(text) || /^\W*(?:no|nope|not yet|none)\b.{0,20}$/i.test(text)
         const typed = cleanName(text.replace(/^\W*(?:yes|yeah|yep|sure)?[\s,.:]*(?:(?:it(?:'|’)?s|it is|it will be|we(?:'|’)re|we are|the name is|call it|let(?:'|’)?s (?:call it|go with|use)|i like|maybe)\s+)?(?:called\s+|named\s+)?/i, ''))
         const name = chose ? ideas[0]! : nameIn(text) ?? (typed && typed.split(' ').length <= 5 ? capital(typed) : null)
@@ -182,8 +204,19 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const { names, buyers } = KINDS[read.kind]
     return {
       ...brief, name: read.name, kind: read.kind, product: read.product, audience: read.audience, feel: read.feel,
-      ideas: { names: read.names.length === 3 ? read.names : [...names], buyers: read.buyers.length === 3 ? read.buyers : [...buyers] },
+      ideas: { names: withCompany(brief, read.names.length === 3 ? read.names : [...names]), buyers: read.buyers.length === 3 ? read.buyers : [...buyers] },
     }
+  }
+
+  /** What someone who just signed up said their company is called. Not for the rehearsed shop, which has a name of its own. */
+  function companyOf({ accountId, idea }: StoreBrief): string | null {
+    const account = useDemoStores().ownStoreOf(accountId) && !isSampleIdea(idea) ? accountOf(accountId)?.name : undefined
+    return account && account !== TRIAL_WORKSPACE_FALLBACK ? cleanName(account) : null
+  }
+  /** The company's own name is the first one to offer. */
+  function withCompany(brief: StoreBrief, names: string[]): string[] {
+    const company = companyOf(brief)
+    return company ? [company, ...names.filter((name) => name !== company)].slice(0, 3) : names
   }
 
   /** Goes on: asks the next question, or draws the brand when there is nothing left to ask. */
@@ -470,6 +503,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     if (after.store && after.shown && sameCore(core, after.shown)) return after
     const next = { ...after, numbers: numbered(after.catalog, after.numbers) }
     if (!after.store) {
+      if (!canMake(after.accountId)) return full(before, after, NO_STORE_LEFT)
       const built = build(next)
       return built ? withTurn({ ...built, shown: core }, { by: 'davinci', text: storeReady(after) }) : full(before, after)
     }
@@ -491,7 +525,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     turns[turns.length - 1] = { ...last, ...(at && { at }), text: `${last.text} ${!done.live ? STORE_FOLLOWS : first ? DRAFT_FIRST : DRAFT_MORE}` }
     return { ...done, turns }
   }
-  const full = (before: StoreBrief, after: StoreBrief): StoreBrief => withTurn({ ...after, ...(before.shown ? { ...before.shown, name: before.name, changes: before.changes } : { asking: 'catalog', done: after.done.filter((stage) => stage !== 'catalog') }) }, { by: 'davinci', text: NO_ROOM })
+  const full = (before: StoreBrief, after: StoreBrief, text = NO_ROOM): StoreBrief => withTurn({ ...after, ...(before.shown ? { ...before.shown, name: before.name, changes: before.changes } : { asking: 'catalog', done: after.done.filter((stage) => stage !== 'catalog') }) }, { by: 'davinci', text })
 
   /** The store beside the conversation, drawn from `to`. Null when the browser has no room for it. */
   function redrawn(brief: StoreBrief, from: StoreCore, to: StoreCore): StoreBrief | null {
@@ -526,10 +560,14 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
       useDemoStores().restore(channelId)
       return brief
     }
+    const own = useDemoStores().ownStoreOf(brief.accountId)
+    const free = (each: string) => each.toLowerCase() === own?.name.trim().toLowerCase() || !channels.nameTaken(brief.accountId, each)
     let name = brand.name
-    for (let n = 2; channels.nameTaken(brief.accountId, name); n++) name = `${brand.name} ${n}`
-    const channel = useDemoStores().create(brief.accountId, { name, type: 'web_store', storeBuilderEnabled: true, merchandiseConnected: false, theme: madeId, unopened: true })
-    return { ...brief, store: { channelId: channel.id, madeId } }
+    for (let n = 2; !free(name); n++) name = `${brand.name} ${n}`
+    const channel = (own && useDemoStores().fill(own.id, name, madeId))
+      ?? useDemoStores().create(brief.accountId, { name, type: 'web_store', storeBuilderEnabled: true, merchandiseConnected: false, theme: madeId, unopened: true })
+    if (own) for (const task of FILLED_TASKS) useOnboardingStore().complete(task)
+    return { ...brief, store: { channelId: channel.id, madeId, ...(own && { own: true as const }) } }
   }
 
   /** The sales channel of a brief's store; undefined before it is made, or once it was deleted. */
@@ -625,7 +663,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
   }
 
   return {
-    briefs, find, start, say, catchUp, remove, saveProduct, removeProduct, channelOf, launch, undo, publish, suggest, takeSuggestion, working, kept,
+    briefs, find, canMake, start, say, catchUp, remove, saveProduct, removeProduct, channelOf, launch, undo, publish, suggest, takeSuggestion, working, kept,
     /** Tests only: replies without the wait. */
     setPace: (ms: number) => { pace = ms },
   }

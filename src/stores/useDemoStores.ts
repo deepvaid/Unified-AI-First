@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { browserStorage } from '@/stores/demoKeep'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useBookingsStore } from '@/stores/useBookings'
@@ -9,6 +9,8 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useOnboardingStore } from '@/stores/useOnboarding'
+import { usePlgStore } from '@/stores/usePlg'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import type { CreateSalesChannelPayload, SalesChannel } from '@/stores/useSalesChannels'
@@ -29,7 +31,7 @@ import { localDateKey } from '@/maropay/model'
 import { DEFAULT_SELF_SERVICE } from '@/subscriptions/settings'
 import { checkoutProfile } from '@/storefront/checkoutProfile'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
-import type { DemoStoreBlueprint, BlueprintId, StoreSnapshot } from '@/storefront/demoStores'
+import type { DemoStoreBlueprint, BlueprintId, MadeStoreId, StoreSnapshot } from '@/storefront/demoStores'
 import {
   clearInstalled, currentBlueprintId, historyFor, installedSlot, isSeedStale, readInstalled, snapshotFor, writeInstalled,
 } from '@/storefront/demoStores/install'
@@ -95,7 +97,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useStoreContentStore().reseedDemo(channelId)
     useStoreNavigationStore().reseedDemo(channelId)
     useStoreCampaignsStore().reseedDemo(channelId)
-    useMerchandisingStore().reseedDemo(channelId)
+    if (!readInstalled(channelId, browserStorage())?.ownRules) useMerchandisingStore().reseedDemo(channelId)
     useChatbotStore().reseedDemo(channelId)
     useSubscriptionsStore().reseedDemo(channelId)
     useTradeAccountsStore().reseedDemo(channelId)
@@ -151,13 +153,14 @@ export const useDemoStores = defineStore('demoStores', () => {
    * shopper's vehicle forgotten.
    * Applying the theme the store started from is a restore. False when the store
    * cannot take a theme, or the browser refused to remember it.
+   * `ownRules`: the store keeps the search rules and engines it has, and gets none of the theme's.
    */
-  function apply(channelId: string, blueprintId: BlueprintId): boolean {
+  function apply(channelId: string, blueprintId: BlueprintId, { ownRules = false } = {}): boolean {
     const channel = channelOf(channelId)
     if (!channel || !canApplyTheme(channel)) return false
     if (blueprintId === channel.webStore?.blueprint?.original) return restore(channelId)
     // First, so a tab that sees a part cleared already reseeds it from this theme.
-    const recorded = writeInstalled(channelId, { blueprintId, seedVersion: demoStoreFor(blueprintId).seedVersion, appliedAt: new Date().toISOString() }, browserStorage())
+    const recorded = writeInstalled(channelId, { blueprintId, seedVersion: demoStoreFor(blueprintId).seedVersion, appliedAt: new Date().toISOString(), ...(ownRules ? { ownRules } : {}) }, browserStorage())
     if (!recorded) return false
     reseed(channelId)
     useStorefrontCartStore().storeChanged(channelId)
@@ -223,6 +226,62 @@ export const useDemoStores = defineStore('demoStores', () => {
   }
 
   /**
+   * The store a free trial comes with: empty, and connected to Merchandise Cloud, so search starts with its
+   * first product. An account that has a web store already keeps that one: signing up is open in two tabs.
+   */
+  function createTrialStore(accountId: string, company: string): SalesChannel {
+    usePlgStore().markStoreGiven(accountId)
+    return salesChannels.webStoreChannels(accountId)[0] ?? create(accountId, { name: company.trim() || 'My store', type: 'web_store', storeBuilderEnabled: true, merchandiseConnected: true, theme: null })
+  }
+
+  /** The account's store that has no products yet and can take the sample ones, or undefined. */
+  function emptyStoreOf(accountId: string): SalesChannel | undefined {
+    return salesChannels.webStoreChannels(accountId).find((channel) => canApplyTheme(channel) && !blueprintOf(channel.id)
+      && !useCommerceStore().products.some((product) => product.channelIds?.includes(channel.id)))
+  }
+
+  /**
+   * The store Da Vinci fills instead of adding another: the one an account came with when someone signed
+   * up for it, while it is the only one and nothing is sold there. Undefined for every other account.
+   */
+  function ownStoreOf(accountId: string): SalesChannel | undefined {
+    return usePlgStore().signedUp(accountId) && salesChannels.webStoreChannels(accountId).length === 1 ? emptyStoreOf(accountId) : undefined
+  }
+
+  /** The plan's web stores are all used. Only an account someone signed up for is held to its plan. */
+  function storesFull(accountId: string): boolean {
+    const plg = usePlgStore()
+    const limit = plg.entitlements.storeLimit
+    return plg.signedUp(accountId) && limit !== -1 && salesChannels.webStoreChannels(accountId).length >= limit
+  }
+
+  /** Makes an empty store the one Da Vinci keeps under `madeId`: its name, its look and its products, not open to shoppers yet. */
+  function fill(channelId: string, name: string, madeId: MadeStoreId): SalesChannel | undefined {
+    if (!salesChannels.remake(channelId, name, madeId)) return undefined
+    startAgain(channelId)
+    const channel = channelOf(channelId)!
+    markSeeded(channel)
+    return channel
+  }
+
+  /** The way back from `fill`: the store is empty again, under the name it is given. */
+  function unfill(channelId: string, name: string): void {
+    const original = channelOf(channelId)?.webStore?.blueprint?.original
+    if (!salesChannels.remake(channelId, name, null)) return
+    startAgain(channelId)
+    if (isMadeId(original)) forgetMade(original)
+  }
+
+  /** Puts sample products on an empty store, with the theme made for them. The rules and engines the merchant made stay. */
+  function useSampleProducts(channelId: string): boolean {
+    if (!apply(channelId, 'northfold', { ownRules: true })) return false
+    const onboarding = useOnboardingStore()
+    onboarding.complete('first-product')
+    onboarding.complete('theme')
+    return true
+  }
+
+  /**
    * Deletes a store made here: every part of it is emptied, everything this browser
    * kept for it is removed, and it leaves the list. Orders placed on it stay. False
    * for any other store.
@@ -233,7 +292,11 @@ export const useDemoStores = defineStore('demoStores', () => {
     const original = channel.webStore?.blueprint?.original
     empty(channel)
     const storage = browserStorage()
-    for (const key of storeKeys(storage, channelId)) storage?.removeItem(key)
+    const forget = () => { for (const key of storeKeys(storage, channelId)) storage?.removeItem(key) }
+    forget()
+    // A part that saves its last change a moment later (the connection it was emptied to) goes too.
+    void nextTick(forget)
+    usePlgStore().dropPackage(channel.accountId, channelId)
     salesChannels.deleteCreatedStore(channelId)
     // Last: until the store is off the list, it still names what it was made from.
     if (isMadeId(original)) forgetMade(original)
@@ -245,18 +308,35 @@ export const useDemoStores = defineStore('demoStores', () => {
   function empty(channel: SalesChannel): void {
     const webStore = channel.webStore!
     channel.webStore = { ...webStore, blueprint: { ...webStore.blueprint!, original: null } }
-    clearInstalled(channel.id, browserStorage())
-    reseed(channel.id)
-    restoreHistory(channel.id)
-    useStorefrontCartStore().clear(channel.id)
-    useStorefrontVehicleStore().clearVehicle(channel.id)
-    useStorefrontWishlistStore().clear(channel.id)
+    startAgain(channel.id)
+  }
+
+  /** Every part of the store as what it is made from now has it. Nothing of what was there stays. */
+  function startAgain(channelId: string): void {
+    clearInstalled(channelId, browserStorage())
+    reseed(channelId)
+    restoreHistory(channelId)
+    useStorefrontCartStore().clear(channelId)
+    useStorefrontVehicleStore().clearVehicle(channelId)
+    useStorefrontWishlistStore().clear(channelId)
   }
 
   /** The store's storefront has a wishlist now: the sections drawing, with the header's wishlist tool. */
   function showsWishlist(channel: SalesChannel): boolean {
     return useStoreThemesStore().publishedThemeFor(channel.id)?.styles.drawing === 'sections'
       && useStorefrontStore().chromeFor(channel).headerTools.includes('wishlist')
+  }
+
+  /** The merchant has put something in a store that runs no theme, which a theme would replace. */
+  function hasOwnWork(channel: SalesChannel): boolean {
+    return useCommerceStore().products.some((product) => product.channelIds?.includes(channel.id))
+      || useMerchandisingStore().hasRows(channel.id)
+      || hasOwnPages(channel.id)
+  }
+  /** Pages, posts or campaigns of its own. */
+  function hasOwnPages(channelId: string): boolean {
+    return useStoreContentStore().entries.some((entry) => entry.channelId === channelId)
+      || useStoreCampaignsStore().campaignsForChannel(channelId).length > 0
   }
 
   /** The store as Apply and Restore count it: what it sells now. */
@@ -270,7 +350,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     const trade = useTradeAccountsStore()
     return {
       name: channel.name,
-      blank: !running,
+      blank: !running && !hasOwnWork(channel),
       sizeCharts: useSizeChartsStore().chartsForChannel(channel.id).length,
       products: useCommerceStore().products.filter((product) => product.channelIds?.includes(channel.id)).length,
       currency: channel.webStore?.currency ?? 'USD',
@@ -362,7 +442,8 @@ export const useDemoStores = defineStore('demoStores', () => {
     const storage = browserStorage()
     if (!isSeedStale(channel, storage)) return
     const id = currentBlueprintId(channel, storage)!
-    writeInstalled(channel.id, { blueprintId: id, seedVersion: demoStoreFor(id).seedVersion, appliedAt: readInstalled(channel.id, storage)?.appliedAt ?? new Date().toISOString() }, storage)
+    const record = readInstalled(channel.id, storage)
+    writeInstalled(channel.id, { ...record, blueprintId: id, seedVersion: demoStoreFor(id).seedVersion, appliedAt: record?.appliedAt ?? new Date().toISOString() }, storage)
   }
 
   /** A seed fix reaches a browser that saved the old seed: such a store is seeded again (src/storefront/demoStores/install.ts, isSeedStale). */
@@ -389,6 +470,11 @@ export const useDemoStores = defineStore('demoStores', () => {
   queueMicrotask(() => {
     for (const channel of salesChannels.channels) if (salesChannels.isCreatedStore(channel.id)) attach(channel.id)
     reseedStale()
+    // An account signed up for before trials came with a store gets its store now, once: one the merchant deletes stays deleted.
+    const plg = usePlgStore()
+    for (const { id, name } of useAccountsStore().accounts) {
+      if (plg.signedUp(id) && plg.states[id] && !plg.states[id]!.storeGiven) createTrialStore(id, name)
+    }
   })
 
   // Another tab applied a theme or restored a store. Each part also follows its own
@@ -406,7 +492,9 @@ export const useDemoStores = defineStore('demoStores', () => {
         const listed = new Set(readCreatedStores(browserStorage()).map((channel) => channel.id))
         // A deleted store empties here too before it leaves the list, or its products would linger until a reload.
         for (const channel of salesChannels.channels) if (salesChannels.isCreatedStore(channel.id) && !listed.has(channel.id)) empty(channel)
-        for (const id of salesChannels.syncCreatedStores().added) attach(id)
+        const { added, remade } = salesChannels.syncCreatedStores()
+        for (const id of added) attach(id)
+        for (const id of remade) reseed(id)
         revision.value++
         return
       }
@@ -420,5 +508,5 @@ export const useDemoStores = defineStore('demoStores', () => {
     })
   }
 
-  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, remove, applyPreview, restoreFacts, restorePreview }
+  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, createTrialStore, emptyStoreOf, ownStoreOf, storesFull, fill, unfill, hasOwnWork, hasOwnPages, useSampleProducts, remove, applyPreview, restoreFacts, restorePreview }
 })

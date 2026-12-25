@@ -2,12 +2,18 @@ import { defineStore } from 'pinia'
 import { duplicateCampaign as copyCampaign, isExpired, type Campaign, type CampaignRule, type CampaignSpan } from '@/merchandising/campaigns'
 import { computed, ref, type Ref } from 'vue'
 import { parseDecimal } from '@/maropay/money'
-import { keepPerChannel } from '@/stores/demoKeep'
+import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
+import { promoCardItems } from '@/merchandising/promoCards'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { usePlgStore } from '@/stores/usePlg'
+import { atLimit, ENGINE_FEATURES, includes, isPaused, limitOf, MERCH_FEATURES, TRIAL_LIMITS, type MerchFeature, type MerchLimit, type MerchPlan } from '@/plg/merchandising'
+import { listed } from '@/plg/plan'
+import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
+import type { InUse } from '@/plg/merchPlans'
 import { demoChannelRecord, demoSnapshotOf, useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
+import { readInstalled, snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { formatStorePrice } from '@/storefront/price'
 import { packShot } from '@/storefront/packShot'
 import { canSearch } from '@/storefront/storeSearch'
@@ -743,6 +749,16 @@ function seedCampaigns(channelId: string): CollectionCampaign[] {
   ]
 }
 
+/** A store's sessions, and what they were counted over: "trial", or the month as "2026-12". */
+interface KeptSessions {
+  period: string
+  used: number
+}
+const isKeptSessions = (value: unknown): value is KeptSessions => {
+  const kept = value as Partial<KeptSessions> | null
+  return typeof kept === 'object' && kept !== null && typeof kept.period === 'string' && typeof kept.used === 'number' && kept.used >= 0
+}
+
 export const useMerchandisingStore = defineStore('merchandising', () => {
   const merchStores = ref<MerchStore[]>(stores)
   const activeStoreId = ref<string>(stores[0]!.id)
@@ -782,7 +798,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   function borrows(channelId: string): boolean {
     if (channelId === DEFAULT_CHANNEL_ID || channelId === FASHION_CHANNEL_ID) return false
     const channel = salesChannelsStore.channels.find((c) => c.id === channelId)
-    return !!channel && !canApplyTheme(channel) && !storesWithOwnCatalogue(commerce.products).includes(channelId)
+    return !!channel && !sellsOnlyItsOwn(channel) && !storesWithOwnCatalogue(commerce.products).includes(channelId)
   }
   /** The rows a channel's lists hold: its own, and the sample store's on a channel that borrows them. */
   function rowsFor<T extends { channelId: string }>(rows: T[], channelId: string): T[] {
@@ -811,7 +827,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       const amount = parseDecimal(decimal, store?.currency ?? 'USD')
       return amount ? formatStorePrice(roundForDisplay(amount), store?.locale) : undefined
     }
-    return catalogFor(commerce.products, channelId, canApplyTheme(salesChannelsStore.channels.find((c) => c.id === channelId))).map((product, index, all) => {
+    return catalogFor(commerce.products, channelId, sellsOnlyItsOwn(salesChannelsStore.channels.find((c) => c.id === channelId))).map((product, index, all) => {
       const price = lowestPrice(product)
       const compareAt = Number.parseFloat(product.compareAtPrice) > Number.parseFloat(price) ? product.compareAtPrice : ''
       return {
@@ -863,6 +879,113 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allColorGroups = ref<ColorGroup[]>([])
   /** The stores that have saved their colour groups, so that one with none left is not given the suggested ones again. */
   const colorGroupsSaved = ref<{ channelId: string }[]>([])
+
+  /* — What the store's package includes (rules in src/plg/merchandising.ts) — */
+
+  /** Sessions a store has had, by channel: counted by its storefront, a visit at a time (`countSession`). A trial's are one count over its 14 days, a package's start again each month. */
+  const sessionsByChannel = ref<Record<string, KeptSessions>>({})
+  const sessionPeriod = (channelId: string): string => (planFor(channelId) === 'trial' ? 'trial' : localDateKey(new Date()).slice(0, 7))
+  const sessionsUsed = (channelId: string): number => {
+    const kept = sessionsByChannel.value[channelId]
+    return kept?.period === sessionPeriod(channelId) ? kept.used : 0
+  }
+
+  function planFor(channelId: string): MerchPlan {
+    const accountId = salesChannelsStore.channels.find((c) => c.id === channelId)?.accountId
+    return accountId ? usePlgStore().merchPlanFor(accountId, channelId) : 'enterprise'
+  }
+
+  /** The shop runs on basic search: a trial store whose sessions are used up. */
+  const pausedFor = (channelId: string): boolean => isPaused(planFor(channelId), sessionsUsed(channelId))
+  /** Whether shoppers get the feature on the store now. */
+  const serves = (channelId: string, key: MerchFeature): boolean => includes(planFor(channelId), key) && !pausedFor(channelId)
+
+  /** A visit to the store. Only the stores of an account someone signed up for are counted: the demo stores' reports are made up. */
+  function countSession(channelId: string): void {
+    const accountId = salesChannelsStore.channels.find((c) => c.id === channelId)?.accountId
+    if (!accountId || !usePlgStore().signedUp(accountId)) return
+    setSessions(channelId, sessionsUsed(channelId) + 1)
+  }
+  /** The store used up its trial's sessions, asked after the trial too: a package with more of them suits it. */
+  const trialRanOut = (channelId: string): boolean => {
+    const kept = sessionsByChannel.value[channelId]
+    return kept?.period === 'trial' && isPaused('trial', kept.used)
+  }
+  function setSessions(channelId: string, used: number): void {
+    sessionsByChannel.value = { ...sessionsByChannel.value, [channelId]: { period: sessionPeriod(channelId), used } }
+  }
+
+  /** A promo campaign holds one card or several: the limit is on the cards. */
+  const cardsIn = (rows: PromoCard[]): number => rows.reduce((sum, row) => sum + promoCardItems(row).length, 0)
+
+  /** How many of a thing the store has made. A campaign's own rules and an engine's type are counted by `campaignRoom` and `engineRoom`. */
+  function madeOf(key: MerchLimit, channelId = seedChannelId()): number {
+    const mine = <T extends { channelId: string }>(rows: Ref<T[]>) => rows.value.filter((row) => row.channelId === channelId)
+    switch (key) {
+      case 'search_pins': return mine(allSearchPins).length
+      case 'search_rules': return mine(allSearchRules).length
+      case 'search_promos': return cardsIn(mine(allPromoCards).filter((card) => card.scope === 'search'))
+      case 'collection_promos': return cardsIn(mine(allPromoCards).filter((card) => card.scope === 'collections'))
+      case 'synonyms': return mine(allSynonyms).length
+      case 'redirects': return mine(allRedirects).length
+      case 'blocked_products': return mine(allBlacklistedProducts).filter((row) => row.active).length
+      case 'collection_pins': return mine(allPinningRules).length
+      case 'collection_rules': return mine(allMerchRules).length
+      case 'campaigns': return mine(allCampaigns).length
+      case 'engines': return mine(allEngines).length
+      default: return 0
+    }
+  }
+
+  /** What a store has of the features its package leaves out, in words: "3 synonyms", or undefined for none. */
+  function keptOf(keys: MerchFeature[], channelId: string): string | undefined {
+    const parts = (Object.keys(TRIAL_LIMITS) as MerchLimit[])
+      .filter((limit) => keys.includes(TRIAL_LIMITS[limit].feature) && limit !== 'engines')
+      .map((limit) => ({ count: madeOf(limit, channelId), ...TRIAL_LIMITS[limit] }))
+      .filter((made) => made.count > 0)
+      .map((made) => `${made.count} ${made.count === 1 ? made.one : made.many}`)
+    return parts.length ? listed(parts) : undefined
+  }
+
+  /** Everything the store has made that a package decides, engines included: what a suggestion goes by and a lower package pauses. */
+  function inUseOf(channelId: string): InUse[] {
+    const made = (Object.keys(TRIAL_LIMITS) as MerchLimit[])
+      .filter((key) => key !== 'engines')
+      .map((key) => ({ count: madeOf(key, channelId), ...TRIAL_LIMITS[key] }))
+      .filter(({ count }) => count > 0)
+      .map(({ count, one, many, feature }) => ({ feature, text: `${count} ${count === 1 ? one : many}` }))
+    const types = new Set(allEngines.value.filter((engine) => engine.channelId === channelId).map((engine) => ENGINE_FEATURES[engine.type]))
+    return [...made, ...[...types].map((feature) => ({ feature, text: `${MERCH_FEATURES[feature].label} engine` }))]
+  }
+
+  /** Whether the store's plan has room for one more. Every way to add one asks here, so a copy or an upload cannot pass a limit. */
+  const roomFor = (key: MerchLimit, channelId = seedChannelId()): boolean => !atLimit(planFor(channelId), key, madeOf(key, channelId))
+
+  /** Whether a promo campaign can hold `count` cards: the store's other campaigns take the rest of the limit. */
+  function promoRoom(scope: MerchPromoScope, count: number, exceptId?: string): boolean {
+    const max = limitOf(planFor(seedChannelId()), scope === 'search' ? 'search_promos' : 'collection_promos')
+    const others = cardsIn(allPromoCards.value.filter((row) => row.channelId === seedChannelId() && row.scope === scope && row.id !== exceptId))
+    return max === -1 || others + count <= max
+  }
+
+  /** How many more the store may add: Infinity on a package. */
+  const roomLeft = (key: MerchLimit, channelId = seedChannelId()): number => {
+    const max = limitOf(planFor(channelId), key)
+    return max === -1 ? Infinity : Math.max(0, max - madeOf(key, channelId))
+  }
+
+  /** Whether the store can have (another) engine of the type: the plan has it, and it is not at the trial's one of each. */
+  function engineRoom(type: EngineType, exceptId?: string, channelId = seedChannelId()): 'locked' | 'full' | null {
+    if (!includes(planFor(channelId), ENGINE_FEATURES[type])) return 'locked'
+    const same = allEngines.value.filter((e) => e.channelId === channelId && e.type === type && e.id !== exceptId).length
+    return atLimit(planFor(channelId), 'engines', same) ? 'full' : null
+  }
+
+  /** Whether a campaign can take one more rule of the kind: pinning and merchandising rules share a limit. */
+  function campaignRoom(campaign: CollectionCampaign, kind: CollectionCampaignRule['kind'], exceptId?: string): boolean {
+    const others = campaign.rules.filter((rule) => rule.id !== exceptId && (rule.kind === 'promo') === (kind === 'promo')).length
+    return !atLimit(planFor(campaign.channelId), kind === 'promo' ? 'campaign_promos' : 'campaign_rules', others)
+  }
 
   /* — Channel-scoped views (names kept stable for consumers) — */
 
@@ -1097,17 +1220,19 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     // The shop knows a product of the shared catalogue by its Commerce id, not by its sample row's.
     const samples = new Map(merchProducts.map((p) => [p.id, p.title]))
     const shopId = (id: string): string => String(commerce.products.find((p) => p.name === samples.get(id))?.id ?? id)
+    // What the package leaves out is kept and not served: the shop falls back to its own order.
+    const served = <T>(key: MerchFeature, rows: T[]): T[] => (serves(channelId, key) ? rows : [])
     return {
-      synonyms: rowsFor(allSynonyms.value, channelId),
-      redirects: rowsFor(allRedirects.value, channelId),
-      pins: rowsFor(allSearchPins.value, channelId).map((pin) => ({ ...pin, pinnedProductIds: pin.pinnedProductIds.map(shopId) })),
-      hiddenProductIds: rowsFor(allBlacklistedProducts.value, channelId).filter((row) => row.active).map((row) => shopId(row.productId)),
+      synonyms: served('synonyms', rowsFor(allSynonyms.value, channelId)),
+      redirects: served('redirects', rowsFor(allRedirects.value, channelId)),
+      pins: served('search_pins', rowsFor(allSearchPins.value, channelId)).map((pin) => ({ ...pin, pinnedProductIds: pin.pinnedProductIds.map(shopId) })),
+      hiddenProductIds: served('blocklisting', rowsFor(allBlacklistedProducts.value, channelId)).filter((row) => row.active).map((row) => shopId(row.productId)),
     }
   }
 
-  /** The engine that fills the row under a product: the store's first active one for product pages. */
+  /** The engine that fills the row under a product: the store's first active one for product pages that its package includes. */
   function productEngineFor(channelId: string): RecommendationEngine | undefined {
-    return rowsFor(allEngines.value, channelId).find((engine) => engine.page === 'product' && engine.status === 'active')
+    return rowsFor(allEngines.value, channelId).find((engine) => engine.page === 'product' && engine.status === 'active' && serves(channelId, ENGINE_FEATURES[engine.type]))
   }
 
   /** Which of a store's products an engine's filters let through, for `recommendFor`. */
@@ -1152,9 +1277,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   /** What a store's lists start from: the search rules and engines of the theme it runs now (none for a blank store). */
   function seededRows(channel: InstallChannel | undefined): KeptRows {
-    const seed = demoSnapshotOf(channel)?.merchandising
+    const seed = channel && readInstalled(channel.id, browserStorage())?.ownRules ? undefined : demoSnapshotOf(channel)?.merchandising
     return { synonyms: seed?.synonyms ?? [], redirects: seed?.redirects ?? [], searchPins: seed?.searchPins ?? [], engines: seed?.engines ?? [] }
   }
+
+  /** Whether the store has any search rule, engine, collection rule or campaign of its own. */
+  const hasRows = (channelId: string): boolean => Object.values(demoLists).some((list) => (list.read(channelId) as unknown[]).length > 0)
 
   /** Puts a store's lists in place: the saved ones, else (list by list) its seed. */
   function putRows(channelId: string, saved: KeptRows | null, seed: () => KeptRows): void {
@@ -1166,6 +1294,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     read: (channelId) => Object.fromEntries(Object.entries(demoLists).map(([name, list]) => [name, list.read(channelId)])),
     take: (channelId, saved) => putRows(channelId, isKeptRows(channelId, saved) ? saved : null, () => seededRows(demoChannelRecord(channelId))),
   })
+  const keptSessions = keepPerChannel('merch-sessions', 2, isKeptSessions, {
+    read: (channelId) => sessionsByChannel.value[channelId] ?? { period: '', used: 0 },
+    take: (channelId, saved) => { sessionsByChannel.value = { ...sessionsByChannel.value, [channelId]: saved ?? { period: '', used: 0 } } },
+  })
   /** The stores whose lists are seeded and kept (attachStore): each only once. */
   const attached = new Set<string>()
 
@@ -1175,6 +1307,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     attached.add(channel.id)
     putRows(channel.id, null, () => seededRows(channel))
     keptRows.attach(channel.id)
+    keptSessions.attach(channel.id)
   }
   // The seeded demo stores (pure: no other store is read for them while this one sets up).
   for (const channel of DEMO_STORES.map((blueprint) => blueprint.homeChannel)) attachStore(channel)
@@ -1250,7 +1383,9 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     row.updatedAt = todayLabel()
   }
 
-  function createSynonym(payload: { type: SynonymType; queries: string[]; leadsTo: string[] }): Synonym {
+  // Each create answers with the new row, or with nothing when the store's plan has no room for it.
+  function createSynonym(payload: { type: SynonymType; queries: string[]; leadsTo: string[] }): Synonym | undefined {
+    if (!roomFor('synonyms')) return undefined
     const row: Synonym = { id: `s${Date.now()}-${allSynonyms.value.length}`, channelId: seedChannelId(), status: 'active', type: payload.type, queries: [...payload.queries], leadsTo: [...payload.leadsTo], updatedAt: todayLabel() }
     allSynonyms.value.unshift(row)
     return row
@@ -1258,7 +1393,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   function duplicateSynonym(id: string): Synonym | undefined {
     const source = allSynonyms.value.find((s) => s.id === id)
-    if (!source) return undefined
+    if (!source || !roomFor('synonyms', source.channelId)) return undefined
     const copy: Synonym = {
       id: `s${Date.now()}`,
       channelId: source.channelId,
@@ -1367,7 +1502,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     minProducts: number; maxProducts: number
     fallbacks: string[]; notes: string
     conditions: MerchCondition[]
-  }): RecommendationEngine {
+  }): RecommendationEngine | undefined {
+    if (engineRoom(payload.type)) return undefined
     const engine: RecommendationEngine = {
       id: `${payload.page}-mc-rec-${Date.now() % 100000}`,
       channelId: seedChannelId(),
@@ -1389,6 +1525,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   function saveEngine(payload: Omit<RecommendationEngine, 'updatedAt' | 'status' | 'channelId'>) {
     const engine = allEngines.value.find((e) => e.id === payload.id)
     if (!engine) return
+    // Another type is another engine, as far as a limit goes.
+    if (payload.type !== engine.type && engineRoom(payload.type, engine.id, engine.channelId)) return
     engine.name = payload.name
     engine.page = payload.page
     engine.type = payload.type
@@ -1413,7 +1551,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       notes: source.notes ?? '',
       conditions: (source.conditions ?? []).map((c) => ({ ...c, values: [...c.values] })),
     })
-    copy.channelId = source.channelId
+    if (copy) copy.channelId = source.channelId
     return copy
   }
 
@@ -1499,7 +1637,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   function duplicateRedirect(id: string): PageRedirect | undefined {
     const source = allRedirects.value.find((r) => r.id === id)
-    if (!source) return undefined
+    if (!source || !roomFor('redirects', source.channelId)) return undefined
     const copy: PageRedirect = {
       id: `r${Date.now()}`,
       channelId: source.channelId,
@@ -1520,7 +1658,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return allPinningRules.value.find((r) => r.id === id)
   }
 
-  function createPinningRule(collectionId: string): PinningRule {
+  function createPinningRule(collectionId: string): PinningRule | undefined {
+    if (!roomFor('collection_pins')) return undefined
     const rule: PinningRule = { id: `pin${Date.now()}`, channelId: seedChannelId(), collectionId, pinnedProductIds: [], updatedAt: todayLabel() }
     allPinningRules.value.unshift(rule)
     return rule
@@ -1544,7 +1683,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return allCampaigns.value.find((c) => c.id === id)
   }
 
-  function createCampaign(payload: { name: string } & CampaignSpan): CollectionCampaign {
+  function createCampaign(payload: { name: string } & CampaignSpan): CollectionCampaign | undefined {
+    if (!roomFor('campaigns')) return undefined
     const { name, ...span } = payload
     const campaign: CollectionCampaign = { id: `camp${Date.now()}`, channelId: seedChannelId(), name: name.trim(), enabled: true, ...span, rules: [] }
     allCampaigns.value.unshift(campaign)
@@ -1563,7 +1703,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   function duplicateCampaign(id: string): CollectionCampaign | undefined {
     const source = getCampaign(id)
-    if (!source) return undefined
+    if (!source || !roomFor('campaigns', source.channelId)) return undefined
     const copy: CollectionCampaign = { ...copyCampaign(source, `camp${Date.now()}`, allCampaigns.value.map((c) => c.name)), channelId: source.channelId }
     allCampaigns.value.splice(allCampaigns.value.indexOf(source) + 1, 0, copy)
     return copy
@@ -1576,7 +1716,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   /** Adds the rule, or replaces the one with its id. */
   function saveCampaignRule(campaignId: string, rule: CollectionCampaignRule) {
     const campaign = getCampaign(campaignId)
-    if (!campaign) return
+    if (!campaign || !campaignRoom(campaign, rule.kind, rule.id)) return
     const at = campaign.rules.findIndex((r) => r.id === rule.id)
     if (at === -1) campaign.rules.push(rule)
     else campaign.rules.splice(at, 1, rule)
@@ -1593,7 +1733,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return allMerchRules.value.find((r) => r.id === id)
   }
 
-  function createMerchRule(): MerchRule {
+  function createMerchRule(): MerchRule | undefined {
+    if (!roomFor('collection_rules')) return undefined
     const rule: MerchRule = {
       id: `mr${Date.now()}`, channelId: seedChannelId(), name: '', active: true, collectionIds: [],
       popularityWeight: 1, conditions: [], updatedAt: todayLabel(),
@@ -1623,14 +1764,17 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     if (rule) rule.active = !rule.active
   }
 
-  function createRedirect(payload: { queries: string[]; leadsTo: string }) {
-    allRedirects.value.unshift({
+  function createRedirect(payload: { queries: string[]; leadsTo: string }): PageRedirect | undefined {
+    if (!roomFor('redirects')) return undefined
+    const redirect: PageRedirect = {
       id: `r${Date.now()}`,
       channelId: seedChannelId(),
       queries: payload.queries,
       leadsTo: payload.leadsTo,
       updatedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-    })
+    }
+    allRedirects.value.unshift(redirect)
+    return redirect
   }
 
   /* — Search pins — */
@@ -1639,7 +1783,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return allSearchPins.value.find((p) => p.id === id)
   }
 
-  function createSearchPin(payload: { query: string; pinnedProductIds: string[] }): SearchPin {
+  function createSearchPin(payload: { query: string; pinnedProductIds: string[] }): SearchPin | undefined {
+    if (!roomFor('search_pins')) return undefined
     const pin: SearchPin = {
       id: `sp${Date.now()}`,
       channelId: seedChannelId(),
@@ -1665,7 +1810,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   /* — Search merchandising rules — */
 
-  function createSearchRule(payload: { name: string; terms: string[]; conditions: MerchCondition[] }): SearchRule {
+  function createSearchRule(payload: { name: string; terms: string[]; conditions: MerchCondition[] }): SearchRule | undefined {
+    if (!roomFor('search_rules')) return undefined
     const rule: SearchRule = {
       id: `srl${Date.now()}`,
       channelId: seedChannelId(),
@@ -1704,7 +1850,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     if (row) row.status = row.status === 'active' ? 'inactive' : 'active'
   }
 
-  function createPromoCard(payload: { scope: MerchPromoScope; title: string; terms: string[]; cards: PromoCardItem[] }): PromoCard {
+  function createPromoCard(payload: { scope: MerchPromoScope; title: string; terms: string[]; cards: PromoCardItem[] }): PromoCard | undefined {
+    if (!promoRoom(payload.scope, Math.max(1, payload.cards.length))) return undefined
     const card: PromoCard = {
       id: `promo${Date.now()}`,
       channelId: seedChannelId(),
@@ -1720,14 +1867,17 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return card
   }
 
-  function savePromoCard(id: string, payload: { title: string; terms: string[]; cards: PromoCardItem[] }) {
+  /** False when the cards are more than the store may have: nothing is saved. Fewer than before always is. */
+  function savePromoCard(id: string, payload: { title: string; terms: string[]; cards: PromoCardItem[] }): boolean {
     const row = allPromoCards.value.find((c) => c.id === id)
-    if (!row) return
+    if (!row) return false
+    if (payload.cards.length > promoCardItems(row).length && !promoRoom(row.scope, payload.cards.length, id)) return false
     row.title = payload.title
     row.terms = [...payload.terms]
     row.cards = payload.cards.map((c) => ({ ...c }))
     row.imageLabel = payload.cards[0]?.label ?? row.imageLabel
     row.updatedAt = todayLabel()
+    return true
   }
 
   /* — Filters — */
@@ -1836,10 +1986,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   function toggleBlacklistedProduct(id: string) {
     const row = allBlacklistedProducts.value.find((p) => p.id === id)
-    if (row) row.active = !row.active
+    // Only products hidden now count, so switching one back on needs room like adding one.
+    if (row && (row.active || roomFor('blocked_products', row.channelId))) row.active = !row.active
   }
 
-  function addBlacklistedProduct(productId: string): BlacklistedProduct {
+  function addBlacklistedProduct(productId: string): BlacklistedProduct | undefined {
+    if (!roomFor('blocked_products')) return undefined
     const row: BlacklistedProduct = {
       id: `bp${Date.now()}`,
       channelId: seedChannelId(),
@@ -1858,6 +2010,22 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     ownData,
     ownShop,
     createSynonym,
+    planFor,
+    pausedFor,
+    sessionsUsed,
+    countSession,
+    setSessions,
+    madeOf,
+    keptOf,
+    trialRanOut,
+    hasRows,
+    inUseOf,
+    serves,
+    promoRoom,
+    roomFor,
+    roomLeft,
+    engineRoom,
+    campaignRoom,
     searchRulesFor,
     productEngineFor,
     engineAllows,

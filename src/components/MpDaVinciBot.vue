@@ -606,7 +606,7 @@ function onSetupOnboardingAction(action: string) {
         ? setupHandoffFollowText(setupOnboarding.currentTask.value)
         : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.',
     )
-    void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } }).then(() => copilot.openBeside())
+    void router.push(setupOnboarding.destinationOf(action, routeName, accountId)).then(() => copilot.openBeside())
     return
   }
   const response = setupOnboarding.handleAction(action)

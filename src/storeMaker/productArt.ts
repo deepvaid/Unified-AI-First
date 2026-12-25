@@ -57,8 +57,8 @@ const KIND_SHAPES: Readonly<Record<ShopKind, ArtShape>> = {
 /** The drawing a product's own name asks for; null when it says nothing about its shape. */
 export const shapeNamed = (name: string): ArtShape | null => SHAPE_WORDS.find(([, words]) => words.test(name))?.[0] ?? null
 
-/** The drawing for a product: what its name says, or else what the shop sells. */
-export const shapeFor = (name: string, kind: ShopKind): ArtShape => shapeNamed(name) ?? KIND_SHAPES[kind]
+/** The drawing for a product: what its name says, or else what the shop sells. A pendant hangs from a neck, and in a shop for the home from the ceiling. */
+export const shapeFor = (name: string, kind: ShopKind): ArtShape => (kind === 'home' && /\bpendants?\b/i.test(name) ? 'lamp' : shapeNamed(name) ?? KIND_SHAPES[kind])
 
 interface Inks {
   /** The thing itself. */

@@ -26,7 +26,11 @@ import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
 import { money } from '@/maropay/money'
 import { storefrontOffer } from '@/maropay/storefront'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useMaropayStore } from '@/stores/useMaropay'
+import { useOnboardingStore } from '@/stores/useOnboarding'
+import { usePlgStore } from '@/stores/usePlg'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStoreChangesStore } from '@/stores/useStoreChanges'
 import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import type { Brand } from '@/storeMaker/brand'
@@ -47,6 +51,19 @@ const briefId = computed(() => param(route.params.briefId))
 const brief = computed(() => (briefId.value ? maker.find(accountId.value, briefId.value) : undefined))
 const working = computed(() => (brief.value ? maker.working[brief.value.id] : undefined))
 const unfinished = computed(() => maker.briefs(accountId.value).slice(0, 3))
+
+// ── The account it is for ────────────────────────────────────────────────────
+// Someone who signed up here lands on this page, on an account with one empty store: Da Vinci fills that one.
+const demoStores = useDemoStores()
+const plg = usePlgStore()
+const ownStore = computed(() => demoStores.ownStoreOf(accountId.value))
+const canMake = computed(() => maker.canMake(accountId.value))
+const planName = computed(() => (plg.isTrial ? 'Your free trial' : 'Your plan'))
+const storeLimit = computed(() => plg.entitlements.storeLimit)
+const stores = computed(() => useSalesChannelsStore().webStoreChannels(accountId.value))
+/** An account still being set up goes on to its list of steps; the others to their dashboard. */
+const settingUp = computed(() => useOnboardingStore().showGuideSurfaces)
+const leaveTo = computed(() => ({ name: settingUp.value ? 'GetStarted' : 'Dashboard', params: { accountId: accountId.value } }))
 
 const idea = ref('')
 const message = ref('')
@@ -193,6 +210,7 @@ const deleting = ref<StoreBrief | null>(null)
 /** What goes with a brief: its store too, unless that is open. */
 const deletes = computed(() => {
   const store = deleting.value && maker.channelOf(deleting.value)
+  if (store?.webStore?.unopened && deleting.value?.store?.own) return 'The brief goes from this browser, and your store is empty again. This can’t be undone.'
   if (!store) return 'The brief, its brand and its photos go from this browser. This can’t be undone.'
   return store.webStore?.unopened
     ? 'The brief and the store made from it go from this browser. This can’t be undone.'
@@ -211,7 +229,7 @@ watch(() => (brief.value ? briefTitle(brief.value) : 'New store'), (title) => vo
 onMounted(() => {
   const asked = briefId.value ? '' : maker.takeSuggestion()
   if (briefId.value) void maker.catchUp(accountId.value, briefId.value)
-  else if (asked) begin(asked, [])
+  else if (asked && canMake.value) begin(asked, [])
   // One question, one box: ready to type in. Not on a phone, where the keyboard would cover the examples.
   else if (mdAndUp.value) composer.value?.focus()
   void showNewest('auto')
@@ -245,24 +263,37 @@ const progress = computed(() => {
         <span>Da Vinci</span>
       </div>
       <div class="dvs__actions">
-        <v-btn v-if="brief" variant="outlined" size="small" prepend-icon="plus" :to="open()" class="dvs__ghost dvs__new">New store</v-btn>
+        <v-btn v-if="brief && canMake" variant="outlined" size="small" prepend-icon="plus" :to="open()" class="dvs__ghost dvs__new">New store</v-btn>
         <v-btn icon size="small" variant="text" :aria-label="voice.muted.value ? 'Turn voice on' : 'Turn voice off'" :aria-pressed="!voice.muted.value" @click="voice.setMuted(!voice.muted.value)">
           <v-icon size="18">{{ voice.muted.value ? 'volume-x' : 'volume-2' }}</v-icon>
           <v-tooltip activator="parent" location="bottom">{{ voice.muted.value ? 'Voice is off' : 'Voice is on' }}</v-tooltip>
         </v-btn>
-        <v-btn variant="outlined" size="small" class="dvs__ghost" :to="{ name: 'Dashboard', params: { accountId } }">{{ brief ? 'Save and close' : 'Not now' }}</v-btn>
+        <v-btn variant="outlined" size="small" class="dvs__ghost" :to="leaveTo">{{ brief ? 'Save and close' : 'Not now' }}</v-btn>
       </div>
     </header>
 
     <!-- The one question -->
     <div v-if="!brief" class="dvs__ask">
       <MpAlert v-if="briefId" tone="info" title="That store is no longer here" class="dvs__gone">It was deleted, or it was started in another browser. You can start a new one below.</MpAlert>
-      <h1 class="dvs__question"><span>Tell Da Vinci</span> what you sell</h1>
-      <p class="dvs__intro">One sentence is enough. You shape the brand together, then the catalog, then the store.</p>
-      <DvStoreComposer ref="composer" v-model="idea" size="lg" label="What you sell" placeholder="Soy candles in three scents, for quiet evenings" :photo-room="MAX_BRIEF_PHOTOS" class="dvs__first" @send="begin" />
-      <div class="dvs__examples" role="group" aria-label="Examples">
-        <button v-for="example in EXAMPLES" :key="example.text" type="button" class="dvs__pill" @click="tryExample(example)"><v-icon size="16" aria-hidden="true">{{ example.icon }}</v-icon>{{ example.label ?? example.text }}</button>
-      </div>
+      <template v-if="canMake">
+        <h1 class="dvs__question"><span>Tell Da Vinci</span> what you sell</h1>
+        <p v-if="ownStore" class="dvs__intro">{{ planName }} comes with a web store, and one sentence is enough to start it. You shape the brand together, then the catalog, then the store.</p>
+        <p v-else class="dvs__intro">One sentence is enough. You shape the brand together, then the catalog, then the store.</p>
+        <DvStoreComposer ref="composer" v-model="idea" size="lg" label="What you sell" placeholder="Soy candles in three scents, for quiet evenings" :photo-room="MAX_BRIEF_PHOTOS" class="dvs__first" @send="begin" />
+        <div class="dvs__examples" role="group" aria-label="Examples">
+          <button v-for="example in EXAMPLES" :key="example.text" type="button" class="dvs__pill" @click="tryExample(example)"><v-icon size="16" aria-hidden="true">{{ example.icon }}</v-icon>{{ example.label ?? example.text }}</button>
+        </div>
+        <p v-if="settingUp" class="dvs__else">Not selling online, or not yet? <router-link :to="leaveTo" class="mp-link">Go to Get started</router-link></p>
+        <MpAlert v-if="ownStore && demoStores.hasOwnWork(ownStore)" tone="info" live="off" class="mt-8">Da Vinci fills {{ ownStore.name }}, the store you have. The pages, campaigns and search rules you made there are replaced once your catalog is done.</MpAlert>
+      </template>
+      <template v-else>
+        <h1 class="dvs__question"><span>Da Vinci</span> can’t make another store yet</h1>
+        <p class="dvs__intro">{{ planName }} includes {{ storeLimit }} web {{ storeLimit === 1 ? 'store' : 'stores' }}, and you have {{ storeLimit === 1 ? 'it' : 'them' }}. Choose a plan with more stores to make another.</p>
+        <div class="d-flex flex-wrap justify-center ga-2 mt-5">
+          <v-btn color="primary" variant="flat" :to="{ name: 'Plans', params: { accountId }, query: { tab: 'commerce' } }">See plans</v-btn>
+          <v-btn variant="outlined" class="dvs__ghost" :to="stores.length === 1 ? { name: 'SalesChannelDetail', params: { accountId, channelId: stores[0]!.id } } : { name: 'SalesChannels', params: { accountId } }">{{ stores.length === 1 ? `Open ${stores[0]!.name}` : 'Open your stores' }}</v-btn>
+        </div>
+      </template>
       <section v-if="unfinished.length" class="dvs__earlier" aria-label="Stores you started">
         <h2>Pick up where you left off</h2>
         <div v-for="earlier in unfinished" :key="earlier.id" class="dvs__row">
@@ -463,7 +494,7 @@ const progress = computed(() => {
   font-size: var(--mp-fontSize-16);
   line-height: var(--mp-lineHeight-normal);
   text-align: center;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 .dvs__examples {
@@ -472,6 +503,13 @@ const progress = computed(() => {
   align-items: center;
   gap: var(--mp-space-8);
   margin-top: var(--mp-space-20);
+}
+
+.dvs__else {
+  margin: var(--mp-space-32) 0 0;
+  color: var(--dv-text-secondary);
+  font-size: var(--mp-fontSize-14);
+  text-align: center;
 }
 
 /* Da Vinci's own suggestion pill (MpDaVinciBot). A choice is a sentence at times: it wraps, and grows with its words. */

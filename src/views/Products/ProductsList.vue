@@ -13,6 +13,7 @@ import { parseDecimal } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
 import { notBuyable } from '@/storefront/catalog'
 import { useToast } from '@/composables/useToast'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import { useStockApproval } from '@/composables/useStockApproval'
 import { madeFromParts } from '@/commerce/webOrderStock'
@@ -91,7 +92,8 @@ const publishStatusFilter = computed({
 })
 
 const collectionOptions = computed(() => extras.collections.map((c) => c.title))
-const vendorOptions = computed(() => Array.from(new Set(store.products.map((p) => p.vendor))).sort())
+const { products } = useAccountRecords(accountId)
+const vendorOptions = computed(() => Array.from(new Set(products.value.map((p) => p.vendor))).sort())
 const channelOptions = computed(() => {
   const names = salesChannels.channelsForAccount(accountId.value).map((c) => c.name)
   return names.length ? names : ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
@@ -140,7 +142,7 @@ function removeFilter(key: string) {
 const activeView = ref<string>('all')
 
 const viewTabs = computed(() => [
-  { label: 'All', key: 'all', count: store.products.length },
+  { label: 'All', key: 'all', count: products.value.length },
   ...store.productViews.map((v) => ({ label: v.name, key: String(v.id) })),
 ])
 
@@ -182,7 +184,7 @@ function deleteView(view: ProductView) {
 const filteredProducts = computed(() => {
   const f = filters.value
   const term = search.value.trim().toLowerCase()
-  return store.products.filter((p) => {
+  return products.value.filter((p) => {
     if (term && !p.name.toLowerCase().includes(term) && !p.sku.toLowerCase().includes(term)) return false
     if (f.publishStatus.length && !f.publishStatus.includes(p.publishStatus)) return false
     if (f.collections.length && !p.collections.some((c) => f.collections.includes(c))) return false
@@ -298,7 +300,7 @@ const bulkKind = ref<BulkKind>('category')
 const bulkValue = ref('')
 
 const bulkCopy: Record<BulkKind, { title: string; label: string; options: () => string[] }> = {
-  category: { title: 'Edit category', label: 'Category', options: () => Array.from(new Set(store.products.map((p) => p.category))).sort() },
+  category: { title: 'Edit category', label: 'Category', options: () => Array.from(new Set(products.value.map((p) => p.category))).sort() },
   collection: { title: 'Edit collection', label: 'Collection', options: () => collectionOptions.value },
   // What a marketplace lists is chosen in Marketplace Maximizer, not on the product.
   channel: {
@@ -345,7 +347,7 @@ const exportFileName = ref('')
 const currentPageProducts = computed(() =>
   filteredProducts.value.slice((page.value - 1) * ITEMS_PER_PAGE, page.value * ITEMS_PER_PAGE),
 )
-const selectedProducts = computed(() => store.products.filter((p) => selected.value.includes(p.id)))
+const selectedProducts = computed(() => products.value.filter((p) => selected.value.includes(p.id)))
 
 /** `Product_Export_2026-08-29` — UAT's own default garbles the month; this doesn't. */
 function defaultExportName() {
@@ -367,7 +369,7 @@ const exportRows = computed<Product[]>(() => {
     case 'current': return currentPageProducts.value
     case 'selected': return selectedProducts.value
     case 'search': return filteredProducts.value
-    default: return store.products
+    default: return products.value
   }
 })
 
@@ -411,7 +413,7 @@ onMounted(() => {
   const key = Array.isArray(flash) ? flash[0] : flash
   if (key && flashMessages[key]) {
     // The wizards name the product they saved, so the message can say where shoppers find it.
-    const saved = store.products.find((p) => p.id === Number(route.query.product))
+    const saved = products.value.find((p) => p.id === Number(route.query.product))
     const link = saved ? productStores.storefrontLink(saved) : null
     if (link) {
       toast.success(`${flashMessages[key]!}. Shoppers can see it in ${link.storeName}.`, {
@@ -431,7 +433,7 @@ onMounted(() => {
     <MpPageHeader
       eyebrow="Commerce"
       title="Products"
-      :subtitle="`${filteredProducts.length} of ${store.products.length} products`"
+      :subtitle="`${filteredProducts.length} of ${products.length} products`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="openExport">Export</v-btn>
@@ -676,7 +678,7 @@ onMounted(() => {
         <template #default="{ labelId }">
           <v-radio-group v-model="exportScope" hide-details :aria-labelledby="labelId">
             <v-radio :label="`Current page (${currentPageProducts.length})`" value="current" />
-            <v-radio :label="`All products (${store.products.length})`" value="all" />
+            <v-radio :label="`All products (${products.length})`" value="all" />
             <v-radio :label="`Selected products (${selected.length})`" value="selected" :disabled="selected.length === 0" />
             <v-radio :label="`Products matching your filters (${filteredProducts.length})`" value="search" :disabled="!isFiltering" />
           </v-radio-group>

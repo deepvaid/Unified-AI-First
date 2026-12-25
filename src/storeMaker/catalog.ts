@@ -174,6 +174,9 @@ export function findProduct(items: readonly CatalogItem[], words: string): Catal
 /** Words of someone talking, not of a product: "I have no idea yet", "what is the weather like". */
 const TALK = /\b(i|you|me|what|which|why|how|when|where|who|idea|ideas|know|think|sure|maybe|later|yet|help|question|love|hate|nothing|anything|something|none|no|not|please|thanks|weather|do|does|did|will|hmm+|hm|um+|uh|well|wow|cool|oh)\b/i
 
+/** Someone changing a price, not naming a product: "bump the bowl up to 36", "make mugs $30". */
+const CHANGING = /\b(?:to|up|down|bump|raise|lower|make|set|put|change|lift|drop|keep|price|sell)\b/i
+
 /** Words about how the shop looks: no product, unless they come with a price ("lighter, $5"). */
 const LOOKS_TALK = /\b(colou?rs|bold(?:er)?|calm(?:er)?|darker|lighter|brighter|warmer|cooler|brand|logo|fonts?|look|looks)\b/i
 /** Shops where a colour's name is a taste: "lime" is not a lime-green tablet. */
@@ -281,6 +284,8 @@ export function readCatalog(message: string, items: readonly CatalogItem[], cont
   const question = /\?\s*$/.test(text)
   /** Products named without a price yet: "mugs, bowls and vases at $28 each" prices all three. */
   let waiting: CatalogItem[] = []
+  /** Da Vinci's own products the merchant said more about: theirs now, and the rest of the start stays. */
+  const madeTheirs: string[] = []
   /** "$14 each", said before the products it is for. */
   let forAll: number | null = null
   /** "Small $18, large $32" of soy candles: a small one is a Small Soy Candle. */
@@ -357,6 +362,11 @@ export function readCatalog(message: string, items: readonly CatalogItem[], cont
     }
 
     if (item) {
+      // Da Vinci's own start says "Lamp"; "table lamps are $120" says which, in the merchant's words.
+      if (item.guess && named && noun.split(' ').length > item.name.split(' ').length && !CHANGING.test(raw) && !noun.split(' ').some((word) => SMALL_WORDS.test(word))) {
+        Object.assign(item, { name: nameFor(noun), art: shapeFor(noun, context.kind) })
+        madeTheirs.push(item.id)
+      }
       item.guess = false
       inThisMessage.push(item)
       if (option) {
@@ -400,6 +410,7 @@ export function readCatalog(message: string, items: readonly CatalogItem[], cont
   // Da Vinci's own start gives way to the products the merchant names instead, and is theirs once they add to it.
   if (adding || removing) list.forEach((item) => { item.guess = false })
   else if (result.added.length) list = list.filter((item) => !item.guess)
+  result.added.unshift(...madeTheirs)
   result.items = list
   return result
 }
