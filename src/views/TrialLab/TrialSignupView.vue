@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
+import TrialStartForm from '@/components/triallab/TrialStartForm.vue'
 import { validatePassword, validateWorkEmail } from '@/stores/trialLabData'
 import { useTrialRun } from './useTrialRun'
 import { stepLabelsFor } from './trialLabSteps'
 
 /**
- * Signup. Minimal (A–D): work email + password only. Classic (E, the control):
+ * Signup. Live (F, at `/signup`): email, country and company (TrialStartForm); the
+ * password comes after the email's link. Minimal (A–D): work email + password only. Classic (E, the control):
  * the conventional one-page form — first/last name, work email, company,
  * website, password — matching today's public baseline. The password never
  * leaves this component: it lives in a local ref and is cleared after the
@@ -35,15 +38,23 @@ const lastNameError = computed(() => (submitted.value && classic.value && !lastN
 const companyError = computed(() => (submitted.value && classic.value && !company.value.trim() ? 'Company name is required' : ''))
 const steps = computed(() => stepLabelsFor(config.value, family.value))
 
+const route = useRoute()
+const fromCurrent = computed(() => route.query.app === 'current')
 onMounted(() => {
   store.ensureRun(variant.value)
   arrive('signup')
 })
 
+/** The account opens in the app whose address the form was sent from. */
+function noteApp() {
+  store.ensureRun(variant.value).opensIn = fromCurrent.value ? 'current' : undefined
+}
+
 async function submit() {
   submitted.value = true
   if (emailError.value || passwordError.value || firstNameError.value || lastNameError.value || companyError.value) return
   submitting.value = true
+  noteApp()
   try {
     await new Promise(r => setTimeout(r, 500))
     const result = store.completeSignup(variant.value, email.value)
@@ -63,6 +74,18 @@ async function submit() {
   }
 }
 
+/** The live flow's form: the email, and the company the workspace is named after. The password comes after the email. */
+async function start(form: { email: string; company: string }) {
+  submitting.value = true
+  noteApp()
+  await new Promise(r => setTimeout(r, 500))
+  existing.value = store.completeSignup(variant.value, form.email) === 'existing'
+  submitting.value = false
+  if (existing.value) return
+  if (workspace.value) store.renameWorkspace(variant.value, workspace.value.id, form.company)
+  await advanceFrom('signup', true)
+}
+
 function resumeExisting() {
   // Existing-account guidance: resume rather than create a second workspace.
   store.setScenario(variant.value, 'existingAccount', false)
@@ -71,12 +94,14 @@ function resumeExisting() {
 </script>
 
 <template>
-  <div class="tl-stage">
+  <TrialStartForm v-if="config.signupForm === 'live'" :existing="existing" :submitting="submitting" :sign-in="fromCurrent ? '/current' : undefined" @submit="start" @resume="resumeExisting" />
+
+  <div v-else class="tl-stage">
     <MpWizardSteps :steps="steps" :current="1" class="tl-stage__steps" />
 
     <v-card flat border rounded="lg" class="tl-stage__card" :class="{ 'tl-stage__card--wide': classic }">
       <h1 class="tl-stage__title">Start your free trial</h1>
-      <p class="tl-stage__lede">14 days · Marketing, Commerce and Service Cloud · no credit card.</p>
+      <p class="tl-stage__lede">14 days · Marketing, Commerce, Merchandising and Service Cloud · no credit card.</p>
 
       <MpAlert v-if="existing" tone="info" title="An account already exists for this email" class="mb-4">
         Sign in to pick up where you left off — we won’t create a second workspace.

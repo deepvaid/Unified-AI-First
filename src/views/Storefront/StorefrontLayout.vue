@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, provide, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -27,16 +27,21 @@ import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
 import { checkoutLookVars, shownExpress } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { STORE_SHOWN, inStoreFrame, isLookAt } from '@/storeMaker/frame'
+import { useStoreChangesStore } from '@/stores/useStoreChanges'
+import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import { useDemoStores } from '@/stores/useDemoStores'
 import StorefrontHeader from './StorefrontHeader.vue'
+import StorefrontHome from './StorefrontHome.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
 import { useCheckoutSettings } from './storefrontCheckoutSettings'
 import { storefrontTrade } from './storefrontTrade'
 import { announce } from './storefrontAnnouncer'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 
 // A Maropost web store as its shoppers see it — full page, no admin chrome. Opened
 // from Themes › Show store and the store editor's View store. It draws the store's
@@ -52,6 +57,7 @@ import { announce } from './storefrontAnnouncer'
 // transfer, and has their cart kept at those prices.
 
 const route = useRoute()
+const router = useRouter()
 const salesChannels = useSalesChannelsStore()
 const themes = useStoreThemesStore()
 const storefronts = useStorefrontStore()
@@ -74,7 +80,39 @@ function link(href: string): string {
 }
 
 const channel = computed(() => found.value!)
-const theme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
+// A store Da Vinci made is not open until its merchant opens it. Until then shoppers read that it is opening
+// soon; the frame beside the conversation shows all of it, and on an open store the draft: the theme's, and
+// the products, name and pages laid over this page's own copy (useStoreChanges).
+const inDaVinciFrame = inStoreFrame()
+const root = ref<HTMLElement | null>(null)
+if (inDaVinciFrame) {
+  const accountId = String(route.params.accountId)
+  useStoreChangesStore().follow(channelId.value, () => useStoreMakerStore().briefs(accountId).find((brief) => brief.store?.channelId === channelId.value))
+  // The part of the page a change was made in, asked for by the page around the frame.
+  const onAsked = async (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent || !isLookAt(event.data)) return
+    const { section } = event.data
+    if (section.startsWith('/')) return void router.push(link(section))
+    if (route.name !== 'StorefrontHome') await router.push({ name: 'StorefrontHome', params: { accountId, channelId: channelId.value } })
+    // The change itself comes by the browser's storage, a moment after this: a new part is not on the page yet.
+    const find = () => root.value?.querySelector(`[data-section="${CSS.escape(section)}"]`)
+    for (let tries = 0; tries < 20 && section !== 'top' && section !== 'bottom' && !find(); tries++) await new Promise((resolve) => setTimeout(resolve, 50))
+    const box = find()?.getBoundingClientRect()
+    const page = document.documentElement
+    const top = section === 'top' ? 0 : section === 'bottom' ? page.scrollHeight : box ? window.scrollY + box.top - Math.max(80, (window.innerHeight - box.height) / 2) : null
+    // Not scrollIntoView: that would scroll the page around the frame as well.
+    if (top !== null) window.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+  onMounted(() => {
+    window.addEventListener('message', onAsked)
+    // After the draft is laid over the store, which waits for this page's copy of it.
+    setTimeout(() => window.parent.postMessage(STORE_SHOWN, window.location.origin), 50)
+  })
+  onBeforeUnmount(() => window.removeEventListener('message', onAsked))
+}
+const unopened = computed(() => !!found.value?.webStore?.unopened && !inDaVinciFrame)
+const ownTheme = computed(() => (found.value ? (inDaVinciFrame ? themes.themeForChannel(found.value.id) : themes.publishedThemeFor(found.value.id)) : undefined))
+const theme = computed(() => (unopened.value ? undefined : ownTheme.value))
 const chrome = computed(() => storefronts.chromeFor(channel.value))
 const currency = computed(() => found.value?.webStore?.currency ?? maropay.account?.currency ?? 'USD')
 // Kronor are shown whole ("586 kr" for 585,90): only the display is rounded, the order keeps the exact amount.
@@ -104,6 +142,19 @@ function offerFor(amount: Money) {
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.
 const campaignMessage = computed(() => activeCampaign(useStoreCampaignsStore().campaigns, channelId.value)?.offer?.message.trim() ?? '')
+
+// A visit is one session on the store's Merchandising package, however many pages it opens: once per tab.
+const merchandising = useMerchandisingStore()
+watch(channelId, (id) => {
+  const key = `mp.storefront.session.${id}`
+  try {
+    if (!id || sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, '1')
+  } catch {
+    return
+  }
+  merchandising.countSession(id)
+}, { immediate: true })
 
 // Search is Merchandise Cloud's: a store has it once it is connected (canSearch, the rule the admin's previews share).
 const searchable = computed(() => canSearch(found.value, useCommerceStore().products))
@@ -172,7 +223,7 @@ const chatbot = computed(() => (demo.value ? chatbots.onStorefront(channelId.val
 // On the checkout, the look the store's checkout builder gives it (its Background layer) goes
 // over the theme's: only what the merchant set there, so the rest stays the theme's.
 const themeVars = computed(() => ({
-  ...storefrontThemeVars(theme.value?.styles),
+  ...storefrontThemeVars(ownTheme.value?.styles),
   ...storefrontControlVars(theme.value?.styles),
   ...(minimal.value ? checkoutLookVars(checkoutSettings.value.look) : {}),
 }))
@@ -182,24 +233,27 @@ const themeVars = computed(() => ({
   <!-- A store is drawn in its theme's colours whatever the merchant's app is set to: the app's own
        parts in it (fields, rows, drawers and dialogs) stay light too. -->
   <v-theme-provider v-if="found" theme="maropostLight">
-    <div class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
+    <div ref="root" class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
       <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
       <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
-      <StorefrontHeader :torqline="torqline" />
+      <StorefrontHome v-if="unopened" class="sf-body" />
+      <template v-else>
+        <StorefrontHeader :torqline="torqline" />
 
-      <div class="sf-body">
-        <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
-        <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
-        <RouterView />
-      </div>
+        <div class="sf-body">
+          <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
+          <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
+          <RouterView />
+        </div>
 
-      <StorefrontFooter />
+        <StorefrontFooter />
 
-      <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
-      <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
+        <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
+        <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
 
-      <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
-      <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
+        <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
+        <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
+      </template>
     </div>
   </v-theme-provider>
 

@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import {
   useOnboardingStore,
   type OnboardingTask,
@@ -72,7 +73,7 @@ function isPause(text: string) {
 /** Questions about anything other than the setup itself pause the flow so the
  *  normal assistant (Gemini) can answer — same idiom as the campaign wizard. */
 function isOffTopic(text: string) {
-  if (/\b(setup|task|step|domain|tracking|list|contacts?|import|campaign|store|product|payments?|shipping|tax(es)?|theme|inbox|ticket)\b/i.test(text)) return false
+  if (/\b(setup|task|step|domain|tracking|list|contacts?|import|campaign|store|product|payments?|shipping|tax(es)?|theme|search|inbox|ticket)\b/i.test(text)) return false
   return /\?\s*$/.test(text.trim())
     || /^(what|how|why|when|where|who|which|can|could|is|are|show|tell)\b/i.test(text.trim())
 }
@@ -592,6 +593,12 @@ export function useDaVinciSetupOnboarding() {
     return guide.taskById(taskId)?.routeName ?? null
   }
 
+  /** Where the host goes for it: a task to its own page (search on the account's store), the rest by name. */
+  function destinationOf(action: string, routeName: string, accountId: string): RouteLocationRaw {
+    const task = action.startsWith('open-task:') ? guide.taskById(action.slice('open-task:'.length)) : undefined
+    return { ...(task ? (guide.taskTo(task) as { name: string }) : { name: routeName, params: { accountId } }), query: { source: 'davinci' } }
+  }
+
   /** Records the handoff + analytics; returns the route name for the host to push. */
   function markHandoff(action: string): string | null {
     const routeName = routeForAction(action)
@@ -640,6 +647,7 @@ export function useDaVinciSetupOnboarding() {
     consumePauseNotice,
     routeForAction,
     markHandoff,
+    destinationOf,
     onTaskAutoCompleted,
   }
 }

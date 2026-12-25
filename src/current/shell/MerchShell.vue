@@ -16,7 +16,10 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { CURRENT_ACCOUNT_ID, cur } from '../paths'
 import { RAIL_ROOT } from '../kit/railShell'
-import { WEB_STORES, storeDomain, webStore } from '../kit/stores'
+import MerchLocked from '@/components/merchandising/MerchLocked.vue'
+import MerchSessionBanner from '@/components/merchandising/MerchSessionBanner.vue'
+import { DEFAULTS_PAGES, includes, PAGE_FEATURES } from '@/plg/merchandising'
+import { useMerchStores } from '../kit/merchStores'
 import RailFrame from './RailFrame.vue'
 
 const MERCH_ROUTE = 'merchandise/:accountId/stores/:storeId'
@@ -46,9 +49,10 @@ const MENU: { title?: string; items: { label: string; icon: string; at: string }
 const route = useRoute()
 const router = useRouter()
 const accountId = computed(() => String(route.params.accountId ?? CURRENT_ACCOUNT_ID))
-const store = computed(() => webStore(route.params.storeId))
+const all = useMerchStores()
+const store = computed(() => all.value.find((entry) => entry.id === String(route.params.storeId)))
 const stores = computed(() => cur(`/merchandise/${accountId.value}/stores`))
-const storePath = (number: number, at: string) => `${stores.value}/${number}/${at}`
+const storePath = (id: string, at: string) => `${stores.value}/${id}/${at}`
 provide(RAIL_ROOT, { title: computed(() => 'Merchandising'), path: stores })
 
 // The target's screens show the store's own sales channel, and their links stay in the replica.
@@ -81,7 +85,7 @@ provideMerchLinks({
   channelId,
   // A page the first wave does not have opens the Overview.
   to: (name, params = {}, query) => ({
-    path: storePath(store.value?.number ?? 0, (PAGES[name] ?? 'home').replace(/:(\w+)/g, (_, key: string) => params[key] ?? '')),
+    path: storePath(store.value?.id ?? '', (PAGES[name] ?? 'home').replace(/:(\w+)/g, (_, key: string) => params[key] ?? '')),
     query,
   }),
 })
@@ -93,23 +97,34 @@ const covers = (at: string) => names.filter((name) => {
 })
 const MATCH = new Map(MENU.flatMap((group) => group.items.map((item) => [item.at, covers(item.at)])))
 
+// What the store's package leaves out has a crown in the menu, and its page gives way to what has it
+// (as MerchandisingLayout does in the target app). The replica's own stores have everything.
+const TARGET_OF = new Map(Object.entries(PAGES).map(([name, at]) => [`cur:${MERCH_ROUTE}/${at}`, name]))
+const lockedFeature = (name: string | undefined) => {
+  const feature = name ? PAGE_FEATURES[name] : undefined
+  return feature && !includes(merchandising.planFor(channelId.value), feature) ? feature : null
+}
+const page = computed(() => TARGET_OF.get(String(route.name)))
+const locked = computed(() => lockedFeature(page.value))
+const defaultsPage = computed(() => DEFAULTS_PAGES[page.value ?? ''])
+
 const groups = computed(() => MENU.map((group) => ({
   title: group.title,
   items: group.items.map((item) => ({
     slug: item.at,
     label: item.label,
     icon: item.icon,
-    to: storePath(store.value?.number ?? 0, item.at),
+    to: storePath(store.value?.id ?? '', item.at),
     match: MATCH.get(item.at),
+    locked: !!lockedFeature(TARGET_OF.get(`cur:${MERCH_ROUTE}/${item.at}`)),
   })),
 })))
 
-const host = (url: string) => url.replace(/^https?:\/\//, '')
-const others = computed(() => WEB_STORES.filter((s) => s !== store.value).map((s) => ({ id: String(s.number), label: s.title, caption: host(storeDomain(s)), icon: 'store' })))
+const others = computed(() => all.value.filter((s) => s.id !== store.value?.id).map((s) => ({ id: s.id, label: s.title, caption: s.domain, icon: 'store' })))
 /** The same section of the other store; a rule being edited is the first store's own, so it goes to the list. */
 function switchTo(id: string) {
   const here = MENU.flatMap((group) => group.items).find((item) => MATCH.get(item.at)?.includes(String(route.name)))
-  router.push(storePath(Number(id), here?.at ?? 'home'))
+  router.push(storePath(id, here?.at ?? 'home'))
 }
 </script>
 
@@ -120,7 +135,7 @@ function switchTo(id: string) {
         ariaLabel="Merchandising navigation"
         :back-to="stores"
         back-label="Switch to main"
-        :identity="{ name: store.title, caption: host(storeDomain(store)), icon: 'store' }"
+        :identity="{ name: store.title, caption: store.domain, icon: 'store' }"
         :switcher-options="others"
         switcher-label="Switch store"
         :groups="groups"
@@ -128,7 +143,17 @@ function switchTo(id: string) {
       />
     </template>
     <!-- A store's page is that store's: switching store starts it afresh. -->
-    <div :key="store.number"><slot /></div>
+    <div :key="store.id">
+      <MerchSessionBanner class="mb-5" />
+      <MerchLocked
+        v-if="locked"
+        :feature="locked"
+        :title="defaultsPage ? 'Default merchandising' : undefined"
+        :kept="merchandising.keptOf(defaultsPage ?? [locked], channelId)"
+        :heading-level="1"
+      />
+      <slot v-else />
+    </div>
   </RailFrame>
   <v-card v-else flat border rounded="lg">
     <MpEmptyState icon="store" title="Store not found" description="There is no store with this number." action-label="Merchandising stores" :heading-level="1" @action="router.push(stores)" />

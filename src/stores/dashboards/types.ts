@@ -235,6 +235,7 @@ export interface DashboardWidgetDraft {
 /** Why a draft can't be added to its dashboard (`addWidgetBlocker`). */
 export type DashboardWidgetBlocker =
   | { reason: 'missing-dashboard' }
+  | { reason: 'starter-dashboard' }
   | { reason: 'dashboard-full'; limit: number; dashboardName: string }
   | { reason: 'unsupported'; metricLabel: string }
 

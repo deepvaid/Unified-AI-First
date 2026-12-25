@@ -28,6 +28,7 @@ import {
   type ConnectedCloud,
 } from '@/stores/useSalesChannels'
 import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
+import { usePlgStore } from '@/stores/usePlg'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -45,6 +46,8 @@ import { earlierLookMessage } from '@/storefront/demoStores/summary'
 import { launchChecklist, setupProgress as storeSetupProgress, setupSteps } from '@/storefront/storeLaunch'
 import type { LaunchStepId, LaunchTarget } from '@/storefront/storeLaunch'
 import { useStoreLaunchStore } from '@/stores/useStoreLaunch'
+import { useStoreMakerStore } from '@/stores/useStoreMaker'
+import { isMadeId } from '@/storeMaker/madeStores'
 import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { noMethodShows } from '@/storefront/checkoutSettings'
 import { formatStorePrice } from '@/storefront/price'
@@ -136,6 +139,7 @@ interface CrossSellFeature {
 }
 
 const route = useRoute()
+const plg = usePlgStore()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
 const retailStore = useRetailStore()
@@ -401,10 +405,16 @@ watch(channelId, (id) => {
 
 const storeSetupSteps = computed(() => {
   const web = channel.value?.webStore
-  if (!web || !createdStore.value) return []
+  // One Da Vinci made was built in front of the merchant: it has nothing left to set up here.
+  if (!web || !createdStore.value || isMadeId(web.blueprint?.original)) return []
   const original = web.blueprint?.original
   return setupSteps({ merchandise: web.merchandiseConnected, theme: original ? demoStoreFor(original).card.name : null, domain: web.domain })
 })
+/** A store Da Vinci made that is not open yet: the conversation it was made in, where Launch is. Null once that was deleted. */
+const makerBrief = computed(() => (channel.value?.webStore ? useStoreMakerStore().briefs(accountId.value).find((brief) => brief.store?.channelId === channelId.value) ?? null : null))
+function openMadeStore(): void {
+  if (channel.value && salesChannelsStore.openStore(channelId.value)) toast.success(`${channel.value.name} is open`, { action: { label: 'Show store', onClick: viewStore } })
+}
 const settingUp = ref(false)
 watch(channelId, () => {
   const current = channel.value
@@ -470,7 +480,7 @@ const activityItems = computed<ActivityItem[]>(() => {
       ...(channelTheme.value
         ? [{ id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(lastPublished.value), color: 'primary' } satisfies ActivityItem]
         : []),
-      { id: 'created', icon: 'store', title: 'Store created', meta: original ? `A copy of ${demoStoreFor(original).card.name}` : 'A blank store', time: formatRelative(current.createdAt), color: 'commerce' } satisfies ActivityItem,
+      { id: 'created', icon: 'store', title: 'Store created', meta: isMadeId(original) ? 'Made with Da Vinci' : original ? `A copy of ${demoStoreFor(original).card.name}` : 'A blank store', time: formatRelative(current.createdAt), color: 'commerce' } satisfies ActivityItem,
     ]
   }
 
@@ -860,6 +870,13 @@ function runAction(target: ProductTarget) {
       />
 
       <template v-else>
+      <MpAlert v-if="channel.webStore?.unopened" tone="info" live="off" title="This store isn’t open yet" class="mb-4">
+        Shoppers who find it read that it is opening soon.
+        <template #actions>
+          <v-btn v-if="makerBrief" variant="outlined" size="small" :to="{ name: 'DaVinciStore', params: { accountId, briefId: makerBrief.id } }">Go on with Da Vinci</v-btn>
+          <v-btn v-else variant="outlined" size="small" @click="openMadeStore">Open the store</v-btn>
+        </template>
+      </MpAlert>
       <section v-if="activeTab === 'overview'" id="sc-tab-panel" class="sc-tab-panel" role="tabpanel">
         <StoreDay v-if="!isWebStore" :location-ids="sellingLocationIds" @pick="openLocations" />
 
@@ -880,9 +897,10 @@ function runAction(target: ProductTarget) {
           <MpWidgetCard
             v-if="isWebStore"
             title="Your storefront"
-            :subtitle="noTheme ? 'No theme yet' : unpublishedChanges ? 'Live, with unpublished changes in the theme builder' : channel.webStore?.domain"
+            :subtitle="noTheme ? 'No theme yet' : channel.webStore?.unopened ? 'As shoppers will see it' : unpublishedChanges ? 'Live, with unpublished changes in the theme builder' : channel.webStore?.domain"
           >
             <template v-if="channel.webStore?.domain && !noTheme" #actions>
+              <v-btn v-if="makerBrief && !channel.webStore?.unopened" size="small" variant="text" color="primary" prepend-icon="sparkles" :to="{ name: 'DaVinciStore', params: { accountId, briefId: makerBrief.id } }">Change with Da Vinci</v-btn>
               <v-btn size="small" variant="text" color="primary" prepend-icon="copy" @click="copyValue(`https://${channel.webStore?.domain}`, 'Store URL')">Copy link</v-btn>
             </template>
             <MpEmptyState
@@ -1153,6 +1171,7 @@ function runAction(target: ProductTarget) {
         :consequences="[
           'Its products, theme, pages, campaigns, search rules and chatbot are deleted.',
           'Orders placed on it stay.',
+          ...(plg.active.merchandising?.[channel.id] ? ['Its Merchandising package ends.'] : []),
           'This can’t be undone.',
         ]"
         confirm-label="Delete store"

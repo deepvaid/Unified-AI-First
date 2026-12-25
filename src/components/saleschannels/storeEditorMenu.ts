@@ -25,6 +25,8 @@ export const STORE_EDITOR_ITEMS: StoreEditorItem[] = [
   { slug: 'payments', label: 'Payments', icon: 'wallet', routeName: 'StorePayments', match: ['StorePayments', 'StorePaymentsMaropay'] },
   { slug: 'chatbot', label: 'Chatbot', icon: 'bot-message-square', routeName: 'StoreChatbot', match: ['StoreChatbot'] },
   { slug: 'trade', label: 'Business accounts', icon: 'briefcase-business', routeName: 'StoreTradeAccounts', match: ['StoreTradeAccounts'] },
+  // Shown for a store that takes bookings, or has some (StoreEditorSidebar).
+  { slug: 'bookings', label: 'Bookings', icon: 'calendar-check', routeName: 'StoreBookings', match: ['StoreBookings'] },
 ]
 
 /** Section root for the current route — used by the store switcher to land on the same section. */

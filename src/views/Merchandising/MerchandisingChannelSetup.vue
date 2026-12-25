@@ -9,6 +9,7 @@ import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { catalogFor } from '@/storefront/catalog'
+import { canApplyTheme } from '@/storefront/demoStores'
 import { channelDomain, formatSyncTime, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
@@ -31,7 +32,7 @@ function checkSync() {
   if (!healthy.value) return reviewConnection()
   // On a store shown to prospects the check is a sync of its own, dated now.
   if (demo.value) salesChannels.connectMerchandising(accountId.value, channelId.value)
-  const count = catalogFor(useCommerceStore().products, channelId.value).length
+  const count = catalogFor(useCommerceStore().products, channelId.value, canApplyTheme(channel.value)).length
   notice.value = `${count} ${count === 1 ? 'product is' : 'products are'} in sync.`
 }
 

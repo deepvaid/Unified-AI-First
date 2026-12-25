@@ -239,6 +239,13 @@ export const useAccountsStore = defineStore('accounts', () => {
     persistCustomAccounts()
   }
 
+  /** Takes in the accounts another tab has made since this one was opened. */
+  function catchUp() {
+    const here = new Set(known.value.map(a => a.id))
+    const missing = readStoredCustomAccounts().filter(a => !here.has(a.id))
+    if (missing.length) known.value = [...known.value, ...missing]
+  }
+
   /** Edits a self-created account in place (name, initials, owner). Seed accounts are immutable. */
   function updateAccount(id: string, patch: Partial<Pick<Account, 'name' | 'initials' | 'owner'>>) {
     if (DEFAULT_ACCOUNTS.some(d => d.id === id)) return
@@ -268,5 +275,5 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
   })
 
-  return { accounts, activeId, activeAccount, canManage, signedUp, trialEnded, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
+  return { accounts, activeId, activeAccount, canManage, signedUp, trialEnded, hasSubscription, hasAnySubscription, followPlans, switchTo, catchUp, addAccount, updateAccount, removeAccount }
 })

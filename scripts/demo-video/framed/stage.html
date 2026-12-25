@@ -1,0 +1,327 @@
+<!doctype html>
+<!--
+  The picture of a framed film, one frame at a time: picture.mjs opens this page, calls `draw(second)`
+  and takes a picture of it. Everything on it is worked out from that second and from cut.json, so any
+  frame can be drawn on its own, and several pages can draw parts of the film at once.
+-->
+<meta charset="utf-8">
+<title>Stage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..900&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; font-family: Inter, system-ui, sans-serif; font-optical-sizing: auto; -webkit-font-smoothing: antialiased }
+  .layer { position: absolute; inset: 0; overflow: hidden }
+  /* Light from the upper left, as on Da Vinci's own page: the backdrop is flat color, never a flat fill. */
+  .light { background: radial-gradient(1200px 900px at 18% 8%, rgb(255 255 255 / .2), transparent 70%), radial-gradient(1300px 900px at 88% 104%, rgb(0 0 0 / .16), transparent 70%) }
+  .page { background: radial-gradient(900px 760px at 12% 10%, #efe6fd, transparent 72%), radial-gradient(1000px 800px at 92% 96%, #dfe9fd, transparent 72%), radial-gradient(700px 560px at 58% 40%, #eefaf9, transparent 74%), #fff }
+  .device { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform }
+  .device canvas { display: block; width: 100%; height: 100% }
+  .screen { position: absolute; inset: 0; overflow: hidden; background: #fff }
+  .window { width: 1280px; height: 760px }
+  .window .screen { border-radius: 14px }
+  .window::before { content: ''; position: absolute; inset: -9px; border-radius: 23px; background: rgb(255 255 255 / .26); box-shadow: 0 2px 6px rgb(10 14 40 / .12), 0 40px 90px rgb(10 14 40 / .32) }
+  .phone { width: 390px; height: 760px }
+  .phone .screen { border-radius: 40px }
+  .phone::before { content: ''; position: absolute; inset: -11px; border-radius: 51px; background: #14131a; box-shadow: 0 2px 6px rgb(10 14 40 / .2), 0 44px 90px rgb(10 14 40 / .38) }
+  .word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; letter-spacing: -.06em; line-height: 1; white-space: pre }
+  .word span { display: inline-block; overflow: clip; overflow-clip-margin: 0; padding: .08em .05em .2em; margin: -.08em -.05em -.2em }
+  .word b { display: inline-block; font-weight: inherit; will-change: transform }
+  .orb { position: absolute; color: #fff }
+  #pointer { position: absolute; left: 0; top: 0; width: 34px; height: 34px; filter: drop-shadow(0 3px 5px rgb(0 0 0 / .3)) }
+  #touch { position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgb(20 19 26 / .26); border: 2px solid rgb(255 255 255 / .75) }
+  #ring { position: absolute; left: 0; top: 0; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 5px solid #0071a8 }
+  #end { text-align: center }
+  #end h1 { position: absolute; left: 0; right: 0; top: 560px; font-weight: 400; font-size: 132px; letter-spacing: -.045em; line-height: 1.1; color: #14130f }
+  #end h1 span { color: #3d5a96 }
+  #end p { position: absolute; left: 0; right: 0; top: 790px; font-weight: 700; font-size: 38px; letter-spacing: -.02em; color: #14130f }
+</style>
+<div id="back"></div>
+<div id="behind" class="layer"></div>
+<div id="cards"></div>
+<div id="devices" class="layer" style="overflow: visible"></div>
+<div id="hands" class="layer">
+  <div id="ring"></div><div id="touch"></div>
+  <svg id="pointer" viewBox="0 0 26 26"><path d="M3 2l17 9.6-7.3 1.9-2.5 7.2z" fill="#14131a" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+</div>
+<div id="end" class="layer" hidden></div>
+<script type="module">
+import { createMarkOrb } from '/dv-orb/dv-orb-mark.js'
+
+const cut = await (await fetch('/__raw/cut.json')).json()
+const takes = Object.fromEntries(await Promise.all([...new Set(cut.shots.map((shot) => shot.take))].map(async (name) => [name, await (await fetch(`/__raw/${name}/take.json`)).json()])))
+const $ = (id) => document.getElementById(id)
+const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value))
+const part = (at, from, to) => clamp((at - from) / (to - from))
+const mix = (a, b, share) => a + (b - a) * share
+const ease = {
+  inOut: (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2),
+  out: (x) => (x >= 1 ? 1 : 1 - 2 ** (-10 * x)),
+  in: (x) => x ** 3,
+  soft: (x) => x * x * (3 - 2 * x),
+}
+const make = (parent, className, tag = 'div') => parent.appendChild(Object.assign(document.createElement(tag), { className }))
+
+// A fine grain over the backdrop, or its soft light shows as rings once the film is compressed.
+const grain = Object.assign(document.createElement('canvas'), { width: 512, height: 512 })
+const dots = grain.getContext('2d').createImageData(512, 512)
+for (let index = 0, seed = 11; index < dots.data.length; index += 4) {
+  seed = (seed * 16807) % 2147483647
+  dots.data.fill(seed % 2 ? 255 : 0, index, index + 3)
+  dots.data[index + 3] = (seed >> 8) % 13
+}
+grain.getContext('2d').putImageData(dots, 0, 0)
+
+// ── The backdrop: one color at a time, each let in by a wipe from below or a circle that opens ──
+const colors = cut.colors.map((color, index) => {
+  const element = make($('back'), `layer ${color.page ? 'page' : ''}`)
+  if (!color.page) element.style.backgroundColor = color.color
+  if (!color.page) make(element, 'layer light')
+  make(element, 'layer').style.backgroundImage = `url(${grain.toDataURL()})`
+  return { ...color, element, until: cut.colors[index + 1]?.at ?? cut.seconds }
+})
+function drawColors(at) {
+  for (const { element, at: from, until, bloom } of colors) {
+    const on = at >= from - 0.4 && at < until + 0.9
+    element.hidden = !on
+    if (!on) continue
+    if (from <= 0) element.style.clipPath = 'none'
+    else if (bloom) element.style.clipPath = `circle(${ease.soft(part(at, from, from + 0.75)) * 2300}px at ${bloom[0]}px ${bloom[1]}px)`
+    else {
+      const up = ease.inOut(part(at, from - 0.4, from + 0.08))
+      const top = mix(1090, -260, up)
+      const bow = Math.sin(Math.PI * up) * 190
+      element.style.clipPath = up >= 1 ? 'none' : `path('M0 ${top + bow} Q960 ${top - bow} 1920 ${top + bow} L1920 1700 L0 1700 Z')`
+    }
+  }
+}
+
+// ── Words: each letter rises from its own line, and leaves the same way ──
+function wordOf(parent, { text, size, ink, weight }) {
+  const element = make(parent, 'word')
+  Object.assign(element.style, { fontSize: `${size}px`, color: ink, fontWeight: weight ?? 700 })
+  const letters = [...text].map((letter) => {
+    const letterBox = make(element, '', 'span')
+    const inner = make(letterBox, '', 'b')
+    inner.textContent = letter === ' ' ? '\u00a0' : letter
+    return inner
+  })
+  return { element, letters }
+}
+function moveLetters({ letters }, at, from, to, starts) {
+  for (const [index, letter] of letters.entries()) {
+    const start = starts?.[index] ?? from + index * 0.022
+    const came = ease.out(part(at, start - 0.06, start + 0.5))
+    const left = ease.in(part(at, to - 0.42 + index * 0.012, to - 0.12 + index * 0.012))
+    letter.style.transform = `translateY(${(1 - came) * 118 - left * 118}%) rotate(${(1 - came) * 7}deg)`
+  }
+}
+const cards = cut.cards.map((card) => {
+  const element = make($('cards'), 'layer')
+  const orb = make(element, 'orb', 'canvas')
+  // Drawn small and shown large, so its dust is seen from across a room.
+  Object.assign(orb.style, { left: '680px', top: '260px', width: '560px', height: '560px', color: card.ink })
+  const word = wordOf(element, card)
+  // A card said in beats: each of its words lands on its own.
+  const starts = card.beats && [...card.text].map((_, index) => card.at + cut.beat * card.beats[card.text.slice(0, index).split(' ').length - 1] + (index - card.text.slice(0, index).lastIndexOf(' ') - 1) * 0.02)
+  return { ...card, element, word, starts, orb: still(orb) }
+})
+const behind = cut.behind.map((word) => ({ ...word, word: wordOf($('behind'), word) }))
+
+/** The orb Da Vinci has everywhere in the app, drawn for a moment and not by the clock. */
+function still(canvas) {
+  let orb
+  return (at, speed = 2.4) => {
+    if (!orb) {
+      orb = createMarkOrb(canvas, { speed: 1, reducedMotion: false })
+      orb.destroy()
+      orb.measure()
+      orb.color = getComputedStyle(canvas).color
+    }
+    orb.elapsed = at * 1000
+    orb.ringAngle = -(at * Math.PI * 2 * speed) / 30
+    orb.shimmerAngle = -(at * Math.PI * 2 * speed) / 21
+    orb.draw(false)
+  }
+}
+
+// ── The devices: a window or a phone, showing its take at the moment the cut asks for ──
+const shots = cut.shots.map((shot) => {
+  const element = make($('devices'), `device ${shot.on}`)
+  const screen = make(element, 'screen')
+  const canvas = make(screen, '', 'canvas')
+  const [width, height] = shot.on === 'phone' ? [390, 760] : [1280, 760]
+  canvas.width = width * 2
+  canvas.height = height * 2
+  return { ...shot, element, canvas, context: canvas.getContext('2d'), width, height, shown: -1, take: shot.take }
+})
+const last = (list, value) => {
+  let low = 0
+  let high = list.length - 1
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    if (list[middle] <= value) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+/** The second of the take shown at a second of the film. */
+function sourceAt(shot, at) {
+  const { time } = shot
+  if (at <= time[0][0]) return time[0][1]
+  for (let index = time.length - 1; index >= 0; index--) {
+    if (at < time[index][0]) continue
+    const next = time[index + 1]
+    return next && next[0] > time[index][0] ? mix(time[index][1], next[1], part(at, time[index][0], next[0])) : time[index][1] + (next ? 0 : at - time[index][0])
+  }
+}
+/** Where the camera is: the point of the device in the middle of the picture, and how much of it is as wide as the picture. */
+function cameraAt(camera, at) {
+  const index = Math.max(0, camera.findLastIndex((key) => key[0] <= at))
+  const a = camera[index]
+  const b = camera[index + 1]
+  if (!b) return a.slice(1)
+  const far = Math.abs(Math.log(b[3] / a[3])) + Math.hypot(a[1] - b[1], a[2] - b[2]) / a[3]
+  const share = (far < 0.12 ? (x) => x : ease.inOut)(part(at, a[0], b[0]))
+  const wide = Math.exp(mix(Math.log(a[3]), Math.log(b[3]), share))
+  // The point moves with the zoom, so what is aimed at stays put on the way in.
+  const along = Math.abs(a[3] - b[3]) < 1 ? share : (a[3] - wide) / (a[3] - b[3])
+  return [mix(a[1], b[1], along), mix(a[2], b[2], along), wide]
+}
+const pictures = new Map()
+async function picture(take, index) {
+  const key = `${take}/${String(index).padStart(5, '0')}.jpg`
+  if (!pictures.has(key)) {
+    pictures.set(key, fetch(`/__raw/${key}`).then((answer) => answer.blob()).then((blob) => createImageBitmap(blob)))
+    if (pictures.size > 12) {
+      const [oldest, bitmap] = pictures.entries().next().value
+      pictures.delete(oldest)
+      void bitmap.then((old) => old.close())
+    }
+  }
+  return pictures.get(key)
+}
+
+async function drawShots(at) {
+  let hand = null
+  for (const shot of shots) {
+    const on = at >= shot.at - 0.45 && at < shot.to + 0.45
+    shot.element.hidden = !on
+    if (!on) continue
+    const take = takes[shot.take]
+    const source = sourceAt(shot, clamp(at, shot.at - 0.45, shot.to + 0.45))
+    const index = last(take.frames, source)
+    if (index !== shot.shown) {
+      shot.context.drawImage(await picture(shot.take, index), 0, 0)
+      shot.shown = index
+    }
+    const [x, y, wide] = cameraAt(shot.camera, at)
+    const scale = 1920 / wide
+    const came = shot.enter === 'cut' ? Number(at >= shot.at) : ease.out(part(at, shot.at - 0.22, shot.at + 0.7))
+    const gone = shot.leave === 'cut' ? Number(at >= shot.to) : ease.in(part(at, shot.to - 0.38, shot.to + 0.02))
+    // From just below the picture, and off its top: further for a window seen close, which
+    // is larger, and all as one for windows on a wall.
+    const drop = (1 - came) * Math.max(1150, 600 + y * scale) - gone * (wide > 1920 ? 1300 : 620 + (shot.height - y) * scale)
+    const lean = shot.enter === 'cut' ? 0 : (1 - came) * 26
+    shot.element.style.visibility = (shot.enter === 'cut' && at < shot.at) || (shot.leave === 'cut' && at >= shot.to) ? 'hidden' : 'visible'
+    shot.element.style.transform = `translate(${960 - x * scale}px, ${540 - y * scale + drop}px) scale(${scale})${lean > 0.01 ? ` perspective(2400px) rotateX(${lean}deg)` : ''}`
+    if (shot.hand === false || at < shot.at || at > shot.to) continue
+
+    // The hand: a pointer that hides while its owner types, or a finger on a phone.
+    const trail = take.pointer
+    const spot = trail.length && source >= trail[0][0] ? last(trail.map((point) => point[0]), source) : -1
+    if (spot < 0) continue
+    const point = trail[spot]
+    const next = trail[spot + 1]
+    const share = next && next[0] - point[0] < 0.1 ? part(source, point[0], next[0]) : 0
+    const on2 = [mix(point[1], next?.[1] ?? point[1], share), mix(point[2], next?.[2] ?? point[2], share)]
+    if (on2[0] > shot.width || on2[1] > shot.height) continue // on its way to a phone, and not there yet
+    const typed = take.events.findLast((event) => event.kind === 'key' && event.at <= source)
+    const presses = shot.presses.filter((press) => at >= press.at - 0.05 && at < press.at + 0.5)
+    hand = {
+      finger: shot.on === 'phone',
+      x: 960 + (on2[0] - x) * scale,
+      y: 540 + (on2[1] - y) * scale + drop,
+      scale,
+      away: typed && typed.at > point[0] ? 1 : 0,
+      idle: source - point[0],
+      press: presses.at(-1) && { since: at - presses.at(-1).at, x: 960 + (presses.at(-1).x - x) * scale, y: 540 + (presses.at(-1).y - y) * scale },
+    }
+  }
+  const pointer = $('pointer')
+  const touch = $('touch')
+  const ring = $('ring')
+  pointer.hidden = !hand || hand.finger || hand.away === 1
+  touch.hidden = !hand?.finger || hand.away === 1
+  pointer.style.display = pointer.hidden ? 'none' : ''
+  touch.style.display = touch.hidden ? 'none' : ''
+  const since = hand?.press?.since
+  const down = since === undefined ? 0 : Math.max(0, 1 - Math.abs(since - 0.02) / 0.13)
+  if (hand) {
+    pointer.style.opacity = String(1 - part(hand.idle, 0.9, 1.2))
+    const grown = Math.sqrt(hand.scale / 1.3)
+    pointer.style.transform = `translate(${hand.x - 4 * grown}px, ${hand.y - 3 * grown}px) scale(${grown * (1 - 0.18 * down)})`
+    pointer.style.transformOrigin = '0 0'
+    touch.style.transform = `translate(${hand.x}px, ${hand.y}px) scale(${1 - 0.22 * down})`
+    touch.style.opacity = hand.finger ? String(1 - part(hand.idle, 0.45, 0.8)) : '1'
+  }
+  ring.style.display = since === undefined || since < 0 || hand.finger ? 'none' : ''
+  if (since >= 0) {
+    ring.style.transform = `translate(${hand.press.x}px, ${hand.press.y}px) scale(${0.3 + 0.9 * ease.out(part(since, 0, 0.45))})`
+    ring.style.opacity = String(0.8 * (1 - part(since, 0.05, 0.45)))
+  }
+}
+
+// ── The last card, on Da Vinci's own page ──
+const end = cut.end && (() => {
+  const element = $('end')
+  const orb = make(element, 'orb', 'canvas')
+  Object.assign(orb.style, { left: '885px', top: '285px', width: '150px', height: '150px', color: '#14131a' })
+  const title = make(element, '', 'h1')
+  title.innerHTML = cut.end.title
+  const foot = make(element, '', 'p')
+  foot.textContent = cut.end.foot
+  element.hidden = false
+  const draws = still(orb)
+  return (at) => {
+    const on = at >= cut.end.at - 0.2
+    element.style.display = on ? '' : 'none'
+    if (!on) return
+    draws(at, 3)
+    const rise = (from, far) => {
+      const came = ease.out(part(at, from, from + 0.9))
+      return { transform: `translateY(${(1 - came) * far}px)`, opacity: String(part(at, from, from + 0.3)) }
+    }
+    Object.assign(orb.style, rise(cut.end.at, 60), { transform: `scale(${mix(1.5, 2.5, ease.out(part(at, cut.end.at, cut.end.at + 1.1)))})` })
+    Object.assign(title.style, rise(cut.end.at + cut.beat, 70))
+    Object.assign(foot.style, rise(cut.end.at + cut.beat * 3, 40))
+  }
+})()
+
+window.draw = async (at) => {
+  drawColors(at)
+  for (const word of behind) {
+    const on = at >= word.at - 0.2 && at < word.to + 0.4
+    word.word.element.style.display = on ? '' : 'none'
+    if (on) {
+      moveLetters(word.word, at, word.at, word.to)
+      word.word.element.style.transform = `translateX(${word.left ?? 0}px) scale(${mix(1, 1.06, part(at, word.at, word.to))})`
+    }
+  }
+  await drawShots(at)
+  for (const card of cards) {
+    const on = at >= card.at - 0.2 && at < card.to + 0.35
+    card.element.style.display = on ? '' : 'none'
+    if (!on) continue
+    moveLetters(card.word, at, card.at, card.to, card.starts)
+    card.word.element.style.transform = `scale(${mix(1, 1.045, part(at, card.at, card.to))})`
+    card.orb(at)
+    card.element.querySelector('.orb').style.opacity = String(0.8 * part(at, card.at - 0.1, card.at + 0.35) * (1 - part(at, card.to - 0.3, card.to)))
+    card.element.querySelector('.orb').style.transform = `scale(${mix(2.3, 2.75, ease.out(part(at, card.at - 0.1, card.to)))})`
+  }
+  end?.(at)
+}
+await document.fonts.load('700 100px Inter')
+await document.fonts.load('400 100px Inter')
+await document.fonts.ready
+window.ready = true
+</script>

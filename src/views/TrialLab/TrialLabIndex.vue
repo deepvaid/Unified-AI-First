@@ -9,7 +9,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useTrialLabStore } from '@/stores/useTrialLab'
 import { VARIANTS } from '@/stores/trialLabData'
 
-// Comparison page for the four free-trial onboarding hypotheses. Reference
+// Comparison page for the free-trial onboarding hypotheses. Reference
 // surface for design review — never linked from product navigation.
 const store = useTrialLabStore()
 const confirmReset = ref(false)
@@ -35,7 +35,7 @@ const rows = computed(() => VARIANTS.map((v) => {
     <div class="tl-index__inner">
       <MpPageHeader
         title="Trial Lab"
-        subtitle="Four ways into a Maropost free trial, built to compare two decisions: verify before entering, and ask for names early or later."
+        subtitle="Ways into a Maropost free trial, built to compare two decisions: verify before entering, and ask for names early or later."
         eyebrow="Design research"
       >
         <template #actions>
@@ -50,11 +50,11 @@ const rows = computed(() => VARIANTS.map((v) => {
       </MpAlert>
 
       <MpAlert tone="success" title="The actual journey lives at /signup" icon="rocket">
-        <a href="/signup">/signup</a> is the classic one-page form and <a href="/signup/minimal">/signup/minimal</a> the
-        email + password form — both verify, prepare the workspace and land on Get started in the real app, where a
-        welcome dialog asks for your name and workspace (suggested from your email domain). The one-question-at-a-time
-        orb flow is kept at <a href="/signup-legacy">/signup-legacy</a>. The cards below are the lab variants, which keep
-        the About-you, goal and sample-task steps for comparison.
+        <a href="/signup">/signup</a> asks for an email, country and company, then the email’s link leads to a password and
+        the account opens on Da Vinci’s question, what do you sell? (card F). <a href="/signup/minimal">/signup/minimal</a> is the email and password
+        form; there a welcome dialog asks for your name and workspace. The classic one-page form is card E, and the
+        one-question-at-a-time orb flow is kept at <a href="/signup-legacy">/signup-legacy</a>. The cards below are the lab
+        variants, which keep the About-you, goal and sample-task steps for comparison.
       </MpAlert>
 
       <div class="tl-index__grid">
@@ -69,7 +69,7 @@ const rows = computed(() => VARIANTS.map((v) => {
         >
           <div class="d-flex flex-wrap ga-1 mt-3">
             <v-chip size="x-small" variant="tonal" label>{{ v.verifyBeforeEntry ? 'Verify first' : 'Preview first' }}</v-chip>
-            <v-chip size="x-small" variant="tonal" label>{{ v.signupForm === 'classic' ? 'Names at signup' : v.askNamesEarly ? 'Names early' : 'Names later' }}</v-chip>
+            <v-chip size="x-small" variant="tonal" label>{{ v.signupForm === 'live' ? 'Company only' : v.signupForm === 'classic' ? 'Names at signup' : v.askNamesEarly ? 'Names early' : 'Names later' }}</v-chip>
             <v-chip v-if="v.signupForm === 'classic'" size="x-small" variant="tonal" label>Classic form</v-chip>
           </div>
           <p class="tl-index__tradeoff">Watch for: {{ v.tradeOff }}</p>

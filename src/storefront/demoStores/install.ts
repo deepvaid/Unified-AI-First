@@ -19,7 +19,7 @@ import type { SalesChannel } from '../../stores/useSalesChannels.ts'
 import { demoSlotFor } from '../demoStorage.ts'
 import type { DemoSlot, StorageLike } from '../demoStorage.ts'
 import { demoStoreFor, homeBlueprintOf, isDemoStoreId } from './index.ts'
-import type { DemoStoreBlueprint, DemoStoreId, InstallContext, StoreHistory, StoreSnapshot } from './types.ts'
+import type { BlueprintId, DemoStoreBlueprint, InstallContext, StoreHistory, StoreSnapshot } from './types.ts'
 
 /** Every id of a blueprint installed outside its home channel is at least this. */
 export const INSTALL_ID_FLOOR = 20_000
@@ -27,6 +27,9 @@ export const INSTALL_ID_FLOOR = 20_000
 export const MERCHANT_PRODUCT_ID_FLOOR = 100_001
 /** Installs on store slots 10-99 sit above this, clear of the merchant window. */
 const HIGH_SLOT_BASE = 1_000_000
+
+/** A product in the block of a store made in this browser: seeded with it, or put there by Da Vinci since. Never one from New product. */
+export const isStoreBlockId = (id: number): boolean => id >= HIGH_SLOT_BASE
 
 /** The channel fields an install reads. */
 export type InstallChannel = Pick<SalesChannel, 'id' | 'name' | 'webStore'>
@@ -81,7 +84,7 @@ const built = new Map<string, StoreSnapshot>()
  * Built once per store, blueprint and day; each call returns its own deep copy, so the
  * caller may put it straight into reactive state and edit it.
  */
-export function snapshotFor(channel: InstallChannel, blueprintId: DemoStoreId, today: string): StoreSnapshot {
+export function snapshotFor(channel: InstallChannel, blueprintId: BlueprintId, today: string): StoreSnapshot {
   const blueprint = demoStoreFor(blueprintId)
   const ctx = contextFor(blueprint, channel, today)
   const key = JSON.stringify([blueprint.id, blueprint.seedVersion, ctx.channelId, ctx.channelName, ctx.domain, channel.webStore!.blueprint!.slot, today])
@@ -112,11 +115,13 @@ export function historyFor(channelId: string, today: string): StoreHistory | und
 
 /** Which theme a store was given, and when. */
 export interface InstalledRecord {
-  blueprintId: DemoStoreId
+  blueprintId: BlueprintId
   /** The blueprint's seedVersion when it was applied. */
   seedVersion: number
   /** ISO date-time. */
   appliedAt: string
+  /** The store kept its own search rules and engines: the theme's are never put in (sample products on a trial store). */
+  ownRules?: boolean
 }
 
 export const INSTALLED_SLOT_NAME = 'installed'
@@ -150,7 +155,7 @@ export function clearInstalled(channelId: string, storage: StorageLike | undefin
  * The blueprint a store runs now: the theme applied to it, else the one it started
  * from. Null for a store that started blank, or one that cannot take a theme.
  */
-export function currentBlueprintId(channel: Pick<SalesChannel, 'id' | 'webStore'>, storage: StorageLike | undefined): DemoStoreId | null {
+export function currentBlueprintId(channel: Pick<SalesChannel, 'id' | 'webStore'>, storage: StorageLike | undefined): BlueprintId | null {
   const ref = channel.webStore?.blueprint
   if (!ref) return null
   return readInstalled(channel.id, storage)?.blueprintId ?? ref.original

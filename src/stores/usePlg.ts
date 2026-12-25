@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
-import { cloudsHeld, cloudsOnTrial, endCancelled, renewals, termsAfterPurchase, trialOver, type PlanTerm } from '@/plg/plan'
+import { cloudRenewals, cloudsHeld, cloudsOnTrial, endCancelled, packagesAfterPurchase, renewals, termsAfterPurchase, trialOver, type PlanTerm } from '@/plg/plan'
+import { merchPlanOf, type MerchPlan, type MerchTier } from '@/plg/merchandising'
+import type { PackageCart } from '@/plg/merchPlans'
+
+export { ANNUAL_DISCOUNT, addOnPrice, monthlyOn, planPrice } from '@/plg/price'
 
 /**
  * PLG (Product-Led Growth) subscription state — trial lifecycle, per-cloud
@@ -62,6 +66,8 @@ export interface PlgAccountState {
   tiers: Partial<Record<PlgCloud, PlanTier>>
   /** How each cloud is billed (`termOf` in src/plg/plan.ts); without one, a cloud follows the account's cycle and dates. */
   terms?: Partial<Record<PlgCloud, PlanTerm>>
+  /** The Merchandising package bought for a store, by its sales channel. A store without one: `merchPlanOf` in src/plg/merchandising.ts. */
+  merchandising?: Record<string, PlanTerm & { tier: PlanTier }>
   addOns: AddOnKey[]
   /** The add-ons paid for a year at a time; the others are monthly. */
   annualAddOns?: AddOnKey[]
@@ -72,9 +78,13 @@ export interface PlgAccountState {
   /** The currency the last plan was bought in; USD without one. */
   currency?: string
   usage: PlgUsage
+  /** The account was given the web store a trial comes with. One the merchant deletes is not made again. */
+  storeGiven?: true
   cancelAt?: string
   renewsAt?: string
   gracePaymentFailedAt?: string
+  /** When two-step sign-in was turned on: a paid account has to have it (PlgTwoStepGate). */
+  twoStepAt?: string
 }
 
 export interface TrialSignupPayload {
@@ -113,8 +123,10 @@ export interface PlanFeature {
 export interface PlanDef {
   tier: PlanTier
   name: string
-  /** USD per month, monthly billing. Annual = monthly × 12 × (1 − ANNUAL_DISCOUNT). */
+  /** USD per month, monthly billing. */
   monthly: number
+  /** USD per month when billed annually; without one, the monthly price less ANNUAL_DISCOUNT (src/plg/price.ts). */
+  annualMonthly?: number
   badge: string
   features: PlanFeature[]
 }
@@ -125,16 +137,6 @@ export interface CloudCatalog {
   tagline: string
   icon: string
   plans: PlanDef[]
-}
-
-export const ANNUAL_DISCOUNT = 0.2
-
-export function planPrice(def: PlanDef, cycle: BillingCycle): number {
-  return cycle === 'annual' ? Math.round(def.monthly * 12 * (1 - ANNUAL_DISCOUNT)) : def.monthly
-}
-
-export function addOnPrice(monthly: number, cycle: BillingCycle): number {
-  return cycle === 'annual' ? Math.round(monthly * 12 * (1 - ANNUAL_DISCOUNT)) : monthly
 }
 
 const TIER_ORDER: PlanTier[] = ['build', 'essential', 'professional', 'enterprise']
@@ -218,11 +220,14 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         tier: 'build',
         name: 'Build',
         monthly: 29,
+        annualMonthly: 29,
         badge: 'Start here',
         features: [
+          { label: 'Up to $50K in sales a month', included: true },
           { label: '10K products', included: true },
           { label: '2 inventory locations', included: true },
           { label: '1 storefront', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: '5 customer groups', included: true },
           { label: 'Da Vinci AI', included: false },
         ],
@@ -233,9 +238,11 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         monthly: 199,
         badge: 'Grow faster',
         features: [
+          { label: 'Up to $500K in sales a month', included: true },
           { label: 'Unlimited products', included: true },
-          { label: '2 inventory locations', included: true },
+          { label: '5 inventory locations', included: true },
           { label: '2 storefronts', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: 'Unlimited customer groups', included: true },
           { label: 'Da Vinci AI (sized allocation)', included: true },
         ],
@@ -246,9 +253,11 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         monthly: 789,
         badge: 'Most popular',
         features: [
+          { label: 'Up to $2M in sales a month', included: true },
           { label: 'Unlimited products', included: true },
-          { label: '5 inventory locations', included: true },
+          { label: '10 inventory locations', included: true },
           { label: '5 storefronts', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: 'Unlimited customer groups', included: true },
           { label: 'Da Vinci AI (large allocation)', included: true },
         ],
@@ -259,9 +268,11 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         monthly: 1999,
         badge: 'For scaling',
         features: [
+          { label: 'Up to $10M in sales a month', included: true },
           { label: 'Unlimited products', included: true },
-          { label: '10 inventory locations', included: true },
+          { label: 'Unlimited inventory locations', included: true },
           { label: '20 storefronts', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: 'Unlimited customer groups', included: true },
           { label: 'Da Vinci AI (custom)', included: true },
         ],
@@ -463,12 +474,25 @@ export function isPlgDemoPreset(v: unknown): v is PlgDemoPreset {
 // ---------------------------------------------------------------------------
 
 const STORAGE_KEY = 'mp.plg.v1'
+const LAST_NUMBER_KEY = 'mp.accounts.last-number'
 const TRIAL_DAYS = 14
 const DAY_MS = 86_400_000
 
 function isoIn(days: number): string {
   return new Date(Date.now() + days * DAY_MS).toISOString()
 }
+
+/** Day one of a free trial. */
+const freshTrial = (): PlgAccountState => ({
+  mode: 'trial',
+  status: 'trialing',
+  cycle: 'monthly',
+  startedAt: isoIn(0),
+  trialEndsAt: isoIn(TRIAL_DAYS),
+  tiers: {},
+  addOns: [],
+  usage: trialUsage(),
+})
 
 /**
  * Trial limits per the PLG PRD (MMC: no SMS + capped sends/AI, MSC: 1 chatbot, MCC: store/SKU caps).
@@ -517,6 +541,9 @@ const TIER_STORES: Record<PlanTier, number> = {
   professional: 5,
   enterprise: 20,
 }
+
+/** How many web stores a Commerce plan has room for. */
+export const storesIn = (tier: PlanTier): number => TIER_STORES[tier]
 
 /** MRC register allowance; extra registers are sold as the `register` add-on. */
 const TIER_REGISTERS: Record<PlanTier, number> = {
@@ -593,6 +620,15 @@ function normalizeUsage(usage: Partial<PlgUsage> | undefined): PlgUsage {
   }
 }
 
+/** The highest account number given out here. A number is not used twice: much of what an account makes is kept under it. */
+function lastAccountNumber(): number {
+  try {
+    return typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem(LAST_NUMBER_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
 function readStoredStates(): Record<string, PlgAccountState> {
   if (typeof window === 'undefined') return {}
   try {
@@ -662,6 +698,18 @@ export const usePlgStore = defineStore('plg', () => {
     return !!account.owner && !!state && trialOver(state)
   })
 
+  /** Takes in the plans of accounts another tab has made since this one was opened. */
+  function catchUp() {
+    accounts.catchUp()
+    states.value = { ...readStoredStates(), ...states.value }
+  }
+
+  /** Notes that the account has had its web store. */
+  function markStoreGiven(accountId: string) {
+    const state = states.value[accountId]
+    if (state) state.storeGiven = true
+  }
+
   function stateFor(accountId: string): PlgAccountState {
     const stored = states.value[accountId]
     if (stored) return stored
@@ -670,6 +718,16 @@ export const usePlgStore = defineStore('plg', () => {
   }
 
   const active = computed<PlgAccountState>(() => stateFor(accounts.activeId))
+
+  /** What a store's Merchandising runs on: its package, the account's trial, or the Basic every store has. */
+  function merchPlanFor(accountId: string, channelId: string): MerchPlan {
+    return merchPlanOf(states.value[accountId], signedUp(accountId), channelId)
+  }
+
+  /** Someone signed up for the account here; the others came with the prototype. */
+  function signedUp(accountId: string): boolean {
+    return !!accounts.accounts.find(a => a.id === accountId)?.owner
+  }
 
   const daysLeft = computed(() => {
     const ms = new Date(active.value.trialEndsAt).getTime() - Date.now()
@@ -769,7 +827,12 @@ export const usePlgStore = defineStore('plg', () => {
     const numericIds = accounts.accounts
       .map(a => Number.parseInt(a.id, 10))
       .filter(n => Number.isFinite(n))
-    const id = String(Math.max(2000302, ...numericIds) + 1)
+    const id = String(Math.max(2000302, lastAccountNumber(), ...numericIds) + 1)
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(LAST_NUMBER_KEY, id)
+    } catch {
+      // ignore storage quota / disabled errors
+    }
     const initials = payload.companyName
       .split(/\s+/)
       .filter(Boolean)
@@ -788,16 +851,7 @@ export const usePlgStore = defineStore('plg', () => {
       // The AppBar reads this instead of the demo identity, so a fresh trial looks like its owner.
       owner: { name: ownerName, email: payload.email, role: 'Owner' },
     })
-    states.value[id] = {
-      mode: 'trial',
-      status: 'trialing',
-      cycle: 'monthly',
-      startedAt: isoIn(0),
-      trialEndsAt: isoIn(TRIAL_DAYS),
-      tiers: {},
-      addOns: [],
-      usage: trialUsage(),
-    }
+    states.value[id] = freshTrial()
     return id
   }
 
@@ -812,11 +866,14 @@ export const usePlgStore = defineStore('plg', () => {
     selections: Partial<Record<PlgCloud, PlanTier>>
     cycle: BillingCycle
     addOns?: AddOnKey[]
+    /** Merchandising packages, by store. */
+    packages?: PackageCart
     payment?: Omit<PlgPayment, 'date'> & { card?: PlgCard; billingEmail?: string }
   }) {
     const s = ensureActiveState()
     const bought = Object.keys(options.selections) as PlgCloud[]
     s.terms = termsAfterPurchase(s, bought, options.cycle)
+    if (options.packages && Object.keys(options.packages).length) s.merchandising = packagesAfterPurchase(s, options.packages, options.cycle)
     if (s.mode === 'trial') s.startedAt = isoIn(0)
     s.mode = 'paid'
     s.status = 'active'
@@ -848,6 +905,36 @@ export const usePlgStore = defineStore('plg', () => {
     if (s.mode === 'paid') s.usage = paidUsage(s.tiers, s.usage)
   }
 
+  /** Moves a store to a lower package, or to the Basic it has anyway. What the store made is kept. */
+  function changePackage(channelId: string, tier: MerchTier) {
+    const s = ensureActiveState()
+    const has = s.merchandising?.[channelId]
+    if (!has) return
+    const { [channelId]: _was, ...others } = s.merchandising!
+    s.merchandising = tier === 'basic' ? others : { ...others, [channelId]: { ...has, tier } }
+    s.renewsAt = renewals(s)[0]
+  }
+
+  /**
+   * A paid account has to have two-step sign-in. Asked of the account once it has paid here: the
+   * accounts that came with the prototype, and a plan put on from the demo menu, are left alone.
+   */
+  const needsTwoStep = computed(() => {
+    const kept = states.value[accounts.activeId]
+    return signedUp(accounts.activeId) && kept?.mode === 'paid' && !!kept.payments?.length && !kept.twoStepAt
+  })
+  function turnOnTwoStep() {
+    ensureActiveState().twoStepAt = isoIn(0)
+  }
+
+  /** A store was deleted: its package goes with it. */
+  function dropPackage(accountId: string, channelId: string) {
+    const s = states.value[accountId]
+    if (!s?.merchandising?.[channelId]) return
+    delete s.merchandising[channelId]
+    s.renewsAt = renewals(s)[0]
+  }
+
   function purchaseAddOn(key: AddOnKey) {
     const s = ensureActiveState()
     if (s.addOns.includes(key)) return
@@ -861,7 +948,7 @@ export const usePlgStore = defineStore('plg', () => {
     const s = ensureActiveState()
     s.status = 'cancelled_pending'
     // Each cloud runs to the end of its own paid period; this is the last of them.
-    s.cancelAt = s.mode === 'trial' ? s.trialEndsAt : (renewals(s).pop() ?? isoIn(30))
+    s.cancelAt = s.mode === 'trial' ? s.trialEndsAt : (cloudRenewals(s).pop() ?? isoIn(30))
   }
 
   /** Takes the cancellation back. */
@@ -883,16 +970,7 @@ export const usePlgStore = defineStore('plg', () => {
 
   function applyDemoPreset(preset: PlgDemoPreset) {
     const id = accounts.activeId
-    const base: PlgAccountState = {
-      mode: 'trial',
-      status: 'trialing',
-      cycle: 'monthly',
-      startedAt: isoIn(0),
-      trialEndsAt: isoIn(TRIAL_DAYS),
-      tiers: {},
-      addOns: [],
-      usage: trialUsage(),
-    }
+    const base = freshTrial()
     switch (preset) {
       case 'trial-d3':
         base.startedAt = isoIn(-3)
@@ -938,11 +1016,17 @@ export const usePlgStore = defineStore('plg', () => {
       base.payments = samplePayments(base)
       base.card = SAMPLE_CARD
     }
+    if (states.value[id]?.storeGiven) base.storeGiven = true
     states.value[id] = base
   }
 
+  /** Back to how the account started: one somebody signed up for is on day one of its trial, a demo account has its paid plan. */
   function resetAccount(accountId?: string) {
     const id = accountId ?? accounts.activeId
+    if (states.value[id] && signedUp(id)) {
+      states.value = { ...states.value, [id]: { ...freshTrial(), ...(states.value[id].storeGiven && { storeGiven: true }) } }
+      return
+    }
     if (states.value[id]) {
       const next = { ...states.value }
       delete next[id]
@@ -950,12 +1034,23 @@ export const usePlgStore = defineStore('plg', () => {
     }
   }
 
+  // Another tab bought, cancelled or signed up: follow it, or this one would offer the same plan again
+  // and save its own older state over the purchase.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key !== STORAGE_KEY) return
+      accounts.catchUp()
+      states.value = readStoredStates()
+    })
+  }
+
   watch(
     states,
     (next) => {
       if (typeof window === 'undefined') return
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+        const text = JSON.stringify(next)
+        if (text !== window.localStorage.getItem(STORAGE_KEY)) window.localStorage.setItem(STORAGE_KEY, text)
       } catch {
         // ignore storage quota / disabled errors
       }
@@ -965,7 +1060,11 @@ export const usePlgStore = defineStore('plg', () => {
 
   return {
     states,
+    catchUp,
+    markStoreGiven,
     stateFor,
+    merchPlanFor,
+    signedUp,
     active,
     daysLeft,
     isTrial,
@@ -978,6 +1077,10 @@ export const usePlgStore = defineStore('plg', () => {
     createTrialAccount,
     activatePaidPlan,
     changeTier,
+    changePackage,
+    dropPackage,
+    needsTwoStep,
+    turnOnTwoStep,
     resumeSubscription,
     updateCard,
     purchaseAddOn,

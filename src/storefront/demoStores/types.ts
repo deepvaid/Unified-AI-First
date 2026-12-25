@@ -11,6 +11,7 @@ import type { BlogSeoSettings, ContentEntry } from '../../stores/useStoreContent
 import type { ChatbotConfig, ChatbotConversation } from '../../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../../stores/useMerchandising.ts'
 import type { PricingConfiguration } from '../../stores/useProductExtras.ts'
+import type { BookingSetup } from '../../bookings/setup.ts'
 import type { TradeApplication } from '../../b2b/applications.ts'
 import type { TradeSettings } from '../../b2b/settings.ts'
 import type { SubscriptionPlan } from '../../subscriptions/plans.ts'
@@ -23,6 +24,11 @@ import type { TemplateType, ThemeSection, ThemeStyles } from '../themeSections.t
 /** The demo stores, each also a theme in the library. A new one is added here and to DEMO_STORES. */
 export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora' | 'daybloom' | 'hallonvik'
 
+/** A store Da Vinci made with the merchant (src/storeMaker/madeStores.ts): a blueprint of its own, kept in this browser. */
+export type MadeStoreId = `made-${string}`
+/** Any blueprint a store can run. */
+export type BlueprintId = DemoStoreId | MadeStoreId
+
 /**
  * Set on a web store that can take a theme from the library: the three demo
  * stores and every Store Builder store made through Create sales channel. A store
@@ -30,7 +36,7 @@ export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aur
  */
 export interface StoreBlueprintRef {
   /** The blueprint the store started from; null for a store that started blank. */
-  original: DemoStoreId | null
+  original: BlueprintId | null
   /** The store's own number in the id blocks (src/storefront/demoStores/install.ts). Unique per store: 2-9 a demo store's own channel, 10-99 a store made with Create sales channel. */
   slot: number
 }
@@ -148,6 +154,8 @@ export interface StoreSnapshot {
     /** What differs from a new chatbot's settings. */
     config: Partial<ChatbotConfig>
     assistantProfile: AssistantProfileId
+    /** Switched off as the store starts. Absent: on. */
+    off?: boolean
   }
   /** Empty for a store without subscriptions. */
   plans: SubscriptionPlan[]
@@ -159,6 +167,8 @@ export interface StoreSnapshot {
    * from the store's product block). Absent: business accounts are off.
    */
   trade?: { settings: TradeSettings; priceLists: PricingConfiguration[] }
+  /** What can be booked at the store. Absent: it takes no bookings. */
+  booking?: BookingSetup
 }
 
 /** What happened in a store before the demo: seeded on its home channel only, never cloned. */
@@ -201,7 +211,7 @@ export interface ThemeCard {
 }
 
 export interface DemoStoreBlueprint {
-  id: DemoStoreId
+  id: BlueprintId
   /** Its home channel's slot (the home channel carries it in webStore.blueprint), and its digit in installed ids. 2-9. */
   slot: number
   /** Bumped when the seed changes, so a browser that saved data from the old one starts again. */

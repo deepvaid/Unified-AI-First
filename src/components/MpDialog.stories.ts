@@ -115,6 +115,7 @@ is state, and it is the only thing that tells a reader the content continues pas
     icon: { control: 'text', description: 'Lucide icon name (kebab-case). Ignored when `#lead` is filled.' },
     fullscreen: { control: 'boolean', description: 'Edge-to-edge sheet — preview surfaces, not forms.' },
     persistent: { control: 'boolean', description: 'Scrim and Esc no longer close it.' },
+    dismissible: { control: 'boolean', description: 'False for something that has to be done first: no close button, and scrim and Esc do nothing. The host\'s own button is the only way out.' },
     flush: {
       control: 'boolean',
       description: 'Body renders edge-to-edge with no inset and no gap, for a surface that brings its own frame. The supported alternative to a `:deep(.mp-dialog__body)` override.',
@@ -268,7 +269,7 @@ export const Sizes: Story = {
 
 /**
  * The states that change the shell's behaviour: no footer, `flush` (the body brings its own
- * frame), `persistent` (scrim and Esc do nothing), `guarded` (they route through `close`
+ * frame), `persistent` (scrim and Esc do nothing), `dismissible: false` (no close button either), `guarded` (they route through `close`
  * instead), and `#footerStart`.
  */
 export const States: Story = {
@@ -281,6 +282,7 @@ export const States: Story = {
         <v-btn variant="outlined" class="text-none" @click="which = 'nofooter'">No footer</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'flush'">Flush body</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'persistent'">Persistent</v-btn>
+        <v-btn variant="outlined" class="text-none" @click="which = 'required'">Not dismissible</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'guarded'">Guarded</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'footerstart'">#footerStart</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'full'">Fullscreen</v-btn>
@@ -293,6 +295,13 @@ export const States: Story = {
           <div class="pa-8 text-center text-medium-emphasis" style="background: rgb(var(--v-theme-background));">
             The body has no inset and no gap, so this stage runs edge to edge.
           </div>
+        </MpDialog>
+
+        <MpDialog :model-value="which === 'required'" :dismissible="false" title="Two-step sign-in is required">
+          <p class="ma-0">It has to be done before going on, so there is no close button. The footer's button is the only way out.</p>
+          <template #footer>
+            <v-btn color="primary" variant="flat" class="text-none" @click="which = ''">Set up now</v-btn>
+          </template>
         </MpDialog>
 
         <MpDialog :model-value="which === 'persistent'" persistent title="Verification required" subtitle="$249.00 · Visa ending 4242">

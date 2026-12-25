@@ -18,7 +18,10 @@ import { blocksOf, num, text } from './sectionSettings'
 // out across the photo (Lumos): the first button is the theme's button and the
 // second its outline. With `contentPosition: 'Middle left'` the words are white and
 // centred at the left, over a dark shade that runs across the photo from the left
-// (Aurora's full-bleed hero): the first button is white with the page's ink.
+// (Aurora's full-bleed hero): the first button is white with the page's ink. With
+// `contentPosition: 'Beside'` the picture has the right half to itself, nothing over it,
+// and stands above the words on a phone: for a drawing, or a photo with its subject in
+// the middle (the stores Da Vinci makes).
 
 const props = withDefaults(defineProps<{
   section: ThemeSection
@@ -32,7 +35,9 @@ const headline = computed(() => text(settings.value, 'headline'))
 const subheadline = computed(() => text(settings.value, 'subheadline'))
 const centered = computed(() => text(settings.value, 'alignment') === 'Center')
 /** The words left of centre in the page's colours, rather than white at the photo's foot. */
-const left = computed(() => props.section.kind === 'image-banner' && text(settings.value, 'contentPosition') === 'Center left')
+const left = computed(() => props.section.kind === 'image-banner' && ['Center left', 'Beside'].includes(text(settings.value, 'contentPosition')))
+/** The same words, with the picture in the other half rather than behind them. */
+const beside = computed(() => !!image.value && props.section.kind === 'image-banner' && text(settings.value, 'contentPosition') === 'Beside')
 /** The words white and centred at the left, over a dark shade across the photo. */
 const shadeLeft = computed(() => props.section.kind === 'image-banner' && text(settings.value, 'contentPosition') === 'Middle left')
 const badge = computed(() => (props.section.kind === 'image-banner' ? text(settings.value, 'badge') : ''))
@@ -63,7 +68,7 @@ const buttons = computed(() => {
 <template>
   <section
     class="sfb"
-    :class="[`sfb--${height}`, { 'sfb--center': centered && !left, 'sfb--photo': image, 'sfb--left': left, 'sfb--shade-left': shadeLeft }]"
+    :class="[`sfb--${height}`, { 'sfb--center': centered && !left, 'sfb--photo': image, 'sfb--left': left, 'sfb--beside': beside, 'sfb--shade-left': shadeLeft }]"
     :style="shade !== undefined ? { '--sfb-shade': shade / 100 } : undefined"
   >
     <img v-if="image" :src="image" alt="" class="sfb__photo" fetchpriority="high">
@@ -349,6 +354,29 @@ const buttons = computed(() => {
   outline-color: var(--sf-focus, var(--sf-text, #121011));
 }
 
+/* ── The picture in its own half (contentPosition: 'Beside') ──────────────
+   The words as above, on the page's own colour; nothing lies over the picture. */
+.sfb--beside.sfb--photo {
+  background: var(--sf-bg, #ffffff);
+}
+
+.sfb--beside.sfb--photo::after {
+  content: none;
+}
+
+.sfb--beside .sfb__photo {
+  left: 50%;
+  width: 50%;
+}
+
+.sfb--beside .sfb__content > * {
+  max-width: calc(50% - 40px);
+}
+
+.sfb--beside .sfb__headline {
+  max-width: min(13ch, 50% - 40px);
+}
+
 /* ── White words on the left (contentPosition: 'Middle left') ─────────────
    Aurora's full-bleed hero, 400px tall when Small (UAT's height, on a phone too). The
    words are white and centred at the left, over a near-black shade that runs from the
@@ -480,6 +508,29 @@ const buttons = computed(() => {
   .sfb__button {
     flex: 1 1 140px;
     min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .sfb--beside {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .sfb--beside .sfb__photo {
+    position: static;
+    width: 100%;
+    height: min(76vw, 440px);
+  }
+
+  .sfb--beside .sfb__content > *,
+  .sfb--beside .sfb__headline {
+    max-width: 100%;
+  }
+
+  .sfb--beside .sfb__content {
+    padding-block: 32px 40px;
   }
 }
 

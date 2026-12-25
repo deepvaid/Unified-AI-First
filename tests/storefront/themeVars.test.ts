@@ -252,8 +252,8 @@ test('Source Serif 4 is offered, has a serif fallback and a bold heading, and lo
   assert.ok(themeFonts.includes('Source Serif 4'))
   assert.deepEqual(THEME_FONT_META['Source Serif 4'], { fallback: "Georgia, 'Times New Roman', serif", headingWeight: 700 })
   assert.ok(scss.includes('family=Source+Serif+4:wght@400;600;700'), 'regular, semibold and bold are loaded')
-  // The fonts the earlier themes use keep their place in the list.
-  assert.deepEqual(themeFonts.filter((font) => font !== 'Source Serif 4'),
+  // The fonts the earlier themes use keep their place in the list. The other three are for the brands Da Vinci makes.
+  assert.deepEqual(themeFonts.filter((font) => !['Source Serif 4', 'Fredoka', 'Fraunces', 'Bricolage Grotesque'].includes(font)),
     ['Inter', 'Figtree', 'Inconsolata', 'Georgia', 'Space Grotesk', 'DM Sans', 'Instrument Serif', 'Barlow', 'Barlow Condensed', 'system-ui'])
 })
 
@@ -465,8 +465,8 @@ test('Aurora’s options are the sections drawing’s: a classic theme’s heade
   assert.equal(field('header', 'social', undefined), undefined)
   // White words on a shaded photo, beside the Lumos position; the names say where the words go and how they look.
   const position = field('image-banner', 'contentPosition', 'sections')!
-  assert.deepEqual(position.options, ['Bottom', 'Center left', 'Middle left'])
-  assert.deepEqual(position.options!.map((o) => position.optionLabels?.[o] ?? o), ['Bottom', 'Left, in the page colors', 'Left, white on a shade'])
+  assert.deepEqual(position.options, ['Bottom', 'Center left', 'Beside', 'Middle left'])
+  assert.deepEqual(position.options!.map((o) => position.optionLabels?.[o] ?? o), ['Bottom', 'Left, in the page colors', 'Beside the photo', 'Left, white on a shade'])
   // The footer's layout: Standard unless it says otherwise, as Northfold's, Torqline's and Lumos's do.
   const layout = field('footer', 'layout', 'sections')!
   assert.deepEqual(layout.options, ['Standard', 'Menus and newsletter'])
