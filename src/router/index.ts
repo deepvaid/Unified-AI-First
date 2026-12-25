@@ -511,7 +511,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'roles',               name: 'SettingsRoles',              component: () => import('@/views/Settings/pages/RolesPermissionsPage.vue') },
       { path: 'roles/:roleId',       name: 'SettingsRoleDetail',         component: () => import('@/views/Settings/pages/RoleDetailPage.vue') },
       { path: 'audit-log',           name: 'SettingsAuditLog',           component: () => import('@/views/Settings/pages/AuditLogPage.vue') },
-      { path: 'connections',         name: 'SettingsConnections',        component: () => import('@/views/Settings/pages/ConnectionsPage.vue') },
+      { path: 'api-keys',            name: 'SettingsApiKeys',            component: () => import('@/views/Settings/pages/ApiKeysPage.vue') },
+      { path: 'connections',         redirect: to => ({ name: 'SettingsApiKeys', params: to.params }) },
+      { path: 'http-post-urls',      name: 'SettingsHttpPostUrls',       component: () => import('@/views/Settings/pages/HttpPostUrlsPage.vue') },
+      { path: 'background-jobs',     name: 'SettingsBackgroundJobs',     component: () => import('@/views/Settings/pages/BackgroundJobsPage.vue') },
       { path: 'dns-setup',           name: 'SettingsDnsSetup',           component: () => import('@/views/Settings/pages/DnsSetupPage.vue') },
       { path: 'integrations',        name: 'SettingsIntegrations',       component: () => import('@/views/Settings/pages/IntegrationsPage.vue') },
       { path: 'tracking-analytics',  name: 'SettingsTrackingAnalytics',  component: () => import('@/views/Settings/pages/TrackingAnalyticsPage.vue') },
@@ -533,6 +536,9 @@ const routes: RouteRecordRaw[] = [
       { path: 'ai-settings',         name: 'SettingsAiSettings',         component: () => import('@/views/Settings/pages/AiSettingsPage.vue') },
     ],
   },
+  // The live app's addresses for two pages of the menu under the name.
+  { path: '/accounts/:accountId/connections', redirect: to => ({ name: 'SettingsIntegrations', params: to.params }) },
+  { path: '/accounts/:accountId/process-queue', redirect: to => ({ name: 'SettingsBackgroundJobs', params: to.params }) },
   // Account & Billing — standalone area, separate from app Settings
   { path: '/accounts/:accountId/billing', name: 'Billing', component: () => import('@/views/Billing/BillingView.vue') },
 
@@ -595,6 +601,10 @@ const routes: RouteRecordRaw[] = [
   // The link people are sent opens on Da Vinci, which asks their name and points them at the
   // dashboard. A redirect keeps the query, so `/?name=Sarah` and `/?debug=1` arrive intact.
   { path: '/', redirect: '/accounts/2000290/da-vinci/experience' },
+  // An address from before "/accounts/" was in it.
+  { path: '/:accountId(\\d+)/:rest(.*)*', redirect: to => ({ path: `/accounts${to.path}`, query: to.query, hash: to.hash }) },
+  // A link to an account the person signed in is not a user of.
+  { path: '/accounts/:accountId/no-access', name: 'AccountNoAccess', component: () => import('@/views/Settings/AccountNoAccess.vue') },
   // Catchall
   { path: '/:pathMatch(.*)*', redirect: '/accounts/2000290/dashboard' }
 ]
@@ -652,6 +662,12 @@ router.beforeResolve((to) => {
   usePlgStore()
 
   followAccount(to)
+
+  // Never another account's address over your own account's data. A store's shoppers have no account here.
+  const asked = to.params.accountId
+  if (asked && !to.meta.shopper && to.name !== 'AccountNoAccess' && !accounts.accounts.some((account) => account.id === asked)) {
+    return { name: 'AccountNoAccess', params: { accountId: asked }, replace: true }
+  }
 
   // One rule, shared with whatever offers a page before going there (src/router/access.ts).
   const { open, missing } = metaAccess(to.meta, accounts)
