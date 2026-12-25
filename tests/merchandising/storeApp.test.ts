@@ -97,6 +97,8 @@ test('an engine’s filters decide what the shop recommends', () => {
 test('every page says the same of a store’s sync, and one that works is never old', () => {
   const { channels, merch } = startApp()
   for (const channel of merchandisingChannels(channels.channels, ACCOUNT)) {
+    // A store that is not connected shows its Connect page.
+    if (merchandisingStatus(channel) === 'setup_required') continue
     merch.setActiveChannel(channel.id)
     assert.equal(merch.syncInfo.feedStatus === 'healthy', merchandisingHealth(channel) === 'healthy', channel.name)
     assert.equal(merch.syncInfo.catalogCount, merch.merchProductList.length, channel.name)
@@ -186,6 +188,45 @@ test('a duplicated collection holds what its original does', () => {
     assert.deepEqual(merch.collectionProducts(twice.id), merch.collectionProducts(source.id), source.name)
     assert.ok(merch.collectionProducts(twice.id).length < merch.merchProductList.length)
   }
+  memory.clear()
+})
+
+test('missing products: every page counts them the same, a sync brings back what it can, and it stays so', async () => {
+  memory.clear()
+  const { merch } = startApp()
+  merch.setActiveChannel(FASHION)
+  const counts = (store: typeof merch) => [store.syncStateFor(FASHION), store.merchProductList.length, store.syncInfo.expected, store.missingProducts.length]
+  assert.deepEqual(counts(merch), ['missing', 17, 24, 7])
+  assert.ok(merch.missingProducts.every(({ product }) => !merch.merchProductList.includes(product)))
+  // Left out on purpose, it stays out, whatever the sync brings back.
+  merch.setLeftOut(FASHION, 'fp8', true)
+  assert.deepEqual(merch.syncNow(FASHION), { back: 4, left: 2, leftOut: 1 })
+  assert.ok(!merch.merchProductList.some((p) => p.id === 'fp8'))
+  merch.setLeftOut(FASHION, 'fp8', false)
+  assert.deepEqual(counts(merch), ['healthy', 22, 24, 2])
+  merch.setLeftOut(FASHION, merch.missingProducts[0]!.product.id, true)
+  assert.deepEqual(counts(merch), ['healthy', 22, 23, 2])
+  assert.deepEqual(merch.missingProducts.map(({ leftOut }) => leftOut), [true, false])
+  await nextTick()
+  const again = startApp().merch
+  again.setActiveChannel(FASHION)
+  assert.deepEqual(counts(again), ['healthy', 22, 23, 2])
+  // No other store has anything missing.
+  for (const id of [ATLAS, NORTHFOLD]) assert.equal(again.syncStateFor(id), 'healthy')
+  memory.clear()
+})
+
+test('a store whose syncs fail is connected again from here, also in the list of sales channels', async () => {
+  memory.clear()
+  const { merch } = startApp()
+  merch.setActiveChannel(HOME)
+  assert.equal(merch.syncStateFor(HOME), 'failed')
+  merch.syncNow(HOME)
+  await nextTick()
+  const again = startApp()
+  assert.equal(again.merch.syncStateFor(HOME), 'healthy')
+  const home = again.channels.channels.find((c) => c.id === HOME)!
+  assert.deepEqual([home.status, home.health, merchandisingStatus(home)], ['connected', 'healthy', 'connected'])
   memory.clear()
 })
 

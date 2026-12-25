@@ -12,11 +12,10 @@ import { useSalesChannelsStore, type SalesChannel } from '@/stores/useSalesChann
 import {
   channelDomain,
   merchandisingChannels,
-  merchandisingHealth,
   merchandisingStatus,
-  MERCHANDISING_HEALTH_LABELS,
   MERCHANDISING_STATUS_LABELS,
   providerLabel,
+  syncWords,
 } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
@@ -29,6 +28,10 @@ const channels = computed(() => merchandisingChannels(salesChannels.channels, ac
   .map((channel) => ({ ...channel, earned: merchandisingStatus(channel) === 'setup_required' ? 0 : merchandising.reportFor(channel.id)?.snapshot.mcRevenue ?? 0 }))
   .sort((a, b) => b.earned - a.earned))
 const money = (amount: number) => `$${Math.round(amount).toLocaleString('en-US')}`
+
+merchandising.readSync()
+/** A store that is not connected yet has nothing to sync. */
+const healthOf = (channel: SalesChannel) => (merchandisingStatus(channel) === 'setup_required' ? 'Not synced yet' : syncWords(merchandising.syncStateFor(channel.id), merchandising.missingFor(channel.id)))
 
 const search = ref('')
 
@@ -109,7 +112,7 @@ function openChannel(channel: SalesChannel) {
               <div class="text-caption text-medium-emphasis text-truncate">{{ channelDomain(item) }}</div>
               <!-- What has no room for its own column is said here. -->
               <div v-if="!isVisible('earned') && item.earned" class="text-body-2">{{ money(item.earned) }} in 30 days</div>
-              <div v-if="!isVisible('health')" class="text-caption text-medium-emphasis">Sync: {{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(item)].toLowerCase() }}</div>
+              <div v-if="!isVisible('health')" class="text-caption text-medium-emphasis">Sync: {{ healthOf(item).toLowerCase() }}</div>
               <MpStatusChip v-if="!isVisible('status')" :status="MERCHANDISING_STATUS_LABELS[merchandisingStatus(item)]" type="general" size="sm" show-icon class="mt-1" />
             </div>
           </div>
@@ -133,10 +136,10 @@ function openChannel(channel: SalesChannel) {
           <span class="d-flex align-center gap-2 text-body-2">
             <span
               class="health-dot flex-shrink-0"
-              :class="merchandisingHealth(item) === 'healthy' ? 'health-dot--healthy' : 'health-dot--warning'"
+              :class="healthOf(item) === 'Healthy' ? 'health-dot--healthy' : 'health-dot--warning'"
               aria-hidden="true"
             ></span>
-            {{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(item)] }}
+            {{ healthOf(item) }}
           </span>
         </template>
 

@@ -1,4 +1,4 @@
-import { lastSyncs } from '../merchandising/syncHealth.ts'
+import { lastSyncs, type SyncState } from '../merchandising/syncHealth.ts'
 import type {
   MerchandisingConnectionHealth,
   MerchandisingConnectionStatus,
@@ -26,6 +26,17 @@ export const MERCHANDISING_HEALTH_LABELS: Record<MerchandisingConnectionHealth, 
   warning: 'Needs attention',
   error: 'Action required',
   syncing: 'Syncing',
+}
+
+/** How a store's sync is doing, in a few words: "Healthy", "7 products missing". */
+export function syncWords(state: SyncState, missing: readonly { leftOut: boolean }[]): string {
+  const count = missing.filter(({ leftOut }) => !leftOut).length
+  switch (state) {
+    case 'failed': return 'Action required'
+    case 'late': return 'Late'
+    case 'missing': return `${count} ${count === 1 ? 'product' : 'products'} missing`
+    default: return 'Healthy'
+  }
 }
 
 export function providerLabel(channel: SalesChannel): string {

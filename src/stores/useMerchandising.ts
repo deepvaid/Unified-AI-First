@@ -23,8 +23,9 @@ import { CATALOGUE } from '@/business/catalogue'
 import { productArt } from '@/business/productArt'
 import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
-import { formatSyncTime, merchandisingHealth, syncsOf } from '@/utils/merchandisingChannels'
+import { formatSyncTime, merchandisingStatus, syncsOf } from '@/utils/merchandisingChannels'
 import { inSampleCollection } from '@/merchandising/sampleCollections'
+import { SAMPLE_INCIDENTS, countHistory, lostNow, syncStateOf, type LostProduct, type SyncState } from '@/merchandising/syncHealth'
 import { copiedFor, isAsStarted, withoutUntouched, withUntouched } from '@/merchandising/sampleRows'
 import { optionKind } from '@/storefront/variants'
 import type { PromoCardItem } from '@/merchandising/promoCards'
@@ -257,6 +258,15 @@ export interface SyncInfo {
   lastFullSync: string
   lastDeltaSync: string
   feedStatus: 'healthy' | 'failed'
+  state: SyncState
+  /** The store's products: those in search and those that should be. */
+  expected: number
+}
+
+/** A product that is not in search, and whether the merchant left it out on purpose. */
+export interface MissingProduct extends LostProduct {
+  product: MerchProduct
+  leftOut: boolean
 }
 
 export interface MerchAnalytics {
@@ -458,6 +468,24 @@ const fashionProducts: MerchProduct[] = withChannel<MerchProduct>(FASHION_CHANNE
   { id: 'fp4', title: 'Oversized Trench Coat in Camel', image: garment('Gold'), price: 320, qty: 6, brand: 'Atelier North', color: 'Gold', size: 'L', category: 'Outerwear', tags: [], popularity: 91, createdAt: new Date(Date.now() - 34 * 86400000).toISOString() },
   { id: 'fp5', title: 'Silk Camisole in Ivory', image: garment('White'), price: 75, compareAt: 95, qty: 31, brand: 'Velle', color: 'White', size: 'XS', category: 'Tops', tags: ['sale'], popularity: 57, createdAt: new Date(Date.now() - 15 * 86400000).toISOString() },
   { id: 'fp6', title: 'Wide-Leg Linen Trousers', image: garment('Cream'), price: 110, qty: 14, brand: 'Velle', color: 'Cream', size: 'M', category: 'Trousers', tags: ['new'], popularity: 63, createdAt: new Date(Date.now() - 2 * 86400000).toISOString() },
+  { id: 'fp7', title: 'Cashmere Crew Sweater in Oat', image: garment('Cream'), price: 165, qty: 22, brand: 'Atelier North', color: 'Cream', size: 'M', category: 'Knitwear', tags: ['new'], popularity: 72, createdAt: new Date(Date.now() - 6 * 86400000).toISOString() },
+  { id: 'fp8', title: 'Bias-Cut Slip Dress in Black', image: garment('Black'), price: 142, qty: 17, brand: 'Maison Rue', color: 'Black', size: 'S', category: "Women's Dresses", tags: [], popularity: 80, createdAt: new Date(Date.now() - 40 * 86400000).toISOString() },
+  { id: 'fp9', title: 'Tailored Wool Trousers', image: garment('Black'), price: 135, compareAt: 168, qty: 12, brand: 'Atelier North', color: 'Black', size: 'M', category: 'Trousers', tags: ['sale'], popularity: 54, createdAt: new Date(Date.now() - 52 * 86400000).toISOString() },
+  { id: 'fp10', title: 'Quilted Liner Jacket in Olive', image: garment('Green'), price: 189, qty: 15, brand: 'Atelier North', color: 'Green', size: 'M', category: 'Outerwear', tags: ['new'], popularity: 66, createdAt: new Date(Date.now() - 9 * 86400000).toISOString() },
+  { id: 'fp11', title: 'Poplin Shirt Dress in White', image: garment('White'), price: 118, qty: 20, brand: 'Velle', color: 'White', size: 'L', category: "Women's Dresses", tags: ['new'], popularity: 77, createdAt: new Date(Date.now() - 5 * 86400000).toISOString() },
+  { id: 'fp12', title: 'Ribbed Knit Cardigan', image: garment('Cream'), price: 92, compareAt: 115, qty: 28, brand: 'Velle', color: 'Cream', size: 'M', category: 'Knitwear', tags: ['sale'], popularity: 49, createdAt: new Date(Date.now() - 61 * 86400000).toISOString() },
+  { id: 'fp13', title: 'Pleated Midi Skirt in Green', image: garment('Green'), price: 104, qty: 19, brand: 'Maison Rue', color: 'Green', size: 'S', category: 'Skirts', tags: [], popularity: 45, createdAt: new Date(Date.now() - 70 * 86400000).toISOString() },
+  { id: 'fp14', title: 'Cropped Denim Jacket', image: garment('Black'), price: 125, qty: 24, brand: 'Velle', color: 'Black', size: 'M', category: 'Outerwear', tags: [], popularity: 61, createdAt: new Date(Date.now() - 33 * 86400000).toISOString() },
+  { id: 'fp15', title: 'Ruffle Wrap Blouse', image: garment('White'), price: 84, qty: 33, brand: 'Maison Rue', color: 'White', size: 'S', category: 'Tops', tags: ['new'], popularity: 58, createdAt: new Date(Date.now() - 7 * 86400000).toISOString() },
+  { id: 'fp16', title: 'Turtleneck Sweater Dress', image: garment('Cream'), price: 138, compareAt: 172, qty: 11, brand: 'Atelier North', color: 'Cream', size: 'M', category: "Women's Dresses", tags: ['sale'], popularity: 52, createdAt: new Date(Date.now() - 47 * 86400000).toISOString() },
+  { id: 'fp17', title: 'Linen Vest in Sand', image: garment('Gold'), price: 88, qty: 16, brand: 'Velle', color: 'Gold', size: 'M', category: 'Tops', tags: [], popularity: 38, createdAt: new Date(Date.now() - 58 * 86400000).toISOString() },
+  { id: 'fp18', title: 'High-Rise Straight Jeans', image: garment('Black'), price: 98, qty: 41, brand: 'Velle', color: 'Black', size: 'M', category: 'Trousers', tags: [], popularity: 83, createdAt: new Date(Date.now() - 90 * 86400000).toISOString() },
+  { id: 'fp19', title: 'Satin Evening Gown in Emerald', image: garment('Green'), price: 295, qty: 7, brand: 'Maison Rue', color: 'Green', size: 'S', category: "Women's Dresses", tags: ['new'], popularity: 70, createdAt: new Date(Date.now() - 3 * 86400000).toISOString() },
+  { id: 'fp20', title: 'Boucle Wool Coat', image: garment('Cream'), price: 340, qty: 8, brand: 'Atelier North', color: 'Cream', size: 'L', category: 'Outerwear', tags: [], popularity: 59, createdAt: new Date(Date.now() - 28 * 86400000).toISOString() },
+  { id: 'fp21', title: 'Relaxed Cotton Tee', image: garment('White'), price: 38, qty: 64, brand: 'Velle', color: 'White', size: 'M', category: 'Tops', tags: [], popularity: 86, createdAt: new Date(Date.now() - 120 * 86400000).toISOString() },
+  { id: 'fp22', title: 'Tiered Maxi Dress in Ochre', image: garment('Gold'), price: 148, qty: 13, brand: 'Maison Rue', color: 'Gold', size: 'M', category: "Women's Dresses", tags: [], popularity: 47, createdAt: new Date(Date.now() - 38 * 86400000).toISOString() },
+  { id: 'fp23', title: 'Merino Polo Knit', image: garment('Green'), price: 96, compareAt: 120, qty: 21, brand: 'Atelier North', color: 'Green', size: 'M', category: 'Knitwear', tags: ['sale'], popularity: 43, createdAt: new Date(Date.now() - 65 * 86400000).toISOString() },
+  { id: 'fp24', title: 'Belted Utility Jumpsuit', image: garment('Black'), price: 156, qty: 10, brand: 'Velle', color: 'Black', size: 'S', category: 'Trousers', tags: ['new'], popularity: 55, createdAt: new Date(Date.now() - 11 * 86400000).toISOString() },
 ])
 
 const fashionSynonyms: Synonym[] = withChannel<Synonym>(FASHION_CHANNEL_ID, [
@@ -873,6 +901,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allCampaigns = ref<CollectionCampaign[]>(seedCampaigns(DEFAULT_CHANNEL_ID))
   const allFilterSettings = ref<FilterSetting[]>([])
   const allColorGroups = ref<ColorGroup[]>([])
+  /** Products the merchant leaves out of search on purpose, by their id. */
+  const allLeftOut = ref<{ id: string; channelId: string }[]>([])
   /** The stores that have saved their colour groups, so that one with none left is not given the suggested ones again. */
   const colorGroupsSaved = ref<{ channelId: string }[]>([])
 
@@ -1035,7 +1065,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
    * own samples. (The unpublished one used to be counted: 40 products here, 39 synced.)
    */
   function productsOf(channelId: string): MerchProduct[] {
-    if (channelId === FASHION_CHANNEL_ID) return allMerchProducts.value.filter((p) => p.channelId === FASHION_CHANNEL_ID)
+    if (channelId === FASHION_CHANNEL_ID) {
+      const lost = new Set(lostOf(channelId).map(({ productId }) => productId))
+      return allMerchProducts.value.filter((p) => p.channelId === FASHION_CHANNEL_ID && !lost.has(p.id))
+    }
     const listed = catalogueProducts(channelId)
     if (storesWithOwnCatalogue(commerce.products).includes(channelId)) return listed
     const samples = new Map(merchProducts.map((p) => [p.title, p]))
@@ -1200,9 +1233,64 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       catalogCount: merchProductList.value.length,
       lastFullSync: when(full),
       lastDeltaSync: when(last),
-      feedStatus: channel && merchandisingHealth(channel) !== 'healthy' ? 'failed' : 'healthy',
+      feedStatus: channel && merchandisingStatus(channel) === 'sync_issue' ? 'failed' : 'healthy',
+      state: syncStateFor(activeChannelId.value),
+      expected: merchProductList.value.length + missingFor(activeChannelId.value).filter(({ leftOut }) => !leftOut).length,
     }
   })
+
+  // ── Products that did not make it into search ─────────────────────────
+  /** What a store's last broken sync still keeps out of search. */
+  function lostOf(channelId: string): LostProduct[] {
+    const incident = SAMPLE_INCIDENTS[channelId]
+    if (!incident) return []
+    const lost = new Set(lostNow(incident, salesChannelsStore.syncedHere(channelId)))
+    // One the merchant left out stays out, whatever a sync could bring back.
+    return incident.lost.filter((row) => lost.has(row) || allLeftOut.value.some(({ id, channelId: store }) => store === channelId && id === row.productId))
+  }
+
+  /** The same with each product, and whether the merchant left it out. */
+  function missingFor(channelId: string): MissingProduct[] {
+    const leftOut = new Set(allLeftOut.value.filter((row) => row.channelId === channelId).map((row) => row.id))
+    return lostOf(channelId).flatMap((lost) => {
+      const product = allMerchProducts.value.find((p) => p.id === lost.productId)
+      return product ? [{ ...lost, product, leftOut: leftOut.has(product.id) }] : []
+    })
+  }
+  const missingProducts = computed<MissingProduct[]>(() => missingFor(activeChannelId.value))
+
+  /** A product the merchant does not want in search is no longer counted as missing. */
+  function setLeftOut(channelId: string, productId: string, leftOut: boolean): void {
+    const others = allLeftOut.value.filter((row) => row.channelId !== channelId || row.id !== productId)
+    allLeftOut.value = leftOut ? [...others, { id: productId, channelId }] : others
+  }
+
+  /** How a store's sync is doing: what the store list, the banner and the sync pages say. */
+  function syncStateFor(channelId: string): SyncState {
+    const channel = salesChannelsStore.channels.find((c) => c.id === channelId)
+    if (!channel) return 'healthy'
+    const missing = missingFor(channelId).filter(({ leftOut }) => !leftOut).length
+    const indexed = missing ? productsOf(channelId).length : 1
+    return syncStateOf({ works: merchandisingStatus(channel) !== 'sync_issue', last: syncsOf(channel, syncClock.value).last, indexed, expected: indexed + missing }, syncClock.value)
+  }
+
+  /** The active store's products in search over the last 14 days; null when the number never moved. */
+  const syncHistory = computed(() => {
+    const lostThen = SAMPLE_INCIDENTS[activeChannelId.value]?.lost.length
+    const indexed = merchProductList.value.length
+    return lostThen ? countHistory({ total: indexed + missingProducts.value.length, lostThen, indexed }, syncClock.value) : null
+  })
+
+  /** Syncs a store now, or connects it again when its syncs fail: how many products came back, and how many still need work. */
+  function syncNow(channelId: string): { back: number; left: number; leftOut: number } {
+    const before = missingFor(channelId).length
+    const accountId = salesChannelsStore.channels.find((c) => c.id === channelId)?.accountId
+    if (accountId) salesChannelsStore.connectMerchandising(accountId, channelId)
+    readSync()
+    const left = missingFor(channelId)
+    const leftOut = left.filter((row) => row.leftOut).length
+    return { back: before - left.length, left: left.length - leftOut, leftOut }
+  }
 
   // ── What a connected store's storefront reads ─────────────────────────
   /** The store's search rules, for its search page and the Search preview (src/storefront/search.ts). */
@@ -1261,6 +1349,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     blacklistedProducts: demoRows(allBlacklistedProducts),
     filterSettings: demoRows(allFilterSettings),
     colorGroups: demoRows(allColorGroups),
+    leftOut: demoRows(allLeftOut),
     colorGroupsSaved: demoRows(colorGroupsSaved),
     campaigns: demoRows(allCampaigns),
   }
@@ -2093,6 +2182,13 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     ownStoreReport: ownChannelAnalytics,
     syncInfo,
     readSync,
+    syncStateFor,
+    syncNow,
+    syncHistory,
+    missingFor,
+    missingProducts,
+    productsOf,
+    setLeftOut,
     // computed
     activeStore,
     // actions

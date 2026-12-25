@@ -336,7 +336,7 @@ const seedChannels: SalesChannel[] = [
     merchandising: {
       status: 'sync_issue',
       health: 'error',
-      lastSyncAt: recently('2026-05-26T04:42:00Z'),
+      lastSyncAt: recently('2026-05-23T04:42:00Z'),
       lastActivityAt: recently('2026-05-26T04:50:00Z'),
     },
     webStore: {
@@ -755,7 +755,14 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     // A new object: the seed's own is shared with the file it comes from.
     channel.webStore = { ...channel.webStore, merchandiseConnected: !!connectedAt }
     channel.connectedClouds = [...channel.connectedClouds.filter((cloud) => cloud !== 'merchandise'), ...(connectedAt ? ['merchandise' as const] : [])]
+    if (connectedAt && channel.status === 'sync_issue') Object.assign(channel, { status: 'connected', health: 'healthy' })
     channel.merchandising = connectedAt ? { status: 'connected', health: 'healthy', lastSyncAt: connectedAt, lastActivityAt: connectedAt } : undefined
+  }
+
+  /** Whether a sample store was synced from this app since: asked for, or connected again. */
+  function syncedHere(channelId: string): boolean {
+    const at = channelById(channelId)?.merchandising?.lastSyncAt
+    return !!at && at !== seedChannels.find((channel) => channel.id === channelId)?.merchandising?.lastSyncAt
   }
 
   /** Connects a web store to Merchandise Cloud: its products are searchable from now. */
@@ -944,6 +951,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
 
   return {
     connectMerchandising,
+    syncedHere,
     disconnectMerchandising,
     openStore,
     renameCreated,
