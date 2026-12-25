@@ -1,6 +1,5 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { orderStatusOf } from '@/commerce/orderRules'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -11,6 +10,8 @@ import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { useDaVinciToday } from '@/composables/useDaVinciToday'
+import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { averageRate, clickRate, openRate } from '@/marketing/campaignRates'
 import { hasResults } from '@/marketing/campaignRules'
 
@@ -28,12 +29,6 @@ function humanizeRouteName(name: unknown): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
 }
 
-export const LOW_STOCK_THRESHOLD = 20 // mirrors useCommerce's stockStatus() chip rule
-
-/** Products with some units left and few of them, all variants together. */
-export const lowOnStock = <P extends { status: string; inventory: number }>(products: readonly P[]): P[] =>
-  products.filter((product) => product.status !== 'Archived' && product.inventory > 0 && product.inventory < LOW_STOCK_THRESHOLD)
-
 const money = (value: number) =>
   value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const count = (value: number) => value.toLocaleString('en-US')
@@ -48,6 +43,7 @@ export function useDaVinciContext() {
   const plg = usePlgStore()
   const guide = useOnboardingStore()
   const setup = useDaVinciSetupStore()
+  const due = useDaVinciToday()
 
   /** The merchant's store, in a dozen lines the model may cite as fact. */
   const storeSnapshot = computed(() => {
@@ -71,13 +67,8 @@ export function useDaVinciContext() {
       `Revenue: last 7 days ${money(total(last7))} across ${count(last7.length)} orders (prior 7 days ${money(total(prior7))}); last 30 days ${money(total(last30))} across ${count(last30.length)} orders`,
     )
 
-    const awaitingFulfilment = commerce.orders.filter(commerce.isToSend).length
-    const paymentIssues = commerce.orders.filter((order) =>
-      ['Pending', 'Requires Action', 'Not Paid'].includes(order.paymentStatus),
-    ).length
-    const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length
     lines.push(
-      `Orders needing action (all listed in Sales Orders): ${count(awaitingFulfilment)} awaiting fulfilment, ${count(paymentIssues)} with payment pending, ${count(returns)} return requests`,
+      `Orders needing action (all listed in Sales Orders): ${count(due.toSend.value)} awaiting fulfilment, ${count(due.paymentDue.value)} with payment pending, ${count(due.returns.value)} return requests`,
     )
 
     // The same tally of order lines and the same 30 days as the dashboard's "Sales by product name" widget.
