@@ -516,6 +516,19 @@ async function converse(first: Turn) {
   if (!disposed && liveActive.value) void armListening()
 }
 
+/** What pressing a card's button did, aloud: whoever talks to this page may not be looking at it. It takes the place of a line still being said. */
+async function sayOutcome(line: string) {
+  if (working || voice.muted.value) return // an answer is on its way, and is what is heard next
+  const run = ++talk
+  hushed = false
+  loopToken++
+  voice.abortListening()
+  voice.cancelSpeech()
+  captionText.value = line
+  await voice.speak(line)
+  if (run === talk && !disposed && liveActive.value) void armListening()
+}
+
 /** Typed / quick-reply turn. In live mode it interjects, then resumes the listen loop. */
 function sendText(raw: string) {
   voice.unlockSpeech() // prime TTS + mic within the gesture (Safari/iOS autoplay)
@@ -1291,6 +1304,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // Shared with the drawer: creates the segment / copies the draft and navigates, then reports
   // what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
+    if (!toast && payload.card.type === 'job' && payload.card.props.result) void sayOutcome(payload.card.props.result)
     if (!toast) return
     // "Open product editor" leaves this page, and a toast is left behind with it: Da Vinci comes along and says it there.
     const left = payload.card.type === 'content' && payload.action === 'use' && !toast.tone

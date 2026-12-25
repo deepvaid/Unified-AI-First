@@ -130,3 +130,16 @@ test('"mark it as shipped" after an order is that order, and "them" is what the 
   assert.equal(followOn('mark her last order as shipped', 'Orders from Sarah Chen'), "mark Sarah Chen's last order as shipped")
   assert.equal(followOn('mark both as shipped', 'Orders from Sarah Chen'), 'mark both as shipped')
 })
+
+test('under a card that waits to mark orders as shipped, a carrier or a tracking number is for those orders', () => {
+  const ONE = 'Order #128785 (shipping)'
+  const TWO = 'Orders #128785, #128784 (shipping)'
+  for (const [text, want] of [
+    ['with UPS, tracking 1Z999AA10123456784', 'Mark order #128785 as shipped with UPS, tracking 1Z999AA10123456784'], ['tracking 1Z999AA10123456784', 'Mark order #128785 as shipped, tracking 1Z999AA10123456784'], ['the tracking number is 1Z999AA10123456784', 'Mark order #128785 as shipped, tracking 1Z999AA10123456784'],
+    ['use DHL', 'Mark order #128785 as shipped with DHL'], ['no, with FedEx please', 'Mark order #128785 as shipped with FedEx'], ['Royal Mail', 'Mark order #128785 as shipped with Royal Mail'],
+  ] as const) assert.equal(followOn(text, ONE), want)
+  assert.equal(followOn('use DHL', TWO), 'Mark orders #128785, #128784 as shipped with DHL')
+  // Dropping the card is never cancelling the order, and another question is another question.
+  for (const text of ['cancel that', 'no, cancel it', 'what is the weather', 'How’s revenue this week?', 'with love']) for (const about of [ONE, TWO]) assert.equal(followOn(text, about), text)
+  assert.equal(followOn('cancel the order', ONE), 'cancel the order on order #128785')
+})

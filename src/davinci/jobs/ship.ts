@@ -126,13 +126,15 @@ function trackingAt(text: string): string | null {
   }
   return /\d/.test(said) ? text.slice(0, end) : null
 }
+/** Where words that are not understood end and the parcel begins: "tomorrow with DHL, tracking 1Z999AA1". */
+const PARCEL = new RegExp(`^(?:(?:with|via|by) (?:${CARRIERS.join('|')})(?= |,|$)|(?:and |with )?tracking (?:number )?#?[a-z]{0,4}\\d)`, 'i')
 /** A number that can only be a tracking number: nine digits or more, or letters and digits mixed. */
 const BARE_TRACKING = /^#?((?=[a-z0-9-]*\d{3})(?=[a-z0-9-]{8,})(?!\d{4,8}-\d{4,8}(?![a-z0-9-]))(?!\d{1,8}(?![a-z0-9-]))(?![a-z]{2,5}-\d{1,8}(?![a-z0-9-]))[a-z0-9-]+)(?= |,|$)/i
 const TRACKING = /^(?:(?:and|with|the|my|our|its?|his|her|their|a|use|using|has|have|under|is) )*(?:tracking|consignment|waybill)(?: (?:number|code|ref(?:erence)?|no\.?|nr\.?|id|info(?:rmation)?|details))*(?: (?:is|was|:|=))* ?#? ?/i
 const NO_TRACKING = /^(?:(?:and|but|it|has|have|there's|there is|i have|we have) )*(?:no|without(?: an?y?)?|don't have (?:a|the)) tracking(?: (?:number|code|ref(?:erence)?|info(?:rmation)?|details))*(?: yet)?(?= |,|$)/i
 
 /** One space between words, punctuation on its own, and quotation marks out: "128874/128873, please." */
-const tidied = (text: string): string => text.replace(/[’‘`]/g, "'").replace(/\p{Extended_Pictographic}|\uFE0F/gu, ' ').replace(/\b(orders?|#)(?=\d{4,})/gi, '$1 ').replace(/\b(?:ordr|oder|orer|ordre|odrer)(s?)\b/gi, 'order$1').replace(/["“”()]|(?<![\p{L}\d])'|(?<!s)'(?!\p{L})/gu, ' ').replace(/\bw\/ ?(?=\p{L})/giu, 'with ').replace(/\b(dr|mrs?|ms|st|jr|sr)\.(?= )/gi, '$1').replace(/([,;:])(?!\d{3}(?!\d))/g, ' $1 ').replace(/(\d)([/&+])(?=#?\d)/g, '$1 $2 ').replace(/;/g, ',')
+const tidied = (text: string): string => text.replace(/[’‘`]/g, "'").replace(/\bu\.? ?p\.? ?s\b\.?/gi, 'UPS').replace(/\bu\.? ?s\.? ?p\.? ?s\b\.?/gi, 'USPS').replace(/\bd\.? ?h\.? ?l\b\.?/gi, 'DHL').replace(/\bfed ex\b/gi, 'FedEx').replace(/\bpost nord\b/gi, 'PostNord').replace(/\p{Extended_Pictographic}|\uFE0F/gu, ' ').replace(/\b(orders?|#)(?=\d{4,})/gi, '$1 ').replace(/\b(?:ordr|oder|orer|ordre|odrer)(s?)\b/gi, 'order$1').replace(/["“”()]|(?<![\p{L}\d])'|(?<!s)'(?!\p{L})/gu, ' ').replace(/\bw\/ ?(?=\p{L})/giu, 'with ').replace(/\b(dr|mrs?|ms|st|jr|sr)\.(?= )/gi, '$1').replace(/([,;:])(?!\d{3}(?!\d))/g, ' $1 ').replace(/(\d)([/&+])(?=#?\d)/g, '$1 $2 ').replace(/;/g, ',')
   // "128870-128874" is a span; "tracking 1234-5678" is one number.
   .replace(/(tracking\D{0,12})?\b(\d{4,8}) ?[-–—] ?#?(\d{4,8})(?![\w-])/gi, (said, tracking, from, to) => (tracking || from.length !== to.length ? said : `${from} to ${to}`))
   .replace(/\b(nos?|nr|excl)\.(?=[ \d#])/gi, '$1').replace(/[.!?]+(?= |$)/g, ' , ').replace(/\s+/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '')
@@ -307,7 +309,7 @@ if (take(new RegExp(`^(?:his|her|their) (?:${LATEST} )?(?:orders?|one|parcel|pac
       const word = /^\S+/.exec(rest)![0]
       words.push(word)
       rest = rest.slice(word.length).trimStart()
-    } while (rest && !/^,/.test(rest) && !AS_SENT.test(rest) && !(!numbers.length && /^(?:on|from|in|of|for) (?:the |my )?order (?:number )?#? ?\d/i.test(rest)))
+    } while (rest && !/^,/.test(rest) && !AS_SENT.test(rest) && !PARCEL.test(rest) && !(!numbers.length && /^(?:on|from|in|of|for) (?:the |my )?order (?:number )?#? ?\d/i.test(rest)))
     unknown.push(words.join(' '))
   }
 

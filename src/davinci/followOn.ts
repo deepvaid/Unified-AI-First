@@ -78,12 +78,22 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
  */
 const HER_LAST = /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i
 export function followOn(text: string, about: string | null): string {
-  if (!about) return text
+  if (!about || /^Coupon /.test(about)) return text
   // "Refund it" after an order was looked up.
-  const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation)\))?$/.exec(about) ?? []
+  const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation|shipping)\))?$/.exec(about) ?? []
+  const shipping = /^Orders? (#.+) \(shipping\)$/.exec(about)?.[1]
+  if (shipping) {
+    // "With UPS, tracking 1Z999AA1", "use DHL", "the tracking number is 1Z999AA1": of the orders on the card.
+    const more = /^\W*(?:(?:no|ok|okay|and|actually|please|instead|then|but|sorry)\b\W*)*(?:(?:make (?:it|that)|change (?:it|that|them|the carrier) to|use|go with|it(?:'s| is|’s)|send (?:it|them))\s+)?(?:(?:with|via|by|using)\s+)?(?=\S)/i.exec(text)
+    const beside = shipAsked(`mark these as shipped with ${text.slice(more?.[0].length ?? 0)}`, true)
+    if (beside && (beside.carrier || beside.noCarrier || beside.tracking) && !beside.unclear && !beside.also && !beside.except && beside.orders?.by === 'shown') {
+      const carrier = beside.carrier ?? beside.noCarrier
+      return `Mark order${shipping.includes(',') ? 's' : ''} ${shipping} as shipped${carrier ? ` with ${carrier}` : ''}${beside.tracking ? `, tracking ${beside.tracking}` : ''}`
+    }
+  }
   if (order) {
-    // "Cancel that", after a refund was prepared: the refund, never the order.
-    if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
+    // "Cancel that", after a refund or a shipment was prepared: what was prepared, never the order.
+    if ((undone === 'refund' || undone === 'shipping') && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
     // "Mark it as shipped", "ship it with UPS": the order just shown.
     const ship = shipAsked(text, true)
     if (ship) {

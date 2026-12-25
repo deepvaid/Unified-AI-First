@@ -226,6 +226,7 @@ test('an order whose label is only made has not left the warehouse, whatever its
 })
 
 test('an order page reads as its fulfillment does, and the order keeps its own data', async () => {
+  memory.clear() // what an earlier test sent today is kept
   const { shownFulfillment } = await import('@/commerce/fulfillment')
   const commerce = openTab()
   const order = commerce.createCheckoutOrder(checkoutOrder(20007))

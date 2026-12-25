@@ -366,6 +366,10 @@ test('the answer to "Which orders?" keeps the carrier that was said', () => {
   assert.equal(answer('mark an order as shipped', 'never mind'), null)
   assert.deepEqual(answer('mark an order as shipped', 'it’s 128874')?.orders, { by: 'numbers', numbers: ['128874'] })
   assert.equal(answer('mark an order as shipped with royal mail', '128874')?.noCarrier, 'royal mail')
+  const carrier = (text: string) => { const ask = answerJob('Mark order 128874 as shipped with royal mail, tracking 1Z999AA10123456784', 'carrier', text, NOW) as ShipAsk | null; return ask && [ask.carrier, ask.noCarrier, ask.tracking] }
+  for (const text of ['UPS', 'use UPS', 'with ups please', 'U P S']) assert.deepEqual(carrier(text), ['UPS', undefined, '1Z999AA10123456784'], text)
+  assert.equal(carrier('evri')?.[1], 'evri')
+  assert.equal(carrier('how’s revenue'), null)
   // A request of its own is one, and whose "her" is, nobody here knows.
   for (const text of ['refund 128873', 'actually, cancel order 128873', 'her last order', '128874 or 128873']) assert.ok(!answer('mark an order as shipped', text)?.orders || answer('mark an order as shipped', text)?.unclear, text)
 })

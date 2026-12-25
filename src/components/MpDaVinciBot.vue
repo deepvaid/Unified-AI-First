@@ -705,7 +705,12 @@ function onIntentCardAction(payload: { card: DvCardDescriptor; action: string })
   // Shared with the full-page experience: creates the segment / copies the draft and navigates,
   // then reports what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
-    if (toast) pushToast(toast)
+    if (toast) return void pushToast(toast)
+    // Pressed while Da Vinci talks: what it did takes the place of "then press the button".
+    const done = payload.card.type === 'job' ? payload.card.props.result : undefined
+    if (!done || voice.state.value === 'listening') return
+    if (isVoiceMode.value && orbitResponse.value) orbitResponse.value = { ...orbitResponse.value, caption: done }
+    maybeSpeak(done)
   })
 }
 

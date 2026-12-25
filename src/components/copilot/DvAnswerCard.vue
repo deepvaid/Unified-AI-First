@@ -38,7 +38,8 @@ withDefaults(defineProps<{
     <div v-if="$slots.default" class="dv-answer__body" :class="{ 'dv-answer__body--flush': flush }"><slot /></div>
 
     <div v-if="outcome || $slots.actions" class="dv-answer__foot">
-      <p v-if="outcome" class="dv-answer__outcome" role="status">{{ outcome }}</p>
+      <!-- There before it says anything: a screen reader announces what changes in it, not what comes with it. -->
+      <p class="dv-answer__outcome" role="status">{{ outcome }}</p>
       <slot name="actions" />
     </div>
   </v-card>
@@ -133,5 +134,10 @@ withDefaults(defineProps<{
   margin: 0;
   font-size: var(--mp-fontSize-14);
   color: var(--on-surface);
+}
+
+/* Waiting to say something, it takes no room from the button. */
+.dv-answer__outcome:empty {
+  position: absolute;
 }
 </style>

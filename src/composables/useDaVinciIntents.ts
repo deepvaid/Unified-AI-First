@@ -919,13 +919,13 @@ export function useDaVinciIntents() {
   }
 
   /** What is waiting in the shop, counted by the app: the words say where to begin, the card lists every count. */
-  function todayResult(text: string): DvIntentResult {
+  function todayResult(): DvIntentResult {
     const oldest = today.oldestToSend.value
     const answer = todayAnswer(today.rows.value, oldest && oldest < isoDate(new Date()) ? shortDate(parseLocalDateKey(oldest)) : null)
     return {
       intent: 'job', ...answer, steps: INTENT_STEPS.job, pending: null,
       cards: today.rows.value.length ? [{ type: 'today', props: { rows: today.rows.value } }] : [],
-      quickReplies: advisorFollowUps(text, asks.can.value)?.map((ask) => ({ label: ask, value: ask })) ?? chips(),
+      quickReplies: advisorFollowUps('What needs my attention today?', asks.can.value)?.map((ask) => ({ label: ask, value: ask })) ?? chips(),
     }
   }
   /** "What needs my attention?" in an account with neither orders nor tickets: the advisor knows its campaigns. */
@@ -934,7 +934,7 @@ export function useDaVinciIntents() {
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
   function doJob(text: string, ask = jobAsked(text, new Date())): DvIntentResult {
     if (!ask) return buildFallback()
-    if (ask.job === 'today') return todayResult(text)
+    if (ask.job === 'today') return todayResult()
     const [route, page] = ask.job === 'new-coupon' ? ['Coupons', 'commerce/promotions/promotions'] : ask.job === 'low-stock' ? ['Inventory', 'products/inventory'] : ['SalesOrders', 'commerce/orders/sales-orders']
     if (refusal(route!)) return placeAnswer([page!])
     return { steps: INTENT_STEPS.job, ...jobs.prepare(ask, text) }
@@ -1362,6 +1362,7 @@ export function useDaVinciIntents() {
     offline: () => buildFallback('offline'),
     handle,
     doJob,
+    answerAtCard: jobs.answerAtCard,
     forAdvisor,
     placeAnswer,
     productHandOver,

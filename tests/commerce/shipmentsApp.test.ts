@@ -86,6 +86,36 @@ test('one refunded or delivered since is not taken back', () => {
   assert.equal(tab.takeBackShipment(id), false)
 })
 
+for (const queued of [false, true]) {
+  test(`${queued ? 'an order in the fulfillment queue' : 'an order of today'} can be taken back after a refresh too, and is then as it was`, async () => {
+    memory.clear()
+    const first = openTab()
+    const { id } = toSend(first, queued)
+    const all = (tab: Tab) => JSON.stringify([tab.getOrderById(id), tab.fulfillments.find((f) => f.orderId === id) ?? null])
+    const before = all(first)
+    first.markOrderFulfilled(id, PARCEL)
+    await settle()
+    const second = openTab()
+    assert.equal(second.takeBackShipment(id), true)
+    assert.equal(all(second), before)
+    await settle()
+    assert.equal(all(openTab()), before)
+  })
+}
+
+test('what is done on the Fulfillment page is kept for the day as well, each step of it', async () => {
+  memory.clear()
+  const first = openTab()
+  const [packed, sent] = first.fulfillments.filter((f) => f.status === 'Picked' && first.fulfillStateOf(first.getOrderById(f.orderId)!).allowed).map((f) => f.id)
+  first.packFulfillment(packed!)
+  first.markOrderFulfilled(first.fulfillments.find((f) => f.id === sent)!.orderId, PARCEL)
+  first.deliverFulfillment(sent!)
+  await settle()
+  const status = (tab: Tab, id: number) => tab.fulfillments.find((f) => f.id === id)!.status
+  const later = openTab()
+  assert.deepEqual([status(later, packed!), status(later, sent!)], ['Packed', 'Delivered'])
+})
+
 /** What the browser tells the other tabs when one of them saved. */
 const tell = () => { const event = new Event('storage'); Object.assign(event, { key: KEY }); window.dispatchEvent(event) }
 
@@ -141,8 +171,8 @@ test('taken back after midnight, its line is gone from the timeline too', () => 
 test('what is not a shipment is not taken from the browser', () => {
   const good = { parcel: PARCEL, at: new Date().toISOString(), text: 'Marked fulfilled' }
   const kept = (shipment: unknown) => isSampleShipments({ day: '2026-12-25', orders: { 5: shipment } })
-  assert.ok(kept(good) && kept({ ...good, by: 'Da Vinci' }) && kept(null))
-  for (const bad of [{ ...good, at: 'garbage' }, { ...good, at: 5 }, { ...good, parcel: {} }, { ...good, parcel: { ...PARCEL, trackingNumber: '' } }, { ...good, text: null }, { ...good, by: {} }, 'x', 7, undefined]) assert.equal(kept(bad), false, JSON.stringify(bad))
+  assert.ok(kept(good) && kept(null))
+  for (const bad of [{ ...good, at: 'garbage' }, { ...good, at: 5 }, { ...good, parcel: {} }, { ...good, parcel: { ...PARCEL, trackingNumber: '' } }, { ...good, text: null }, 'x', 7, undefined]) assert.equal(kept(bad), false, JSON.stringify(bad))
   // And one that is damaged leaves every order as it was.
   memory.clear()
   memory.set(KEY, '{"day":')

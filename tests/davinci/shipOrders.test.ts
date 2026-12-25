@@ -52,7 +52,7 @@ async function open(account = '2000290') {
     }
     /** An answer as it stands in the conversation, for "these" and "it" after it. */
     const showInChat = (answer: ReturnType<typeof ask>) => {
-      copilot.messages.push({ id: `a${copilot.messages.length}`, role: 'assistant', text: answer.reply, componentData: [{ type: 'intentCards', props: { cards: answer.cards } }] } as never)
+      copilot.messages.push({ id: `a${copilot.messages.length}`, role: 'assistant', text: answer.reply, about: answer.about, componentData: [{ type: 'intentCards', props: { cards: answer.cards } }] } as never)
     }
     return { jobs, commerce, copilot, rbac: useRbacStore(), today: useDaVinciToday(), ask, cardOf, showInChat }
   })
@@ -96,7 +96,7 @@ test('an order that changed since the card was made is left alone and named, als
   assert.notEqual(app.commerce.shownFulfillmentOf(app.commerce.getOrderById(third!.id)!).status, 'Shipped')
   assert.match(several.result!, new RegExp(`${second!.orderNumber} \\(cancelled\\)`))
   assert.match(several.result!, new RegExp(`${third!.orderNumber} \\(has a dhl label now\\)`, 'i'))
-  assert.deepEqual(several.undo, { kind: 'ship-orders', orders: [{ orderId: first!.id, number: first!.orderNumber }] })
+  assert.deepEqual(several.undo && 'orders' in several.undo && several.undo.orders, [{ orderId: first!.id, number: first!.orderNumber }])
 })
 
 test('the role is asked at every step: preparing, confirming and taking back', async () => {
@@ -171,4 +171,38 @@ test('a new trial has nothing of the demo company waiting, tickets included', as
   useDemoStores().createTrialStore(id, 'Birch Supply')
   await router.push({ name: 'SalesOrders', params: { accountId: id } })
   assert.deepEqual(useDaVinciToday().rows.value, [])
+})
+
+test('what was said about the parcel stays: in the buttons under a question, and when the waiting card is asked for again', async () => {
+  const app = await open()
+  const [first, second] = waiting(app, 2)
+  const [a, b] = [bare(first!.orderNumber), bare(second!.orderNumber)]
+  const chips = (said: string) => app.ask(said).quickReplies?.map(({ value }) => value) ?? []
+  assert.ok(chips(`Mark order ${a} as shipped tomorrow with DHL, tracking 555566667777`).every((value) => /with DHL, tracking 555566667777$/.test(value)))
+  assert.deepEqual(chips(`Mark order ${a} as shipped with Royal Mail, tracking 555566667777`)[0], `Mark order #${a} as shipped with UPS, tracking 555566667777`)
+  const both = app.ask(`Mark orders ${a}, ${b} as shipped with FedEx`)
+  app.showInChat(both)
+  const parcels = (said: string) => { const act = app.cardOf(app.ask(said)).button!.act; return act.kind === 'ship-orders' ? act.orders.map(({ number, parcel }) => `${bare(number)} ${parcel.carrier}`) : [] }
+  assert.deepEqual(parcels(`mark them but not ${b} as shipped`), [`${a} FedEx`])
+  assert.deepEqual(parcels(`Mark order ${a} as shipped, tracking 555566667777`), [`${a} FedEx`])
+  assert.deepEqual(parcels(`Mark order ${a} as shipped with DHL`), [`${a} DHL`])
+})
+
+test('"cancel that" under a waiting card drops the card and leaves the order alone; "yes" changes nothing', async () => {
+  const app = await open()
+  const [order] = waiting(app, 1)
+  const answer = app.ask(`Mark order ${bare(order!.orderNumber)} as shipped`)
+  app.showInChat(answer)
+  const card = app.copilot.messages.at(-1)!.componentData![0]!.props as { cards: Array<{ props: { state: string } }> }
+  const before = all(app, order!.id)
+  const yes = app.jobs.answerAtCard('yes')!()
+  assert.match(yes.reply, /Press Mark as shipped on the card/)
+  app.showInChat(yes) // still about the same card
+  assert.match(app.jobs.answerAtCard('do it')!().reply, /Press Mark as shipped/)
+  assert.match(app.jobs.answerAtCard('cancel that')!().reply, /Nothing was changed/)
+  assert.equal(card.cards[0]!.props.state, 'closed')
+  assert.equal(all(app, order!.id), before)
+  // Something else was talked about since: "yes" is not about the card.
+  app.copilot.messages.push({ id: 'x', role: 'assistant', text: 'Revenue is up.' } as never)
+  assert.equal(app.jobs.answerAtCard('yes'), null)
 })

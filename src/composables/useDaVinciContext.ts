@@ -9,6 +9,7 @@ import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
+import { useRbacStore } from '@/stores/useRbac'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
@@ -44,6 +45,7 @@ export function useDaVinciContext() {
   const guide = useOnboardingStore()
   const setup = useDaVinciSetupStore()
   const due = useDaVinciToday()
+  const rbac = useRbacStore()
 
   /** The merchant's store, in a dozen lines the model may cite as fact. */
   const storeSnapshot = computed(() => {
@@ -128,6 +130,16 @@ export function useDaVinciContext() {
     return lines
   })
 
+  /** What a plan or a role leaves out is not told either: the advisor would pass it on. */
+  const may = (permission: string) => rbac.effectivePermissions(rbac.currentUserId).has(permission)
+  const shop = () => accountsStore.hasSubscription('commerce')
+  const HIDES: Array<{ line: RegExp; what: string; shown: () => boolean }> = [
+    { line: /^Orders needing action/, what: 'orders', shown: () => shop() && may('commerce.orders.view') },
+    { line: /^Catalog/, what: 'products and stock', shown: () => shop() && may('commerce.products.view') },
+    { line: /^(?:Revenue|Top sellers)/, what: 'store revenue', shown: shop },
+  ]
+  const mayTell = (line: string) => !HIDES.some((part) => part.line.test(line) && !part.shown())
+
   const contextBlock = computed(() => {
     const account = accountsStore.activeAccount
     const lines: string[] = []
@@ -182,7 +194,9 @@ export function useDaVinciContext() {
     }
 
     lines.push('Store snapshot (live, cite freely):')
-    lines.push(...storeSnapshot.value.map((line) => `- ${line}`))
+    lines.push(...storeSnapshot.value.filter(mayTell).map((line) => `- ${line}`))
+    const hidden = HIDES.filter(({ shown }) => !shown())
+    if (hidden.length) lines.push(`- This person cannot see ${hidden.map(({ what }) => what).join(' or ')} in this account: say so when asked, and give no figure of it`)
 
     return lines.join('\n')
   })

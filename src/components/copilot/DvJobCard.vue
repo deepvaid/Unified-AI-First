@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import DvAnswerCard from './DvAnswerCard.vue'
@@ -25,21 +25,37 @@ const emit = defineEmits<{
 const CLOSED = 'This was not confirmed. Ask again for up-to-date details.'
 const outcome = computed(() => (props.state === 'closed' ? CLOSED : props.result))
 
-// Undo comes up where Confirm was: the second click of a double-click took back what the first had just done.
+// Undo comes up where Confirm was, and a row can: the second click of a double-click took back what the first had
+// just done, or left for the order on that row.
 const SECOND_CLICK_MS = 700
-let confirmedAt = -SECOND_CLICK_MS
+let pressedAt = -SECOND_CLICK_MS
+const isSecondClick = () => performance.now() - pressedAt < SECOND_CLICK_MS
+/** Enter held down presses a button again and again: once is meant. */
+const holdOnce = (event: KeyboardEvent) => { if (event.repeat) event.preventDefault() }
 
-function press() {
+const undoButton = ref<{ $el: HTMLElement } | null>(null)
+function press(event: MouseEvent) {
   if (props.button?.does === 'open') return emit('open', props.button.act)
-  confirmedAt = performance.now()
+  pressedAt = performance.now()
   emit('confirm')
+  // What it did, and Undo, are at the foot: the rows can have grown and pushed them out of sight.
+  void nextTick(() => {
+    const undo = undoButton.value?.$el
+    if (event.detail === 0) undo?.focus({ preventScroll: true }) // by keyboard
+    undo?.scrollIntoView({ block: 'nearest' })
+  })
+}
+function openRow(act: JobAct) {
+  if (!isSecondClick()) emit('open', act)
 }
 
 /** The row is one button: it is named by what it opens, then what it says. */
 const itemName = (item: JobItem) => [`Open ${item.title}`, item.figure, ...item.statuses.map(({ status }) => status), item.subtitle].filter(Boolean).join(', ')
 
 function undoIt() {
-  if (performance.now() - confirmedAt >= SECOND_CLICK_MS) emit('undo')
+  if (isSecondClick()) return
+  pressedAt = performance.now()
+  emit('undo')
 }
 </script>
 
@@ -110,7 +126,7 @@ function undoIt() {
         :title="item.title"
         :subtitle="item.subtitle || undefined"
         :aria-label="itemName(item)"
-        @click="emit('open', item.act)"
+        @click="openRow(item.act)"
       >
         <template v-if="item.picture" #lead><DvProductPicture v-bind="item.picture" /></template>
         <template #trailing>
@@ -124,8 +140,8 @@ function undoIt() {
     </template>
 
     <template v-if="(state === 'open' && button) || (state === 'done' && undo)" #actions>
-      <v-btn v-if="state === 'open' && button" color="primary" variant="flat" size="small" class="text-none" @click="press">{{ button.label }}</v-btn>
-      <v-btn v-else variant="text" size="small" prepend-icon="undo-2" class="text-none" @click="undoIt">Undo</v-btn>
+      <v-btn v-if="state === 'open' && button" color="primary" variant="flat" size="small" class="text-none" @keydown.enter="holdOnce" @click="press">{{ button.label }}</v-btn>
+      <v-btn v-else ref="undoButton" variant="text" size="small" prepend-icon="undo-2" class="text-none" @keydown.enter="holdOnce" @click="undoIt">Undo</v-btn>
     </template>
   </DvAnswerCard>
 </template>

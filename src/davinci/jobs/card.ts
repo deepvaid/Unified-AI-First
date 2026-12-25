@@ -1,6 +1,8 @@
 // What a job shows before anything happens, as plain data: it is kept in the conversation and drawn by
 // DvJobCard on every surface. Pure types and the two rules a kept card needs.
 
+import { localDateKey } from '../../utils/localDate.ts'
+import { shipAsked } from './ship.ts'
 import type { Parcel } from '../../commerce/fulfillment.ts'
 import type { PromotionInput } from '../../stores/useCommerce.ts'
 
@@ -98,11 +100,37 @@ export interface JobCardProps {
   /** What happened, once it is done or undone. */
   result?: string
   /** What Undo takes back. */
-  undo?: { kind: 'new-coupon'; promotionId: number } | { kind: 'ship-orders'; orders: Array<{ orderId: number; number: string }> }
+  undo?: { kind: 'new-coupon'; promotionId: number } | { kind: 'ship-orders'; day: string; orders: Array<{ orderId: number; number: string }> }
 }
 
-/** A card of a conversation that is opened again: a change nobody confirmed is not confirmed from memory. */
-export function settleJob(card: JobCardProps): void {
+/**
+ * A card of a conversation that is opened again: a change nobody confirmed is not confirmed from memory. Orders marked
+ * as shipped today can still be taken back today: the store checks each of them again.
+ */
+export function settleJob(card: JobCardProps, now = new Date()): void {
   if (card.state === 'open' && card.button?.does === 'confirm') card.state = 'closed'
-  delete card.undo
+  if (card.undo?.kind !== 'ship-orders' || card.undo.day !== localDateKey(now)) delete card.undo
+}
+
+const LEAD = '(?:(?:yes|yeah|yep|yup|ok|okay|sure|please|and|so|then|now|just|no|nope|nah|sorry|actually|wait|oh|oops|da vinci)[, ]+)*'
+const IT = '(?: (?:it|that|this|them|these|those|all of (?:it|them)))?'
+const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|sure|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead|for it)|proceed|(?:press|click|tap|hit|push) .*|(?:(?:that|it|this)(?:'s| is| looks) |looks )(?:right|correct|good|fine|perfect))(?: please| now)*$`)
+const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})(?: please| then)*$`)
+const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the (?:shipping|shipment|change|coupon)|(?:take|bring|put) (?:it|that|them|those) back|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)(?: please| again)*$`)
+
+/**
+ * What a short message means to the card above it: "yes" and "do it" ask to press its button, "cancel that" drops it,
+ * and once it is done "undo that" takes it back. A person presses the button all the same. Null when it is about something else.
+ */
+export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'button' | 'undo'>): 'press' | 'drop' | 'undo' | null {
+  const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[.!?]+/g, ' ').replace(/ ,/g, ',').replace(/\s+/g, ' ').trim()
+  if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
+  if (card.state !== 'open' || card.button?.does !== 'confirm') return null
+  if (DROPS.test(said)) return 'drop'
+  if (PRESSES.test(said) || said === card.button.label.toLowerCase()) return 'press'
+  // "Mark it as shipped" under the card that waits to do just that.
+  const ship = card.button.act.kind === 'ship-orders' ? shipAsked(text, true) : null
+  const same = ship && !ship.carrier && !ship.noCarrier && !ship.tracking && !ship.except && !ship.unclear && !ship.also
+    && (!ship.orders ? !/\b(?:orders?|another)\b/i.test(text) : ship.orders.by === 'shown' && !ship.orders.first && !ship.orders.nth && !ship.orders.count)
+  return same ? 'press' : null
 }

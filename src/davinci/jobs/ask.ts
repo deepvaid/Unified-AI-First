@@ -604,6 +604,11 @@ export function answerJob(said: string, slot: string, answer: string, now: Date)
   if (!ask || ABOUT_ONE.test(t)) return null
   if (ask.job === 'new-coupon') return answerCoupon(ask, slot, t, now)
   if (ask.job === 'ship-orders') {
+    if (slot === 'carrier') {
+      const more = shipAsked(`mark it as shipped with ${t.replace(/^(?:(?:ok|okay|yes|then|just|please|use|go with|make it|with|by|via|the)[, ]+)+/i, '')}`, true)
+      const { noCarrier: _unknown, ...known } = ask
+      return more && !more.unclear && more.orders?.by === 'shown' && (more.carrier || more.noCarrier) ? { ...known, carrier: more.carrier, ...(more.noCarrier ? { noCarrier: more.noCarrier } : {}), tracking: more.tracking ?? ask.tracking } : null
+    }
     // An answer that is a request of its own wins: "refund 128873", "actually, cancel order 128873".
     if (/\b(?:refund|cancell?|void|find|show|open|paid|delivered)\b/i.test(t)) return null
     const it = t.replace(/^(?:(?:it's|its|it is|it was|that's|that is|make (?:it|that)|the one with|number|no\.?) )+/i, '')
