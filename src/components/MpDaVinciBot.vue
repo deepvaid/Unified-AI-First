@@ -48,17 +48,19 @@ import {
 import type { CatalogGateAction } from '@/composables/catalogCopilotConfig'
 import { promptLengthBucket } from '@/composables/useCatalogCopilotAnalytics'
 import { useDashboardsStore } from '@/stores/useDashboards'
-import { geminiHistory, makeId } from '@/davinci/conversation'
+import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
 import { asksForNewProduct } from '@/davinci/promptRouting'
 import { draftFollowUps, landingPrompts, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
 import {
   draftCountLabel,
   useDaVinciResponder,
   type DvAssistantTurn,
+  type DvReplyLane,
   type DvFlowResponse,
 } from '@/composables/useDaVinciResponder'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
+import { useKeptFocus } from '@/composables/useKeptFocus'
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import { setupHandoffFollowText, useDaVinciSetupOnboarding } from '@/composables/useDaVinciSetupOnboarding'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
@@ -128,6 +130,8 @@ if (props.initialChatMode) chatMode.value = true
 const inputText = ref('')
 const isTyping = ref(false)
 const generatingStatus = ref('')
+/** What is being made, for the words on the placeholder. */
+const generatingLane = ref<DvReplyLane | null>(null)
 const bodyEl = ref<HTMLElement | null>(null)
 const historyOpen = ref(false)
 
@@ -213,6 +217,21 @@ function scrollToBottom(smooth = true) {
     if (bodyEl.value) {
       bodyEl.value.scrollTo({ top: bodyEl.value.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
     }
+  })
+}
+
+/**
+ * Brings the newest message into view from its start: at the very bottom, a tall card had pushed the answer's own
+ * sentence off a phone's screen. A short message still ends up at the bottom, where the browser stops the scroll.
+ */
+function scrollToAnswer(smooth = true) {
+  nextTick(() => {
+    const body = bodyEl.value
+    const last = [...(body?.querySelectorAll<HTMLElement>('.dv-msg-user, .dv-msg-bot') ?? [])].pop()
+    if (!body || !last) return
+    const inset = parseFloat(getComputedStyle(body).paddingTop) || 0
+    const top = last.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - inset
+    body.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
   })
 }
 
@@ -440,7 +459,8 @@ watch(voice.interimTranscript, (t) => {
 })
 
 function maybeSpeak(text: string) {
-  if (unmounted || !surfaceVisible.value || !speakReplies.value) return
+  // Not while the merchant is dictating the next question: the microphone would hear it.
+  if (unmounted || !surfaceVisible.value || !speakReplies.value || isDictating.value) return
   void voice.speak(text)
 }
 
@@ -498,7 +518,7 @@ function finishGeneration(gen: number) {
   voice.setThinking(false)
   liveSteps.value = []
   generatingStatus.value = ''
-  scrollToBottom()
+  scrollToAnswer()
   runNextQueued()
 }
 
@@ -508,7 +528,15 @@ function runNextQueued() {
   if (next) answerTurn(next.text, next.turnId)
 }
 
-/** Composer Stop button — cancels the in-flight reply AND any queued follow-ups. */
+/** The Stop button. It says so in the conversation: questions with no answer under them read as a fault. */
+function onStop() {
+  const unanswered = queuedPrompts.value.length
+  stopGeneration()
+  messages.value.push({ id: makeId('a'), role: 'assistant', text: unanswered ? 'Stopped. I didn’t answer the questions after it either: ask again for the ones you still want.' : 'Stopped.' })
+  scrollToAnswer()
+}
+
+/** Cancels the in-flight reply AND any queued follow-ups. */
 function stopGeneration() {
   geminiAbort?.abort()
   clearPendingTimers()
@@ -548,7 +576,7 @@ function appendFlowResponse(res: DvFlowResponse) {
     const blockers = res.onboardingCard.items?.filter((item) => item.status !== 'ready').length ?? 0
     trackDaVinciOnboardingEvent('readiness_shown', targetAccountId.value, { blockers })
   }
-  scrollToBottom()
+  scrollToAnswer()
   maybeSpeak(res.speech ?? res.reply)
 }
 
@@ -766,6 +794,7 @@ function runGeneration(text: string, turnId: string) {
   // Which lane answers, and what to show while it works — the rules are pure and unit-tested
   // (src/davinci/promptRouting.ts); the responder turns them into a reply.
   const plan = responder.plan(text)
+  generatingLane.value = plan.lane
   if (plan.lane !== 'slot') generatingStatus.value = plan.status
   startStepTicker(plan.steps, gen, plan.paceMs)
   // Voice mode has no queue, so generations can overlap: a newer one replaces (and cancels) the older,
@@ -810,7 +839,7 @@ const composerPlaceholder = computed(() => {
   return 'Ask Da Vinci…'
 })
 
-const skeletonEyebrow = computed(() => (catalog.context ? 'Drafting product' : 'Drafting · last 30 days'))
+const skeletonEyebrow = computed(() => (catalog.context ? 'Drafting product' : generatingLane.value === 'widget' ? 'Drafting widget' : 'Working on it'))
 
 const NOTICE_HEADLINES: Record<CatalogGenErrorCode, string> = {
   timeout: 'Da Vinci didn’t respond in time',
@@ -999,6 +1028,8 @@ function sendQuery() {
 }
 
 function sendSuggestion(text: string) {
+  // The second click of a double-click: that question is on screen and being answered.
+  if (isTyping.value && messages.value[messages.value.length - 1]?.text === text) return
   voice.unlockSpeech()
   lastInputWasVoice.value = false
   processQuery(text)
@@ -1026,19 +1057,19 @@ watch(
     threadAccount = copilot.threadAccountId
     stopVoiceActivity()
     inputText.value = ''
-    scrollToBottom(false)
+    scrollToAnswer(false)
   },
 )
 
 // Arriving at a conversation shows its latest message, not the top of it: on mount (the drawer opens
 // on a live thread), back from voice mode (the body is rebuilt), and when a hidden surface reopens
 // (replies may have landed silently meanwhile).
-onMounted(() => scrollToBottom(false))
+onMounted(() => scrollToAnswer(false))
 watch(isVoiceMode, (voiceOn) => {
-  if (!voiceOn) scrollToBottom(false)
+  if (!voiceOn) scrollToAnswer(false)
 })
 watch(surfaceVisible, (visible) => {
-  if (visible) scrollToBottom(false)
+  if (visible) scrollToAnswer(false)
 })
 
 function onWidgetSaved(payload: AddedWidgetRef, msg: ChatMessage, index: number) {
@@ -1066,7 +1097,7 @@ function getIntentCardsProps(msg: ChatMessage): IntentCardsProps | null {
 
 /** Quick replies hide once stale: their session ended, or the draft they refine was replaced, applied or discarded. */
 function quickRepliesLive(msg: ChatMessage): boolean {
-  if (getIntentCardsProps(msg)?.retired) return false
+  if (!repliesLive(messages.value, msg)) return false
   return catalogDrafts(msg).every((card) => card.status === 'draft')
 }
 
@@ -1112,6 +1143,8 @@ function focusFirst() {
   box?.focus({ preventScroll: true })
 }
 defineExpose({ focusFirst, newChat })
+// Stop, a pill and Add to dashboard go away or switch off as they are pressed: the keyboard goes on to the message box.
+useKeptFocus(panel, () => panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled, button:enabled'))
 
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
@@ -1536,7 +1569,7 @@ function onComposerKeydown(event: KeyboardEvent) {
               type="button"
               class="dv-composer__send dv-composer__stop"
               aria-label="Stop generating"
-              @click="stopGeneration"
+              @click="onStop"
             >
               <v-icon size="13" class="dv-composer__stop-icon">square</v-icon>
             </button>
@@ -1754,6 +1787,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 }
 
 .dv-msg-user__bubble {
+  overflow-wrap: anywhere; /* a pasted web address wraps instead of widening the conversation */
   max-width: 88%;
   padding: var(--mp-space-10) var(--mp-space-14);
   background: var(--dv-accent);

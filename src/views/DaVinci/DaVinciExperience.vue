@@ -18,7 +18,7 @@ import DvVisitorWelcome from '@/components/copilot/DvVisitorWelcome.vue'
 import DvWidgetDraftCard from '@/components/copilot/DvWidgetDraftCard.vue'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import type { DvCardDescriptor, DvIntentResult, DvQuickReply } from '@/composables/useDaVinciIntents'
-import { geminiHistory, makeId } from '@/davinci/conversation'
+import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
 import { describeBrowser } from '@/davinci/browserName'
 import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor, tourGreetingFor } from '@/davinci/greeting'
 import { catalogLines } from '@/davinci/catalogLine'
@@ -35,6 +35,7 @@ import {
 } from '@/composables/useDaVinciSetupOnboarding'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
+import { useKeptFocus } from '@/composables/useKeptFocus'
 import {
   useCopilotStore,
   type CampaignOnboardingProps,
@@ -48,6 +49,7 @@ import { useDaVinciSetupStore, type SetupEntry } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { dashboardTipSeen, markDashboardTipSeen } from '@/visitor/dashboardTip'
+import { samePerson } from '@/visitor/visitorName'
 import { markStartChosen, startChosen } from '@/visitor/startChoice'
 import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 
@@ -262,6 +264,18 @@ const stageHint = computed(() => {
   return voice.sttSupported ? 'Tap to talk' : 'Voice input is not available in this browser. Type below.'
 })
 
+/** The state of the conversation in words, read out as it changes. Answers are announced by the thread itself. */
+const stateSaid = computed(() => {
+  if (voice.state.value === 'listening') return 'Listening'
+  if (voice.state.value === 'thinking') return 'Thinking'
+  if (voice.state.value === 'speaking') return ''
+  return hasThread.value && !liveActive.value ? 'Not listening' : ''
+})
+
+// Interrupt, End conversation and the starters go away as they are pressed: the keyboard goes on to the microphone.
+const page = ref<HTMLElement | null>(null)
+useKeptFocus(page, () => page.value?.querySelector<HTMLElement>('.dvx__centermic:enabled, .dvx__input'))
+
 /**
  * Brings the newest message into view from its START. Scrolling to the very bottom hid a reply's own
  * sentence above a tall card (a revenue reply showed the chart's lower half and nothing else on a laptop
@@ -319,18 +333,35 @@ function setupCardFor(message: ChatMessage): SetupOnboardingProps | null {
 let generation = 0
 let replyAbort: AbortController | null = null
 
-/** Generate + render a reply; speak it (awaiting in live mode so the loop waits for TTS). */
-async function respond(text: string, { awaitSpeech = false } = {}) {
-  if (disposed) return
-  const gen = ++generation
-  const epoch = copilot.threadEpoch
-  const home = copilot.home()
-  replyAbort?.abort()
+interface Turn {
+  text: string
+  turnId: string
+}
+
+/** An answer is being worked out. What is sent meanwhile waits its turn: it used to drop the first question, or itself. */
+let working = false
+let waiting: Turn[] = []
+/** Each run of the conversation takes a number: one that a newer message has taken over neither speaks nor listens. */
+let talk = 0
+/** The conversation was ended while an answer was on its way: the answer still lands, and is not spoken. */
+let hushed = false
+
+/** Puts the merchant's words on screen at once. */
+function showTurn(text: string): Turn {
   const turnId = makeId('u')
   messages.value.push({ id: turnId, role: 'user', text })
   chatMode.value = true
   inputText.value = ''
   scrollThread()
+  return { text, turnId }
+}
+
+/** Works out one answer and shows it. Returns what to say aloud, or null when there is nobody to say it to. */
+async function respond({ text, turnId }: Turn): Promise<string | null> {
+  const gen = ++generation
+  const epoch = copilot.threadEpoch
+  const home = copilot.home()
+  replyAbort?.abort()
 
   voice.setThinking(true)
   // Small pacing floor so a cached/canned reply doesn't pop in jarringly. Trimmed from
@@ -352,7 +383,7 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
     try {
       turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal, handOverProducts: true })
     } catch {
-      if (gen !== generation || epoch !== copilot.threadEpoch) return // superseded (New chat / another conversation) — never lands
+      if (gen !== generation || epoch !== copilot.threadEpoch) return null // superseded (New chat / another conversation) — never lands
       turn = responder.offlineTurn()
     } finally {
       // Only this turn's controller: a stale finally must not null a newer turn's.
@@ -364,39 +395,66 @@ async function respond(text: string, { awaitSpeech = false } = {}) {
   await minDelay
   if (copilot.isElsewhere(home)) {
     if (turn) copilot.land(home, turn.message) // the account was changed after leaving: the answer stays with the one that asked
-    return
+    return null
   }
-  if (gen !== generation || epoch !== copilot.threadEpoch) return
+  if (gen !== generation || epoch !== copilot.threadEpoch) return null
   if (disposed) {
     // Left mid-reply: the answer belongs to the thread it was asked in, so it lands — but silently
     // (no speech, no mic, no navigation).
     notices.forEach((notice) => appendAssistantResponse(notice))
     if (flowResponse) appendAssistantResponse(flowResponse)
     else if (turn) copilot.land(home, turn.message)
-    return
+    return null
   }
 
   voice.setThinking(false)
   notices.forEach((notice) => appendAssistantResponse(notice))
-  let speech: string
   if (flowResponse) {
     appendAssistantResponse(flowResponse)
-    speech = flowResponse.speech ?? flowResponse.reply
+    const speech = flowResponse.speech ?? flowResponse.reply
     if ('exitToDashboard' in flowResponse && flowResponse.exitToDashboard) {
       captionText.value = speech
       exitSetupToDashboard()
-      return
+      return null
     }
-  } else {
-    const landed = turn!
-    messages.value.push(landed.message)
-    chatMode.value = true
-    scrollThread()
-    speech = landed.speech
+    return speech
   }
-  captionText.value = speech
-  if (awaitSpeech) await voice.speak(speech)
-  else void voice.speak(speech)
+  const landed = turn!
+  messages.value.push(landed.message)
+  chatMode.value = true
+  scrollThread()
+  return landed.speech
+}
+
+/**
+ * The conversation: answers what was asked, then whatever was sent meanwhile, says the last answer aloud, and in a
+ * hands-free session listens again. The one place that opens the microphone after an answer, so it is never open
+ * while Da Vinci speaks.
+ */
+async function converse(first: Turn) {
+  const run = ++talk
+  hushed = false
+  loopToken++ // the listen under way is over
+  voice.abortListening()
+  voice.cancelSpeech() // and so is the answer being spoken: it is not talked over while the next is worked out
+  let turn: Turn | undefined = first
+  while (turn) {
+    if (isSignOff(turn.text)) return signOff(run)
+    working = true
+    let speech: string | null
+    try {
+      speech = await respond(turn)
+    } finally {
+      if (run === talk) working = false
+    }
+    if (run !== talk) return
+    turn = waiting.shift()
+    if (turn || disposed || hushed || speech === null) continue // on screen; what comes after it is what is heard
+    captionText.value = speech
+    await voice.speak(speech)
+    if (run !== talk) return
+  }
+  if (!disposed && liveActive.value) void armListening()
 }
 
 /** Typed / quick-reply turn. In live mode it interjects, then resumes the listen loop. */
@@ -405,23 +463,10 @@ function sendText(raw: string) {
   const text = raw.trim()
   if (!text) return
   audioBlocked.value = false // this click or key press is the one the browser was waiting for
-  if (liveActive.value) {
-    loopToken++ // supersede the in-flight listen so its continuation bails
-    voice.abortListening()
-    voice.cancelSpeech() // the reply being spoken is over, not talked over while the next is worked out
-    void (async () => {
-      if (isSignOff(text)) return signOff(text)
-      await respond(text, { awaitSpeech: true })
-      if (liveActive.value) void armListening()
-    })()
-  } else {
-    // One reply at a time: while an answer is still being worked out, the composer keeps what was typed.
-    if (voice.state.value === 'thinking') return
-    // Typing over a spoken reply (or the greeting) interrupts it, as the live session does — Send used to
-    // be disabled until Da Vinci had finished talking, with nothing to say why.
-    voice.cancelSpeech()
-    void respond(text)
-  }
+  greetRun++ // a greeting on its way gives way
+  const turn = showTurn(text)
+  if (working) waiting.push(turn)
+  else void converse(turn)
 }
 
 function onSend() {
@@ -429,6 +474,8 @@ function onSend() {
 }
 
 function onQuickReply(value: string) {
+  // The second click of a double-click: that question is on screen and being answered.
+  if (working && messages.value[messages.value.length - 1]?.text === value) return
   sendText(value)
 }
 
@@ -567,23 +614,16 @@ async function armListening(silent = false) {
     return
   }
   cutShort = 0
-  if (isSignOff(text)) {
-    await signOff(text)
-    return
-  }
-  await respond(text, { awaitSpeech: true })
-  if (!disposed && myToken === loopToken && liveActive.value) void armListening()
+  void converse(showTurn(text))
 }
 
 /** "Thanks, that's all" ends a hands-free session the way it ends a call: a short goodbye, then the mic closes. */
-async function signOff(text: string) {
+async function signOff(run: number) {
   const reply = 'Anytime. I’m here when you need me.'
-  messages.value.push({ id: makeId('u'), role: 'user', text })
-  inputText.value = ''
   appendAssistantResponse({ intent: 'fallback', reply, speech: reply, cards: [] })
   captionText.value = reply
   await voice.speak(reply)
-  if (!disposed) endLive()
+  if (!disposed && run === talk) endLive()
 }
 
 /** Tap to begin a hands-free conversation. */
@@ -592,8 +632,19 @@ function startLive() {
   if (liveActive.value) return
   voiceRecoveryMessage.value = ''
   cutShort = 0
+  greetRun++ // a greeting on its way, or being said, gives way: the microphone never opens over Da Vinci's voice
+  hushed = false
   liveActive.value = true
+  if (working) return // it listens once that answer has been given
+  talk++
+  voice.cancelSpeech()
   void armListening()
+}
+
+/** Interrupt: stops the voice. In a hands-free session, and over the greeting that opens one, it listens at once. */
+function interrupt() {
+  if (!liveActive.value && !hasThread.value && voice.sttSupported) startLive()
+  else voice.cancelSpeech()
 }
 
 /** `quietly`: without the closing chime, when the page is being left. */
@@ -601,9 +652,10 @@ function endLive({ quietly = false } = {}) {
   const wasLive = liveActive.value
   liveActive.value = false
   loopToken++ // any in-flight listen continuation bails
+  hushed = true // an answer on its way lands on screen, and is not spoken into a conversation that is over
   voice.abortListening()
   voice.cancelSpeech()
-  voice.setThinking(false)
+  if (!working) voice.setThinking(false)
   if (wasLive && !quietly) void voice.playChime('close') // comm channel signs off
 }
 
@@ -873,9 +925,19 @@ async function startGreeting({ offerOnBlock = false } = {}) {
 
 // ── The first screen's two ways in, and "Not you?" ────────────────────────────
 
+/** The name that "Not you?" was pressed on, until the next one is given. */
+let askedAgain = ''
+
 /** Keeps who the visitor is: the name the first screen sent. It needs one for either way in. */
 function keepVisitor(name: string): boolean {
   if (!profile.setName(name)) return false
+  // Someone else: the conversation on screen is not theirs. It stays in the history. A corrected spelling keeps it.
+  if (askedAgain && !samePerson(askedAgain, name)) {
+    dropWork()
+    intents.reset()
+    copilot.resetConversation()
+  }
+  askedAgain = ''
   markStartChosen()
   // The first screen offered the application already: the "New here?" tip that points at it would repeat it.
   markDashboardTipSeen()
@@ -934,6 +996,7 @@ function reopenNamePrompt() {
   captionText.value = ''
   greetingPrefetch = null
   closeTipForNow()
+  askedAgain = profile.isGuest ? '' : profile.displayName
   profile.clearName()
   greetingStatus.value = 'waiting for a name'
   namePromptOpen.value = true
@@ -1157,9 +1220,17 @@ function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
   void router.push(to).then(() => { if (prompt) copilot.openWithPrompt(prompt) })
 }
 
-function newChat() {
-  generation++ // a reply still being worked out must not land in the fresh thread
+/** A reply still being worked out, and what waits behind it, must not land in a fresh thread. */
+function dropWork() {
+  generation++
+  talk++
+  waiting = []
+  working = false
   replyAbort?.abort()
+}
+
+function newChat() {
+  dropWork()
   endLive()
   intents.reset()
   copilot.resetConversation()
@@ -1310,7 +1381,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="dvx" :data-orb-state="voice.state.value" :data-live="liveActive">
+  <div ref="page" class="dvx" :data-orb-state="voice.state.value" :data-live="liveActive">
     <!-- Diagnostic overlay (append ?debug=1) — voice path visibility without DevTools -->
     <div v-if="showDebug" class="dvx__debug">
       <div><strong>Da Vinci voice debug</strong></div>
@@ -1548,7 +1619,7 @@ onBeforeUnmount(() => {
             class="dvx__cards"
             @action="onSetupAction"
           />
-          <div v-if="intentCardsFor(msg)?.quickReplies?.length" class="dvx__quick">
+          <div v-if="intentCardsFor(msg)?.quickReplies?.length && repliesLive(messages, msg)" class="dvx__quick">
             <button
               v-for="reply in intentCardsFor(msg)!.quickReplies"
               :key="reply.value"
@@ -1588,8 +1659,11 @@ onBeforeUnmount(() => {
             Voice input needs Chrome, Edge or Safari — you can type below
           </v-tooltip>
         </button>
+        <!-- What the hint shows, for a screen reader: the state only, not every word being heard. -->
+        <p class="d-sr-only" role="status">{{ stateSaid }}</p>
         <p
           class="dvx__hint"
+          aria-hidden="true"
           :class="{
             'dvx__hint--live': liveActive && voice.state.value === 'listening',
             'dvx__hint--caption': (voice.state.value === 'speaking' && !!captionText) || mutedStart,
@@ -1619,12 +1693,12 @@ onBeforeUnmount(() => {
         <p v-else-if="voice.muted.value" class="dvx__mic-notice text-caption text-medium-emphasis mb-0" role="status">
           Voice is off, so Da Vinci won’t speak. Switch it on at the top right.
         </p>
-        <div v-if="liveActive" class="dvx__live-controls">
-          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="voice.cancelSpeech()">
+        <div v-if="liveActive || voice.state.value === 'speaking'" class="dvx__live-controls">
+          <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="interrupt">
             <v-icon size="16">square</v-icon>
             Interrupt
           </button>
-          <button type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
+          <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
             <v-icon size="16">x</v-icon>
             End conversation
           </button>
@@ -1645,7 +1719,7 @@ onBeforeUnmount(() => {
             type="submit"
             class="dvx__iconbtn dvx__iconbtn--send"
             aria-label="Send"
-            :disabled="!inputText.trim() || (!liveActive && voice.state.value === 'thinking')"
+            :disabled="!inputText.trim()"
           >
             <v-icon size="18">arrow-up</v-icon>
             <v-tooltip activator="parent" location="top">Send</v-tooltip>
@@ -1915,6 +1989,7 @@ onBeforeUnmount(() => {
 }
 
 .dvx__msg {
+  overflow-wrap: anywhere; /* a pasted web address wraps instead of widening the thread */
   font-size: var(--mp-fontSize-14);
   line-height: 1.55;
   max-width: 90%;
@@ -2019,6 +2094,9 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--mp-space-6);
   margin: 0;
+  padding: var(--mp-space-2) var(--mp-space-10);
+  border-radius: var(--mp-radius-full);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
   color: var(--dv-text-secondary);
   font-size: var(--mp-fontSize-13);
 }
@@ -2140,9 +2218,14 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(8px);
 }
 
-/* A line about the microphone: kept to the hint's measure so it wraps instead of running across the orb. */
+/* A line about the microphone: kept to the hint's measure so it wraps, and on the caption's soft wash, because the
+   orb's ring runs behind it. */
 .dvx__mic-notice {
   max-width: min(440px, 88vw);
+  padding: var(--mp-space-6) var(--mp-space-12);
+  border-radius: var(--mp-radius-12);
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
+  backdrop-filter: blur(8px);
 }
 
 /* ─── Live conversation controls ──────────────────────────────────────────── */
