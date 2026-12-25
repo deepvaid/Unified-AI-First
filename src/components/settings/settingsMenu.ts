@@ -19,8 +19,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     title: 'Your Preferences',
     items: [
-      { slug: 'general', label: 'General', routeName: 'SettingsGeneral' },
-      { slug: 'notifications', label: 'Notifications', routeName: 'SettingsNotifications' },
+      { slug: 'general', label: 'Profile & security', routeName: 'SettingsGeneral' },
+      { slug: 'notifications', label: 'Preferences', routeName: 'SettingsNotifications' },
     ],
   },
   {
@@ -36,9 +36,11 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     title: 'Platform Setup',
     items: [
-      { slug: 'connections', label: 'Connections', routeName: 'SettingsConnections' },
+      { slug: 'api-keys', label: 'API keys', routeName: 'SettingsApiKeys' },
+      { slug: 'http-post-urls', label: 'HTTP Post URLs', routeName: 'SettingsHttpPostUrls' },
       { slug: 'dns-setup', label: 'DNS Setup', routeName: 'SettingsDnsSetup' },
       { slug: 'integrations', label: 'Integrations', routeName: 'SettingsIntegrations' },
+      { slug: 'background-jobs', label: 'Background jobs', routeName: 'SettingsBackgroundJobs' },
     ],
   },
   {
