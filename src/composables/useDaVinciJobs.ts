@@ -2,13 +2,16 @@ import router from '@/router'
 import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { JobAsk, OrderNamed } from '@/davinci/jobs/ask'
-import type { JobAct, JobCardProps, JobItem, JobStatus } from '@/davinci/jobs/card'
+import type { JobAct, JobCardProps, JobItem, JobPicture } from '@/davinci/jobs/card'
 import { leftToRefund, orderStatusOf, refundState } from '@/commerce/orderRules'
-import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/composables/useDaVinciContext'
-import { useCommerceStore, type Order, type PromotionInput } from '@/stores/useCommerce'
+import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { useCommerceStore, type Order, type Product, type PromotionInput } from '@/stores/useCommerce'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useRbacStore } from '@/stores/useRbac'
-import { shortDate } from '@/stores/dashboards/period'
+import { variantLine } from '@/views/Commerce/orderLines'
+import { addDays, shortDate, startOfDay } from '@/stores/dashboards/period'
+import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { isoDate } from '@/segments/describedDates'
 
@@ -25,8 +28,11 @@ const day = (iso: string) => {
 }
 /** Most orders shown at once: more is a list, and the list is a page. */
 const SHOWN = 4
+/** Most products of one order. */
+const PRODUCTS = 3
 
 export function useDaVinciJobs() {
+  const accounts = useAccountsStore()
   const commerce = useCommerceStore()
   const copilot = useCopilotStore()
   const rbac = useRbacStore()
@@ -70,27 +76,30 @@ export function useDaVinciJobs() {
   }
   const latestDay = () => commerce.orders.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
 
-  const statusesOf = (order: Order): JobStatus[] => [
-    { status: orderStatusOf(order), type: 'order' },
-    { status: order.paymentStatus, type: 'payment' },
-    { status: commerce.shownFulfillmentOf(order).status, type: 'fulfillment' },
-  ]
+  /** What the line's picture is looked up by when the card is drawn. */
+  const pictureOf = (line: Order['lineItems'][number]): JobPicture => ({
+    sku: line.sku,
+    ...(line.productId === undefined ? {} : { productId: line.productId }),
+    ...(line.variantTitle ? { variantTitle: line.variantTitle } : {}),
+  })
   const itemsIn = (order: Order) => {
     const units = order.lineItems.reduce((sum, line) => sum + line.qty, 0)
-    return `${units} ${units === 1 ? 'item' : 'items'}`
+    return `${units}\u00a0${units === 1 ? 'item' : 'items'}`
   }
 
   function orderCard(order: Order, button: JobCardProps['button']): JobCardProps {
     const shown = commerce.shownFulfillmentOf(order)
-    const first = order.lineItems[0]?.product ?? ''
     return {
-      icon: 'package',
       title: `Order ${order.orderNumber}`,
       subtitle: `${order.customer.name} · ${day(order.date)}`,
-      statuses: statusesOf(order),
+      total: money(parseFloat(order.total), order.currency),
+      statuses: [
+        { status: order.paymentStatus, type: 'payment', label: 'Payment' },
+        { status: shown.status, type: 'fulfillment', label: 'Fulfillment' },
+      ],
+      products: order.lineItems.slice(0, PRODUCTS).map((line) => ({ name: line.product, qty: line.qty, ...(line.variantTitle ? { variant: variantLine(commerce.products, line) } : {}), ...pictureOf(line) })),
+      ...(order.lineItems.length > PRODUCTS ? { more: order.lineItems.length - PRODUCTS } : {}),
       rows: [
-        { label: 'Total', value: money(parseFloat(order.total), order.currency) },
-        { label: 'Items', value: order.lineItems.length > 1 ? `${first} and ${order.lineItems.length - 1} more` : first },
         { label: 'Sold on', value: order.salesChannel },
         ...(shown.tracking ? [{ label: 'Tracking', value: [shown.tracking.courier, shown.tracking.number].filter(Boolean).join(' · ') }] : []),
       ],
@@ -106,16 +115,21 @@ export function useDaVinciJobs() {
         : 'There are no orders in this account yet.'
 
   function severalOrders(orders: Order[], reply: string, act: (order: Order) => JobAct): DvIntentResult {
-    // Two customers of one name are told apart by their address.
-    const people = new Set(orders.map(({ customer }) => customer.email)).size
-    const items: JobItem[] = orders.slice(0, SHOWN).map((order) => ({
+    const shown = orders.slice(0, SHOWN)
+    // Two customers of one name are told apart by their address: on each row, or once above rows that are all one person's.
+    const { name, email } = shown[0]!.customer
+    const one = shown.every(({ customer }) => customer.email === email)
+    const items: JobItem[] = shown.map((order) => ({
       id: String(order.id),
       title: order.orderNumber,
-      subtitle: [people > 1 ? order.customer.email : null, money(parseFloat(order.total), order.currency), day(order.date), itemsIn(order)].filter(Boolean).join(' · '),
-      statuses: statusesOf(order).slice(0, 1),
+      subtitle: [one ? null : order.customer.email, order.date.startsWith(`${new Date().getFullYear()}`) ? shortDate(parseLocalDateKey(order.date)) : day(order.date), itemsIn(order)].filter(Boolean).join(' · '),
+      statuses: [{ status: orderStatusOf(order), type: 'order' }],
+      figure: money(parseFloat(order.total), order.currency),
+      // The address that tells people of one name apart needs the room.
+      ...(one && order.lineItems[0] ? { picture: pictureOf(order.lineItems[0]) } : {}),
       act: act(order),
     }))
-    return show(reply, { icon: 'package', title: people > 1 ? 'Orders' : `Orders from ${orders[0]!.customer.name}`, items, state: 'open' })
+    return show(reply, { title: one ? name : 'Orders', ...(one ? { subtitle: email } : {}), items, state: 'open' })
   }
 
   function findOrder(named: OrderNamed): DvIntentResult {
@@ -130,8 +144,9 @@ export function useDaVinciJobs() {
     }
     const shown = commerce.shownFulfillmentOf(order)
     const tracking = shown.tracking ? ` Tracking number ${shown.tracking.number}.` : ''
-    const reply = `Order ${order.orderNumber} from ${order.customer.name} is ${orderStatusOf(order).toLowerCase()}: payment ${order.paymentStatus.toLowerCase()}, fulfillment ${shown.status.toLowerCase()}.${tracking}`
-    return show(reply, orderCard(order, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: order.id } }), { about: about(order) })
+    const status = orderStatusOf(order).toLowerCase()
+    const speech = `Order ${order.orderNumber} from ${order.customer.name} is ${status}: payment ${order.paymentStatus.toLowerCase()}, fulfillment ${shown.status.toLowerCase()}.${tracking}`
+    return show(`Order ${order.orderNumber} is ${status}${commerce.isToSend(order) ? ' and has not shipped yet' : ''}.`, orderCard(order, { label: 'Open order', does: 'open', act: { kind: 'open-order', orderId: order.id } }), { speech, about: about(order) })
   }
 
   function undoOrder(ask: Extract<JobAsk, { job: 'refund-order' | 'cancel-order' }>, said: string): DvIntentResult {
@@ -161,17 +176,43 @@ export function useDaVinciJobs() {
     if (refund && ask.part === 'shipping' && !amount) return askFor('amount', `refund order ${order.orderNumber}`, `Order ${order.orderNumber} was sent free of charge, so there is no shipping to give back. How much should I refund instead?`)
     if (refund && amount && amount > left) return askFor('amount', `refund order ${order.orderNumber}`, `Order ${order.orderNumber} has ${money(left, order.currency)} left to refund, so ${money(amount, order.currency)} is too much. How much should it be?`)
     const card = orderCard(order, { label: refund ? 'Review the refund' : 'Review the cancellation', does: 'open', act: act(order) })
-    if (refund) card.rows = [{ label: 'Refund', value: money(amount ?? left, order.currency) }, ...(card.rows ?? [])]
-    return show(
-      refund
-        ? `I’ll open order ${order.orderNumber} with a refund of ${money(amount ?? left, order.currency)} filled in. You choose the reason and confirm it there.`
-        : `I’ll open order ${order.orderNumber} at the cancellation. You check what it does and confirm it there.`,
-      card,
-      { about: about(order) },
-    )
+    if (!refund) return show(`I’ll open order ${order.orderNumber} at the cancellation. You check what it does and confirm it there.`, card, { about: about(order) })
+    const back = money(amount ?? left, order.currency)
+    card.figure = { value: back, note: back === card.total ? 'to give back' : `to give back of ${card.total}` }
+    delete card.total
+    delete card.rows
+    return show(`I’ll open order ${order.orderNumber} with this refund filled in. You choose the reason and confirm it there.`, card, {
+      speech: `I’ll open order ${order.orderNumber} with a refund of ${back} filled in. You choose the reason and confirm it there.`,
+      about: about(order),
+    })
   }
 
-  // ── Stock ──
+  // ── Products ───────────────────────────────────────────────────────────────
+
+  const productRow = (product: Product): JobItem => ({
+    id: String(product.id),
+    title: product.name,
+    subtitle: '',
+    statuses: [],
+    picture: { productId: product.id },
+    act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: String(product.id) } },
+  })
+
+  /**
+   * What sold best in the last 30 days, counted as the workspace facts count it (src/composables/useDaVinciContext.ts):
+   * the card under the advisor's answer. Null for an account or a person that has no orders or products to see.
+   */
+  function topSellers(): JobCardProps | null {
+    if (!accounts.hasSubscription('commerce') || !may('commerce.orders.view') || !may('commerce.products.view')) return null
+    const today = startOfDay(new Date())
+    const [from, to] = [isoDate(addDays(today, -29)), isoDate(today)]
+    const items = productSales(commerce.orders.filter((order) => order.date.slice(0, 10) >= from && order.date.slice(0, 10) <= to)).flatMap(({ name, value }) => {
+      const product = name === OTHER_PRODUCTS ? undefined : commerce.products.find((entry) => entry.name === name)
+      return product ? [{ ...productRow(product), figure: money(value) }] : []
+    })
+    return items.length ? { title: 'Best sellers', subtitle: 'What they brought in, last 30 days', items, state: 'open' } : null
+  }
+
 
   /** What is running low, the lowest first: the products the workspace facts count (src/composables/useDaVinciContext.ts). */
   function lowStock(): DvIntentResult {
@@ -182,16 +223,18 @@ export function useDaVinciJobs() {
     const units = (count: number) => `${count} left`
     const list = named.map((product) => `${product.name} (${units(product.inventory)})`)
     const more = low.length > named.length ? ` and ${low.length - named.length} more` : ''
+    const found = `${low.length} ${low.length === 1 ? 'product is' : 'products are'} running low.`
+    const skus = 'Inventory counts every size and color on its own.'
     return show(
-      `${low.length} ${low.length === 1 ? 'product is' : 'products are'} running low. The lowest: ${list.join(', ')}${more}. Inventory counts every size and color on its own.`,
+      `${found} ${skus}`,
       {
-        icon: 'package-search',
-        title: 'Running low',
-        subtitle: `${low.length} ${low.length === 1 ? 'product' : 'products'} with under ${LOW_STOCK_THRESHOLD} units`,
-        items: named.map((product) => ({ id: String(product.id), title: product.name, subtitle: `${units(product.inventory)} · ${product.sku}`, statuses: [], act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: String(product.id) } } })),
+        title: low.length > named.length ? `The lowest ${named.length}` : 'Lowest first',
+        subtitle: `Low means under ${LOW_STOCK_THRESHOLD} units`,
+        items: named.map((product) => ({ ...productRow(product), figure: units(product.inventory) })),
         button,
         state: 'open',
       },
+      { speech: `${found} The lowest: ${list.join(', ')}${more}. ${skus}` },
     )
   }
 
@@ -226,21 +269,23 @@ export function useDaVinciJobs() {
       method: 'Order', mechanism: 'Code', code, discountType: type, value,
       salesChannels: channels, startDate: ask.starts, endDate: ask.ends ?? undefined, status: 'Active', limit: ask.limit,
     }
+    const check = `Check it, then press Create coupon. It is active ${ask.starts > isoDate(new Date()) ? `from ${day(ask.starts)}` : 'as soon as you do'}.`
     return show(
-      `Here is the coupon: ${off} the whole order with the code ${code}.${leftOut} Check it, then press Create coupon. It is active ${ask.starts > isoDate(new Date()) ? `from ${day(ask.starts)}` : 'as soon as you do'}.`,
+      `Here is the coupon.${leftOut} ${check}`,
       {
-        icon: 'badge-percent',
         title: input.title,
-        subtitle: `Code ${code}`,
-        rows: [
-          { label: 'Discount', value: `${off} the order` },
-          { label: 'Runs', value: `${day(ask.starts)} to ${ask.ends ? day(ask.ends) : 'no end date'}` },
-          { label: 'Works on', value: channels.join(', ') },
-          { label: 'Uses', value: ask.limit ? `${ask.limit.toLocaleString('en-US')} in all` : 'No limit' },
-        ],
+        coupon: {
+          off,
+          of: 'the whole order',
+          code,
+          runs: ask.ends ? `${day(ask.starts)} to ${day(ask.ends)}` : `From ${day(ask.starts)}, no end date`,
+          where: channels.join(', '),
+          uses: ask.limit ? `${ask.limit.toLocaleString('en-US')} ${ask.limit === 1 ? 'use' : 'uses'} in all` : 'No limit on uses',
+        },
         button: { label: 'Create coupon', does: 'confirm', act: { kind: 'new-coupon', input } },
         state: 'open',
       },
+      { speech: `Here is the coupon: ${off} the whole order with the code ${code}.${leftOut} ${check}` },
     )
   }
 
@@ -275,7 +320,10 @@ export function useDaVinciJobs() {
     }
     const promotion = commerce.createPromotion(act.input)
     card.state = 'done'
-    card.result = `${act.input.code} is active${act.input.startDate > isoDate(new Date()) ? ` from ${day(act.input.startDate)}` : ''}${act.input.endDate ? ` until ${day(act.input.endDate)}` : ''}.`
+    card.statuses = [{ status: act.input.startDate > isoDate(new Date()) ? 'Scheduled' : 'Active', type: 'coupon' }]
+const { startDate, endDate } = act.input
+    const span = [startDate > isoDate(new Date()) ? `from ${day(startDate)}` : null, endDate ? `until ${day(endDate)}` : null].filter(Boolean).join(' ')
+    card.result = `Shoppers can use it ${span || 'now'}.`
     card.undo = { kind: 'new-coupon', promotionId: promotion.id }
     return null
   }
@@ -288,9 +336,10 @@ export function useDaVinciJobs() {
     if (promotion?.usage) return { tone: 'warning', title: 'The coupon has been used', sub: 'It stays. Switch it off in Promotions.' }
     commerce.deletePromotion(promotionId)
     card.state = 'undone'
+    delete card.statuses
     card.result = 'The coupon was removed.'
     return null
   }
 
-  return { prepare, open, confirm, undo }
+  return { prepare, topSellers, open, confirm, undo }
 }

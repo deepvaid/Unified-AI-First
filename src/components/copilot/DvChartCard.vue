@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
 import MpDialog from '@/components/MpDialog.vue'
+import DvAnswerCard from './DvAnswerCard.vue'
+import DvKpiRow from './DvKpiRow.vue'
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { addBlockerMessage, draftForMetric } from '@/davinci/widgetRequest'
@@ -29,12 +31,15 @@ const props = withDefaults(defineProps<{
   saveMetricId?: DashboardMetricId
   /** The widget it was saved as — persisted on the message so a remount can't save twice. */
   savedTo?: AddedWidgetRef | null
+  /** The figures the chart belongs to, the one it draws first: shown above it. */
+  kpis?: InstanceType<typeof DvKpiRow>['$props']['kpis']
 }>(), {
   title: 'Analysis Results',
   subtitle: undefined,
   unit: 'count',
   saveMetricId: undefined,
   savedTo: null,
+  kpis: undefined,
 })
 
 const emit = defineEmits<{
@@ -45,6 +50,12 @@ const router = useRouter()
 const dashboardsStore = useDashboardsStore()
 const { pushToast } = useDaVinciToasts()
 const { accountId, dashboard: target } = useDaVinciTarget()
+
+/** A chart of an older conversation says its total and change under the title: said by the figure above it now. */
+const meta = computed(() => (props.kpis?.[0] && props.subtitle?.includes(props.kpis[0].value) ? undefined : props.subtitle))
+/** The chart draws revenue, whichever figure was asked about. */
+const drawn = computed(() => props.kpis?.find((kpi) => kpi.label.startsWith('Revenue')))
+const enlargedMeta = computed(() => [drawn.value?.value, meta.value].filter(Boolean).join(' · ') || undefined)
 
 const enlarged = ref(false)
 /** The enlarged chart's plot height: the token's "Expand dialog" frame, not a number of its own. */
@@ -122,12 +133,8 @@ function download() {
 </script>
 
 <template>
-  <v-card flat border rounded="lg" class="dv-chart-card">
-    <div class="dv-chart-card__head">
-      <div class="dv-chart-card__copy">
-        <div class="dv-chart-card__title">{{ title }}</div>
-        <div v-if="subtitle" class="dv-chart-card__subtitle">{{ subtitle }}</div>
-      </div>
+  <DvAnswerCard class="dv-chart-card" :title="title" :meta="meta">
+    <template #trailing>
       <div class="dv-chart-card__actions">
         <v-btn
           v-if="canSave"
@@ -150,60 +157,39 @@ function download() {
           <v-tooltip activator="parent" location="top">Enlarge</v-tooltip>
         </v-btn>
       </div>
-    </div>
+    </template>
+
+    <DvKpiRow v-if="kpis?.length" :kpis="kpis" :label-first="!!drawn && kpis[0] !== drawn" class="dv-chart-card__figures" />
 
     <!-- It draws itself after the answer has landed: its axis and legend are not read out as if they were said. -->
-    <div class="dv-chart-card__body" aria-live="off">
+    <div class="dv-chart-card__chart" aria-live="off">
       <DashboardChartWidget v-if="hasData" :data="data" widget-type="timeseries" chart-variant="area" />
       <p v-else class="dv-chart-card__empty">Nothing to chart for this period yet.</p>
     </div>
 
-    <MpDialog v-model="enlarged" size="lg" :title="title" :subtitle="subtitle" icon="chart-column">
+    <MpDialog v-model="enlarged" size="lg" :title="title" :subtitle="enlargedMeta" icon="chart-column">
       <DashboardChartWidget v-if="hasData" :data="data" widget-type="timeseries" chart-variant="area" :height="enlargedHeight" />
       <p v-else class="dv-chart-card__empty">Nothing to chart for this period yet.</p>
     </MpDialog>
-  </v-card>
+  </DvAnswerCard>
 </template>
 
 <style scoped>
-.v-card.dv-chart-card {
-  border-radius: var(--mp-radius-12) !important;
-  background: rgb(var(--v-theme-surface));
-}
-
-.dv-chart-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--mp-space-8);
-  padding: var(--mp-space-14) var(--mp-space-14) var(--mp-space-4);
-}
-
-.dv-chart-card__copy {
-  min-width: 0;
-}
-
-.dv-chart-card__title {
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-semibold);
-  line-height: 1.25;
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.dv-chart-card__subtitle {
-  margin-top: var(--mp-space-2);
-  font-size: var(--mp-fontSize-12);
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
+/* The title's line is as tall as its words, not as the tools beside it. */
 .dv-chart-card__actions {
   display: flex;
-  flex-shrink: 0;
   gap: var(--mp-space-2);
+  margin-block: calc(-1 * var(--mp-space-4));
+  margin-inline-end: calc(-1 * var(--mp-space-6));
 }
 
-.dv-chart-card__body {
-  padding: 0 var(--mp-space-14) var(--mp-space-12);
+.dv-chart-card__figures {
+  margin-bottom: var(--mp-space-8);
+}
+
+/* The chart leaves a band under its axis, on top of the card's own inset. */
+.dv-chart-card__chart {
+  margin-bottom: calc(-1 * var(--mp-space-20));
 }
 
 .dv-chart-card__empty {
@@ -211,6 +197,6 @@ function download() {
   padding: var(--mp-space-24) 0;
   text-align: center;
   font-size: var(--mp-fontSize-13);
-  color: rgb(var(--v-theme-on-surface-variant));
+  color: var(--on-surface-muted);
 }
 </style>
