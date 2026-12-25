@@ -11,26 +11,12 @@ import http from 'node:http'
 import path from 'node:path'
 import { arg } from '../lib.mjs'
 import { answer, missing } from './record.mjs'
+import { RATE, tone, wav } from './sound.mjs'
 
 const DIST = path.resolve(arg('dist', 'dist'))
 const PORT = Number(arg('port', 5296))
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wav': 'audio/wav', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp4': 'video/mp4' }
-const RATE = 24000
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-/** `seconds` of a quiet 220 Hz tone, as the voice service sends it (16-bit, 24 kHz, mono). */
-function tone(seconds) {
-  const samples = Math.round(RATE * seconds)
-  const sound = Buffer.alloc(samples * 2)
-  for (let i = 0; i < samples; i++) sound.writeInt16LE(Math.round(900 * Math.sin((2 * Math.PI * 220 * i) / RATE)), i * 2)
-  return sound
-}
-function wav(pcm) {
-  const head = Buffer.alloc(44)
-  head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(pcm.length, 40)
-  return Buffer.concat([head, pcm])
-}
 
 async function api(req, res) {
   const chunks = []

@@ -3,11 +3,13 @@
  * answers and plays quiet sound for the voice:
  *   node scripts/bug-hunt/davinci/serve.mjs --dist=dist --port=5296
  *   node scripts/bug-hunt/davinci/prompts.mjs --base=http://127.0.0.1:5296
+ * or against a deployed site, whose own advisor then answers (live.mjs): --base=https://…
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { ROOT, arg } from '../lib.mjs'
+import { onLiveSite } from './live.mjs'
 import { PROMPT_NOW } from '../../../tests/davinci/promptSet.ts'
 
 export const BASE = arg('base', 'http://127.0.0.1:5296')
@@ -124,7 +126,8 @@ export async function openPage(browser, { size = 'desktop', theme = 'light', acc
   const { width, height, touch = false } = SIZES[size]
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch && size === 'phone', reducedMotion, timezoneId, permissions: voice.mic === 'refused' ? [] : ['microphone', 'clipboard-read', 'clipboard-write'] })
   let how = behave
-  await context.route('**/api/{gemini,tts}', (route) => route.continue({ headers: { ...route.request().headers(), 'x-dv': JSON.stringify(how) } }))
+  if (/^https?:\/\/(?:127\.0\.0\.1|localhost)\b/.test(BASE)) await context.route('**/api/{gemini,tts}', (route) => route.continue({ headers: { ...route.request().headers(), 'x-dv': JSON.stringify(how) } }))
+  else await onLiveSite(context, () => how)
   await context.route(/fonts\.(googleapis|gstatic)\.com|unsplash|picsum/, (route) => route.abort())
   await context.addInitScript((keep) => {
     try {
