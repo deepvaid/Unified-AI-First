@@ -53,7 +53,6 @@ const meta = {
     accountId: ACCOUNT_ID,
     dashboardId: DASHBOARD_ID,
     draft: LINE_DRAFT,
-    selected: false,
   },
   argTypes: {
     accountId: { control: 'text', description: 'Account the widget would be added to. Passed straight through to the dashboards store when the draft is accepted.' },
@@ -62,7 +61,6 @@ const meta = {
     filters: { control: 'object', description: '`DashboardFilterState` to preview under. Defaults to the target dashboard\'s own filters, so the numbers match the page.' },
     note: { control: 'text', description: 'What differs from what was asked for ("Orders can only be shown as a KPI tile…"). Shown above the preview until the widget is added.' },
     added: { control: 'object', description: 'The widget this draft became. Lives on the chat message, so a remount can\'t offer Add twice; the card still re-enables Add if that widget is deleted.' },
-    selected: { control: 'boolean', description: 'Marks this card as the chosen draft in a multi-draft set. Presentational; the host owns which id is selected.' },
     hostAnnounces: { control: 'boolean', description: 'True (default) when the host is already a live region — the chat transcript — so the card\'s note and blocker alerts stay quiet instead of being read twice. The voice surface passes false and they announce themselves.' },
   },
   parameters: {
@@ -70,9 +68,10 @@ const meta = {
       description: {
         component: `
 ## Overview
-DvWidgetDraftCard is the widget Da Vinci drafts inside the copilot: a type eyebrow + Draft badge, an
-optional note, the **live** dashboard widget (same card, same data, same numbers as the dashboard
-— never sample art), and an "Add widget" action. Adding opens \`DvRefineDialog\` (rename, choose
+DvWidgetDraftCard is the widget Da Vinci drafts inside the copilot: the **live** dashboard widget (same data,
+same numbers as the dashboard, never sample art) as one card with its "Add widget" button, and a line above it
+when it is not quite what was asked for. A period longer than a month is drawn by week here; the widget that is
+added follows the dashboard's own dates and grain. Adding opens \`DvRefineDialog\` (rename, choose
 one of the views the metric can really be drawn as), then commits to the target dashboard; the
 maximize action opens \`DvExpandDialog\`.
 
@@ -92,7 +91,7 @@ shows in an error alert and Add is disabled — it never fails silently.
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Open-rate line chart — the Refine → Add flow is live: after adding, the card dims into "Added". */
+/** Open-rate line chart. The Refine and Add flow is live: once added, the card says where. */
 export const Default: Story = {}
 
 /** Every kind of widget Da Vinci drafts, each drawn as the real thing. */
@@ -124,7 +123,7 @@ export const Sizes: Story = {
   }),
 }
 
-/** Resting, selected, with a note (the request could not be honoured exactly), added, and blocked (Commerce is not on this account). */
+/** Resting, with a note (the request could not be honoured exactly), added, and blocked (Commerce is not on this account). */
 export const States: Story = {
   decorators: [constrain('dialog')],
   render: (args) => ({
@@ -145,7 +144,6 @@ export const States: Story = {
     template: `
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--mp-space-24);">
         <div><div class="text-caption text-medium-emphasis mb-2">Resting</div><DvWidgetDraftCard v-bind="args" /></div>
-        <div><div class="text-caption text-medium-emphasis mb-2">Selected</div><DvWidgetDraftCard v-bind="args" selected /></div>
         <div><div class="text-caption text-medium-emphasis mb-2">With a note</div><DvWidgetDraftCard v-bind="args" :draft="ordersKpi" note="${NOTE}" /></div>
         <div><div class="text-caption text-medium-emphasis mb-2">Added</div><DvWidgetDraftCard v-bind="args" :added="added" /></div>
         <div><div class="text-caption text-medium-emphasis mb-2">Blocked — no Commerce on this account</div>

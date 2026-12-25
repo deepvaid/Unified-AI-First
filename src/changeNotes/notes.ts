@@ -23,6 +23,46 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-answers-show-your-shop',
+    date: '2026-12-25',
+    title: 'Da Vinci’s answers show your shop',
+    body: 'Best sellers, low stock and orders come with product pictures, and each row opens its page. Revenue is one card with its chart, a coupon reads like a coupon, and nothing is said twice.',
+    area: 'Platform',
+    to: { name: 'DaVinciCopilot' },
+  },
+  {
+    id: 'davinci-starts-with-today',
+    date: '2026-12-25',
+    title: 'Da Vinci starts with what needs doing',
+    body: 'A new conversation lists the orders to ship, returns, payments and low stock there are today, then suggestions that fit the page you are on. “What needs my attention today?” opens just the orders it counted.',
+    area: 'Platform',
+    to: { name: 'DaVinciAI' },
+  },
+  {
+    id: 'davinci-shows-what-it-makes',
+    date: '2026-12-25',
+    title: 'See what Da Vinci is about to make',
+    body: 'A journey shows its steps, a segment how many people are in it and why, a campaign who gets it and what is ready, and a chart of a long period is drawn by week so it can be read.',
+    area: 'Platform',
+    to: { name: 'DaVinciCopilot' },
+  },
+  {
+    id: 'davinci-voice-page-room',
+    date: '2026-12-25',
+    title: 'A calmer voice page',
+    body: 'The ring frames the microphone, and the message box and suggestions stand clear of it. An answer uses the height of the page.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
+    id: 'davinci-product-draft-as-a-shopper-sees-it',
+    date: '2026-12-25',
+    title: 'Product drafts read as a shopper would',
+    body: 'A draft leads with the name, price, sizes and colors. When Da Vinci improves a product, what is there now stands above what is new.',
+    area: 'Platform',
+    to: { name: 'Products' },
+  },
+  {
     id: 'davinci-says-what-a-figure-covers',
     date: '2026-12-25',
     title: 'Da Vinci says what its figure covers',

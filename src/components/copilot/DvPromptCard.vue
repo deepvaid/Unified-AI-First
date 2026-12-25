@@ -13,8 +13,8 @@ const copilot = useCopilotStore()
 <template>
   <MpWidgetCard title="Ask Da Vinci">
     <MpListRow v-for="prompt in prompts" :key="prompt" variant="divided" clickable @click="copilot.openWithPrompt(prompt)">
-      <template #lead><v-icon size="16" color="primary">sparkles</v-icon></template>
       <span class="text-body-2 text-wrap">{{ prompt }}</span>
+      <template #trailing><v-icon size="16" aria-hidden="true">chevron-right</v-icon></template>
     </MpListRow>
   </MpWidgetCard>
 </template>

@@ -182,7 +182,7 @@ layer directly.
   argTypes: {
     initialChatMode: { control: 'boolean', description: 'Open straight into the chat transcript instead of the suggestion landing state. Default false.' },
     initialMessages: { control: 'object', description: 'ChatMessage[] seeding the transcript. Assistant turns may carry componentData (chart/kpi/table) or an onboarding card payload. Default [].' },
-    subtitle: { control: 'text', description: 'Caption under the "Da Vinci" title in the header. Default "Intelligent AI assistant".' },
+    subtitle: { control: 'text', description: 'A line under "Da Vinci" in the header, when it says something. Empty by default; "Working on it…" takes its place while an answer is worked out.' },
     headerless: { control: 'boolean', description: 'Drops the internal header — use when the host surface (drawer, full-page experience) supplies its own chrome. Default false.' },
     visible: { control: 'boolean', description: 'Whether the host surface is on screen. The drawer stays mounted while closed; when false the bot stops speech and the mic, and holds back its toasts, but a reply still being worked out keeps landing (silently) so it is there when the drawer reopens. Default true.' },
     onClose: { action: 'close', description: 'Emitted from the header close button; the host owns the actual dismissal.' },
@@ -191,7 +191,6 @@ layer directly.
   args: {
     initialChatMode: false,
     initialMessages: [],
-    subtitle: 'Intelligent AI assistant',
   },
   render: (args) => ({
     components: { MpDaVinciBot },
@@ -271,8 +270,7 @@ export const AdvisorOffline: Story = {
       {
         id: 'offline-assistant',
         role: 'assistant',
-        text: "Da Vinci's advisor is offline right now, so I can't answer that one. I can still run campaigns, draft product copy, report on revenue, or build audience segments:",
-        toolSteps: ['Consult Da Vinci brain'],
+        text: "The advisor is offline right now, so I can’t answer that one.",
         componentData: [
           {
             type: 'intentCards',
@@ -282,9 +280,10 @@ export const AdvisorOffline: Story = {
                   type: 'insight',
                   props: {
                     headline: 'Advisor offline',
-                    description: 'Open-ended answers need the Da Vinci connection. Try again in a moment — the actions below work without it.',
+                    description: '',
                     severity: 'warning',
-                    icon: 'wifi-off',
+                    actionLabel: 'Try again',
+                    ask: 'Which of my products should I put on sale this week and why?',
                   },
                 },
               ],
@@ -309,8 +308,7 @@ export const AdvisorBusy: Story = {
       {
         id: 'busy-assistant',
         role: 'assistant',
-        text: "Da Vinci's advisor is busy right now — try that again in a moment. I can still run campaigns, draft product copy, report on revenue, or build audience segments:",
-        toolSteps: ['Consult Da Vinci brain'],
+        text: "The advisor is busy right now, so I can’t answer that one yet.",
         componentData: [
           {
             type: 'intentCards',
@@ -320,9 +318,10 @@ export const AdvisorBusy: Story = {
                   type: 'insight',
                   props: {
                     headline: 'Advisor busy',
-                    description: 'Too many requests, or the answer took too long. Try again in a moment — the actions below work without it.',
+                    description: '',
                     severity: 'warning',
-                    icon: 'hourglass',
+                    actionLabel: 'Try again',
+                    ask: 'Which of my products should I put on sale this week and why?',
                   },
                 },
               ],

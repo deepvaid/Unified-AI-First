@@ -99,10 +99,10 @@ export function useDaVinciCampaignOnboarding() {
         id: 'domain',
         label: 'Sending domain',
         description: domainStatus === 'ready'
-          ? 'Your setup guide marks the sending domain as authenticated.'
+          ? 'Sending domain authenticated'
           : domainStatus === 'unknown'
-            ? 'The sending domain has not been checked yet. Check DNS setup before sending.'
-            : 'Open DNS setup before sending so recipients can trust the message.',
+            ? 'The sending domain has not been checked yet.'
+            : 'The sending domain is not authenticated yet, so recipients may not trust the message.',
         status: domainStatus,
         routeName: 'SettingsDnsSetup',
         actionLabel: domainStatus === 'ready' ? 'Review domain' : 'Check DNS setup',
@@ -121,7 +121,7 @@ export function useDaVinciCampaignOnboarding() {
         id: 'content',
         label: 'Email content',
         description: content.activeItems.length
-          ? `${content.activeItems.length} templates are available to review in the campaign builder.`
+          ? `${content.activeItems.length} email templates to choose from`
           : 'Create or import email content before scheduling the campaign.',
         status: content.activeItems.length ? 'ready' : 'needs-setup',
         routeName: 'EmailContent',
@@ -229,22 +229,25 @@ export function useDaVinciCampaignOnboarding() {
 
   function readinessCardResponse(items: CampaignReadinessItem[]): CampaignOnboardingResponse {
     const blockers = items.filter((item) => item.status !== 'ready')
+    const brief = session.value?.brief
     return {
       intent: 'campaign',
       reply: blockers.length
         ? `I found ${blockers.length} setup ${blockers.length === 1 ? 'item' : 'items'} to review. We can still save an editable draft without sending anything.`
-        : 'Your domain, audience, and content library are ready. I can create an editable draft now.',
+        : 'Everything is ready for an editable draft. Nothing is sent until you send it.',
       speech: blockers.length
         ? `I found ${blockers.length} setup ${blockers.length === 1 ? 'item' : 'items'} to review. We can still create a draft.`
         : 'Everything needed for a draft is ready.',
       onboardingCard: {
-        title: blockers.length ? 'Review your campaign setup' : 'Ready for an editable draft',
-        description: 'Da Vinci checks readiness, but you keep control of content, timing, and send.',
+        title: brief ? copyOf(brief).name : 'New campaign',
+        description: brief?.audience ? `${brief.audience.name} · ${brief.audience.count.toLocaleString('en-US')} contacts` : undefined,
+        // Only a first campaign is walked through as steps.
         step: 3,
-        totalSteps: 4,
-        items,
+        totalSteps: isFirstCampaign() ? 4 : 1,
+        // An audience that is ready is the line under the title.
+        items: items.filter((item) => item.id !== 'audience' || item.status !== 'ready'),
         // The card's own copy: its buttons act on this campaign, whatever is asked for after it.
-        brief: session.value ? { ...session.value.brief } : undefined,
+        brief: brief && { ...brief },
         primaryAction: {
           label: 'Continue with a draft',
           action: 'continue-draft',

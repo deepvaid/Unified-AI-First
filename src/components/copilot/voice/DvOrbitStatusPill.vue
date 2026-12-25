@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import DvOrbitWaveBars from './DvOrbitWaveBars.vue'
 import type { OrbitState } from './orbit'
 
-// Orbit status pill — READY / LISTENING / THINKING / DIDN'T CATCH THAT / MIC PAUSED.
+// Orbit status pill — Ready / Listening / Thinking / Didn’t catch that / Mic paused.
 // Other states render no pill (responding/added use strips, keyboard a title).
 const props = defineProps<{
   state: OrbitState
@@ -39,19 +39,13 @@ const label = computed(() => (props.state === 'error' && props.errorTitle ? prop
   /* A capsule hugs its label wherever it is placed, not only in a centring host. */
   width: fit-content;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
+  gap: var(--mp-space-8);
+  padding: var(--mp-space-6) var(--mp-space-14);
+  border-radius: var(--mp-radius-full);
   background: var(--dv-orbit-surface);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
   color: var(--dv-orbit-slate);
-}
-
-.dv-orbit-pill--listening {
-  background: var(--dv-orbit-strip-grad);
 }
 
 .dv-orbit-pill--error {

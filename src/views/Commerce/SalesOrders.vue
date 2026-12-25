@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, SALES_CHANNELS, type Order } from '@/stores/useCommerce'
 import { useRetailStore } from '@/stores/useRetail'
@@ -231,6 +231,21 @@ const filters = ref({
   /** One-time, or a subscription's first order or renewal (web orders only: a register sale is one-time). */
   orderType: null as OrderKind | null,
 })
+
+// Opened by Da Vinci on the orders it counted ("168 orders to ship"): just those, as if the tab or filter had been pressed.
+watch(() => route.query.show, (show) => {
+  if (posMode.value || typeof show !== 'string') return
+  clearAllFilters()
+  activeTab.value = show === 'to-ship' ? 'not_fulfilled' : 'all'
+  if (show === 'returns') {
+    filters.value.fulfillment = 'Return Requested'
+    statusFilter.value = ['Processing', 'Completed', 'On Hold', 'Cancelled'] // as counted: all but the refunded ones
+  }
+  if (show === 'unpaid') filters.value.payment = 'Pending'
+  // Said once: with it left in the address, the same row pressed again after Clear would go nowhere.
+  const { show: _show, ...query } = route.query
+  void router.replace({ query })
+}, { immediate: true })
 
 const filterOptions = computed(() => ({
   // A fulfillment's own steps, and the words of an order without one.

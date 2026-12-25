@@ -414,7 +414,7 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
         type: 'intentCards',
         props: {
           cards: [],
-          quickReplies: presetsFor(next).map((p) => ({ label: p.label, value: p.prompt, icon: p.icon, hint: p.hint })),
+          quickReplies: presetsFor(next).map((p) => ({ label: p.label, value: p.prompt, hint: p.hint })),
           layout: 'list',
         },
       }])

@@ -315,7 +315,7 @@ const jobs = list('job', [
 const live = list('live', [
   job("refund olivia murphy's last order", [/Olivia Murphy/, /refund/i]),
   job('refund the last order from olivia murphy', [/Olivia Murphy/, /refund/i]),
-  job('refund order 128785 minus shipping', [/refund of \$/]),
+  job('refund order 128785 minus shipping', [/\$[\d,.]+\s+to give back/]),
   job('refund the scooter on order 128785', [/How much should I refund/]),
   job('refund orders 128785 and 128784', [/#128785/, /Next: “refund order 128784”/]),
   job('can u refund order 128785', [/#128785/, /refund/i]),
@@ -324,7 +324,7 @@ const live = list('live', [
   job('create a 20% off coupon one per customer', [/left out “one per customer”/, /No limit/]),
   job('create a 10% coupon from Dec 30 until Dec 28', [/before it starts/]),
   job('which products are running low?', [/running low/, /out of stock/]),
-  { after: ['Refund an order'], say: 'cancel order 128785', expect: { lane: ['job', 'slot'], says: [/cancel/i], never: [/refund of \$/] } },
+  { after: ['Refund an order'], say: 'cancel order 128785', expect: { lane: ['job', 'slot'], says: [/cancel/i], never: [/refund of \$|to give back/] } },
   { after: ['Create a coupon'], say: '15% until Sunday, code XMAS15', expect: { lane: 'slot', says: [/XMAS15/, /Dec 27, 2026/] } },
   { after: ['Show me Olivia Murphy’s orders'], say: 'refund the last one', expect: { lane: 'job', says: [/Olivia Murphy/, /refund/i] } },
   revenue('sales dec 1-10', '2026-12-01', '2026-12-10'),

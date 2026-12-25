@@ -68,6 +68,17 @@ Measured at 1100px with the drawer docked, at 375px, and in dark mode.
 | The drawer header wrapped "Da Vinci" on phones and truncated its status line at every width | The five header icons are one tight cluster (2px apart), and the header gap is 6px; the orb's halo already pads it. On phones *Expand* is hidden, since the drawer already spans the viewport. |
 | Stale replies stayed live: refinements under a replaced draft, starting points after the session ended, and "Compare to YoY" under a catalog reply | Quick replies hide once their draft leaves `draft` or their session ends (`IntentCardsProps.retired`). The composer's analytics pills don't follow a catalog reply. |
 
+### Third pass (25 December 2026): useful first
+
+| Finding | Change |
+|---|---|
+| The create draft read like a form dump | It reads as a shopper meets the product: name, subtitle, price or *No price yet*, sizes and colors, the description. Category, collection, tag, brand and SKU are one quiet group, a missing brand reads *None yet*, and the search listing, which repeats the name and the description, waits behind a line that opens. *Left for you* is gone. |
+| "Draft", "Suggestions" and a "New" tag on every row repeated the message above the card | The card has no status badge. One line says what the list would replace. |
+| The current value was one click away, so before and after could not be compared | Every row shows **Now** above **New**, side by side where the card is 480px or wider. Categories read **Now** and **Adds**. |
+| The cost was said in the footer, its tooltip and the bar's tooltip | "10 credits" stands beside the buttons, the billing rule is the bar's tooltip only. |
+| The context bar and the gates each said several things | The bar is one line ("Improving Boltline Trail 500 Off-Road Scooter", what is left, the way out). A gate is a title, one line and one main action, with *Talk to sales* beside it where something has to be bought; the usage meter is no longer on it. |
+| Starting points had an icon each | A starting point is its name and what it holds ("Halo Lite, sizes S to L, $79"). |
+
 ## PRD → prototype
 
 | PRD | Prototype |
@@ -77,7 +88,7 @@ Measured at 1100px with the drawer docked, at 375px, and in dark mode.
 | Edit: Edit with Da Vinci left of Cancel / Save; field CTAs on description and SEO; status control untouched | Header CTA plus Generate with Da Vinci under Description and beside Search engine listing. Enrich returns a current-vs-suggested diff with a checkbox per row. Apply patches only the ticked fields. Status, options, prices and inventory are never touched. |
 | Variant prices only if the merchant stated one | The generator drafts `price` only from an explicit "$129" or "priced at 129". The explanation says pricing is left to the merchant. |
 | Required fields left empty stay invalid | A brief with neither a recognisable product nor a name returns *Tell me a little more* instead of inventing one. SEO without a title returns *Add a product title first*, and no credit is used. |
-| Gate reasons `no_commerce`, `no_credits`, `trial_exhausted`, `kill_switch`, `role` | One gate card per reason with non-technical copy, a usage meter where one exists, and Upgrade (Plans), Buy credits (Billing add-ons), Talk to sales (the PLG sales dialog) or Add product manually. The composer is disabled while gated. |
+| Gate reasons `no_commerce`, `no_credits`, `trial_exhausted`, `kill_switch`, `role` | One gate card per reason with non-technical copy, and one main action: Upgrade (Plans), Buy credits (Billing add-ons) or Add product manually, plus Talk to sales where something has to be bought. The composer is disabled while gated. |
 | Trial: 50 credits / 5 actions, CTA stays visible at zero | Context bar reads "4 of 5 trial actions left". At zero the gate appears; manual create still works. An expired trial reads "Your free trial has ended". |
 | Feature flag `davinci.catalog_management`; kill switch | Scenarios `flag_off` (every CTA hidden, no catalog events) and `kill_switch` (gate offering only Add product manually). |
 | View-only roles see the CTA disabled | Scenario `view_only`: CTAs disabled with the reason on hover or focus. Chat entry shows the `role` gate. |
@@ -94,7 +105,7 @@ Measured at 1100px with the drawer docked, at 375px, and in dark mode.
 4. **Apply to form**. The stepper is filled, and step 3 shows seven sized variants at $129.00. The allowance drops by 10 credits.
 5. **Publish**. The product is listed and the allowance doesn't change.
 6. Open any product → **Edit with Da Vinci** → *Improve the whole listing*.
-7. Untick a row → **Apply N selected** → **Save**.
+7. Untick a row → **Apply N of M** → **Save**.
 8. On the same page, click **Suggest with Da Vinci** on *Categories*, then type *Also add it to Sports & Outdoors and a new Gifts category*. The card marks the additions and notes that Gifts is new. In a narrow field (half-width column, docked drawer) the action shows only its mark, with the label as a tooltip.
 
 Created products live in memory like the rest of the prototype catalog. Navigate in-app rather than reloading.

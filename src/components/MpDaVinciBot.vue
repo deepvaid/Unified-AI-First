@@ -14,8 +14,10 @@ import DvSetupOnboardingCard from './copilot/DvSetupOnboardingCard.vue'
 import DvLandingHero from './copilot/DvLandingHero.vue'
 import DvOrbitOrb from './copilot/voice/DvOrbitOrb.vue'
 import DvOrbitVoiceSurface from './copilot/voice/DvOrbitVoiceSurface.vue'
+import DvPills from './copilot/DvPills.vue'
 import DvToolSteps, { type DvToolStep } from './copilot/DvToolSteps.vue'
 import DvCatalogContextBar from './copilot/DvCatalogContextBar.vue'
+import DvAnswerCard from '@/components/copilot/DvAnswerCard.vue'
 import DvCatalogDraftCard from './copilot/DvCatalogDraftCard.vue'
 import DvCatalogGateCard from './copilot/DvCatalogGateCard.vue'
 import DvInsightCard from './copilot/DvInsightCard.vue'
@@ -51,15 +53,15 @@ import { promptLengthBucket } from '@/composables/useCatalogCopilotAnalytics'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
 import { asksForNewProduct, isAside } from '@/davinci/promptRouting'
-import { draftFollowUps, landingPrompts, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
+import { draftFollowUps, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
 import {
   draftCountLabel,
   useDaVinciResponder,
   type DvAssistantTurn,
-  type DvReplyLane,
   type DvFlowResponse,
 } from '@/composables/useDaVinciResponder'
 import type { DashboardWidgetDraft } from '@/stores/dashboards/types'
+import { useDaVinciAsks } from '@/composables/useDaVinciAsks'
 import { useDaVinciHistory } from '@/composables/useDaVinciHistory'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { useKeptFocus } from '@/composables/useKeptFocus'
@@ -91,7 +93,7 @@ const profile = useUserProfile()
 const props = withDefaults(defineProps<MpDaVinciBotProps>(), {
   initialChatMode: false,
   initialMessages: () => [],
-  subtitle: 'Intelligent AI assistant',
+  subtitle: '',
   headerless: false,
   visible: true,
 })
@@ -108,6 +110,7 @@ const { pushToast } = useDaVinciToasts()
 // One reply path shared with the full-page experience: flows → lane → reply.
 const responder = useDaVinciResponder()
 const { intents, routeContext } = responder
+const asks = useDaVinciAsks()
 const campaignOnboarding = useDaVinciCampaignOnboarding()
 const setupOnboarding = useDaVinciSetupOnboarding()
 const voice = useDaVinciVoice()
@@ -135,8 +138,6 @@ let unmounted = false
 const inputText = ref('')
 const isTyping = ref(false)
 const generatingStatus = ref('')
-/** What is being made, for the words on the placeholder. */
-const generatingLane = ref<DvReplyLane | null>(null)
 const bodyEl = ref<HTMLElement | null>(null)
 const historyOpen = ref(false)
 
@@ -193,13 +194,12 @@ const setupFlowActive = computed(() => setupStore.isEngagedFor(targetAccountId.v
 const headerStatus = computed(() => {
   // The context bar names the mode; the header only reports work in progress.
   if (catalog.context && isTyping.value) return generatingStatus.value || 'Drafting…'
-  if (!chatMode.value) return props.subtitle
-  if (isTyping.value) return generatingStatus.value || 'Drafting widgets…'
-  return 'Intelligent AI assistant'
+  if (isTyping.value) return generatingStatus.value || 'Working on it…'
+  return props.subtitle
 })
 
 /**
- * Pills under the composer: follow-ups derived from the last result, each checked against the router.
+ * Pills under the last answer: follow-ups derived from the last result, each checked against the router.
  * A catalog reply (or any reply without a draft or a chart) gets none — the pills are analytics
  * follow-ups and would be non sequiturs there.
  */
@@ -213,7 +213,8 @@ const suggestionPills = computed<Suggestion[]>(() => {
   return []
 })
 
-const landingSuggestions = computed(() => landingPrompts(routeContext.value))
+// Voice mode shows no Today: what Today would have listed is offered there.
+const landingSuggestions = computed(() => asks.suggestionsFor(routeContext.value, isVoiceMode.value ? [] : asks.today.value))
 
 /** Smooth while a conversation grows; instant when arriving at one (opening, restoring, back from voice). */
 function scrollToBottom(smooth = true) {
@@ -677,6 +678,7 @@ function onCampaignOnboardingAction(action: string, readiness: CampaignOnboardin
 
 function onIntentCardAction(payload: { card: DvCardDescriptor; action: string }) {
   if (payload.card.type === 'insight' && payload.card.props.ask) return sendSuggestion(payload.card.props.ask)
+  if (payload.action.startsWith('ask:')) return sendSuggestion(payload.action.slice('ask:'.length))
   if (payload.card.type === 'campaign') {
     const { brief, draftId: ofCard } = payload.card.props
     const pressed = { accountId: targetAccountId.value ?? '', brief, draftId: ofCard }
@@ -807,7 +809,6 @@ function runGeneration(text: string, turnId: string) {
   // Which lane answers, and what to show while it works — the rules are pure and unit-tested
   // (src/davinci/promptRouting.ts); the responder turns them into a reply.
   const plan = responder.plan(text)
-  generatingLane.value = plan.lane
   if (plan.lane !== 'slot') generatingStatus.value = plan.status
   startStepTicker(plan.steps, gen, plan.paceMs)
   // Voice mode has no queue, so generations can overlap: a newer one replaces (and cancels) the older,
@@ -845,14 +846,12 @@ const talkToSalesOpen = ref(false)
 const catalogGated = computed(() => !!catalog.context && !!catalog.gateReason)
 
 const composerPlaceholder = computed(() => {
-  if (catalogGated.value) return catalog.gateReason === 'role' ? 'Your role can’t draft products' : 'Drafting is unavailable — see the options above'
+  if (catalogGated.value) return catalog.gateReason === 'role' ? 'Your role can’t draft products' : 'Drafting is unavailable'
   if (isTyping.value) return 'Queue a follow-up…'
   if (catalog.context?.mode === 'create') return 'Describe the product, or refine the draft…'
   if (catalog.context) return 'Ask for a change…'
   return 'Ask Da Vinci…'
 })
-
-const skeletonEyebrow = computed(() => (catalog.context ? 'Drafting product' : generatingLane.value === 'widget' ? 'Drafting widget' : 'Working on it'))
 
 const NOTICE_HEADLINES: Record<CatalogGenErrorCode, string> = {
   timeout: 'Da Vinci didn’t respond in time',
@@ -1113,6 +1112,14 @@ function getIntentCardsProps(msg: ChatMessage): IntentCardsProps | null {
   return comp.props as IntentCardsProps
 }
 
+/** The pills under a message: its own quick replies while they hold, else the follow-ups of the last answer. */
+function pillsOf(msg: ChatMessage): Array<{ label: string; value: string }> {
+  const replies = getIntentCardsProps(msg)?.quickReplies ?? []
+  if (replies.length) return quickRepliesLive(msg) ? replies : []
+  const isLast = msg.id === messages.value[messages.value.length - 1]?.id
+  return isLast && !catalog.context ? suggestionPills.value.map(({ text }) => ({ label: text, value: text })) : []
+}
+
 /** Quick replies hide once stale: their session ended, or the draft they refine was replaced, applied or discarded. */
 function quickRepliesLive(msg: ChatMessage): boolean {
   if (!repliesLive(messages.value, msg)) return false
@@ -1186,10 +1193,10 @@ function onComposerKeydown(event: KeyboardEvent) {
   <div ref="panel" class="dv-panel" @keydown="onPanelKeydown">
     <!-- ═══ HEADER ═══ -->
     <header v-if="!headerless" class="dv-panel__header">
-      <DvOrbitOrb class="dv-panel__avatar" :size="32" :speed="isTyping ? 1.6 : 1" />
+      <DvOrbitOrb class="dv-panel__avatar" :size="22" :speed="isTyping ? 1.6 : 1" />
       <div class="dv-panel__title">
         <div class="dv-panel__title-name">Da Vinci</div>
-        <div class="dv-panel__title-sub">{{ headerStatus }}</div>
+        <div v-if="headerStatus" class="dv-panel__title-sub">{{ headerStatus }}</div>
       </div>
       <div class="dv-panel__actions">
         <v-btn icon size="34" variant="text" aria-label="Start a new chat" class="dv-panel__icon-btn" @click="newChat">
@@ -1347,7 +1354,10 @@ function onComposerKeydown(event: KeyboardEvent) {
         :name="profile.firstName"
         v-if="!chatMode"
         class="dv-landing"
+        :orb-size="44"
+        :today="asks.today.value"
         :suggestions="landingSuggestions"
+        @today="onIntentCardAction({ card: { type: 'today', props: { rows: asks.today.value } }, action: $event })"
         @suggestion="sendSuggestion"
       />
 
@@ -1357,34 +1367,18 @@ function onComposerKeydown(event: KeyboardEvent) {
           <div class="dv-msg-user__bubble">{{ msg.text }}</div>
         </div>
         <div v-else class="dv-msg-bot">
-          <DvOrbitOrb class="dv-msg-bot__avatar" :size="28" />
+          <DvOrbitOrb class="dv-msg-bot__avatar" :size="20" />
           <div class="dv-msg-bot__body">
-            <DvToolSteps
-              v-if="msg.toolSteps?.length"
-              :steps="msg.toolSteps.map((label) => ({ label, status: 'done' as const }))"
-            />
             <!-- Every assistant message is plain text, interpolated and never fed to v-html: the draft
                  intro used to be HTML with the dashboard's NAME inside it (a stored-XSS sink). -->
             <div v-if="msg.text && isDraftSetMessage(msg)" class="dv-msg-bot__intro">
-              Here’s <strong>{{ draftCountLabel(getDraftSetProps(msg)?.drafts.length ?? 0) }}</strong> I drafted for
-              <strong>{{ getDraftSetProps(msg)?.dashboardName ?? 'this dashboard' }}</strong>. Select <em>Add widget</em> to review and confirm.
+              Here’s {{ draftCountLabel(getDraftSetProps(msg)?.drafts.length ?? 0) }} for {{ getDraftSetProps(msg)?.dashboardName ?? 'this dashboard' }}.
+              {{ getDraftSetProps(msg)?.rationale }}
             </div>
             <div v-else-if="msg.text" class="dv-msg-bot__intro">{{ msg.text }}</div>
 
             <template v-if="isDraftSetMessage(msg)">
-              <div v-if="getDraftSetProps(msg)?.rationale" class="dv-msg-bot__rationale">
-                <span class="dv-eyebrow">Why these</span>
-                {{ getDraftSetProps(msg)?.rationale }}
-              </div>
-
               <div class="dv-drafts">
-                <div class="dv-drafts__meta">
-                  <span class="dv-drafts__count">
-                    <v-icon size="14" color="primary">sparkles</v-icon>
-                    Draft
-                  </span>
-                </div>
-
                 <DvWidgetDraftCard
                   v-for="(draft, idx) in getDraftSetProps(msg)?.drafts ?? []"
                   :key="`${msg.id}-${idx}`"
@@ -1450,64 +1444,43 @@ function onComposerKeydown(event: KeyboardEvent) {
               v-bind="getSetupOnboardingProps(msg)!"
               @action="onSetupOnboardingAction"
             />
-            <!-- Quick replies close the message — after every card they belong to. -->
+            <DvToolSteps
+              v-if="msg.toolSteps?.length"
+              :steps="msg.toolSteps.map((label) => ({ label, status: 'done' as const }))"
+            />
+            <!-- What to ask next closes the message, after every card it belongs to. -->
             <!-- Starting points: full-width rows with a hint of what each drafts. -->
-            <div
+            <DvAnswerCard
               v-if="getIntentCardsProps(msg)?.quickReplies?.length && quickRepliesLive(msg) && getIntentCardsProps(msg)?.layout === 'list'"
-              class="dv-quick-list"
+              flush
             >
               <MpListRow
                 v-for="reply in getIntentCardsProps(msg)?.quickReplies ?? []"
                 :key="reply.value"
-                variant="boxed"
-                density="compact"
+                variant="divided"
                 clickable
-                class="dv-quick-list__row"
+                :title="reply.label"
+                :subtitle="reply.hint"
                 @click="sendSuggestion(reply.value)"
               >
-                <template v-if="reply.icon" #lead>
-                  <v-icon size="16" class="dv-quick-list__icon">{{ reply.icon }}</v-icon>
-                </template>
-                <span class="dv-quick-list__label">{{ reply.label }}</span>
-                <span v-if="reply.hint" class="dv-quick-list__hint">{{ reply.hint }}</span>
-                <template #trailing>
-                  <v-icon size="16" aria-hidden="true">arrow-up</v-icon>
-                </template>
+                <template #trailing><v-icon size="16" aria-hidden="true">chevron-right</v-icon></template>
               </MpListRow>
-            </div>
-            <div
-              v-else-if="getIntentCardsProps(msg)?.quickReplies?.length && quickRepliesLive(msg)"
-              class="dv-quick-replies"
-              :class="{ 'dv-quick-replies--compact': getIntentCardsProps(msg)?.layout === 'compact' }"
-            >
-              <button
-                v-for="reply in getIntentCardsProps(msg)?.quickReplies ?? []"
-                :key="reply.value"
-                type="button"
-                class="dv-landing__pill"
-                @click="sendSuggestion(reply.value)"
-              >
-                <v-icon v-if="reply.icon" size="14" color="primary">{{ reply.icon }}</v-icon>
-                {{ reply.label }}
-              </button>
-            </div>
+            </DvAnswerCard>
+            <DvPills v-else-if="pillsOf(msg).length" :pills="pillsOf(msg)" @select="sendSuggestion" />
           </div>
         </div>
       </template>
 
       <!-- Generating: live tool steps (Amboras-style) with skeleton -->
       <div v-if="isTyping" class="dv-msg-bot">
-        <DvOrbitOrb class="dv-msg-bot__avatar" :size="28" :speed="1.6" arc />
+        <DvOrbitOrb class="dv-msg-bot__avatar" :size="20" :speed="1.6" arc />
         <div class="dv-msg-bot__body">
-          <DvToolSteps v-if="liveSteps.length" :steps="liveSteps" :default-open="true" />
+          <DvToolSteps v-if="liveSteps.length" :steps="liveSteps" />
           <div v-else class="dv-status">
             <span class="dv-status__dot" aria-hidden="true"></span>
             {{ generatingStatus }}
           </div>
           <div class="dv-skeleton">
-            <div class="dv-skeleton__top">
-              <span class="dv-eyebrow">{{ skeletonEyebrow }}</span>
-            </div>
             <!-- A catalog draft is a card: the placeholder takes its shape. -->
             <div v-if="catalog.context" class="dv-skeleton__bars">
               <div class="dv-skeleton__bar dv-skeleton__bar--narrow"></div>
@@ -1535,18 +1508,6 @@ function onComposerKeydown(event: KeyboardEvent) {
         <v-btn icon size="20" variant="text" aria-label="Dismiss voice notice" @click="voiceNotice = ''">
           <v-icon size="14">x</v-icon>
         </v-btn>
-      </div>
-      <div v-if="chatMode && !catalog.context && suggestionPills.length" class="dv-composer__pills">
-        <button
-          v-for="pill in suggestionPills"
-          :key="pill.text"
-          type="button"
-          class="dv-composer__pill"
-          @click="sendSuggestion(pill.text)"
-        >
-          <v-icon size="13">{{ pill.icon }}</v-icon>
-          {{ pill.text }}
-        </button>
       </div>
       <div class="dv-composer__field">
         <input
@@ -1646,11 +1607,10 @@ function onComposerKeydown(event: KeyboardEvent) {
 }
 
 /* ─── Header ───────────────────────────────────────────────────────── */
-/* gap is 6, not 10: the orb's halo already pads it (a 32px orb in a 46px box). */
 .dv-panel__header {
   display: flex;
   align-items: center;
-  gap: var(--mp-space-6);
+  gap: var(--mp-space-8);
   padding: var(--mp-space-8) var(--mp-space-8) var(--mp-space-8) var(--mp-space-16);
   height: var(--mp-space-48);
   background: rgb(var(--v-theme-surface));
@@ -1682,8 +1642,8 @@ function onComposerKeydown(event: KeyboardEvent) {
 .dv-panel__title-sub {
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-regular);
+  line-height: 1.2;
   color: rgb(var(--v-theme-on-surface-variant));
-  margin-top: var(--mp-space-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1743,6 +1703,8 @@ function onComposerKeydown(event: KeyboardEvent) {
 }
 
 .dv-panel__main {
+  /* A reading measure, centred: past it, in the full page and the widened panel, the sides take the rest. */
+  --dv-gutter: max(var(--mp-space-20), calc((100% - var(--mp-layout-formMaxWidth)) / 2));
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -1756,7 +1718,7 @@ function onComposerKeydown(event: KeyboardEvent) {
   --dv-sticky-bottom: calc(-1 * var(--mp-space-24));
   flex: 1;
   overflow-y: auto;
-  padding: var(--mp-space-20) var(--mp-space-20) var(--mp-space-24);
+  padding: var(--mp-space-20) var(--dv-gutter) var(--mp-space-24);
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-20);
@@ -1774,30 +1736,10 @@ function onComposerKeydown(event: KeyboardEvent) {
 
 /* Landing */
 .dv-landing {
-  padding: var(--mp-space-24) var(--mp-space-8) var(--mp-space-8);
-}
-
-/* Quick-reply pills (shared with conversation quick replies) */
-.dv-landing__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  min-height: var(--mp-component-control-height);
-  padding: var(--mp-space-10) var(--mp-space-14);
-  border-radius: var(--mp-radius-full);
-  border: 1px solid var(--dv-border);
-  background: rgb(var(--v-theme-surface));
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-medium);
-  color: rgb(var(--v-theme-on-surface));
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
-  text-align: left;
-}
-
-.dv-landing__pill:hover {
-  background: var(--dv-accent-soft);
-  border-color: var(--dv-accent);
+  width: 100%;
+  max-width: var(--mp-component-state-measure);
+  margin-inline: auto;
+  padding-block: var(--mp-space-8);
 }
 
 /* User bubble */
@@ -1838,6 +1780,18 @@ function onComposerKeydown(event: KeyboardEvent) {
   gap: var(--mp-space-12);
 }
 
+/* With room to spare a card is as wide as what it says, not as the page. A chart, and a form to fill, use it all. */
+.dv-msg-bot__body :deep(.dv-answer:not(.dv-chart-card, .dv-draft, .dv-catalog-draft)) {
+  max-width: var(--mp-component-state-measureWide);
+}
+
+/* A phone: the pills start under the mark, so two fit beside each other. */
+@media (max-width: #{$mp-layout-breakpointCompact - 0.02px}) {
+  .dv-msg-bot__body > .dv-pills {
+    margin-inline-start: calc(-1 * var(--mp-space-40));
+  }
+}
+
 .dv-msg-bot__intro {
   font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-medium);
@@ -1849,47 +1803,11 @@ function onComposerKeydown(event: KeyboardEvent) {
   font-weight: var(--mp-fontWeight-semibold);
 }
 
-.dv-msg-bot__rationale {
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-regular);
-  line-height: 1.5;
-  color: var(--dv-text-secondary);
-  padding: var(--mp-space-10) var(--mp-space-12);
-  background: var(--dv-accent-soft);
-  border-radius: var(--mp-radius-12);
-  border-left: 2px solid var(--dv-accent);
-}
-
-.dv-eyebrow {
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface));
-  display: block;
-  margin-bottom: var(--mp-space-4);
-}
-
 /* Drafts row */
 .dv-drafts {
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-10);
-}
-
-.dv-drafts__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-medium);
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.dv-drafts__count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-6);
 }
 
 /* Generating status + skeleton */
@@ -1916,10 +1834,6 @@ function onComposerKeydown(event: KeyboardEvent) {
   padding: var(--mp-space-14);
 }
 
-.dv-skeleton__top {
-  margin-bottom: var(--mp-space-12);
-}
-
 .dv-skeleton__bars {
   display: flex;
   flex-direction: column;
@@ -1942,76 +1856,10 @@ function onComposerKeydown(event: KeyboardEvent) {
   50% { opacity: 1; transform: scale(1.08); }
 }
 
-/* ─── Voice dictation + quick replies ─────────────────────────────── */
+/* ─── Voice dictation ─────────────────────────────── */
 .dv-composer__mic--live {
   color: var(--dv-accent);
   animation: dvPulse 1.4s ease infinite;
-}
-
-.dv-quick-replies {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mp-space-8);
-  margin-top: var(--mp-space-8);
-}
-
-/* Follow-up refinements: lighter than a starting point, several to a row. */
-.dv-quick-replies--compact {
-  gap: var(--mp-space-6);
-  margin-top: 0;
-}
-
-.dv-quick-replies--compact .dv-landing__pill {
-  min-height: var(--mp-component-segmented-height-sm);
-  padding: var(--mp-space-4) var(--mp-space-12);
-  gap: var(--mp-space-6);
-}
-
-.dv-quick-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-6);
-  margin-top: var(--mp-space-4);
-}
-
-/* Scoped under .dv-quick-list so these beat MpListRow's own boxed styles. */
-.dv-quick-list .dv-quick-list__row {
-  padding-block: var(--mp-space-8);
-  border-color: var(--dv-border);
-  background: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.dv-quick-list .dv-quick-list__row:hover,
-.dv-quick-list .dv-quick-list__row:focus-visible {
-  border-color: var(--dv-accent);
-  background: var(--dv-accent-soft);
-  color: var(--dv-text-primary);
-}
-
-.dv-quick-list__icon {
-  color: var(--dv-text-primary);
-}
-
-.dv-quick-list__label {
-  font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-medium);
-  line-height: var(--mp-lineHeight-compact);
-}
-
-.dv-quick-list__hint {
-  font-size: var(--mp-fontSize-12);
-  line-height: var(--mp-lineHeight-compact);
-  color: var(--on-surface-muted);
-}
-
-.dv-quick-list__row:hover .dv-quick-list__hint,
-.dv-quick-list__row:focus-visible .dv-quick-list__hint {
-  color: var(--dv-text-secondary);
-}
-
-.dv-quick-list__row :deep(.mp-list-row__trailing .v-icon) {
-  transform: rotate(45deg);
 }
 
 .dv-skeleton__pill {
@@ -2038,7 +1886,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 .dv-panel__composer {
   /* Matches body/header surface — the border-top hairline carries separation */
   flex-shrink: 0;
-  padding: var(--mp-space-16) var(--mp-space-16) var(--mp-space-16);
+  padding: var(--mp-space-16) var(--dv-gutter);
   background: rgb(var(--v-theme-surface));
   border-top: 1px solid rgb(var(--v-theme-outline-variant));
 }
@@ -2059,34 +1907,6 @@ function onComposerKeydown(event: KeyboardEvent) {
 
 .dv-composer__notice span {
   flex: 1;
-}
-
-.dv-composer__pills {
-  display: flex;
-  gap: var(--mp-space-6);
-  margin-bottom: var(--mp-space-10);
-  flex-wrap: wrap;
-}
-
-.dv-composer__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-6);
-  padding: var(--mp-space-6) var(--mp-space-12);
-  border-radius: var(--mp-radius-full);
-  border: 1px solid rgb(var(--v-theme-outline-variant));
-  background: rgb(var(--v-theme-surface));
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-medium);
-  color: rgb(var(--v-theme-on-surface-variant));
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.dv-composer__pill:hover {
-  background: rgb(var(--v-theme-surface-variant));
-  border-color: rgb(var(--v-theme-outline));
-  color: rgb(var(--v-theme-on-surface));
 }
 
 /* Gemini-style composer: tall rounded box — text on top, action row at bottom */

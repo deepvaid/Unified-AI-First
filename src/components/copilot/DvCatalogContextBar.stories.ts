@@ -19,16 +19,16 @@ const meta = {
     mode: { control: 'inline-radio', options: ['create', 'enrich', 'field'], description: 'What the drawer is working on.' },
     field: { control: 'inline-radio', options: ['description', 'seo', 'categories'], description: 'Field mode only.' },
     productName: { control: 'text', description: 'The product being edited (enrich and field modes).' },
-    wallet: { control: 'object', description: '`CatalogWallet` — trial allowance, Co-Pilot pack or none. Drives the allowance pill.' },
+    wallet: { control: 'object', description: '`CatalogWallet` — trial allowance, Co-Pilot pack or none. Says what is left.' },
   },
   parameters: {
     docs: {
       description: {
         component: `
 ## Overview
-The strip under the Da Vinci header while the drawer is in catalog context: what Da Vinci is working on,
-what's left in the allowance, and the way out (emits \`exit\`). It sits on the Da Vinci soft tint and uses
-that surface's declared text pair. The allowance pill's tooltip carries the billing rule — credits move on
+The line under the Da Vinci header while the drawer is in catalog context: what Da Vinci is working on,
+what's left in the allowance, and the way out (emits \`exit\`). One line, plain like the header it belongs
+to; a long product name wraps, never cut. The allowance's tooltip carries the billing rule: credits move on
 Apply, never on Publish or Discard.
 `,
       },

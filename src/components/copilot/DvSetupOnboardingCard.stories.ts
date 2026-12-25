@@ -11,25 +11,23 @@ const meta = {
         component: `
 ### Overview
 \`DvSetupOnboardingCard\` is the guided-setup chat card — the Da Vinci onboarding counterpart of
-\`DvCampaignOnboardingCard\`, sharing its shell (progress bar, item list, status chips, action
-row) but keyed to setup tasks rather than campaign readiness. The \`kind\` prop drives the eyebrow
-and icon across the flow's phases: \`goal\`, \`plan\`, \`task\`, \`verification\`, and \`complete\`.
-Task items render per-status chips distinguishing verified from user-confirmed from skipped.
+\`DvCampaignOnboardingCard\`, sharing its shell, but keyed to setup tasks rather than campaign readiness. The \`kind\` prop is the
+phase it is in: \`goal\`, \`plan\`, \`task\`, \`verification\`, and \`complete\`.
+A task and what follows it say which step of the path they are. Each row says whether its task is verified,
+confirmed by the merchant, skipped or to do.
 
 **Use when:** the assistant is guiding a merchant through account setup.
 
 **Don't use when:** the checklist is campaign send-readiness — use \`DvCampaignOnboardingCard\`.
 
 ### 🟢 Do's
-- **Do** set \`kind\` to match the phase; it's the only thing distinguishing a plan card from a
-  verification card.
 - **Do** pass \`minutes\` on task items — the time estimate is what makes the plan feel finite.
 
 ### 🔴 Don'ts
 - **Don't** render more than one card per assistant turn; the flow is stepwise by design.
 
 ### A11y
-- **Provides:** status chips pair icon with text; the progress bar carries its Vuetify role.
+- **Provides:** each row pairs its icon with words.
 - **Consumer must:** handle the emitted \`action\` string — the card is presentational.
         `,
       },
@@ -59,15 +57,15 @@ Task items render per-status chips distinguishing verified from user-confirmed f
     secondaryAction: { control: 'object', description: 'Optional second action at lower emphasis.' },
     kind: {
       control: 'select', options: ['goal', 'plan', 'task', 'verification', 'complete', 'unsupported'],
-      description: 'Which stage of guided setup this card is. Each value selects its own eyebrow and icon: `goal`/`task` (Guided setup), `plan` (Your path), `verification` (Check), `complete`, `unsupported`.',
+      description: 'Which stage of guided setup this card is. `task` and `complete` say which step of the path they are.',
     },
     step: {
       control: { type: 'number', min: 1, max: 8 },
-      description: 'Current step, 1-based. Drives the progress indicator.',
+      description: 'Current step, 1-based.',
     },
     totalSteps: {
       control: { type: 'number', min: 1, max: 16 },
-      description: 'Total steps in the guided-setup path. The progress denominator.',
+      description: 'Total steps in the guided-setup path.',
     },
   },
 } satisfies Meta<typeof DvSetupOnboardingCard>
@@ -78,7 +76,7 @@ type Story = StoryObj<typeof meta>
 export const Plan: Story = {}
 
 /**
- * The goal phase: no rows and no bar. The milestones to choose are not in the card: they are the message's quick
+ * The goal phase: no rows and no step. The milestones to choose are not in the card: they are the message's quick
  * replies (`SETUP_GOAL_REPLIES`: Launch email marketing, Set up my online store, Both, Support customers, Just
  * explore), which `MpDaVinciBot` draws as pills under it.
  */

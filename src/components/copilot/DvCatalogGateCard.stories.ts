@@ -20,22 +20,21 @@ const meta = {
     reason: {
       control: 'select',
       options: ['trial_exhausted', 'no_credits', 'no_commerce', 'kill_switch', 'role'],
-      description: 'PRD `gate_reason`. Each has its own copy and actions.',
+      description: 'PRD `gate_reason`. Each has its own title, one line and at most one action.',
     },
-    wallet: { control: 'object', description: '`CatalogWallet` — decides trial-ended vs used-up copy, pack vs no pack, and the usage meter.' },
+    wallet: { control: 'object', description: '`CatalogWallet` — decides trial ended vs used up, and pack vs no pack.' },
   },
   parameters: {
     docs: {
       description: {
         component: `
 ## Overview
-Why Catalog Co-Pilot can't draft right now, and what to do about it. Composes the shared Da Vinci card
-chrome (\`DvOnboardingCardShell\`) with an \`MpUsageMeter\` when there is an allowance to show. Emits
-\`action\` with \`upgrade\` (Plans), \`buy-credits\` (Billing add-ons), \`talk-to-sales\` or \`add-manually\`;
-the host owns navigation and the sales dialog.
+Why Catalog Co-Pilot can't draft right now, and the one thing to do about it. Composes \`DvAnswerCard\`.
+Emits \`action\` with \`upgrade\` (Plans), \`buy-credits\` (Billing add-ons) or \`add-manually\`; the host owns
+navigation. What is left in the allowance stands in \`DvCatalogContextBar\`, so it is not repeated here.
 
 ## Rules
-- A gate blocks generation only. Every variant says the manual product path still works.
+- One short message and one action. A gate blocks drafting only, so it says the product form still works.
 - Copy is non-technical — the kill switch never mentions an incident, a flag or a model.
 `,
       },

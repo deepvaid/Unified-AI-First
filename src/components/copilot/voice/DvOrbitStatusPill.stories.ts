@@ -29,9 +29,9 @@ const meta = {
       description: {
         component: `
 ## Overview
-DvOrbitStatusPill is the uppercase status capsule shown under the orb in the Orbit
-voice surface: READY (pulsing gradient dot), LISTENING (mini waveform), THINKING
-(three pulsing dots), DIDN'T CATCH THAT (warn tint), and MIC PAUSED (muted tint).
+DvOrbitStatusPill is the status capsule shown under the orb in the Orbit
+voice surface: Ready (pulsing gradient dot), Listening (mini waveform), Thinking
+(three pulsing dots), Didn't catch that (warn tint), and Mic paused (muted tint).
 The \`responding\` and \`added\` states intentionally render nothing — those states
 use the ambient/success strips in \`DvOrbitVoiceSurface\` instead.
 `,
@@ -43,25 +43,25 @@ use the ambient/success strips in \`DvOrbitVoiceSurface\` instead.
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** READY — pulsing gradient dot. */
+/** Ready — pulsing gradient dot. */
 export const Ready: Story = {}
 
-/** LISTENING — mini 3-bar waveform on the strip gradient. */
+/** Listening — mini 3-bar waveform. */
 export const Listening: Story = {
   args: { state: 'listening' },
 }
 
-/** THINKING — three staggered pulsing dots. */
+/** Thinking — three staggered pulsing dots. */
 export const Thinking: Story = {
   args: { state: 'thinking' },
 }
 
-/** DIDN'T CATCH THAT — warn tint. */
+/** Didn't catch that — warn tint. */
 export const Error: Story = {
   args: { state: 'error' },
 }
 
-/** MIC PAUSED — muted slate tint. */
+/** Mic paused — muted slate tint. */
 export const Paused: Story = {
   args: { state: 'paused' },
 }

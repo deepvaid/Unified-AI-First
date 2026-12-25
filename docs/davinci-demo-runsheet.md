@@ -31,14 +31,14 @@ Say these in order. Each one is answered from the account's own data.
 | Say | What comes back |
 |---|---|
 | "How's revenue this week?" | Revenue, orders and average order value for the last 7 days against the 7 before, with the dashboard's own chart. The same numbers as the Overview dashboard. |
-| "What are my top selling products?" | The same three products, to the dollar, as the dashboard's "Sales by product name" widget. |
-| "What needs my attention today?" | Orders waiting to be fulfilled, returns, and the product running low, with a button to the page. |
+| "What are my top selling products?" | The five best sellers of the last 30 days with their pictures, to the dollar as in the dashboard's "Sales by product name" widget. A row opens the product. |
+| "What needs my attention today?" | How many orders to ship, returns, orders waiting for payment and products running low. A row opens just those. |
 | "How did my last campaign perform?" | The last sent campaign by name, with its open rate, click rate and revenue. |
 | "Create a segment of customers who haven't purchased in 90 days" | The account already has it: "Lapsed 90 Days", 4,201 contacts. Try "60 days" to see a new one drafted with an estimate. |
 | "Draft a flash sale campaign for my VIP customers" | Straight to the readiness check for VIP Customer Circle. Say "yes, continue" for the draft, named "Flash Sale — Special offer". |
 | "Win back customers who haven't bought in 90 days" | The Lapsed Buyer journey template. Say "open it" to go to the journey wizard (this leaves the voice workspace). |
 | "Write a product description for the Boltline Commuter Max" | A draft for that catalogue product, with a button to its editor. |
-| "Which products are running low?" | How many products are low and the lowest four by name, with a button to Inventory. |
+| "Which products are running low?" | How many products are low and the lowest four with their pictures, with a button to Inventory. |
 | "Where is Olivia Murphy's last order?" | That order with its status, payment, tracking and total, and a button to its page. |
 | "Create a coupon, 20% off until Sunday" | A card with the discount, the code and the dates. Nothing is made until you press **Create coupon**; **Undo** takes it back. |
 | "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
