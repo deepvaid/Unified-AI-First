@@ -454,7 +454,8 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   })
   // Stores made with Store Builder stay last (see createChannel), so marketplaces go before them.
   const channels = ref<SalesChannel[]>([
-    ...seedChannels.map((channel) => ({ ...channel })),
+    // Copied whole: a part shared with the seed would tie every app that reads it to this file.
+    ...seedChannels.map((channel) => structuredClone(channel)),
     ...seededMarketplaces,
     ...storedMarketplaces,
     ...[...created.values()].map((channel) => structuredClone(channel)),
