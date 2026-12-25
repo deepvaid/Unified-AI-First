@@ -77,6 +77,8 @@ export interface CatalogContext {
   openedOn?: string
   /** Create mode: the brief so far, so a follow-up refines it instead of starting over. */
   brief?: string
+  /** Create mode: which product that brief is about. The same through every change to it. */
+  product?: string
 }
 
 export interface CatalogApplyPayload {
@@ -88,6 +90,8 @@ export interface CatalogApplyPayload {
   target: CatalogTarget
   fields: CatalogDraft
   keys: CatalogFieldKey[]
+  /** Create mode: the product the draft is for, the same through every change to it. */
+  product?: string
   appliedAt: number
 }
 
@@ -483,14 +487,16 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
     }
     if (ctx.mode === 'create') {
       const brief = mergeBrief(ctx.brief, prompt)
+      // Read together with the one before: a change to that product. On its own: another one.
+      const refines = !!ctx.brief && brief.length > prompt.trim().length
       const outcome = generateCreateDraft(brief, vocab())
       if (!outcome.ok) return outcome
       // Read together with the brief it changed nothing: said, rather than the same draft shown as if it had.
       const drafted = JSON.stringify(outcome.draft)
-      if (ctx.brief && brief !== prompt.trim() && drafted === lastDraft) {
+      if (refines && drafted === lastDraft) {
         return { ok: false, code: 'no_changes', message: 'I couldn’t find a change in that, so the draft stays as it is. I can change the name, price, brand, sizes, colours, categories, tag and tone.', steps: outcome.steps }
       }
-      waiting = { brief, drafted }
+      waiting = { brief, drafted, product: (refines && ctx.product) || makeId('product') }
       return outcome
     }
     const ask = ctx.mode === 'field' ? (ctx.field ?? 'description') : 'all'
@@ -502,13 +508,14 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
   }
 
   /** The brief behind the draft on its way, and the last draft shown. */
-  let waiting: { brief: string; drafted: string } | null = null
+  let waiting: { brief: string; drafted: string; product: string } | null = null
   let lastDraft: string | null = null
 
   /** The draft is on screen: its brief is what the next request changes. One that was stopped changes nothing. */
   function draftShown() {
     if (!waiting || !context.value) return
     context.value.brief = waiting.brief
+    context.value.product = waiting.product
     lastDraft = waiting.drafted
     waiting = null
   }

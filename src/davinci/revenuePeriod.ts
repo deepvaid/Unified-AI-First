@@ -4,7 +4,7 @@
 // 7 days, whatever it asked.
 
 import { MONTH, isoDate, windowsIn, type DescribedWindow } from '../segments/describedDates.ts'
-import { addDays, shortDate } from '../stores/dashboards/period.ts'
+import { addDays, getDateWindow, shortDate } from '../stores/dashboards/period.ts'
 import type { DashboardDatePreset, DashboardFilterState } from '../stores/dashboards/types.ts'
 
 export interface RevenuePeriod {
@@ -72,14 +72,51 @@ const WORKED_OUT: [RegExp, (match: RegExpExecArray, now: Date) => RevenuePeriod 
   [/\bnew year(?:'|’)?s eve\b/, (_, now) => oneDay(latest(11, 31, now), now)],
   [/\bnew year(?:'|’)?s(?: day)?\b/, (_, now) => oneDay(latest(0, 1, now), now)],
   [/\b(?:last|past) 24 hours\b/, () => preset('today', 'today')],
+  [/\b(\d{1,3}|two|three|four|five|six) days? ago\b/, (m, now) => oneDay(addDays(now, -(Number(m[1]) || ['two', 'three', 'four', 'five', 'six'].indexOf(m[1]!) + 2)), now)],
 ]
+/** "Since Monday", "from Monday to Wednesday", "12/1-12/7": from the first day it names to the last, today when it names one. */
+const A_DAY = `(?:(?:last |this )?(?:${WEEKDAYS.join('|')})|(?:1[0-2]|0?[1-9])\\/(?:3[01]|[12]\\d|0?[1-9])(?:\\/(?:20)?\\d\\d)?|christmas(?: eve| day)?|yesterday)`
+const SPAN = new RegExp(`\\b(?:(since|after)|from|between) (${A_DAY})(?: ?(?:to|and|until|till|through|thru|-|–) ?(${A_DAY}|today|now))?(?![\\w/])|(?<![\\w/])(${A_DAY}) ?(?:to|until|through|thru|-|–) ?(${A_DAY}|today|now)(?![\\w/])`)
+
+/** The day a word of `SPAN` names, the latest one that has been. */
+function dayNamed(said: string, now: Date): Date | null {
+  if (/^(?:today|now)$/.test(said)) return now
+  if (said === 'yesterday') return addDays(now, -1)
+  for (const [pattern, read] of WORKED_OUT) {
+    const match = pattern.exec(said)
+    const day = match && read(match, now)?.filters.startDate
+    if (day) return dayOf(day)
+  }
+  return null
+}
+
+function spanOf(match: RegExpExecArray, now: Date): RevenuePeriod | null {
+  const last = match[3] ?? match[5]
+  const to = last ? dayNamed(last, now) : now
+  let from = dayNamed(match[2] ?? match[4]!, now)
+  if (!from || !to) return null
+  if (match[1] === 'after') from = addDays(from, 1)
+  // "From Friday to Tuesday" on a Wednesday: the Friday before that Tuesday.
+  if (from > to) from = addDays(from, /\//.test(match[0]) ? -365 : -7)
+  return dates(last ? `from ${dayName(from, now)} to ${dayName(to, now)}` : `since ${dayName(from, now)}`, from, to)
+}
+
+/** "In December last year", "Monday of last week": the dates before it, that much earlier. */
+const A_YEAR_BACK = /^,? (?:of )?(?:last|the previous) year\b/
+const A_WEEK_BACK = /^,? (?:of )?last week\b/
+const back = (period: RevenuePeriod, days: 'year' | 'week', now: Date): RevenuePeriod => {
+  const window = getDateWindow(period.filters, now)
+  const moved = (date: Date) => (days === 'week' ? addDays(date, -7) : new Date(now.getFullYear() - 1, date.getMonth(), date.getDate()))
+  const start = moved(window.currentStart)
+  // A month under way was cut at today: the one of last year is whole.
+  const whole = window.currentStart.getDate() === 1 && days === 'year' && /^in [A-Z]/.test(period.phrase)
+  const end = whole ? new Date(start.getFullYear(), start.getMonth() + 1, 0) : moved(window.currentEnd)
+  if (whole) return dates(`in ${start.toLocaleDateString('en-US', { month: 'long' })} ${start.getFullYear()}`, start, end)
+  return isoDate(start) === isoDate(end) ? oneDay(start, now) : dates(`from ${dayName(start, now)} to ${dayName(end, now)}`, start, end)
+}
+
 /** A time of the year with no dates of its own here. */
 const UNREAD = /\b(?:(?:last|this|next|over|during|since) (?:the )?)?(?:easter|thanksgiving|halloween|valentine(?:'|’)?s(?: day)?|holidays?(?: season)?|summer|winter|spring|autumn|fall)\b/
-
-/** Any date a question can name: what tells "sales on 12/10" from "sales are slow". */
-export const NAMES_DATES = new RegExp(
-  `${[...WORKED_OUT.map(([pattern]) => pattern.source), UNREAD.source].join('|')}|\\b(?:last|past) (?:\\d+|two|three|four|five|six|few) (?:day|week|month)s?\\b|\\b(?:in |during |for )?20\\d\\d\\b`,
-)
 
 /** Calendar names. The rest ("the last 30 days", "in November") are read as a segment's description is. */
 const NAMED: [RegExp, (now: Date) => RevenuePeriod][] = [
@@ -121,7 +158,15 @@ function fromWindow(w: DescribedWindow, now: Date): RevenuePeriod | null {
   }
 }
 
+const BARE_DATE = new RegExp(`\\b(?!may (?:i|we|you|be|have|not)\\b)(?:${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,? 20\\d\\d)?|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}(?: 20\\d\\d)?|${MONTH}(?: 20\\d\\d)?|20\\d\\d)\\b`, 'g')
+/** Words that say when, left over after everything that could be read: "the first week of December", "a while ago". */
+const LEFT_OVER = new RegExp(`\\b(?:(?:first|second|third|last|final) (?:week|weekend|half|days?|\\d+ days?) (?:of|in) (?:the )?[\\w ]{3,14}|(?:a while|a few \\w+|\\w+ (?:hours?|weeks?|months?|quarters?|years?)) ago|the other day)\\b`)
 const COMPARES = /\b(?:compared?|comparing|comparison|vs\.?|versus|against|than|difference between)\b/
+
+/** Any date a question can name: what tells "sales on 12/10" from "sales are slow". */
+export const NAMES_DATES = new RegExp(
+  `${[...WORKED_OUT.map(([pattern]) => pattern.source), SPAN.source, BARE_DATE.source, LEFT_OVER.source, UNREAD.source].join('|')}|\\b(?:last|past) (?:\\d+|two|three|four|five|six|few) (?:day|week|month)s?\\b|\\b(?:in |during |for )?20\\d\\d\\b`,
+)
 
 /** Every period a question names, in the order it names them. */
 function periodsIn(t: string, now: Date): RevenuePeriod[] {
@@ -129,31 +174,42 @@ function periodsIn(t: string, now: Date): RevenuePeriod[] {
   const add = (from: number, length: number, period: RevenuePeriod | null) => {
     if (period && !found.some((other) => from < other.to && other.from < from + length)) found.push({ from, to: from + length, period })
   }
-  for (const [pattern, period] of WORKED_OUT) {
-    const match = pattern.exec(t)
-    if (match) add(match.index, match[0].length, period(match, now))
-  }
+  const span = SPAN.exec(t)
+  if (span) add(span.index, span[0].length, spanOf(span, now))
+  for (const [pattern, read] of WORKED_OUT) for (const match of t.matchAll(new RegExp(pattern, 'g'))) add(match.index, match[0].length, read(match as RegExpExecArray, now))
   for (const [pattern, period] of NAMED) {
     const match = pattern.exec(t)
     if (match) add(match.index, match[0].length, period(now))
   }
   // The rest ("the last 30 days", "in November") are read as a segment's description is.
   for (const window of windowsIn(t, now)) add(window.start, window.end - window.start, fromWindow(window, now))
-  // "October and November": the preposition is said once, or not at all.
-  if (COMPARES.test(t)) for (const match of t.matchAll(new RegExp(`\\b${MONTH}(?: 20\\d\\d)?`, 'g'))) {
-    const [window] = windowsIn(`in ${match[0]}`, now)
+  // "October and November", "November sales", "revenue Dec 10", "sales 2025": the preposition is said once, or not at all.
+  for (const match of t.matchAll(BARE_DATE)) {
+    const [window] = windowsIn(`${/\d/.test(match[0].replace(/ ?20\d\d$/, '')) ? 'on' : 'in'} ${match[0]}`, now)
     if (window) add(match.index, match[0].length, fromWindow(window, now))
   }
-  return found.sort((a, b) => a.from - b.from).map(({ period }) => period)
+  // Asked in December, "last December" is the one before.
+  for (const one of found) if (/\blast $/.test(t.slice(0, one.from)) && / so far$/.test(one.period.phrase) && one.period.phrase.startsWith('in ')) one.period = back(one.period, 'year', now)
+  found.sort((a, b) => a.from - b.from)
+  // "Last year" after a date is that date a year earlier, not a period of its own.
+  return found.flatMap(({ to, period }, i) => {
+    const after = t.slice(to)
+    const next = found[i + 1]
+    const by = A_YEAR_BACK.test(after) ? 'year' as const : A_WEEK_BACK.test(after) ? 'week' as const : null
+    if (by && next && next.from - to < 8 && !period.phrase.startsWith('this')) { next.period = back(period, by, now); return [] }
+    return [period]
+  })
 }
 
 /** The period a question names, the first one when it names two; the last 7 days when it names none. */
 export function revenuePeriod(text: string, now: Date = new Date()): RevenuePeriod {
   const t = text.toLowerCase().replace(/\s+/g, ' ')
-  const [first, second] = periodsIn(t, now)
+  // Part of a period ("the first week of December") is not the whole of it.
+  const part = LEFT_OVER.exec(t)?.[0]
+  const [first, second] = part ? [] : periodsIn(t, now)
   // "This week compared to last week" is what the answer for this week says anyway: against the 7 days before.
   const weeks = first?.filters.rangePreset === 'last_7_days' && second?.phrase === 'last week'
   if (first) return second && COMPARES.test(t) && second.phrase !== first.phrase && !weeks ? { ...first, against: second } : first
-  const unread = UNREAD.exec(t)?.[0]
+  const unread = (LEFT_OVER.exec(t) ?? UNREAD.exec(t))?.[0]
   return { ...preset('in the last 7 days', 'last_7_days'), ...(unread ? { unread } : {}) }
 }

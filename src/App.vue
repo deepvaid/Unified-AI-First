@@ -218,10 +218,26 @@ watch(copilotAvailable, (available) => {
   if (!available) copilot.close()
 }, { immediate: true })
 // `?source=davinci` brings the conversation back after a reload. Closed by hand, it stays closed.
-watch(() => copilot.isOpen, (open) => {
-  if (open || !copilotAvailable.value || route.query.source !== 'davinci') return
+// Not while a page is being opened, which that would cancel: closed on a page that sends its visitor on (the
+// campaign type, to a draft's editor), it waits for the one they are sent to. In a task of its own: a
+// navigation asked for a moment ago is only known here once the router has begun with it.
+let going: unknown = null
+let closed = false
+function forgetSource() {
+  if (going || !closed) return
+  closed = false
+  if (!copilotAvailable.value || route.query.source !== 'davinci') return
   const { source: _source, ...query } = route.query
   void router.replace({ query, hash: route.hash })
+}
+router.beforeEach((to) => { going = to })
+router.afterEach((to) => {
+  if (going === to) going = null
+  setTimeout(forgetSource)
+})
+watch(() => copilot.isOpen, (open) => {
+  closed = !open
+  setTimeout(forgetSource)
 })
 // Opening the drawer puts the keyboard in its message box. It goes `inert` when it closes, which drops
 // focus to <body>, so what had focus when it opened (or the button of the menu that was in) gets it back.

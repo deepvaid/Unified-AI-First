@@ -369,6 +369,8 @@ let replyAbort: AbortController | null = null
 interface Turn {
   text: string
   turnId: string
+  /** The conversation it was asked in. */
+  home: ReturnType<typeof copilot.home>
 }
 
 /** An answer is being worked out. What is sent meanwhile waits its turn: it used to drop the first question, or itself. */
@@ -386,14 +388,13 @@ function showTurn(text: string): Turn {
   chatMode.value = true
   inputText.value = ''
   scrollThread()
-  return { text, turnId }
+  return { text, turnId, home: copilot.home() }
 }
 
 /** Works out one answer and shows it. Returns what to say aloud, or null when there is nobody to say it to. */
-async function respond({ text, turnId }: Turn): Promise<string | null> {
+async function respond({ text, turnId, home }: Turn): Promise<string | null> {
   const gen = ++generation
   const epoch = copilot.threadEpoch
-  const home = copilot.home()
   replyAbort?.abort()
 
   voice.setThinking(true)
@@ -458,6 +459,10 @@ async function respond({ text, turnId }: Turn): Promise<string | null> {
   return landed.speech
 }
 
+/** "I'm done", to a setup task or a campaign check that asked to be told so: no goodbye. */
+const reportsDone = (text: string): boolean =>
+  /\b(?:done|finished)\b/i.test(text) && (setupStore.isEngagedFor(accountId.value) || onboarding.isEngagedFor(accountId.value))
+
 /**
  * The conversation: answers what was asked, then whatever was sent meanwhile, says the last answer aloud, and in a
  * hands-free session listens again. The one place that opens the microphone after an answer, so it is never open
@@ -471,7 +476,13 @@ async function converse(first: Turn) {
   voice.cancelSpeech() // and so is the answer being spoken: it is not talked over while the next is worked out
   let turn: Turn | undefined = first
   while (turn) {
-    if (isSignOff(turn.text)) return signOff(run)
+    // It waited, and another conversation was begun meanwhile: it is not asked there.
+    if (copilot.isElsewhere(turn.home)) return
+    if (isSignOff(turn.text) && !reportsDone(turn.text)) {
+      if (!waiting.length) return signOff(run)
+      turn = waiting.shift() // "that's all", and then one more thing
+      continue
+    }
     working = true
     let speech: string | null
     try {
@@ -513,8 +524,10 @@ function onQuickReply(value: string) {
 
 function prepareOnboardingSession() {
   if (setupEntry.value) setupStore.begin(accountId.value, { entry: setupEntryKind() })
-  else onboarding.begin(accountId.value)
-  copilot.beginOnboarding(accountId.value)
+  else {
+    onboarding.begin(accountId.value)
+    copilot.beginOnboarding(accountId.value)
+  }
 }
 
 /** First flow turn — guided setup on the primary arrival, campaign wizard on back-compat links. */
@@ -532,6 +545,7 @@ function appendGreeting() {
 }
 
 function continueByTyping() {
+  talk++ // the greeting being said, and the question that would follow it
   prepareOnboardingSession()
   endLive()
   copilot.setReadAloud(false)
@@ -547,6 +561,9 @@ function continueByTyping() {
 
 async function enableVoiceOnboarding() {
   if (disposed) return
+  const run = ++talk
+  /** A press, a typed message or New chat took over: what is left of this neither speaks nor listens. */
+  const over = () => disposed || run !== talk
   prepareOnboardingSession()
   voiceRecoveryMessage.value = ''
   copilot.setReadAloud(true)
@@ -559,15 +576,16 @@ async function enableVoiceOnboarding() {
   const greeting = appendGreeting()
   captionText.value = greeting
   await voice.playChime('open')
-  if (disposed) return
+  if (over()) return
   await voice.speak(greeting)
-  if (disposed) return
+  if (over()) return
+  // From here the conversation is hands-free: a goal pressed while the question is said is answered, and then heard.
+  liveActive.value = voice.sttSupported
   const response = startFlowResponse('voice')
   appendAssistantResponse(response)
   captionText.value = response.speech ?? response.reply
   await voice.speak(response.speech ?? response.reply)
-  if (disposed || !voice.sttSupported) return
-  liveActive.value = true
+  if (over() || !liveActive.value) return
   void armListening()
 }
 
@@ -1256,6 +1274,7 @@ function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
 /** A reply still being worked out is let go: it lands in the conversation it was asked in, not in a fresh one. */
 function dropWork() {
   generation++
+  replyAbort = null // it goes on there, and the next question must not stop it
   talk++
   waiting = []
   working = false
@@ -1269,7 +1288,6 @@ function newChat() {
   if (setupEntry.value) {
     setupStore.reset(accountId.value)
     setupStore.begin(accountId.value, { restart: true, entry: setupEntryKind() })
-    copilot.beginOnboarding(accountId.value)
   } else if (campaignEntry.value) {
     onboarding.reset(accountId.value)
     // Only the guided first-campaign arrival starts over at its welcome screen. A brief that began with
@@ -1335,7 +1353,6 @@ onMounted(() => {
     // Guided setup arrival — the primary post-signup / post-checkout flow.
     trackDaVinciOnboardingEvent('onboarding_viewed', accountId.value)
     const session = setupStore.begin(accountId.value, { entry: setupEntryKind() })
-    copilot.beginOnboarding(accountId.value)
     // Voice-first signup handoff: the mic was already granted and audio unlocked
     // in this document, so skip the welcome screen and start speaking.
     // If the unlock probe fails we fall through to the normal welcome — never a dead end.

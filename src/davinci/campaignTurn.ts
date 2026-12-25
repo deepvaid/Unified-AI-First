@@ -59,11 +59,14 @@ const ANOTHER_CAMPAIGN = new RegExp(`\\b${MAKES}\\b[^.]{0,20}\\b(?:an?|another|o
 
 /** What a campaign is for, in the merchant's words. "Tell me", "let me" and "get me" ask Da Vinci for something. */
 const GOAL_LEAD = /^(?:(?:(?:i|we) (?:want|need|would like) to|(?:i|we)'d like to|let's|help (?:me|us)|the goal is(?: to)?|it(?:'s| is) (?:to|for)|mainly|just|to)\s+)*(?:promot\w*|announc\w*|advertis\w*|sell|increase|grow|boost|drive|get|win|bring|reconnect|re-?engage|share|tell|let|invite|remind|thank|introduc\w*|launch|celebrat\w*|clear|raise|reward|offer|educate|encourage|inform|push|highlight)\b(?! (?:me|us)\b)/
-/** An errand of another kind: a making or finding verb, whatever comes after it. */
-const ERRAND = /^(?:(?:please|now|then|can you|could you|i want to|i'd like to|i want you to)\s+)*(?:create|make|add|build|write|draft|delete|remove|cancel|refund|open|export|import|find|list|update|edit|set ?up|pause|schedule|generate|show|give me|tell me|get me|print|download|ship|move)\b/
+/** An errand of another kind: something to find or show, whatever comes after it. */
+const ASKS = "(?:(?:please|now|then|can you|could you|i want to|i'd like to|i want you to)\\s+)*"
+const FETCHES = new RegExp(`^${ASKS}(?:delete|remove|cancel|refund|export|import|list|edit|pause|show|give me|tell me|get me|print|download)\\b`)
+/** Or a making verb with a thing of the app as its object. "Generate leads", "find new customers" and "write to customers about our new hours" are goals. */
+const ERRAND = new RegExp(`^${ASKS}(?:create|make|add|build|write|draft|open|find|update|set ?up|schedule|generate|ship|move|change)\\b.*\\b(?:coupons?|vouchers?|discount codes?|segments?|audiences?|lists?|tags?|products?|descriptions?|stores?(?= page| settings)|orders?|tickets?|widgets?|charts?|dashboards?|reports?|refunds?|invoices?|journeys?|automations?|forms?|pages?|themes?|contacts?|users?|\\d+ units?)\\b`)
 /** …unless what it makes is a message or a feeling: "make people aware of our new store", "draft a thank-you email". */
-const ERRAND_FOR_THIS = /\b(?:awareness|aware|excite\w*|buzz|demand|urgency|interest|e-?mails?|messages?|announcements?|people|everyone|sales?)\b/
-const OTHER_THINGS = /\b(?:orders?|tickets?|widgets?|charts?|dashboards?|reports?|refunds?|invoices?|revenue)\b/
+const ERRAND_FOR_THIS = /\b(?:awareness|aware|excite\w*|buzz|demand|urgency|interest|e-?mails?|messages?|announcements?|people|everyone|sales?|more orders)\b/
+const OTHER_THINGS = /\b(?:tickets?|widgets?|charts?|dashboards?|reports?|refunds?|invoices?|revenue)\b|^(?:my |the |our )?orders?$|\borders? (?:waiting|to (?:be )?(?:ship|send)\w*|in progress)\b/
 
 /** Something other than this campaign, however it is put. */
 function isElsewhere(text: string, t: string): boolean {
@@ -76,21 +79,26 @@ function isElsewhere(text: string, t: string): boolean {
   if (intent === 'journey' && /\b(?:journey|automation|drip|flow|series|sequence)\b/.test(t)) return true
   if (GOAL_LEAD.test(t)) return false
   if (visualAsk(text) === 'chart') return true
-  if (ERRAND.test(t)) return !ERRAND_FOR_THIS.test(t) || /\bcoupons?\b/.test(t)
+  if (FETCHES.test(t) || ERRAND.test(t)) return !ERRAND_FOR_THIS.test(t) || /\bcoupons?\b/.test(t)
   if (readCampaignRequest(text).objective) return false // "20% off orders over $50"
   return OTHER_THINGS.test(t)
 }
 
+/** A yes in the words people say it in, one after another: "yes go ahead", "sounds great", "yes that works". Dictation leaves the commas out. */
+const YES_WORDS = "(?:yes|yeah|yep|yup|ok(?:ay)?|sure(?: thing)?|great|perfect|lovely|cool|alright|all right|absolutely|definitely|certainly|of course|please(?: do)?|(?:that |it )?sounds (?:good|great|perfect|fine)|go (?:ahead|for it)|let'?s (?:do (?:it|that|this)|go)|(?:that|it|this)(?:'s| is)? (?:works?|great|perfect|fine|good)|works for me|do (?:it|that)|i(?:'m| am) happy with (?:it|that))"
+const ALL_YES = new RegExp(`^${YES_WORDS}(?:[,.! ]+(?:${YES_WORDS}|thanks?|thank you|then|now|for me))*$`)
+
 export function briefTurn(text: string, step: BriefStep): BriefTurn {
   const t = tidy(text)
+  // "I'm done" where Da Vinci asked to be told so is no goodbye.
+  if (step === 'readiness' && RECHECK.test(t)) return { kind: 'recheck' }
   if (isFlowExit(text) || isSignOff(text)) return { kind: 'leave' }
   if (/^(?:(?:please|let's|you can|just)\s+)*skip\b/.test(t)) return { kind: 'skip' }
   if (SENDS_IT.test(t)) return { kind: 'send' }
   if (CHANGE_AUDIENCE.test(t) && step === 'readiness') return { kind: 'change-audience' }
   if (CHANGE_GOAL.test(t)) return { kind: 'change-goal', goal: GOAL_SAID.exec(text.trim())?.[1]?.replace(/[.!]+$/, '') ?? null }
   if (step === 'readiness') {
-    if (YES_CREATE.test(t.replace(/\?$/, '')) || READY.test(t) || isAffirmation(text)) return { kind: 'create' }
-    if (RECHECK.test(t)) return { kind: 'recheck' }
+    if (YES_CREATE.test(t.replace(/\?$/, '')) || READY.test(t) || ALL_YES.test(t) || isAffirmation(text)) return { kind: 'create' }
   }
   if (ANOTHER_CAMPAIGN.test(t) && classifyIntent(text) === 'campaign') return { kind: 'new-campaign' }
   return isElsewhere(text, t) ? { kind: 'elsewhere' } : { kind: 'answer' }
@@ -120,6 +128,8 @@ export function audiencesNamed<T extends Named>(text: string, all: T[]): T[] {
 
 /** The list or segment the text means: by its name, else by who it says ("my VIPs", "everyone"). Null when it says neither. */
 export function audienceMeant<T extends Named>(text: string, all: T[]): T | null {
+  // "Everyone except the VIPs" is no list there is, and least of all the VIPs.
+  if (/\b(?:except|excluding|exclude|without|but not|not (?:to )?(?:the |my |our )?|don'?t send)\b/i.test(text.replace(/[’‘]/g, "'").replace(/\bwho (?:have |has |did |do |are |were )?(?:not|n't)\b/gi, ''))) return null
   const named = audiencesNamed(text, all)[0]
   if (named) return named
   const t = tidy(text)

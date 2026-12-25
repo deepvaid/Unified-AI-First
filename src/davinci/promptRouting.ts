@@ -80,9 +80,15 @@ const CAMPAIGN_B = /send .*(?:email|campaign)|email .*(?:blast|campaign)/
 const CAMPAIGN_METRIC = /\bcampaigns?\s+(?:revenue|sales|performance|sends?|opens?|clicks?|results?|stats?|analytics|report|metrics?|roi|conversions?|orders?)\b/g
 const ENGINE = /\brecommendation(?:s)?\s+(?:engine|widget|type)\b|which\s+(?:recommendation|engine)|\bengine\b.*\b(?:use|pick|choose|recommend)\b|shoppers\s+(?:should\s+)?see/
 const PRODUCT = /\b(?:add|create|draft|write)\b.*\b(?:product|item|sku)\b|\bproduct description\b|\b(?:write|draft|create|rewrite|improve)\b.*\bdescriptions? (?:for|of)\b/
+/** The name a product is given: "called Photo Finish" adds no photo. */
+const NAMED = /\b(?:called|named|titled)\b.*$/
 /** "Add a men's trail running shoe": a thing to sell, named by its kind, without the word "product". */
 const ADDS_A_THING = /^(?:please |can you |could you |i want to |i'd like to )?(?:add|create|draft|list|sell) (?:an?|some|new|the|my) /
-const isProductAsk = (t: string): boolean => PRODUCT.test(t) || (ADDS_A_THING.test(t) && !/\b(?:segments?|audiences?|campaigns?|journeys?|automations?|coupons?|discounts?|contacts?|customers?|orders?|users?|pages?|forms?|lists?|tags?|widgets?|charts?|tables?)\b/.test(t) && namesProductKind(t))
+/** What is made or changed is something else: "add a photo to the mug", "create a shoe sale", "write a job description". */
+const NOT_A_PRODUCT = /\b(?:sales?|giveaways?|surveys?|quiz(?:zes)?|photos?|pictures?|images?|videos?|options?|banners?|events?|contests?|competitions?|reviews?|policy|policies|blogs?)\b|\bjob descriptions?\b|\bto (?:the|my|our|a|this|that) (?!(?:store|shop|catalog(?:ue)?|products?|inventory|website|site|range|line)\b)/
+/** "A description for my store", "for the About page": text about the shop, which no product has. */
+const DESCRIBES_THE_SHOP = /\bdescriptions? (?:for|of) (?:(?:my|the|our|this|a|an) )?(?:(?:online|web|new) )?(?:store|shop|website|site|company|business|brand|team|[\w-]+ page|categor(?:y|ies)|collections?|segments?)\b/
+const isProductAsk = (t: string): boolean => !NOT_A_PRODUCT.test(t.replace(NAMED, ' ')) && !DESCRIBES_THE_SHOP.test(t) && (PRODUCT.test(t) || (ADDS_A_THING.test(t) && !/\b(?:segments?|audiences?|campaigns?|journeys?|automations?|coupons?|discounts?|contacts?|customers?|orders?|users?|pages?|forms?|lists?|tags?|widgets?|charts?|tables?)\b/.test(t) && namesProductKind(t)))
 /** A product to ADD, not a text about one: "Add a product called Trail Lamp", and not "Write a product description for…". */
 export const asksForNewProduct = (text: string): boolean => {
   const t = prepare(text)
@@ -144,9 +150,10 @@ function isRevenueStatus(t: string): boolean {
 }
 
 /** "How much did we refund last month?": answered with that figure, never with revenue. */
-function isMoneyStatus(t: string): boolean {
-  if (!moneyAsked(t) || DIAGNOSTIC.test(t) || ADVICE.test(t) || CONTENT.test(t)) return false
-  return ASKS_FIGURE.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t)
+function isMoneyStatus(t: string, text: string): boolean {
+  // Names are read with their capitals.
+  if (!moneyAsked(text) || DIAGNOSTIC.test(t) || ADVICE.test(t) || CONTENT.test(t)) return false
+  return ASKS_FIGURE.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t)
 }
 
 const SEGMENT_NOUN = /\b(?:segments?|audiences?|cohorts?|group of)\b|\b(?:vip|loyal|best|top) (?:customers?|buyers?|shoppers?|subscribers?)\b/
@@ -188,7 +195,7 @@ export function classifyIntent(text: string): Exclude<DvIntentKind, 'job'> {
 
   if (ENGINE.test(t)) return 'engine'
   if (!isReviewQuestion && !howTo && !asksForAnswer && isProductAsk(t) && !NOT_PRODUCT_COPY.test(t)) return 'product'
-  if (isRevenueStatus(t) || isMoneyStatus(t)) return 'revenue'
+  if (isRevenueStatus(t) || isMoneyStatus(t, text)) return 'revenue'
   if (!isReviewQuestion && isSegmentCreate(t)) return 'segment'
   return 'fallback'
 }
@@ -268,7 +275,8 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
     return { lane: 'navigate', places: ['dashboards/home'], cannot: 'I can’t take a widget off a dashboard. There, open the widget’s menu and choose Remove.' }
   }
   const ask = jobAsked(text, new Date())
-  if (ask) return { lane: 'job', ask }
+  // An order is only looked up when nothing is to be made or drawn: "a segment of the customers in order 1042".
+  if (ask && (ask.job !== 'find-order' || (classifyIntent(text) === 'fallback' && visualAsk(text) === 'none'))) return { lane: 'job', ask }
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
   const way = asksTheWay(text)

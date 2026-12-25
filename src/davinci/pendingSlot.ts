@@ -8,7 +8,7 @@
 import type { JourneyGoal } from '../composables/useJourneyGenerator.ts'
 import { isAffirmation, isDecline } from './phrases.ts'
 import { classifyIntent, isQuestion, type DvIntentKind } from './promptRouting.ts'
-import { jobAsked, offOf } from './jobs/ask.ts'
+import { answerJob } from './jobs/ask.ts'
 import { segmentSpecFor } from './segmentRequest.ts'
 
 export interface PendingSlot {
@@ -108,16 +108,6 @@ function answersSegment(t: string): boolean {
   return NAMES_PEOPLE.test(t) || segmentSpecFor(t).spec !== null
 }
 
-const NAMES_ORDER = /\d{3,}|\b(?:last|latest|newest) (?:one|order)?/i
-const A_NAME = /^(?:it(?:'|’)?s |from |for )?[\p{L}][\p{L}'’.-]*(?: [\p{L}][\p{L}'’.-]*){0,2}$/u
-
-/** "Which order?" and "How much off?". */
-function answersJob(slot: string, t: string): boolean {
-  if (slot === 'off') return !!offOf(t) || /^\d{1,3}$/.test(t)
-  if (isQuestion(t) || OTHER_JOB.test(t) || (classifyIntent(t) !== 'fallback' && !NAMES_ORDER.test(t))) return false
-  return NAMES_ORDER.test(t) || A_NAME.test(t) || jobAsked(t, new Date()) !== null
-}
-
 /**
  * Does `text` answer the open clarification? `unrelated` releases the slot so the
  * message routes like any other; `decline` gets an acknowledgement, not a new offer.
@@ -133,7 +123,7 @@ export function slotVerdict(slot: PendingSlot, text: string): SlotVerdict {
   // "A birthday journey" names one there is no template for: that is an answer too, and is told so.
   if (slot.intent === 'journey' && slot.slot === 'goal') return !isQuestion(t) && (detectJourneyGoal(t) || JOURNEY_WORD.test(t)) ? 'answer' : 'unrelated'
   if (slot.intent === 'segment') return answersSegment(t) ? 'answer' : 'unrelated'
-  if (slot.intent === 'job') return answersJob(slot.slot, t) ? 'answer' : 'unrelated'
+  if (slot.intent === 'job') return !OTHER_JOB.test(t) && answerJob(slot.context.said ?? '', slot.slot, t, new Date()) ? 'answer' : 'unrelated'
   if (slot.intent === 'engine') return answersEngine(t) ? 'answer' : 'unrelated'
   return 'unrelated'
 }

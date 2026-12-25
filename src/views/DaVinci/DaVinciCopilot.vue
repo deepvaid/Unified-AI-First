@@ -37,6 +37,9 @@ watch(
 watch(
   () => copilot.conversationId,
   (id) => {
+    // Changing account: the other one's conversation is on screen before its address is, and an address
+    // written now would cancel the change. The page is made again for that account, and writes its own.
+    if (copilot.threadAccountId !== route.params.accountId) return
     if (id !== routeConversationId.value) setAddress(id)
   },
   { immediate: true },

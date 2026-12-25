@@ -45,6 +45,21 @@ test('the dates a revenue question names are the ones it is answered for', () =>
     ['revenue in q4', 'in Q4 2026', '2026-10-01', '2026-12-23'],
     ['sales on Christmas', 'on Dec 25, 2025', '2025-12-25', '2025-12-25'],
     ['Sales in the last 24 hours', 'today', '2026-12-23', '2026-12-23'],
+    ['Sales since Monday', 'since Dec 21', '2026-12-21', '2026-12-23'],
+    ['Revenue from Monday to Wednesday', 'from Dec 21 to Dec 23', '2026-12-21', '2026-12-23'],
+    ['sales from Friday to Tuesday', 'from Dec 18 to Dec 22', '2026-12-18', '2026-12-22'],
+    ['Sales from 12/1 to 12/7', 'from Dec 1 to Dec 7', '2026-12-01', '2026-12-07'],
+    ['sales 12/1-12/7', 'from Dec 1 to Dec 7', '2026-12-01', '2026-12-07'],
+    ['Sales in December last year', 'in December 2025', '2025-12-01', '2025-12-31'],
+    ['revenue last December', 'in December 2025', '2025-12-01', '2025-12-31'],
+    ['December 14 last year', 'on Dec 14, 2025', '2025-12-14', '2025-12-14'],
+    ['sales on Monday of last week', 'on Dec 14', '2026-12-14', '2026-12-14'],
+    ['Revenue for November', 'in November', '2026-11-01', '2026-11-30'],
+    ['What were November sales?', 'in November', '2026-11-01', '2026-11-30'],
+    ['revenue 3 days ago', 'on Dec 20', '2026-12-20', '2026-12-20'],
+    ['Dec 10 sales', 'on Dec 10', '2026-12-10', '2026-12-10'],
+    ['revenue 2025', 'in 2025', '2025-01-01', '2025-12-31'],
+    ['revenue december 2025', 'in December 2025', '2025-12-01', '2025-12-31'],
   ]
   for (const [text, ...want] of table) assert.deepEqual(read(text), want, text)
 })
@@ -71,6 +86,8 @@ test('on a weekend, "this weekend" is the one under way and "last weekend" the o
 test('a time of the year it does not know is named, not quietly answered for another', () => {
   assert.equal(revenuePeriod('revenue last summer', NOW).unread, 'last summer')
   assert.equal(revenuePeriod('sales over Easter', NOW).unread, 'over easter')
+  assert.equal(revenuePeriod('revenue in the first week of December', NOW).unread, 'first week of december')
+  assert.equal(revenuePeriod('revenue 2 weeks ago', NOW).unread, '2 weeks ago')
   assert.equal(revenuePeriod('revenue this week', NOW).unread, undefined)
   assert.equal(revenuePeriod('sales in 13/45', NOW).unread, undefined)
 })

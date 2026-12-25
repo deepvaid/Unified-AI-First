@@ -5,7 +5,7 @@
  *   --size=phone       another screen size
  */
 import { arg } from '../lib.mjs'
-import { ask, keep, launch, openPage, pathFor, pool, store, SURFACES, visit } from './lib.mjs'
+import { ask, keep, launch, openPage, pathFor, pool, store, SURFACES, visit, wordsOf } from './lib.mjs'
 
 const only = arg('only', '')
 const size = arg('size', 'desktop')
@@ -351,6 +351,65 @@ const CASES = {
     await until(() => page.evaluate(() => /Halo Lite/.test([...document.querySelectorAll('.copilot-drawer .dv-msg-bot')].at(-1)?.innerText ?? '')), 6000)
     const { answers } = await ask(page, 'drawer', 'Take me to orders')
     if (/draft for Halo/i.test(answers.map((m) => m.text).join(' '))) bad('it answers with another product draft')
+  },
+
+  // ── Found by reading the fixes ──
+  'ways: another account opens from the full page': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', "How's revenue this week?")
+    await page.locator('.user-pill').click()
+    await page.locator('.um-item', { hasText: /Account #|Switch/ }).first().click()
+    const other = page.locator('.um-item[aria-pressed="false"]').first()
+    const id = /#(\d+)/.exec(await other.innerText())?.[1]
+    await other.click()
+    if (!(await until(() => page.url().includes(`/accounts/${id}/`)))) return bad(`it stays on ${page.url()}`)
+    await settle(page, 600)
+    if (!page.url().includes(`/accounts/${id}/`)) bad('it goes back to the first account')
+    if (await page.getByText('no longer available').count()) bad('it looks for the other account’s conversation')
+    if ((await thread(page)).length) bad('the first account’s conversation is on screen')
+  },
+  'ways: on a phone, a draft opens from a page Da Vinci led to': async (page, bad) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await drawer(page)
+    await ask(page, 'drawer', 'Take me to orders')
+    await page.locator('.copilot-drawer .dv-msg-bot').last().getByRole('button', { name: /Open|Go/ }).first().click()
+    await until(() => page.url().includes('/orders'))
+    await settle(page)
+    await SURFACES.drawer.open(page)
+    await ask(page, 'drawer', 'Draft a flash sale campaign for my VIP customers')
+    await press(page, 'Continue with a draft')
+    await press(page, 'Review editable draft')
+    if (!(await until(() => page.evaluate(() => [...document.querySelectorAll('main input')].some((el) => /Flash Sale/.test(el.value)))))) bad(`the draft is not open: ${page.url()}`)
+  },
+  'voice: guided setup, a message sent while the question is asked': async (page, bad) => {
+    page.behave({ seconds: 3 })
+    await visit(page, `${pathFor.voice()}?onboarding=setup`)
+    await page.getByRole('button', { name: /Start with voice/i }).click()
+    if (!(await until(async () => (await thread(page)).length === 2 && (await sounding(page)) > 0, 12_000))) return bad('the first question is not asked')
+    await watchOverlap(page)
+    await enter(page, SURFACES.voice.box, "How's revenue this week?")
+    await settle(page, 5000)
+    if ((await overlap(page)) > 2) bad('the microphone is open while Da Vinci speaks')
+    if ((await thread(page)).filter((m) => m.role === 'user').length !== 1) bad('something was posted that nobody said')
+  },
+  'thread: a second question is answered in its own chat': async (page, bad) => {
+    page.behave({ wait: 1500 })
+    await visit(page, pathFor.voice())
+    await enter(page, SURFACES.voice.box, 'What needs my attention today?')
+    await settle(page, 300)
+    await page.getByRole('button', { name: 'New chat' }).first().click()
+    await enter(page, SURFACES.voice.box, "How's revenue this week?")
+    await until(async () => (await thread(page)).length >= 2)
+    await settle(page, 2500)
+    const kept = await store(page, 'copilot', (s) => JSON.stringify([...Array(localStorage.length)].map((_, i) => localStorage.getItem(localStorage.key(i))).filter((v) => /needs my attention/.test(v ?? ''))))
+    if (/offline/i.test(kept)) bad('the first question is answered with “offline”')
+    if ((await thread(page)).some((m) => /needs my attention/.test(m.text))) bad('the first question is in the new chat')
+  },
+  'jobs: what a coupon cannot do is said': async (page, bad) => {
+    await drawer(page)
+    const text = wordsOf((await ask(page, 'drawer', 'Create a coupon for VIP customers, $10 off orders over $50, until Sunday')).answers)
+    if (!/\$10 off/.test(text)) bad('the discount is not $10')
+    if (!/orders over \$50/.test(text) || !/VIP customers/.test(text)) bad(`the conditions are dropped without a word: ${text.slice(0, 160)}`)
   },
 }
 

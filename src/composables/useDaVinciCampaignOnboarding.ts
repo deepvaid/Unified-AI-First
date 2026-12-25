@@ -1,3 +1,4 @@
+import { isQuestion } from '@/davinci/promptRouting'
 import { computed } from 'vue'
 import { useCampaignsStore, type CampaignDraftInput } from '@/stores/useCampaigns'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
@@ -161,7 +162,9 @@ export function useDaVinciCampaignOnboarding() {
   function takeGoal(text: string): CampaignOnboardingResponse {
     if (!CAMPAIGN_OBJECTIVES.some((reply) => reply.value.toLowerCase() === text.toLowerCase())) {
       const said = Object.fromEntries(Object.entries(readCampaignDetails(text)).filter(([, value]) => value))
-      onboarding.setDetails({ topic: readCampaignRequest(text).topic, ...said })
+      // The occasion of the request ("draft a Christmas campaign") stays while its first goal is given.
+      const kept = session.value?.brief.objective ? null : session.value?.brief.topic ?? null
+      onboarding.setDetails({ topic: readCampaignRequest(text).topic ?? kept, ...said })
       const named = audiencesNamed(text, audiences())[0]
       if (named) onboarding.setAudienceHint(named.name)
     }
@@ -524,11 +527,14 @@ export function useDaVinciCampaignOnboarding() {
 
     // Paused: only an explicit "continue campaign" re-enters the wizard.
     if (active.paused) {
-      if (!RESUMES_CAMPAIGN.test(trimmed)) return null
+      if (!RESUMES_CAMPAIGN.test(trimmed) || isQuestion(trimmed)) return null
       onboarding.setPaused(false)
       trackDaVinciOnboardingEvent('onboarding_resumed', active.accountId, { from: 'paused' })
       return resume()
     }
+
+    // Not paused, and asked to go on: it says where it is, and takes nothing as an answer.
+    if (RESUMES_CAMPAIGN.test(trimmed) && !isQuestion(trimmed)) return resume()
 
     const step = active.stage === 'audience' || active.stage === 'readiness' ? active.stage : 'objective'
     const turn = briefTurn(trimmed, step)
@@ -540,6 +546,8 @@ export function useDaVinciCampaignOnboarding() {
       case 'skip': // a sensible default, rather than blocking on an answer
         return skipStage()
       case 'new-campaign':
+        // "I want to run a promotion for the new scooters", to "what should it achieve?": that is the goal.
+        if (step === 'objective' && !/\b(?:campaign|newsletter)\b/i.test(trimmed)) return takeGoal(trimmed)
         return isTextCampaign(trimmed) ? stepAside() : requestCampaign(active.accountId, trimmed)
       case 'change-goal':
         return turn.goal ? takeGoal(turn.goal) : changeBrief()

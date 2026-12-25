@@ -10,7 +10,7 @@ import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, splitRequests } from '@/davinci/followOn'
-import { asksForNewProduct, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
+import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { useDashboardsStore } from '@/stores/useDashboards'
@@ -117,7 +117,7 @@ export function useDaVinciResponder() {
     if (setupResponse) return { kind: 'setup', response: setupResponse }
 
     const engaged = onboarding.isEngagedFor(accountId)
-    const campaignResponse = engaged ? campaignOnboarding.handleText(text) : accountId && RESUMES_CAMPAIGN.test(text) ? campaignOnboarding.pickUp(accountId) : null
+    const campaignResponse = engaged ? campaignOnboarding.handleText(text) : accountId && RESUMES_CAMPAIGN.test(text) && !isQuestion(text) ? campaignOnboarding.pickUp(accountId) : null
     if (campaignResponse) return { kind: 'campaign', response: campaignResponse }
 
     const notices = [setupOnboarding.consumePauseNotice(), campaignOnboarding.consumePauseNotice()].filter(

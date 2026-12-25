@@ -6,7 +6,7 @@ import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOn
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
 import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
-import { jobAsked } from '@/davinci/jobs/ask'
+import { answerJob, jobAsked } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
@@ -39,7 +39,7 @@ import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentReq
 import { PLACES, placeById, type Place } from '@/davinci/places'
 import { asksTheWay } from '@/davinci/wayfinding'
 import { cloudsNamed, routeAccess, type Subscriptions } from '@/router/access'
-import { useDemoTourStore } from '@/stores/useDemoTour'
+import { openTourStep, useDemoTourStore } from '@/stores/useDemoTour'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { allTours, tourFor, type Tour, type TourId } from '@/tour/tour'
 import type { RouteLocationRaw } from 'vue-router'
@@ -364,6 +364,13 @@ export function useDaVinciIntents() {
     return { intent: 'product', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.product }
   }
 
+  /** How many calendar months a span covers: running costs are paid by the month, and the report counts them so. */
+  function monthsBetween(from: Date, to: Date): number {
+    let months = 0
+    for (let day = from; day <= to; day = addDays(day, 1)) months += 1 / new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate()
+    return months
+  }
+
   /**
    * A figure of the Profit report for the dates the question names: worked out by the report's own statement, so
    * it is the one the dashboard's Net revenue card and the report show.
@@ -373,29 +380,37 @@ export function useDaVinciIntents() {
       ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
     const page = placeById(figure === 'refunds' ? 'analytics/refunds' : 'analytics/profit')!
     const open = { cards: [placeCard([page])] }
-    if (revenueSource(text).counts) return answer(`I work that out for the whole business. ${page.label} splits it by sales channel.`, open)
+    // "Facebook ads" names where they ran, not a sales channel.
+    if (figure !== 'marketing' && revenueSource(text).counts) return answer(`I work that out for the whole business. ${page.label} splits it by sales channel.`, open)
 
-    const { phrase, filters, unread } = revenuePeriod(text, now)
+    const named = revenuePeriod(text, now)
+    // "October and November compared": told from the later one, as revenue is.
+    const later = named.against && getDateWindow(named.against.filters, now).currentStart > getDateWindow(named.filters, now).currentStart
+    const { phrase, filters, unread } = later ? named.against! : named
+    const other = later ? named : named.against
     if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
     const window = getDateWindow(filters, now)
+    const against = other && getDateWindow(other.filters, now)
     if (window.currentStart > now) return answer(`There is nothing to count ${phrase} yet: those dates are still to come.`)
     const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
-    if (window.currentStart < firstDay) {
+    const early = window.currentStart < firstDay ? phrase : against && against.currentStart < firstDay ? other!.phrase : null
+    if (early) {
       const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      return answer(`Your orders here go back to ${since}, so I can’t give you that ${phrase}.`, open)
+      return answer(`Your orders here go back to ${since}, so I can’t give you that ${early}.`, open)
     }
 
     const money = (value: number) => Math.abs(value).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
     const ago = (day: Date) => Math.round((startOfDay(now).getTime() - startOfDay(day).getTime()) / 86_400_000)
     const read = (from: Date, to: Date) => {
-      const statement = useProfitStore().totalsFor(Math.max(0, ago(to)), ago(from) + 1)
+      const statement = useProfitStore().totalsFor(Math.max(0, ago(to)), ago(from) + 1, from.getDate() === 1 ? monthsBetween(from, to) : undefined)
       const line = (key: LineKey) => Math.abs(statement.lines.find((entry) => entry.key === key)?.amount ?? 0)
       const between = (day: string) => day >= isoDate(from) && day <= isoDate(to)
       const refunds = figure === 'refunds' ? useRefundsStore().refunds.filter((refund) => between(refund.day.slice(0, 10))) : []
       return { statement, line, refunds, refunded: refunds.reduce((sum, refund) => sum + refund.amount, 0) }
     }
     const current = read(window.currentStart, window.currentEnd)
-    const previous = canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
+    const previous = against ? read(against.currentStart, against.currentEnd)
+      : canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
     const amountOf = (period: typeof current): number => {
       switch (figure) {
         case 'net': return period.statement.revenue
@@ -412,7 +427,8 @@ export function useDaVinciIntents() {
     const change = before ? ((amount - before) / Math.abs(before)) * 100 : null
     const compared = comparedWith(filters, window)
     const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
-    const versus = change === null ? '' : `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}% on ${filters.rangePreset === 'last_7_days' ? 'the week before' : than}`
+    const versus = other ? `, against ${before < 0 ? 'a loss of ' : ''}${money(before)} ${other.phrase}${change === null ? '' : ` (${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}%)`}`
+      : change === null ? '' : `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}% on ${filters.rangePreset === 'last_7_days' ? 'the week before' : than}`
     const when = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${dateSpan(window.currentStart, window.currentEnd)})`
     const is = window.currentEnd >= now ? 'is' : 'was'
     const { detail, netIncome } = current.statement
@@ -424,7 +440,7 @@ export function useDaVinciIntents() {
     const reply = {
       net: `Net revenue ${when} ${is} ${money(amount)}${versus}. That is what you kept of ${money(detail.revenue.booked)} in sales, after refunds, cancelled orders and tax.`,
       refunds: `You gave back ${money(amount)} ${when}, in ${current.refunds.length} ${current.refunds.length === 1 ? 'refund' : 'refunds'}${versus}.`,
-      marketing: `You spent ${money(amount)} on ads ${when}${versus}.`,
+      marketing: `You spent ${money(amount)} on ads ${when}${versus}.${/\b(?:google|meta|facebook|instagram|tiktok)\b/i.test(text) ? ' That is all your ads together: I can’t split it by where they ran.' : ''}`,
       fees: `Fees ${when} came to ${money(amount)}${versus}: ${money(current.line('paymentFees'))} for payments and ${money(current.line('marketplaceFees'))} to marketplaces.`,
       shipping: `Shipping and packaging ${when} cost ${estimate ? 'about ' : ''}${money(amount)}${versus}, for ${detail.shipping.orders.toLocaleString('en-US')} orders.${estimate ? ' It is an estimate per order.' : ''}`,
       cogs: `Cost of goods ${when} ${is} ${estimate ? 'about ' : ''}${money(amount)}${versus}.${estimate ? ' Products with no cost price are estimated.' : ''}`,
@@ -850,7 +866,7 @@ export function useDaVinciIntents() {
     if (verdict === 'decline') return acknowledgeDecline(slot)
     if (slot.intent === 'engine') return buildEngineAdvice(text, slot.context)
     if (slot.intent === 'segment') return buildSegment(text)
-    if (slot.intent === 'job') return doJob(jobs.complete(slot.slot, slot.context.said ?? '', text))
+    if (slot.intent === 'job') return doJob(slot.context.said ?? '', answerJob(slot.context.said ?? '', slot.slot, text, new Date()))
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
       if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
@@ -880,8 +896,7 @@ export function useDaVinciIntents() {
   }
 
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
-  function doJob(text: string): DvIntentResult {
-    const ask = jobAsked(text, new Date())
+  function doJob(text: string, ask = jobAsked(text, new Date())): DvIntentResult {
     if (!ask) return buildFallback()
     const page = ask.job === 'new-coupon' ? 'commerce/promotions/promotions' : 'commerce/orders/sales-orders'
     if (refusal(ask.job === 'new-coupon' ? 'Coupons' : 'SalesOrders')) return placeAnswer([page])
@@ -1150,7 +1165,7 @@ export function useDaVinciIntents() {
     const tours = useDemoTourStore()
     tours.offer(tour.id)
     const to = tours.start()
-    if (to) void router.push(to)
+    if (to) openTourStep(router, to)
     return !!to
   }
 

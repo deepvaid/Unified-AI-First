@@ -57,6 +57,8 @@ export interface TourStep {
   title: string
   body: string
   to: TourPlace
+  /** What it asks for goes on on other pages (the marketplace partner's own). */
+  leadsOn?: true
   review?: ReviewStage
   setup?: TourSetup
   resolve?: TourResolver
@@ -269,6 +271,7 @@ export const MARKETPLACES_TOUR: Tour = {
       title: 'Connect another marketplace',
       body: 'Pick a marketplace, then press Continue to Cresco to sign in to the seller account and choose what to list. Walmart, TikTok Shop and Temu are offered too.',
       to: { name: 'CreateSalesChannel', query: { type: 'marketplace' } },
+      leadsOn: true,
     },
   ],
   closing: {

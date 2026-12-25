@@ -408,3 +408,11 @@ test('several pages in one sentence are all offered', () => {
   assert.deepEqual(places('Take me to orders and the profit report'), ['commerce/orders/sales-orders', 'analytics/profit'])
   assert.deepEqual(places('Take me to the profit report'), ['analytics/profit'])
 })
+
+test('a photo, a sale or the shop itself is not a product to add or describe', () => {
+  for (const text of [
+    'Add the new jacket to the Summer collection', 'Create a shoe sale for the weekend', 'Create a t-shirt giveaway', 'add a photo to the mug', 'Add a gift bag option at checkout',
+    'Create a survey about our jackets', 'Write a description for my store', 'Write a description for the About page', 'Write a job description for a warehouse manager',
+  ]) assert.notEqual(classifyIntent(text), 'product', text)
+  for (const text of ["Add a men's trail running shoe", 'Add a linen shirt for $45 in S to L', 'Add a red jacket to my store', 'Create a product description for the Boltline Glide', 'Write a description for a ceramic mug', 'Add a mug called Photo Finish']) assert.equal(classifyIntent(text), 'product', text)
+})

@@ -11,6 +11,7 @@ test('a yes to the draft is a yes, and nothing else is', () => {
   read('create', ['readiness'], [
     'yes', 'Yes, create it', 'Continue with a draft', 'create the draft', 'go ahead', 'draft it please', 'Ready', "I'm ready",
     'looks good', 'yes please', 'ok, make the campaign', 'create an editable draft', 'do it', 'continue', 'Can you create it?',
+    'yes go ahead', "yes let's do it", 'yes that works', 'sounds great', 'perfect', 'go for it', 'yes, sounds good', 'ok great thanks',
   ])
   for (const text of [
     'No, do not draft it', 'I am not ready yet', 'Create a coupon for the sale', 'Draft a summer sale campaign for Newsletter Subscribers',
@@ -48,7 +49,10 @@ test('goals in the merchant’s own words are goals', () => {
     'Promote an offer', 'Announce something', 'Reconnect with customers', 'Share a newsletter', 'Announce our new store in Austin', 'win back lapsed customers',
     'Increase sales', 'to get more orders', '20% off orders over $50', 'make people aware of our new store', 'Clear out the winter stock', 'tell customers about our spring event',
     'our 10th birthday', 'to say thank you',
+    'Free shipping on orders over $50', 'More repeat orders', 'Generate leads', 'Find new customers', 'Build loyalty', 'Move old stock', 'Update customers about our new hours',
+    'Open our new store', 'Write to customers about our new hours', 'Say sorry for the late orders', 'Promote our summer sale 2026',
   ])
+  read('answer', ['audience'], ['customers with recent orders'])
 })
 
 test('changing the goal or the audience is read as that', () => {
@@ -56,7 +60,7 @@ test('changing the goal or the audience is read as that', () => {
   assert.deepEqual(briefTurn('actually a different goal', 'audience'), { kind: 'change-goal', goal: null })
   assert.deepEqual(briefTurn('Change brief', 'readiness'), { kind: 'change-goal', goal: null })
   assert.equal(briefTurn('change the audience to High Value Customers', 'readiness').kind, 'change-audience')
-  read('recheck', ['readiness'], ['done', "I'm back", 'recheck', 'check again', "ok, it's done", 'I have finished setting it up'])
+  read('recheck', ['readiness'], ["I'm done", "I'm finished", 'all done', 'done', "I'm back", 'recheck', 'check again', "ok, it's done", 'I have finished setting it up'])
   read('skip', ALL, ['Skip for now', 'skip', 'skip this'])
 })
 
@@ -74,7 +78,7 @@ test('an audience is found by its whole name, whatever its place in the list', (
   assert.equal(of('lapsed customers'), 'Lapsed 90 Days')
   assert.equal(of('everyone'), 'Master Subscriber List')
   assert.equal(of('all my subscribers'), 'Master Subscriber List')
-  for (const text of ['Create a fall sale campaign', 'Draft a Halloween campaign', 'a small thank you', 'actually a different goal', 'Reconnect with customers', 'all about helmets']) {
+  for (const text of ['everyone except VIPs', 'not the VIPs', "don't send it to VIPs", 'Create a fall sale campaign', 'Draft a Halloween campaign', 'a small thank you', 'actually a different goal', 'Reconnect with customers', 'all about helmets']) {
     assert.equal(of(text), null, text)
   }
   assert.deepEqual(audiencesNamed('to Repeat Buyers and Newsletter Subscribers', all).map((a) => a.name).sort(), ['Newsletter Subscribers', 'Repeat Buyers'])

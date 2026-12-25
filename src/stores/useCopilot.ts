@@ -115,6 +115,8 @@ export interface CatalogDraftProps {
   /** Current values for the drafted keys (enrich / field) — the diff's left side. */
   current?: CatalogDraft
   keys: CatalogFieldKey[]
+  /** Create mode: the product it is for, the same through every change to it (useCatalogCopilot). */
+  product?: string
   /** Where Apply lands — fixed when the draft is made. */
   target: CatalogTarget
   status: CatalogDraftStatus
@@ -254,6 +256,7 @@ export const useCopilotStore = defineStore('copilot', () => {
     return prompt
   }
 
+  /** The guided first campaign, and not the guided setup: a brief begun in passing after that one ends with its conversation. */
   function beginOnboarding(accountId: string) {
     activeOnboardingAccountId.value = accountId
   }
@@ -308,13 +311,13 @@ export const useCopilotStore = defineStore('copilot', () => {
   // Changing account puts the conversation away and shows the other account's own: an answer, a figure or a
   // draft of one account must never be read under another's name.
   const threadAccountId = ref(accounts.activeId)
-  const putAway = new Map<string, { messages: ChatMessage[]; chatMode: boolean; conversationId: string | null }>()
+  const putAway = new Map<string, { messages: ChatMessage[]; chatMode: boolean; conversationId: string | null; pendingSlot: PendingSlot | null }>()
 
   function changeAccount(next: string) {
     if (next === threadAccountId.value) return
     saveNow()
     settle(messages.value)
-    putAway.set(threadAccountId.value, { messages: messages.value, chatMode: chatMode.value, conversationId: conversationId.value })
+    putAway.set(threadAccountId.value, { messages: messages.value, chatMode: chatMode.value, conversationId: conversationId.value, pendingSlot: pendingSlot.value })
     threadAccountId.value = next
     history.useAccount(next)
     const kept = putAway.get(next)
@@ -322,7 +325,7 @@ export const useCopilotStore = defineStore('copilot', () => {
     messages.value = kept?.messages ?? []
     chatMode.value = kept?.chatMode ?? false
     conversationId.value = kept?.conversationId ?? null
-    pendingSlot.value = null
+    pendingSlot.value = kept?.pendingSlot ?? null
     pendingPrompt.value = null
     resumeMessage.value = null
     threadEpoch.value += 1

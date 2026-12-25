@@ -88,6 +88,25 @@ test('a refinement is read together with the brief it refines', () => {
   assert.equal(mergeBrief(FLAGSHIP, 'Add a ceramic mug called Morning Ritual'), 'Add a ceramic mug called Morning Ritual')
 })
 
+test('the words before another product are not its name', () => {
+  const shirt = 'Linen shirt, $45, sizes S to L'
+  for (const [said, title] of [['no, a leather wallet', 'Leather Wallet'], ['now a leather wallet', 'Leather Wallet'], ["Let's do a hoodie", 'Hoodie'], ['next one is a canvas tote bag', 'Canvas Tote Bag'], ['What about a ceramic mug?', 'Ceramic Mug']]) {
+    assert.equal(ok(generateCreateDraft(mergeBrief(shirt, said!), VOCAB)).draft.title, title, said)
+  }
+})
+
+test('a change keeps the sizes of a brief that ends in them', () => {
+  const sizes = (brief: string) => ok(generateCreateDraft(mergeBrief(brief, 'make it $50'), VOCAB)).draft.options?.find((option) => option.name === 'Size')?.values
+  assert.deepEqual(sizes('Linen shirt, $45, sizes S to L'), ['S', 'M', 'L'])
+  assert.deepEqual(sizes('Linen shirt, $45, sizes M and L'), ['M', 'L'])
+  assert.deepEqual(sizes('Trail running shoe, sizes 7, 8 and 9'), ['7', '8', '9'])
+  assert.deepEqual(sizes('Trail running shoe, sizes 7.5 and 8.5'), ['7.5', '8.5'])
+})
+
+test('a color, a size or a photo is a change to the draft, not another product', () => {
+  for (const said of ['a red one', 'some colours: red and blue', 'a size chart for women', 'a bigger size']) assert.match(mergeBrief('Linen shirt, $45', said), /^Linen shirt, \$45\. /, said)
+})
+
 test('"timeout" in a prompt simulates a gateway failure', () => {
   const outcome = generateCreateDraft(`${FLAGSHIP} timeout`, VOCAB)
   assert.equal(outcome.ok, false)
@@ -289,7 +308,7 @@ test('colours after a size list are colours', () => {
 
 test('another product is not a change to the one on screen', () => {
   const helmet = 'Create a commuter helmet called Halo Lite, sizes S to L, $79'
-  for (const text of ['Leather wallet, $45', 'Actually a leather wallet', 'a snow globe called Alps', 'Now a yoga mat, $30']) assert.equal(mergeBrief(helmet, text), text, text)
+  for (const text of ['Leather wallet, $45', 'a snow globe called Alps', 'a yoga mat, $30']) assert.equal(mergeBrief(helmet, text), text, text)
   for (const text of ['Set the price to $129', 'make it for women', 'make it a bit more playful', 'add sizes S to XL', 'a bit shorter', 'in black and white', 'Change the name to Volt Z', 'for kids', 'cheaper']) {
     assert.ok(mergeBrief(helmet, text).startsWith('Create a commuter helmet'), text)
   }

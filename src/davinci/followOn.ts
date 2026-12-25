@@ -6,6 +6,7 @@
 
 import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked } from './jobs/ask.ts'
+import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
 import { NAMES_DATES, revenuePeriod } from './revenuePeriod.ts'
 import { revenueSource } from './revenueSource.ts'
@@ -82,6 +83,9 @@ export function followOn(text: string, about: string | null): string {
   const ofRevenue = classifyIntent(about) === 'revenue'
 
   const chart = AS_A_CHART.exec(said)?.[1]
+  // A cost has no chart here: that request goes on as it is, and is told so.
+  const figure = ofRevenue ? moneyAsked(about) : null
+  if (chart && figure) return `Show ${MONEY_WORDS[figure]} as a ${chart}`
   if (chart) return ofRevenue ? `Show revenue over time as a ${chart}` : `${about.replace(/ as an? .*$/i, '')} as a ${chart}`
 
   const intent = classifyIntent(about)
@@ -95,7 +99,7 @@ export function followOn(text: string, about: string | null): string {
   if (!dates && !channel.counts) return text
   // What it does not change stays as it was.
   const kept = [dates ? '' : revenuePeriod(about).phrase, channel.counts ? '' : revenueSource(about).phrase]
-  return ['Revenue', change, ...kept].filter(Boolean).join(' ')
+  return [figure ? `Show me ${MONEY_WORDS[figure]}` : 'Revenue', change, ...kept].filter(Boolean).join(' ')
 }
 
 const NEXT_REQUEST = /\s*(?:,\s*)?\b(?:and|then|plus)\b(?: (?:also|then|please|can you|could you))*\s+(?=(?:show|create|make|build|draft|write|take|open|add|tell|give|send|run|set ?up|what|how|which|where|who|my|the)\b)/i

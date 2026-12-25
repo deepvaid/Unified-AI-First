@@ -185,20 +185,46 @@ const STORE_FIGURE = new RegExp(
   'gi',
 )
 /** What to offer or aim for is advice ("free shipping over $50"), not a fact about the store. */
-const SUGGESTS = /\b(?:offer(?:ing)?|discounts?|coupons?|free shipping|threshold|try|test|aim|target|goal|set|such as|for example|e\.g\.)\b/i
+const SUGGESTS = /\b(?:offer(?:ing)?|discounts?|coupons?|free shipping|threshold|try|test|aim|target|goal|set|such as|for example|e\.g\.)\b|^\s*(?:ask|send|email|invite|pick|choose|start|reward|give|contact|call|thank|reach out)\b/i
 const SCALE: Record<string, number> = { k: 1_000, thousand: 1_000, m: 1_000_000, million: 1_000_000 }
 
-/** The figures of a text about the store that are in nothing the model was given. */
+const numbersIn = (text: string): number[] => [...text.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((match) => Number(match[0].replace(/,/g, '')))
+
+/**
+ * What can be worked out from figures that stand together: "168 to ship, 5 unpaid and 8 returns" is 181 orders,
+ * revenue and orders an average, 54,019 contacts of which 45,250 subscribed 8,769 who are not. Only figures of
+ * one line of the facts, or an amount and the percentage the sentence itself names: any two of all the facts
+ * would make nearly every number.
+ */
+function workedOut(known: string, sentence: string): number[] {
+  const made: number[] = []
+  for (const line of known.split('\n')) {
+    const figures = numbersIn(line).slice(0, 12)
+    figures.forEach((a, i) => {
+      let sum = a
+      for (const b of figures.slice(i + 1, i + 4)) made.push(sum += b)
+      for (const b of figures) if (b > 0 && a > b) made.push(a - b, a / b)
+      made.push(a / 7, a / 30)
+    })
+  }
+  const amounts = numbersIn(sentence.replace(/\d[\d.]*\s?(?:%|percent)/gi, ' '))
+  for (const [, share] of sentence.matchAll(/(\d[\d.]*)\s?(?:%|percent)/gi)) for (const amount of amounts) made.push(amount * Number(share) / 100, amount * (1 - Number(share) / 100))
+  return made
+}
+
+/** The figures of a text about the store that are in nothing the model was given, nor follow from it. */
 export function unfoundedFigures(text: string, known: string): string[] {
-  const given = [...known.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((match) => Number(match[0].replace(/,/g, '')))
+  const given = numbersIn(known)
+  const made = workedOut(known, text)
   return [...text.matchAll(STORE_FIGURE)].filter((match) => {
     const digits = match[1] ?? match[3] ?? match[5] ?? ''
     const unit = SCALE[(match[2] ?? match[4] ?? '').toLowerCase()] ?? 1
     const value = Number(digits.replace(/,/g, '')) * unit
     if (value <= 3) return false // "one or two orders"
-    // Said round ("over 300 SKUs" of 321, "46 thousand dollars" of 46,181), or to the cent.
-    const slack = unit > 1 || value % 10 === 0 ? 0.1 : 0.001
-    return !given.some((figure) => Math.abs(figure - value) <= Math.max(0.5, figure * slack))
+    // Said round, to its last figure that is not a zero: "over 300 SKUs" of 321, "46 thousand dollars" of 46,181. Or to the cent.
+    const place = 10 ** (/0*$/.exec(String(Math.round(value)))![0].length)
+    return !given.some((figure) => Math.abs(figure - value) <= Math.max(0.5, place > 1 ? place : figure * 0.001))
+      && !made.some((figure) => Math.abs(figure - value) <= (value % 10 === 0 ? 5 : 0.6))
   }).map((match) => match[0].trim())
 }
 

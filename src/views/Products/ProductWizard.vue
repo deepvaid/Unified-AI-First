@@ -552,6 +552,8 @@ function generateField(field: CatalogField) {
 
 /** What Da Vinci last put in this form, for a product drafted whole. */
 let wrote: CatalogDraft | null = null
+/** And the product it was for. */
+let wroteFor: string | undefined
 
 /** The drafted fields as the form holds them now. */
 function drafted(): CatalogDraft {
@@ -595,8 +597,10 @@ function clearDrafted(keys: CatalogFieldKey[]) {
 
 function hydrateFromDraft(payload: CatalogApplyPayload) {
   const whole = payload.mode === 'create'
-  const fill = whole ? fieldsToFill(payload.fields, wrote, drafted()) : { set: payload.fields, clear: [] }
-  const otherProduct = whole && !!wrote && wrote.title !== payload.fields.title
+  const sameProduct = !!wrote && (payload.product ? payload.product === wroteFor : payload.fields.title === wrote.title)
+  const held = drafted()
+  const fill = whole ? fieldsToFill(payload.fields, wrote, held, sameProduct) : { set: payload.fields, clear: [] }
+  const otherProduct = whole && !!wrote && !sameProduct
   clearDrafted(fill.clear)
   const f = fill.set
   if (f.title !== undefined) title.value = f.title
@@ -613,8 +617,8 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
   if (f.description !== undefined) description.value = f.description
   if (f.brand !== undefined) brand.value = f.brand
   if (f.tag !== undefined) tag.value = f.tag
-  // Da Vinci only ever adds to what is filed: one chosen since the draft was made stays.
-  if (f.categories !== undefined) categories.value = whole ? [...f.categories] : [...new Set([...categories.value, ...f.categories])]
+  // Da Vinci only ever adds to what is filed: one chosen since the draft was made stays. Another product starts clean.
+  if (f.categories !== undefined) categories.value = whole && !sameProduct ? [...f.categories] : [...new Set([...categories.value, ...f.categories])]
   if (f.collection !== undefined) collections.value = withPrimaryCollection(collections.value, f.collection)
   if (f.seoTitle !== undefined) seoTitle.value = f.seoTitle
   if (f.seoMetaDescription !== undefined) seoMetaDescription.value = f.seoMetaDescription
@@ -627,6 +631,8 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
     regenerateVariants()
     for (const variant of generatedVariants.value) {
       if (f.price !== undefined) variant.price = f.price
+      // A size added after the price was changed by hand: at that price, not without one.
+      else if (!variant.price && held.price && held.price !== 'several') variant.price = held.price
       if (f.sku !== undefined && (!variant.sku || otherProduct)) variant.sku = `${f.sku}-${variant.title.replace(/[^A-Za-z0-9]+/g, '-').toUpperCase()}`
     }
   } else if (f.price !== undefined) {
@@ -637,7 +643,10 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
     unlockAll()
     goStep(1)
   }
-  if (whole) wrote = { ...payload.fields }
+  if (whole) {
+    wrote = { ...payload.fields }
+    wroteFor = payload.product
+  }
   daVinciApplied.value = { at: payload.appliedAt, mode: payload.mode, field: payload.field }
   daVinciNotice.value = true
   catalog.confirmApplied(payload)

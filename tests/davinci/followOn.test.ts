@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { followOn, splitRequests } from '../../src/davinci/followOn.ts'
-import { routePrompt } from '../../src/davinci/promptRouting.ts'
+import { moneyAsked } from '../../src/davinci/moneyAsked.ts'
+import { classifyIntent, routePrompt } from '../../src/davinci/promptRouting.ts'
 import { revenuePeriod } from '../../src/davinci/revenuePeriod.ts'
 import { revenueSource } from '../../src/davinci/revenueSource.ts'
 import { ctx } from './fixtures.ts'
@@ -23,6 +24,21 @@ test('after a revenue answer, dates or a channel alone ask for revenue again', (
     const request = followOn(said, about)
     assert.equal(routePrompt(request, ctx({ onDashboard: false })).lane, 'intent', `${said} -> ${request}`)
     assert.deepEqual(reads(request), [period, source], `${said} -> ${request}`)
+  }
+})
+
+test('after a cost or a net figure, a follow-up asks for that figure again', () => {
+  for (const [about, said, figure, period] of [
+    ['How much did we spend on ads last month?', 'and this month?', 'marketing', 'this month so far'],
+    ['How much did we refund last month?', 'what about November?', 'refunds', 'in November'],
+    ["What's my net revenue this week?", 'and yesterday?', 'net', 'yesterday'],
+    ['What was our cost of goods last month?', 'and this month?', 'cogs', 'this month so far'],
+    ['How much do we spend on shipping?', 'last month?', 'shipping', 'last month'],
+  ] as const) {
+    const request = followOn(said, about)
+    assert.equal(moneyAsked(request), figure, request)
+    assert.equal(classifyIntent(request), 'revenue', request)
+    assert.equal(revenuePeriod(request, NOW).phrase, period, request)
   }
 })
 
