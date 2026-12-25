@@ -5,6 +5,7 @@ import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
 import { localDateKey } from '@/utils/localDate'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { usePlgStore } from '@/stores/usePlg'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { slotAt } from '@/storefront/demoStorage'
 import type { Segment } from '@/segments/model'
@@ -94,6 +95,8 @@ export interface Contact {
   createdAt: string
   avatarUrl: string
   loyalty?: ContactLoyalty
+  /** The account it was made in, when someone signed up for that account; absent on the demo company's. */
+  accountId?: string
   // Set by the New Contact form; absent on seeded contacts.
   listId?: number
   optedInEmail?: boolean
@@ -108,6 +111,12 @@ function isKeptContacts(value: unknown): value is Record<string, Contact[]> {
     && list.every((c: Partial<Contact> | null) => !!c && typeof c.id === 'number' && typeof c.orders === 'number'
       && [c.firstName, c.lastName, c.email, c.phone, c.revenue, c.status].every((text) => typeof text === 'string') && Array.isArray(c.tags)
       && !!c.loyalty && typeof c.loyalty.points === 'number' && typeof c.loyalty.visits === 'number' && c.loyalty.tier in LOYALTY_TIER_LABELS))
+}
+
+/** Contacts a merchant added in an account they signed up for. */
+function isOwnContacts(value: unknown): value is Contact[] {
+  return Array.isArray(value) && value.every((c: Partial<Contact> | null) => !!c && typeof c.id === 'number' && typeof c.accountId === 'string'
+    && [c.firstName, c.lastName, c.email, c.phone, c.revenue, c.status].every((text) => typeof text === 'string') && Array.isArray(c.tags))
 }
 
 // ── Segments ──────────────────────────────────────────────────────────────────
@@ -295,6 +304,25 @@ export const useContactsStore = defineStore('contacts', () => {
     keptMembers.value = saved ?? {}
     showMembers()
   })
+
+  // The contacts a merchant added in an account of their own. What their store orders add is counted again on each load.
+  const ownSlot = slotAt('mp.contacts.own.v1', browserStorage(), isOwnContacts)
+  const keptOwn = ref<Contact[]>(ownSlot.load() ?? [])
+  function showOwn(): void {
+    const ids = new Set(keptOwn.value.map((c) => c.id))
+    contacts.value = [...keptOwn.value.map((c) => withStoreOrders(copyOf(c), 1)), ...contacts.value.filter((c) => !ids.has(c.id))]
+  }
+  if (keptOwn.value.length) showOwn()
+  keepInBrowser(ownSlot, () => keptOwn.value, (saved) => {
+    const gone = new Set(keptOwn.value.map((c) => c.id))
+    contacts.value = contacts.value.filter((c) => !gone.has(c.id))
+    keptOwn.value = saved ?? []
+    showOwn()
+  })
+  /** After a change to one of them. */
+  function keepOwn(contact: Contact): void {
+    if (keptOwn.value.some((c) => c.id === contact.id)) keptOwn.value = keptOwn.value.map((c) => (c.id === contact.id ? withStoreOrders(copyOf(contact), -1) : c))
+  }
 
   // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
   const segments = ref<Segment[]>(readSegments(browserStorage(), accounts.activeId) ?? seedSegments())
@@ -551,7 +579,14 @@ export const useContactsStore = defineStore('contacts', () => {
     optedInSms?: boolean
     customFields?: Record<string, string | boolean>
     triggerJourneys?: boolean
-  }, options: { /** False for a contact the app makes itself (an approved trade buyer's): that is not the merchant adding contacts. */ onboarding?: boolean } = {}): Contact {
+  }, options: {
+    /** False for a contact the app makes itself (an approved trade buyer's): that is not the merchant adding contacts. */
+    onboarding?: boolean
+    /** Whose it is, for one the app makes itself: the account of the store it came from, when someone signed up for that account. */
+    accountId?: string
+  } = {}): Contact {
+    const byHand = options.onboarding !== false
+    const accountId = byHand && usePlgStore().signedUp(accounts.activeId) ? accounts.activeId : options.accountId
     const id = contacts.value.reduce((max, c) => Math.max(max, c.id), 0) + 1
     const today = new Date().toISOString().slice(0, 10)
     const contact: Contact = {
@@ -575,9 +610,11 @@ export const useContactsStore = defineStore('contacts', () => {
       optedInSms: input.optedInSms,
       customFields: input.customFields,
       triggerJourneys: input.triggerJourneys,
+      ...(accountId ? { accountId } : {}),
     }
     contacts.value.unshift(contact)
-    if (options.onboarding !== false) useOnboardingStore().complete('add-contacts')
+    if (byHand && accountId) keptOwn.value = [copyOf(contact), ...keptOwn.value]
+    if (byHand) useOnboardingStore().complete('add-contacts')
     return contact
   }
 
@@ -586,6 +623,7 @@ export const useContactsStore = defineStore('contacts', () => {
     if (!contact) return
     Object.assign(contact, patch)
     if (contact.loyalty) keepMember(contact)
+    keepOwn(contact)
   }
 
   // ── Shoppers of the web stores ───────────────────────────────────────────────
@@ -597,12 +635,12 @@ export const useContactsStore = defineStore('contacts', () => {
   const madeByOrder = new Map<number, number>()
 
   /** `subscribed`: they ticked the checkout's news and offers box. Buying alone is not consent to marketing. */
-  function recordStoreOrder(order: { id: number; date: string; total: string; city: string; customer: { name: string; email: string } }, subscribed: boolean): void {
+  function recordStoreOrder(order: { id: number; date: string; total: string; city: string; accountId?: string; customer: { name: string; email: string } }, subscribed: boolean): void {
     const email = order.customer.email.trim()
     if (!email || storeOrders.has(order.id)) return
     let contact = contacts.value.find((c) => c.email.toLowerCase() === email.toLowerCase())
     if (!contact) {
-      contact = getContactById(addContact({ email, status: subscribed ? 'Subscribed' : 'Unsubscribed' }, { onboarding: false }).id)!
+      contact = getContactById(addContact({ email, status: subscribed ? 'Subscribed' : 'Unsubscribed' }, { onboarding: false, accountId: order.accountId }).id)!
       contact.lastActive = order.date
       madeByOrder.set(contact.id, Infinity)
     }
@@ -638,12 +676,22 @@ export const useContactsStore = defineStore('contacts', () => {
   function deleteContact(id: number): void {
     const ix = contacts.value.findIndex(c => c.id === id)
     if (ix !== -1) contacts.value.splice(ix, 1)
-    forgetMembers([id])
+    forgetKept([id])
+  }
+
+  function forgetKept(ids: number[]): void {
+    forgetMembers(ids)
+    if (keptOwn.value.some((c) => ids.includes(c.id))) keptOwn.value = keptOwn.value.filter((c) => !ids.includes(c.id))
+  }
+
+  /** Everyone an account brought in, once the account is gone. */
+  function forgetAccount(accountId: string): void {
+    deleteContacts(contacts.value.filter((c) => c.accountId === accountId).map((c) => c.id))
   }
 
   function deleteContacts(ids: number[]): void {
     contacts.value = contacts.value.filter(c => !ids.includes(c.id))
-    forgetMembers(ids)
+    forgetKept(ids)
   }
 
   function addContactTags(id: number, newTags: string[]): void {
@@ -652,6 +700,7 @@ export const useContactsStore = defineStore('contacts', () => {
     for (const tag of newTags) {
       if (tag && !contact.tags.includes(tag)) contact.tags.push(tag)
     }
+    keepOwn(contact)
   }
 
   // ── Segment mutations ────────────────────────────────────────────────────────
@@ -697,6 +746,7 @@ export const useContactsStore = defineStore('contacts', () => {
     forgetStoreOrder,
     deleteContact,
     deleteContacts,
+    forgetAccount,
     addContactTags,
     addSegment,
     updateSegment,

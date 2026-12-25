@@ -456,6 +456,12 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   const setStorePriceLists = (channelId: string, lists: PricingConfiguration[]): void => {
     pricingConfigurations.value = replaceStoreRows(pricingConfigurations.value, ownsPriceList(channelId), lists)
   }
+  /** Puts a store's price list in place by its id, or takes it out (`null`). */
+  function putPriceList(channelId: string, id: number, list: PricingConfiguration | null): void {
+    const lists = priceListsFor(channelId)
+    const at = lists.findIndex((p) => p.id === id)
+    setStorePriceLists(channelId, list ? (at < 0 ? [...lists, { ...list }] : lists.map((p) => (p.id === id ? { ...list } : p))) : lists.filter((p) => p.id !== id))
+  }
   // `null` from another tab: it restored the store or applied a theme, so seed it again.
   const keptPriceLists = keepPerChannel('price-lists', 1, isPriceListArray, {
     read: priceListsFor,
@@ -677,6 +683,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     taxCategories, addTaxCategory, updateTaxCategory, deleteTaxCategory,
     collections, addCollection, updateCollection, deleteCollection, deleteCollections, setCollectionsStatus,
     priceListsFor,
+    putPriceList,
     attachDemo,
     reseedDemo,
     toHandle,

@@ -5765,6 +5765,96 @@ From a product review of the B2B demo. Screens, not design-system components, bu
 
 `Molecules/MpDrawerWrapper › On Scrolled Page` guards both (the smoke check runs with Reduce Motion on).
 
+## Da Vinci makes a store, step 1: the question, the brief and the brand — 2026-12-24
+
+The first of seven steps toward "tell Da Vinci what you sell, get a store". A page of its own
+(`/accounts/:id/da-vinci/store`, route `DaVinciStore`), not linked from the app yet: the ways in come with the
+store itself (step 3).
+
+- **New components** (Product › Da Vinci): `DvBrandCard`, `DvBrandBook`, `DvStoreBrief`, `DvStoreComposer`.
+- **New tokens:** `component.brandBoard.*` (the board of a brand: `minHeight` 188, `minHeightCompact` 84,
+  `chipWidth` 132, `chipWidthCompact` 48), `layout.storeMakerThreadWidth` 680, `layout.storeMakerBriefWidth` 320.
+- **Colours that are not tokens, on purpose:** a merchant's brand is data. It reaches the page only as `--bk-*`
+  (`brandVars.ts`), always a fill with the ink that reads on it, and `tests/store-maker` holds every pair at 4.5:1.
+- **Three fonts added to `themeFonts`:** Fredoka, Fraunces and Bricolage Grotesque. The eleven before them had no
+  rounded or characterful face, so every brand came out sober. The theme builder offers them too.
+- **`fontStack` is exported** from `themeSections.ts`, and `hexToHsl` / `hslToHex` from `brandContrast.ts`.
+- **`askModel` split out of `generateReply`** (`src/server/gemini.ts`), shared with `storeBrief.ts`. No change to
+  what `/api/gemini` answers.
+
+## Da Vinci makes a store, step 2: the catalog — 2026-12-24
+
+- **New components** (Product › Da Vinci): `DvStoreCatalog` (product tiles; `size="sm"` is a strip of pictures for the
+  brief panel and for earlier catalogs in the conversation), `DvStoreProductDrawer` (one product, by hand).
+- **Drawn products.** `src/storeMaker/productArt.ts` draws 34 everyday things flat, in the brand's own five colours, so
+  a store without photos looks like one shop. It is separate from `packShot.ts`, which draws the demo stores' packs
+  with their names on.
+- **No new tokens.** Tiles are at least `component.brandBoard.chipWidth` wide.
+- **A price is never made up.** What the rules read and what the AI answers are both held to the numbers in the
+  merchant's own message (`tests/store-maker/catalog.test.ts`). The set's price is an offer, and waits for a yes.
+- **`npm run type-check` and `npm run build` ask for 8 GB of heap.** The project needs 4.7 GB at full heap and only
+  just fitted Node's 4 GB default; it ran out here on some runs.
+
+## Da Vinci makes a store, step 3: the store — 2026-12-24
+
+- **New components** (Product › Da Vinci): `DvStoreFrame` (the live store: address, desktop / phone, Launch; the
+  desktop view is drawn at 1280 and scaled, so it is the layout shoppers get), `DvStoreLaunch` (what to check before
+  it opens), `DvStoreOpened` (it is open).
+- **New token:** `layout.storeMakerDockWidth` 384, the conversation beside the live store.
+- **New banner layout:** `image-banner` takes `contentPosition: 'Beside'` ("Beside the photo" in the theme builder):
+  the picture in its own half, nothing over it, and above the words on a phone. A drawing under a wash was a ghost.
+- **`marquee` repeats a short list** until each half spans a wide screen. Four short names used to run out partway.
+  Lists of twelve or more are drawn as before.
+- **`demoStoreFor()` also finds stores Da Vinci made** (`BlueprintId` = a demo store's id or `made-…`). `DEMO_STORES`,
+  the theme library and the demo stores themselves are unchanged.
+- **`webStore.unopened`:** a store that has its theme but is not open. The storefront says "opening soon".
+
+## Da Vinci makes a store, step 4: change it by talking — 2026-12-24
+
+- **`DvStoreFrame`:** new props `changes`, `draft`, `look` and events `undo`, `publish`; the slot `actions` is now
+  `open`, shown when an open store has nothing to publish. Its page is known by the frame's name, not by
+  `?preview=davinci`.
+- **The storefront in that frame keeps nothing it writes** (`src/storeMaker/frameSandbox.ts`). An order tried there used
+  to be an ordinary order.
+- **"Warmer" and "cooler"** no longer turn a colour the short way round the wheel: an orange asked to be cooler stopped
+  at pink. The brand's own accent leads when it is what was asked for.
+- **Store data:** `useStorefront` keeps a store's own name and menu words (`chrome.v1`), `useStoreThemes.redraw()` drops a
+  draft that has come back to what is published, `useCommerce.changeStoreProducts()` changes a store's products in place.
+
+## Da Vinci makes a store, step 5: ask for a new feature — 2026-12-24
+
+- **New pages:** `StorefrontBooking` (`/book` and `/book/:bookingId` in a store) and `StoreBookings` (a store's page ›
+  Bookings), in the store's menu only while it takes bookings or has some.
+- **`STORE_EDITOR_ITEMS` has a conditional item** (`bookings`); `StoreEditorSidebar` decides.
+- **`StoreSnapshot.booking`** (a blueprint may take bookings) and **`StoreCore.features`**; briefs kept before are
+  given an empty one.
+- **The store maker looks like the rest of Da Vinci** (the product owner's note, the same day). It keeps the
+  experience's white page and aura on every step; it no longer paints the page in the shop's color. Replies have the orb
+  beside them, words first and the card under them; the merchant's messages are `MpChatBubble tone="solid"`; answers are
+  the chat's own light pills; the message box is the chat's rounded one with the gradient send. "Building" is Da Vinci's
+  orb with the steps, and `DvStoreOpened` a card like `DvPlaceCard`. The shop's colors stay on what is the shop's: its
+  brand card, its swatch and its store.
+- **`DvStoreBrief` and `DvStoreLaunch`** say what the store does beyond selling. `useStoreChanges.sectionId` is now
+  `placeOf`: a change can be on another page of the store, and the frame opens it.
+- **Store data:** `useSubscriptions.putPlan()` and `useProductExtras.putPriceList()` put a record in place by its id.
+
+## Da Vinci makes a store, step 6: new trial merchants — 2026-12-25
+
+- **`/signup` ends on Da Vinci's question** (`DaVinciStore`) instead of Get started, for an account made just now. The
+  replica's sign-up, the comparison lab and an account made earlier open where they did.
+- **Da Vinci fills the empty store a trial comes with** (`useDemoStores().ownStoreOf`, `fill`, `unfill`;
+  `useSalesChannels().remake`). A store's `blueprint.original` can now change, so a second tab seeds such a store again.
+- **`storesFull()`** moved from `CreateSalesChannel` to `useDemoStores`; the question page shares it.
+
+## Da Vinci makes a store, step 7: the film — 2026-12-25
+
+- [x] **A framed film** (`scripts/demo-video/framed/`): the app in a window on bold colour, big word cards, camera
+  moves, music, no voice. Backdrops are Da Vinci's blue, violet and teal until the shop has its own colours, then the
+  shop's. The last card is Da Vinci's own page and orb. `films/store-from-idea.mjs` is the first one.
+- [x] `record-film.mjs` hands a film that exports `framed` to it. The build is served by `serve.mjs`, for both.
+
+**Breaking:** none.
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising
@@ -5883,10 +5973,10 @@ the design system roll-out under way. It is built in this app only; `/current` s
 - [x] **Renamed:** Settings › General is Profile & security, Notifications is Preferences (with time zone and language),
   and Connections is split into API keys and HTTP Post URLs. The old addresses forward.
 - [x] An account has a role (`roleIn`, `canManage`): 2000300 is a member's, 2000291 an Admin's, the rest the owner's.
+- [x] **The gear is out of the bar** (same day, a follow-up): Settings opens from All settings in the menu, or from the search.
 
-Left for a decision: the gear stays in the bar until Settings is in the side menu (the proposal removes it), and a member
-is not shown the keys or the users (the proposal shows the list). The LiquidSky reference (`npm run qa:export`) was not
-exported again, so what is built now is still checked against the menu before this.
+Left for a decision: a member is not shown the keys or the users (the proposal shows the list). The LiquidSky reference
+(`npm run qa:export`) was not exported again, so what is built now is still checked against the menu before this.
 
 ## Da Vinci: what using it live showed — 2026-12-25
 
@@ -5907,6 +5997,6 @@ After the round above went live, people used it the way a merchant would. Each p
   hint shows.
 - **The checks run against a deployed site** (`live.mjs`): the same scripts, with a count that stops before the paid
   calls go too far.
-- **The app bar on a narrow phone:** the trial chip is its icon up to 600 px, and Quick create gives way to
-  it up to 400 px (without the chip, at 344 px and below).
+- **The app bar on a narrow phone:** Quick create gives way to the trial chip up to 400 px (without the chip, at
+  344 px and below).
 

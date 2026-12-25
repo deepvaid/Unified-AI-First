@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -62,7 +63,8 @@ interface Row {
 }
 
 const today = localDateKey(Date.now())
-const allRows = computed<Row[]>(() => trade.applications.map((application) => ({
+const { tradeApplications } = useAccountRecords(accountId)
+const allRows = computed<Row[]>(() => tradeApplications.value.map((application) => ({
   id: application.id,
   application,
   number: applicationNumber(application),
@@ -92,7 +94,7 @@ const tabs = computed(() => [
 const search = ref('')
 const storeFilter = ref<string[]>([])
 const storeOptions = computed(() =>
-  [...new Set(trade.applications.map((application) => application.channelId))].map((id) => ({ label: storeName(id), value: id })))
+  [...new Set(tradeApplications.value.map((application) => application.channelId))].map((id) => ({ label: storeName(id), value: id })))
 // Worth a filter only when more than one store has applications.
 const storeQuickFilter = computed(() =>
   storeOptions.value.length > 1 ? { key: 'store', label: 'Store', icon: 'store', options: storeOptions.value } : undefined)

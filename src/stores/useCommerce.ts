@@ -10,6 +10,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { usePlgStore } from '@/stores/usePlg'
 import { useContactsStore } from '@/stores/useContacts'
 import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
@@ -30,7 +31,7 @@ import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { joinList } from '@/maropay/readiness'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
+import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor, isStoreBlockId } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { packedLine } from '@/subscriptions/orders'
@@ -225,6 +226,8 @@ export interface Product {
    * (src/storefront/catalog.ts).
    */
   channelIds?: string[]
+  /** The account it was made in, when someone signed up for that account (useAccountRecords). */
+  accountId?: string
   /** Product pictures, first one leading. Without any, the storefront and lists draw a placeholder. */
   imageUrls?: string[]
   /** Merchandising type used by the Products filter drawer. */
@@ -615,6 +618,8 @@ export interface Order {
   channelType: OrderChannelType
   /** SalesChannel id, or null for a marketplace that is not a sales channel (Instagram Shop). */
   channelId: string | null
+  /** The account it was made in, when someone signed up for that account (useAccountRecords). */
+  accountId?: string
   /** Set iff channelType === 'offline_store'. */
   pos?: OrderPosMeta
   tenders?: OrderTender[]
@@ -697,6 +702,8 @@ export interface DraftOrder {
   shippingMethod: string
   discount: { type: string; value: number }
   notes: string
+  /** As on an order: the account it was made in, when someone signed up for that account. */
+  accountId?: string
 }
 
 /** Input accepted by createDraftOrder / updateDraftOrder (the full-page composer). */
@@ -1091,7 +1098,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     homeBlueprintOf(channelId)?.homeChannel.name ?? useSalesChannelsStore().channels.find((channel) => channel.id === channelId)?.name
 
   function setChannelProducts(channelId: string, list: Product[]): void {
-    products.value = withChannelProducts(products.value, channelId, list, seededIds.get(channelId) ?? new Set<number>(), () => storeName(channelId))
+    // What Da Vinci added to a store it made keeps its place among the store's own, as saved.
+    const own = new Set([...(seededIds.get(channelId) ?? []), ...list.map((p) => p.id).filter(isStoreBlockId)])
+    products.value = withChannelProducts(products.value, channelId, list, own, () => storeName(channelId))
   }
 
   /**
@@ -1178,6 +1187,21 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   /** Create a product or kit from a full-page wizard payload. */
+  /** What says a record is an account's own. The accounts that came with the prototype share one company, so theirs carry nothing. */
+  function madeHere(): { accountId?: string } {
+    const accountId = useAccountsStore().activeId
+    return usePlgStore().signedUp(accountId) ? { accountId } : {}
+  }
+
+  /** Everything an account made, once it is gone. Its stores' own products go with the stores (useDemoStores.remove). */
+  function forgetAccount(accountId: string): void {
+    const others = <T extends { accountId?: string }>(list: T[]) => (list.some((row) => row.accountId === accountId) ? list.filter((row) => row.accountId !== accountId) : list)
+    products.value = others(products.value)
+    orders.value = others(orders.value)
+    draftOrders.value = others(draftOrders.value)
+    forgetCheckoutFulfillments(accountId)
+  }
+
   function createProduct(input: ProductDraftInput): Product {
     const id = nextProductId()
     const price = input.price || '0.00'
@@ -1186,7 +1210,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       name: input.name,
       sku: input.sku || `SKU-${String(10000 + (id % 90000)).padStart(5, '0')}`,
       price,
-      compareAtPrice: (parseFloat(price) * 1.2).toFixed(2),
+      // The shared catalogue's products are all on sale. A store's own is only when the merchant says so.
+      compareAtPrice: input.compareAtPrice ?? (input.channelIds?.length ? '' : (parseFloat(price) * 1.2).toFixed(2)),
       inventory: input.inventory,
       category: input.category,
       status: stockStatus(input.inventory),
@@ -1203,6 +1228,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.channelIds?.length ? { channelIds: input.channelIds } : {}),
       ...(input.imageUrls?.length ? { imageUrls: input.imageUrls } : {}),
       ...(input.handle ? { handle: input.handle } : {}),
+      ...madeHere(),
     }
     // A product that is not kept over a reload leaves its id, and its stock, to the next one.
     forgetStock(product)
@@ -1304,6 +1330,28 @@ export const useCommerceStore = defineStore('commerce', () => {
   function saveProductForm(id: number, input: ProductDraftInput, actor: string): void {
     const product = products.value.find((p) => p.id === id)
     if (product) squareStock(product, () => updateProductDraft(id, input), actor)
+  }
+
+  /**
+   * What a store sells, changed in one go (Da Vinci's Publish): `next` is the store's whole list, in
+   * order. A changed product is saved as its form saves it, so its stock history says who did it.
+   */
+  function changeStoreProducts(channelId: string, next: readonly Omit<Product, 'status'>[], actor: string): void {
+    const own = products.value.filter(inChannel(channelId))
+    const rows = next.map((row): Product => {
+      const now: Product = { ...row, status: stockStatus(row.inventory) }
+      const product = own.find((p) => p.id === row.id)
+      if (!product) {
+        forgetStock(now)
+        return now
+      }
+      if (JSON.stringify(product) !== JSON.stringify(now)) squareStock(product, () => Object.assign(product, now), actor)
+      return product
+    })
+    const at = products.value.findIndex(inChannel(channelId))
+    const others = products.value.filter((p) => !own.includes(p))
+    const start = at < 0 ? others.length : products.value.slice(0, at).filter((p) => !own.includes(p)).length
+    products.value = [...others.slice(0, start), ...rows, ...others.slice(start)]
   }
 
   function deleteProduct(id: number): void {
@@ -2021,6 +2069,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ].map((e, i): OrderTimelineEvent => ({ id: i + 1, kind: 'event', ...e })),
       channelType: 'web_store',
       channelId: input.channelId,
+      ...madeHere(),
       ...(input.poNumber ? { poNumber: input.poNumber } : {}),
     }
     orders.value.unshift(order)
@@ -2392,6 +2441,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingMethod: input.shippingMethod,
       discount: { ...input.discount },
       notes: input.notes,
+      ...madeHere(),
     }
     draftOrders.value.unshift(draft)
     return draft
@@ -2487,6 +2537,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         { id: 2, kind: 'event', text: `Payment of ${formatMoneyParts(Number(draft.total)).formatted} captured (marked as paid)`, date: today },
       ],
       ...(store ? { channelType: 'web_store' as const, channelId: store.id } : channelIdentity(draft.salesChannel)),
+      ...madeHere(),
     }
     orders.value.unshift(order)
     draftOrders.value = draftOrders.value.filter((d) => d.id !== id)
@@ -2636,7 +2687,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     ...stock,
-    nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
+    forgetAccount,
+    nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, changeStoreProducts, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,
     inventoryImports,

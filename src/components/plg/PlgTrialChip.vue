@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { usePlgLinks } from '@/composables/usePlgLinks'
 import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { CLOUD_NAMES } from '@/router/access'
@@ -13,6 +14,7 @@ const TRIAL_DAYS = 14
 const plg = usePlgStore()
 const accounts = useAccountsStore()
 const router = useRouter()
+const links = usePlgLinks()
 
 const menuOpen = ref(false)
 const salesDialogOpen = ref(false)
@@ -34,8 +36,11 @@ const statusLabel = computed(() => {
 
 const pillLabel = computed(() => (plg.isExpired ? 'Trial ended' : `Trial · ${plg.daysLeft}d`))
 
+/** The pill in words: always the days, which "Expiring soon" leaves out. */
+const pillName = computed(() => (plg.isExpired ? 'Trial ended' : `Trial: ${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`))
+
 const headerTitle = computed(() =>
-  plg.isExpired ? 'Your trial has ended — your data is safe.'
+  plg.isExpired ? 'Your free trial has ended. What you made is kept.'
     : plg.isTrial ? 'Free trial'
       : `Free trial: ${listed(plg.trialClouds.map((cloud) => CLOUD_NAMES[cloud]))}`,
 )
@@ -66,7 +71,7 @@ const tokensLimitLabel = computed(() => formatCompact(tokensUsage.value.limit))
 
 function goToUpgrade() {
   menuOpen.value = false
-  router.push({ name: 'Plans', params: { accountId: accounts.activeId } })
+  router.push(links.plans(accounts.activeId))
 }
 
 function openTalkToSales() {
@@ -84,12 +89,14 @@ function openTalkToSales() {
           type="button"
           class="plg-trial-pill"
           :class="[`plg-trial-pill--${statusColor}`]"
-          :aria-label="`Trial status: ${statusLabel}`"
+          :aria-label="pillName"
           aria-haspopup="menu"
           :aria-expanded="menuOpen"
         >
-          <v-icon size="16">rocket</v-icon>
+          <v-icon size="16" class="plg-trial-pill__icon">rocket</v-icon>
           <span class="plg-trial-pill__label">{{ pillLabel }}</span>
+          <v-icon v-if="plg.isExpired" size="16" class="plg-trial-pill__short">clock-alert</v-icon>
+          <span v-else class="plg-trial-pill__short" aria-hidden="true">{{ plg.daysLeft }}d</span>
         </button>
       </template>
 
@@ -131,7 +138,8 @@ function openTalkToSales() {
         </div>
 
         <div class="plg-trial-menu__actions">
-          <v-btn block color="primary" variant="flat" class="text-none" @click="goToUpgrade">Upgrade now</v-btn>
+          <v-btn block color="primary" variant="flat" class="text-none" @click="goToUpgrade">{{ plg.isExpired ? 'Choose a plan' : 'Upgrade now' }}</v-btn>
+          <v-btn v-if="plg.isExpired" block variant="outlined" class="text-none" :to="links.trialEnded(accounts.activeId)" @click="menuOpen = false">See what is kept</v-btn>
           <v-btn block variant="text" class="text-none" @click="openTalkToSales">Talk to sales</v-btn>
         </div>
       </v-card>
@@ -141,7 +149,7 @@ function openTalkToSales() {
   </template>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .plg-trial-pill {
   display: inline-flex;
   align-items: center;
@@ -157,6 +165,22 @@ function openTalkToSales() {
   cursor: pointer;
   flex-shrink: 0;
   transition: filter 120ms ease;
+}
+
+/* A phone's app bar has no room for the words: the pill says the days, or shows a clock once they are over, and its menu the rest. */
+.plg-trial-pill__short {
+  display: none;
+}
+
+@media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
+  .plg-trial-pill__label,
+  .plg-trial-pill__icon {
+    display: none;
+  }
+
+  .plg-trial-pill__short {
+    display: inline;
+  }
 }
 
 .plg-trial-pill:hover {
@@ -253,18 +277,5 @@ function openTalkToSales() {
   flex-direction: column;
   gap: var(--mp-space-8);
   padding: var(--mp-space-4) var(--mp-space-16) var(--mp-space-16);
-}
-
-/* On a phone the bar has no room for the words: they pushed the user menu off the screen. The button keeps its name. */
-@media (max-width: 600px) {
-  .plg-trial-pill {
-    justify-content: center;
-    width: var(--mp-component-chip-height-lg);
-    padding-inline: 0;
-  }
-
-  .plg-trial-pill__label {
-    display: none;
-  }
 }
 </style>

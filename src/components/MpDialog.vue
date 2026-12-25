@@ -30,6 +30,8 @@ const props = withDefaults(defineProps<{
   fullscreen?: boolean
   /** Scrim and Esc no longer close it; the host must. */
   persistent?: boolean
+  /** False for something that has to be done before going on: no X either, so the host's own button is the only way out. */
+  dismissible?: boolean
   /**
    * Body renders edge-to-edge with no inset and no gap — for a surface that
    * brings its own frame (a preview stage, a full-bleed picker). This is the
@@ -46,6 +48,7 @@ const props = withDefaults(defineProps<{
   size: 'md',
   fullscreen: false,
   persistent: false,
+  dismissible: true,
   flush: false,
   guarded: false,
 })
@@ -108,7 +111,7 @@ function restoreFocus() {
     :model-value="model"
     :max-width="fullscreen ? undefined : `var(--mp-component-dialog-width-${size})`"
     :fullscreen="fullscreen"
-    :persistent="persistent"
+    :persistent="persistent || !dismissible"
     :aria-labelledby="titleId"
     :aria-describedby="bodyId"
     class="mp-dialog"
@@ -144,6 +147,7 @@ function restoreFocus() {
         <div class="mp-dialog__header-actions">
           <slot name="headerActions" />
           <v-btn
+            v-if="dismissible"
             icon="x"
             variant="text"
             size="small"

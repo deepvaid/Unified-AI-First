@@ -12,6 +12,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import LibraryImagePicker from '@/components/marketing/LibraryImagePicker.vue'
@@ -47,11 +48,12 @@ const DEVICES = [
 ]
 const device = ref('desktop')
 
-/** What a products block can show: everything on sale, with its picture to pick it by. */
+/** What a products block can show: everything the account has on sale, with its picture to pick it by. */
 const commerce = useCommerceStore()
+const { products: accountProducts } = useAccountRecords(accountId)
 const productItems = computed(() => {
   const chosen = selected.value?.type === 'products' ? selected.value.items : []
-  const listed = commerce.products
+  const listed = accountProducts.value
     .filter((p) => (p.publishStatus === 'Published' && !p.hiddenFromStorefront) || chosen.includes(String(p.id)))
     .map((p) => ({ value: String(p.id), title: p.name, picture: productPicture(p), price: `$${p.price}` }))
   // One deleted since keeps a name here, so it can be told apart and taken out. The email leaves it out by itself.

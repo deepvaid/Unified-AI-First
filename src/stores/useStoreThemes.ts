@@ -367,6 +367,17 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     theme.updatedAt = nowIso()
   }
 
+  /** A whole new look for the draft at once: a change Da Vinci made, or took back. One that brings the published look back leaves no draft. */
+  function redraw(themeId: string, look: Pick<StoreTheme, 'styles' | 'templates'>) {
+    const theme = getTheme(themeId)
+    if (!theme) return
+    theme.styles = look.styles
+    theme.templates = look.templates
+    touch(theme)
+    const baseline = baselines.get(themeId)
+    if (baseline && theme.status === baseline.status && JSON.stringify([theme.name, theme.styles, theme.templates]) === JSON.stringify([baseline.name, baseline.styles, baseline.templates])) discardDraft(themeId)
+  }
+
   function updateStyles(themeId: string, patch: Partial<ThemeStyles>) {
     const theme = getTheme(themeId)
     if (!theme) return
@@ -568,7 +579,8 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     const salesChannels = useSalesChannelsStore()
     const channel = salesChannels.channels.find((entry) => entry.id === theme.channelId)
     if (channel?.webStore) {
-      channel.webStore.published = true
+      // One Da Vinci made is not open to shoppers until its merchant opens it.
+      if (!channel.webStore.unopened) channel.webStore.published = true
       channel.updatedAt = theme.publishedAt
       channel.lastActivityAt = theme.publishedAt
     }
@@ -690,6 +702,7 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     publishedThemeFor,
     hasUnpublishedChanges,
     earlierLookOf,
+    redraw,
     updateStyles,
     updateSection,
     addSection,

@@ -296,7 +296,12 @@ function tinted(section: ThemeSection): boolean {
 
 /** An image banner with its words left of centre in the page's colours, on the sections drawing. */
 function wordsLeft(section: ThemeSection): boolean {
-  return sectionsDrawing.value && section.kind === 'image-banner' && section.settings.contentPosition === 'Center left'
+  return sectionsDrawing.value && section.kind === 'image-banner' && ['Center left', 'Beside'].includes(String(section.settings.contentPosition))
+}
+
+/** The same words, with the picture in the other half of the banner rather than behind them. */
+function beside(section: ThemeSection): boolean {
+  return wordsLeft(section) && section.settings.contentPosition === 'Beside'
 }
 
 /**
@@ -848,7 +853,7 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
           <div
             v-else-if="section.kind === 'image-banner'"
             class="sf-banner"
-            :class="[`sf-banner--${String(section.settings.height || 'Medium').toLowerCase()}`, { 'sf-photo': text(section, 'image'), 'sf-banner--left': wordsLeft(section), 'sf-banner--shade': shadeLeft(section) }]"
+            :class="[`sf-banner--${String(section.settings.height || 'Medium').toLowerCase()}`, { 'sf-photo': text(section, 'image'), 'sf-banner--left': wordsLeft(section), 'sf-banner--beside': beside(section), 'sf-banner--shade': shadeLeft(section) }]"
           >
             <img v-if="text(section, 'image')" :src="text(section, 'image')" alt="" class="sf-photo__image">
             <span v-if="sectionsDrawing && text(section, 'badge')" class="sf-banner__badge">{{ text(section, 'badge') }}</span>
@@ -2588,6 +2593,38 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
 .sf-banner--left .sf-banner__badge {
   background: var(--sf-bg);
   color: var(--sf-accent);
+}
+
+/* The picture in the right half, with nothing over it; above the words on a phone. */
+.sf-banner--beside.sf-photo::after {
+  content: none;
+}
+
+.sf-preview--sections .sf-banner--beside.sf-photo {
+  background: var(--sf-bg);
+}
+
+.sf-preview--sections .sf-banner--beside .sf-photo__image {
+  left: 50%;
+  width: 50%;
+}
+
+.sf-banner--beside > :not(.sf-photo__image) {
+  max-width: 46%;
+}
+
+.sf-preview--mobile.sf-preview--sections .sf-banner--beside.sf-photo {
+  padding-top: 172px;
+}
+
+.sf-preview--mobile.sf-preview--sections .sf-banner--beside .sf-photo__image {
+  left: 0;
+  width: 100%;
+  height: 150px;
+}
+
+.sf-preview--mobile .sf-banner--beside > :not(.sf-photo__image) {
+  max-width: 100%;
 }
 
 .sf-blocks--on-light .sf-btn {

@@ -6,12 +6,18 @@
 import MpListRow from '@/components/MpListRow.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import BillingView from '@/views/Billing/BillingView.vue'
+import { useTrialAccount } from '../../../kit/trialAccount'
 import BillingPage from './BillingPage.vue'
 import { HELP_ROWS, METERS, QUICK_ACTIONS, SUBSCRIPTIONS } from './data'
+
+// An account someone signed up for has a plan of its own: the target app's page shows it.
+const { account } = useTrialAccount()
 </script>
 
 <template>
-  <BillingPage tab="overview">
+  <BillingView v-if="account" />
+  <BillingPage v-else tab="overview">
     <div class="d-flex flex-column ga-4">
       <v-row>
         <v-col cols="12" md="6">

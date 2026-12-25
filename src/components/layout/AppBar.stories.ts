@@ -132,7 +132,7 @@ surfaces (login, builders) omit the bar entirely.
 
 ### A11y
 - **Provides:** every icon-only control carries an \`aria-label\` — search ("Universal AI
-  search"), quick create, help, notifications (with unread count in the label), Settings,
+  search"), quick create, help, notifications (with unread count in the label),
   Da Vinci, the account button, the user menu, and the Look buttons; menus are Vuetify \`v-menu\`s (Escape
   closes, focus returns to the trigger); the account filter field has an \`aria-label\`; the
   theme switcher row is a \`role="group"\` with a label.

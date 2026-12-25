@@ -2,12 +2,13 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { demoSnapshotOf } from './useSalesChannels'
 import type { SalesChannel } from './useSalesChannels'
-import { browserStorage } from './demoKeep'
+import { browserStorage, keepPerChannel } from './demoKeep'
 import { resolveItemUrl, useStoreNavigationStore } from './useStoreNavigation'
 import type { StoreMenu } from './useStoreNavigation'
 import { canApplyTheme } from '@/storefront/demoStores'
 import { currentBlueprintId } from '@/storefront/demoStores/install'
 import type { ClaimBadge } from '@/storefront/productContent'
+import { isChromeWords, type ChromeWords } from '@/storeMaker/storeDiff'
 import { chromeWithMenus } from '@/storefront/storeMenus'
 import type { ShopMenu } from '@/storefront/storeMenus'
 
@@ -221,15 +222,35 @@ export const useStorefrontStore = defineStore('storefront', () => {
       demoChrome.set(key, snapshot && { chrome: snapshot.chrome, menus: shopMenus(snapshot.menus) })
     }
     const seeded = demoChrome.get(key)
-    return seeded ? chromeWithMenus(seeded.chrome, seeded.menus, menusOf(channel.id)) : null
+    if (!seeded) return null
+    const own = ownWords.value[channel.id]
+    const chrome = own ? { ...seeded.chrome, ...own, footerColumns: seeded.chrome.footerColumns.map((column, n) => ({ ...column, heading: { ...column.heading, label: own.headings[n] ?? column.heading.label } })) } : seeded.chrome
+    return chromeWithMenus(chrome, seeded.menus, menusOf(channel.id))
   }
 
-  /** Nothing to bring in for a store as the app starts (contract: attachDemo): its chrome is read from the theme it runs when first shown. */
-  function attachDemo(_channelId: string): void {}
+  // What Da Vinci changed on an open store: its name, the line in its footer and its sign-up box. Kept per store,
+  // so another tab and a reload have them; a restore or another theme goes back to the theme's own.
+  const ownWords = ref<Record<string, ChromeWords | null>>({})
+  const keptWords = keepPerChannel('chrome', 1, isChromeWords, {
+    read: (channelId) => (ownWords.value[channelId] ?? null) as ChromeWords,
+    take: (channelId, saved) => { ownWords.value = { ...ownWords.value, [channelId]: saved } },
+  })
+  function setWords(channelId: string, words: ChromeWords): void {
+    ownWords.value = { ...ownWords.value, [channelId]: words }
+  }
+  const hasOwnWords = (channelId: string): boolean => !!ownWords.value[channelId]
+
+  /** A store's own words, as this browser kept them (contract: attachDemo). The rest of its chrome is read from the theme it runs when first shown. */
+  function attachDemo(channelId: string): void {
+    keptWords.attach(channelId)
+  }
 
   /** The store's chrome follows the theme it runs now (contract: reseedDemo). Only its menus are kept in the browser (useStoreNavigation). */
   function reseedDemo(channelId: string): void {
     for (const key of [...demoChrome.keys()]) if (key.startsWith(`${channelId} `)) demoChrome.delete(key)
+    keptWords.clear(channelId)
+    if (ownWords.value[channelId]) ownWords.value = { ...ownWords.value, [channelId]: null }
+    keptWords.adopt(channelId)
     reseeds.value += 1
   }
 
@@ -269,5 +290,5 @@ export const useStorefrontStore = defineStore('storefront', () => {
     return previewChrome(chromeFor(channel))
   }
 
-  return { chromeFor, previewHeaderFor, previewChromeFor, attachDemo, reseedDemo }
+  return { chromeFor, setWords, hasOwnWords, previewHeaderFor, previewChromeFor, attachDemo, reseedDemo }
 })

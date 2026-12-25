@@ -39,6 +39,8 @@ export interface Place {
   needs?: Needs
   /** The guided tour this page belongs to. */
   tour?: TourId
+  /** What Da Vinci says when it offers this place, in place of where it is and what it is for. */
+  invite?: string
 }
 
 interface Note {
@@ -138,7 +140,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Maropay › Settings': { label: 'Maropay settings',  about: 'Payment settings: the business details, the bank account and which stores take Maropay.', words: ['maropay settings', 'payment settings', 'payments settings'] },
 
   // ── Merchandise, Service, Da Vinci, Apps ─────────────────────────────────
-  'Merchandise › Select sales channel': { label: 'Merchandise',  about: 'Search and merchandising for a store: synonyms, pinned results, redirects and recommendations.', words: ['merchandise', 'merchandising', 'merchandise cloud', 'site search', 'search rules', 'synonyms', 'pinned results'] },
+  'Merchandise › Select sales channel': { label: 'Merchandise',  about: 'Search and merchandising for a store: synonyms, pinned results, redirects and recommendations.', words: ['merchandise', 'merchandising', 'merchandise cloud', 'site search', 'search rules', 'synonyms', 'pinned results'], tour: 'merchandising' },
   'Service › Tickets': { about: 'The service inbox: customer questions from every inbox, to answer and close.', words: ['tickets', 'service', 'support', 'helpdesk', 'help desk', 'inbox', 'service desk', 'customer service'] },
   'Da Vinci AI › Overview': { label: 'Da Vinci',  about: 'What Da Vinci can do across the platform, and where to start.', words: ['da vinci', 'da vinci overview', 'ai overview'] },
   'Da Vinci AI › Chatbots': { about: 'The chatbots that answer shoppers on a store: what they know and how they sound.', words: ['chatbots', 'chatbot', 'chat bot', 'store assistant'] },
@@ -167,6 +169,9 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Settings › Agents': { about: 'The people who answer tickets, and which inboxes they work in.', words: ['agents', 'service agents', 'support agents'] },
   'Settings › AI Settings': { about: 'How Da Vinci may be used in this account.', words: ['ai settings', 'da vinci settings'] },
 }
+
+/** Where Da Vinci makes a store with the merchant: what a request to open one is answered with. */
+export const STORE_MAKER_PLACE = 'da-vinci/store-maker'
 
 /** Views that have no menu entry of their own. */
 const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
@@ -198,6 +203,14 @@ const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
     words: ['marketplaces', 'marketplace', 'amazon', 'ebay', 'walmart', 'marketplace channels', 'marketplace maximizer'],
     to: (accountId) => ({ name: 'SalesChannels', params: { accountId }, query: { tab: 'marketplace' } }),
     needs: 'commerce', tour: 'marketplaces',
+  },
+  {
+    label: 'Store maker', trail: 'Da Vinci › Store maker',
+    about: 'Where Da Vinci makes a web store with you: say what you sell, shape the brand, set the prices, and open it.',
+    words: ['store maker', 'make a store', 'my unfinished store', 'the store i started', 'the store we started'],
+    to: (accountId) => ({ name: 'DaVinciStore', params: { accountId, briefId: '' } }),
+    needs: 'commerce',
+    invite: 'Let’s make it together. You say what you sell, and I draw the brand, set out your products and build the store. It opens to shoppers only when you say so.',
   },
   {
     label: 'Store settings', trail: 'Commerce › Sales Channels › Your store',

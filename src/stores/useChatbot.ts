@@ -448,7 +448,7 @@ function seededChatbot(channel: InstallChannel): KeptChatbot {
   const config: ChatbotConfig = seed
     ? { ...defaultConfig(channel.name, storeUrl), ...seed.config, assistantProfile: seed.assistantProfile }
     : defaultConfig(channel.name, storeUrl)
-  return { status: 'Active', config, channelId: channel.id, lastModified, draft: null }
+  return { status: seed?.off ? 'Inactive' : 'Active', config, channelId: channel.id, lastModified, draft: null }
 }
 
 function demoChatbot(channel: InstallChannel): Chatbot {

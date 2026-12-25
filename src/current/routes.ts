@@ -69,6 +69,9 @@ const OTHER_SCREENS: [path: string, title: string][] = [
   ['accounts/:accountId/settings', 'Settings'],
   ['accounts/:accountId/onboarding', 'Get Started with Maropost'],
   ['accounts/:accountId/notifications', 'Notifications'],
+  // The target's plan screens, for an account someone signed up for (kit/trialAccount.ts).
+  ['accounts/:accountId/plans', 'Subscription plans'],
+  ['accounts/:accountId/trial-ended', 'Your free trial has ended'],
   // The target's Chatbots flow, which the menu's Chatbots opens.
   ['accounts/:accountId/chatbot/archived', 'Archived Chatbots'],
   ['accounts/:accountId/chatbot/:id', 'Chatbot builder'],
@@ -116,6 +119,8 @@ export const currentRoutes: RouteRecordRaw[] = [
     meta: { fullPage: true, currentApp: true },
     children: [
       { path: '', redirect: cur(`/accounts/${CURRENT_ACCOUNT_ID}/dashboard`) },
+      // Signing up is a page the two apps share, as live's is hosted by Identity. The account opens here.
+      { path: 'signup', redirect: { path: '/signup', query: { app: 'current' } } },
       ...screenRoutes,
       // Live opens a web store on its General settings.
       { path: STORE_ROOT, redirect: (to) => `${to.path.replace(/\/$/, '')}/settings/general` },

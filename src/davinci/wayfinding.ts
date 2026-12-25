@@ -37,6 +37,22 @@ export function wayTo(text: string, strength: WayStrength): Place[] {
   return asksTheWay(text) && (strength === 'soft' || asksTheWay(text) === 'hard') ? matchPlaces(text) : []
 }
 
+// ── A new store ──────────────────────────────────────────────────────────────
+
+/** What stands between "a" and "store" in something else: "a segment of store shoppers", "an email for the shop". */
+const NOT_BETWEEN = '(?:segments?|audiences?|campaigns?|e-?mails?|newsletters?|journeys?|widgets?|charts?|reports?|products?|coupons?|lists?|pages?|posts?|tickets?|orders?|of|for|to|about|in|at|on|from|with|by|and|that|which)'
+const NEW_STORE = new RegExp(`\\b(?:open|start|make|create|build|launch|set ?up|want|need|get)\\b (?:me |us |up )*(?:an?|another|my own|my first|our own|our first)\\b (?:(?!${NOT_BETWEEN}\\b)[\\w’'-]+ ){0,3}(?:e-?commerce |online |web ?)?(?:store|shop|storefront|webshop|webstore)\\b(?! (?:credits?|page|segment|campaign|widget|report|locator|visit|manager|tour|collection|filter|email|theme)\\b)`, 'i')
+/** "I want to start selling candles", "help me sell mugs online": the thing sold is named, the store is not. */
+const START_SELLING = /\b(?:want|like|ready|help me|how (?:do|can) i)\b[^.?!]{0,20}\bstart selling (?!more|on\b|through|better)\w+|\bhelp me sell (?!more|on\b|better)[\w ,’'-]+ online\b/i
+/** Wants to know about it, not to do it: "should I open a second store?", "what does it cost to open a shop?" */
+const ONLY_ASKING = /^(?:should|what|why|when|is|are|does|do|did|which|who|where|how (?:much|long|many|hard))\b/i
+
+/** Whether a request is for a new store: "open a store for handmade candles". */
+export function asksForStore(text: string): boolean {
+  const said = text.trim()
+  return !ONLY_ASKING.test(said) && (NEW_STORE.test(said) || START_SELLING.test(said))
+}
+
 // ── Tours ────────────────────────────────────────────────────────────────────
 
 /** Asks to be shown around, whatever the subject: with no tour named, all of them are offered. */
@@ -53,6 +69,7 @@ const TOUR_SUBJECT: Record<TourId, RegExp> = {
   profit: /\bprofit\b/i,
   marketplaces: /\b(?:marketplaces?|amazon|ebay|walmart)\b/i,
   subscriptions: /\b(?:subscriptions?|subscribers?|renewals?)\b/i,
+  merchandising: /\b(?:merchandising|merchandise cloud|free trials?)\b/i,
 }
 
 /** "Show me the profit tour", "Start the B2B tour": a tour by its name. */

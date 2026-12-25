@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { parseCsv } from '@/utils/parseCsv'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Contact } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
@@ -147,15 +150,60 @@ function startImport() {
   importList.value = null
   importFileName.value = null
   importFtpPath.value = null
+  importRows.value = null
+  importText = ''
 }
 function onPickFile(e: Event) {
   const input = e.target as HTMLInputElement
   importFileName.value = input.files?.[0]?.name ?? null
+  importRows.value = null
+  if (own.value && input.files?.[0] && !input.files[0].name.toLowerCase().endsWith('.zip')) void readImport(input.files[0])
 }
+
+// In an account someone signed up for, the list is short enough to see whether an import did anything, so
+// its file is read. The demo company's 54,000 contacts stand in for one that has been.
+const DELIMITERS = { Comma: ',', Tab: '\t', Colon: ':', 'Semi-Colon': ';' } as const
+const importRows = ref<string[][] | null>(null)
+let importText = ''
+async function readImport(file: File) {
+  importText = await file.text()
+  splitImport()
+}
+function splitImport() {
+  if (!importText) return
+  const [header = [], ...rows] = parseCsv(importText, DELIMITERS[importDelimiter.value])
+  importRows.value = rows
+  importMappings.value = header.map((csvCol) => ({ csvCol, field: IMPORT_GUESSES[csvCol.toLowerCase().replace(/[^a-z]/g, '')] ?? '— Skip —' }))
+}
+watch(importDelimiter, splitImport)
+const IMPORT_GUESSES: Record<string, string> = { email: 'Email', emailaddress: 'Email', phone: 'Phone', firstname: 'First Name', lastname: 'Last Name', tags: 'Contact Tags' }
+const importCell = (row: string[], field: string) => row[importMappings.value.findIndex((m) => m.field === field)]?.trim() ?? ''
+/** Rows with an email no contact here has yet. */
+const importValid = computed(() => {
+  const seen = new Set(contacts.value.map((c) => c.email.toLowerCase()))
+  return (importRows.value ?? []).filter((row) => {
+    const email = importCell(row, 'Email').toLowerCase()
+    if (!/^\S+@\S+\.\S+$/.test(email) || seen.has(email)) return false
+    return !!seen.add(email)
+  })
+})
+
 function runImport() {
   importOpen.value = false
   importStep.value = 1
-  toast.success('Import started — contacts will appear once processing completes')
+  if (!own.value) {
+    toast.success('Import started — contacts will appear once processing completes')
+    return
+  }
+  const added = importValid.value.map((row) => store.addContact({
+    email: importCell(row, 'Email'),
+    firstName: importCell(row, 'First Name'),
+    lastName: importCell(row, 'Last Name'),
+    phone: importCell(row, 'Phone'),
+    tags: importCell(row, 'Contact Tags').split(/[;|]/).map((tag) => tag.trim()).filter(Boolean),
+  })).length
+  if (added) toast.success(`${added} ${added === 1 ? 'contact' : 'contacts'} imported`)
+  else toast.warning('No contacts were imported. The file needs a column with email addresses that are not here yet.')
 }
 
 /** The columns the mapping step knows, with one contact filled in. */
@@ -209,10 +257,12 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
+const { own, contacts } = useAccountRecords(() => useAccountsStore().activeId)
+
 // Searched here, not through the table's `search`, so the toolbar's record count follows it.
 const filteredContacts = computed(() => {
   const term = search.value.trim().toLowerCase()
-  return store.contacts.filter(c => {
+  return contacts.value.filter(c => {
     if (term && ![`${c.firstName} ${c.lastName}`, c.email, c.company ?? '', c.status, ...c.tags]
       .some(v => v.toLowerCase().includes(term))) return false
     if (statusFilter.value.length && !statusFilter.value.includes(c.status)) return false
@@ -272,7 +322,7 @@ const withAllShown = computed(() => selectedWith(selected.value, filteredContact
 
 // Bulk export selected contacts
 function exportSelected() {
-  const rows = store.contacts.filter(c => selected.value.includes(c.id))
+  const rows = contacts.value.filter(c => selected.value.includes(c.id))
   downloadCsv('contacts-selected', rows, contactCsvColumns)
   toast.success('Contacts exported')
 }
@@ -339,7 +389,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
     <MpPageHeader
       eyebrow="Audiences · Contacts"
       title="Contacts"
-      :subtitle="`${store.contacts.length.toLocaleString()} total contacts · ${store.contacts.filter(c => c.status === 'Subscribed').length.toLocaleString()} subscribed`"
+      :subtitle="`${contacts.length.toLocaleString()} total ${contacts.length === 1 ? 'contact' : 'contacts'} · ${contacts.filter(c => c.status === 'Subscribed').length.toLocaleString()} subscribed`"
     >
       <template #actions>
         <v-btn variant="flat" prepend-icon="upload" class="text-none" @click="startImport" color="surface">Import</v-btn>
@@ -498,6 +548,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
             action-label="Add Contact"
             action-icon="plus"
             class="py-10"
+            @action="router.push({ name: 'CreateContact', params: { accountId } })"
           />
         </template>
       </v-data-table>
@@ -709,7 +760,10 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         </v-table>
 
         <MpAlert tone="info">
-          <strong>1,284</strong> rows detected · <strong>1,241</strong> valid · <strong>43</strong> skipped.
+          <template v-if="own">
+            <strong>{{ importRows?.length ?? 0 }}</strong> rows detected · <strong>{{ importValid.length }}</strong> valid · <strong>{{ (importRows?.length ?? 0) - importValid.length }}</strong> skipped.
+          </template>
+          <template v-else><strong>1,284</strong> rows detected · <strong>1,241</strong> valid · <strong>43</strong> skipped.</template>
           Importing into <strong>{{ importList }}</strong>.
         </MpAlert>
       </template>

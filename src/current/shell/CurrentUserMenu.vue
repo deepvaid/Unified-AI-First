@@ -8,17 +8,34 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { cur } from '../paths'
 import { SAMPLE_USER } from '../kit/seed'
+import { useTrialAccount } from '../kit/trialAccount'
+import { CURRENT_ACCOUNT_ID } from '../paths'
 
 const props = defineProps<{ accountId: string }>()
 const router = useRouter()
 const { mode, setMode } = useAppTheme()
 
-const ACCOUNTS = [
+const LIVE_ACCOUNTS = [
   { id: '2000290', name: 'MMC-MSC-MCC Scooter Village' },
   { id: '2002172', name: 'MRC QA 2026-Aug 001' },
   { id: '1400', name: 'Old Code Cloud-UAT 1400' },
   { id: '116000', name: 'Regular UID Cloud-UAT - 116000' },
 ]
+// An account someone signed up for is on screen as itself: its owner, its name, and a way to end the trial.
+const { account: trialAccount, running, exit } = useTrialAccount()
+// The switcher lists a running trial from the live accounts too, so there is a way back to it.
+const listed = computed(() => trialAccount.value ?? running.value)
+const accounts = computed(() => (listed.value ? [{ id: listed.value.id, name: listed.value.name }, ...LIVE_ACCOUNTS] : LIVE_ACCOUNTS))
+const user = computed(() => {
+  const owner = trialAccount.value?.owner
+  if (!trialAccount.value || !owner) return SAMPLE_USER
+  return { name: owner.name ?? trialAccount.value.name, email: owner.email, initials: initials(owner.name ?? trialAccount.value.name) }
+})
+function exitTrial() {
+  exit.value?.()
+  close()
+  void router.push(cur(`/accounts/${CURRENT_ACCOUNT_ID}/dashboard`))
+}
 // Where each row goes live (docs/current-app/specs/profile.md and the account pages' specs).
 const PERSONAL = computed(() => [
   { title: 'Profile', sub: 'View and edit your info', icon: 'user', to: cur('/profile') },
@@ -42,10 +59,10 @@ const HELP = [
 const open = ref(false)
 const switcherOpen = ref(false)
 const search = ref('')
-const account = computed(() => ACCOUNTS.find((a) => a.id === props.accountId) ?? { id: props.accountId, name: `Account ${props.accountId}` })
+const account = computed(() => accounts.value.find((a) => a.id === props.accountId) ?? { id: props.accountId, name: `Account ${props.accountId}` })
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
-  return ACCOUNTS.filter((a) => !q || a.name.toLowerCase().includes(q) || a.id.includes(q))
+  return accounts.value.filter((a) => !q || a.name.toLowerCase().includes(q) || a.id.includes(q))
 })
 const initials = (name: string) => name.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
@@ -78,7 +95,7 @@ function switchTo(id: string) {
   <v-menu v-model="open" location="bottom end" offset="8" :close-on-content-click="false" @update:model-value="(v: boolean) => !v && (switcherOpen = false)">
     <template #activator="{ props: menuProps }">
       <button v-bind="menuProps" type="button" class="cur-avatar" aria-label="Open user menu">
-        <span aria-hidden="true">{{ SAMPLE_USER.initials }}</span>
+        <span aria-hidden="true">{{ user.initials }}</span>
       </button>
     </template>
 
@@ -124,10 +141,10 @@ function switchTo(id: string) {
 
       <div class="cur-user-card cur-user-card--menu">
         <div class="cur-user-head">
-          <span class="cur-avatar cur-avatar--lg" aria-hidden="true">{{ SAMPLE_USER.initials }}</span>
+          <span class="cur-avatar cur-avatar--lg" aria-hidden="true">{{ user.initials }}</span>
           <div class="min-width-0">
-            <div class="cur-user-head__name">{{ SAMPLE_USER.name }}</div>
-            <div class="um-item__sub">{{ SAMPLE_USER.email }}</div>
+            <div class="cur-user-head__name">{{ user.name }}</div>
+            <div class="um-item__sub">{{ user.email }}</div>
           </div>
         </div>
         <div class="um-divider" />
@@ -182,6 +199,10 @@ function switchTo(id: string) {
         <div class="um-divider" />
 
         <div class="um-section um-section--last">
+          <button v-if="exit" type="button" class="um-item" @click="exitTrial">
+            <v-icon class="um-item__icon" size="20">door-open</v-icon>
+            <div class="um-item__body"><div class="um-item__title">Exit trial session</div><div class="um-item__sub">Removes this trial account</div></div>
+          </button>
           <button type="button" class="um-item" @click="close">
             <v-icon class="um-item__icon" size="20">log-out</v-icon>
             <div class="um-item__body"><div class="um-item__title">Sign Out</div></div>

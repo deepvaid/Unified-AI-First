@@ -20,6 +20,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { orderAddressProblems } from '@/commerce/orderEdits'
@@ -41,7 +42,8 @@ const editingId = computed(() => {
   return value ? Number(value) : null
 })
 const isEdit = computed(() => editingId.value !== null)
-const editingDraft = computed(() => isEdit.value ? store.draftOrders.find(d => d.id === editingId.value) : undefined)
+const { own, products, drafts, contacts } = useAccountRecords(accountId)
+const editingDraft = computed(() => isEdit.value ? drafts.value.find(d => d.id === editingId.value) : undefined)
 // An unknown draft id used to open an empty editable builder that would create a new draft on save.
 const notFound = computed(() => isEdit.value && !editingDraft.value)
 
@@ -61,6 +63,11 @@ const CONTACTS: SeedContact[] = [
   { name: 'Ava Miller', email: 'ava.miller@email.com', phone: '+1 (720) 555-0153', city: 'Denver, CO' },
 ]
 
+/** The account's own contacts where someone signed up for it; else the samples above. */
+const contactOptions = computed<SeedContact[]>(() => (own.value
+  ? contacts.value.map((c) => ({ name: `${c.firstName} ${c.lastName}`.trim() || c.email, email: c.email, phone: c.phone, city: c.location }))
+  : CONTACTS))
+
 const contactMode = ref<'search' | 'new'>('search')
 const selectedContact = ref<SeedContact | null>(null)
 const customer = ref('')
@@ -70,9 +77,11 @@ const salesChannel = ref('')
 // The demo stores take staff-keyed orders too: a draft raised on one becomes that store's order.
 const salesChannels = useSalesChannelsStore()
 const channelOptions = computed(() => [
-  ...SALES_CHANNELS,
+  // The first five are the demo company's: an account someone signed up for sells on its own stores.
+  ...(own.value ? [] : SALES_CHANNELS),
   ...salesChannels.webStoreChannels(accountId.value).filter(canApplyTheme).map((channel) => channel.name),
 ])
+if (own.value && !isEdit.value) salesChannel.value = channelOptions.value[0] ?? ''
 
 function onContactSelect(contact: SeedContact | null) {
   selectedContact.value = contact
@@ -274,7 +283,7 @@ onMounted(() => {
   email.value = draft.email
   phone.value = draft.phone
   salesChannel.value = draft.salesChannel
-  const match = CONTACTS.find(c => c.name === draft.customer)
+  const match = contactOptions.value.find(c => c.name === draft.customer)
   if (match) { selectedContact.value = match } else if (draft.customer) { contactMode.value = 'new' }
   lineItems.value = draft.lineItems.map(li => ({ ...li, id: ++lineSeq }))
   shippingAddress.value = draft.shippingAddress ? { ...draft.shippingAddress } : null
@@ -337,7 +346,7 @@ onMounted(() => {
             <v-autocomplete
               v-if="contactMode === 'search'"
               :model-value="selectedContact"
-              :items="CONTACTS"
+              :items="contactOptions"
               item-title="name"
               return-object
               label="Search existing contact"
@@ -411,7 +420,7 @@ onMounted(() => {
 
             <v-autocomplete
               :model-value="productSearch"
-              :items="store.products"
+              :items="products"
               item-title="name"
               return-object
               label="Search existing products by name or SKU"

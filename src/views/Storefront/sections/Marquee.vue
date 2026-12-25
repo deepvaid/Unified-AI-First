@@ -16,8 +16,10 @@ const props = defineProps<{ section: ThemeSection }>()
 
 const items = computed(() => blocksOf(props.section, 'marquee-item').map((block) => ({ id: block.id, text: text(block.settings, 'text') })).filter((item) => item.text))
 const solid = computed(() => text(props.section.settings, 'style') === 'Solid')
+/** A few short phrases are said again until they span a wide screen: the loop is only seamless when each half does. */
+const times = computed(() => Math.max(1, Math.ceil(12 / items.value.length)))
 /** About four seconds per phrase, so a short strip does not race. */
-const duration = computed(() => `${Math.max(16, items.value.length * 4)}s`)
+const duration = computed(() => `${items.value.length * times.value * 4}s`)
 
 /** Straight under the page's banner (an image banner), the strip runs along its foot with no gap. */
 const root = ref<HTMLElement | null>(null)
@@ -33,7 +35,7 @@ onUpdated(measure)
       <ul class="sfm__list">
         <li v-for="item in items" :key="item.id" class="sfm__item">{{ item.text }}</li>
       </ul>
-      <ul class="sfm__list sfm__list--copy" aria-hidden="true">
+      <ul v-for="copy in times * 2 - 1" :key="copy" class="sfm__list sfm__list--copy" aria-hidden="true">
         <li v-for="item in items" :key="item.id" class="sfm__item">{{ item.text }}</li>
       </ul>
     </div>
