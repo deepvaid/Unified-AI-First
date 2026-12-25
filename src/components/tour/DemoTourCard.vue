@@ -29,6 +29,8 @@ const props = withDefaults(defineProps<{
   first?: boolean
   /** The last step: the next button finishes the tour. */
   last?: boolean
+  /** The visitor left the step's page: the card says so and offers the way back to it. */
+  away?: boolean
 }>(), {
   count: '',
   side: '',
@@ -36,6 +38,7 @@ const props = withDefaults(defineProps<{
   small: false,
   first: false,
   last: false,
+  away: false,
 })
 
 const emit = defineEmits<{
@@ -44,6 +47,8 @@ const emit = defineEmits<{
   decline: []
   back: []
   next: []
+  /** The step's own page again, after going elsewhere. */
+  return: []
   /** Shrink to the pill (`true`) or open again. */
   resize: [small: boolean]
   /** End the tour: the card goes away. */
@@ -111,7 +116,7 @@ const announcement = computed(() => (props.mode === 'offer' ? '' : `${eyebrow.va
       </div>
 
       <p :id="titleId" class="demo-tour__title">{{ title }}</p>
-      <p :id="bodyId" class="demo-tour__body">{{ body }}</p>
+      <p :id="bodyId" class="demo-tour__body">{{ away && mode === 'step' ? 'You left this step’s page. Go back to it, or carry on with the next step.' : body }}</p>
       <p v-if="note" class="demo-tour__note">
         <v-icon size="16" aria-hidden="true">info</v-icon>
         <span>{{ note }}</span>
@@ -123,7 +128,8 @@ const announcement = computed(() => (props.mode === 'offer' ? '' : `${eyebrow.va
       </div>
 
       <div v-else-if="mode === 'step'" class="demo-tour__actions">
-        <v-btn variant="text" class="demo-tour__btn" :disabled="first" @click="emit('back')">Back</v-btn>
+        <v-btn v-if="away" variant="outlined" class="demo-tour__btn" @click="emit('return')">Return to this step</v-btn>
+        <v-btn v-else variant="text" class="demo-tour__btn" :disabled="first" @click="emit('back')">Back</v-btn>
         <v-btn color="primary" variant="flat" class="demo-tour__btn demo-tour__btn--main" @click="emit('next')">
           {{ last ? 'Finish' : 'Next' }}
         </v-btn>

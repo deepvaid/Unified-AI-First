@@ -6,6 +6,7 @@ import { useFormsStore, embedScriptFor, type AcquisitionForm } from '@/stores/us
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import FormThumb from '@/components/marketing/FormThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFolderSelect from '@/components/MpFolderSelect.vue'
@@ -134,8 +135,10 @@ function formatDate(iso: string) {
   })
 }
 
+const builderOf = (form: AcquisitionForm) => ({ name: 'FormBuilder', params: { accountId: accountId.value }, query: { formId: String(form.id) } })
+
 function editForm(form: AcquisitionForm) {
-  router.push({ name: 'FormBuilder', params: { accountId: accountId.value }, query: { formId: String(form.id) } })
+  router.push(builderOf(form))
 }
 
 function newForm() {
@@ -331,12 +334,18 @@ function doDuplicate(form: AcquisitionForm) {
         </template>
 
         <template #item.name="{ item }">
-          <button type="button" class="af-name" @click="editForm(item)">{{ item.name }}</button>
-          <!-- What has no room for its own column is said here. -->
-          <div v-if="!isVisible('builderType')" class="text-caption text-medium-emphasis">{{ item.builderType }}</div>
-          <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">Created {{ formatDate(item.createdAt) }}</div>
-          <div v-if="!isVisible('updated')" class="text-caption text-medium-emphasis">Updated {{ formatDate(item.updated) }}</div>
-          <v-switch v-if="!isVisible('enabled')" v-bind="statusSwitch(item)" class="af-status" @update:model-value="toggleEnabled(item)" />
+          <!-- A phone has no room for the picture beside all that is said here: it goes on top. -->
+          <div class="d-flex flex-column flex-sm-row align-start align-sm-center ga-2 ga-sm-3">
+            <FormThumb size="sm" :form="item" />
+            <div class="min-width-0">
+              <RouterLink :to="builderOf(item)" class="mp-link text-body-2 font-weight-medium text-break">{{ item.name }}</RouterLink>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('builderType')" class="text-caption text-medium-emphasis">{{ item.builderType }}</div>
+              <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">Created {{ formatDate(item.createdAt) }}</div>
+              <div v-if="!isVisible('updated')" class="text-caption text-medium-emphasis">Updated {{ formatDate(item.updated) }}</div>
+              <v-switch v-if="!isVisible('enabled')" v-bind="statusSwitch(item)" class="af-status" @update:model-value="toggleEnabled(item)" />
+            </div>
+          </div>
         </template>
 
         <template #item.builderType="{ item }">
@@ -455,13 +464,7 @@ function doDuplicate(form: AcquisitionForm) {
       :subtitle="previewForm?.name"
       size="md"
     >
-      <div v-if="previewForm" class="af-preview">
-        <p class="af-preview__headline">{{ previewForm.headline }}</p>
-        <p class="af-preview__body">Sign up to get email-only offers.</p>
-        <label class="af-preview__label" for="af-preview-email">Email</label>
-        <input id="af-preview-email" class="af-preview__input" type="email" disabled placeholder="you@example.com">
-        <span class="af-preview__button">{{ previewForm.buttonLabel }}</span>
-      </div>
+      <FormThumb v-if="previewForm" :form="previewForm" />
       <p class="text-body-2 text-medium-emphasis mb-0">
         A static representation of the form's content. Open the builder to change its design.
       </p>
@@ -501,17 +504,6 @@ function doDuplicate(form: AcquisitionForm) {
 </template>
 
 <style scoped>
-.af-name {
-  color: rgb(var(--v-theme-primary));
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-medium);
-  text-align: left;
-}
-
-.af-name:hover {
-  text-decoration: underline;
-}
-
 .af-status :deep(.v-label) {
   white-space: nowrap;
   font-size: var(--mp-fontSize-13);
@@ -535,52 +527,5 @@ function doDuplicate(form: AcquisitionForm) {
   color: var(--on-surface);
   white-space: pre-wrap;
   word-break: break-all;
-}
-
-.af-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-8);
-  padding: var(--mp-component-card-paddingSpacious);
-  border: 1px solid rgb(var(--v-border-color), var(--v-border-opacity));
-  border-radius: var(--mp-component-card-radius);
-  text-align: center;
-}
-
-.af-preview__headline {
-  margin: 0;
-  font-size: var(--mp-fontSize-20);
-  font-weight: var(--mp-fontWeight-semibold);
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.af-preview__body {
-  margin: 0;
-  font-size: var(--mp-fontSize-14);
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.af-preview__label {
-  font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-medium);
-  color: rgb(var(--v-theme-on-surface-variant));
-  text-align: left;
-}
-
-.af-preview__input {
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border: 1px solid rgb(var(--v-border-color), var(--v-border-opacity));
-  border-radius: var(--mp-component-input-radius);
-  background: rgb(var(--v-theme-surface));
-  font-size: var(--mp-fontSize-14);
-}
-
-.af-preview__button {
-  padding: var(--mp-space-10) var(--mp-space-16);
-  border-radius: var(--mp-component-button-radius);
-  background: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-primary));
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-medium);
 }
 </style>

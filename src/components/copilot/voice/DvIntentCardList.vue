@@ -7,6 +7,7 @@ import DvSegmentCard from '../DvSegmentCard.vue'
 import DvInsightCard from '../DvInsightCard.vue'
 import DvPlaceCard from '../DvPlaceCard.vue'
 import DvTourListCard from '../DvTourListCard.vue'
+import DvJobCard from '../DvJobCard.vue'
 import type { DvCardDescriptor } from '@/composables/useDaVinciIntents'
 import { useCopilotStore } from '@/stores/useCopilot'
 
@@ -30,7 +31,15 @@ function onAction(card: DvCardDescriptor, action: string) {
     <template v-for="(card, i) in cards" :key="`${card.type}-${i}`">
       <DvCampaignCard
         v-if="card.type === 'campaign'"
-        v-bind="card.props"
+        :name="card.props.name"
+        :subject="card.props.subject"
+        :audience="card.props.audience"
+        :audience-size="card.props.audienceSize"
+        :send-time="card.props.sendTime"
+        :channel="card.props.channel"
+        :status="card.props.status"
+        :draft-id="card.props.draftId"
+        :remaining="card.props.remaining"
         @review="onAction(card, 'review-draft')"
         @change="onAction(card, 'change-brief')"
       />
@@ -71,6 +80,13 @@ function onAction(card: DvCardDescriptor, action: string) {
         v-else-if="card.type === 'tours'"
         :tours="card.props.tours"
         @start="onAction(card, `tour:${$event}`)"
+      />
+      <DvJobCard
+        v-else-if="card.type === 'job'"
+        v-bind="card.props"
+        @confirm="onAction(card, 'confirm')"
+        @undo="onAction(card, 'undo')"
+        @open="onAction(card, `job:${JSON.stringify($event)}`)"
       />
     </template>
   </div>

@@ -378,24 +378,24 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
    */
   const relationalTargets = ref<string[]>([
     'api_event_table', 'lapsed_buyers', 'vip_customers', 'benchmark_contacts',
-    'customer_database', 'dev_test', 'email_table', 'har_table1', 'har_table2',
-    'maropost_users', 'rt11754996906544', 'rt21754996906544', 'rt21759302244211',
-    'r_table1751525262863', 'sendabletable', 'sk_table', 'table_multi_columns',
-    'ub1_copy1', 'uday_test', 'uday_test_copy', 'uid_uat_testing_116000_email',
+    'customer_database', 'store_pickups', 'email_table', 'loyalty_points', 'loyalty_ledger',
+    'maropost_users', 'ebike_orders', 'ebike_owners', 'new_subscribers',
+    'service_bookings', 'newsletter_sendable', 'sku_reference', 'contact_preferences',
+    'repeat_buyers', 'warranties', 'warranty_expiring', 'email_ids',
   ])
 
-  // Mirrors the source account's ten rows (eight kept): the `cy_sql_qry*` machine
-  // names, the records mix of 0 / 1 / 3 / null, and one failed run so the Status
-  // column has something to say beyond "Success".
+  // Shaped like the source account's rows, under the shop's own names: the records mix
+  // of 0 / 1 / 3 / null, and one failed run so the Status column has something to say
+  // beyond "Success".
   const queries = ref<SqlQuery[]>([
     { id: 15, name: 'vip_customers', targets: ['vip_customers'], updateType: 'Overwrite', query: 'Select * from customers_vip', records: 1, createdAt: '2026-01-05T02:42:46', updatedAt: '2026-01-05T02:42:46', failedAt: null },
     { id: 14, name: 'lapsed_buyers', targets: ['lapsed_buyers'], updateType: 'Overwrite', query: 'Select * From customers_lapsed', records: 0, createdAt: '2026-01-02T22:15:03', updatedAt: '2026-01-02T22:15:03', failedAt: null },
-    { id: 12, name: 'cy_sql_qry1759302244211', targets: ['rt21759302244211'], updateType: 'Append', query: 'Select * from rt11759302244211', records: 0, createdAt: '2025-10-01T05:04:11', updatedAt: '2025-10-01T05:04:11', failedAt: null },
-    { id: 8, name: 'cy_sql_qry1754996906544', targets: ['rt21754996906544'], updateType: 'Append', query: 'Select * from rt11754996906544', records: 0, createdAt: '2025-08-12T09:48:29', updatedAt: '2025-08-12T09:48:29', failedAt: null },
-    { id: 7, name: 'cy_sql_qry1752578912307', targets: [], updateType: 'Append', query: 'Select * from rt11752578912307', records: 0, createdAt: '2025-07-15T11:28:34', updatedAt: '2025-07-15T11:28:34', failedAt: null },
-    { id: 3, name: 'ubquery', targets: ['ub1_copy1'], updateType: 'Overwrite', query: 'SELECT * FROM ub1;', records: 3, createdAt: '2025-06-17T14:06:52', updatedAt: '2026-02-11T08:19:40', failedAt: null },
-    { id: 2, name: 'har_query1', targets: ['har_table1'], updateType: 'Append', query: 'select * from har_table2', records: 0, createdAt: '2022-05-16T11:02:47', updatedAt: '2026-02-18T04:31:09', failedAt: '2026-02-18T04:31:09' },
-    { id: 1, name: 'uday_sql_query', targets: ['uday_test_copy'], updateType: 'Append', query: 'select * from uday_test', records: null, createdAt: '2022-05-16T09:14:02', updatedAt: '2022-05-16T09:14:02', failedAt: null },
+    { id: 12, name: 'new_subscribers_daily', targets: ['new_subscribers'], updateType: 'Append', query: 'Select * from signups_today', records: 0, createdAt: '2025-10-01T05:04:11', updatedAt: '2025-10-01T05:04:11', failedAt: null },
+    { id: 8, name: 'ebike_owners', targets: ['ebike_owners'], updateType: 'Append', query: 'Select * from ebike_orders', records: 0, createdAt: '2025-08-12T09:48:29', updatedAt: '2025-08-12T09:48:29', failedAt: null },
+    { id: 7, name: 'store_visits_weekly', targets: [], updateType: 'Append', query: 'Select * from store_visits', records: 0, createdAt: '2025-07-15T11:28:34', updatedAt: '2025-07-15T11:28:34', failedAt: null },
+    { id: 3, name: 'repeat_buyers', targets: ['repeat_buyers'], updateType: 'Overwrite', query: 'SELECT * FROM orders_by_customer;', records: 3, createdAt: '2025-06-17T14:06:52', updatedAt: '2026-02-11T08:19:40', failedAt: null },
+    { id: 2, name: 'loyalty_points', targets: ['loyalty_points'], updateType: 'Append', query: 'select * from loyalty_ledger', records: 0, createdAt: '2022-05-16T11:02:47', updatedAt: '2026-02-18T04:31:09', failedAt: '2026-02-18T04:31:09' },
+    { id: 1, name: 'warranty_expiring', targets: ['warranty_expiring'], updateType: 'Append', query: 'select * from warranties', records: null, createdAt: '2022-05-16T09:14:02', updatedAt: '2022-05-16T09:14:02', failedAt: null },
   ])
 
   function addQuery(input: Omit<SqlQuery, 'id' | 'records' | 'createdAt' | 'updatedAt' | 'failedAt'>): SqlQuery {

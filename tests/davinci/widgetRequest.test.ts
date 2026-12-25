@@ -180,3 +180,14 @@ test('namesOnlyMetric: the prompt is the metric\'s name and nothing else', () =>
     assert.equal(names(no), false, no)
   }
 })
+
+test('a chart of one part of the business says what it leaves in', () => {
+  const note = (prompt: string) => resolveWidgetRequest(prompt, ALL_METRICS, { dashboardRange: 'last_30_days' })?.note ?? null
+  for (const [prompt, says] of [
+    ['Show Amazon revenue as a chart', /counts every sales channel, not only orders from Amazon/],
+    ['Make a chart of revenue from VIP customers', /counts all customers, not only VIP customers/],
+    ['Show revenue for November as a line chart', /date range \(Last 30 days\), not November/],
+    ['Show me a chart of tickets by agent', /isn't broken down by agent/],
+  ] as const) assert.match(note(prompt) ?? 'no note', says, prompt)
+  for (const prompt of ['Show revenue by channel as a chart', 'Show revenue as a line chart', 'Create a revenue by channel widget']) assert.equal(note(prompt), null, prompt)
+})

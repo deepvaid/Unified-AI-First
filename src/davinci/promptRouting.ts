@@ -9,13 +9,18 @@
 
 import type { DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
 import type { DashboardDatePreset } from '../stores/dashboards/types.ts'
+import { namesProductKind } from '../composables/useCatalogGenerator.ts'
 import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
-import { matchPlaces } from './places.ts'
+import { isSignOff } from './phrases.ts'
+import { moneyAsked } from './moneyAsked.ts'
+import { matchPlaces, placesAsked } from './places.ts'
+import { jobAsked, type JobAsk } from './jobs/ask.ts'
+import { NAMES_DATES } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
-export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'fallback'
+export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'job' | 'fallback'
 
 // ── Question shapes ──────────────────────────────────────────────────────────
 
@@ -74,7 +79,21 @@ const CAMPAIGN_B = /send .*(?:email|campaign)|email .*(?:blast|campaign)/
 // "campaign revenue", "campaign performance" — here "campaign" is part of a METRIC's name, not the thing to create.
 const CAMPAIGN_METRIC = /\bcampaigns?\s+(?:revenue|sales|performance|sends?|opens?|clicks?|results?|stats?|analytics|report|metrics?|roi|conversions?|orders?)\b/g
 const ENGINE = /\brecommendation(?:s)?\s+(?:engine|widget|type)\b|which\s+(?:recommendation|engine)|\bengine\b.*\b(?:use|pick|choose|recommend)\b|shoppers\s+(?:should\s+)?see/
-const PRODUCT = /\b(?:add|create|draft|write)\b.*\b(?:product|item|sku)\b|\bproduct description\b/
+const PRODUCT = /\b(?:add|create|draft|write)\b.*\b(?:product|item|sku)\b|\bproduct description\b|\b(?:write|draft|create|rewrite|improve)\b.*\bdescriptions? (?:for|of)\b/
+/** The name a product is given: "called Photo Finish" adds no photo. */
+const NAMED = /\b(?:called|named|titled)\b.*$/
+/** "Add a men's trail running shoe": a thing to sell, named by its kind, without the word "product". */
+const ADDS_A_THING = /^(?:please |can you |could you |i want to |i'd like to )?(?:add|create|draft|list|sell) (?:an?|some|new|the|my) /
+/** What is made or changed is something else: "add a photo to the mug", "create a shoe sale", "write a job description". */
+const NOT_A_PRODUCT = /\b(?:sales?|giveaways?|surveys?|quiz(?:zes)?|photos?|pictures?|images?|videos?|options?|banners?|events?|contests?|competitions?|reviews?|policy|policies|blogs?)\b|\bjob descriptions?\b|\bto (?:the|my|our|a|this|that) (?!(?:store|shop|catalog(?:ue)?|products?|inventory|website|site|range|line)\b)/
+/** "A description for my store", "for the About page": text about the shop, which no product has. */
+const DESCRIBES_THE_SHOP = /\bdescriptions? (?:for|of) (?:(?:my|the|our|this|a|an) )?(?:(?:online|web|new) )?(?:store|shop|website|site|company|business|brand|team|[\w-]+ page|categor(?:y|ies)|collections?|segments?)\b/
+const isProductAsk = (t: string): boolean => !NOT_A_PRODUCT.test(t.replace(NAMED, ' ')) && !DESCRIBES_THE_SHOP.test(t) && (PRODUCT.test(t) || (ADDS_A_THING.test(t) && !/\b(?:segments?|audiences?|campaigns?|journeys?|automations?|coupons?|discounts?|contacts?|customers?|orders?|users?|pages?|forms?|lists?|tags?|widgets?|charts?|tables?)\b/.test(t) && namesProductKind(t)))
+/** A product to ADD, not a text about one: "Add a product called Trail Lamp", and not "Write a product description for…". */
+export const asksForNewProduct = (text: string): boolean => {
+  const t = prepare(text)
+  return classifyIntent(text) === 'product' && !/\bdescriptions?\b/.test(t)
+}
 // "Draft an email announcing our new product" is email copy, not a product description.
 const NOT_PRODUCT_COPY = /\b(?:email|newsletter|campaign|sms|blog|post|announcement)\b/
 /**
@@ -102,7 +121,12 @@ const REVENUE_STATUS = /\b(?:how(?:'s| is| are| was| were| did| has| have| does|
 const REVENUE_PERIOD = /\b(?:today|yesterday|so far|to date|this (?:week|month|quarter|year)|(?:last|past) (?:week|month|quarter|year|\d+ days?)|mtd|ytd|wtd|black friday|cyber monday)\b/
 /** "Revenue in November", "sales since 1 December". */
 const REVENUE_MONTH = new RegExp(`\\b(?:in|during|for|since|on|between|from) (?:the month of )?(?:\\d{1,2}(?:st|nd|rd|th)? )?${MONTH}`)
-const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|my (?:store|shop|business))\b/
+const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|(?:my|our|the) (?:online |web |main )?(?:store|shop|stores|shops|business|website|site)|amazon|e-?bay|instagram)\b[^.]*\b(?:ma(?:ke|de)|making|sell|sold|selling|earn(?:ed|ing)?|t(?:ake|ook|aken)|taking|br(?:ing|ought)|bringing|gross(?:ed)?|do|done|doing)\b/
+/** A figure of the Profit report, asked for as one: "how much did we spend on ads", "net revenue this week". */
+const ASKS_FIGURE = /\bhow (?:much|many)\b|\bwhat(?:'s| is| are| was| were| did)\b|\bhow(?:'s| is| was| are)\b|\b(?:show|tell|give) me\b|^(?:my |our |the |total )?(?:net|profit|refunds|ad spend|fees)\b/
+/** "How many orders did we get today?": counted with the revenue. Orders in a state ("waiting to be shipped") are another count. */
+const ORDER_COUNT = /\b(?:how many|number of) (?:new )?(?:orders|sales)\b/
+const ORDER_STATE = /\b(?:wait(?:ing)?|await(?:ing)?|pending|open|unfulfilled|unshipped|ship(?:ped)?|sent|send|deliver(?:ed)?|return(?:s|ed)?|refund(?:s|ed)?|cancel(?:led|ed)?|unpaid|paid|draft|need|by|per|each)\b/
 const ADVICE = /\b(?:increase|improve|boost|grow|raise|drive|lift|double|maximi[sz]e|optimi[sz]e|strateg(?:y|ies)|ideas?|tips?|advice|should|ways? to|how (?:can|do|could|would|should) (?:i|we)|help me|get more|more (?:sales|revenue))\b/
 const CONTENT = /\b(?:draft|write|compose|email|newsletter|post|copy|subject line|campaign|promo|announcement|blog)\b/
 /** Writing requests that merely mention a metric ("Draft a sales email…") are not widget asks. */
@@ -121,16 +145,28 @@ export const DIAGNOSTIC = /\b(?:drop(?:ped|ping)?|fell|fall(?:ing|en)?|declin(?:
 function isRevenueStatus(t: string): boolean {
   if (DIAGNOSTIC.test(t) || ADVICE.test(t)) return false
   if (HOW_MUCH.test(t)) return true
-  return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t))
+  if (ORDER_COUNT.test(t)) return !ORDER_STATE.test(t)
+  return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t))
+}
+
+/** "How much did we refund last month?": answered with that figure, never with revenue. */
+function isMoneyStatus(t: string, text: string): boolean {
+  // Names are read with their capitals.
+  if (!moneyAsked(text) || DIAGNOSTIC.test(t) || ADVICE.test(t) || CONTENT.test(t)) return false
+  return ASKS_FIGURE.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t)
 }
 
 const SEGMENT_NOUN = /\b(?:segments?|audiences?|cohorts?|group of)\b|\b(?:vip|loyal|best|top) (?:customers?|buyers?|shoppers?|subscribers?)\b/
+/** "Find people who opened an email", "I want a list of customers who bought twice": a segment without the word. */
+const PEOPLE_WHO = /\b(?:people|customers|contacts|subscribers|shoppers|buyers|everyone|anyone) (?:who|that|with)\b/
 const SEGMENT_VERB = /\b(?:build|create|make|set ?up|define|save|start|draft|generate|want|need|find|list|show)\b/
 /** A making verb with a segment as its object, close by — "create a segment of…", "build an audience for…". */
 const SEGMENT_MAKE = /\b(?:build|create|make|set ?up|define|save|draft|generate)\b[^.]{0,30}\b(?:segments?|audiences?|cohorts?)\b/
-const isSegmentCreate = (t: string): boolean => SEGMENT_NOUN.test(t) && SEGMENT_VERB.test(t) && !isQuestion(t)
+/** "Create a segment of people who clicked my last campaign", "… for my Black Friday campaign": the segment is what is made. */
+const SEGMENT_FIRST = /^(?:(?:please|now|then)\s+)*(?:(?:can|could|would|will) (?:you|u)\s+)?(?:please\s+)?(?:(?:i(?:'d| would)? (?:want|need|like)(?: to)?|let'?s)\s+)?(?:(?:build|create|make|set ?up|define|save|draft|generate|need|want)\s+)?(?:me\s+)?(?:an?|the|my|new|another)\s+(?:(?!campaign|newsletter|promo)[\w-]+\s+){0,3}(?:segments?|audiences?|cohorts?)\b(?!\s+(?:campaign|newsletter))/
+const isSegmentCreate = (t: string): boolean => (SEGMENT_NOUN.test(t) || (PEOPLE_WHO.test(t) && !CONTENT.test(t.replace(/\b(?:an? )?e-?mails?\b/g, '')))) && SEGMENT_VERB.test(t) && !isQuestion(t)
 
-export function classifyIntent(text: string): DvIntentKind {
+export function classifyIntent(text: string): Exclude<DvIntentKind, 'job'> {
   const t = prepare(text)
   if (isExplainQuestion(t)) return 'fallback'
 
@@ -143,9 +179,11 @@ export function classifyIntent(text: string): DvIntentKind {
   // advisor, not briefs for the campaign wizard.
   // Any question ("What time should I send my campaign?", "Do I need a campaign for Black Friday?")
   // wants an answer, not a wizard.
-  const isReviewQuestion = REVIEW_QUESTION.test(t)
+  // Read outside what describes people: "customers who did not buy" and "people who were inactive" ask nothing.
+  const isReviewQuestion = REVIEW_QUESTION.test(t.replace(/\b(?:who|whose|that (?:have|has|had|did|were|was|are))\b.*$/, ' '))
   const howTo = isHowTo(t)
   const asksForAnswer = isQuestion(t) || isNotABrief(t)
+  if (SEGMENT_FIRST.test(t) && !asksForAnswer && !howTo) return 'segment'
   const forCampaign = t.replace(CAMPAIGN_METRIC, ' ')
   if (!isReviewQuestion && !howTo && !asksForAnswer && asksToMake(t) && (CAMPAIGN_A.test(forCampaign) || CAMPAIGN_B.test(forCampaign))) return 'campaign'
 
@@ -156,8 +194,8 @@ export function classifyIntent(text: string): DvIntentKind {
   if (asksToCreate && JOURNEY_GOAL.test(t) && !SEGMENT_MAKE.test(t)) return 'journey'
 
   if (ENGINE.test(t)) return 'engine'
-  if (!isReviewQuestion && !howTo && !asksForAnswer && PRODUCT.test(t) && !NOT_PRODUCT_COPY.test(t)) return 'product'
-  if (isRevenueStatus(t)) return 'revenue'
+  if (!isReviewQuestion && !howTo && !asksForAnswer && isProductAsk(t) && !NOT_PRODUCT_COPY.test(t)) return 'product'
+  if (isRevenueStatus(t) || isMoneyStatus(t, text)) return 'revenue'
   if (!isReviewQuestion && isSegmentCreate(t)) return 'segment'
   return 'fallback'
 }
@@ -201,6 +239,8 @@ function breakdownBeatsIntent(intent: DvIntentKind, t: string): boolean {
   return intent === 'segment' && !asksToMake(t)
 }
 
+const REMOVES_WIDGET = /^(?:(?:please|can you|could you|i want to|i'd like to|now)\s+)*(?:remove|delete|hide|get rid of|take (?:off|down|away)|take)\b(?=.*\b(?:widgets?|charts?|graphs?|tiles?|kpis?|(?:off|from) (?:my|the|this) dashboard)\b)(?!.*\bto (?:my|the) )/
+
 // ── Lane decision ────────────────────────────────────────────────────────────
 
 export interface RouteContext {
@@ -214,9 +254,11 @@ export interface RouteContext {
 export type RouteDecision =
   | { lane: 'widget'; resolution: WidgetResolution }
   | { lane: 'widget-hint' }
-  | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback'> }
+  | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback' | 'job'> }
+  /** Something to look up or do in the account (src/davinci/jobs/ask.ts). */
+  | { lane: 'job'; ask: JobAsk }
   /** The way to a page: one place id, or the two that fit as well as each other (src/davinci/places.ts). */
-  | { lane: 'navigate'; places: string[] }
+  | { lane: 'navigate'; places: string[]; /** What Da Vinci cannot do itself, said before the way there. */ cannot?: string }
   /** A guided tour: the one the request names, or `null` for "show me around" (all of them are offered). */
   | { lane: 'tour'; tour: TourId | null }
   | { lane: 'gemini' }
@@ -228,15 +270,39 @@ export type RouteDecision =
  * can be given, and is offered the page only when they have nothing.
  */
 export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
+  // A chart word used to be enough: "Remove the revenue chart" was answered with one more revenue chart.
+  if (REMOVES_WIDGET.test(prepare(text))) {
+    return { lane: 'navigate', places: ['dashboards/home'], cannot: 'I can’t take a widget off a dashboard. There, open the widget’s menu and choose Remove.' }
+  }
+  const ask = jobAsked(text, new Date())
+  // An order is only looked up when nothing is to be made or drawn: "a segment of the customers in order 1042".
+  if (ask && (ask.job !== 'find-order' || (classifyIntent(text) === 'fallback' && visualAsk(text) === 'none'))) return { lane: 'job', ask }
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
   const way = asksTheWay(text)
-  const places = way ? matchPlaces(text).map((place) => place.id) : []
-  if (way === 'hard' && places.length) return { lane: 'navigate', places }
+  const places = way ? placesAsked(text).map((place) => place.id) : []
+  // "Show me the Sales Orders page", "open sales report": a page asked for as a page, whatever its name also means.
+  const asPage = way === 'soft' && AS_A_PAGE.test(prepare(text))
+  if ((way === 'hard' || asPage) && places.length) return { lane: 'navigate', places }
 
   const decision = answerHere(text, ctx)
-  return places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint') ? { lane: 'navigate', places } : decision
+  if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
+  // A chart that can't be drawn, of something that has a page: "Show profit by channel".
+  if (decision.lane === 'widget-hint' && !/\b(?:add|put|pin|create|make|build)\b/.test(prepare(text))) {
+    const page = matchPlaces(text).map((place) => place.id)
+    if (page.length === 1) return { lane: 'navigate', places: page }
+  }
+  return decision
 }
+
+/** While a product is being drafted: a question, the way to a page, a tour or a thank-you, which is not about the draft. */
+export function isAside(text: string): boolean {
+  const t = prepare(text)
+  if (/^(?:how|what) about\b/.test(t)) return false // "How about a funnier tone?"
+  return !!jobAsked(text, new Date()) || !!tourAsked(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
+}
+
+const AS_A_PAGE = /\b(?:page|screen|settings)\b|\blist$|^open\b.*\breports?$/
 
 /** The lanes that answer in the conversation itself: a widget draft, a canned intent, or the advisor. */
 function answerHere(text: string, ctx: RouteContext): RouteDecision {

@@ -8,6 +8,7 @@ import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { isEditable, isWaiting, sendProgress, usesContent } from '@/marketing/campaignRules'
+import { sampleCampaignContentId } from '@/marketing/sampleEmails'
 import { isCampaign, isJourney, type WithFlow } from '@/marketing/storage'
 import { activationBlocker } from '@/composables/useFlowTree'
 import { demoSlot } from '@/storefront/demoStorage'
@@ -130,6 +131,8 @@ export interface Campaign {
   storeChannelId?: string
   /** When it started going out, for one sent or scheduled here (`sendProgress`). */
   sentAt?: string
+  /** The email a sample sends: it has no configuration to name one. `campaignContentIds` reads either. */
+  contentId?: number
 }
 
 export type JourneyStatus = 'Active' | 'Paused' | 'Draft'
@@ -169,6 +172,12 @@ function inSeason(seeded: Campaign[], today: Date = new Date()): Campaign[] {
         : lastOccurrence(campaign.sentDate, today)
     return { ...campaign, sentDate, name: campaign.name.replace(/\b20\d\d\b/, sentDate.slice(0, 4)) }
   })
+}
+
+/** The email contents a campaign sends: one, one for each split group, or none chosen yet. */
+export function campaignContentIds({ config, contentId }: Pick<Campaign, 'config' | 'contentId'>): number[] {
+  const ids = config ? (config.splitGroups?.length ? config.splitGroups.map((group) => group.contentId) : [config.contentId]) : [contentId]
+  return [...new Set(ids.filter((id): id is number => typeof id === 'number'))]
 }
 
 export const useCampaignsStore = defineStore('campaigns', () => {
@@ -224,7 +233,10 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 104, name: 'Holiday Ride List — Our Riders\' Favorites', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-11-18', listName: 'Master Subscriber List', metrics: { sent: 45180, opens: 19870, clicks: 6390, unsubscribes: 149, revenue: 48260.25 } },
     { id: 105, name: 'VIP Thank-You — First Look at the New Year', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-12-10', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 281, clicks: 121, unsubscribes: 1, revenue: 9840.00 } },
     { id: 106, name: 'Last Order Dates for Holiday Delivery', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-12-16', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 20260, clicks: 6870, unsubscribes: 137, revenue: 58120.75 } },
-  ])
+  ]).map((campaign) => {
+    const contentId = sampleCampaignContentId(campaign.id)
+    return contentId ? { ...campaign, contentId } : campaign
+  })
   const campaigns = ref<Campaign[]>([])
 
   // ── Emails that announce a store's campaign ──────────────────────────
@@ -317,9 +329,12 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     if (campaign && isWaiting(campaign.status)) backToDraft(campaign)
   }
 
-  /** The scheduled and recurring campaigns that send one of these contents. */
-  const waitingWithContent = (contentIds: number[]): Campaign[] =>
-    campaigns.value.filter((c) => isWaiting(c.status) && !!c.config && usesContent(c.config, contentIds))
+  /** The campaigns that send one of these contents. */
+  const campaignsWithContent = (contentIds: number[]): Campaign[] =>
+    campaigns.value.filter((c) => (c.config ? usesContent(c.config, contentIds) : c.contentId !== undefined && contentIds.includes(c.contentId)))
+
+  /** The scheduled and recurring ones among them. */
+  const waitingWithContent = (contentIds: number[]): Campaign[] => campaignsWithContent(contentIds).filter((c) => isWaiting(c.status))
 
   /** Stops the campaigns whose content is being deleted: they can't go out without it. */
   function pauseWithoutContent(contentIds: number[]) {
@@ -374,13 +389,15 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     if (campaign) campaign.folderId = folderId
   }
 
-  function duplicateCampaign(id: number) {
+  /** Returns the copy's id. */
+  function duplicateCampaign(id: number): number | undefined {
     const original = campaigns.value.find(c => c.id === id)
-    if (!original) return
+    if (!original) return undefined
     const index = campaigns.value.findIndex(c => c.id === id)
+    const copyId = newCampaignId()
     campaigns.value.splice(index + 1, 0, {
       ...original,
-      id: newCampaignId(),
+      id: copyId,
       name: `${original.name} (Copy)`,
       status: 'Draft',
       sentDate: null,
@@ -388,6 +405,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       config: original.config && { ...original.config, name: `${original.name} (Copy)` },
       metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 },
     })
+    return copyId
   }
 
   function deleteCampaigns(ids: number[]) {
@@ -520,7 +538,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   }
 
   return {
-    campaigns, createCampaign, updateCampaignDraft, pauseCampaign, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
+    campaigns, sampleCampaigns, createCampaign, updateCampaignDraft, pauseCampaign, campaignsWithContent, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
     journeys, journeyFlows, getFlow, createJourney, setJourneyStatus,
     saveJourneyFlow, duplicateJourney, deleteJourney,
   }

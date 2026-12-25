@@ -185,9 +185,12 @@ function criterionName(c: StoredCriterion): { label: string; window: string } {
 }
 
 /** A name from its first two criteria: "Ordered twice · 60 days", "Opened email 3 times + Ordered twice · 30 days". */
-function nameOf(rule: StoredRule): Pick<SegmentSpec, 'name' | 'spokenName'> {
-  const parts = rule.criteria.slice(0, 2).map(criterionName)
-  const more = rule.criteria.length > 2 ? ` + ${rule.criteria.length - 2} more` : ''
+function nameOf(rule: StoredRule, t: string): Pick<SegmentSpec, 'name' | 'spokenName'> {
+  // "Ordered at least once" beside "no orders in 90 days" only says who can have stopped ordering.
+  const lapsed = rule.connector === 'AND' && rule.criteria.some((c) => isOrders(c) && notInThePast(c))
+  const told = lapsed ? rule.criteria.filter((c) => !isEver(c)) : rule.criteria
+  const parts = told.slice(0, 2).map((c) => (c.field === 'RFM Group' && /\bvips?\b|\bloyal\b/.test(t) ? { label: KIND_NAME.vip, window: '' } : criterionName(c)))
+  const more = told.length > 2 ? ` + ${told.length - 2} more` : ''
   const sign = rule.connector === 'OR' ? ' or ' : ' + '
   const oneWindow = parts.every((p) => p.window === parts[0]!.window) ? parts[0]!.window : null
   const dotted = (label: string, window: string) => (window ? `${label} · ${window}` : label)
@@ -203,14 +206,26 @@ function nameOf(rule: StoredRule): Pick<SegmentSpec, 'name' | 'spokenName'> {
 /** "Hey Da Vinci, can you build me…": how it is asked for, not who is in it. */
 const ASKING = /^(?:(?:hey|hi|hello|ok|okay|so|well)\b[,.!]?\s+)*(?:da ?vinci\b[,:!]?\s+)?(?:(?:please|kindly)\s+)?(?:(?:can|could|would|will) (?:you|u)\s+)?(?:(?:i(?:'d| would)? (?:want|need|like)(?: to)?|let'?s)\s+)?(?:(?:please|help me)\s+)?(?:(?:build|create|make|set ?up|define|save|start|draft|generate|find|list|show|give)\b\s*)?/i
 
+/** `named "Big Spenders"`, "called Winter buyers of people who…", "and call it Big Spenders". */
+const NAME_QUOTED = /[,;]?\s*(?:\band\s+)?\b(?:named|called|titled|(?:name|call) it)\s+["“']([^"“”]+?)["”']/i
+const NAME_PLAIN = /[,;]?\s*(?:\band\s+)?\b(?:named|called|titled|(?:name|call) it)\s+((?:(?!(?:for|of|with|from|who|that|containing|including)\b)[\w&'-]+\s*)+)/i
+
+/** The name a request gives its segment, and the request without it. */
+function nameGiven(text: string): { name: string | null; rest: string } {
+  const found = NAME_QUOTED.exec(text) ?? NAME_PLAIN.exec(text)
+  const name = found?.[1]?.trim().replace(/[.,]+$/, '')
+  return name ? { name, rest: text.replace(found![0], ' ') } : { name: null, rest: text }
+}
+
 /** The segment `text` asks for, and what in it is not used. */
 export function segmentSpecFor(text: string, today: Date = new Date()): Pick<SegmentAnswer, 'spec' | 'unused'> {
-  const { rule, unused } = readDescription(text.replace(/[’‘]/g, "'").trim().replace(ASKING, ''), today)
+  const given = nameGiven(text.replace(/[’‘]/g, "'").trim())
+  const { rule, unused } = readDescription(given.rest.replace(ASKING, ''), today)
   if (!rule) return { spec: null, unused }
   const t = text.toLowerCase()
   const kind = kindOf(rule, t)
-  let names = nameOf(rule)
-  if (kind) {
+  let names = given.name ? { name: given.name, spokenName: given.name } : nameOf(rule, t)
+  if (kind && !given.name) {
     const buyers = kind.kind === 'new' && /\bnew (?:customers?|buyers?|shoppers?)\b/.test(t)
     const over = kind.amount && kind.amount !== '500' ? ` · over ${money(kind.amount)}` : ''
     const spokenName = buyers ? 'New customers' : KIND_NAME[kind.kind]
@@ -261,8 +276,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 /**
  * The segment a request means, measured against the segments the account already has: the same segment
- * if it exists (its real count), else an estimate scaled from its nearest relative, else the count the
- * builder gives those rules. `audience` is who a segment is cut from: the subscribed contacts.
+ * if it exists (its real count), else an estimate from its conditions, each scaled from its nearest relative or
+ * counted as the builder counts it. `audience` is who a segment is cut from: the subscribed contacts.
  */
 export function answerSegmentRequest(text: string, existing: ExistingSegment[], audience: number, today: Date = new Date()): SegmentAnswer {
   const { spec, unused } = segmentSpecFor(text, today)
@@ -279,13 +294,52 @@ export function answerSegmentRequest(text: string, existing: ExistingSegment[], 
         return true
       })
   if (same) return { spec, unused, existing: same, size: same.count }
+  const [rule] = spec.model.rules
+  const parts = partsOf(rule!).map((criteria) => partSize({ connector: 'AND', criteria }, text.toLowerCase(), existing, audience))
+  return { spec, unused, existing: null, size: roundToTen(together(parts, rule!.connector, audience)) }
+}
 
-  // A relative with another window: "Lapsed 90 Days" tells us roughly how many lapse in 60.
-  const relative = relatives.find((segment) => spec.days != null && daysIn(segment) != null)
-  if (relative && kind && spec.days != null) {
-    const ratio = spec.days / daysIn(relative)!
-    const factor = SHRINKS_WITH_WINDOW.includes(kind) ? clamp(1 / Math.sqrt(ratio), 0.4, 2) : clamp(ratio, 0.25, 4)
-    return { spec, unused, existing: null, size: roundToTen(relative.count * factor) }
+/** The conditions a rule is made of: one criterion each, or the two that say one thing ("has ordered, and not in 90 days"). */
+function partsOf(rule: StoredRule): StoredCriterion[][] {
+  if (rule.connector === 'OR') return rule.criteria.map((c) => [c])
+  const left = [...rule.criteria]
+  const parts: StoredCriterion[][] = []
+  const pair = (first: (c: StoredCriterion) => boolean, second: (c: StoredCriterion) => boolean) => {
+    const a = left.findIndex(first)
+    const b = left.findIndex((c, i) => i !== a && second(c))
+    if (a < 0 || b < 0) return
+    parts.push([left[a]!, left[b]!])
+    for (const at of [a, b].sort((x, y) => y - x)) left.splice(at, 1)
   }
-  return { spec, unused, existing: null, size: roundToTen(countForModel({ audience, model: spec.model, logic: 'all' })) }
+  const quiet = (field: string) => (c: StoredCriterion) => c.field === field && notInThePast(c)
+  pair((c) => isEver(c) || c.field === 'Entered Funnel', (c) => isOrders(c) && notInThePast(c))
+  pair(quiet('Opened Emails'), quiet('Clicked Emails'))
+  return [...parts, ...left.map((c) => [c])]
+}
+
+/**
+ * How many contacts one condition holds, from the account's own segment of that kind: "Lapsed 90 Days" tells
+ * roughly how many lapse in 60, and "LTV over $500" how many spent over $800. With none, the builder's count.
+ */
+function partSize(rule: StoredRule, t: string, existing: ExistingSegment[], audience: number): number {
+  const kind = kindOf(rule, t)
+  const relatives = kind ? existing.filter((segment) => RELATIVE[kind.kind].test(describe(segment))) : []
+  if (kind?.days) {
+    const relative = relatives.find((segment) => daysIn(segment) != null)
+    if (relative) {
+      const ratio = Number(kind.days) / daysIn(relative)!
+      return relative.count * (SHRINKS_WITH_WINDOW.includes(kind.kind) ? clamp(1 / Math.sqrt(ratio), 0.4, 2) : clamp(ratio, 0.25, 4))
+    }
+  } else if (kind?.amount) {
+    const relative = relatives.find((segment) => amountIn(segment) != null)
+    if (relative) return relative.count * clamp(amountIn(relative)! / Number(kind.amount), 0.02, 4)
+  } else if (relatives[0]) return relatives[0].count
+  return countForModel({ audience, model: { includeAllActive: false, rules: [rule] }, logic: 'all' })
+}
+
+/** Conditions together: all of them keep fewer than any one, either of them more. */
+function together(sizes: number[], connector: StoredRule['connector'], audience: number): number {
+  const shares = sizes.map((size) => Math.min(1, size / audience))
+  if (connector === 'OR') return audience * (1 - shares.reduce((none, share) => none * (1 - share), 1))
+  return audience * shares.reduce((all, share) => all * share, 1)
 }

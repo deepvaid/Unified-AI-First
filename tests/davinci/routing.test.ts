@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyIntent, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
+import { asksForNewProduct, classifyIntent, isAside, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
 import { allTours } from '../../src/tour/tour.ts'
 import { ctx, SERVICE_ONLY_METRICS } from './fixtures.ts'
 
@@ -340,7 +340,7 @@ test('what only looks like asking the way is answered as before', () => {
   // A page is asked for but none is named: the advisor answers (and may name a place itself).
   assert.deepEqual(lane('Where do I change who my emails come from?'), { lane: 'gemini' })
   assert.deepEqual(lane('How do I connect Amazon?'), { lane: 'gemini' })
-  assert.deepEqual(lane('Where is my order?'), { lane: 'gemini' })
+  assert.deepEqual(lane('Where is my order?'), { lane: 'navigate', places: ['commerce/orders/sales-orders'] })
   assert.deepEqual(lane('take me to the moon'), { lane: 'gemini' })
 })
 
@@ -369,3 +369,50 @@ test('a tour asked for by its name is that tour', () => {
   assert.deepEqual(lane('How does segmentation work?'), { lane: 'gemini' })
 })
 
+test('only something new to sell is a new product; a text about one is not', () => {
+  for (const text of ['Add a product called Trail Lamp', 'Create a new product', 'I want to add a new item to my store', 'Create a product: linen shirt, $45']) assert.equal(asksForNewProduct(text), true, text)
+  for (const text of ['Write a product description for the Boltline Commuter Max', 'Draft a product description', 'Write a description for the Halocap Kids Helmet', "How's revenue this week?"]) assert.equal(asksForNewProduct(text), false, text)
+})
+
+test('orders are counted with the revenue, unless a state of them is asked for', () => {
+  for (const text of ['How many orders did we get today?', 'number of orders last month']) assert.deepEqual(lane(text), { lane: 'intent', intent: 'revenue' }, text)
+  for (const text of ['How many orders are waiting to be shipped?', 'How many return requests are open?', 'how many orders were cancelled this week']) assert.deepEqual(lane(text), { lane: 'gemini' }, text)
+})
+
+test('taking a widget off a dashboard is not asking for one more', () => {
+  for (const text of ['Remove the revenue chart from my dashboard', 'Delete the tickets widget', 'Take the orders tile off the dashboard', 'please hide this chart']) {
+    const route = lane(text, { hasDashboard: true })
+    assert.ok(route.lane === 'navigate' && /can’t take a widget off/.test(route.cannot ?? ''), text)
+  }
+  for (const text of ['Add a revenue chart to my dashboard', 'Take me to my dashboard', 'Show revenue as a chart']) {
+    const route = lane(text, { hasDashboard: true })
+    assert.ok(!(route.lane === 'navigate' && route.cannot), text)
+  }
+})
+
+test('while a product is drafted, a question or the way to a page is not a change to the draft', () => {
+  for (const text of ['What are my top selling products?', 'Take me to orders', 'How do I import products?', 'thanks', 'show me around', 'Goodbye']) assert.ok(isAside(text), text)
+  for (const text of ['make it shorter', 'Can you make it shorter?', 'How about a funnier tone?', 'Set the price to $129', 'Leather wallet, $45', 'in black']) assert.ok(!isAside(text), text)
+})
+
+test('a page asked for as a page is that page, whatever else its name means', () => {
+  for (const [text, place] of [
+    ['Show me the Sales Orders page', 'commerce/orders/sales-orders'], ['Show me the Segments page', 'cdp/segments'], ['Show me the segment list', 'cdp/segments'],
+    ['Show me the Sales Summary page', 'analytics/sales-summary'], ['Open sales report', 'analytics/sales-summary'],
+  ] as const) assert.deepEqual(lane(text), { lane: 'navigate', places: [place] }, text)
+})
+
+test('several pages in one sentence are all offered', () => {
+  const places = (text: string) => { const route = lane(text); return route.lane === 'navigate' ? route.places : route.lane }
+  assert.deepEqual(places('Take me to orders, campaigns and tickets'), ['commerce/orders/sales-orders', 'marketing/campaigns/email-campaigns', 'service/tickets'])
+  assert.deepEqual(places('Take me to orders and the profit report'), ['commerce/orders/sales-orders', 'analytics/profit'])
+  assert.deepEqual(places('Take me to the profit report'), ['analytics/profit'])
+})
+
+test('a photo, a sale or the shop itself is not a product to add or describe', () => {
+  for (const text of [
+    'Add the new jacket to the Summer collection', 'Create a shoe sale for the weekend', 'Create a t-shirt giveaway', 'add a photo to the mug', 'Add a gift bag option at checkout',
+    'Create a survey about our jackets', 'Write a description for my store', 'Write a description for the About page', 'Write a job description for a warehouse manager',
+  ]) assert.notEqual(classifyIntent(text), 'product', text)
+  for (const text of ["Add a men's trail running shoe", 'Add a linen shirt for $45 in S to L', 'Add a red jacket to my store', 'Create a product description for the Boltline Glide', 'Write a description for a ceramic mug', 'Add a mug called Photo Finish']) assert.equal(classifyIntent(text), 'product', text)
+})

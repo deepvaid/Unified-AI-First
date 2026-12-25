@@ -16,7 +16,12 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { estimateMatches } from '@/segments/model'
+import type { SegmentFieldType } from '@/segments/catalog'
+import { estimateMatches, standardFieldType } from '@/segments/model'
+import { whoIsIn } from '@/segments/plainWords'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
+import { calendarDay } from '@/utils/displayDate'
+import { formatPercent } from '@/utils/formatNumber'
 import { matchingRows } from '@/utils/matchingCount'
 
 const store = useContactsStore()
@@ -45,6 +50,7 @@ const MAX_FILTERS = 100
 const headers = [
   { title: 'Segment Name', key: 'name', sortable: true },
   { title: 'Contacts', key: 'count', align: 'end' as const },
+  { title: 'Share of all contacts', key: 'share', sortable: false, hideBelow: 'md' as const },
   { title: 'Last Calculated', key: 'lastCalc', hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
@@ -53,8 +59,30 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
-const shownSegments = computed(() => matchingRows(store.segments, headers, search.value))
 const { loading } = useInitialLoad()
+
+// ── Who is in each segment ─────────────────────────────────────────────────────
+const customFields = useCdpEntitiesStore()
+const fieldNames = {
+  typeOf(field: string): SegmentFieldType {
+    const custom = customFields.fields.find((f) => f.name === field)?.type.toLowerCase()
+    return custom ? (custom === 'text' ? 'string' : custom) as SegmentFieldType : standardFieldType(field)
+  },
+  labelOf: (field: string) => customFields.fields.find((f) => f.name === field)?.displayName,
+}
+/** From its own rules. A segment made in the drawer here, or without rules, keeps its description. */
+function whoText(segment: Segment): string {
+  return (segment.nextGen && whoIsIn(segment.nextGen, segment.matchLogic, fieldNames)) || segment.description
+}
+
+/** The contacts count as a part of everyone the account knows, subscribed or not. */
+function share(segment: Segment): number {
+  return Math.min(100, (segment.count / Math.max(1, store.contacts.length)) * 100)
+}
+
+// What a row says is found too: who is in the segment, and the date as it is written.
+const searched = [...headers, { value: whoText }, { value: (segment: Segment) => calendarDay(segment.lastCalc) }]
+const shownSegments = computed(() => matchingRows(store.segments, searched, search.value))
 
 // ── Condition builder state ────────────────────────────────────────────────────
 const drawer = ref(false)
@@ -106,9 +134,15 @@ onMounted(() => {
 })
 
 /** Edit opens the Next-Gen builder on the segment's rules; only a segment made in this drawer comes back here. */
+function builderRoute(segment: Segment) {
+  return segment.nextGen || !segment.rules
+    ? { name: 'EditSegment', params: { accountId: route.params.accountId, segmentId: String(segment.id) } }
+    : null
+}
 function openEdit(segment: Segment) {
-  if (segment.nextGen || !segment.rules) {
-    router.push({ name: 'EditSegment', params: { accountId: route.params.accountId, segmentId: String(segment.id) } })
+  const builder = builderRoute(segment)
+  if (builder) {
+    router.push(builder)
     return
   }
   editingId.value = segment.id
@@ -214,7 +248,7 @@ function confirmDelete() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Segments"
-      :subtitle="`${store.segments.length} segments`"
+      :subtitle="`${store.segments.length} ${store.segments.length === 1 ? 'segment' : 'segments'} · ${store.contacts.length.toLocaleString()} contacts in all`"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" :to="chooserRoute">Create segment</v-btn>
@@ -228,7 +262,7 @@ function confirmDelete() {
         :total-count="shownSegments.length"
       />
 
-      <MpTableSkeleton v-if="loading" :rows="7" :columns="4" />
+      <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
@@ -241,8 +275,27 @@ function confirmDelete() {
         fixed-header
         class="flex-grow-1"
       >
+        <template v-slot:item.name="{ item }">
+          <div>
+            <RouterLink v-if="builderRoute(item)" :to="builderRoute(item)!" class="mp-link text-break">{{ item.name }}</RouterLink>
+            <button v-else type="button" class="mp-link segment-cell__open text-break" @click="openEdit(item)">{{ item.name }}</button>
+            <div class="segment-cell__who" :title="whoText(item)">{{ whoText(item) }}</div>
+          </div>
+        </template>
+
         <template v-slot:item.count="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.count.toLocaleString() }}</span>
+        </template>
+
+        <template v-slot:item.share="{ item }">
+          <div class="segment-share">
+            <span class="segment-share__track" aria-hidden="true"><span class="segment-share__fill" :style="{ width: `${share(item)}%` }" /></span>
+            <span class="segment-share__figure">{{ formatPercent(share(item)) }}</span>
+          </div>
+        </template>
+
+        <template v-slot:item.lastCalc="{ item }">
+          <span class="text-no-wrap">{{ calendarDay(item.lastCalc) }}</span>
         </template>
 
         <template v-slot:item.actions="{ item }">
@@ -393,7 +446,56 @@ function confirmDelete() {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+.segment-cell__open {
+  text-align: start;
+}
+
+/* Two lines at most, so a segment with many rules keeps its row's height; the title has all of it. */
+.segment-cell__who {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--mp-space-2);
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-snug);
+  color: var(--on-surface-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A phone shows no title on hover, so there it has the lines it needs. */
+@media (max-width: $mp-layout-breakpointCompact) {
+  .segment-cell__who {
+    -webkit-line-clamp: 4;
+  }
+}
+
+.segment-share {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-12);
+}
+
+.segment-share__track {
+  flex: none;
+  width: calc(2 * var(--mp-space-64));
+  height: var(--mp-space-6);
+  border-radius: var(--mp-radius-full);
+  background: var(--surface-secondary);
+}
+
+.segment-share__fill {
+  display: block;
+  height: 100%;
+  min-width: var(--mp-space-2);
+  border-radius: inherit;
+  background: var(--accent-default);
+}
+
+.segment-share__figure {
+  font-variant-numeric: tabular-nums;
+}
+
 .rule-block {
   /* The block owns the rhythm between its header, its criteria grid and its
      footer, on the same gap the criteria themselves sit on. A hairline, not a
