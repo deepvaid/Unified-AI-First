@@ -167,7 +167,7 @@ const shareIn = (text: string): number | null => {
 
 /** Why, or something else to do about it: "because it was late", "she used a 20% coupon", "and email her a 10% coupon". No part of what goes back. */
 const REASON = /[,;.–—-]*\s*(?:\b(?:because|since (?=he|she|they|it|the)|cause|cos|due to|as (?=he|she|they|it|the)|so (?=he|she|they|that))\b|\b(?:and|then|but) (?=(?:offer|e-?mail|send|tell|let|apologi[sz]e|write|text|say|message|call|add|make|create|give (?:her|him|them|the customer) (?:a|an)|(?:don't|do not) (?!refund|include|give))\b)|\bfor (?:the |a |an |his |her |their )?(?:late|wrong|delay\w*|delivery (?:issue|problem|delay)|inconvenience|damage|mistake|goodwill|same reason)\b|(?<=\d['s]{0,2},? |[,;–—-] )(?:wrong|too|late|damaged|broken|faulty|defective|never|didn't|doesn't|not as|changed|poor|bad)\b|(?:(?<=\d['s]{0,2},? )|(?<=[,;.–—-] ))(?:he|she|they|it|the customer|customer|the [a-z]+(?: [a-z]+)? (?:was|is|has|never|only|came|arrived|broke|stopped|doesn't|didn't|won't|keeps))\b).*$/i
-const ENOUGH = /,? *\b(?:out of stock|as (?:requested|agreed|promised|discussed)|(?:not|never) received|before it (?:ships|goes out|leaves)|payment (?:failed|declined)|(?<=\d['s]{0,2},? )(?:it was |it's |as )?a? ?duplicate(?: order)?|by (?:mistake|accident)|(?:ordered|charged) twice|changed (?:her|his|their) mind|no longer (?:needed|wanted)|(?:doesn't|didn't|does not) fit|customer(?:'s)? request|fraud(?:ulent)?|test order)\b.*$/i
+const ENOUGH = /,? *\b(?:and (?:restock|(?:put|return)(?: the [a-z]+| them| it| everything)?(?: back)? (?:in|into|to) (?:stock|inventory))|out of stock|as (?:requested|agreed|promised|discussed)|(?:not|never) received|before it (?:ships|goes out|leaves)|payment (?:failed|declined)|(?<=\d['s]{0,2},? )(?:it was |it's |as )?a? ?duplicate(?: order)?|by (?:mistake|accident)|(?:ordered|charged) twice|changed (?:her|his|their) mind|no longer (?:needed|wanted)|(?:doesn't|didn't|does not) fit|customer(?:'s)? request|fraud(?:ulent)?|test order)\b.*$/i
 /** How much, said in the reason: "she only wants $20 back", "overcharged by $20", "late delivery, $5". "She found it for $40 on Amazon" is a story. */
 const SHE_WANTS = /\b(?:wants?|wanted|needs?|asked for|asks for|(?:is |was )?owed|(?:is |was )?due|gets?|overcharged|overpaid|paid too much)\b(?: (?:only|just|back|by|about|her|his|their))* (?:[$€£]\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})? (?:dollars|bucks)|half)\b|[,;:–—-] *(?:only |just )?[$€£]\s?\d[\d,]*(?:\.\d{1,2})?[.!?]*$/i
 const ONLY_SOME = /\b(?:only|just)\b|\b(?:don't|do not) (?:refund|include|give)\b/i
@@ -523,7 +523,7 @@ const UNDOES = new RegExp(`${REFUNDS.source}|${CANCELS.source}`, 'iu')
 
 /** "… 128873 and 128872": the orders named after the first. */
 const otherNumbers = (tail: string): string[] =>
-  [...(/^(?:\s*(?:,|and|&|\+|plus)\s*(?:order\s*)?#?\s?(?:[a-z]{2,5}-)?\d{4,}(?![\d.]))+/i.exec(tail)?.[0] ?? '').matchAll(/(?:[a-z]{2,5}-)?\d{4,}/gi)].map((match) => match[0])
+  [...(/^(?:(?:\s*(?:,|and|&|\+|plus)\s*(?:order\s*)?#?\s?(?:[a-z]{2,5}-)?\d{4,}|\s+#?\d{5,})(?![\d.]))+/i.exec(tail)?.[0] ?? '').matchAll(/(?:[a-z]{2,5}-)?\d{4,}/gi)].map((match) => match[0])
 
 /** "… and $20 on order 128869", "… and cancel order 128869": requests of their own. */
 const AND_ANOTHER = /\s*(?:,|;|\band\b|&|\bthen\b)+\s*(?=(?:(?:refund|cancell?|void)\b|[$€£]\s?\d|\d{1,3}\s?%|half\b)[^,;]*?#?\d{4,})/i
@@ -650,7 +650,8 @@ function answerCoupon(ask: Extract<JobAsk, { job: 'new-coupon' }>, slot: string,
     ...ask,
     off: more.off ?? ask.off,
     code: more.code ?? ask.code,
-    ...(dated || more.unread || NO_END.test(bare) ? { starts: more.starts, ends: more.ends, unread: more.unread } : {}),
+    // "Until January 31", to a question about "from Dec 30 until Dec 28": the start stays the one that was given.
+    ...(dated || more.unread || NO_END.test(bare) ? { starts: more.starts === isoDate(now) && !/\b(?:from|start\w*|today|now)\b/i.test(bare) && (!more.ends || more.ends >= ask.starts) ? ask.starts : more.starts, ends: more.ends, unread: more.unread } : {}),
     limit: more.limit ?? ask.limit,
     freeShipping: more.off ? more.freeShipping : ask.freeShipping,
     unused: [...new Set([...ask.unused, ...more.unused])],

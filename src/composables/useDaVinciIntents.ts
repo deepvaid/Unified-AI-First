@@ -392,7 +392,7 @@ export function useDaVinciIntents() {
    */
   function buildMoney(figure: MoneyFigure, text: string, now: Date): DvIntentResult {
     const answer = (reply: string, rest: Partial<DvIntentResult> = {}): DvIntentResult =>
-      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
+      ({ intent: 'revenue', reply: levelled(reply), speech: levelled(reply), cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
     const page = placeById(figure === 'refunds' ? 'analytics/refunds' : 'analytics/profit')!
     const open = { cards: [placeCard([page])] }
     // "Facebook ads" names where they ran, not a sales channel.
@@ -474,10 +474,15 @@ export function useDaVinciIntents() {
     })
   }
 
+  /** A name as the merchant wrote it: the rules read in small letters. */
+  const asTyped = (words: string, text: string): string => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'i').exec(text)?.[0] ?? words
+  /** "Down 0.0% on the week before" is level with it. */
+  const levelled = (reply: string): string => reply.replace(/\b(?:up|down) 0\.0% on /g, 'level with ').replace(/so it is (?:up|down) 0\.0%/g, 'so it is about the same').replace(/ \((?:up|down) 0\.0%\)/g, ' (about the same)')
+
   /** The same question without the part it names: its measure, its dates and its sales channel. */
   function wholeQuestion(text: string, now: Date): string {
     const { phrase, against } = revenuePeriod(text, now)
-    const measure = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'How many orders' : /\b(?:aov|average order)\b/i.test(text) ? 'Average order value' : 'Revenue'
+    const measure = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'How many orders' : /\b(?:aov|average order)\b/i.test(text) ? 'Average order value' : /\bnet (?:revenue|sales|turnover)\b/i.test(text) ? 'Net revenue' : 'Revenue'
     return [measure, namesPeriod(text, now) ? phrase : '', against ? `compared to ${against.phrase.replace(/^in /, '')}` : '', revenueSource(text).phrase].filter(Boolean).join(' ') || 'Revenue'
   }
 
@@ -487,7 +492,7 @@ export function useDaVinciIntents() {
    */
   function buildRevenue(text: string): DvIntentResult {
     const answer = (reply: string, rest: Partial<DvIntentResult> = {}): DvIntentResult =>
-      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
+      ({ intent: 'revenue', reply: levelled(reply), speech: levelled(reply.replace(/ \([^)]*\d[^)]*\)/g, '')), cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
 
     // Revenue is a Commerce number. Without Commerce there is nothing to report — the card used
     // to show the (global) mock store's revenue to a marketing-only account.
@@ -514,7 +519,7 @@ export function useDaVinciIntents() {
     // The figure is given all the same, with what it covers said first: a word that is only not known costs a sentence.
     if (beyond?.kind === 'part') {
       const all = buildRevenue(wholeQuestion(text, now))
-      const covers = `I can’t split ${/\borders?\b/i.test(text) && !/\b(?:revenue|sales|sell|sold|make|made|making)\b/i.test(text) ? 'orders' : 'revenue'} by “${beyond.what}”. For ${source.phrase ? `everything ${source.phrase}` : 'the whole shop'}: `
+      const covers = `I can’t split ${/\borders?\b/i.test(text) && !/\b(?:revenue|sales|sell|sold|make|made|making)\b/i.test(text) ? 'orders' : 'revenue'} by “${asTyped(beyond.what, text)}”. For ${source.phrase ? `everything ${source.phrase}` : 'the whole shop'}: `
       const lower = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (letter) => letter.toLowerCase())
       return { ...all, reply: covers + lower(all.reply), speech: covers + lower(all.speech ?? all.reply), quickReplies: undefined }
     }

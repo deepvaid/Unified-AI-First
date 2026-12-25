@@ -14,8 +14,6 @@ const FIGURES = {
   'orders, last 30 days': ['sales', /ORDERS \| vs\. prior 30 days \| ([\d,]+)/, /last 30 days \$[\d,]+ across ([\d,]+)/],
   'orders to send': ['orders', /Not Fulfilled \| ([\d,]+)/, /([\d,]+) awaiting fulfilment/],
   products: ['products', /of ([\d,]+) products/, /Catalog: ([\d,]+) products/],
-  'SKUs low': ['inventory', /LOW ON STOCK \| ([\d,]+)/, /([\d,]+) SKUs low/],
-  'SKUs out of stock': ['inventory', /OUT OF STOCK \| ([\d,]+)/, /SKUs low[^;]*?, ([\d,]+) out of stock/],
   contacts: ['contacts', /([\d,]+) total contacts/, /Contacts: ([\d,]+) total/],
   subscribed: ['contacts', /([\d,]+) subscribed/, /total, ([\d,]+) subscribed/],
   segments: ['segments', /([\d,]+) segments/, /subscribed; ([\d,]+) segments/],
@@ -25,7 +23,7 @@ const FIGURES = {
 }
 const PAGES = {
   sales: (a) => `/accounts/${a}/analytics/sales_summary`, orders: (a) => `/commerce/${a}/orders`, products: (a) => `/commerce/${a}/products`,
-  inventory: (a) => `/commerce/${a}/inventory`, contacts: (a) => `/accounts/${a}/contacts`, segments: (a) => `/accounts/${a}/segments`,
+ contacts: (a) => `/accounts/${a}/contacts`, segments: (a) => `/accounts/${a}/segments`,
   journeys: (a) => `/accounts/${a}/journeys`, campaigns: (a) => `/accounts/${a}/campaigns`,
 }
 const late = new Date(PROMPT_NOW)

@@ -345,3 +345,14 @@ test('a code is what was named as one, not the words after it', () => {
   assert.equal(code('create a coupon with code NEW YEAR for 20% off'), 'NEWYEAR')
 })
 
+test('restocking is no part of what is cancelled, and a space is enough between two orders', () => reads([
+  ['cancel order 128873 and restock the items', 'cancel | #128873 | all'],
+  ['refund order 128872 and put the items back in stock', 'refund | #128872 | all'],
+  ['refund orders 128873 128872', 'refund | #128873 | all | then refund order 128872'],
+]))
+
+test('new dates for a coupon keep the start that was given', () => {
+  const dates = (said: string, answer: string) => { const ask = answerJob(said, 'dates', answer, NOW); return ask?.job === 'new-coupon' ? [ask.starts, ask.ends] : null }
+  assert.deepEqual(dates('create a 10% coupon from Dec 30 until Dec 28', 'until January 31'), ['2026-12-30', '2027-01-31'])
+  assert.deepEqual(dates('create a 10% coupon from Dec 30 until Dec 28', 'from today until January 31'), ['2026-12-24', '2027-01-31'])
+})

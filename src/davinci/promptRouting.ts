@@ -228,6 +228,8 @@ export function visualAsk(text: string): VisualAsk {
   if (isHowTo(t)) return 'none'
   const req = parseWidgetRequest(t)
   if (req.family) return 'chart'
+  // "Average daily revenue last month" is one figure, not a chart by day.
+  if (/\b(?:average|avg|mean) daily\b|\baverage\b.*\b(?:per|a) day\b/.test(t)) return 'none'
   if (/\b(?:add|put|pin)\b.*\b(?:to|on) (?:my|the|this) dashboard\b/.test(t)) return 'chart'
   // "Send a weekly digest to subscribers" has a cadence word but is an errand, not a chart.
   if (req.dimension || req.grain) return DELIVERY.test(t) ? 'none' : 'breakdown'

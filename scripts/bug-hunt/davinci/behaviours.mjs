@@ -494,6 +494,25 @@ const CASES = {
     for (let i = 0; i < 2; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await settle(page, 150) }
     if (!(await until(() => listening(page), 4000))) bad('the second press ended it again')
   },
+  'facts: stock is counted once, by product': async (page, bad) => {
+    let told = ''
+    page.on('request', (r) => { if (r.url().endsWith('/api/gemini')) told = r.postDataJSON().context })
+    page.behave({ gemini: 'say', answer: { reply: 'Noted.', speech: 'Noted.' } })
+    await drawer(page)
+    await ask(page, 'drawer', 'How do I grow my business?')
+    const out = await store(page, 'commerce', (s) => s.products.filter((p) => p.status !== 'Archived' && p.inventory === 0).length)
+    if (!told.includes(`products out of stock: ${out}:`)) bad('the products out of stock are not counted')
+    if (/\bSKUs?\b/.test(told)) bad('a second count, by size and color, is beside it')
+  },
+  'design system: Enter sends the question': async (page, bad) => {
+    page.behave({ gemini: 'say', answer: { reply: 'Noted.', speech: 'Noted.' } })
+    await visit(page, `/accounts/${2000290}/design-system`)
+    await page.getByRole('button', { name: 'Ask Da Vinci' }).first().click()
+    const box = page.getByRole('textbox', { name: 'Ask about the design system' })
+    await box.fill('Are we replacing LiquidSky?')
+    await box.press('Enter')
+    if (!(await until(() => page.getByText('Noted.').count(), 4000))) bad('nothing was sent')
+  },
   'phone: the user menu fits beside the trial chip': async (page, bad) => {
     for (const width of [390, 375, 360, 344, 320]) {
       await page.setViewportSize({ width, height: 844 })
