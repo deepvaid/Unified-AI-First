@@ -15,7 +15,7 @@ const NOTIFICATIONS: Place = {
 export const SEARCH_PAGES: readonly Place[] = [NOTIFICATIONS, ...PLACES]
 
 /** Shown before anything is typed. */
-export const SUGGESTED_PAGES = ['dashboards/home', 'commerce/orders/sales-orders', 'marketing/campaigns/email-campaigns', 'cdp/all-contacts', 'da-vinci-ai/overview', 'apps', 'settings/general']
+export const SUGGESTED_PAGES = ['dashboards/home', 'commerce/orders/sales-orders', 'marketing/campaigns/email-campaigns', 'cdp/all-contacts', 'da-vinci-ai/overview', 'apps', 'account-menu/all-settings']
 
 /** How well a page answers a query: its name first, then a nickname, then where it sits in the menu. */
 function pageScore(page: Place, query: string): number {

@@ -12,6 +12,8 @@ import type { Place } from '@/davinci/places'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { useToast } from '@/composables/useToast'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
+import MpAccountDropdown from '@/components/MpAccountDropdown.vue'
+import MpHelpMenu from '@/components/MpHelpMenu.vue'
 import MpNotificationsMenu from '@/components/MpNotificationsMenu.vue'
 import MpSearchBar, { type SearchBarItem } from '@/components/MpSearchBar.vue'
 import MpUserDropdown from '@/components/MpUserDropdown.vue'
@@ -49,6 +51,7 @@ const accountsStore = useAccountsStore()
 const assistantPillHover = ref(false)
 const trialLab = useTrialLabStore()
 
+const searchBar = ref<InstanceType<typeof MpSearchBar> | null>(null)
 const searchOpen = ref(false)
 const searchQuery = ref('')
 const currentAccountId = computed(() => accountsStore.activeId)
@@ -69,6 +72,11 @@ function exitTrialSession(closeUserMenu: () => void) {
 
 function showAppbarNotice(message: string) {
   toast.info(message)
+}
+
+/** "Find any page or setting" in the menu under the name: the search field, or the phone's full-screen search. */
+function openSearch() {
+  if (!searchBar.value?.focusField()) mobileSearchOpen.value = true
 }
 
 function navigateToRoute(routeLocation: RouteLocationRaw) {
@@ -227,7 +235,7 @@ const openPages = computed(() => SEARCH_PAGES.filter((page) => routeAccess(route
 const pageIcons = Object.fromEntries(buildNavGroups('', 0).map((group) => [group.title, group.icon]))
 const pageItem = (page: Place, label: string): PaletteItem => ({
   id: `page-${page.id}`, kind: 'nav', sectionLabel: label,
-  icon: pageIcons[page.trail.split(' › ')[0]!] ?? (page.id.startsWith('settings/') ? 'settings' : 'bell'),
+  icon: pageIcons[page.trail.split(' › ')[0]!] ?? (page.id === 'notifications' ? 'bell' : 'settings'),
   title: page.label, subtitle: page.trail, run: () => navigateToRoute(page.to(currentAccountId.value)),
 })
 
@@ -318,6 +326,7 @@ const searchGroups = computed(() => {
         </button>
 
         <MpSearchBar
+          ref="searchBar"
           v-model="searchQuery"
           v-model:open="searchOpen"
           v-model:tab="activePaletteType"
@@ -345,6 +354,7 @@ const searchGroups = computed(() => {
     <template #actions>
       <div class="appbar-utilities">
         <PlgTrialChip />
+        <MpAccountDropdown :accounts="accounts" class="appbar-account" />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
             <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
@@ -393,11 +403,13 @@ const searchGroups = computed(() => {
           </v-card>
         </v-menu>
 
+        <MpHelpMenu class="appbar-action-btn" />
+
         <MpNotificationsMenu class="appbar-action-btn" />
 
         <v-tooltip text="Settings" location="bottom">
           <template #activator="{ props }">
-            <v-btn v-bind="props" icon variant="text" class="appbar-action-btn" aria-label="Settings" :to="settingsRoute">
+            <v-btn v-bind="props" icon variant="text" class="appbar-action-btn appbar-gear" aria-label="Settings" :to="settingsRoute">
               <v-icon>settings</v-icon>
             </v-btn>
           </template>
@@ -443,7 +455,7 @@ const searchGroups = computed(() => {
     </template>
 
     <template #end>
-      <MpUserDropdown :accounts="accounts">
+      <MpUserDropdown :accounts="accounts" @find="openSearch">
         <template #extra="{ close }">
               <template v-if="demoControls">
               <div class="um-item" role="group" aria-label="PLG demo state">
@@ -695,6 +707,13 @@ const searchGroups = computed(() => {
 }
 
 
+/* The account button is for a computer: from an iPad down, the account card in the menu under the name is where you switch. */
+@media (max-width: 1180px) {
+  .appbar-utilities :deep(.appbar-account) {
+    display: none;
+  }
+}
+
 /* Mobile: collapse the inline search field to an icon-only trigger that opens
    a full-screen search overlay. The Create and utility buttons stay reachable —
    only the min-width squeeze goes away. */
@@ -710,6 +729,11 @@ const searchGroups = computed(() => {
 
   .appbar-mobile-search-btn {
     display: inline-flex;
+  }
+
+  /* No room for both: All settings is in the menu under the name. */
+  .appbar-utilities :deep(.appbar-gear) {
+    display: none;
   }
 }
 

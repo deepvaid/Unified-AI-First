@@ -3,10 +3,11 @@ import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpListRow from '@/components/MpListRow.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { browserStorage } from '@/stores/demoKeep'
-import { LANGUAGES, LANGUAGE_NOTE, useUserProfile } from '@/stores/useUserProfile'
+import { useUserProfile } from '@/stores/useUserProfile'
 import { formKey, keepForm, readForm } from '@/utils/accountForm'
 import { GUEST_DISPLAY_NAME, firstNameOf, visitorNameError } from '@/visitor/visitorName'
 import { useToast } from '@/composables/useToast'
@@ -30,7 +31,6 @@ const profile = ref({
   ...readForm(browserStorage(), profileKey, {
     email: owner?.email ?? '',
     phone: owner ? '' : '+1 (555) 000-0000',
-    timezone: 'America/New_York',
   }),
 })
 
@@ -38,13 +38,13 @@ const fullName = computed(() => `${profile.value.firstName} ${profile.value.last
 const nameError = computed(() => (fullName.value === nameNow ? null : visitorNameError(fullName.value)))
 
 function keepProfile() {
-  const { email, phone, timezone } = profile.value
+  const { email, phone } = profile.value
   if (fullName.value !== GUEST_DISPLAY_NAME) {
     if (fullName.value) profileStore.setName(fullName.value)
     else profileStore.clearName()
   }
   if (owner) accountsStore.updateAccount(accountsStore.activeId, { owner: { ...owner, name: fullName.value || null, email: email.trim() || owner.email } })
-  if (!keepForm(browserStorage(), profileKey, { email, phone, timezone })) {
+  if (!keepForm(browserStorage(), profileKey, { email, phone })) {
     toast.warning('This browser is not letting us keep it, so it lasts until you leave this page.', { title: 'Not kept' })
   }
 }
@@ -77,6 +77,14 @@ async function smallPhoto(file: File): Promise<string> {
   return canvas.toDataURL()
 }
 
+// What the live app's Security tab holds. The prototype has no sign-in, so each says so.
+const SIGN_IN = [
+  { title: 'Password', about: 'What you type to sign in.', action: 'Update' },
+  { title: 'Authenticator app', about: 'A code from your phone, asked for after the password.', action: 'Set up' },
+  { title: 'Recovery codes', about: 'They let you in when you do not have your phone.', action: 'Get codes' },
+]
+const noSignIn = () => toast.info('Nobody signs in to this prototype, so there is nothing to change here.')
+
 async function onFile(e: Event) {
   const target = e.target as HTMLInputElement
   const file = target.files?.[0]
@@ -93,9 +101,8 @@ async function onFile(e: Event) {
 <template>
   <div class="settings-page mp-enter">
     <MpPageHeader :level="2" density="compact"
-      eyebrow="Settings · Your preferences"
-      title="General"
-      subtitle="Personal information and global preferences. These apply only to you."
+      title="Profile & security"
+      subtitle="Your name, your photo and how you sign in. These apply only to you."
     />
 
     <SettingsSection title="Profile Image">
@@ -153,23 +160,15 @@ async function onFile(e: Event) {
         <v-text-field label="Last Name" v-model="profile.lastName" />
         <v-text-field label="Email" v-model="profile.email" placeholder="name@company.com" />
         <v-text-field label="Phone" v-model="profile.phone" prepend-inner-icon="phone" />
-        <v-select
-          label="Timezone"
-          v-model="profile.timezone"
-          :items="['America/New_York','UTC','Europe/London','Asia/Tokyo']"
-        />
-        <!-- Same setting as the user menu's Language switch: both read and write the store. -->
-        <v-select
-          label="Preferred Language"
-          :model-value="profileStore.language"
-          :items="LANGUAGES"
-          item-title="label"
-          item-value="code"
-          :hint="`You can also switch from the user menu at the top right. ${LANGUAGE_NOTE}`"
-          persistent-hint
-          @update:model-value="profileStore.setLanguage"
-        />
       </MpFormGrid>
+    </SettingsSection>
+
+    <SettingsSection title="Security">
+      <MpListRow v-for="way in SIGN_IN" :key="way.title" variant="divided" :title="way.title" :subtitle="way.about">
+        <template #trailing>
+          <v-btn variant="outlined" size="small" :aria-label="`${way.action}: ${way.title}`" @click="noSignIn">{{ way.action }}</v-btn>
+        </template>
+      </MpListRow>
     </SettingsSection>
 
     <div class="settings-save-bar">

@@ -1,6 +1,6 @@
 /**
  * Change notes: what changed in this prototype, as listed on the "What's new" page
- * (user menu › What's new).
+ * (? menu › What's new).
  *
  * To add a note: one entry per change someone looking at the prototype would notice,
  * in plain words, at the top of the list (newest first). `to` says where the change
@@ -22,6 +22,14 @@ export interface ChangeNote {
 }
 
 export const CHANGE_NOTES: ChangeNote[] = [
+  {
+    id: 'one-account-menu',
+    date: '2026-12-25',
+    title: 'One menu under your name, and one place for help',
+    body: 'The menu at the top right is the same in every account: who you are, the account you are in with your role and Switch, the account’s pages (billing, users, API keys, integrations, background jobs) and your own settings. Help is in the new “?” menu. API keys has its own page with how to call the API, and a link to an account you aren’t in now says so. Harbor Fish Market shows what a member sees.',
+    area: 'Platform',
+    to: { name: 'SettingsApiKeys' },
+  },
   {
     id: 'orders-open-with-what-was-bought',
     date: '2026-12-25',
@@ -635,7 +643,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     title: 'API keys, DNS, product import, registers and staff now work',
     body: 'Make or revoke an API key, add a webhook, verify a domain, import products from a CSV, pair a register, change staff, and change the card on Billing. Buttons that led nowhere are gone, and no merchant or shopper screen calls itself a prototype any more.',
     area: 'Platform',
-    to: { name: 'SettingsConnections' },
+    to: { name: 'SettingsApiKeys' },
   },
   {
     id: 'refunds-report',
