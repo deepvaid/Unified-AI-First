@@ -26,7 +26,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'one-account-menu',
     date: '2026-12-25',
     title: 'One menu under your name, and one place for help',
-    body: 'The menu at the top right is the same in every account: who you are, the account you are in with your role and Switch, the account’s pages (billing, users, API keys, integrations, background jobs) and your own settings. Help is in the new “?” menu. API keys has its own page with how to call the API, and a link to an account you aren’t in now says so. Harbor Fish Market shows what a member sees.',
+    body: 'The menu at the top right is the same in every account: who you are, the account you are in with your role and Switch, the account’s pages (billing, users, API keys, integrations, background jobs) and your own settings. All settings there replaces the gear, and help is in the new “?” menu. API keys has its own page with how to call the API, and a link to an account you aren’t in now says so. Harbor Fish Market shows what a member sees.',
     area: 'Platform',
     to: { name: 'SettingsApiKeys' },
   },

@@ -5883,7 +5883,7 @@ the design system roll-out under way. It is built in this app only; `/current` s
 - [x] **Renamed:** Settings › General is Profile & security, Notifications is Preferences (with time zone and language),
   and Connections is split into API keys and HTTP Post URLs. The old addresses forward.
 - [x] An account has a role (`roleIn`, `canManage`): 2000300 is a member's, 2000291 an Admin's, the rest the owner's.
+- [x] **The gear is out of the bar** (same day, a follow-up): Settings opens from All settings in the menu, or from the search.
 
-Left for a decision: the gear stays in the bar until Settings is in the side menu (the proposal removes it), and a member
-is not shown the keys or the users (the proposal shows the list). The LiquidSky reference (`npm run qa:export`) was not
-exported again, so what is built now is still checked against the menu before this.
+Left for a decision: a member is not shown the keys or the users (the proposal shows the list). The LiquidSky reference
+(`npm run qa:export`) was not exported again, so what is built now is still checked against the menu before this.
