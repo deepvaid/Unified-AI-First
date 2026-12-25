@@ -769,8 +769,19 @@ const searchGroups = computed(() => {
   flex-shrink: 0;
 }
 
-/* The narrowest phones: the bar has room for one button less, and what it makes has a page of its own. */
-@media (max-width: 374px) {
+/* A narrow phone has room for one button less, sooner when the trial chip is there: what Quick create makes has
+   pages of its own. */
+@media (max-width: 400px) {
+  .appbar-utilities:has(.plg-trial-pill) .appbar-create-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 344px) {
+  .appbar-utilities {
+    gap: 0;
+  }
+
   .appbar-create-btn {
     display: none;
   }

@@ -5887,3 +5887,23 @@ the design system roll-out under way. It is built in this app only; `/current` s
 Left for a decision: the gear stays in the bar until Settings is in the side menu (the proposal removes it), and a member
 is not shown the keys or the users (the proposal shows the list). The LiquidSky reference (`npm run qa:export`) was not
 exported again, so what is built now is still checked against the menu before this.
+
+## Da Vinci: what using it live showed — 2026-12-25
+
+After the round above went live, people used it the way a merchant would. Each point has tests in `tests/davinci/`
+(`asAsked`, `figureScope`, `jobs`, `revenuePeriod`) or a case in `scripts/bug-hunt/davinci/behaviours.mjs`.
+
+- **A figure says what it covers** (`figureScope.ts`, `beyondTotal`): a part of the business a total cannot be split by is
+  named before the whole shop's figure. A word that is only not known costs a sentence, never the answer. An average, a best
+  day and two channels or periods side by side are worked out; a goal and the sales tax lead to the Profit report.
+- **Dates:** ranges are read whole (`SPAN`, `MONTH_SPAN`), with the year they name and in other hands ("13/12/2026",
+  "10.12.2026"). A time that cannot be placed ("a week ago", "mid December") is said to be.
+- **Orders and refunds:** the customer is read from the sentence in any case, and an item or an amount that is not clear is
+  asked for. Coupons are kept in this browser (`mp.commerce.promotions.v1`).
+- **The voice page:** a key held down or a button pressed twice counts once, and what a screen reader hears is what the
+  hint shows.
+- **The checks run against a deployed site** (`live.mjs`): the same scripts, with a count that stops before the paid
+  calls go too far.
+- **The app bar on a narrow phone:** the trial chip is its icon up to 600 px, and Quick create gives way to
+  it up to 400 px (without the chip, at 344 px and below).
+

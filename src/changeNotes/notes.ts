@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-says-what-a-figure-covers',
+    date: '2026-12-25',
+    title: 'Da Vinci says what its figure covers',
+    body: 'Ask for revenue from one product, one country or one customer and Da Vinci says it can’t split it that way, then gives the whole shop’s figure. It works out averages and best days, sets two sales channels or two months side by side, and reads more ways to write a date.',
+    area: 'Platform',
+    to: { name: 'DaVinciCopilot' },
+  },
+  {
+    id: 'davinci-refunds-name-what-goes-back',
+    date: '2026-12-25',
+    title: 'Refunds and coupons ask when something is missing',
+    body: 'A refund names whose order it is and what goes back, and asks when that is not clear. A coupon asks again when it can’t read a date you gave, and is still there after a refresh.',
+    area: 'Platform',
+    to: { name: 'DaVinciCopilot' },
+  },
+  {
     id: 'one-account-menu',
     date: '2026-12-25',
     title: 'One menu under your name, and one place for help',

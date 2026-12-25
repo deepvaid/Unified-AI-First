@@ -358,9 +358,9 @@ const CASES = {
     await visit(page, pathFor.full())
     await ask(page, 'full', "How's revenue this week?")
     await page.locator('.user-pill').click()
-    await page.locator('.um-item', { hasText: /Account #|Switch/ }).first().click()
+    await page.locator('.um-account-trigger').click()
     const other = page.locator('.um-item[aria-pressed="false"]').first()
-    const id = /#(\d+)/.exec(await other.innerText())?.[1]
+    const id = /\b(\d{7})\b/.exec(await other.innerText())?.[1]
     await other.click()
     if (!(await until(() => page.url().includes(`/accounts/${id}/`)))) return bad(`it stays on ${page.url()}`)
     await settle(page, 600)
@@ -495,12 +495,12 @@ const CASES = {
     if (!(await until(() => listening(page), 4000))) bad('the second press ended it again')
   },
   'phone: the user menu fits beside the trial chip': async (page, bad) => {
-    for (const width of [390, 360, 344, 320]) {
+    for (const width of [390, 375, 360, 344, 320]) {
       await page.setViewportSize({ width, height: 844 })
       await visit(page, `${pathFor.page()}?plg=trial-d12`)
       await settle(page, 800)
-      const right = await page.evaluate(() => document.querySelector('.user-pill')?.getBoundingClientRect().right)
-      if (!right || right > width) bad(`the user menu ends at ${Math.round(right)} of ${width}`)
+      const at = await page.evaluate(() => { const box = document.querySelector('.user-pill')?.getBoundingClientRect(); return { left: box?.left, right: box?.right } })
+      if (!at.right || at.right > width || at.right - at.left < 39) bad(`the user menu is at ${Math.round(at.left)}–${Math.round(at.right)} of ${width}`)
     }
   },
 }
