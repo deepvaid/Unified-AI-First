@@ -3,7 +3,7 @@
  * takes (record.mjs), draws the picture (stage.html, picture.mjs) and plays the music (score.mjs).
  *
  * The film exports `framed`: `size` (the app's window), `takes` (what is filmed) and `cut` (what is shown
- * when, in beats; cut.mjs). What was filmed is kept in output/demo-video/raw-<name>, about 1 GB, so the cut
+ * when, in beats; cut.mjs). What was filmed is kept in output/demo-video/raw-<name>, about 1.5 GB, so the cut
  * can change without filming again:
  *
  *   --steps=picture,music   only these of takes, picture and music
