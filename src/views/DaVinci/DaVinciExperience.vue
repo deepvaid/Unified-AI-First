@@ -402,7 +402,9 @@ function sendText(raw: string) {
   if (liveActive.value) {
     loopToken++ // supersede the in-flight listen so its continuation bails
     voice.abortListening()
+    voice.cancelSpeech() // the reply being spoken is over, not talked over while the next is worked out
     void (async () => {
+      if (isSignOff(text)) return signOff(text)
       await respond(text, { awaitSpeech: true })
       if (liveActive.value) void armListening()
     })()
@@ -571,6 +573,7 @@ async function armListening(silent = false) {
 async function signOff(text: string) {
   const reply = 'Anytime. I’m here when you need me.'
   messages.value.push({ id: makeId('u'), role: 'user', text })
+  inputText.value = ''
   appendAssistantResponse({ intent: 'fallback', reply, speech: reply, cards: [] })
   captionText.value = reply
   await voice.speak(reply)
@@ -671,8 +674,8 @@ async function autoGreet() {
     }
     // Headroom for the voices gate (≤700ms) + one watchdog retry (450ms) before giving up. A greeting by
     // name has no clip to hand: it comes from the voice service, whose first sound takes about two
-    // seconds, and is said by the browser's own voice when that service does not answer.
-  }, greetingText.value === GUEST_GREETING ? 2400 : 5000)
+    // seconds, and is said by the browser's own voice when that service has not answered within four.
+  }, greetingText.value === GUEST_GREETING ? 2400 : 6500)
 }
 
 /** The greeting was heard to its end: open the mic, and it is now the moment for the dashboard tip. */
@@ -1163,6 +1166,7 @@ function newChat() {
 
 /** "Go to dashboard" and Esc leave for the dashboard, the page most people came from, not the Da Vinci landing page. */
 function exitExperience() {
+  endLive() // silent now, not when the next page has loaded
   markDashboardTipSeen() // going there is what the tip asked for
   router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }

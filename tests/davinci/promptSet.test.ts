@@ -15,7 +15,7 @@ const OPEN = new Set<string>([
   'business-09', 'business-10', 'business-11', 'business-14', 'business-15', 'business-17',
   'create-07', 'create-09', 'create-22', 'create-30', 'catalog-03', 'catalog-06',
   'way-02', 'way-04', 'way-09', 'way-13', 'way-15', 'way-16', 'way-17', 'way-18', 'way-19', 'way-20',
-  'follow-18', 'follow-20', 'messy-01', 'messy-08', 'messy-09', 'messy-10',
+  'messy-01', 'messy-08', 'messy-09', 'messy-10',
 ])
 
 const laneOf = (decision: RouteDecision): ExpectedLane => {
