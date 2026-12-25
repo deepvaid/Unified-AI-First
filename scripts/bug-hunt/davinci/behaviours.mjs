@@ -411,6 +411,74 @@ const CASES = {
     if (!/\$10 off/.test(text)) bad('the discount is not $10')
     if (!/orders over \$50/.test(text) || !/VIP customers/.test(text)) bad(`the conditions are dropped without a word: ${text.slice(0, 160)}`)
   },
+  // ── Found by people on the live site ──
+  'landing: the round arrow sends the question': async (page, bad) => {
+    await visit(page, `/accounts/${2000290}/da-vinci`)
+    await page.fill('textarea[aria-label="Ask Da Vinci"]', 'Take me to orders')
+    const box = await page.getByRole('button', { name: 'Ask', exact: true }).boundingBox()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    if (!(await until(async () => (await thread(page)).length >= 2))) return bad('nothing was sent')
+    await settle(page, 400)
+    if (size === 'desktop' && !(await page.evaluate(() => document.activeElement?.matches('.dv-composer__input')))) bad('the next question cannot be typed at once')
+  },
+  'voice: Interrupt pressed twice goes on listening': async (page, bad) => {
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.evaluate(() => window.__voice.say("How's revenue this week?"))
+    await until(async () => (await page.getAttribute('.dvx', 'data-orb-state')) === 'speaking')
+    const at = await page.locator('.dvx__centermic').first().boundingBox()
+    for (let i = 0; i < 2; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await settle(page, 130) }
+    await settle(page, 900)
+    if ((await page.getAttribute('.dvx', 'data-live')) !== 'true' || !(await listening(page))) bad('the second press ended the conversation')
+  },
+  'voice: coming back, Interrupt over the welcome listens': async (page, bad) => {
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await enter(page, SURFACES.voice.box, "How's revenue this week?")
+    await until(async () => (await thread(page)).length >= 2)
+    await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/accounts/2000290/dashboard'))
+    await settle(page, 1200)
+    await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/accounts/2000290/da-vinci/experience'))
+    if (!(await until(async () => (await sounding(page)) > 0, 9000))) return // no welcome over a conversation: nothing to interrupt
+    await page.getByRole('button', { name: 'Interrupt' }).last().click()
+    if (!(await until(() => listening(page), 2500))) bad('it does not listen')
+  },
+  'ways: on a phone, what a chart and a journey open is on screen': async (page, bad) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await drawer(page)
+    await ask(page, 'drawer', 'Create an abandoned cart journey')
+    await page.locator('.copilot-drawer .dv-landing__pill', { hasText: 'Open in journey wizard' }).last().click()
+    await until(() => page.url().includes('/journeys'))
+    if (!(await until(async () => !(await store(page, 'copilot', (s) => s.isOpen)), 3000))) bad('the journey wizard is behind the panel')
+  },
+  'ways: another account and back keeps the address of the conversation': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Take me to orders')
+    await until(() => /copilot\/c_/.test(page.url()))
+    const first = page.url()
+    const to = (id) => page.evaluate((id) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(`/accounts/${id}/da-vinci/copilot`), id)
+    await to('2000291'); await settle(page, 700); await to('2000290'); await settle(page, 700)
+    if (page.url() !== first) bad(`the address is ${new URL(page.url()).pathname}`)
+    await page.reload(); await page.waitForSelector('.davinci-copilot'); await settle(page, 700)
+    if ((await thread(page)).length < 2) bad('a refresh empties the screen')
+  },
+  'jobs: a coupon is there after a refresh': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Create a coupon for 12.75% off, code KEPT12')
+    await press(page, 'Create coupon')
+    await settle(page, 600)
+    await page.reload(); await settle(page, 1500)
+    const kept = await store(page, 'commerce', (s) => s.promotions.find((p) => p.code === 'KEPT12')?.value)
+    if (kept !== 12.75) bad(`after a refresh the coupon is ${kept ?? 'gone'}`)
+  },
+  'phone: the user menu fits beside the trial chip': async (page, bad) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await visit(page, `${pathFor.page()}?plg=trial-d12`)
+    await settle(page, 800)
+    const right = await page.evaluate(() => document.querySelector('.user-pill')?.getBoundingClientRect().right)
+    if (!right || right > 390) bad(`the user menu ends at ${Math.round(right)} of 390`)
+  },
 }
 
 const names = Object.keys(CASES).filter((name) => name.includes(only))

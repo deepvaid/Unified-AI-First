@@ -40,7 +40,7 @@ export function wayTo(text: string, strength: WayStrength): Place[] {
 // ── Tours ────────────────────────────────────────────────────────────────────
 
 /** Asks to be shown around, whatever the subject: with no tour named, all of them are offered. */
-const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|the) (?:guided |quick )?tour\b|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
+const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:(?:a|the|your|all the) )?(?:guided |quick )?tours?\b|\b(?:list|start) (?:(?:a|the|your|all the) )?(?:guided |quick )?tours?\b|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
 
 /** Asks how one thing works: a tour only when the thing is one a tour covers. */
 const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ work\b|\bhow do .+ work\b|\bshow me how .+ works?\b|\btour of\b/i

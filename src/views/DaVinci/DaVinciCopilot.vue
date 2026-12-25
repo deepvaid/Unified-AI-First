@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDaVinciBot from '@/components/MpDaVinciBot.vue'
 import DvHistoryDrawer from '@/components/copilot/DvHistoryDrawer.vue'
@@ -35,10 +35,10 @@ watch(
 )
 
 watch(
-  () => copilot.conversationId,
-  (id) => {
+  [() => copilot.conversationId, () => route.params.accountId] as const,
+  ([id]) => {
     // Changing account: the other one's conversation is on screen before its address is, and an address
-    // written now would cancel the change. The page is made again for that account, and writes its own.
+    // written now would cancel the change. It is written once the account's own address is there.
     if (copilot.threadAccountId !== route.params.accountId) return
     if (id !== routeConversationId.value) setAddress(id)
   },
@@ -49,6 +49,13 @@ const activeConversationId = computed(() => copilot.conversationId)
 const bot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
 /** The conversation's own New chat, the same as the drawer's: it also ends what the old one had begun. */
 const startNewChat = () => bot.value?.newChat()
+
+// Asked from the landing page, the box that was typed in is gone: the next question can be typed at once.
+// Not on a touch screen, where that would open its keyboard.
+onMounted(async () => {
+  await nextTick()
+  if (window.matchMedia?.('(pointer: fine)').matches && (!document.activeElement || document.activeElement === document.body)) bot.value?.focusFirst()
+})
 </script>
 
 <template>

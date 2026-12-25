@@ -5,6 +5,7 @@ import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChart
 import MpDialog from '@/components/MpDialog.vue'
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
+import { useCopilotStore } from '@/stores/useCopilot'
 import { addBlockerMessage, draftForMetric } from '@/davinci/widgetRequest'
 import { getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
 import type { DashboardMetricId, DashboardMetricUnit, DashboardSeriesData } from '@/stores/dashboards/types'
@@ -105,7 +106,7 @@ function save() {
     sub: 'It follows the dashboard’s date range.',
     action: 'View',
     onAction: () => {
-      void router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } })
+      void router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } }).then(() => useCopilotStore().makeWay())
     },
   })
 }

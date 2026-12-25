@@ -15,7 +15,7 @@ const FIGURES = {
   'orders to send': ['orders', /Not Fulfilled \| ([\d,]+)/, /([\d,]+) awaiting fulfilment/],
   products: ['products', /of ([\d,]+) products/, /Catalog: ([\d,]+) products/],
   'SKUs low': ['inventory', /LOW ON STOCK \| ([\d,]+)/, /([\d,]+) SKUs low/],
-  'SKUs out of stock': ['inventory', /OUT OF STOCK \| ([\d,]+)/, /SKUs low, ([\d,]+) out of stock/],
+  'SKUs out of stock': ['inventory', /OUT OF STOCK \| ([\d,]+)/, /SKUs low[^;]*?, ([\d,]+) out of stock/],
   contacts: ['contacts', /([\d,]+) total contacts/, /Contacts: ([\d,]+) total/],
   subscribed: ['contacts', /([\d,]+) subscribed/, /total, ([\d,]+) subscribed/],
   segments: ['segments', /([\d,]+) segments/, /subscribed; ([\d,]+) segments/],

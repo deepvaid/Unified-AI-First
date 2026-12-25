@@ -17,7 +17,7 @@ import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } fr
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { BUSINESS } from '@/business/profile'
 import { describeModel, type SegmentBuilderModel } from '@/segments/model'
-import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupValues, startOfDay } from '@/stores/dashboards/period'
+import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupValues, rangeText, startOfDay } from '@/stores/dashboards/period'
 import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
 import { templateById } from '@/stores/journeyFlowData'
@@ -28,7 +28,8 @@ import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
 import { detectEngineKey, detectEnginePage, detectJourneyGoal, emailsAsked, journeyTheme, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
 import { displayName, matchProductName, productAsked } from '@/davinci/productMatch'
 import { chartPoints } from '@/davinci/revenueChart'
-import { revenuePeriod, type RevenuePeriod } from '@/davinci/revenuePeriod'
+import { beyondTotal } from '@/davinci/figureScope'
+import { namesPeriod, revenuePeriod, type RevenuePeriod } from '@/davinci/revenuePeriod'
 import { moneyAsked, type MoneyFigure } from '@/davinci/moneyAsked'
 import { revenueSource } from '@/davinci/revenueSource'
 import type { LineKey } from '@/profit/statement'
@@ -222,7 +223,7 @@ export const INTENT_STEPS: Record<DvIntentKind, string[]> = {
   fallback: ['Consult Da Vinci brain'],
 }
 
-export const SUGGESTION_CHIPS: DvQuickReply[] = [
+const SUGGESTION_CHIPS: DvQuickReply[] = [
   { label: 'Run a campaign', value: 'Run a campaign', icon: 'megaphone' },
   { label: 'Draft a product description', value: 'Draft a product description', icon: 'package' },
   { label: "How's revenue this week?", value: "How's revenue this week?", icon: 'trending-up' },
@@ -289,6 +290,13 @@ export function useDaVinciIntents() {
     }
   }
 
+  /** What to ask instead: only what this account can answer. Without Commerce there is no revenue and no product. */
+  function chips(): DvQuickReply[] {
+    const account = accounts.accounts.find((entry) => entry.id === currentAccountId())
+    if (!account || isDashboardSourceAvailable('commerce', account)) return SUGGESTION_CHIPS
+    return [...SUGGESTION_CHIPS.filter(({ icon }) => icon === 'megaphone' || icon === 'users'), { label: 'Show open rate trend', value: 'Show open rate trend', icon: 'trending-up' }, { label: 'Create a welcome journey', value: 'Create a welcome journey', icon: 'route' }]
+  }
+
   /**
    * A description for the product the request names: one of the merchant's own when it is in the
    * catalogue, else whatever was described; with nothing named, the current best seller. It used to
@@ -296,6 +304,7 @@ export function useDaVinciIntents() {
    * asked. The copy comes from the Catalog Co-Pilot's generator, so every surface writes the same one.
    */
   function buildProduct(text: string): DvIntentResult {
+    if (refusal('ProductNew')) return placeAnswer(['products/products'])
     const vocab: CatalogVocab = {
       categories: [...new Set(commerce.products.map((product) => product.category))],
       collections: [],
@@ -364,6 +373,9 @@ export function useDaVinciIntents() {
     return { intent: 'product', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.product }
   }
 
+  /** "Nov 1–30", and with its years when it crosses one: "Dec 31, 2025 – Dec 25, 2026". */
+  const spanText = (from: Date, to: Date): string => (from.getFullYear() === to.getFullYear() ? dateSpan(from, to) : rangeText(from, to))
+
   /** How many calendar months a span covers: running costs are paid by the month, and the report counts them so. */
   function monthsBetween(from: Date, to: Date): number {
     let months = 0
@@ -424,12 +436,14 @@ export function useDaVinciIntents() {
     }
     const amount = amountOf(current)
     const before = previous ? amountOf(previous) : 0
-    const change = before ? ((amount - before) / Math.abs(before)) * 100 : null
+    // 25 days beside 30 are told, and no percentage makes them look alike: the same rule as revenue.
+    const uneven = !!against && Math.abs(against.days - window.days) > 3
+    const change = before && !uneven ? ((amount - before) / Math.abs(before)) * 100 : null
     const compared = comparedWith(filters, window)
     const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
     const versus = other ? `, against ${before < 0 ? 'a loss of ' : ''}${money(before)} ${other.phrase}${change === null ? '' : ` (${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}%)`}`
       : change === null ? '' : `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}% on ${filters.rangePreset === 'last_7_days' ? 'the week before' : than}`
-    const when = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${dateSpan(window.currentStart, window.currentEnd)})`
+    const when = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${spanText(window.currentStart, window.currentEnd)})`
     const is = window.currentEnd >= now ? 'is' : 'was'
     const { detail, netIncome } = current.statement
     const estimate = figure === 'shipping' ? detail.shipping.estimated : figure === 'cogs' ? detail.cogs.estimated > 0 : false
@@ -444,10 +458,12 @@ export function useDaVinciIntents() {
       fees: `Fees ${when} came to ${money(amount)}${versus}: ${money(current.line('paymentFees'))} for payments and ${money(current.line('marketplaceFees'))} to marketplaces.`,
       shipping: `Shipping and packaging ${when} cost ${estimate ? 'about ' : ''}${money(amount)}${versus}, for ${detail.shipping.orders.toLocaleString('en-US')} orders.${estimate ? ' It is an estimate per order.' : ''}`,
       cogs: `Cost of goods ${when} ${is} ${estimate ? 'about ' : ''}${money(amount)}${versus}.${estimate ? ' Products with no cost price are estimated.' : ''}`,
-      profit: `Contribution profit ${when} ${is} ${amount < 0 ? 'a loss of ' : ''}${money(amount)}${versus}: what is left of ${money(current.statement.revenue)} net revenue after goods, fees, shipping and ads.${
+      profit: `Contribution profit ${when} ${is} ${amount < 0 ? 'a loss of ' : ''}${money(amount)}${versus}: what is left of ${money(current.statement.revenue)} net revenue after goods, fees, shipping and ads${current.statement.revenue > 0 ? `, ${(amount / current.statement.revenue * 100).toFixed(1)}% of it` : ''}.${
         netIncome === null ? '' : ` After running costs and tax, net income is ${netIncome < 0 ? 'a loss of ' : ''}${money(netIncome)}.`}`,
     }[figure]
     return answer(reply, {
+      // Said aloud: the figure and its dates in words, and not what it is made of.
+      speech: `${reply.replace(/ \([^)]*\d[^)]*\)/g, '').split(/(?<=\.)\s|: /)[0]!.replace(/\.$/, '')}.`,
       cards: [
         { type: 'kpis', props: { kpis: [{ label: NAMES[figure], value: `${amount < 0 ? '−' : ''}${money(amount)}`, ...(change === null ? {} : { trend: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, trendUp: figure === 'net' || figure === 'profit' ? change >= 0 : undefined }), icon: figure === 'refunds' ? 'undo-2' : 'dollar-sign' }] } },
         placeCard([page]),
@@ -468,7 +484,7 @@ export function useDaVinciIntents() {
     const account = accounts.accounts.find((entry) => entry.id === currentAccountId())
     if (account && !isDashboardSourceAvailable('commerce', account)) {
       if (accounts.trialEnded) return answer(trialOver('revenue is closed for now'), { cards: [plansCard()] })
-      return answer('This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.', { quickReplies: SUGGESTION_CHIPS })
+      return answer('This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.', { quickReplies: chips() })
     }
 
     const now = new Date()
@@ -479,7 +495,18 @@ export function useDaVinciIntents() {
       const summary = placeById('analytics/sales-summary')!
       return answer(`I count revenue by where an order was placed, not by what brought the shopper. Sales Summary splits it by source, ${source.elsewhere} included.`, { cards: [placeCard([summary])] })
     }
-    const named = revenuePeriod(text, now)
+    // "Revenue from helmets", "sales tax", "our goal": a total is no answer, and is not given as if it were.
+    const beyond = beyondTotal(text, now)
+    const whole = `Revenue ${revenuePeriod(text, now).phrase}`
+    const total = { quickReplies: [{ label: whole, value: whole, icon: 'trending-up' }] }
+    if (beyond?.kind === 'part') return answer(`I have revenue for the whole shop or for one sales channel, not for “${beyond.what}” on its own.`, { cards: [placeCard([placeById('analytics/sales-summary')!])], ...total })
+    if (beyond?.kind === 'goal') return answer('Your revenue and profit goals, and how far along they are, are on the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
+    if (beyond?.kind === 'tax') return answer('The sales tax you collected and passed on is a line under Net revenue in the Profit report.', { cards: [placeCard([placeById('analytics/profit')!])], ...total })
+    const perDay = beyond?.kind === 'average' && !/customer|visitor|head|hour|typical|usual|normal/.test(beyond.what)
+    const extreme = beyond?.kind === 'best' && /\bdays?\b/.test(beyond.what)
+    if (beyond && !perDay && !extreme) return answer(`I have totals for dates you name, not a figure for “${beyond.what}”.`, total)
+    // A day's average needs more than a week to say anything.
+    const named = perDay && !namesPeriod(text, now) ? revenuePeriod('revenue in the last 30 days', now) : revenuePeriod(text, now)
     // "October and November compared": told from the later one, whichever was said first.
     const starts = (period: RevenuePeriod) => getDateWindow(period.filters, now).currentStart
     const later = named.against && starts(named.against) > starts(named)
@@ -513,6 +540,27 @@ export function useDaVinciIntents() {
       return { orders: orders.length, revenue: sumTotal(orders), daily: [...daily.values()] }
     }
     const current = read(window.currentStart, window.currentEnd)
+    if (perDay || extreme) {
+      const dollars = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+      const when = `${phrase} (${spanText(window.currentStart, window.currentEnd)})`
+      if (perDay) return answer(`On average you made ${dollars(current.revenue / current.daily.length)} a day${source.phrase && ` ${source.phrase}`} ${when}: ${dollars(current.revenue)} over ${current.daily.length} days.`, total)
+      const worst = /worst|slowest|quietest|lowest|weakest/.test(beyond!.what)
+      const figure = worst ? Math.min(...current.daily) : Math.max(...current.daily)
+      const day = addDays(window.currentStart, current.daily.indexOf(figure))
+      return answer(`Your ${worst ? 'lowest' : 'best'} day${source.phrase && ` ${source.phrase}`} ${when} was ${day.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}, with ${dollars(figure)}.`, total)
+    }
+    // "Compare Amazon and eBay": each on its own, not the two added up.
+    if (source.each && !other) {
+      const dollars = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+      const each = source.each.map((channel) => {
+        const of = counted.filter((order) => channel.counts(order.salesChannel)).filter((order) => { const day = startOfDay(parseLocalDateKey(order.date)); return day >= startOfDay(window.currentStart) && day <= window.currentEnd })
+        return { phrase: channel.phrase, orders: of.length, revenue: sumTotal(of) }
+      }).sort((a, b) => b.revenue - a.revenue)
+      const lines = each.map(({ phrase, orders, revenue }) => `${dollars(revenue)} ${phrase} across ${orders.toLocaleString('en-US')} ${orders === 1 ? 'order' : 'orders'}`)
+      return answer(`Revenue ${phrase} (${spanText(window.currentStart, window.currentEnd)}) was ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]}.`, {
+        cards: [{ type: 'kpis', props: { kpis: each.map(({ phrase, revenue }) => ({ label: phrase.replace(/^(?:from |in )(?:the )?/, '').replace(/^./, (c) => c.toUpperCase()), value: dollars(revenue), icon: 'dollar-sign' })) } }],
+      })
+    }
     const against = other && getDateWindow(other.filters, now)
     if (against && against.currentStart < firstDay) return answer(`Your orders here go back to ${since}, so I can’t compare with revenue ${other!.phrase}.`)
     const before = against ? read(against.currentStart, against.currentEnd)
@@ -534,13 +582,13 @@ export function useDaVinciIntents() {
     const from = source.phrase && ` ${source.phrase}`
     const revenueChange = pct(current.revenue, previous?.revenue ?? 0)
     const direction = revenueChange >= 0 ? 'up' : 'down'
-    const span = dateSpan(window.currentStart, window.currentEnd)
+    const span = spanText(window.currentStart, window.currentEnd)
     const compared = other ? { long: other.phrase.replace(/^(?:in|on) (?:the )?/, '') } : comparedWith(filters, window)
     const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
     const orders = `${count(current.orders)} ${current.orders === 1 ? 'order' : 'orders'}`
     // The dates beside a name for them: "last month (Nov 1–30)", but not "on Dec 5 (Dec 5)".
     const dated = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${span})`
-    const partly = cut ? ` Your orders here go back to ${since}, so it is counted from then.` : ''
+    const partly = cut ? ` Your orders here go back to ${since}, so it is counted from then.${/^in [A-Z][a-z]+ 20/.test(phrase) ? ' Monthly Analytics has the whole month.' : ''}` : ''
 
     /** A week beside a year: both are told, and no percentage or second line makes them look alike. */
     const uneven = !!against && Math.abs(against.days - window.days) > 3
@@ -571,6 +619,7 @@ export function useDaVinciIntents() {
     const plain = isWeek && !source.counts && previous && focus === 'revenue'
     const reply = plain
       ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
+      : other && previous && focus !== 'revenue' ? `${focus === 'orders' ? `You had ${orders}${from} ${dated}. ${capital(other.phrase)} it was ${count(previous.orders)}` : `The average order${from} ${dated} ${is} ${money(aov(current))}. ${capital(other.phrase)} it was ${money(aov(previous))}`}${uneven && focus === 'orders' ? '' : (() => { const change = focus === 'orders' ? pct(current.orders, previous.orders) : pct(aov(current), aov(previous)); return `, so it is ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(1)}%` })()}.${partly}`
       : other && previous ? `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}. ${capital(other.phrase)} it was ${money(previous.revenue)} across ${count(previous.orders)}${uneven ? '' : `, so it is ${direction} ${Math.abs(revenueChange).toFixed(1)}%`}.${partly}`
       : focus === 'orders' ? `You had ${orders}${from} ${dated}, worth ${money(current.revenue)}.${partly}`
         : focus === 'average' ? `The average order${from} ${dated} ${is} ${money(aov(current))}: ${money(current.revenue)} across ${orders}.${partly}`
@@ -580,8 +629,8 @@ export function useDaVinciIntents() {
       // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
       speech: !plain ? (focus === 'revenue' && !other ? `Revenue${from} ${phrase} ${is} ${money(current.revenue)}, across ${orders}.` : reply.replace(` (${span})`, ''))
         : Math.round(revenueChange) === 0
-          ? `Revenue is about level with last week — ${money(current.revenue)}, across ${orders}.`
-          : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(current.revenue)}, across ${orders}.`,
+          ? `Revenue is about level with the week before — ${money(current.revenue)}, across ${orders} in the last 7 days.`
+          : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent on the week before — ${money(current.revenue)}, across ${orders} in the last 7 days.`,
       cards: [
         {
           type: 'kpis',
@@ -657,7 +706,7 @@ export function useDaVinciIntents() {
     if (unavailable === 'no-connection') {
       const reply = 'You’re offline, so I can’t reach the advisor. Figures, segments and drafts still work. Ask again once you’re connected.'
       return {
-        intent: 'fallback', reply, speech: 'You’re offline, so I can’t answer that one yet.', quickReplies: SUGGESTION_CHIPS, pending: null,
+        intent: 'fallback', reply, speech: 'You’re offline, so I can’t answer that one yet.', quickReplies: chips(), pending: null,
         cards: [{ type: 'insight', props: { headline: 'You’re offline', description: 'Check your internet connection, then try again.', severity: 'warning', icon: 'wifi-off', ...again } }],
       }
     }
@@ -678,7 +727,7 @@ export function useDaVinciIntents() {
             },
           },
         ],
-        quickReplies: SUGGESTION_CHIPS,
+        quickReplies: chips(),
         pending: null,
       }
     }
@@ -699,7 +748,7 @@ export function useDaVinciIntents() {
             },
           },
         ],
-        quickReplies: SUGGESTION_CHIPS,
+        quickReplies: chips(),
         pending: null,
       }
     }
@@ -719,7 +768,7 @@ export function useDaVinciIntents() {
           },
         },
       ],
-      quickReplies: SUGGESTION_CHIPS,
+      quickReplies: chips(),
       pending: null,
     }
   }
@@ -781,7 +830,7 @@ export function useDaVinciIntents() {
 
   function openJourneyWizard(goal: JourneyGoal) {
     const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
-    void router.push({ name: 'CreateJourney', params: { accountId }, query: { ai: '1', goal } })
+    void router.push({ name: 'CreateJourney', params: { accountId }, query: { ai: '1', goal } }).then(() => useCopilotStore().makeWay())
   }
 
   function buildJourneyDraftIntent(text: string, context: Record<string, string>): DvIntentResult {
@@ -849,7 +898,7 @@ export function useDaVinciIntents() {
         : slot.intent === 'segment' ? 'No problem. Tell me who the segment is for whenever you’re ready.'
         : slot.intent === 'job' ? 'No problem. Nothing was changed.'
         : 'No problem — ask me about recommendation engines any time.'
-    return { intent: slot.intent, reply, speech: reply, cards: [], quickReplies: SUGGESTION_CHIPS, pending: null }
+    return { intent: slot.intent, reply, speech: reply, cards: [], quickReplies: chips(), pending: null }
   }
 
   /**
@@ -866,7 +915,11 @@ export function useDaVinciIntents() {
     if (verdict === 'decline') return acknowledgeDecline(slot)
     if (slot.intent === 'engine') return buildEngineAdvice(text, slot.context)
     if (slot.intent === 'segment') return buildSegment(text)
-    if (slot.intent === 'job') return doJob(slot.context.said ?? '', answerJob(slot.context.said ?? '', slot.slot, text, new Date()))
+    if (slot.intent === 'job') {
+      const said = slot.context.said ?? ''
+      // What is asked next (a date after the discount) is asked about both together.
+      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, text, new Date()))
+    }
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
       if (refusal('CreateJourney')) return placeAnswer(['marketing/automation/journeys'])
@@ -898,8 +951,8 @@ export function useDaVinciIntents() {
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
   function doJob(text: string, ask = jobAsked(text, new Date())): DvIntentResult {
     if (!ask) return buildFallback()
-    const page = ask.job === 'new-coupon' ? 'commerce/promotions/promotions' : 'commerce/orders/sales-orders'
-    if (refusal(ask.job === 'new-coupon' ? 'Coupons' : 'SalesOrders')) return placeAnswer([page])
+    const [route, page] = ask.job === 'new-coupon' ? ['Coupons', 'commerce/promotions/promotions'] : ask.job === 'low-stock' ? ['Inventory', 'products/inventory'] : ['SalesOrders', 'commerce/orders/sales-orders']
+    if (refusal(route!)) return placeAnswer([page!])
     return { steps: INTENT_STEPS.job, ...jobs.prepare(ask, text) }
   }
 
@@ -983,7 +1036,7 @@ export function useDaVinciIntents() {
             ...(named ? [placeCard([named])] : []),
           ]
         : named ? [placeCard([named])] : [],
-      quickReplies: SUGGESTION_CHIPS,
+      quickReplies: chips(),
       pending: null,
     }
   }
@@ -1308,6 +1361,5 @@ export function useDaVinciIntents() {
     performCardAction,
     answer,
     reset,
-    suggestionChips: SUGGESTION_CHIPS,
   }
 }

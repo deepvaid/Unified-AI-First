@@ -81,6 +81,59 @@ test('what a coupon cannot do is not taken for its discount, and is named', () =
   for (const [text, said] of table) assert.deepEqual(asked(text), coupon(said), text)
 })
 
+test('whose order it is does not hang on capitals, and only "the last order" is the shop’s', () => {
+  const table: [string, object | null][] = [
+    ["refund olivia murphy's last order", { by: 'customer', name: 'olivia murphy', latest: true }],
+    ['refund Olivia Murphy last order', { by: 'customer', name: 'Olivia Murphy', latest: true }],
+    ['refund the last order from olivia murphy', { by: 'customer', name: 'olivia murphy', latest: true }],
+    ["cancel willa's last order", { by: 'customer', name: 'willa', latest: true }],
+    ["where is olivia's latest order", { by: 'customer', name: 'olivia', latest: true }],
+    ['refund my last order', { by: 'latest' }], ['find the latest order', { by: 'latest' }], ["what's the last order", { by: 'latest' }],
+    ['refund the last amazon order', null], ['refund the last order over $50', null],
+    ['where is order 128,873', { by: 'number', number: '128873' }], ['refund order 128 873', { by: 'number', number: '128873' }], ['refund 128873', { by: 'number', number: '128873' }],
+  ]
+  for (const [text, order] of table) assert.deepEqual((asked(text) as { order: unknown }).order, order, text)
+})
+
+test('how much goes back is what was said, and what is not understood is asked, never taken for all of it', () => {
+  const table: [string, object][] = [
+    ['refund order 128872 minus shipping', { part: 'not-shipping' }], ['refund everything except the shipping on order 128872', { part: 'not-shipping' }], ['refund order 128872 without the shipping', { part: 'not-shipping' }],
+    ['refund 12.5% of order 128872', { part: 0.125 }], ['refund 20 on order 128872', { amount: 20 }], ['refund twenty dollars on order 128872', { amount: 20 }], ['refund order 128872 20 bucks', { amount: 20 }],
+    ['refund the scooter on order 128872', { unclear: 'scooter' }], ['refund one item from order 128872', { unclear: 'item' }],
+    ['refund order 128872 because it arrived broken', {}], ['refund order 128872 in full', {}], ['can u refund order 128872', {}], ['partial refund order 128872 $15', { amount: 15 }],
+    ['give bianca $20 back on order 128872', { amount: 20 }], ['refund orders 128872 and 128873', { also: ['refund order 128873'] }],
+  ]
+  for (const [text, said] of table) assert.deepEqual(asked(text), { job: 'refund-order', order: { by: 'number', number: '128872' }, amount: null, ...said }, text)
+  for (const text of ['cancell order 128872', 'void order 128872', 'stop order 128872 from shipping']) assert.deepEqual(asked(text), { job: 'cancel-order', order: { by: 'number', number: '128872' }, amount: null }, text)
+  assert.deepEqual(asked('cancel and refund order 128872'), { job: 'cancel-order', order: { by: 'number', number: '128872' }, amount: null, also: ['refund order 128872'] })
+  assert.equal(asked('order 128872 arrived broken'), null)
+})
+
+test('an answer that says more, or something else, is read whole', () => {
+  const answer = (said: string, slot: string, text: string) => answerJob(said, slot, text, NOW)
+  const of = (job: string, more: object = {}) => ({ job, order: { by: 'number', number: '128873' }, amount: null, ...more })
+  assert.deepEqual(answer('refund an order', 'order', 'cancel order 128873'), of('cancel-order'))
+  assert.deepEqual(answer('cancel an order', 'order', 'refund $25 on order 128873'), of('refund-order', { amount: 25 }))
+  assert.deepEqual(answer('refund an order', 'order', '128873, $20'), of('refund-order', { amount: 20 }))
+  assert.deepEqual(answer('refund the scooter on order 128873', 'amount', 'All of it'), of('refund-order'))
+  assert.deepEqual(answer('refund the scooter on order 128873', 'amount', 'everything but the shipping'), of('refund-order', { part: 'not-shipping' }))
+  assert.deepEqual(answer('create a coupon', 'off', '15% until Sunday, code XMAS15'), coupon({ off: percent(15), code: 'XMAS15', ends: '2026-12-27' }))
+  assert.deepEqual(answer('create a coupon', 'off', '$10 off orders over $50'), coupon({ off: dollars(10), unused: ['orders over $50'] }))
+  assert.deepEqual(answer('create a coupon until Sunday', 'off', '15% off until January 5'), coupon({ off: percent(15), ends: '2027-01-05' }))
+  assert.deepEqual(answer('create a coupon 10% off until the party', 'dates', 'January 31'), coupon({ off: percent(10), ends: '2027-01-31' }))
+})
+
+test('a coupon’s decimals, its limit for each shopper and its days are read as said', () => {
+  const table: [string, object][] = [
+    ['create a coupon for 12.75% off', { off: percent(12.75) }], ['create a coupon 12,5% off', { off: percent(12.5) }],
+    ['create a 20% off coupon, max 5 uses per customer', { off: percent(20), unused: ['max 5 uses per customer'] }], ['create a 20% off coupon one per customer', { off: percent(20), unused: ['one per customer'] }],
+    ['create a 10% off coupon tomorrow', { off: percent(10), starts: '2026-12-25' }], ['create a 10% off coupon starting next week', { off: percent(10), starts: '2026-12-28' }],
+    ['create a 10% off coupon for a year', { off: percent(10), ends: '2027-12-23' }], ['create a 10% off coupon for new years eve', { off: percent(10), starts: '2026-12-31', ends: '2026-12-31' }],
+    ['create a 10% coupon from Dec 30 until Dec 28', { off: percent(10), starts: '2026-12-30', ends: '2026-12-28' }], ['create a coupon 10% off through the end of January', { off: percent(10), ends: '2027-01-31' }],
+  ]
+  for (const [text, said] of table) assert.deepEqual(asked(text), coupon(said), text)
+})
+
 test('a question about a coupon, or one that is there, makes no new one', () => {
   for (const text of [
     'How do I create a coupon?', 'What coupons are running?', 'Send a campaign about our coupon', 'Create a campaign with a 20% coupon', 'Create a segment of people who used a coupon',

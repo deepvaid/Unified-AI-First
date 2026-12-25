@@ -75,6 +75,8 @@ const MUTED_KEY = 'davinci-voice-muted'
 
 // ── Reactive singleton state ─────────────────────────────────────────────────
 const listeningRef = ref(false)
+/** The microphone is open. Until then the browser may still be asking for it, and nothing is heard. */
+const micOpenRef = ref(false)
 const thinkingRef = ref(false)
 const speakingRef = ref(false)
 const ownerRef = ref<string | null>(null)
@@ -130,6 +132,7 @@ function startListening(opts: StartListeningOptions): Promise<string> {
   ownerRef.value = opts.owner
   interimRef.value = ''
   listeningRef.value = true
+  micOpenRef.value = false
 
   return new Promise<string>((resolve, reject) => {
     let finalText = ''
@@ -142,6 +145,7 @@ function startListening(opts: StartListeningOptions): Promise<string> {
       if (listenCall === call) {
         recognition = null
         listeningRef.value = false
+        micOpenRef.value = false
         interimRef.value = ''
         ownerRef.value = null
         closeMic()
@@ -166,7 +170,9 @@ function startListening(opts: StartListeningOptions): Promise<string> {
       const heardOn = track ? inputName(track.label) : 'the browser’s microphone'
       noteDebug({ stt: `starting on ${heardOn}` })
       recog.onaudiostart = () => {
-        if (active === recog) noteDebug({ stt: `capturing audio on ${heardOn}` })
+        if (active !== recog) return
+        micOpenRef.value = true
+        noteDebug({ stt: `capturing audio on ${heardOn}` })
       }
 
       recog.onresult = (e) => {
@@ -179,6 +185,7 @@ function startListening(opts: StartListeningOptions): Promise<string> {
           if (result.isFinal) finalText += seg
           else interim += seg
         }
+        micOpenRef.value = true // heard: it is open, whether or not the browser said so
         interimRef.value = finalText || interim
         if (finalText) {
           micNoticeRef.value = null // heard: whatever was wrong with the microphone no longer is
@@ -1352,6 +1359,8 @@ export function useDaVinciVoice() {
     state,
     owner: computed(() => ownerRef.value),
     interimTranscript: computed(() => interimRef.value),
+    isListening: computed(() => listeningRef.value),
+    isMicOpen: computed(() => micOpenRef.value),
     micActive: computed(() => micActiveRef.value),
     micLevel: computed(() => micLevelRef.value),
     micNotice: computed(() => micNoticeRef.value),

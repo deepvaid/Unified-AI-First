@@ -35,6 +35,8 @@ const WHOLE_SHOP = new RegExp(`^(?:the |our |my |all |this |that |last |past |pr
 export function moneyAsked(text: string): MoneyFigure | null {
   const t = text.toLowerCase().replace(/[’‘]/g, "'")
   if (NO_TOTAL.test(t) || MEANS.test(t) || A_PERSON.test(text)) return null
+  // "Revenue after refunds", "sales minus refunds", "revenue after tax": what is kept.
+  if (/\b(?:revenue|sales|turnover)\b[^.]*\b(?:after|minus|less|net of|without)\b[^.]*\b(?:refunds?|returns?|tax(?:es)?|vat)\b/.test(t)) return 'net'
   const figure = FIGURES.find(([, words]) => words.test(t))?.[0] ?? null
   const about = [...t.matchAll(/\b(?:on|for|from|to) (?=\w)/g)].map((match) => t.slice(match.index + match[0].length))
   return figure && about.every((words) => WHOLE_SHOP.test(words)) ? figure : null

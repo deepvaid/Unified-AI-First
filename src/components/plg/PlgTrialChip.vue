@@ -254,4 +254,17 @@ function openTalkToSales() {
   gap: var(--mp-space-8);
   padding: var(--mp-space-4) var(--mp-space-16) var(--mp-space-16);
 }
+
+/* On a phone the bar has no room for the words: they pushed the user menu off the screen. The button keeps its name. */
+@media (max-width: 600px) {
+  .plg-trial-pill {
+    justify-content: center;
+    width: var(--mp-component-chip-height-lg);
+    padding-inline: 0;
+  }
+
+  .plg-trial-pill__label {
+    display: none;
+  }
+}
 </style>

@@ -10,7 +10,10 @@ import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, splitRequests } from '@/davinci/followOn'
-import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
+import { MONEY_WORDS, moneyAsked } from '@/davinci/moneyAsked'
+import { asksForNewProduct, classifyIntent, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
+import { namesPeriod, revenuePeriod } from '@/davinci/revenuePeriod'
+import { revenueSource } from '@/davinci/revenueSource'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { useDashboardsStore } from '@/stores/useDashboards'
@@ -337,6 +340,16 @@ export function useDaVinciResponder() {
     return { ...turn, speech: `${turn.speech} ${line}`, message: { ...turn.message, text: `${turn.message.text}\n${line}`, componentData: parts } }
   }
 
+  /** "Last month" comes back from the advisor as "the last 30 days" now and then: the merchant's own dates stand. */
+  function inOwnDates(request: string, text: string): string {
+    if (classifyIntent(request) !== 'revenue' || !namesPeriod(text)) return request
+    const [own, given] = [revenuePeriod(text), revenuePeriod(request)]
+    if (own.unread || own.against || own.phrase === given.phrase) return request
+    const figure = moneyAsked(request)
+    const source = revenueSource(request).phrase
+    return `${figure ? `Show me ${MONEY_WORDS[figure]}` : 'Revenue'} ${own.phrase}${source && ` ${source}`}`
+  }
+
   async function answerTo(
     replyPlan: DvReplyPlan,
     request: string,
@@ -357,7 +370,7 @@ export function useDaVinciResponder() {
       // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
       // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
       // skill: written out as something the rules still can't place, the advisor's own words stand.
-      const again = advice.request ? planFor(advice.request) : null
+      const again = advice.request ? planFor(inOwnDates(advice.request, text)) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint') {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
@@ -377,7 +390,7 @@ export function useDaVinciResponder() {
       sub: added.title,
       action: 'View',
       onAction: () => {
-        void router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } })
+        void router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } }).then(() => copilot.makeWay())
       },
     })
   }

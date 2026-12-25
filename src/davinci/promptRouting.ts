@@ -16,7 +16,7 @@ import { isSignOff } from './phrases.ts'
 import { moneyAsked } from './moneyAsked.ts'
 import { matchPlaces, placesAsked } from './places.ts'
 import { jobAsked, type JobAsk } from './jobs/ask.ts'
-import { NAMES_DATES } from './revenuePeriod.ts'
+import { NAMES_DATES, namesPeriod, withoutDates } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
@@ -124,6 +124,8 @@ const REVENUE_MONTH = new RegExp(`\\b(?:in|during|for|since|on|between|from) (?:
 const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|(?:my|our|the) (?:online |web |main )?(?:store|shop|stores|shops|business|website|site)|amazon|e-?bay|instagram)\b[^.]*\b(?:ma(?:ke|de)|making|sell|sold|selling|earn(?:ed|ing)?|t(?:ake|ook|aken)|taking|br(?:ing|ought)|bringing|gross(?:ed)?|do|done|doing)\b/
 /** A figure of the Profit report, asked for as one: "how much did we spend on ads", "net revenue this week". */
 const ASKS_FIGURE = /\bhow (?:much|many)\b|\bwhat(?:'s| is| are| was| were| did)\b|\bhow(?:'s| is| was| are)\b|\b(?:show|tell|give) me\b|^(?:my |our |the |total )?(?:net|profit|refunds|ad spend|fees)\b/
+/** "How did Black Friday go?", "how did we do last week?", "how was business yesterday": the figures of those days. */
+const HOW_IT_WENT = /^(?:so |and )?how (?:did (?:we|the (?:shop|store|business)|things|business|it|#) (?:do|go|perform)\b|(?:was|is|has) (?:business|trade|trading)\b)/
 /** "How many orders did we get today?": counted with the revenue. Orders in a state ("waiting to be shipped") are another count. */
 const ORDER_COUNT = /\b(?:how many|number of) (?:new )?(?:orders|sales)\b/
 const ORDER_STATE = /\b(?:wait(?:ing)?|await(?:ing)?|pending|open|unfulfilled|unshipped|ship(?:ped)?|sent|send|deliver(?:ed)?|return(?:s|ed)?|refund(?:s|ed)?|cancel(?:led|ed)?|unpaid|paid|draft|need|by|per|each)\b/
@@ -146,6 +148,7 @@ function isRevenueStatus(t: string): boolean {
   if (DIAGNOSTIC.test(t) || ADVICE.test(t)) return false
   if (HOW_MUCH.test(t)) return true
   if (ORDER_COUNT.test(t)) return !ORDER_STATE.test(t)
+  if (HOW_IT_WENT.test(withoutDates(t)) && namesPeriod(t) && !CONTENT.test(t)) return true
   return REVENUE_WORD.test(t) && !CONTENT.test(t) && (REVENUE_STATUS.test(t) || REVENUE_PERIOD.test(t) || REVENUE_MONTH.test(t) || NAMES_DATES.test(t))
 }
 
@@ -239,7 +242,7 @@ function breakdownBeatsIntent(intent: DvIntentKind, t: string): boolean {
   return intent === 'segment' && !asksToMake(t)
 }
 
-const REMOVES_WIDGET = /^(?:(?:please|can you|could you|i want to|i'd like to|now)\s+)*(?:remove|delete|hide|get rid of|take (?:off|down|away)|take)\b(?=.*\b(?:widgets?|charts?|graphs?|tiles?|kpis?|(?:off|from) (?:my|the|this) dashboard)\b)(?!.*\bto (?:my|the) )/
+const REMOVES_WIDGET = /^(?:(?:please|can you|could you|i want to|i'd like to|now)\s+)*(?:remove|delete|hide|get rid of|take (?:off|down|away)|take(?! me\b))\b(?=.*\b(?:widgets?|charts?|graphs?|tiles?|kpis?|(?:off|from) (?:my|the|this) dashboard)\b)(?!.*\bto (?:my|the) )/
 
 // ── Lane decision ────────────────────────────────────────────────────────────
 

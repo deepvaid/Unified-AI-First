@@ -345,6 +345,9 @@ export interface Promotion {
   limit: number | null
 }
 
+const isPromotions = (value: unknown): value is Promotion[] =>
+  Array.isArray(value) && value.every((entry) => !!entry && typeof entry.id === 'number' && typeof entry.title === 'string' && typeof entry.value === 'number' && Array.isArray(entry.salesChannels))
+
 /** Input accepted by createPromotion / updatePromotion (the full-page composer). */
 export interface PromotionInput {
   title: string
@@ -2068,7 +2071,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     return ids.filter((id) => markOrderFulfilled(id))
   }
 
-  const promotions = ref<Promotion[]>([
+  const samplePromotions: Promotion[] = [
     { id: 1, title: 'Welcome offer', method: 'Order', mechanism: 'Code', code: 'WELCOME20', discountType: 'Percentage', value: 20, salesChannels: ['Online Store'], startDate: '2026-01-01', endDate: '2026-06-30', usage: 342, limit: 1000, status: 'Active' },
     { id: 2, title: 'Free shipping over $150', description: 'Waives shipping on qualifying orders.', method: 'Order', mechanism: 'Automatic', discountType: 'Fixed', value: 0, salesChannels: ['Online Store', 'POS'], startDate: '2026-01-01', usage: 1204, limit: null, status: 'Active' },
     { id: 3, title: 'Black Friday 50', method: 'Order', mechanism: 'Code', code: 'BLACKFRI50', discountType: 'Percentage', value: 50, salesChannels: ['Online Store'], startDate: '2025-11-01', endDate: '2025-11-30', usage: 8921, limit: 10000, status: 'Inactive' },
@@ -2083,7 +2086,13 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 12, title: 'Spring 10', method: 'Order', mechanism: 'Code', code: 'SPRING10', discountType: 'Percentage', value: 10, salesChannels: ['Online Store'], startDate: '2026-03-01', endDate: '2026-05-31', usage: 892, limit: null, status: 'Active' },
     // Bounce-back coupon printed by the Promotion section on in-store receipts; redeemable at the register.
     { id: 13, title: 'Come back 15%', description: 'Printed on in-store receipts to bring shoppers back.', method: 'Order', mechanism: 'Code', code: 'BACK15', discountType: 'Percentage', value: 15, salesChannels: ['POS'], startDate: '2026-10-01', usage: 0, limit: null, status: 'Active' },
-  ])
+  ]
+  // The list is kept once it is changed: a coupon made here, by hand or by Da Vinci, was gone after a refresh.
+  const promotionsSlot = slotAt('mp.commerce.promotions.v1', browserStorage(), isPromotions)
+  const promotions = ref<Promotion[]>(promotionsSlot.load() ?? samplePromotions.map((promotion) => ({ ...promotion })))
+  keepInBrowser(promotionsSlot, () => promotions.value, (saved) => {
+    promotions.value = saved ?? samplePromotions.map((promotion) => ({ ...promotion }))
+  })
 
   function nextPromotionId(): number {
     return promotions.value.reduce((max, p) => Math.max(max, p.id), 0) + 1

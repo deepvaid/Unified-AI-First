@@ -8,6 +8,7 @@
 // the closest thing the catalog CAN do and say so in `note`.
 
 import { MONTH } from '../segments/describedDates.ts'
+import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { revenueSource } from './revenueSource.ts'
 import { DASHBOARD_SOURCE_META, type DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
 import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '../stores/dashboards/rangeLabels.ts'
@@ -377,6 +378,9 @@ function partNote(metric: DashboardMetricDescriptor, text: string): string | und
   if (source.counts && !mentions(metric, 'channel') && !DOMAIN_WORDS[metric.dataSource]?.test(text)) {
     return `${metric.label} counts every sales channel, not only orders ${source.phrase}.`
   }
+  // "Net revenue as a chart": the widget that is nearest draws another figure.
+  const figure = moneyAsked(text)
+  if (figure && /revenue|sales/i.test(metric.label) && !mentions(metric, MONEY_WORDS[figure])) return `${metric.label} is gross revenue, not ${MONEY_WORDS[figure]}.`
   const people = SOME_CUSTOMERS.exec(text)?.[1]
   return people && !mentions(metric, people) ? `${metric.label} counts all customers, not only ${people.replace(/\bvip/, 'VIP')}.` : undefined
 }
