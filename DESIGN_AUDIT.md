@@ -5977,3 +5977,26 @@ the design system roll-out under way. It is built in this app only; `/current` s
 
 Left for a decision: a member is not shown the keys or the users (the proposal shows the list). The LiquidSky reference
 (`npm run qa:export`) was not exported again, so what is built now is still checked against the menu before this.
+
+## Da Vinci: what using it live showed — 2026-12-25
+
+After the round above went live, reviewers used it the way a merchant would. Each point has tests in `tests/davinci/`
+(`asAsked`, `figureScope`, `jobs`, `revenuePeriod`) or a case in `scripts/bug-hunt/davinci/behaviours.mjs`.
+
+- **A figure says what it covers** (`figureScope.ts`, `beyondTotal`): a part of the business a total cannot be split by is
+  named before the whole shop's figure. A word that is only not known costs a sentence, never the answer. An average, a best
+  day and two channels or periods side by side are worked out; a goal and the sales tax lead to the Profit report.
+- **Dates:** `datesWritten.ts` turns the ways to write a date into one form ("last months sales", "the first of december",
+  "1/11 to 30/11", "on thurs"), and `revenuePeriod.ts` reads that. "The same day last week" is counted from the dates it is
+  set beside. After a date is read, any time word that is left over ("yesterday *morning*", "the *first two weeks of*
+  December") means it was not the date meant: Da Vinci says so and gives no figure.
+- **Orders and refunds** (`jobs/ask.ts`, `besideOrder`): the reason is set aside, the order and the amount are taken out, and
+  any word that is left is asked about; nothing is prepared on a guess. The reply names the customer. Customers of one name
+  are listed. Only a whole order can be cancelled, and that is said. Coupons are kept in this browser (`mp.commerce.promotions.v1`).
+- **The voice page:** a key held down or a button pressed twice counts once, and what a screen reader hears is what the
+  hint shows.
+- **The checks run against a deployed site** (`live.mjs`): the same scripts, with a count that stops before the paid
+  calls go too far.
+- **The app bar on a narrow phone:** Quick create gives way to the trial chip up to 400 px (without the chip, at
+  344 px and below).
+

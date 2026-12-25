@@ -115,6 +115,14 @@ test('asking for a tour: shown around, or how one thing works', () => {
   for (const text of ['How does segmentation work?', 'Walk me through creating a campaign', 'How’s revenue this week?', 'take me to orders']) {
     assert.equal(tourAsked(text), null, text)
   }
+  // A shop can sell tours too.
+  for (const text of ['Show me the tours', 'start a tour', 'list the tours']) assert.deepEqual(tourAsked(text), { tour: null }, text)
+  for (const text of ['start a tour campaign for march', 'show me tour sales by month', 'list the tour orders from yesterday', 'give me tour ideas', "don't start the tour"]) assert.equal(tourAsked(text), null, text)
+})
+
+test('tax alone is the page of tax categories; an email, a coupon or an amount of tax is not', () => {
+  for (const text of ['take me to tax', 'where are my tax settings', 'take me to tax categories']) assert.deepEqual(matchPlaces(text).map(({ id }) => id), ['commerce/products/tax-categories'], text)
+  for (const text of ["where's the tax day email", 'take me to the tax day coupon', 'where can i see how much vat we owe', 'where is my tax refund']) assert.deepEqual(matchPlaces(text), [], text)
 })
 
 test('a plural or a slip of the keyboard still finds the page, and only when nothing fits as written', () => {

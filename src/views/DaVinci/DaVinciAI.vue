@@ -128,7 +128,7 @@ const billing = computed(() => ({ name: 'Billing', params: { accountId: accountI
           @keydown.enter.exact="onEnter"
         >
           <template #append-inner>
-            <v-btn type="submit" icon="arrow-up" size="small" color="primary" variant="flat" aria-label="Ask" :disabled="!question.trim()" />
+            <v-btn type="submit" icon="arrow-up" size="small" color="primary" variant="flat" aria-label="Ask" :disabled="!question.trim()" @click.stop />
           </template>
         </v-textarea>
         <div class="dv-ask__ideas">

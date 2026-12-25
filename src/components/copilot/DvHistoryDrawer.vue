@@ -161,6 +161,7 @@ function buildSub(item: HistoryConversation): string {
             <button
               type="button"
               class="dv-history__item"
+              :title="item.title"
               :aria-current="item.id === activeId ? 'true' : undefined"
               @click="select(item)"
             >
@@ -362,14 +363,15 @@ function buildSub(item: HistoryConversation): string {
 }
 
 .dv-history__title {
-  display: block;
   font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-medium);
   line-height: 1.3;
   color: rgb(var(--v-theme-on-surface));
+  /* Two lines: several chats that begin alike looked the same after four words. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dv-history__sub {

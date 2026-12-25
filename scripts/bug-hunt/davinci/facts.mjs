@@ -17,7 +17,7 @@ export const factsOf = (page) => store(page, 'commerce', (s, _more, stores) => {
   const sent = stores.get('campaigns').campaigns.filter((c) => c.status === 'Sent' && c.sentDate && c.metrics?.sent).sort((a, b) => b.sentDate.localeCompare(a.sentDate))
   const week = between(back(6), back(0))
   const perDay = {}
-  for (let n = 0; n < 62; n++) { const orders = between(back(n), back(n)); perDay[back(n)] = [sum(orders), orders.length] }
+  for (let n = 0; n < 100; n++) { const orders = between(back(n), back(n)); perDay[back(n)] = [sum(orders), orders.length] }
   return {
     ordersToday: [String(between(back(0), back(0)).length)],
     topProducts: top.map((name) => name.split(/\s+-\s+/)[0].split(' ').slice(0, 3).join(' ')),

@@ -9,7 +9,7 @@ import { useDaVinciSetupOnboarding, type SetupOnboardingResponse } from '@/compo
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
-import { followOn, splitRequests } from '@/davinci/followOn'
+import { followOn, inOwnDates, splitRequests } from '@/davinci/followOn'
 import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
@@ -360,7 +360,7 @@ export function useDaVinciResponder() {
       // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
       // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
       // skill: written out as something the rules still can't place, the advisor's own words stand.
-      const again = advice.request ? planFor(advice.request) : null
+      const again = advice.request ? planFor(inOwnDates(advice.request, text)) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint') {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
@@ -380,7 +380,7 @@ export function useDaVinciResponder() {
       sub: added.title,
       action: 'View',
       onAction: () => {
-        void router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } })
+        void router.push({ name: 'DashboardDetail', params: { accountId: added.accountId, dashboardId: added.dashboardId } }).then(() => copilot.makeWay())
       },
     })
   }

@@ -752,4 +752,23 @@ const searchGroups = computed(() => {
   border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
+
+/* A narrow phone has room for one button less, sooner when the trial chip is there: what Quick create makes has
+   pages of its own. */
+@media (max-width: 400px) {
+  .appbar-utilities:has(.plg-trial-pill) .appbar-create-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 344px) {
+  .appbar-utilities {
+    gap: 0;
+    margin-inline-start: calc(-1 * var(--mp-space-8));
+  }
+
+  .appbar-create-btn {
+    display: none;
+  }
+}
 </style>
