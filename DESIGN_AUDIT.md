@@ -5818,3 +5818,26 @@ side menu, and a placeholder where the shop's own things could be.
   form template gives what it shows (`sampleEmails.ts`, `formTemplates.ts`).
 - [x] **Toolbars:** a state is said once (the store and checkout builders said "Published" three times), and what
   is rare or can't be undone (Clear canvas, Unpublish) sits in the menu, not beside Save.
+
+## Key pages, round two: useful first — 2026-12-25
+
+The same rule as the two rounds before (useful first, colour only from the content), on the pages they left out. About 100
+screens were looked at; the ones that already worked stayed as they are.
+
+- **Orders** — Order detail opens with the products and the money, the customer moved to the side, each status is said once at
+  the top and once where it is acted on. The Summary card and the payment card's Amount row are gone: both repeated the total.
+  The line Status, Coupon and Discount columns show only when they say something. Fulfillment detail, Subscribers and
+  Subscription detail show product pictures.
+- **Audiences** — Segments say their rule in plain words (`src/segments/plainWords.ts`) and their share of all contacts; names
+  in Segments and Lists are links. Web Tracking is install steps and what was recorded. Contact detail runs newest first, its
+  purchases are the contact's own orders, and its averages are worked out, not typed. Users no longer break an address mid-word.
+- **Products and stores** — Collections show pictures and a count from one live rule (`src/commerce/collectionRules.ts`,
+  `useCollectionProducts`); the sample automated collections have true rules. Stock by location: a zero is quiet and the row
+  says Out of stock. Reservations come from open fulfillments (`src/commerce/reservations.ts`) instead of
+  another shop's products; an order's hold is changed on its order, a hold made by hand here.
+- **Marketing** — `FormThumb` joins `EmailThumb` and `LandingThumb`; the sample campaigns have real emails behind them.
+  Campaign report uses `MpColumnChart` and one blue for the funnel.
+- **Analytics** — Sales Summary's bar list repeated its table; it is one table with a bar column under a chart over time.
+  Campaign and Journey Reports show rates under their counts.
+- **API** — `MpColumnChart` columns take an optional `axis`. `EmailThumb` takes `size` sm, md or lg and `LandingThumb` sm or md;
+  the defaults look as before.
