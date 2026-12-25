@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { isSmsCampaign } from '@/marketing/storage'
 import { isEditable, isWaiting, sendProgress } from '@/marketing/campaignRules'
+import { nextOccurrence } from '@/utils/sampleDates'
 
 export type SmsScheduleType = 'now' | 'scheduled'
 
@@ -73,7 +74,7 @@ export const useSmsStore = defineStore('sms', () => {
   const sampleSmsCampaigns = (): SmsCampaign[] => [
     { id: 1, name: 'Flash Sale — 24 Hours Only', messagePreview: '⚡ 24hr Flash Sale! 30% off everything. Shop now: {{link}} Reply STOP to opt out', audience: 'SMS Marketing List', status: 'Sent', sentDate: '2026-07-04', sent: 7892, delivered: 7810, clicks: 1543 },
     { id: 2, name: 'Black Friday Early Access', messagePreview: '🖤 VIP early access starts NOW. Beat the crowds: {{link}}', audience: 'SMS Opted-In', status: 'Sent', sentDate: '2026-06-27', sent: 7640, delivered: 7588, clicks: 2210 },
-    { id: 3, name: 'New Arrivals Drop', messagePreview: 'Just dropped 👀 New arrivals are live. Be first: {{link}}', audience: 'SMS Marketing List', status: 'Scheduled', sentDate: '2026-07-12', sent: 0, delivered: 0, clicks: 0 },
+    { id: 3, name: 'New Arrivals Drop', messagePreview: 'Just dropped 👀 New arrivals are live. Be first: {{link}}', audience: 'SMS Marketing List', status: 'Scheduled', sentDate: nextOccurrence('2026-07-12', new Date()), sent: 0, delivered: 0, clicks: 0 },
     { id: 4, name: 'Weekend Promo', messagePreview: 'Weekend treat: 20% off with code SMS20. Ends Sunday: {{link}}', audience: 'SMS Opted-In', status: 'Sent', sentDate: '2026-06-21', sent: 7420, delivered: 7361, clicks: 1188 },
     { id: 5, name: 'Back in Stock Alert', messagePreview: "It's back! The item you wanted is in stock again: {{link}}", audience: 'SMS Marketing List', status: 'Sending', sentDate: '2026-07-08', sent: 3120, delivered: 3050, clicks: 402 },
     { id: 6, name: 'Loyalty VIP Offer', messagePreview: 'A little thank-you 💝 Members get an extra 15% this week: {{link}}', audience: 'SMS Opted-In', status: 'Draft', sentDate: null, sent: 0, delivered: 0, clicks: 0 },

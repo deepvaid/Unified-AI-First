@@ -5,6 +5,7 @@
 // It shows what it is given. The app decides what the items are, filters them as the query
 // changes, and acts on `select`; this component owns the field, the panel and the keyboard.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { commandKey, isMac } from '@/utils/commandKey'
 
 export interface SearchBarItem {
   id: string
@@ -60,18 +61,24 @@ function withoutMenuKeys(menuProps: Record<string, unknown>) {
 }
 
 // The shortcut. Only the platform's own modifier: Ctrl+K in a Mac text field deletes to the end of the line.
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 function onShortcut(event: KeyboardEvent) {
   if (!props.shortcut || event.key.toLowerCase() !== props.shortcut.toLowerCase()) return
   if (event.defaultPrevented || event.altKey || event.shiftKey || event.metaKey !== isMac || event.ctrlKey === isMac) return
+  // Not from under a dialog or a drawer.
+  if (document.querySelector('.v-overlay--active > .v-overlay__scrim, .v-navigation-drawer__scrim')) return
+  if (focusField()) event.preventDefault()
+}
+
+/** Goes to the field and opens the panel. False on a narrow screen, where the field is hidden. */
+function focusField(): boolean {
   const input = root.value?.querySelector<HTMLInputElement>('.appbar-search input')
-  // Not on a narrow screen, where the field is hidden, nor from under a dialog or a drawer.
-  if (!input?.offsetParent || document.querySelector('.v-overlay--active > .v-overlay__scrim, .v-navigation-drawer__scrim')) return
-  event.preventDefault()
+  if (!input?.offsetParent) return false
   input.focus()
   input.select()
   open.value = true
+  return true
 }
+defineExpose({ focusField })
 onMounted(() => window.addEventListener('keydown', onShortcut))
 onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
 
@@ -148,7 +155,7 @@ function onSearchKeydown(event: KeyboardEvent) {
           @keydown="onSearchKeydown"
         >
           <template #append-inner>
-            <kbd v-if="shortcut" class="appbar-search-cmd">{{ isMac ? '⌘' : 'Ctrl ' }}{{ shortcut }}</kbd>
+            <kbd v-if="shortcut" class="appbar-search-cmd">{{ commandKey(shortcut) }}</kbd>
           </template>
         </v-text-field>
       </template>
