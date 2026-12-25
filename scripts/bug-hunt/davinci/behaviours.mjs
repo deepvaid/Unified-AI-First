@@ -358,9 +358,9 @@ const CASES = {
     await visit(page, pathFor.full())
     await ask(page, 'full', "How's revenue this week?")
     await page.locator('.user-pill').click()
-    await page.locator('.um-item', { hasText: /Account #|Switch/ }).first().click()
+    await page.locator('.um-account-trigger').click()
     const other = page.locator('.um-item[aria-pressed="false"]').first()
-    const id = /#(\d+)/.exec(await other.innerText())?.[1]
+    const id = /\b(\d{7})\b/.exec(await other.innerText())?.[1]
     await other.click()
     if (!(await until(() => page.url().includes(`/accounts/${id}/`)))) return bad(`it stays on ${page.url()}`)
     await settle(page, 600)
@@ -410,6 +410,98 @@ const CASES = {
     const text = wordsOf((await ask(page, 'drawer', 'Create a coupon for VIP customers, $10 off orders over $50, until Sunday')).answers)
     if (!/\$10 off/.test(text)) bad('the discount is not $10')
     if (!/orders over \$50/.test(text) || !/VIP customers/.test(text)) bad(`the conditions are dropped without a word: ${text.slice(0, 160)}`)
+  },
+  // ── Found by people on the live site ──
+  'landing: the round arrow sends the question': async (page, bad) => {
+    await visit(page, `/accounts/${2000290}/da-vinci`)
+    await page.fill('textarea[aria-label="Ask Da Vinci"]', 'Take me to orders')
+    const box = await page.getByRole('button', { name: 'Ask', exact: true }).boundingBox()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    if (!(await until(async () => (await thread(page)).length >= 2))) return bad('nothing was sent')
+    await settle(page, 400)
+    if (size === 'desktop' && !(await page.evaluate(() => document.activeElement?.matches('.dv-composer__input')))) bad('the next question cannot be typed at once')
+  },
+  'voice: Interrupt pressed twice goes on listening': async (page, bad) => {
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.evaluate(() => window.__voice.say("How's revenue this week?"))
+    await until(async () => (await page.getAttribute('.dvx', 'data-orb-state')) === 'speaking')
+    const at = await page.locator('.dvx__centermic').first().boundingBox()
+    for (let i = 0; i < 2; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await settle(page, 130) }
+    await settle(page, 900)
+    if ((await page.getAttribute('.dvx', 'data-live')) !== 'true' || !(await listening(page))) bad('the second press ended the conversation')
+  },
+  'voice: coming back, Interrupt over the welcome listens': async (page, bad) => {
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await enter(page, SURFACES.voice.box, "How's revenue this week?")
+    await until(async () => (await thread(page)).length >= 2)
+    await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/accounts/2000290/dashboard'))
+    await settle(page, 1200)
+    await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/accounts/2000290/da-vinci/experience'))
+    if (!(await until(async () => (await sounding(page)) > 0, 9000))) return // no welcome over a conversation: nothing to interrupt
+    await page.getByRole('button', { name: 'Interrupt' }).last().click()
+    if (!(await until(() => listening(page), 2500))) bad('it does not listen')
+  },
+  'ways: on a phone, what a chart and a journey open is on screen': async (page, bad) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await drawer(page)
+    await ask(page, 'drawer', 'Create an abandoned cart journey')
+    await page.locator('.copilot-drawer .dv-landing__pill', { hasText: 'Open in journey wizard' }).last().click()
+    await until(() => page.url().includes('/journeys'))
+    if (!(await until(async () => !(await store(page, 'copilot', (s) => s.isOpen)), 3000))) bad('the journey wizard is behind the panel')
+  },
+  'ways: another account and back keeps the address of the conversation': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Take me to orders')
+    await until(() => /copilot\/c_/.test(page.url()))
+    const first = page.url()
+    const to = (id) => page.evaluate((id) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(`/accounts/${id}/da-vinci/copilot`), id)
+    await to('2000291'); await settle(page, 700); await to('2000290'); await settle(page, 700)
+    if (page.url() !== first) bad(`the address is ${new URL(page.url()).pathname}`)
+    await page.reload(); await page.waitForSelector('.davinci-copilot'); await settle(page, 700)
+    if ((await thread(page)).length < 2) bad('a refresh empties the screen')
+  },
+  'jobs: a coupon is there after a refresh': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Create a coupon for 12.75% off, code KEPT12')
+    await press(page, 'Create coupon')
+    await settle(page, 600)
+    await page.reload(); await settle(page, 1500)
+    const kept = await store(page, 'commerce', (s) => s.promotions.find((p) => p.code === 'KEPT12')?.value)
+    if (kept !== 12.75) bad(`after a refresh the coupon is ${kept ?? 'gone'}`)
+  },
+  'voice: Enter held on Interrupt goes on listening': async (page, bad) => {
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.evaluate(() => window.__voice.say("How's revenue this week?"))
+    await until(async () => (await page.getAttribute('.dvx', 'data-orb-state')) === 'speaking')
+    await page.getByRole('button', { name: 'Interrupt' }).last().focus()
+    // Held for a second: the browser sends the key again and again.
+    for (let i = 0; i < 12; i++) { await page.keyboard.down('Enter'); await settle(page, i ? 60 : 400) }
+    await page.keyboard.up('Enter')
+    await settle(page, 700)
+    if ((await page.getAttribute('.dvx', 'data-live')) !== 'true' || !(await listening(page))) bad('the held key ended the conversation')
+  },
+  'voice: Tap to talk pressed twice starts listening': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.getByRole('button', { name: 'End conversation' }).last().click()
+    await settle(page, 900)
+    const at = await page.locator('.dvx__centermic').first().boundingBox()
+    for (let i = 0; i < 2; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await settle(page, 150) }
+    if (!(await until(() => listening(page), 4000))) bad('the second press ended it again')
+  },
+  'phone: the user menu fits beside the trial chip': async (page, bad) => {
+    for (const width of [390, 375, 360, 344, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await visit(page, `${pathFor.page()}?plg=trial-d12`)
+      await settle(page, 800)
+      const at = await page.evaluate(() => { const box = document.querySelector('.user-pill')?.getBoundingClientRect(); return { left: box?.left, right: box?.right } })
+      if (!at.right || at.right > width || at.right - at.left < 26) bad(`the user menu is at ${Math.round(at.left)}–${Math.round(at.right)} of ${width}`)
+    }
   },
 }
 

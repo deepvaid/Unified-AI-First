@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpDaVinciBot from '@/components/MpDaVinciBot.vue'
@@ -36,10 +36,10 @@ watch(
 )
 
 watch(
-  () => copilot.conversationId,
-  (id) => {
+  [() => copilot.conversationId, () => route.params.accountId] as const,
+  ([id]) => {
     // Changing account: the other one's conversation is on screen before its address is, and an address
-    // written now would cancel the change. The page is made again for that account, and writes its own.
+    // written now would cancel the change. It is written once the account's own address is there.
     if (copilot.threadAccountId !== route.params.accountId) return
     if (id !== routeConversationId.value) setAddress(id)
   },
@@ -57,6 +57,13 @@ function startNewChat() {
 /** Too narrow for the history beside the conversation: it opens over it, from a button. */
 const { mdAndDown: narrow } = useDisplay()
 const historyOpen = ref(false)
+
+// Asked from the landing page, the box that was typed in is gone: the next question can be typed at once.
+// Not on a touch screen, where that would open its keyboard.
+onMounted(async () => {
+  await nextTick()
+  if (window.matchMedia?.('(pointer: fine)').matches && (!document.activeElement || document.activeElement === document.body)) bot.value?.focusFirst()
+})
 </script>
 
 <template>

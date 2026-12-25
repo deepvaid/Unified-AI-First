@@ -42,11 +42,11 @@ export function isDecline(text: string): boolean {
 }
 
 // Dictation drops commas, so the small words around a goodbye are allowed inside one clause ("okay thanks that's all for now").
-const SIGN_OFF_LEAD = '(?:(?:no|nope|ok(?:ay)?|alright|all right|great|perfect|thanks?(?: you)?|thank you|cheers)\\s+(?:da ?vinci\\s+)?)*'
-const SIGN_OFF_TAIL = '(?:\\s+(?:thanks?(?: you)?|thank you|for now|for today|da ?vinci))*'
-const THANKS = new RegExp(`^${SIGN_OFF_LEAD}(?:ok(?:ay)?|great|perfect|thanks?(?: you)?|thank you|cheers)(?:\\s+(?:a lot|so much|very much))?(?:\\s+da ?vinci)?$`)
+const SIGN_OFF_LEAD = '(?:(?:no|nope|nah|yes|yeah|yep|cool|awesome|lovely|brilliant|got it|i think|so|well|ok(?:ay)?|alright|all right|great|perfect|(?:thanks?(?: you)?|thank you)(?: so much| very much| a lot| a bunch)?(?: for (?:(?:all )?(?:your|the) help|everything|that))?|cheers)\\s+(?:da ?vinci\\s+)?)*'
+const SIGN_OFF_TAIL = '(?:\\s+(?:(?:thanks?(?: you)?|thank you)(?: so much| very much| a lot| for your help)?|for me|now|here|then|for now|for the day|for today|for tonight|da ?vinci))*'
+const THANKS = new RegExp(`^${SIGN_OFF_LEAD}(?:ok(?:ay)?|great|perfect|thanks?(?: you)?|thank you|cheers)(?:\\s+(?:a lot|so much|very much))?(?:\\s+for (?:your|the|all your) help)?(?:\\s+da ?vinci)?$`)
 const SIGN_OFF = new RegExp(
-  `^${SIGN_OFF_LEAD}(?:(?:that'?s|that is|that will be|that'll be) (?:all|it|everything)|good ?bye|bye(?: bye)?|see you(?: later)?|talk (?:to you )?later|(?:i'?m|i am|we'?re|we are) (?:all )?(?:done|finished)|(?:that'?s|that is) enough|nothing else|no more questions|(?:you can |please )?stop (?:now|listening|talking)|end (?:the )?(?:conversation|session|call))${SIGN_OFF_TAIL}$`,
+  `^${SIGN_OFF_LEAD}(?:(?:that'?s|that is|that will be|that'll be) (?:all|it|everything)(?: (?:that )?i need(?:ed)?)?|good ?bye|good ?night|bye(?: bye)?|see you(?: later| tomorrow| soon)?|(?:i'?m|i am) (?:good|all set|fine)(?= thanks?\\b| thank you\\b| for (?:now|today|tonight)\\b|$)|talk (?:to you )?later|(?:i'?m|i am|we'?re|we are) (?:all )?(?:done|finished)|(?:that'?s|that is) enough|nothing else|no more questions|(?:you can |please )?stop (?:now|listening|talking)|(?:turn|switch) (?:off )?(?:the |your )?(?:mic|microphone)(?: off)?|(?:turn|switch) off (?:the |your )?(?:mic|microphone)|end (?:the )?(?:conversation|session|call))${SIGN_OFF_TAIL}$`,
 )
 
 /**
@@ -56,7 +56,7 @@ const SIGN_OFF = new RegExp(
  */
 export function isSignOff(text: string): boolean {
   if (/\?\s*$/.test(text.trim())) return false
-  const parts = clauses(text)
+  const parts = clauses(text.replace(/\bso much\b/gi, 'very much')) // "so" joins two clauses, and here it does not
   return parts.some((part) => SIGN_OFF.test(part)) && parts.every((part) => SIGN_OFF.test(part) || THANKS.test(part) || /^(?:no|nope)$/.test(part))
 }
 

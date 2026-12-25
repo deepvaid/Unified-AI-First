@@ -18,13 +18,34 @@ test('after a revenue answer, dates or a channel alone ask for revenue again', (
     ['How are my Amazon sales last month?', 'and yesterday?', 'yesterday', 'from Amazon'],
     ['How are my Amazon sales last month?', 'what about eBay?', 'last month', 'from eBay'],
     ['Revenue last month', 'and in store?', 'last month', 'in store'],
-    ["How's revenue this week?", 'compared to November', 'in November', ''],
   ]
   for (const [about, said, period, source] of table) {
     const request = followOn(said, about)
     assert.equal(routePrompt(request, ctx({ onDashboard: false })).lane, 'intent', `${said} -> ${request}`)
     assert.deepEqual(reads(request), [period, source], `${said} -> ${request}`)
   }
+})
+
+test('"compared to" sets dates beside the ones before, and a follow-up keeps what was counted', () => {
+  const request = followOn('compared to November', "How's revenue this week?")
+  const period = revenuePeriod(request, NOW)
+  assert.deepEqual([period.phrase, period.against?.phrase], ['in the last 7 days', 'in November'], request)
+  for (const [text, about, wanted] of [
+    ['how many orders was that', 'sales on black friday', 'How many orders on Black Friday'], ['and this month?', 'average order value last month', 'Average order value this month'],
+    ['and today?', 'How many orders did we get yesterday?', 'How many orders today'],
+  ] as const) {
+    assert.equal(followOn(text, about), wanted)
+    assert.equal(classifyIntent(wanted), 'revenue', wanted)
+  }
+})
+
+test('two figures of two reports: the first is answered and the second is offered', () => {
+  const split = (text: string) => splitRequests(text, ctx({ onDashboard: false }))
+  assert.deepEqual(split('sales and refunds last month'), { first: 'sales last month', next: 'Refunds last month' })
+  assert.deepEqual(split('revenue and profit this month'), { first: 'revenue this month', next: 'Profit this month' })
+  assert.equal(split('revenue and orders this week').next, null)
+  assert.equal(moneyAsked('revenue after refunds last month'), 'net')
+  assert.equal(moneyAsked('sales minus refunds last month'), 'net')
 })
 
 test('after a cost or a net figure, a follow-up asks for that figure again', () => {
@@ -52,7 +73,9 @@ test('a message with more in it, or with nothing before it, is left as it is', (
 })
 
 test('"as a chart" draws what was just talked about', () => {
-  assert.equal(followOn('Show it as a chart', "How's revenue this week?"), 'Show revenue over time as a chart')
+  assert.equal(followOn('Show it as a chart', "How's revenue this week?"), 'Show revenue over time in the last 7 days as a chart')
+  for (const text of ['as a chart', 'and as a chart', 'can you chart that', 'show me that as a graph']) assert.match(followOn(text, 'What was our net revenue last month?'), /^Show net revenue last month as a (?:chart|graph)$/, text)
+  assert.equal(followOn('by channel', 'Revenue last month'), 'Show revenue by channel last month')
   assert.equal(followOn('as a line chart please', 'Show open rate over time as a column chart'), 'Show open rate over time as a line chart')
 })
 
@@ -81,4 +104,19 @@ test('a segment and a description can be changed by a short message after them',
     ['shorter please', 'Write a product description for a beeswax candle, in a playful tone', 'Write a product description for a beeswax candle, in a short tone'],
   ] as const) assert.equal(followOn(text, about), request, text)
   for (const text of ['who spent the most?', "How's revenue this week?", 'thanks', 'Create a segment of people in Texas', 'save it']) assert.equal(followOn(text, spent), text, text)
+})
+
+test('after an order, or a customer’s orders, "it" and "the last one" are theirs', () => {
+  for (const [text, about, request] of [
+    ['refund it', 'Order #128873', 'refund it on order #128873'], ['refund $20', 'Order #128873', 'refund $20 on order #128873'], ['cancel it', 'Order #128873', 'cancel it on order #128873'],
+    ['refund the last one', 'Orders from Olivia Murphy', "refund Olivia Murphy's last order"], ['cancel the last order', 'Orders from Olivia Murphy', "cancel Olivia Murphy's last order"],
+  ] as const) assert.equal(followOn(text, about), request, text)
+  for (const text of ['cancel my campaign', 'how do refunds work?', 'refund order 128872', 'thanks', "How's revenue this week?"]) assert.equal(followOn(text, 'Order #128873'), text, text)
+})
+
+test('the order on screen goes before the reason, and "cancel that" after a refund is the refund', () => {
+  assert.equal(followOn('refund it because it arrived damaged', 'Order #128870'), 'refund it on order #128870 because it arrived damaged')
+  assert.equal(followOn('refund it, wrong size', 'Order #128870'), 'refund it on order #128870, wrong size')
+  for (const text of ['refund another order', 'refund the order from yesterday', 'cancel the promotion']) assert.equal(followOn(text, 'Order #128870'), text)
+  assert.equal(followOn('cancel that', 'Order #128870 (refund)'), 'cancel that')
 })

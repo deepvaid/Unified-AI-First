@@ -30,12 +30,24 @@ const MEANS = /^(?:and |so )?what(?:'s| is| are| does)(?: an?)? (?:contribution 
 /** "Refund Olivia Murphy", "did Sarah pay": one person's, not the shop's. Read with its capitals. */
 const A_PERSON = /\b[Rr]efund(?:ed)?(?: to)? (?!Google|Meta|Amazon|E-?[Bb]ay)\p{Lu}\p{Ll}+|\b(?:did|has|have) (?!Google|Meta|Amazon|E-?[Bb]ay|We\b|Our\b|My\b|The\b)\p{Lu}\p{Ll}+/u
 /** What may follow "on", "for" or "from" in a question about the whole shop: a time, the ads, the shop itself. "Profit on helmets" is one product's. */
-const WHOLE_SHOP = new RegExp(`^(?:the |our |my |all |this |that |last |past |previous |each |every )*(?:${MONTH}|\\d|days?|weeks?|months?|quarters?|years?|weekend|today|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|christmas|new year|black|cyber|bfcm|q[1-4]|two|three|four|six|few|ads?|adverts?|advertising|marketing|google|meta|facebook|instagram|tiktok|shipping|postage|packaging|fees?|refunds?|payments?|cards?|goods|business|shop|store|stores|orders|sales|customers|whole|amazon|e-?bay|online|web|website|in[- ]store|pos|walmart|temu|everything|us|now)`)
+const WHOLE_SHOP = new RegExp(`^(?:in |on |the |our |my |all |this |that |last |past |previous |each |every )*(?:${MONTH}|\\d|days?|weeks?|months?|quarters?|years?|weekend|today|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|christmas|new year|black|cyber|bfcm|q[1-4]|two|three|four|six|few|ads?|adverts?|advertising|marketing|google|meta|facebook|instagram|tiktok|shipping|postage|packaging|fees?|refunds?|payments?|cards?|goods|business|shop|store|stores|orders|sales|customers|whole|amazon|e-?bay|online|web|website|in[- ]store|pos|walmart|temu|everything|us|now|total|all|general|full|fact|dollars|usd|profits?|costs?|revenue|return)`)
+
+/** Money coming in, by a noun or a verb, and what is taken off it. */
+const COMES_IN = '\\b(?:revenue|sales|turnover|takings|make|made|making|earn(?:ed)?|take|took|taken|bring in|brought in)\\b[^.]*'
+const TAKEN_OFF = '\\b(?:after|minus|less|net of|without|excluding|excl\\.?|ex|not including|taking off)\\b (?:[a-z]+ ){0,4}?'
+const LEFT_AFTER_COSTS = new RegExp(`${COMES_IN}${TAKEN_OFF}(?:fees|costs|expenses|ad spend|ads|advertising|marketing|cost of goods)\\b(?! (?:went|were|started|ran|launched|on|from))`)
+const LEFT_AFTER_REFUNDS = new RegExp(`${COMES_IN}${TAKEN_OFF}(?:refunds?|returns?|tax(?:es)?|vat|gst)\\b`)
+/** "Revenue before refunds", "sales including tax": the gross figure, which the revenue answer gives. */
+const GROSS = new RegExp(`${COMES_IN}\\b(?:before|including|incl\\.?|inc|with) (?:any |the |our |sales )*(?:refunds?|returns?|tax(?:es)?|vat|gst|fees|costs|expenses)\\b`)
 
 export function moneyAsked(text: string): MoneyFigure | null {
   const t = text.toLowerCase().replace(/[’‘]/g, "'")
   if (NO_TOTAL.test(t) || MEANS.test(t) || A_PERSON.test(text)) return null
+  if (GROSS.test(t)) return null
+  if (LEFT_AFTER_COSTS.test(t)) return 'profit'
+  // "Revenue after refunds", "sales minus refunds", "revenue excluding tax": what is kept.
+  if (LEFT_AFTER_REFUNDS.test(t)) return 'net'
   const figure = FIGURES.find(([, words]) => words.test(t))?.[0] ?? null
-  const about = [...t.matchAll(/\b(?:on|for|from|to) (?=\w)/g)].map((match) => t.slice(match.index + match[0].length))
+  const about = [...t.matchAll(/\b(?:on|for|from|to|in) (?=\w)/g)].map((match) => t.slice(match.index + match[0].length))
   return figure && about.every((words) => WHOLE_SHOP.test(words)) ? figure : null
 }

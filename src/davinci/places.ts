@@ -31,6 +31,8 @@ export interface Place {
   about: string
   /** What people call it, in lower case, beside its label. */
   words: readonly string[]
+  /** Names that count only when they are all that is asked for: "take me to tax", and not "the tax day coupon". */
+  alone?: string[]
   /** The page, for an account. */
   to: (accountId: string) => PlaceTarget
   /** The subscriptions the menu asks for; the router's own gate is checked as well. */
@@ -62,7 +64,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Analytics › Dispatched Orders': { about: 'The orders that have been sent out, and when.', words: ['dispatched orders', 'shipped orders report', 'dispatch report'] },
   'Analytics › Sales Summary': { about: 'Sales for a period: gross sales, discounts, returns and net sales, with where the orders came from.', words: ['sales summary', 'sales report', 'net sales', 'gross sales'] },
   'Analytics › Refunds': { about: 'What was refunded, why, which items came back, and who gave each refund.', words: ['refunds', 'refunds report', 'refund report', 'returns', 'returns report', 'refund reasons', 'faulty stock'] },
-  'Analytics › Profit': { about: 'From revenue to net income, with every cost on its own line, for the business and for each sales channel and store.', words: ['profit', 'profit report', 'profit and loss', 'p&l', 'net income', 'margin', 'margins', 'profit by channel', 'profit by store', 'profitability'], tour: 'profit' },
+  'Analytics › Profit': { about: 'From revenue to net income, with every cost on its own line, for the business and for each sales channel and store.', words: ['profit', 'profit report', 'profit and loss', 'p&l', 'net income', 'margin', 'margins', 'profit by channel', 'profit by store', 'profitability', 'tax collected', 'tax report'], tour: 'profit' },
   'Analytics › eRFM Report': { about: 'Contacts grouped by how recently, how often and how much they engage and buy.', words: ['erfm', 'rfm', 'erfm report', 'rfm report'] },
   'Analytics › Campaign Reports': { about: 'How each email campaign did: sent, opened, clicked and what it earned.', words: ['campaign reports', 'campaign report', 'email reports', 'campaign results', 'campaign performance'] },
   'Analytics › Recurring Campaign Reports': { about: 'Results of the campaigns that send on a schedule.', words: ['recurring campaign reports', 'recurring reports'] },
@@ -174,6 +176,14 @@ export const STORE_MAKER_PLACE = 'da-vinci/store-maker'
 /** Views that have no menu entry of their own. */
 const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
   {
+    label: 'Tax Categories', trail: 'Commerce › Products › Tax Categories',
+    about: 'The tax categories your products are put in, such as clothing or food.',
+    words: ['tax categories', 'tax category', 'tax settings'],
+    alone: ['tax', 'taxes', 'sales tax', 'vat'],
+    to: (accountId) => ({ name: 'ProductTaxCategory', params: { accountId } }),
+    needs: 'commerce',
+  },
+  {
     label: 'Failed renewals', trail: 'Commerce › Subscriptions › Subscribers › Failed renewals',
     about: 'The subscriptions whose last renewal payment failed, with when each is tried again, so you can fix them.',
     words: ['failed renewals', 'failed renewal', 'failed payments', 'failed subscriptions', 'renewals that failed'],
@@ -207,7 +217,7 @@ const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
     about: 'Open a store to change its theme, pages, menus, shipping, payments and checkout.',
     words: [
       'my store', 'my shop', 'my online store', 'my web store', 'store settings', 'theme editor', 'theme builder', 'store theme', 'store themes', 'themes', 'checkout settings', 'checkout builder',
-      'shipping settings', 'shipping methods', 'delivery settings', 'store pages', 'store navigation', 'store menus', 'store payments', 'payment settings',
+      'shipping settings', 'shipping methods', 'shipping method', 'shipping rates', 'shipping rate', 'shipping zones', 'set up shipping', 'set up free shipping', 'free shipping', 'delivery settings', 'store pages', 'store navigation', 'store menus', 'store payments', 'payment settings',
     ],
     to: (accountId) => ({ name: 'SalesChannels', params: { accountId }, query: { tab: 'web_store' } }),
     needs: 'commerce',
@@ -307,9 +317,9 @@ function isRoughly(request: string, name: string): boolean {
 /** How well a request names a place: the longest of its names found whole in the request, in words. */
 function nameScore(request: string, place: Place, holds: (request: string, name: string) => boolean): number {
   let best = 0
-  for (const name of [place.label, ...place.words]) {
+  for (const name of [place.label, ...place.words, ...(place.alone ?? [])]) {
     const phrase = plain(name)
-    if (!holds(request, phrase)) continue
+    if (place.alone?.includes(name) ? !isRoughly(request, phrase) : !holds(request, phrase)) continue
     // A longer name is a surer match; the page's own label wins a tie with a nickname.
     const score = phrase.trim().split(' ').length * 10 + (name === place.label ? 1 : 0)
     if (score > best) best = score

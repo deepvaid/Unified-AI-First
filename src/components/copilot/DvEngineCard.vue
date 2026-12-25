@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { engineProducts } from '@/davinci/engineProducts'
 import { displayName } from '@/davinci/productMatch'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore, type EngineType } from '@/stores/useMerchandising'
 import { localDateKey } from '@/utils/localDate'
 import { productPicture } from '@/utils/productPicture'
@@ -29,12 +30,13 @@ const TYPES: Record<string, EngineType> = {
 const SHOP = 'retest-sales-notification'
 
 const accounts = useAccountsStore()
-const commerce = useCommerceStore()
+const route = useRoute()
+const records = useAccountRecords(() => String(route.params.accountId ?? accounts.activeId))
 const merchandising = useMerchandisingStore()
 
-/** The shared catalogue: a demo store sells its own products under its own rules. An account without Commerce has no products. */
-const listed = computed(() => !accounts.hasSubscription('commerce') ? [] : commerce.products.filter((product) => !product.channelIds?.length && product.publishStatus === 'Published'))
-const picks = computed(() => engineProducts(props.engine, [...listed.value].sort((a, b) => a.id - b.id).map((product) => product.name), commerce.orders, localDateKey(new Date())))
+/** The shared catalogue: a demo store sells its own products under its own rules. An account someone signed up for has only its own, and one without Commerce none. */
+const listed = computed(() => !accounts.hasSubscription('commerce') ? [] : records.products.value.filter((product) => (records.own.value || !product.channelIds?.length) && product.publishStatus === 'Published'))
+const picks = computed(() => engineProducts(props.engine, [...listed.value].sort((a, b) => a.id - b.id).map((product) => product.name), records.orders.value, localDateKey(new Date())))
 const products = computed(() => picks.value.names.flatMap((name) => listed.value.find((product) => product.name === name) ?? []))
 
 const meta = computed(() => {
@@ -47,7 +49,7 @@ const meta = computed(() => {
   }
 })
 
-const running = computed(() => merchandising.engineList.find((engine) => engine.channelId === SHOP && engine.type === TYPES[props.engine] && engine.status === 'active')?.name)
+const running = computed(() => records.own.value ? undefined : merchandising.engineList.find((engine) => engine.channelId === SHOP && engine.type === TYPES[props.engine] && engine.status === 'active')?.name)
 </script>
 
 <template>

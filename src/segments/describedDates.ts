@@ -54,7 +54,7 @@ const FORMS: [string, Read][] = [
   // Times the builder has no word for. Read here so that the "30 days" in them is not taken for the past.
   [`\\b(?:(?:between|from) )?${NUMBER} ?(?:and|to|-) ?${NUMBER} ${UNIT}s?\\b(?: ago\\b)?`, () => UNSAID],
   [`\\b(?:(?:in|within|over|during) )?(?:the )?(?:next|coming|following|upcoming|first|every|each|per) (?:${NUMBER} )?${UNIT}s?\\b`, () => UNSAID],
-  [`\\b(?:within )?${NUMBER} ${UNIT}s? (?:after|before|of|from|later|old)\\b`, () => UNSAID],
+  [`(?<!\\b(?:last|past|previous) )\\b(?:within )?${NUMBER} ${UNIT}s? (?:after|before|of|from|later|old)\\b`, () => UNSAID],
   [`\\b(?:between|from) (?:the )?(${DATE}) (?:and|to|until|through) (?:the )?(${DATE})`, (m, today) => {
     const to = daysOfDate(m[2]!, today)
     let from = to && daysOfDate(m[1]!, today)

@@ -67,6 +67,13 @@ export function useDaVinciContext() {
       `Revenue: last 7 days ${money(total(last7))} across ${count(last7.length)} orders (prior 7 days ${money(total(prior7))}); last 30 days ${money(total(last30))} across ${count(last30.length)} orders`,
     )
 
+    const byChannel = new Map<string, Array<{ total: string }>>()
+    for (const order of last30) byChannel.set(order.salesChannel, [...(byChannel.get(order.salesChannel) ?? []), order])
+    if (byChannel.size > 1) {
+      const rows = [...byChannel].map(([name, orders]) => ({ name, sum: total(orders), orders: orders.length })).sort((a, b) => b.sum - a.sum)
+      lines.push(`Revenue by sales channel (30 days): ${rows.map(({ name, sum, orders }) => `${name} ${money(sum)} (${count(orders)} orders)`).join(', ')}`)
+    }
+
     lines.push(
       `Orders needing action (all listed in Sales Orders): ${count(due.toSend.value)} awaiting fulfilment, ${count(due.paymentDue.value)} with payment pending, ${count(due.returns.value)} return requests`,
     )
@@ -83,13 +90,14 @@ export function useDaVinciContext() {
     // A product counts all its variants together here, each SKU for itself on the Inventory page an answer
     // links to: with both counts, and what each one counts, an answer cannot pass one off as the other.
     const skus = (status: string) => count(commerce.inventory.filter((item) => item.status === status).length)
+    const lowSkuProducts = new Set(commerce.inventory.filter((item) => item.status === 'Low Stock').map((item) => /^product-(\d+)-/.exec(String(item.id))?.[1] ?? item.id)).size
     lines.push(
       `Catalog: ${count(activeProducts.length)} products; products low on stock (<${LOW_STOCK_THRESHOLD} units over all variants): ${
         lowStock.length
           ? `${count(lowStock.length)}: ` + lowStock.slice(0, 3).map((product) => `${product.name} (${product.inventory})`).join(', ') +
             (lowStock.length > 3 ? ` +${lowStock.length - 3} more` : '')
           : 'none'
-      }; products out of stock: ${count(outOfStock.length)}. The Inventory page counts SKUs, each variant on its own: ${skus('Low Stock')} SKUs low, ${skus('Out of Stock')} out of stock. Always say whether a stock count is products or SKUs, and give both low counts when sending the merchant to Inventory`,
+      }; products out of stock: ${count(outOfStock.length)}. The Inventory page counts SKUs, each variant on its own: ${skus('Low Stock')} SKUs low, across ${count(lowSkuProducts)} products, ${skus('Out of Stock')} out of stock. The two low counts are different lists: never say one is made of the other or belongs to it. Always say whether a stock count is products or SKUs, and give both low counts when sending the merchant to Inventory`,
     )
 
     const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed').length

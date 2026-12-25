@@ -11,7 +11,7 @@ import type { TourId } from '../tour/tour.ts'
  * "where is…", "where do I find…", "how do I get to…". It is answered with the place even
  * where another lane would have had a go ("go to the sales summary report").
  */
-const HARD_WAY = /^(?:please |can you |could you )?(?:take|bring|get) me (?:too?|into|back to)\b|(?:take|bring|get) me (?=home\b|back\b)|\b(?:go|navigate|jump|head) (?:to|into|back to)\b|\bopen (?:the|my|up)\b|\bwhere(?:’s|'s| is| are)\b|\bwhere (?:do|can|would|should) i (?:find|go|change|set up|manage|edit|add|create|invite)\b|\bhow (?:do|can) i (?:get to|find|reach)\b|\bwhich (?:page|screen)\b/i
+const HARD_WAY = /^(?:please |can you |could you )?(?:take|bring|get) me (?:too?|into|back to)\b|(?:take|bring|get) me (?=home\b|back\b)|\b(?:go|navigate|jump|head) (?:to|into|back to)\b|\bopen (?:the|my|up)\b|\bwhere(?:’s|'s| is| are)\b|\bwhere (?:do|can|would|should) i (?:find|go|change|set up|manage|edit|add|create|invite)\b|\bhow (?:do|can) i (?:get to|find)\b(?! (?:\d|more|new|my best|the best|better|our best))|\bhow (?:do|can) i reach (?=the .*\b(?:page|screen|settings|list)\b)|\bwhich (?:page|screen)\b/i
 
 /**
  * A request that may be asking for a page or for an answer here: "where do I see…",
@@ -56,7 +56,9 @@ export function asksForStore(text: string): boolean {
 // ── Tours ────────────────────────────────────────────────────────────────────
 
 /** Asks to be shown around, whatever the subject: with no tour named, all of them are offered. */
-const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|the) (?:guided |quick )?tour\b|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
+const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|the) (?:guided |quick )?tour\b(?! (?:campaign|sales|orders|ideas|products?))|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
+/** "Show me the tours", "start a tour", "list the tours", and nothing after it: a shop can sell tours too. */
+const LISTS_TOURS = /^(?:(?:please|can you|could you|ok|hey)[, ]+)*(?:give|show|list|start) (?:me )?(?:(?:a|the|your|all the) )?(?:guided |quick )?tours?(?: (?:please|you have|again|now))*[.!?]*$/i
 
 /** Asks how one thing works: a tour only when the thing is one a tour covers. */
 const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ work\b|\bhow do .+ work\b|\bshow me how .+ works?\b|\btour of\b/i
@@ -86,8 +88,9 @@ export function tourSubject(text: string): TourId | null {
  */
 export function tourAsked(text: string): { tour: TourId | null } | null {
   const subject = tourSubject(text)
-  if (SHOW_AROUND.test(text)) return { tour: subject }
+  if (SHOW_AROUND.test(text) || LISTS_TOURS.test(text.trim())) return { tour: subject }
   if (subject && NAMES_A_TOUR.test(text) && !ABOUT_A_TOUR.test(text)) return { tour: subject }
-  if (WALK_THROUGH.test(text) && subject) return { tour: subject }
+  // "Walk me through last month's profit" asks for a figure.
+  if (WALK_THROUGH.test(text) && subject && !/\b(?:last|this|yesterday|today)\b/i.test(text)) return { tour: subject }
   return null
 }

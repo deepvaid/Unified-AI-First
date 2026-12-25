@@ -433,3 +433,10 @@ test('a photo, a sale or the shop itself is not a product to add or describe', (
   ]) assert.notEqual(classifyIntent(text), 'product', text)
   for (const text of ["Add a men's trail running shoe", 'Add a linen shirt for $45 in S to L', 'Add a red jacket to my store', 'Create a product description for the Boltline Glide', 'Write a description for a ceramic mug', 'Add a mug called Photo Finish']) assert.equal(classifyIntent(text), 'product', text)
 })
+
+test('a size chart is a page of the shop, not a chart on a dashboard', () => {
+  for (const text of ['Take me to size charts', 'delete the size chart for helmets', 'hide the size chart on my store']) {
+    const route = routePrompt(text, ctx({ onDashboard: false }))
+    assert.deepEqual(route, { lane: 'navigate', places: ['products/size-charts'] }, text)
+  }
+})

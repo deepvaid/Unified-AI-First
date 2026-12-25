@@ -51,7 +51,7 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { dashboardTipSeen, markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { samePerson } from '@/visitor/visitorName'
-import { markStartChosen, startChosen } from '@/visitor/startChoice'
+import { forgetStartChoice, markStartChosen, startChosen } from '@/visitor/startChoice'
 import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 
 const route = useRoute()
@@ -247,6 +247,15 @@ async function refreshDebug() {
   }
   debugLive.value = { window: `${window.innerWidth}×${window.innerHeight}`, ...voice.diagnostics(), mic }
 }
+/** The browser has been asked for the microphone and has not opened it: its own question is still unanswered. */
+const waitsForMic = ref(false)
+let micWait: ReturnType<typeof setTimeout> | null = null
+watch(() => voice.isListening.value && !voice.isMicOpen.value, (waiting) => {
+  if (micWait) clearTimeout(micWait)
+  waitsForMic.value = false
+  // Each new listen has a short gap of its own, which is no question.
+  if (waiting) micWait = setTimeout(() => { waitsForMic.value = true }, 700)
+})
 // The words being spoken, as a caption. An answer in the thread is already on screen: only the greeting is not.
 const spokenLine = computed(() =>
   (hasThread.value && captionText.value !== greetingText.value ? '' : captionText.value) || 'Speaking…',
@@ -256,7 +265,7 @@ const stageHint = computed(() => {
   if (liveActive.value) {
     switch (voice.state.value) {
       case 'listening':
-        return voice.interimTranscript.value || 'Listening…'
+        return voice.interimTranscript.value || (waitsForMic.value ? 'Allow the microphone to talk' : 'Listening…')
       case 'thinking':
         return 'Thinking…'
       case 'speaking':
@@ -274,7 +283,7 @@ const stageHint = computed(() => {
 
 /** The state of the conversation in words, read out as it changes. Answers are announced by the thread itself. */
 const stateSaid = computed(() => {
-  if (voice.state.value === 'listening') return 'Listening'
+  if (voice.state.value === 'listening') return waitsForMic.value ? 'Allow the microphone to talk' : 'Listening'
   if (voice.state.value === 'thinking') return 'Thinking'
   if (voice.state.value === 'speaking') return ''
   return hasThread.value && !liveActive.value ? 'Not listening' : ''
@@ -687,6 +696,7 @@ async function signOff(run: number) {
 function startLive() {
   voice.unlockSpeech() // mic permission + iOS audio unlock happen inside the tap
   if (liveActive.value) return
+  interruptedAt = performance.now() // the same button now ends it: the second press of a double-click does not
   voiceRecoveryMessage.value = ''
   cutShort = 0
   greetRun++ // a greeting on its way, or being said, gives way: the microphone never opens over Da Vinci's voice
@@ -698,9 +708,16 @@ function startLive() {
   void armListening()
 }
 
+/** The greeting is being said: over a conversation too, when somebody comes back to it. */
+let greeting = false
+/** When Interrupt was pressed: End conversation takes its place, and the second press of a double-click is not for it. */
+let interruptedAt = -Infinity
+const isSecondPress = () => performance.now() - interruptedAt < 500
+
 /** Interrupt: stops the voice. In a hands-free session, and over the greeting that opens one, it listens at once. */
 function interrupt() {
-  if (!liveActive.value && !hasThread.value && voice.sttSupported) startLive()
+  interruptedAt = performance.now()
+  if (!liveActive.value && (greeting || !hasThread.value) && voice.sttSupported) startLive()
   else voice.cancelSpeech()
 }
 
@@ -718,8 +735,17 @@ function endLive({ quietly = false } = {}) {
 
 /** Primary live control: interrupt while speaking, otherwise end the conversation. */
 function onLiveControl() {
-  if (voice.state.value === 'speaking') voice.cancelSpeech() // → awaited speak resolves → loop re-listens
-  else endLive()
+  if (voice.state.value === 'speaking') {
+    interruptedAt = performance.now()
+    voice.cancelSpeech() // → awaited speak resolves → loop re-listens
+  } else if (!isSecondPress()) endLive()
+}
+/** Enter held down presses a button again and again: once is meant. */
+function holdOnce(event: KeyboardEvent) {
+  if (event.repeat) event.preventDefault()
+}
+function onEndPill() {
+  if (!isSecondPress()) endLive()
 }
 
 /** After the greeting finishes speaking, drop into the hands-free listen loop. */
@@ -729,6 +755,7 @@ function listenAfterGreeting() {
   // workspace and is greeted expects to be listened to. (A greeting that is interrupted — by a typed
   // message, say — never reaches here: `speak` only reports the end of speech that finished.)
   if (voice.sttSupported && !liveActive.value) {
+    voiceRecoveryMessage.value = '' // the microphone is tried again: what was wrong with it is not on screen while it hears
     liveActive.value = true
     void armListening(true) // silent: no toast if the mic arm is blocked
   }
@@ -763,7 +790,8 @@ async function autoGreet() {
   await voice.playChime('open') // comm channel connects (no-op while autoplay is blocked)
   if (greetStale(run)) return
   let becameAudible = false
-  voice.speak(greetingText.value, {
+  greeting = true
+  void voice.speak(greetingText.value, {
     onAudible: () => {
       becameAudible = true
       greetingStatus.value = 'playing'
@@ -774,7 +802,7 @@ async function autoGreet() {
       greetingStatus.value = 'played'
       greetingFinished()
     },
-  })
+  }).then(greetingOver)
   // If audio never actually began (onAudible / real utterance.onstart), the browser
   // blocked autoplay. Trust becameAudible, NOT speechSynthesis.speaking — Chrome can
   // report speaking===true with no sound. The in-composable watchdog has already
@@ -792,6 +820,12 @@ async function autoGreet() {
     // name has no clip to hand: it comes from the voice service, whose first sound takes about two
     // seconds, and is said by the browser's own voice when that service has not answered within four.
   }, greetingText.value === GUEST_GREETING ? 2400 : 6500)
+}
+
+/** The greeting is over, heard to its end or cut off. */
+function greetingOver() {
+  greeting = false
+  if (greetingStatus.value.startsWith('playing')) greetingStatus.value = 'interrupted'
 }
 
 /** The greeting was heard to its end: open the mic, and it is now the moment for the dashboard tip. */
@@ -972,12 +1006,13 @@ async function startGreeting({ offerOnBlock = false } = {}) {
   if (greetStale(run)) return
   captionText.value = greetingText.value // the words on screen too — a room may not hear them
   greetingStatus.value = 'playing (after a click)'
+  greeting = true
   void voice.speak(greetingText.value, {
     onend: () => {
       greetingStatus.value = 'played (after a click)'
       greetingFinished()
     },
-  })
+  }).then(greetingOver)
 }
 
 // ── The first screen's two ways in, and "Not you?" ────────────────────────────
@@ -1040,6 +1075,8 @@ function finishNameStep() {
 
 /** "Not you?" / "Add your name": forget the name, stop what is going on, and ask again. */
 function reopenNamePrompt() {
+  forgetStartChoice() // a refresh asks for the name again
+  voiceRecoveryMessage.value = ''
   greetRun++ // anything in flight drops out
   endLive()
   voice.cancelSpeech()
@@ -1722,6 +1759,7 @@ onBeforeUnmount(() => {
               : 'Start voice conversation'
           "
           @click="onCenterMic()"
+          @keydown.enter="holdOnce"
         >
           <v-icon :size="26">{{ liveActive && voice.state.value === 'speaking' ? 'square' : 'mic' }}</v-icon>
           <v-tooltip v-if="!voice.sttSupported" activator="parent" location="top">
@@ -1764,11 +1802,11 @@ onBeforeUnmount(() => {
             Voice is off, so Da Vinci won’t speak. Switch it on at the top right.
           </p>
           <div v-if="liveActive || voice.state.value === 'speaking'" class="dvx__live-controls">
-            <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @click="interrupt">
+            <button v-if="voice.state.value === 'speaking'" type="button" class="dvx__live-btn" @keydown.enter="holdOnce" @click="interrupt">
               <v-icon size="16">square</v-icon>
               Interrupt
             </button>
-            <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @click="endLive()">
+            <button v-if="liveActive" type="button" class="dvx__live-btn dvx__live-btn--end" @keydown.enter="holdOnce" @click="onEndPill">
               <v-icon size="16">x</v-icon>
               End conversation
             </button>

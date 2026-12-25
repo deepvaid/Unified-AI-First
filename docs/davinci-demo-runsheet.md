@@ -1,8 +1,8 @@
 # Da Vinci voice demo — run-sheet
 
-For whoever presents Da Vinci's voice workspace to a prospect. Everything below was checked on
-`fix/davinci-demo-readiness` on 2026-11-23, in Chrome (and by voice in Safari), on the demo account (2000290, "Scooter Village").
-The figures are what that account shows today; they move with the date.
+For whoever presents Da Vinci's voice workspace to a prospect. The questions below were asked again on the live site,
+`future.maropost.com`, on 2026-12-25, in Chrome, on the demo account (2000290, "Scooter Village"); Safari was last tried
+on 2026-11-23. The figures are what that account shows today; they move with the date.
 
 ## Before the call
 

@@ -5,10 +5,11 @@
 // go to the advisor, which has no figures by date and answered for other dates.
 
 import { MONTH } from '../segments/describedDates.ts'
-import { jobAsked } from './jobs/ask.ts'
+import { jobAsked, withoutReason } from './jobs/ask.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
-import { NAMES_DATES, revenuePeriod } from './revenuePeriod.ts'
+import { beyondTotal } from './figureScope.ts'
+import { NAMES_DATES, namesPeriod, revenuePeriod, withoutDates } from './revenuePeriod.ts'
 import { revenueSource } from './revenueSource.ts'
 import { normalizePrompt } from './widgetRequest.ts'
 
@@ -63,6 +64,9 @@ function toneChange(said: string, about: string): string | null {
   return tone ? `${about.replace(/, in a (?:playful|premium|short) tone$/, '')}, in a ${tone} tone` : null
 }
 
+/** What a refund or a cancellation can be of instead of the order on screen. */
+const OTHER_THING = /\b(?:campaigns?|journeys?|subscriptions?|coupons?|plan|trial|segments?|account|meeting|products?|tour|e-?mails?|notifications?|everything|request|sales?|promotions?|promos?|discounts?|newsletters?|drafts?|offers?|the refund|deliver(?:y|ies)|customers|shoppers)\b/i
+
 /** "Show it as a bar chart", "as a line chart please". */
 const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.*?\b)?(?:it |that |this |them )?(?:as|in|into) (?:a|an) (.*\b(?:chart|graph|table|donut|pie|line|bars?|columns?)\b)/
 
@@ -74,33 +78,81 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
 export function followOn(text: string, about: string | null): string {
   if (!about) return text
   // "Refund it" after an order was looked up.
-  const order = /^Order (\S+)$/.exec(about)?.[1]
+  const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation)\))?$/.exec(about) ?? []
   if (order) {
+    // "Cancel that", after a refund was prepared: the refund, never the order.
+    if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
+    const request = text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()
+    // The order goes before the reason: "refund it on order 128870 because it was late".
+    const core = withoutReason(request)
+    const own = jobAsked(text, new Date())
+    // "Stop" ends something; "her last order" is not the one on screen.
+    if ((own && (!('order' in own) || own.order)) || OTHER_THING.test(core) || /^\W*stop\b|\b(?:last|latest|newest|other|next|another|different|previous|wrong|yesterday|earlier|before)\b/i.test(core) || core.split(/\s+/).length > 9) return text
+    // "Refund it", "refund $20", "cancel it", "refund everything but the shipping": of the order just shown.
+    const there = `${core} on order ${order}${request.slice(core.length)}`
+    const ask = jobAsked(there, new Date())
+    return ask?.job === 'refund-order' || ask?.job === 'cancel-order' ? there : text
+  }
+  // "Refund the last one" after a customer's orders were listed: that customer's last.
+  const customer = /^Orders from (.+)$/.exec(about)?.[1]
+  if (customer) {
     const ask = jobAsked(text, new Date())
-    return ask && 'order' in ask && !ask.order ? `${text.replace(/[?!.]+$/, '')} order ${order}` : text
+    return ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i.test(text)) ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
   }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
   const ofRevenue = classifyIntent(about) === 'revenue'
 
-  const chart = AS_A_CHART.exec(said)?.[1]
   // A cost has no chart here: that request goes on as it is, and is told so.
   const figure = ofRevenue ? moneyAsked(about) : null
-  if (chart && figure) return `Show ${MONEY_WORDS[figure]} as a ${chart}`
-  if (chart) return ofRevenue ? `Show revenue over time as a ${chart}` : `${about.replace(/ as an? .*$/i, '')} as a ${chart}`
+  // The dates of the answer before are kept: a widget that can't follow them says so.
+  const when = ofRevenue && namesPeriod(about) ? ` ${revenuePeriod(about).phrase}` : ''
+  const measured = figure ? MONEY_WORDS[figure] : 'revenue'
+  const asked = said.replace(/^(?:(?:ok(?:ay)?|and|so|then|now|also)\b[,.!]?\s+)+/, '')
+  const chart = AS_A_CHART.exec(asked)?.[1] ?? (CHART_IT.test(asked) ? 'chart' : undefined)
+  const counted = figure ? measured : HOW_MANY.test(about) ? 'orders' : AVERAGE_ORDER.test(about) ? 'average order value' : 'revenue'
+  const channelBefore = ofRevenue && revenueSource(about).phrase ? ` ${revenueSource(about).phrase}` : ''
+  if (chart) return ofRevenue ? `Show ${counted}${figure ? '' : ' over time'}${channelBefore}${when} as a ${chart}` : `${about.replace(/ as an? .*$/i, '')} as a ${chart}`
+  const split = ofRevenue && !figure ? /^(?:split (?:it |that )?|break (?:it|that) down |show (?:it|that) )?by (channel|store|day|week|month|product)$/.exec(asked)?.[1] : undefined
+  if (split) return `Show revenue by ${split}${when}`
 
   const intent = classifyIntent(about)
   if (intent === 'segment') return segmentChange(said, about) ?? text
   if (intent === 'product') return toneChange(said, about) ?? text
   if (!ofRevenue) return text
-  const change = said.replace(LEAD, '').replace(BARE_MONTH, 'in $&')
+
+  // Which of the figures it was about: orders and the average order come with revenue, and are asked for by name.
+  const measure = (question: string) => (figure && !HOW_MANY.test(question) && !AVERAGE_ORDER.test(question) ? `Show me ${MONEY_WORDS[figure]}` : HOW_MANY.test(question) ? 'How many orders' : AVERAGE_ORDER.test(question) ? 'Average order value' : 'Revenue')
+  // "How many orders was that?": another figure for the same dates.
+  if (SAME_DATES.test(asked)) return `${measure(asked)}${when}${revenueSource(about).phrase && ` ${revenueSource(about).phrase}`}`
+  // "What was the profit?", "and how much did we refund?" after an answer for last month: last month's.
+  if (when && !namesPeriod(asked) && !revenuePeriod(asked).unread && classifyIntent(asked) === 'revenue' && (asked !== said || /\b(?:was|were|did)\b/.test(asked))) return `${asked}${when}${moneyAsked(asked) || revenueSource(asked).phrase ? '' : channelBefore}`
+  const comparing = /^(?:how (?:does|did|do) (?:that|it|this|they) )?(?:compared? (?:it |that )?(?:to|with)|vs\.?|versus|against|than) (?:in )?/.exec(asked)?.[0]
+  const compares = !!comparing
+  const change = (comparing ? asked.slice(comparing.length) : said.replace(LEAD, '')).replace(BARE_MONTH, compares ? '$&' : 'in $&')
   if (!change || beside(change)) return text
   const dates = NAMES_DATES.test(change) || PERIOD_WORDS.test(change)
   const channel = revenueSource(change)
   if (!dates && !channel.counts) return text
-  // What it does not change stays as it was.
+  // What it does not change stays as it was. "Compared to last month" sets those dates beside the ones before.
   const kept = [dates ? '' : revenuePeriod(about).phrase, channel.counts ? '' : revenueSource(about).phrase]
-  return [figure ? `Show me ${MONEY_WORDS[figure]}` : 'Revenue', change, ...kept].filter(Boolean).join(' ')
+  if (compares && dates) return [measure(about), revenuePeriod(about).phrase, 'compared to', change, kept[1]].filter(Boolean).join(' ')
+  // An average, a best day, two channels side by side and one part of the shop are asked again as they were, for the new dates.
+  const beyond = figure ? null : beyondTotal(about)?.kind
+  if (!dates && beyond === 'part') return `${about.replace(/[?.!]+$/, '')} ${change}`
+  if (dates && !figure && (/^(?:average|best|part)$/.test(beyond ?? '') || revenueSource(about).each)) return `${withoutDates(about).replace(/#/g, ' ').replace(/[?.!]/g, '').replace(/\s+/g, ' ').trim()} ${change}`
+  return [measure(about), change, ...kept].filter(Boolean).join(' ')
 }
+/** "Can you chart that?" */
+const CHART_IT = /^(?:(?:can|could) (?:you|i) |please )*(?:chart|graph|plot|draw) (?:it|that|this|them)\b/
+const HOW_MANY = /\b(?:how many|number of)\b[^.]*\borders?\b|^orders?\b/i
+const AVERAGE_ORDER = /\b(?:aov|average order value|average order)\b/i
+const SAME_DATES = /^(?:(?:how many|what(?:'s| is| was) the (?:number of|average)) )?(?:orders?|average order value|aov|order value)(?: (?:was|is|were|did we get|for))?(?: (?:that|it|then|those|in that time))?$/
+
+/** "Revenue and profit this month", "orders and refunds yesterday": two figures of two reports. The first is answered, the second offered. */
+const FIGURE_NAME = '(?:net (?:revenue|sales)|revenue|sales|orders|refunds|profits?|net income|ad spend|fees|shipping costs?|cost of goods)'
+const TWO_FIGURES = new RegExp(`^(.*?\\b)(${FIGURE_NAME}) (?:and|&|plus) (?:the |my |our )?(${FIGURE_NAME})\\b(.*)$`, 'i')
+/** Told together in one answer: what was sold, and in how many orders. */
+const TOGETHER = /^(?:revenue|sales|orders)$/i
 
 const NEXT_REQUEST = /\s*(?:,\s*)?\b(?:and|then|plus)\b(?: (?:also|then|please|can you|could you))*\s+(?=(?:show|create|make|build|draft|write|take|open|add|tell|give|send|run|set ?up|what|how|which|where|who|my|the)\b)/i
 /** What the revenue card already shows. */
@@ -113,6 +165,11 @@ const IN_REVENUE = /^(?:my |the )?(?:orders?|sales|revenue|average order value|a
 export function splitRequests(text: string, ctx: RouteContext): { first: string; next: string | null } {
   const whole = { first: text, next: null }
   if (/["“”]/.test(text)) return whole
+  const two = TWO_FIGURES.exec(text.trim().replace(/[?!.]+$/, ''))
+  if (two && !(TOGETHER.test(two[2]!) && TOGETHER.test(two[3]!)) && classifyIntent(text) === 'revenue' && !/\b(?:vs|versus|compare|minus|less|after)\b/i.test(text)) {
+    const first = /^orders$/i.test(two[2]!) && !/\bhow many\b/i.test(two[1]!) ? `How many orders${two[4]}` : `${two[1]}${two[2]}${two[4]}`
+    return { first, next: `${two[3]![0]!.toUpperCase()}${two[3]!.slice(1)}${two[4]}` }
+  }
   const at = NEXT_REQUEST.exec(text)
   if (!at) return whole
   const first = text.slice(0, at.index).trim()
@@ -121,4 +178,16 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   const { lane } = routePrompt(first, ctx)
   if (lane === 'gemini' || lane === 'widget-hint') return whole
   return { first, next: next[0]!.toUpperCase() + next.slice(1) }
+}
+
+/**
+ * The advisor wrote a request out in plain words, with "the last 30 days" for the merchant's "last month" now and
+ * then: their own dates stand. Only the dates are put back; what it is about, its channel and its shape stay.
+ */
+export function inOwnDates(request: string, text: string, now: Date = new Date()): string {
+  if (classifyIntent(request) !== 'revenue' || !namesPeriod(text, now)) return request
+  const [own, given] = [revenuePeriod(text, now), revenuePeriod(request, now)]
+  if (own.unread || own.against || own.phrase === given.phrase) return request
+  const left = withoutDates(request, now)
+  return (left.match(/#/g) ?? []).length === 1 ? left.replace(/(?:\b(?:in|for|over|during|from|on) )?(?:the )?#/, own.phrase) : request
 }

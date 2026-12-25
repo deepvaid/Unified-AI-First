@@ -57,4 +57,11 @@ import { mp_layout_appbarHeight } from '@/design-tokens/generated/tokens'
   background: var(--border-default);
   flex-shrink: 0;
 }
+
+/* On a phone the bar is full: its space says what the rule says. */
+@media (max-width: 600px) {
+  .appbar-divider {
+    display: none;
+  }
+}
 </style>
