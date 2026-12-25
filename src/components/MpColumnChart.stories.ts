@@ -42,6 +42,7 @@ export const Variants: Story = {
   render: grid({ MpColumnChart }, [
     { label: 'One series', args: {} },
     { label: 'Against another', args: { columns: HOURS.map((label, i) => ({ label, value: TODAY[i]!, compare: YESTERDAY[i]! })), seriesLabel: 'Today', compareLabel: 'Yesterday' } },
+    { label: 'Many columns, a date under every seventh', args: { columns: Array.from({ length: 30 }, (_, i) => ({ label: `Nov ${i + 1}`, axis: i % 7 === 0 && i < 26 ? `Nov ${i + 1}` : '', value: TODAY[i % 9]! + 60 * i })), ariaLabel: 'Sales by day in November' } },
   ], { columns: '1fr' }),
 }
 

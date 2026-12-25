@@ -66,7 +66,7 @@ export const isCampaign = shape<Campaign>({
   id: number, name: text, folderId: orNull(text), status: oneOf('Draft', 'Scheduled', 'Recurring', 'Sending', 'Sent'),
   sentDate: orNull(text), listName: text,
   metrics: shape<CampaignMetrics>({ sent: number, opens: number, clicks: number, unsubscribes: number, revenue: number }),
-  config: optional(isConfig), storeChannelId: optional(text), sentAt: optional(text),
+  config: optional(isConfig), storeChannelId: optional(text), sentAt: optional(text), contentId: optional(number),
 })
 
 const isFlow = listOf(shape<FlowNode>({

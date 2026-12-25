@@ -59,13 +59,17 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
+// A tap counts as hovering: the button turns into its mark as the drawer opens, and its tooltip then lay over the
+// first lines of the conversation until the next tap.
+const canHover = typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(hover: hover)').matches
+
 const tooltip = computed(() => (props.disabled ? props.disabledReason : props.iconOnly || linkCollapsed.value ? props.label : ''))
 </script>
 
 <template>
   <!-- One root either way, so a host's layout class (ml-auto, positioning) always lands. -->
   <span class="dv-catalog-cta__root">
-    <v-tooltip :text="tooltip" :disabled="!tooltip" location="bottom">
+    <v-tooltip :text="tooltip" :disabled="!tooltip" :open-on-hover="canHover" location="bottom">
       <template #activator="{ props: tip }">
         <!-- A disabled control swallows pointer events; the wrapper carries the tooltip. -->
         <span v-bind="tip" class="dv-catalog-cta__wrap" :tabindex="disabled ? 0 : undefined">

@@ -8,6 +8,8 @@ defineProps<{
   actionLabel?: string
   /** Destination the host navigates to on `action` (declared so it does not leak onto the root as an attribute). */
   routeName?: string
+  /** What the button asks again; the host sends it. */
+  ask?: string
   severity?: 'info' | 'warning' | 'success' | 'error'
 }>()
 
