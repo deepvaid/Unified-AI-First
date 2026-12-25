@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePlgStore, type TrialSignupPayload } from '@/stores/usePlg'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
@@ -466,6 +467,7 @@ onUnmounted(() => {
 // ── Success ──────────────────────────────────────────────────────────────
 function enterMaropost() {
   accounts.switchTo(newAccountId.value)
+  useDemoStores().createTrialStore(newAccountId.value, answers.value.company)
   profile.setName(`${firstName.value} ${lastName.value}`)
   // A brand-new trial starts with an empty checklist — clear the lived-in demo
   // seeds that activation applies to unknown accounts. Must run AFTER switchTo.

@@ -2,17 +2,18 @@
 import { computed, ref, toRaw, watch, mergeProps } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { orderStatusOf } from '@/commerce/orderRules'
-import { useContactsStore } from '@/stores/useContacts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { routeAccess } from '@/router/access'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { buildNavGroups } from '@/navigation/appMenu'
 import { SEARCH_PAGES, SUGGESTED_PAGES, searchPages, searchRecords } from '@/navigation/appSearch'
 import type { Place } from '@/davinci/places'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { useToast } from '@/composables/useToast'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
+import MpAccountDropdown from '@/components/MpAccountDropdown.vue'
+import MpHelpMenu from '@/components/MpHelpMenu.vue'
 import MpNotificationsMenu from '@/components/MpNotificationsMenu.vue'
 import MpSearchBar, { type SearchBarItem } from '@/components/MpSearchBar.vue'
 import MpUserDropdown from '@/components/MpUserDropdown.vue'
@@ -50,17 +51,15 @@ const accountsStore = useAccountsStore()
 const assistantPillHover = ref(false)
 const trialLab = useTrialLabStore()
 
+const searchBar = ref<InstanceType<typeof MpSearchBar> | null>(null)
 const searchOpen = ref(false)
 const searchQuery = ref('')
 const currentAccountId = computed(() => accountsStore.activeId)
-const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
 
-// While a Trial Lab session is active the switcher shows only that trial
+// While a Trial Lab session's workspace is open the switcher shows only that
 // workspace — a brand-new user has no other accounts to switch to.
-const accounts = computed(() => {
-  const session = trialLab.session
-  return session ? accountsStore.accounts.filter(a => a.id === session.accountId) : accountsStore.accounts
-})
+const inTrialSession = computed(() => trialLab.session?.accountId === accountsStore.activeId)
+const accounts = computed(() => (inTrialSession.value ? accountsStore.accounts.filter(a => a.id === accountsStore.activeId) : accountsStore.accounts))
 function exitTrialSession(closeUserMenu: () => void) {
   trialLab.endSession({ removeAccount: true })
   closeUserMenu()
@@ -70,6 +69,11 @@ function exitTrialSession(closeUserMenu: () => void) {
 
 function showAppbarNotice(message: string) {
   toast.info(message)
+}
+
+/** "Find any page or setting" in the menu under the name: the search field, or the phone's full-screen search. */
+function openSearch() {
+  if (!searchBar.value?.focusField()) mobileSearchOpen.value = true
 }
 
 function navigateToRoute(routeLocation: RouteLocationRaw) {
@@ -148,7 +152,8 @@ type CreateItem = {
   to: RouteLocationRaw
 }
 
-/** What the account can create: a page that is closed to it is not offered. */
+const { own: ownAccount, products: accountProducts, orders: accountOrders, contacts: accountContacts } = useAccountRecords(currentAccountId)
+/** What the account can create: a page that is closed to it is not offered, nor a dashboard to an account that keeps to its own records. */
 const createItems = computed<CreateItem[]>(() => ([
   {
     key: 'dashboard',
@@ -190,7 +195,7 @@ const createItems = computed<CreateItem[]>(() => ([
     kbd: 'L',
     to: { name: 'CreateList', params: { accountId: currentAccountId.value } },
   },
-] satisfies CreateItem[]).filter((item) => routeAccess(router, accountsStore, item.to).open))
+] satisfies CreateItem[]).filter((item) => (!ownAccount.value || item.key !== 'dashboard') && routeAccess(router, accountsStore, item.to).open))
 
 function runCreateItem(item: CreateItem) {
   createOpen.value = false
@@ -227,7 +232,7 @@ const openPages = computed(() => SEARCH_PAGES.filter((page) => routeAccess(route
 const pageIcons = Object.fromEntries(buildNavGroups('', 0).map((group) => [group.title, group.icon]))
 const pageItem = (page: Place, label: string): PaletteItem => ({
   id: `page-${page.id}`, kind: 'nav', sectionLabel: label,
-  icon: pageIcons[page.trail.split(' › ')[0]!] ?? (page.id.startsWith('settings/') ? 'settings' : 'bell'),
+  icon: pageIcons[page.trail.split(' › ')[0]!] ?? (page.id === 'notifications' ? 'bell' : 'settings'),
   title: page.label, subtitle: page.trail, run: () => navigateToRoute(page.to(currentAccountId.value)),
 })
 
@@ -279,13 +284,13 @@ const paletteItems = computed<PaletteItem[]>(() => {
     items.splice(q ? items.length : 1, 0, ...actions)
   }
   items.push(
-    ...recordItems('Products', () => allOf(useCommerceStore().products), (p) => `${p.name} ${p.sku}`, (p) => ({
+    ...recordItems('Products', () => allOf(accountProducts.value), (p) => `${p.name} ${p.sku}`, (p) => ({
       id: `product-${p.id}`, icon: 'package', title: p.name, subtitle: p.sku, run: inAccount('ProductEdit', { productId: String(p.id) }),
     })),
-    ...recordItems('Contacts', () => allOf(useContactsStore().contacts), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
+    ...recordItems('Contacts', () => allOf(accountContacts.value), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
       id: `contact-${c.id}`, icon: 'user', title: `${c.firstName} ${c.lastName}`, subtitle: c.email, run: inAccount('ContactDetail', { id: String(c.id) }),
     })),
-    ...recordItems('Orders', () => allOf(useCommerceStore().orders), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
+    ...recordItems('Orders', () => allOf(accountOrders.value), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
       id: `order-${o.id}`, icon: 'shopping-cart', title: `Order ${o.orderNumber}`, subtitle: `${o.customer.name} · ${orderStatusOf(o)}`, run: inAccount('OrderDetail', { orderId: String(o.id) }),
     })),
   )
@@ -318,6 +323,7 @@ const searchGroups = computed(() => {
         </button>
 
         <MpSearchBar
+          ref="searchBar"
           v-model="searchQuery"
           v-model:open="searchOpen"
           v-model:tab="activePaletteType"
@@ -345,6 +351,7 @@ const searchGroups = computed(() => {
     <template #actions>
       <div class="appbar-utilities">
         <PlgTrialChip />
+        <MpAccountDropdown :accounts="accounts" class="appbar-account" />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
             <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
@@ -393,15 +400,9 @@ const searchGroups = computed(() => {
           </v-card>
         </v-menu>
 
-        <MpNotificationsMenu class="appbar-action-btn" />
+        <MpHelpMenu class="appbar-action-btn" />
 
-        <v-tooltip text="Settings" location="bottom">
-          <template #activator="{ props }">
-            <v-btn v-bind="props" icon variant="text" class="appbar-action-btn" aria-label="Settings" :to="settingsRoute">
-              <v-icon>settings</v-icon>
-            </v-btn>
-          </template>
-        </v-tooltip>
+        <MpNotificationsMenu class="appbar-action-btn" />
       </div>
 
       <v-menu v-model="assistantMenuOpen" location="bottom end" offset="8" :close-on-content-click="false">
@@ -443,7 +444,7 @@ const searchGroups = computed(() => {
     </template>
 
     <template #end>
-      <MpUserDropdown :accounts="accounts">
+      <MpUserDropdown :accounts="accounts" @find="openSearch">
         <template #extra="{ close }">
               <template v-if="demoControls">
               <div class="um-item" role="group" aria-label="PLG demo state">
@@ -516,12 +517,12 @@ const searchGroups = computed(() => {
                 <MaropayDemoControls class="flex-grow-1" />
               </div>
               </template>
-              <template v-if="trialLab.session">
+              <template v-if="inTrialSession">
                 <div class="um-divider" />
                 <div class="um-subheader">Trial Lab</div>
                 <button type="button" class="um-item" @click="$router.push({ name: 'TrialLabIndex' }); close()">
                   <v-icon class="um-item__icon" size="20">flask-conical</v-icon>
-                  <div class="um-item__body"><div class="um-item__title">Back to Trial Lab</div><div class="um-item__sub">Compare the four onboarding variants</div></div>
+                  <div class="um-item__body"><div class="um-item__title">Back to Trial Lab</div><div class="um-item__sub">Compare the ways into a trial</div></div>
                 </button>
                 <button type="button" class="um-item" @click="exitTrialSession(close)">
                   <v-icon class="um-item__icon" size="20">door-open</v-icon>
@@ -694,6 +695,13 @@ const searchGroups = computed(() => {
   font-size: var(--mp-fontSize-12);
 }
 
+
+/* The account button is for a computer: from an iPad down, the account card in the menu under the name is where you switch. */
+@media (max-width: 1180px) {
+  .appbar-utilities :deep(.appbar-account) {
+    display: none;
+  }
+}
 
 /* Mobile: collapse the inline search field to an icon-only trigger that opens
    a full-screen search overlay. The Create and utility buttons stay reachable —

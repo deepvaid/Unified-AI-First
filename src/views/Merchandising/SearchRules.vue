@@ -13,6 +13,9 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import MerchAddButton from '@/components/merchandising/MerchAddButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
+import { limitSentence } from '@/plg/merchandising'
 import {
   useMerchandisingStore,
   MERCH_CONDITION_ACTION_LABELS,
@@ -155,8 +158,9 @@ function saveRule() {
   }
   if (editing.value) {
     store.saveSearchRule(editingId.value, payload)
-  } else {
-    store.createSearchRule(payload)
+  } else if (!store.createSearchRule(payload)) {
+    toast.error(limitSentence('search_rules'))
+    return
   }
   drawer.value = false
   toast.success(editing.value ? 'Merchandising rule saved' : 'Merchandising rule added')
@@ -187,13 +191,12 @@ defineExpose({ create: openCreate })
       :subtitle="`Boost, bury or exclude products for search terms on ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="openCreate">
-          New rule
-        </v-btn>
+        <MerchAddButton limit="search_rules" label="New rule" @click="openCreate" />
       </template>
     </MpPageHeader>
 
     <MerchNotUsedNote what="merchandising rules" />
+    <MerchLimitNote limit="search_rules" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar

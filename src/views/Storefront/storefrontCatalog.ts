@@ -5,6 +5,7 @@ import { productByHandle, productHandle, toHandle } from '@/storefront/handles'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import type { SalesChannel } from '@/stores/useSalesChannels'
 import { canApplyTheme } from '@/storefront/demoStores'
+import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import { catalogFor, hasPriceRange, isAvailable, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
 import { formatStorePrice } from '@/storefront/price'
 import { cardPrice, choiceSummary, isNewArrival, partNumber } from '@/storefront/listing'
@@ -24,8 +25,8 @@ import { tradeDiscountOn } from './storefrontTrade'
 
 export function storefrontProducts(products: Product[], channelId: string): Product[] {
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
-  // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue.
-  const sold = catalogFor(products, channelId, canApplyTheme(channel))
+  // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue, nor does a signed-up account's.
+  const sold = catalogFor(products, channelId, sellsOnlyItsOwn(channel))
   const pct = tradeDiscountOn(channelId)
   if (!pct) return sold
   const currency = channel?.webStore?.currency ?? 'USD'

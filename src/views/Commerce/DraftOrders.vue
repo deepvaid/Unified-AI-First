@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useCommerceStore, type DraftOrder } from '@/stores/useCommerce'
@@ -22,6 +23,7 @@ const store = useCommerceStore()
 const route = useRoute()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
+const { drafts: accountDrafts } = useAccountRecords(accountId)
 const search = ref('')
 const selected = ref<number[]>([])
 const { loading } = useInitialLoad()
@@ -48,7 +50,7 @@ const statusQuickFilter = {
 const statusFilter = ref<string[]>([])
 
 const filteredDrafts = computed(() => {
-  let drafts = store.draftOrders
+  let drafts = accountDrafts.value
   if (statusFilter.value.length) drafts = drafts.filter(d => statusFilter.value.includes(d.status))
   return drafts
 })
@@ -144,7 +146,7 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Draft Orders"
-      :subtitle="`${store.draftOrders.length} drafts · Create manual orders on behalf of customers`"
+      :subtitle="`${accountDrafts.length} ${accountDrafts.length === 1 ? 'draft' : 'drafts'} · Create manual orders on behalf of customers`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportDrafts">Export</v-btn>

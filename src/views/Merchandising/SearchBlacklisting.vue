@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
 import {
   useMerchandisingStore,
   type BlacklistLogic,
@@ -85,6 +87,8 @@ function addProduct(id: string | null) {
   if (!id) return
   store.addBlacklistedProduct(id)
   productToAdd.value = null
+  // The last one allowed turns the field off under the keyboard.
+  void keepFocusOnPage()
 }
 </script>
 
@@ -103,6 +107,7 @@ function addProduct(id: string | null) {
         controls-id="blacklisting-content"
       />
       <MerchNotUsedNote v-if="activeTab === 'terms'" what="blacklisted terms" class="mt-4" />
+      <MerchLimitNote v-else limit="blocked_products" make-room="Switch one off to make room" class="mt-4" />
 
       <div id="blacklisting-content" class="flex-grow-1 d-flex flex-column">
         <!-- Search suggestions -->
@@ -207,6 +212,7 @@ function addProduct(id: string | null) {
               prepend-inner-icon="search"
               hide-details
               clearable
+              :disabled="!store.roomFor('blocked_products')"
               @update:model-value="addProduct"
             />
           </div>
@@ -237,6 +243,7 @@ function addProduct(id: string | null) {
               <div class="d-flex justify-end">
                 <v-switch
                   :model-value="item.active"
+                  :disabled="!item.active && !store.roomFor('blocked_products')"
                   color="error"
                   density="compact"
                   hide-details

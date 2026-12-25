@@ -7,9 +7,9 @@
  * Consumed by `useTrialLab.ts` and `src/views/TrialLab/*`.
  */
 
-export type TrialVariant = 'a' | 'b' | 'c' | 'd' | 'e'
+export type TrialVariant = 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
 export type TrialGoal = 'marketing' | 'commerce' | 'service'
-export type TrialStage = 'signup' | 'verify' | 'preparing' | 'names' | 'goal' | 'task' | 'home' | 'upgrade'
+export type TrialStage = 'signup' | 'verify' | 'password' | 'preparing' | 'names' | 'goal' | 'task' | 'home' | 'upgrade'
 
 export interface VariantConfig {
   key: TrialVariant
@@ -25,9 +25,10 @@ export interface VariantConfig {
   /**
    * 'minimal' = work email + password (the Option-2 proposal). 'classic' = the conventional
    * one-page SaaS form with name, company, website and password — today's public baseline,
-   * kept as the control variant.
+   * kept as the control variant. 'live' = what production has since December 2026: email, country
+   * and company, then the email's link, then a password.
    */
-  signupForm: 'minimal' | 'classic'
+  signupForm: 'minimal' | 'classic' | 'live'
 }
 
 export const VARIANTS: VariantConfig[] = [
@@ -75,6 +76,15 @@ export const VARIANTS: VariantConfig[] = [
     verifyBeforeEntry: true,
     askNamesEarly: false,
     signupForm: 'classic',
+  },
+  {
+    key: 'f',
+    label: 'The live flow',
+    hypothesis: 'Three fields, one link and a password: what production has now, with Merchandising in the trial.',
+    tradeOff: 'The password comes after the email, so nobody gets in without opening it.',
+    verifyBeforeEntry: true,
+    askNamesEarly: false,
+    signupForm: 'live',
   },
 ]
 

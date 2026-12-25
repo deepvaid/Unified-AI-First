@@ -39,16 +39,18 @@ const meta = {
       description: {
         component: liquidskyDocs('molecules-mpuserdropdown') + `
 ### Overview
-The user menu: an avatar at the end of the app bar that opens who is signed in, their own settings,
-the account and its switcher, the theme, and Sign Out. It is the \`#end\` part of \`MpHeader\`.
+The menu under your name, the last part of the app bar and the same in every product and every account
+(One account menu proposal, December 2026). From the top:
 
-- **The trigger** is the avatar alone: initials on the accent colour, or a person icon for a guest.
-- **The panel** opens with the name, the email and the role, then two groups, *Personal* and *Account*.
-- **Language** and the **account switcher** open a second panel beside the first, one at a time.
-- **Theme** is a light / dark switch in its row. **Sign Out** is last, in the error colour.
+- **Who you are:** the name and the email, or "Add your name" for a guest.
+- **The account you are in:** its name, number and your role in it, and **Switch**, which opens the
+  accounts with a search by name or number.
+- **This account:** Account & billing, Users & roles, API keys, Integrations, Background jobs, All settings.
+- **You:** Profile & security, Preferences, Language, and Look (light, dark or auto).
+- **Find any page or setting**, then **Sign out**, last and in the error colour.
 
 It is store-driven, like \`MpNotificationsMenu\`: it reads the active account, the visitor's profile
-and the theme itself. One per app frame.
+and the theme itself. One per app frame. Help is in \`MpHelpMenu\`, beside it.
 
 **Use when:** building the app bar.
 
@@ -58,9 +60,9 @@ and the theme itself. One per app frame.
 \`\`\`html
 <MpHeader>
   <template #end>
-    <MpUserDropdown>
+    <MpUserDropdown @find="openSearch">
       <template #extra="{ close }">
-        <!-- rows the app adds before Sign Out -->
+        <!-- rows the app adds before Sign out -->
       </template>
     </MpUserDropdown>
   </template>
@@ -69,17 +71,20 @@ and the theme itself. One per app frame.
 
 ### 🟢 Do's
 - **Do** keep it the last part of the bar.
+- **Do** open the app's search on \`find\`.
 - **Do** use \`#extra\` for rows that are the app's own (this app puts its demo controls there), and call \`close\` when one navigates.
 
 ### 🔴 Don'ts
+- **Don't** change its rows with the account's products or the person's role. A page someone may not change says who can.
+- **Don't** add help links to it: they belong to \`MpHelpMenu\`.
 - **Don't** add page or product navigation to it. It is about the person and the account.
-- **Don't** show the name beside the avatar in the bar: the panel carries the identity.
 
 ### A11y
-- **Provides:** the trigger is a button named "Open user menu"; rows are buttons, operable with Enter
-  and Space; the rows that open a second panel carry \`aria-expanded\`; the chosen account and
-  language carry \`aria-pressed\`; languages are marked with their own \`lang\`.
-- **Consumer must:** nothing at baseline.
+- **Provides:** the trigger is a button named "Open user menu"; pages are links and the rest are buttons;
+  the rows that open a second panel carry \`aria-expanded\`, the focus goes to that panel and comes back
+  with it; the chosen account and language carry \`aria-pressed\`; languages are marked with their own \`lang\`.
+  On a narrow screen the second panel takes the menu's place, with Back above it.
+- **Consumer must:** handle \`find\`.
 - **Gaps:** the panel is not a \`role="menu"\`, so arrow keys do not move between rows; Tab does.
         `,
       },
@@ -87,7 +92,8 @@ and the theme itself. One per app frame.
   },
   argTypes: {
     accounts: { control: false, description: 'The accounts the switcher lists. Defaults to every account.' },
-    extra: { control: false, description: 'Slot — rows the app adds before Sign Out. Receives `{ close }`.', table: { category: 'slots' } },
+    extra: { control: false, description: 'Slot — rows the app adds before Sign out. Receives `{ close }`.', table: { category: 'slots' } },
+    onFind: { control: false, description: 'Emit `find` — "Find any page or setting" was chosen: open the app\'s search.', table: { category: 'events' } },
   },
 } satisfies Meta<typeof MpUserDropdown>
 
@@ -119,14 +125,14 @@ export const States: Story = {
   play: async ({ canvasElement }) => open(canvasElement),
 }
 
-/** The panel open: who is signed in, Personal, Account, Theme and Sign Out. */
+/** The panel open: who you are, the account you are in, its pages, your own settings, and Sign out. */
 export const Open: Story = {
   render: menu('Ross Paquette'),
   parameters: overlayDocs('760px'),
   play: async ({ canvasElement }) => open(canvasElement),
 }
 
-/** The account switcher open beside the panel: every account, a search, and Start free trial. */
+/** Switch opens the accounts beside the panel: a search by name or number, your role in each, and Start free trial. */
 export const AccountsPanel: Story = {
   render: menu('Ross Paquette'),
   parameters: overlayDocs('760px'),

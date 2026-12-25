@@ -37,6 +37,8 @@ export interface Place {
   needs?: Needs
   /** The guided tour this page belongs to. */
   tour?: TourId
+  /** What Da Vinci says when it offers this place, in place of where it is and what it is for. */
+  invite?: string
 }
 
 interface Note {
@@ -136,7 +138,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Maropay › Settings': { label: 'Maropay settings',  about: 'Payment settings: the business details, the bank account and which stores take Maropay.', words: ['maropay settings', 'payment settings', 'payments settings'] },
 
   // ── Merchandise, Service, Da Vinci, Apps ─────────────────────────────────
-  'Merchandise › Select sales channel': { label: 'Merchandise',  about: 'Search and merchandising for a store: synonyms, pinned results, redirects and recommendations.', words: ['merchandise', 'merchandising', 'merchandise cloud', 'site search', 'search rules', 'synonyms', 'pinned results'] },
+  'Merchandise › Select sales channel': { label: 'Merchandise',  about: 'Search and merchandising for a store: synonyms, pinned results, redirects and recommendations.', words: ['merchandise', 'merchandising', 'merchandise cloud', 'site search', 'search rules', 'synonyms', 'pinned results'], tour: 'merchandising' },
   'Service › Tickets': { about: 'The service inbox: customer questions from every inbox, to answer and close.', words: ['tickets', 'service', 'support', 'helpdesk', 'help desk', 'inbox', 'service desk', 'customer service'] },
   'Da Vinci AI › Overview': { label: 'Da Vinci',  about: 'What Da Vinci can do across the platform, and where to start.', words: ['da vinci', 'da vinci overview', 'ai overview'] },
   'Da Vinci AI › Chatbots': { about: 'The chatbots that answer shoppers on a store: what they know and how they sound.', words: ['chatbots', 'chatbot', 'chat bot', 'store assistant'] },
@@ -145,16 +147,18 @@ export const PLACE_NOTES: Record<string, Note> = {
   Apps: { about: 'The app store: integrations and add-ons you can connect.', words: ['apps', 'app store', 'add-ons', 'addons'] },
 
   // ── Settings ─────────────────────────────────────────────────────────────
-  'Settings › General': { label: 'Settings',  about: 'Your own preferences: language, time zone and how the app looks.', words: ['settings', 'general settings', 'preferences', 'my preferences', 'language', 'time zone', 'timezone'] },
-  'Settings › Notifications': { about: 'Which notifications you get, and how.', words: ['notification settings', 'notification preferences'] },
+  'Settings › Profile & security': { about: 'Your name, your photo and how you sign in.', words: ['profile', 'my profile', 'my password', 'change my password', 'two-step sign-in', 'profile photo'] },
+  'Settings › Preferences': { about: 'Your time zone, your language and which alerts you get.', words: ['preferences', 'my preferences', 'language', 'time zone', 'timezone', 'notification settings', 'notification preferences'] },
   'Settings › Account Defaults': { about: 'The account’s defaults: company details, sender name and address used when nothing else is set.', words: ['account defaults', 'account settings', 'company details', 'default sender', 'sender name', 'from name', 'from address'] },
   'Settings › Account & Billing': { about: 'Your plan, invoices and payment method.', words: ['billing', 'account and billing', 'invoices', 'my plan', 'subscription plan and billing', 'payment method', 'upgrade'] },
   'Settings › Users': { about: 'Who can sign in to this account: invite someone or change what they can do.', words: ['users', 'team', 'team members', 'teammate', 'teammates', 'invite a user', 'a new user', 'a colleague', 'user management'] },
   'Settings › Roles & Permissions': { about: 'The roles users are given, and what each role may see and change.', words: ['roles', 'permissions', 'roles and permissions', 'access rights'] },
   'Settings › Audit Log': { about: 'A record of who changed what in the account, and when.', words: ['audit log', 'audit trail', 'activity log'] },
-  'Settings › Connections': { about: 'API keys and webhooks for your own systems.', words: ['connections', 'connected services', 'api keys', 'api', 'webhooks'] },
+  'Settings › API keys': { about: 'The keys your own programs and partners use, and how to call the API.', words: ['api keys', 'api key', 'api'] },
+  'Settings › HTTP Post URLs': { about: 'Webhooks: the addresses called when something happens in the account.', words: ['webhooks', 'webhook', 'http post url', 'http post urls'] },
   'Settings › DNS Setup': { about: 'The DNS records that let you send email from your own domain.', words: ['dns', 'dns setup', 'sending domain', 'domain setup', 'dkim', 'spf', 'domain authentication'] },
-  'Settings › Integrations': { about: 'The tools that work with Maropost.', words: ['integrations'] },
+  'Settings › Integrations': { about: 'The tools that work with Maropost.', words: ['integrations', 'connections', 'connected services'] },
+  'Settings › Background jobs': { about: 'What is scheduled or running right now, such as a campaign that has not been sent yet.', words: ['background jobs', 'process queue', 'running jobs', 'scheduled jobs'] },
   'Settings › Payment Account': { about: 'The payment account the stores are paid through.', words: ['payment account'] },
   'Settings › Inboxes': { about: 'The service inboxes customer messages arrive in.', words: ['inboxes', 'service inboxes', 'support inboxes'] },
   'Settings › Reply Templates': { about: 'Saved replies for service agents.', words: ['reply templates', 'saved replies', 'canned replies', 'macros'] },
@@ -163,6 +167,9 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Settings › Agents': { about: 'The people who answer tickets, and which inboxes they work in.', words: ['agents', 'service agents', 'support agents'] },
   'Settings › AI Settings': { about: 'How Da Vinci may be used in this account.', words: ['ai settings', 'da vinci settings'] },
 }
+
+/** Where Da Vinci makes a store with the merchant: what a request to open one is answered with. */
+export const STORE_MAKER_PLACE = 'da-vinci/store-maker'
 
 /** Views that have no menu entry of their own. */
 const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
@@ -188,6 +195,14 @@ const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
     needs: 'commerce', tour: 'marketplaces',
   },
   {
+    label: 'Store maker', trail: 'Da Vinci › Store maker',
+    about: 'Where Da Vinci makes a web store with you: say what you sell, shape the brand, set the prices, and open it.',
+    words: ['store maker', 'make a store', 'my unfinished store', 'the store i started', 'the store we started'],
+    to: (accountId) => ({ name: 'DaVinciStore', params: { accountId, briefId: '' } }),
+    needs: 'commerce',
+    invite: 'Let’s make it together. You say what you sell, and I draw the brand, set out your products and build the store. It opens to shoppers only when you say so.',
+  },
+  {
     label: 'Store settings', trail: 'Commerce › Sales Channels › Your store',
     about: 'Open a store to change its theme, pages, menus, shipping, payments and checkout.',
     words: [
@@ -198,7 +213,13 @@ const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
     needs: 'commerce',
   },
   {
-    label: 'What’s new', trail: 'User menu › What’s new',
+    label: 'Settings', trail: 'Account menu › All settings',
+    about: 'Everything you can set, for yourself and for the account, in one list.',
+    words: ['settings', 'all settings', 'general settings'],
+    to: (accountId) => ({ name: 'Settings', params: { accountId } }),
+  },
+  {
+    label: 'What’s new', trail: 'Help menu › What’s new',
     about: 'What changed lately, newest first, each with a link to see it.',
     words: ['what’s new', "what's new", 'whats new', 'change notes', 'changelog', 'release notes', 'latest changes'],
     to: (accountId) => ({ name: 'WhatsNew', params: { accountId } }),

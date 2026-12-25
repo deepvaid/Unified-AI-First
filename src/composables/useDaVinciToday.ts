@@ -1,4 +1,6 @@
 import { computed } from 'vue'
+import router from '@/router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { orderStatusOf } from '@/commerce/orderRules'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -13,12 +15,14 @@ export function useDaVinciToday() {
   const accounts = useAccountsStore()
   const commerce = useCommerceStore()
   const rbac = useRbacStore()
+  /** The account's own orders and products: a new trial has none, whatever the demo company holds. */
+  const { orders: records, products } = useAccountRecords(() => String(router.currentRoute.value.params.accountId ?? accounts.activeId))
   const may = (permission: string) => rbac.effectivePermissions(rbac.currentUserId).has(permission)
 
-  const toSend = computed(() => commerce.orders.filter(commerce.isToSend).length)
-  const paymentDue = computed(() => commerce.orders.filter((order) => ['Pending', 'Requires Action', 'Not Paid'].includes(order.paymentStatus)).length)
-  const returns = computed(() => commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length)
-  const low = computed(() => lowOnStock(commerce.products).length)
+  const toSend = computed(() => records.value.filter(commerce.isToSend).length)
+  const paymentDue = computed(() => records.value.filter((order) => ['Pending', 'Requires Action', 'Not Paid'].includes(order.paymentStatus)).length)
+  const returns = computed(() => records.value.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length)
+  const low = computed(() => lowOnStock(products.value).length)
 
   /** The ones with something in them, for this account and this person. Empty without Commerce. */
   const rows = computed<TodayRow[]>(() => {

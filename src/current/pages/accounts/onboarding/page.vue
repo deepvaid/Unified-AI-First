@@ -7,8 +7,13 @@
 import { ref } from 'vue'
 import MpChecklist, { type ChecklistGroup } from '@/components/MpChecklist.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
+import GetStarted from '@/views/GetStarted.vue'
 import CurPage from '../../../kit/CurPage.vue'
+import { useTrialAccount } from '../../../kit/trialAccount'
 import { ONBOARDING, type OnboardingStep } from './data'
+
+// An account someone signed up for has setup steps of its own: the target app's page has them.
+const { account } = useTrialAccount()
 
 const sections = ONBOARDING.flatMap((group) => group.sections)
 const steps = sections.flatMap((section) => section.steps)
@@ -44,7 +49,8 @@ function setOpen(sectionId: string, id: string | null) {
 </script>
 
 <template>
-  <div class="cur-onboarding">
+  <GetStarted v-if="account" />
+  <div v-else class="cur-onboarding">
     <CurPage title="Get Started with Maropost" subtitle="Complete the steps below to get started with setting up your account.">
       <div class="cur-onboarding__body">
         <MpProgressCard :done="done" :total="total" :title="`${done} of ${total} completed`" hide-count />

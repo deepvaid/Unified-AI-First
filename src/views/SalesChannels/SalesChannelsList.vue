@@ -131,6 +131,7 @@ function connectMarketplace() {
 /** The line under a channel's name: a marketplace says where it sells and how it connects. */
 function channelSubtitle(channel: SalesChannel): string | undefined {
   const marketplace = marketplaceFor(channel.marketplace?.marketplaceId)
+  if (channel.webStore?.unopened) return 'Made with Da Vinci · not open yet'
   return marketplace ? `${marketplace.label} · via ${CONNECTOR.name}` : channel.description
 }
 
@@ -286,12 +287,16 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
             :emphasis="channels.length ? 'default' : 'prominent'"
             illustration="start-here"
             icon="store"
-            title="No sales channels found"
+            :title="channels.length ? 'No sales channels found' : 'No sales channels yet'"
             description="Create a Web Store or Offline Store, or connect a marketplace such as Amazon or Walmart, to start selling through Maropost."
             action-label="Create sales channel"
             action-icon="plus"
             @action="createChannel"
           />
+          <!-- With nothing to sell from yet, the shortest way in: say what you sell. -->
+          <div v-if="!channels.length" class="d-flex justify-center pb-8">
+            <v-btn variant="outlined" prepend-icon="sparkles" :to="{ name: 'DaVinciStore', params: { accountId, briefId: '' } }">Make a store with Da Vinci</v-btn>
+          </div>
         </template>
       </v-data-table>
     </v-card>

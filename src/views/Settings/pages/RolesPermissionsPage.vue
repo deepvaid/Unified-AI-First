@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
@@ -13,6 +14,7 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useRbacStore } from '@/stores/useRbac'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -23,6 +25,7 @@ import { matchingRows } from '@/utils/matchingCount'
 const route = useRoute()
 const router = useRouter()
 const rbac = useRbacStore()
+const accounts = useAccountsStore()
 const { loading } = useInitialLoad()
 
 const accountId = computed(() => {
@@ -177,7 +180,8 @@ function confirmDelete() {
 </script>
 
 <template>
-  <div class="settings-page d-flex flex-column gap-4">
+  <SettingsAskAdmin v-if="!accounts.canManage" title="Roles &amp; Permissions" subtitle="What each role may see and change." />
+  <div v-else class="settings-page d-flex flex-column gap-4">
     <MpPageHeader
       :level="2"
       density="compact"

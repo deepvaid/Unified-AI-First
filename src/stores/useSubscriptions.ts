@@ -265,6 +265,14 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     keepOneDefault(plan)
   }
 
+  /** Puts a plan with an id of its own in the list, or in place of the one that has it (a store Da Vinci made: src/storeMaker/). */
+  function putPlan(plan: SubscriptionPlan): void {
+    const index = plans.value.findIndex((p) => p.id === plan.id)
+    if (index < 0) plans.value.push(copy(plan))
+    else plans.value[index] = copy(plan)
+    keepOneDefault(plan)
+  }
+
   function setPlanStatus(id: string, status: PlanStatus): void {
     const plan = plans.value.find((p) => p.id === id)
     if (!plan) return
@@ -479,7 +487,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   }
 
   return {
-    plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, activeSubscribers, subscribersOn, attachDemo, reseedDemo, restoreDemoHistory,
+    plans, offeredFor, plansWithProduct, createPlan, updatePlan, putPlan, setPlanStatus, deletePlan, activeSubscribers, subscribersOn, attachDemo, reseedDemo, restoreDemoHistory,
     selfServiceFor, saveSelfService, promiseOn, shopperActions,
     contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo, onPlan,
     skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, sendProblem, chargeNow,

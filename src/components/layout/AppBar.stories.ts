@@ -132,8 +132,8 @@ surfaces (login, builders) omit the bar entirely.
 
 ### A11y
 - **Provides:** every icon-only control carries an \`aria-label\` — search ("Universal AI
-  search"), quick create, notifications (with unread count in the label), Galaxy, Settings,
-  AI Assistant, user menu, and the theme toggle buttons; menus are Vuetify \`v-menu\`s (Escape
+  search"), quick create, help, notifications (with unread count in the label),
+  Da Vinci, the account button, the user menu, and the Look buttons; menus are Vuetify \`v-menu\`s (Escape
   closes, focus returns to the trigger); the account filter field has an \`aria-label\`; the
   theme switcher row is a \`role="group"\` with a label.
 - **Consumer must:** provide the skip link and \`v-main\` landmark at the shell level (App.vue
@@ -187,7 +187,7 @@ export const ProfileMenuOpen: Story = {
 
 /**
  * The user menu's Language panel: the quick switch for a user's own language. It is the same
- * setting as Settings › General › Preferred Language, so the two always agree. Languages are
+ * setting as Language in Settings › Preferences, so the two always agree. Languages are
  * listed under their own names. The prototype stores the choice; it does not translate its copy.
  */
 export const LanguageMenuOpen: Story = {

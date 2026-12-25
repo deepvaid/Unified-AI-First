@@ -40,13 +40,16 @@ const DEFINED = new Set(
 const FORBIDDEN_IMPORTS = [
   // Service and ticketing are the target app's own screens (the product owner's ask, 17 Dec 2026).
   // So are a store's Merchandising screens, under the first-wave menu (the same day).
-  // And the Chatbots flow.
-  [/['"]@\/views\/(?!Service\/Ticket|Service\/Chatbot|Settings\/pages\/service\/|Merchandising\/)/, 'a sandbox page (only the Service, Chatbots and Merchandising screens are shown as they are)'],
+  // And the Chatbots flow. An account someone signed up for has a plan, a trial and setup steps, which the
+  // target's own Plans, Account & Billing, trial-ended and Get started pages show (24 Dec 2026).
+  [/['"]@\/views\/(?!GetStarted\.vue|Plg\/(?:PlansView|TrialEndedView)\.vue|Billing\/BillingView\.vue|Service\/Ticket|Service\/Chatbot|Settings\/pages\/service\/|Merchandising\/)/, 'a sandbox page (only the Service, Chatbots, Merchandising and plan screens are shown as they are)'],
   [/['"]@\/components\/copilot\/(?!voice\/DvOrbitOrb\.vue)/, "Da Vinci's copilot (only the orb in the top bar's DaVinci pill)"],
-  [/['"]@\/components\/(plg|tour|onboarding)\//, 'a PLG, tour or onboarding part'],
+  [/['"]@\/components\/(plg\/(?!PlgTrial(?:Banner|Chip)\.vue|PlgTwoStepGate\.vue)|tour\/|onboarding\/)/, "a PLG, tour or onboarding part (only the trial's banner and chip and the two-step gate)"],
   [/MpUserDropdown|MpNotificationsMenu|MpDaVinciBot/, "this app's user menu, notification centre or Da Vinci (the replica has its own, in shell/)"],
   [/['"]@\/stores\/(useCopilot|usePlg|useDemoTour|useOnboarding|useTrialLab|useAccounts|useNotifications)['"]/, 'a store of future Maropost'],
 ]
+// The one file that reads the target's account, plan and setup stores, for an account someone signed up for.
+const TRIAL_ACCOUNT = 'src/current/kit/trialAccount.ts'
 const LIVE_ROOT = /(['"`])\/(accounts|commerce|service|merchandise|davinci|preview)\//g
 // Where the live addresses are written down: the prefix itself and the menu, which builds them.
 const ADDRESS_BOOK = new Set(['src/current/paths.ts', 'src/current/nav/currentMenu.ts'])
@@ -65,6 +68,7 @@ for (const path of files(start)) {
   const style = (text.match(/<style[\s\S]*?<\/style>/g) ?? []).join('\n')
 
   for (const [pattern, what] of FORBIDDEN_IMPORTS) {
+    if (file === TRIAL_ACCOUNT && what === 'a store of future Maropost') continue
     for (const line of text.split('\n')) {
       if (/^\s*import\b(?!\s+type\b)/.test(line) && pattern.test(line)) failures.push(`${file}: imports ${what}.`)
     }

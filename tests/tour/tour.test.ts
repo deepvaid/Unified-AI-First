@@ -14,7 +14,7 @@ import { TORQLINE_CHANNEL_ID, TORQLINE_TRADE_DISCOUNT_PCT, TORQLINE_TRADE_SETTIN
 import { VITAHEAL_CHANNEL_ID, VITAHEAL_STARTER_KIT_ID, vitahealProducts, vitahealSubscriptions } from '../../src/storefront/vitahealDemo.ts'
 import { productHandle } from '../../src/storefront/handles.ts'
 
-const TOUR_IDS: TourId[] = ['b2b', 'company', 'profit', 'marketplaces', 'subscriptions']
+const TOUR_IDS: TourId[] = ['b2b', 'company', 'profit', 'marketplaces', 'subscriptions', 'merchandising']
 const ROUTES = readFileSync(new URL('../../src/router/index.ts', import.meta.url), 'utf8')
 
 function tab() {
@@ -58,9 +58,10 @@ test('both trade tours share the applicant and merchant review before checkout',
   }
 })
 
-test('there are five tours, each named, pitched and closed, with short steps of its own', () => {
+test('there are six tours, each named, pitched and closed, with short steps of its own', () => {
   assert.deepEqual(allTours().map((tour) => [tour.id, tour.name, tour.steps.length]), [
     ['b2b', 'B2B tour', 14], ['company', 'B2B company tour', 23], ['profit', 'Profit tour', 5], ['marketplaces', 'Marketplaces tour', 5], ['subscriptions', 'Subscriptions tour', 6],
+    ['merchandising', 'Merchandising tour', 12],
   ])
   for (const tour of allTours()) {
     assert.equal(tourFor(tour.id), tour)
@@ -82,7 +83,7 @@ test('every step opens a page the app has, and a Storefront step belongs to a to
     for (const step of tour.steps) {
       assert.ok(ROUTES.includes(`name: '${step.to.name}'`), `${tour.id}/${step.id}: route ${step.to.name}`)
       if (step.side === 'Storefront') {
-        assert.ok(tour.channelId, `${tour.id}/${step.id}: a store to open`)
+        assert.ok(tour.channelId || tour.sampleTrial, `${tour.id}/${step.id}: a store to open`)
         assert.match(step.to.name, /^Storefront/, `${tour.id}/${step.id}`)
       } else {
         assert.doesNotMatch(step.to.name, /^Storefront/, `${tour.id}/${step.id}`)

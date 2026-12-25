@@ -1,13 +1,12 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { pageGroupOf, startSuggestions, type AskCan, type AskNeed } from '@/davinci/followUps'
 import type { RouteContext } from '@/davinci/promptRouting'
 import type { TodayRow } from '@/davinci/today'
 import { routeAccess } from '@/router/access'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useCommerceStore } from '@/stores/useCommerce'
-import { useContactsStore } from '@/stores/useContacts'
 import { useRbacStore } from '@/stores/useRbac'
 
 /**
@@ -18,24 +17,24 @@ export function useDaVinciAsks() {
   const route = useRoute()
   const router = useRouter()
   const accounts = useAccountsStore()
-  const commerce = useCommerceStore()
-  const contacts = useContactsStore()
+  const accountId = () => String(route.params.accountId ?? accounts.activeId)
+  const records = useAccountRecords(accountId)
   const rbac = useRbacStore()
   const today = useDaVinciToday()
 
   const can = computed<AskCan>(() => {
     const permissions = rbac.effectivePermissions(rbac.currentUserId)
-    const opens = (name: string) => routeAccess(router, accounts, { name, params: { accountId: String(route.params.accountId ?? accounts.activeAccount?.id ?? '') } }).open
+    const opens = (name: string) => routeAccess(router, accounts, { name, params: { accountId: accountId() } }).open
     const shop = accounts.hasSubscription('commerce')
-    const orders = shop && commerce.orders.length > 0
-    const products = shop && commerce.products.length > 0
+    const orders = shop && records.orders.value.length > 0
+    const products = shop && records.products.value.length > 0
     const has: Record<AskNeed, boolean> = {
       orders: orders && permissions.has('commerce.orders.view'),
       refunds: orders && permissions.has('commerce.orders.manage'),
       products: products && permissions.has('commerce.products.view'),
       catalog: products && permissions.has('commerce.products.edit') && opens('ProductNew'),
       campaigns: opens('CreateCampaign'),
-      segments: contacts.contacts.length > 0 && opens('Segments'),
+      segments: records.contacts.value.length > 0 && opens('Segments'),
       journeys: opens('CreateJourney'),
     }
     return new Set((Object.keys(has) as AskNeed[]).filter((need) => has[need]))

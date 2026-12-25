@@ -213,6 +213,8 @@ export interface RestoreFacts {
   accessBack?: TradeAccess
   /** The store has, or started with, business account settings, applications or price lists. */
   trade?: boolean
+  /** Bookings people made at the store. Absent: none. */
+  bookings?: number
   /** The merchant changed the checkout in the checkout builder, published or not. */
   checkoutSet?: boolean
   /** Launch steps the merchant marked done. */
@@ -226,6 +228,7 @@ export interface RestoreFacts {
 /** What else a restore resets, each only where the store has it. */
 function resetLines(facts: RestoreFacts): string[] {
   return [
+    ...(facts.bookings ? [facts.bookings === 1 ? 'The booking someone made is removed.' : `The ${facts.bookings} bookings people made are removed.`] : []),
     ...(facts.trade ? ['Business account settings, price lists and applications go back to how they started, decisions included.'] : []),
     ...(facts.selfServiceSet ? ['What subscribers can change themselves goes back to the usual settings.'] : []),
     ...(facts.checkoutSet ? ['The checkout goes back to the usual one: your checkout builder changes are removed.'] : []),

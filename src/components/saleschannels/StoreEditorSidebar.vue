@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useBookingsStore } from '@/stores/useBookings'
 import { useSalesChannelsStore, type SalesChannel } from '@/stores/useSalesChannels'
 import { STORE_EDITOR_ITEMS, sectionRootForRoute } from './storeEditorMenu'
 import MpSectionRail, { type MpSectionRailGroup, type MpSectionRailSwitchOption } from '@/components/MpSectionRail.vue'
@@ -15,6 +16,7 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
+const bookingsStore = useBookingsStore()
 
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -31,8 +33,11 @@ function toItem(item: (typeof STORE_EDITOR_ITEMS)[number]) {
   }
 }
 
+/** Only a store that takes bookings, or still has some, lists them. */
+const takesBookings = computed(() => !!bookingsStore.setupFor(props.channel.id) || bookingsStore.bookingsFor(props.channel.id).length > 0)
+
 // Theme is the primary storefront job — surface it under Customize first, with the checkout's look and layout;
-// Payments, the Chatbot and Business accounts are how the store sells, so they share a Selling group.
+// Payments, the Chatbot, Business accounts and Bookings are how the store sells, so they share a Selling group.
 const groups = computed<MpSectionRailGroup[]>(() => {
   const overview = STORE_EDITOR_ITEMS.find((i) => i.slug === 'overview')
   const theme = STORE_EDITOR_ITEMS.find((i) => i.slug === 'themes')
@@ -41,8 +46,9 @@ const groups = computed<MpSectionRailGroup[]>(() => {
   const payments = STORE_EDITOR_ITEMS.find((i) => i.slug === 'payments')
   const chatbot = STORE_EDITOR_ITEMS.find((i) => i.slug === 'chatbot')
   const trade = STORE_EDITOR_ITEMS.find((i) => i.slug === 'trade')
-  const selling = [payments, chatbot, trade].filter((i) => !!i)
-  const rest = STORE_EDITOR_ITEMS.filter((i) => !['overview', 'themes', 'checkout', 'payments', 'chatbot', 'trade'].includes(i.slug))
+  const bookings = takesBookings.value ? STORE_EDITOR_ITEMS.find((i) => i.slug === 'bookings') : undefined
+  const selling = [payments, chatbot, trade, bookings].filter((i) => !!i)
+  const rest = STORE_EDITOR_ITEMS.filter((i) => !['overview', 'themes', 'checkout', 'payments', 'chatbot', 'trade', 'bookings'].includes(i.slug))
   return [
     ...(overview ? [{ items: [toItem(overview)] }] : []),
     ...(customize.length ? [{ title: 'Customize', items: customize.map(toItem) }] : []),
