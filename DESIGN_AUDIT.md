@@ -5870,3 +5870,22 @@ screens were looked at; the ones that already worked stayed as they are.
   Campaign and Journey Reports show rates under their counts.
 - **API** — `MpColumnChart` columns take an optional `axis`. `EmailThumb` takes `size` sm, md or lg and `LandingThumb` sm or md;
   the defaults look as before.
+
+## Da Vinci: useful first — 2026-12-25
+
+The same rule as the key pages, taken to every Da Vinci surface: the drawer, its full page, the landing page, the voice page and
+the catalogue helper. The orb, the voice, the greeting's words and the first-visit page are as they were.
+
+- **One card** — `DvAnswerCard` is the frame of every answer (it replaced a hand-drawn frame per card, their icon discs and three
+  button layouts). A thing is said once: the sentence is the finding, the card shows the thing.
+- **The shop itself** — product pictures on orders, best sellers and low stock (`DvProductPicture`), the journey's own steps, the
+  products an engine would show, a segment in plain words. Pictures are looked up when a card is drawn, never kept.
+- **Figures** — a kpis card followed by a chart is drawn as one, so conversations kept from before gain it too. A long period's
+  preview goes by week; the widget that is added is unchanged.
+- **Today** — one count (`useDaVinciToday`) for the start panel, "What needs my attention today?" and the advisor's facts. Sales
+  Orders takes `?show=to-ship`, `returns` or `unpaid`, so a row opens the orders it counted.
+- **Suggestions** fit the page, the plan and the role, and after an answer its subject; each is sent through the router in a test.
+- **Voice page** — the ring frames the microphone only; letterspaced capitals are ordinary text; "How I got this" stands under
+  the answer.
+- **Full page** — a 760px measure; below 960px the history opens from "Conversations".
+- **API** — `DvKpiRow` is drawn inside `DvFigureCard`; `DvLandingHero` takes `today`; tours have a short `line`.
