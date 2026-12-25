@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-knows-a-new-account-is-empty',
+    date: '2026-12-25',
+    title: 'Da Vinci knows a new account is empty',
+    body: 'In a free trial, Da Vinci says there are no orders, products or contacts yet, instead of answering with the demo shop’s figures. Once the account sells, it counts only its own sales.',
+    area: 'Platform',
+    to: { name: 'DaVinciAI' },
+  },
+  {
     id: 'davinci-counts-stock-by-product',
     date: '2026-12-25',
     title: 'Da Vinci counts stock by product',

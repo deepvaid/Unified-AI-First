@@ -7,6 +7,7 @@ import type { RefundReason } from '@/commerce/refunds'
 import { slotAt } from '@/storefront/demoStorage'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { comparableDays, daysAgoOf, isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
@@ -17,6 +18,8 @@ import { useRetailStore } from '@/stores/useRetail'
 export const useRefundsStore = defineStore('refunds', () => {
   const accounts = useAccountsStore()
   const commerce = useCommerceStore()
+  // The demo company's, as its Sales Orders lists them: without those of an account signed up for in this browser.
+  const { orders: companyOrders } = useAccountRecords('')
   const retail = useRetailStore()
 
   // ── Reasons ────────────────────────────────────────────────────────────────
@@ -35,10 +38,10 @@ export const useRefundsStore = defineStore('refunds', () => {
   // ── Refunds and the sales they are measured against ────────────────────────
   const names: Names = { staff: retail.staffName, location: retail.locationName }
 
-  const refunds = computed<RefundRow[]>(() => commerce.orders
+  const refunds = computed<RefundRow[]>(() => companyOrders.value
     .flatMap((order) => refundsOf(order, names).reverse())
     .sort((a, b) => b.day.localeCompare(a.day) || b.orderId - a.orderId))
-  const sales = computed<SaleRow[]>(() => commerce.orders.flatMap((order) => saleOf(order, names) ?? []))
+  const sales = computed<SaleRow[]>(() => companyOrders.value.flatMap((order) => saleOf(order, names) ?? []))
 
   /** Where a refund can be for: the stores, then the online sales channels, as the orders name them. */
   const places = computed(() => {

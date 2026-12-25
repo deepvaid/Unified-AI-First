@@ -6021,3 +6021,12 @@ the catalogue helper. The orb, the voice, the greeting's words and the first-vis
   the answer.
 - **Full page** — a 760px measure; below 960px the history opens from "Conversations".
 - **API** — `DvKpiRow` is drawn inside `DvFigureCard`; `DvLandingHero` takes `today`; tours have a short `line`.
+
+## Da Vinci in an account someone signed up for — 2026-12-25
+
+Its answers read `useAccountRecords`, as the pages do: revenue, orders, stock, product descriptions, a segment's size, the
+suggestions and the facts the advisor is given. With nothing sold it says so and gives no figure; after that only the account's
+own orders count. A segment there is counted contact by contact (`src/segments/ownCount.ts`), and the demo company's segments
+are never taken for the merchant's. The demo company's profit and refunds leave out such an account's orders, as its revenue does. What the prototype can only work out from the demo company (profit, ad spend, goals, sales by source, widgets)
+is said to be not there yet. The advisor is told that the campaigns, journeys and segments such an account lists are samples.
+`tests/davinci/ownRecords.test.ts` signs an account up and asks; `tests/support/bareRouter.mjs` gives it the page names.

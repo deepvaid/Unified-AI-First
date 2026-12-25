@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { leaveAnswer } from '@/composables/useDirtyLeaveGuard'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import router from '@/router'
 import { useAccountsStore } from './useAccounts'
 import { usePlgStore } from './usePlg'
 import { useRbacStore } from './useRbac'
-import { useCommerceStore } from './useCommerce'
 import { useProductExtrasStore } from './useProductExtras'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import {
   useCopilotStore,
   type CatalogDraftProps,
@@ -470,12 +471,16 @@ export const useCatalogCopilotStore = defineStore('catalogCopilot', () => {
   // ── Generation ─────────────────────────────────────────────────────────────
 
   function vocab(): CatalogVocab {
-    const commerce = useCommerceStore()
+    // The account's own: a new trial is not offered the demo company's brands, categories and collections.
+    const { own, products } = useAccountRecords(() => useAccountsStore().activeId)
     const extras = useProductExtrasStore()
+    const mine = new Set(useSalesChannelsStore().channelsForAccount(useAccountsStore().activeId).map((channel) => channel.id))
     return {
-      categories: [...new Set(commerce.products.map((p) => p.category))],
-      collections: extras.collections.filter((c) => c.status === 'Active').map((c) => c.title),
-      brands: [...new Set(commerce.products.map((p) => p.vendor))],
+      categories: [...new Set(products.value.map((p) => p.category))],
+      collections: extras.collections
+        .filter((c) => c.status === 'Active' && (!own.value || c.salesChannels.some((id) => mine.has(id))))
+        .map((c) => c.title),
+      brands: [...new Set(products.value.map((p) => p.vendor))],
     }
   }
 
