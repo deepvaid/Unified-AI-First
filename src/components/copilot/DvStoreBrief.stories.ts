@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { constrain } from '@/stories/decorators'
-import { sampleBranded, sampleBrief } from './storeMakerStoryFixtures'
+import { sampleBranded, sampleBrief, sampleCataloged, sampleWithSet } from './storeMakerStoryFixtures'
 import DvStoreBrief from './DvStoreBrief.vue'
 
 const IDEA = 'Handmade mugs, bowls and vases from my small pottery studio'
@@ -39,3 +39,9 @@ export const FactsKnown: Story = { args: { brief: sampleBrief(IDEA, { name: 'Sof
 
 /** The brand is approved: its step is done and the catalog is next. */
 export const BrandDone: Story = { args: { brief: sampleBranded({ done: ['brand'] }) } }
+
+/** Products are in, one still without a price. Each picture opens its product. */
+export const CatalogInProgress: Story = { args: { brief: sampleCataloged('Mugs are $28 and bowls $34'), editable: true } }
+
+/** The catalog is saved, with a set in it. */
+export const CatalogDone: Story = { args: { brief: { ...sampleWithSet(), done: ['brand', 'catalog'], asking: null } } }

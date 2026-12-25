@@ -90,6 +90,12 @@ export const wantsAnotherLook = (text: string): boolean =>
 
 const NEW_NAME = /\b(?:(?:call|name) (?:it|us|the (?:shop|store|brand))|(?:change|set) (?:the |our |its )?name to|rename (?:it |us |the (?:shop|store|brand) )?(?:to|as)?|(?:the |our |its )?name (?:is|should be))\s+["“']?([^"”.!?\n]+?)["”']?(?=\s+(?:instead|please|and (?:make|use|change)|but)\b|[.!?\n]|$)/i
 
+/** Reads like a request about the brand, said while the talk is of products: "make the colors bolder", "call the shop Oddfire". */
+export const aboutBrand = (text: string): boolean =>
+  /\b(looks?|colou?rs?|brand(?:ing)?|logo|fonts?|lettering|letters|tagline|slogan|vibe|palette|corners?|headings?)\b/i.test(text)
+  || /^\W*(?:can you |could you |please )*(?:make (?:it|everything)(?: (?:a bit|a little|much))? )?(?:bolder|calmer|brighter|darker|lighter|warmer|cooler|punchier|softer|more (?:playful|premium|modern|natural|colou?rful))\b/i.test(text)
+  || wantsAnotherLook(text) || NEW_NAME.test(text)
+
 const MOVES: readonly { word: RegExp; said: string; by: { saturation?: number; lightness?: number } }[] = [
   { word: /\b(punch(?:y|ier)|bright(?:er)?|bold(?:er)?|loud(?:er)?|vivid|stronger|pop(?:s|pier)? more|more (?:pop|colou?r|energy|punch|vibrant|vivid))\b/i, said: 'punchier', by: { saturation: 0.22 } },
   { word: /\b(calm(?:er)?|soft(?:er)?|quiet(?:er)?|muted|subtler?|less (?:loud|bright|bold|colou?r(?:ful)?)|toned? (?:it )?down|gentler?)\b/i, said: 'calmer', by: { saturation: -0.24, lightness: 0.02 } },

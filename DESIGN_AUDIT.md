@@ -5782,6 +5782,19 @@ store itself (step 3).
 - **`askModel` split out of `generateReply`** (`src/server/gemini.ts`), shared with `storeBrief.ts`. No change to
   what `/api/gemini` answers.
 
+## Da Vinci makes a store, step 2: the catalog — 2026-12-24
+
+- **New components** (Product › Da Vinci): `DvStoreCatalog` (product tiles; `size="sm"` is a strip of pictures for the
+  brief panel and for earlier catalogs in the conversation), `DvStoreProductDrawer` (one product, by hand).
+- **Drawn products.** `src/storeMaker/productArt.ts` draws 34 everyday things flat, in the brand's own five colours, so
+  a store without photos looks like one shop. It is separate from `packShot.ts`, which draws the demo stores' packs
+  with their names on.
+- **No new tokens.** Tiles are at least `component.brandBoard.chipWidth` wide.
+- **A price is never made up.** What the rules read and what the AI answers are both held to the numbers in the
+  merchant's own message (`tests/store-maker/catalog.test.ts`). The set's price is an offer, and waits for a yes.
+- **`npm run type-check` and `npm run build` ask for 8 GB of heap.** The project needs 4.7 GB at full heap and only
+  just fitted Node's 4 GB default; it ran out here on some runs.
+
 ## Five pages: useful first, colour from the content — 2026-12-24
 
 The product owner's note on Account & Billing, the Maropay introduction, a store's Merchandising

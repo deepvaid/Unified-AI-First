@@ -12,13 +12,17 @@ import MpListRow from '@/components/MpListRow.vue'
 import DvBrandBook from '@/components/copilot/DvBrandBook.vue'
 import DvBrandCard from '@/components/copilot/DvBrandCard.vue'
 import DvStoreBrief from '@/components/copilot/DvStoreBrief.vue'
+import DvStoreCatalog from '@/components/copilot/DvStoreCatalog.vue'
 import DvStoreComposer from '@/components/copilot/DvStoreComposer.vue'
+import DvStoreProductDrawer from '@/components/copilot/DvStoreProductDrawer.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { brandVars } from '@/components/copilot/brandVars'
 import { useDaVinciVoice } from '@/composables/useDaVinciVoice'
 import { setPageTitle } from '@/composables/usePageTitle'
+import { useToast } from '@/composables/useToast'
 import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import type { Brand } from '@/storeMaker/brand'
+import type { CatalogItem } from '@/storeMaker/catalog'
 import { briefTitle, stageState, type BriefPhoto, type StoreBrief } from '@/storeMaker/brief'
 import { EXAMPLES, WORKING, answers, type Answer } from '@/storeMaker/conversation'
 import { MAX_BRIEF_PHOTOS } from '@/storeMaker/storage'
@@ -82,6 +86,24 @@ function openBook(brand: Brand) {
 }
 const brand = computed(() => brief.value?.brand ?? null)
 
+// ── The catalog, by hand ─────────────────────────────────────────────────────
+const toast = useToast()
+const productOpen = ref(false)
+const product = ref<CatalogItem | null>(null)
+/** The newest catalog card is the catalog itself: it follows every change, and its products can be pressed. The ones before it shrink to a strip. */
+const liveCatalogTurn = computed(() => [...(brief.value?.turns ?? [])].reverse().find((turn) => turn.catalog)?.id)
+function editProduct(id: string | null) {
+  product.value = brief.value?.catalog.find((item) => item.id === id) ?? null
+  productOpen.value = true
+}
+function saveProduct(item: CatalogItem, photos: BriefPhoto[]) {
+  if (brief.value) maker.saveProduct(accountId.value, brief.value.id, item, photos)
+}
+function removeProduct(item: CatalogItem) {
+  const back = brief.value && maker.removeProduct(accountId.value, brief.value.id, item.id)
+  if (back) toast.success(`${item.name} is out of the catalog.`, { action: { label: 'Undo', onClick: back } })
+}
+
 // ── The conversation: the newest message in view, and spoken ─────────────────
 const turnCount = computed(() => brief.value?.turns.length ?? 0)
 async function showNewest(behavior: ScrollBehavior) {
@@ -124,7 +146,9 @@ const briefOpen = ref(false)
 const briefPanelId = useId()
 const progress = computed(() => {
   if (!brief.value) return ''
-  return stageState(brief.value, 'brand') === 'done' ? 'Brand saved' : brief.value.brand ? 'Brand to approve' : 'Brand in progress'
+  if (stageState(brief.value, 'catalog') === 'done') return 'Catalog saved'
+  if (stageState(brief.value, 'brand') === 'done') return 'Catalog in progress'
+  return brief.value.brand ? 'Brand to approve' : 'Brand in progress'
 })
 </script>
 
@@ -188,7 +212,7 @@ const progress = computed(() => {
           <span class="dvs__fold-state">{{ progress }}</span>
           <v-icon size="18">{{ briefOpen ? 'chevron-up' : 'chevron-down' }}</v-icon>
         </button>
-        <div v-show="briefOpen" :id="briefPanelId" class="dvs__fold-panel"><DvStoreBrief :brief="brief" hide-title @open-book="brand && openBook(brand)" /></div>
+        <div v-show="briefOpen" :id="briefPanelId" class="dvs__fold-panel"><DvStoreBrief :brief="brief" hide-title :editable="!working" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></div>
       </div>
 
       <section class="dvs__talk" aria-label="Conversation with Da Vinci">
@@ -202,6 +226,18 @@ const progress = computed(() => {
             </MpChatBubble>
             <div v-else class="dvs__reply">
               <DvBrandCard v-if="turn.brand" :brand="turn.brand" @open="openBook(turn.brand)" />
+              <DvStoreCatalog
+                v-if="turn.catalog && brand"
+                :items="turn.id === liveCatalogTurn ? brief.catalog : turn.catalog"
+                :size="turn.id === liveCatalogTurn ? 'md' : 'sm'"
+                :class="{ 'dvs__was': turn.id !== liveCatalogTurn }"
+                :photos="brief.photos"
+                :brand="brand"
+                :currency="brief.currency"
+                :editable="turn.id === liveCatalogTurn && !working"
+                @edit="editProduct"
+                @add="editProduct(null)"
+              />
               <p>{{ turn.text }}</p>
             </div>
           </template>
@@ -218,10 +254,11 @@ const progress = computed(() => {
         </div>
       </section>
 
-      <aside v-if="mdAndUp" class="dvs__brief"><DvStoreBrief :brief="brief" @open-book="brand && openBook(brand)" /></aside>
+      <aside v-if="mdAndUp" class="dvs__brief"><DvStoreBrief :brief="brief" :editable="!working" @open-book="brand && openBook(brand)" @edit-product="editProduct" /></aside>
     </div>
 
     <DvBrandBook v-if="book" v-model="bookOpen" :brand="book" />
+    <DvStoreProductDrawer v-if="brief" v-model="productOpen" :brief="brief" :item="product" @save="saveProduct" @remove="removeProduct" />
     <MpConfirmDialog
       :model-value="!!deleting"
       :title="`Delete ${deleting ? briefTitle(deleting) : ''}?`"
@@ -475,7 +512,12 @@ const progress = computed(() => {
   gap: var(--mp-space-14);
 }
 
-.dvs__reply p {
+/* An earlier catalog is a strip of pictures: the newest card is the one to read. */
+.dvs__was {
+  max-width: var(--mp-layout-storeMakerBriefWidth);
+}
+
+.dvs__reply > p {
   max-width: 60ch;
   margin: 0;
   font-size: var(--mp-fontSize-15);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { createPinia, setActivePinia } from 'pinia'
 import { pairs } from '../../src/storeMaker/colors.ts'
-import { BRAND_DONE, NOT_FOLLOWED } from '../../src/storeMaker/conversation.ts'
+import { CATALOG_DONE, CATALOG_NOT_FOLLOWED, NOT_FOLLOWED } from '../../src/storeMaker/conversation.ts'
 import { IDEAS } from './ideas.ts'
 
 register('../support/appImports.mjs', import.meta.url)
@@ -13,10 +13,10 @@ const held = new Map<string, string>()
 globalThis.localStorage = { getItem: (key: string) => held.get(key) ?? null, setItem: (key: string, value: string) => void held.set(key, value), removeItem: (key: string) => void held.delete(key) } as Storage
 
 /** What the AI answers, by task; undefined: it cannot be reached. */
-let ai: { idea?: unknown; brand?: unknown } = {}
+let ai: { idea?: unknown; brand?: unknown; catalog?: unknown } = {}
 let asked: { task: string; input: Record<string, unknown> }[] = []
 globalThis.fetch = (async (_url: string, init: RequestInit) => {
-  const { task, input } = JSON.parse(String(init.body)) as { task: 'idea' | 'brand'; input: Record<string, unknown> }
+  const { task, input } = JSON.parse(String(init.body)) as { task: 'idea' | 'brand' | 'catalog'; input: Record<string, unknown> }
   asked.push({ task, input })
   if (ai[task] === undefined) throw new Error('offline')
   return new Response(JSON.stringify(ai[task]))
@@ -58,7 +58,8 @@ test('without the AI: every idea goes from a sentence to a saved brand', async (
     await store.say(ACCOUNT, id, 'I love it')
     brief = store.find(ACCOUNT, id)!
     assert.deepEqual(brief.done, ['brand'])
-    assert.equal(last(brief), BRAND_DONE)
+    assert.match(last(brief), /^Your brand is saved\. Now your catalog\./)
+    assert.ok(brief.catalog.length && brief.catalog.every((item) => item.price === null), 'a start, with no price made up')
     store.remove(ACCOUNT, id)
   }
 })
@@ -163,4 +164,163 @@ test('a store deleted while Da Vinci is answering stays deleted', async () => {
   store.remove(ACCOUNT, id)
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(store.find(ACCOUNT, id), undefined)
+})
+
+// ── The catalog ──────────────────────────────────────────────────────────────
+
+const photoOf = (name: string) => ({ id: name, name, url: 'data:image/jpeg;base64,AA', colors: ['#b4462a'] })
+/** The pottery studio, its brand approved. */
+async function branded(store: ReturnType<typeof maker>, idea = 'Oddfire is a pottery studio. We make mugs, bowls and vases for coffee drinkers. Bold and playful look.') {
+  const id = store.start(ACCOUNT, idea)
+  await settled(store, id)
+  await store.say(ACCOUNT, id, 'I love it')
+  return id
+}
+const wares = (brief: { catalog: { name: string; price: number | null; stock: number | null }[] }) => brief.catalog.map(({ name, price, stock }) => [name, price, stock].join(' ').trim())
+
+test('the catalog, message by message, with the AI off', async () => {
+  const store = maker()
+  const id = await branded(store)
+  const now = () => store.find(ACCOUNT, id)!
+  assert.equal(last(now()), 'Your brand is saved. Now your catalog. I’ve started with three: a mug, a bowl and a vase. What does each one cost?')
+  await store.say(ACCOUNT, id, 'Mugs are $28 and bowls $34')
+  assert.equal(last(now()), 'Got it. What does the vase cost?')
+  await store.say(ACCOUNT, id, '62')
+  assert.equal(last(now()), 'Got it. How many of each do you have?')
+  await store.say(ACCOUNT, id, '40, 20 and 12')
+  assert.deepEqual(wares(now()), ['Mug 28 40', 'Bowl 34 20', 'Vase 62 12'])
+  assert.match(last(now()), /Do you have photos\?/)
+  await store.say(ACCOUNT, id, '', [photoOf('bowl.jpg'), photoOf('IMG_2.jpg')])
+  assert.deepEqual(now().catalog.map((item) => item.photoIds), [['IMG_2.jpg'], ['bowl.jpg'], []])
+  assert.match(last(now()), /^The photos are on the mug and the bowl\. One idea: sell the mug and the bowl together for \$55 instead of \$62\. /)
+  await store.say(ACCOUNT, id, 'Add the set')
+  assert.equal(last(now()), 'The Mug and Bowl Set is in, at $55. That makes 3 products and a set. Is that everything?')
+  await store.say(ACCOUNT, id, 'That’s everything')
+  assert.deepEqual(now().done, ['brand', 'catalog'])
+  assert.equal(last(now()), CATALOG_DONE)
+  assert.ok(now().catalog.every((item) => item.description), 'each product says something about itself')
+  // And it can still be changed.
+  await store.say(ACCOUNT, id, 'the mug is $70 now')
+  assert.match(last(now()), /^The mug is \$70 now\.$/)
+  await store.say(ACCOUNT, id, 'mug $10 and bowl $12')
+  assert.match(last(now()), /The Mug and Bowl Set now costs as much as its parts, so tell me a new price for it\.$/)
+  await store.say(ACCOUNT, id, 'the set is $20')
+  assert.equal(now().catalog.find((item) => item.parts)!.price, 20)
+  assert.deepEqual(now().done, ['brand', 'catalog'])
+})
+
+test('the set: a yes, a price for it, a no, and a message about one product that is none of these', async () => {
+  const offered = async () => {
+    const store = maker()
+    const id = await branded(store)
+    for (const text of ['Mugs are $28, bowls $34 and vases $62', 'Don’t count stock', 'Keep the drawings']) await store.say(ACCOUNT, id, text)
+    assert.equal(store.find(ACCOUNT, id)!.asking, 'set')
+    return { say: async (text: string) => { await store.say(ACCOUNT, id, text); return store.find(ACCOUNT, id)! }, done: () => store.remove(ACCOUNT, id) }
+  }
+  const after = async (text: string) => { const { say, done } = await offered(); const brief = await say(text); done(); return brief }
+  assert.deepEqual(wares(await after('yes please')).slice(3), ['Mug and Bowl Set 55'])
+  assert.deepEqual(wares(await after('yes but at $50')).slice(3), ['Mug and Bowl Set 50'])
+  assert.deepEqual(wares(await after('make it the mug and the vase')).slice(3), ['Mug and Vase Set 81'])
+  assert.deepEqual(wares(await after('No set, thanks')).slice(3), [])
+  const dear = await after('yes but at $70')
+  assert.equal(dear.catalog.length, 3)
+  assert.equal(last(dear), 'One by one they cost $62, so the set should cost less. What price would you like?')
+  assert.deepEqual((await after('That’s everything')).done, ['brand', 'catalog'], 'no set, and done')
+  const bumped = await after('bump the bowl up to 40')
+  assert.deepEqual(wares(bumped), ['Mug 28', 'Bowl 40', 'Vase 62'])
+  assert.equal(bumped.asking, 'set', 'and the set is offered again, at the new price')
+  assert.match(last(bumped), /for \$61 instead of \$68/)
+})
+
+test('a catalog is not saved while a product has no price', async () => {
+  const store = maker()
+  const id = await branded(store)
+  const now = () => store.find(ACCOUNT, id)!
+  for (const text of ['I’ll set prices later', 'Don’t count stock', 'Keep the drawings']) await store.say(ACCOUNT, id, text)
+  assert.equal(now().asking, 'catalog')
+  await store.say(ACCOUNT, id, 'That’s everything')
+  assert.deepEqual(now().done, ['brand'])
+  assert.match(last(now()), /^Almost: the store can’t open with a product that has no price\./)
+  await store.say(ACCOUNT, id, '$28 each')
+  await store.say(ACCOUNT, id, 'No set, thanks')
+  await store.say(ACCOUNT, id, 'yes')
+  assert.deepEqual(now().done, ['brand', 'catalog'])
+})
+
+test('products left out of a count are asked for once more', async () => {
+  const store = maker()
+  const id = await branded(store)
+  await store.say(ACCOUNT, id, '$28 each')
+  await store.say(ACCOUNT, id, '40 mugs')
+  assert.equal(last(store.find(ACCOUNT, id)!), 'Got it. And how many of the bowl and the vase?')
+  await store.say(ACCOUNT, id, 'Don’t count stock')
+  assert.equal(store.find(ACCOUNT, id)!.asking, 'photos')
+})
+
+test('the brand can be changed in the middle of the catalog, and the question stays', async () => {
+  const store = maker()
+  const id = await branded(store)
+  const before = store.find(ACCOUNT, id)!
+  await store.say(ACCOUNT, id, 'make the colors calmer')
+  const after = store.find(ACCOUNT, id)!
+  assert.notEqual(after.brand!.palette.main, before.brand!.palette.main)
+  assert.equal(after.asking, 'prices')
+  assert.deepEqual(after.catalog, before.catalog)
+  assert.match(last(after), /What does each one cost\?$/)
+  await store.say(ACCOUNT, id, 'what is the weather like')
+  assert.equal(last(store.find(ACCOUNT, id)!), CATALOG_NOT_FOLLOWED)
+})
+
+test('photos sent with the first message find their products by name', async () => {
+  const store = maker()
+  const id = store.start(ACCOUNT, 'Oddfire is a pottery studio. We make mugs, bowls and vases for coffee drinkers', [photoOf('vase-blue.jpg'), photoOf('studio.jpg')])
+  await settled(store, id)
+  await store.say(ACCOUNT, id, 'I love it')
+  assert.deepEqual(store.find(ACCOUNT, id)!.catalog.map((item) => item.photoIds), [[], [], ['vase-blue.jpg']])
+})
+
+test('with the AI: it writes about the products, follows what the rules cannot, and sees no photo', async () => {
+  ai = { catalog: { products: [] } }
+  const store = maker()
+  const id = await branded(store)
+  const items = store.find(ACCOUNT, id)!.catalog
+  ai.catalog = { products: items.map((item) => ({ id: item.id, name: item.name, price: 0, stock: 0, description: `Good company at the table, this ${item.name.toLowerCase()}.`, art: item.art, remove: false })) }
+  await store.say(ACCOUNT, id, 'Mugs are $28, bowls $34 and vases $62', [photoOf('mug.jpg')])
+  assert.equal(store.find(ACCOUNT, id)!.catalog[0]!.description, 'Good company at the table, this mug.')
+  ai.catalog = { products: [{ id: items[0]!.id, name: 'Mug', price: 31, stock: 0, description: '', art: 'mug', remove: false }] }
+  await store.say(ACCOUNT, id, 'let us round the first one up to 31')
+  assert.equal(store.find(ACCOUNT, id)!.catalog[0]!.price, 31)
+  const sent = asked.filter(({ task }) => task === 'catalog')
+  assert.ok(sent.length && sent.every(({ input }) => !JSON.stringify(input).includes('base64') && !JSON.stringify(input).includes('mug.jpg')))
+})
+
+test('a product changed by hand: the question it answers is not asked again, and one taken out can come back', async () => {
+  const store = maker()
+  const id = await branded(store)
+  const now = () => store.find(ACCOUNT, id)!
+  for (const item of now().catalog) store.saveProduct(ACCOUNT, id, { ...item, price: 20 })
+  assert.equal(now().asking, 'stock')
+  assert.equal(last(now()), 'Saved. How many of each do you have?')
+  assert.equal(now().turns.filter((turn) => turn.text.startsWith('Saved.')).length, 1, 'only the last one moved the talk on')
+  store.saveProduct(ACCOUNT, id, { ...now().catalog[0]!, photoIds: ['new.jpg'] }, [photoOf('new.jpg')])
+  assert.ok(now().photos.some((photo) => photo.id === 'new.jpg'))
+  const back = store.removeProduct(ACCOUNT, id, now().catalog[2]!.id)!
+  assert.deepEqual(now().catalog.map((item) => item.name), ['Mug', 'Bowl'])
+  back()
+  assert.deepEqual(now().catalog.map((item) => item.name), ['Mug', 'Bowl', 'Vase'])
+  void store.say(ACCOUNT, id, 'Don’t count stock')
+  assert.equal(store.saveProduct(ACCOUNT, id, { ...now().catalog[0]!, price: 99 }), false, 'not under an answer being worked out')
+  await settled(store, id)
+})
+
+test('a brief kept before there were catalogs is read, with an empty one', async () => {
+  const store = maker()
+  const id = store.start(ACCOUNT, IDEAS[1]!)
+  await settled(store, id)
+  const key = [...held.keys()].find((each) => each.startsWith('mp.store-maker'))!
+  const old = (JSON.parse(held.get(key)!) as Record<string, unknown>[]).map(({ catalog: _catalog, currency: _currency, offer: _offer, ...rest }) => rest)
+  held.set(key, JSON.stringify(old))
+  setActivePinia(createPinia())
+  const brief = maker().find(ACCOUNT, id)!
+  assert.deepEqual([brief.catalog, brief.currency, brief.offer], [[], 'USD', null])
 })

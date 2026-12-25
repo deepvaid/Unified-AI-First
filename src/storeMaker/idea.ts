@@ -98,7 +98,7 @@ const LEAD = /^(?:some|my|our|own|the|a|an|a few|a small range of|a range of|a l
 
 function productIn(text: string, name: string | null, kind: ShopKind): string {
   const sentence = text.replace(/\s+/g, ' ').trim()
-  const stop = String.raw`(?=\s+(?:for|from|that|which|who|to|online|in|sent|with|and (?:we|i|it|want|would|need)|because|so)\b|[,.!?;:]|$)`
+  const stop = String.raw`(?=\s+(?:called|named|for|from|that|which|who|to|online|in|sent|with|and (?:we|i|it|want|would|need)|because|so)\b|[,.!?;:]|$)`
   // "mugs, bowls and vases": a list is taken whole.
   const thing = String.raw`(?:[\p{L}\d'’&-]+(?: [\p{L}\d'’&-]+){0,3}(?:, [\p{L}\d'’&-]+(?: [\p{L}\d'’&-]+)?)+,? and [\p{L}\d'’&-]+|.+?)`
   const tries = [

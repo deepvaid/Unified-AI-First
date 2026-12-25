@@ -1,15 +1,16 @@
-// Server-only: what the AI adds to a store Da Vinci is making. Two tasks, each with its own
+// Server-only: what the AI adds to a store Da Vinci is making. Three tasks, each with its own
 // answer shape: `idea` reads the merchant's first message, `brand` draws the look (or changes
-// the one there is). Imported ONLY by the Vercel function (api/store-brief.ts) and the Vite dev
+// the one there is), `catalog` writes about the products and follows what the rules could not. Imported ONLY by the Vercel function (api/store-brief.ts) and the Vite dev
 // middleware, like gemini.ts, whose request and errors it shares. The answer is passed on as the
 // model gave it: the app checks every field before it uses one (src/storeMaker/aiAnswers.ts).
 
 import { askModel, DEFAULT_MODEL, GeminiError } from './gemini.js'
 
-export type StoreBriefTask = 'idea' | 'brand'
+export type StoreBriefTask = 'idea' | 'brand' | 'catalog'
 
 // The app's own lists, written out so this module stays free of app imports. tests/store-maker holds them equal.
 export const KIND_IDS = ['ceramics', 'candles', 'drinks', 'coffee', 'food', 'sweets', 'beauty', 'wellness', 'clothing', 'jewellery', 'pets', 'plants', 'kids', 'home', 'stationery', 'sport', 'tech', 'art', 'general']
+export const ART_IDS = ['mug', 'bowl', 'plate', 'vase', 'bottle', 'can', 'jar', 'bag', 'box', 'candle', 'tee', 'tote', 'ring', 'necklace', 'plant', 'flowers', 'book', 'print', 'bone', 'blocks', 'soap', 'tube', 'lamp', 'chair', 'bike', 'game', 'bar', 'cookie', 'loaf', 'trousers', 'shoe', 'hat', 'scarf', 'tag']
 export const HEADING_FONTS = ['Bricolage Grotesque', 'Fredoka', 'Fraunces', 'Source Serif 4', 'Instrument Serif', 'Space Grotesk', 'Barlow Condensed', 'Inter', 'Figtree', 'DM Sans']
 export const BODY_FONTS = ['Inter', 'Figtree', 'DM Sans', 'Barlow', 'Source Serif 4', 'Space Grotesk']
 
@@ -66,14 +67,42 @@ If "avoid" is given, those colors were already tried and not liked: choose somet
       required: ['name', 'main', 'pop', 'soft', 'headingFont', 'bodyFont', 'corner', 'tagline', 'feel', 'voice', 'says', 'avoids', 'said'],
     },
   },
+  catalog: {
+    tokens: 1400,
+    temperature: 0.6,
+    instruction: `${RULES}
+You keep the product list of this shop. "products" is the list as it is, "message" is what the merchant just wrote. Return the whole list with the message applied.
+- Keep each product's "id". A product the merchant adds in the message gets the id "new". Never add a product they did not name.
+- "price" and "stock": only numbers that are written in the message or already in the list; otherwise 0.
+- "remove": true only when the message asks to take that product out.
+- "description": one or two short sentences in the shop's "voice", under 30 words, about when and how someone would use it: concrete, with a small detail of everyday life. Never explain the obvious (that a mug holds coffee, that a vase holds flowers). Mention the choices if there are any. No sizes, materials, origins, care instructions or numbers the merchant did not give. Speak of one of them ("this mug", "a bowl that…") by its everyday name, never "vessel", "container" or "piece". Avoid "perfect", "charming", "elevate" and "add a touch of". Do not begin two descriptions the same way. Keep a description that is already there unless the message asks for another.
+- "art": the drawing that looks most like the product.`,
+    schema: {
+      type: 'object',
+      properties: {
+        products: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: text('The id it came with, or "new".'), name: text('The product’s name.'), price: { type: 'number' }, stock: { type: 'number' },
+              description: text('One or two sentences.'), art: { type: 'string', enum: ART_IDS }, remove: { type: 'boolean' },
+            },
+            required: ['id', 'name', 'price', 'stock', 'description', 'art', 'remove'],
+          },
+        },
+      },
+      required: ['products'],
+    },
+  },
 }
 
 /** The brief as it is sent: small, and never the photos themselves. */
-const MAX_INPUT = 4000
+const MAX_INPUT = 6000
 
 export async function answerStoreBrief(task: unknown, input: unknown, opts: { apiKey: string | undefined; model?: string }): Promise<Record<string, unknown>> {
   if (!opts.apiKey) throw new GeminiError(503, 'Gemini not configured (missing GEMINI_API_KEY)')
-  if (task !== 'idea' && task !== 'brand') throw new GeminiError(400, 'Unknown task')
+  if (task !== 'idea' && task !== 'brand' && task !== 'catalog') throw new GeminiError(400, 'Unknown task')
   const brief = input && typeof input === 'object' ? JSON.stringify(input) : ''
   if (brief.length < 3 || brief.length > MAX_INPUT) throw new GeminiError(400, 'Nothing to read, or too much')
   const { instruction, schema, tokens, temperature } = TASKS[task]

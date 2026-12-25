@@ -2,11 +2,13 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { askStoreBrief } from '@/services/storeBriefClient'
 import { makeId } from '@/davinci/conversation'
-import { brandFor, changeBrand, wantsAnotherLook, type Brand } from '@/storeMaker/brand'
+import { aboutBrand, brandFor, changeBrand, wantsAnotherLook, type Brand } from '@/storeMaker/brand'
 import { nextQuestion, type BriefPhoto, type Question, type StoreBrief, type Turn } from '@/storeMaker/brief'
+import type { CatalogItem } from '@/storeMaker/catalog'
+import { afterEdit, answerCatalog, beginCatalog, type CatalogHelp } from '@/storeMaker/catalogReplies'
 import { mergeBrand, mergeChange, mergeIdea, line } from '@/storeMaker/aiAnswers'
 import { colorsNamedIn, colorsTogether } from '@/storeMaker/colors'
-import { AGAIN, BRAND_DONE, NAME_NOTE, NOT_FOLLOWED, WORKING, approves, ask, askAfterChange, heard, leavesIt, reasonFor } from '@/storeMaker/conversation'
+import { AGAIN, NAME_NOTE, NOT_FOLLOWED, WORKING, approves, ask, askAfterChange, heard, leavesIt, reasonFor } from '@/storeMaker/conversation'
 import { AUDIENCE_MAX, NAME_MAX, cleanName, feelIn, nameIn, readIdea } from '@/storeMaker/idea'
 import { KINDS, looksFor } from '@/storeMaker/looks'
 import { MAX_BRIEF_PHOTOS, briefsKey, readBriefs, withBrief, writeBriefs } from '@/storeMaker/storage'
@@ -68,7 +70,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const text = idea.trim()
     const brief = save(withMessage({
       id: makeId('store'), accountId, createdAt: now, updatedAt: now, idea: text, ...readIdea(text), wish: '',
-      photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, done: [], turns: [],
+      photos: [], photoColors: [], ideas: { names: [], buyers: [] }, asking: null, settled: [], brand: null, lookIndex: 0, catalog: [], currency: 'USD', offer: null, done: [], turns: [],
     }, text, photos))
     void reply(accountId, brief.id)
     return brief.id
@@ -112,6 +114,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
     const settle = (question: Question, over: Partial<StoreBrief>): StoreBrief => ({ ...brief, ...over, settled: [...new Set([...brief.settled, question])] })
     const again = (question: Question) => withTurn(brief, { by: 'davinci', text: AGAIN[question] ?? ask(question, brief) })
     if (brief.asking === null && !brief.brand) return next(await readFirst(brief), { first: true })
+    if (brief.brand && brief.done.includes('brand')) return await answerCatalog(brief, turn, helpFor(brief), aboutBrand(text)) ?? rebranded(brief, brief.brand, text)
 
     switch (brief.asking) {
       case 'goods': {
@@ -194,18 +197,58 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
       const redrawn = await draw({ ...brief, wish: text })
       return shown(brief, { brand: { ...redrawn.brand, headingFont: brand.headingFont, bodyFont: brand.bodyFont, corner: brand.corner }, said: redrawn.said })
     }
-    if (approves(text)) return withTurn({ ...brief, asking: null, done: [...new Set([...brief.done, 'brand' as const])] }, { by: 'davinci', text: BRAND_DONE })
+    if (approves(text)) return beginCatalog({ ...brief, asking: null, done: [...new Set([...brief.done, 'brand' as const])] }, helpFor(brief))
+    const result = await anotherBrand(brief, brand, text)
+    return result ? shown(result.brief, result) : withTurn(brief, { by: 'davinci', text: NOT_FOLLOWED })
+  }
+
+  /** The brand as a message asks for it: the next look, or this one changed. Null when neither could be made of it. */
+  async function anotherBrand(brief: StoreBrief, brand: Brand, text: string): Promise<{ brief: StoreBrief; brand: Brand; said: string } | null> {
     if (wantsAnotherLook(text)) {
       const onward = { ...brief, lookIndex: brief.lookIndex + 1, wish: '', photoColors: [] }
-      return { ...shown(onward, await draw(onward, [brand.palette.main])), photoColors: brief.photoColors }
+      return { brief: { ...onward, photoColors: brief.photoColors }, ...(await draw(onward, [brand.palette.main])) }
     }
     doing(brief, 'change')
     const plain = changeBrand(brand, text)
-    if (plain && text.split(/\s+/).length <= PLAIN_WORDS) return shown(brief, plain)
+    if (plain && text.split(/\s+/).length <= PLAIN_WORDS) return { brief, ...plain }
     const { palette, ...rest } = brand
     const raw = await askStoreBrief('brand', { change: text, product: brief.product, current: { ...rest, main: palette.main, pop: palette.pop, soft: palette.soft } })
     const result = mergeChange(brand, raw, [brief.idea, brief.wish, text].join(' ')) ?? plain
-    return result ? shown(brief, result) : withTurn(brief, { by: 'davinci', text: NOT_FOLLOWED })
+    return result && { brief, ...result }
+  }
+
+  /** The brand changed while the talk is of products: the new one is shown, and the open question asked again. */
+  async function rebranded(brief: StoreBrief, brand: Brand, text: string): Promise<StoreBrief> {
+    const result = await anotherBrand(brief, brand, text)
+    const question = brief.asking ? ask(brief.asking, brief) : ''
+    if (!result) return withTurn(brief, { by: 'davinci', text: NOT_FOLLOWED })
+    return withTurn({ ...result.brief, brand: result.brand, name: result.brand.name }, { by: 'davinci', brand: result.brand, text: [result.said, question].filter(Boolean).join(' ') })
+  }
+
+  const helpFor = (brief: StoreBrief): CatalogHelp => ({ ai: (input) => askStoreBrief('catalog', input), id: makeId, busy: () => doing(brief, 'catalog') })
+
+  // ── The merchant's own hand on the catalog ──
+
+  /** Saves a product changed in its form, with any photos added there. Not while Da Vinci is answering: its answer would not know of it. */
+  function saveProduct(accountId: string, id: string, item: CatalogItem, photos: readonly BriefPhoto[] = []): boolean {
+    const brief = find(accountId, id)
+    if (!brief || working.value[id]) return false
+    const known = brief.catalog.some((each) => each.id === item.id)
+    const mine = { ...item, guess: false }
+    const settled = [...new Set([...brief.settled, 'products' as const])]
+    save(afterEdit({ ...brief, settled, photos: [...brief.photos, ...photos].slice(0, MAX_BRIEF_PHOTOS), catalog: known ? brief.catalog.map((each) => (each.id === item.id ? mine : each)) : [...brief.catalog, mine] }, helpFor(brief)))
+    return true
+  }
+
+  /** Takes a product out, and any set it was in. Returns the way back; null while Da Vinci is answering. */
+  function removeProduct(accountId: string, id: string, itemId: string): (() => void) | null {
+    const brief = find(accountId, id)
+    if (!brief || working.value[id]) return null
+    save({ ...brief, catalog: brief.catalog.filter((item) => item.id !== itemId && !item.parts?.includes(itemId)) })
+    return () => {
+      const now = find(accountId, id)
+      if (now) save({ ...now, catalog: brief.catalog })
+    }
   }
 
   // The same store open in another tab: follow it, but not under a reply being worked out here.
@@ -219,7 +262,7 @@ export const useStoreMakerStore = defineStore('storeMaker', () => {
   }
 
   return {
-    briefs, find, start, say, catchUp, remove, working, kept,
+    briefs, find, start, say, catchUp, remove, saveProduct, removeProduct, working, kept,
     /** Tests only: replies without the wait. */
     setPace: (ms: number) => { pace = ms },
   }

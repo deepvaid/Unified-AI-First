@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
-import { PRODUCT_IMAGE_TYPES, prepareProductImage } from '@/components/products/productMedia'
-import { makeId } from '@/davinci/conversation'
+import { PRODUCT_IMAGE_TYPES } from '@/components/products/productMedia'
 import type { BriefPhoto } from '@/storeMaker/brief'
-import { colorsOfPhoto } from '@/utils/photoColors'
+import { readBriefPhotos, unreadPhotos } from './briefPhotos'
 
 /**
  * DvStoreComposer — where a merchant talks to Da Vinci while a store is made: a message that grows
@@ -20,7 +19,7 @@ const props = withDefaults(defineProps<{
   busy?: boolean
   /** Photos the brief can still take. */
   photoRoom?: number
-}>(), { placeholder: '', size: 'md', busy: false, photoRoom: 4 })
+}>(), { placeholder: '', size: 'md', busy: false, photoRoom: 12 })
 
 const emit = defineEmits<{ send: [text: string, photos: BriefPhoto[]] }>()
 
@@ -60,19 +59,11 @@ async function addPhotos(event: Event) {
   problem.value = ''
   reading.value = true
   const taken = files.slice(0, roomLeft.value)
-  let unread = 0
-  for (const file of taken) {
-    try {
-      if (!PRODUCT_IMAGE_TYPES.includes(file.type)) throw new Error('not a picture')
-      const url = await prepareProductImage(file)
-      photos.value.push({ id: makeId('photo'), name: file.name, url, colors: await colorsOfPhoto(url) })
-    } catch {
-      unread++
-    }
-  }
+  const { read, unread } = await readBriefPhotos(taken)
+  photos.value.push(...read)
   reading.value = false
-  if (unread) problem.value = unread === 1 ? 'One photo could not be read. Use a PNG, JPEG or WebP file.' : `${unread} photos could not be read. Use PNG, JPEG or WebP files.`
-  else if (files.length > taken.length) problem.value = `Up to ${props.photoRoom} photos for now. You can add more with your products.`
+  if (unread) problem.value = unreadPhotos(unread)
+  else if (files.length > taken.length) problem.value = `This store has room for ${props.photoRoom} more ${props.photoRoom === 1 ? 'photo' : 'photos'}.`
   field.value?.focus()
 }
 

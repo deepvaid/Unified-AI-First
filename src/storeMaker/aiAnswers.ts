@@ -5,8 +5,10 @@
 
 import { cleanHex, paletteFrom, readable } from './colors.ts'
 import type { Brand } from './brand.ts'
+import { DESCRIPTION_MAX, MAX_PRODUCTS, MAX_STOCK, PRODUCT_NAME_MAX, REMOVES, findProduct, numbersIn, productName, stems, type CatalogItem } from './catalog.ts'
 import { AUDIENCE_MAX, cleanName, type IdeaReading } from './idea.ts'
-import { KINDS, SHOP_KINDS, type Corner } from './looks.ts'
+import { KINDS, SHOP_KINDS, type Corner, type ShopKind } from './looks.ts'
+import { ART_SHAPES, shapeFor, shapeNamed } from './productArt.ts'
 import { themeFonts } from '../storefront/themeSections.ts'
 
 /** The faces a brand can be set in: the store themes' own, without the browser's plain one. */
@@ -23,7 +25,7 @@ export function line(value: unknown, max: number): string | null {
 }
 
 /** Claims a store cannot make on a machine's word: cures, certificates, awards, numbers of customers. */
-const CLAIM = /\b(cures?|heals?|treats? (?:your|any|the)|clinically|proven|certified|award[- ]winning|guaranteed?|doctor|fda|organic|vegan|cruelty[- ]free|carbon[- ]neutral|best[- ]selling|#1|number one|\d[\d,.]*\+? (?:customers|reviews|people|happy)|free shipping|\d+ ?% off)\b/i
+const CLAIM = /\b(cures?|heals?|treats? (?:your|any|the)|clinically|proven|certified|award[- ]winning|guaranteed?|doctor|fda|organic|vegan|cruelty[- ]free|carbon[- ]neutral|health(?:y|ier)|nutritious|hypoallergenic|sustainab\w+|eco[- ]friendly|non[- ]toxic|chemical[- ]free|locally|hand[- ]?(?:made|crafted)|natural(?:ly)?|best[- ]selling|#1|number one|\d[\d,.]*\+? (?:customers|reviews|people|happy)|free shipping|\d+ ?% off)\b/i
 
 /** A line that makes no claim the merchant did not make themselves. */
 function honest(value: unknown, max: number, own: string): string | null {
@@ -107,3 +109,56 @@ export function mergeChange(brand: Brand, raw: unknown, own: string): { brand: B
   return { brand: { ...next, source: recolored ? 'words' : brand.source }, said: honest(raw.said, 220, own) ?? 'Done. Here is the new version.' }
 }
 
+
+/** Every word that names the product is one the merchant used: the AI may tidy a name, not think of a product. */
+const mentions = (text: string, name: string): boolean => {
+  const said = stems(text)
+  const own = stems(name)
+  return own.length > 0 && own.some((word) => word.length > 2 && said.includes(word))
+}
+
+/**
+ * The AI's catalog over the one the rules read. It may write a description, tell a drawing, and
+ * follow a message the rules could not (`follow`); a price or a count is taken only when that
+ * number is in the merchant's message, and a product only when they named it.
+ */
+export function mergeCatalog(items: readonly CatalogItem[], raw: unknown, { message, own, kind, id, follow }: { message: string; own: string; kind: ShopKind; id: (n: number) => string; follow: boolean }): CatalogItem[] {
+  if (!isRaw(raw) || !Array.isArray(raw.products)) return [...items]
+  const numbers = new Set(numbersIn(message))
+  const said = (value: unknown, whole = false): number | null => (typeof value === 'number' && value > 0 && value < MAX_STOCK && numbers.has(value) && (!whole || Number.isInteger(value)) ? value : null)
+  let list = items.map((item) => ({ ...item }))
+  for (const answer of raw.products.slice(0, MAX_PRODUCTS)) {
+    if (!isRaw(answer)) continue
+    const name = line(answer.name, PRODUCT_NAME_MAX)
+    let item = list.find((each) => each.id === answer.id) ?? (name ? findProduct(list, name) : undefined)
+    if (item && follow && answer.remove === true && REMOVES.test(message) && mentions(message, item.name)) {
+      const gone = item.id
+      list = list.filter((each) => each.id !== gone && !each.parts?.includes(gone))
+      continue
+    }
+    if (!item) {
+      if (!follow || !name || !mentions(message, name) || list.length >= MAX_PRODUCTS) continue
+      item = { id: id(list.length), name: productName(name), description: '', price: null, stock: null, option: null, photoIds: [], art: shapeFor(name, kind) }
+      list.push(item)
+    }
+    if (item.parts) continue
+    // Da Vinci's own start, given the name the merchant used: "Soy Candle" is their Lavender Candle.
+    if (follow && item.guess && name && productName(name) !== item.name && mentions(message, name)) {
+      item.name = productName(name)
+      item.art = shapeFor(name, kind)
+      item.guess = false
+    }
+    const price = said(answer.price)
+    const stock = said(answer.stock, true)
+    if (follow && price !== null) item.price = price
+    if (follow && stock !== null && stock !== price) item.stock = stock
+    if (follow && (price !== null || stock !== null)) item.guess = false
+    const description = honest(answer.description, DESCRIPTION_MAX, own)
+    // A number in a description is a claim of its own: a size, a weight, a count.
+    if (description && (!item.description || follow) && numbersIn(description).every((number) => numbersIn(own).includes(number))) item.description = description
+    const art = oneOf(answer.art, ART_SHAPES)
+    // The name decides where it can: the AI only tells the drawing of a thing the rules have no word for.
+    if (art && art !== 'set' && !shapeNamed(item.name)) item.art = art
+  }
+  return list
+}
