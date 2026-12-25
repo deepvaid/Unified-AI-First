@@ -408,7 +408,7 @@ const searchGroups = computed(() => {
             v-bind="props"
             type="button"
             class="assistant-pill"
-            aria-label="AI Assistant"
+            aria-label="Da Vinci"
             aria-haspopup="dialog"
             @mouseenter="assistantPillHover = true"
             @mouseleave="assistantPillHover = false"

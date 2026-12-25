@@ -41,7 +41,8 @@ import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCatalogCopilot'
 import type { CatalogField } from '@/composables/catalogCopilotConfig'
-import type { ProductSnapshot } from '@/composables/useCatalogGenerator'
+import type { CatalogDraft, CatalogFieldKey, ProductSnapshot } from '@/composables/useCatalogGenerator'
+import { fieldsToFill } from '@/davinci/draftFields'
 import { BRANDS as CATALOGUE_BRANDS, CATEGORIES as CATALOGUE_CATEGORIES } from '@/business/catalogue'
 
 const route = useRoute()
@@ -507,6 +508,7 @@ function save(publishStatus: PublishStatus) {
     // New variants are numbered from the product's id, which exists only now.
     store.updateProductDraft(created.id, withVariantIds(input, created.id))
     trackSave(publishStatus, created.id)
+    catalog.finishDraft()
     router.push({ ...productsRoute.value, query: { flash: publishStatus === 'Draft' ? 'product-draft' : 'product-published', product: String(created.id) } })
   }
 }
@@ -524,6 +526,7 @@ const loadedStatus = ref<PublishStatus | null>(null)
 const daVinciNoticeTitle = computed(() => {
   const applied = daVinciApplied.value
   if (applied?.mode === 'create') return 'Da Vinci filled in this form'
+  if (applied?.field === 'categories') return 'Da Vinci filled in the categories'
   return applied?.field === 'seo' ? 'Da Vinci drafted the search listing' : 'Da Vinci drafted the description'
 })
 
@@ -547,11 +550,62 @@ function buildSnapshot(): ProductSnapshot {
 function generateField(field: CatalogField) {
   const productId = editingId.value ?? undefined
   catalog.ctaClicked('field', field, productId)
-  catalog.openField({ field, snapshot: buildSnapshot(), productId, productName: title.value.trim() || undefined })
+  catalog.openField({ field, read: buildSnapshot, productId, productName: title.value.trim() || undefined })
+}
+
+/** What Da Vinci last put in this form, for a product drafted whole. */
+let wrote: CatalogDraft | null = null
+/** And the product it was for. */
+let wroteFor: string | undefined
+
+/** The drafted fields as the form holds them now. */
+function drafted(): CatalogDraft {
+  const { name, ...held } = buildSnapshot()
+  const prices = new Set(hasVariants.value ? generatedVariants.value.map((v) => v.price) : [defaultVariant.value.price])
+  return {
+    title: name,
+    subtitle: held.subtitle,
+    sku: held.sku,
+    handle: seoUrlHandle.value,
+    description: held.description,
+    brand: held.brand,
+    tag: held.tag,
+    categories: held.categories,
+    collection: held.collection || undefined,
+    options: held.options.length ? held.options : undefined,
+    price: prices.size === 1 ? [...prices][0] : 'several',
+    seoTitle: seoTitle.value,
+    seoMetaDescription: seoMetaDescription.value,
+  }
+}
+
+/** Another product's draft leaves these blank: they were the last one's. */
+function clearDrafted(keys: CatalogFieldKey[]) {
+  for (const key of keys) {
+    if (key === 'brand') brand.value = ''
+    if (key === 'tag') tag.value = ''
+    if (key === 'categories') categories.value = []
+    if (key === 'collection') collections.value = collections.value.filter((c) => c !== wrote?.collection)
+    if (key === 'price') {
+      defaultVariant.value.price = ''
+      generatedVariants.value.forEach((v) => { v.price = '' })
+    }
+    if (key === 'options') {
+      hasVariants.value = false
+      options.value = []
+      regenerateVariants()
+    }
+  }
 }
 
 function hydrateFromDraft(payload: CatalogApplyPayload) {
-  const f = payload.fields
+  const whole = payload.mode === 'create'
+  const sameProduct = !!wrote && (payload.product ? payload.product === wroteFor : payload.fields.title === wrote.title)
+  const held = drafted()
+  const fill = whole ? fieldsToFill(payload.fields, wrote, held, sameProduct) : { set: payload.fields, clear: [] }
+  const otherProduct = whole && !!wrote && !sameProduct
+  clearDrafted(fill.clear)
+  const f = fill.set
   if (f.title !== undefined) title.value = f.title
   if (f.subtitle !== undefined) subtitle.value = f.subtitle
   if (f.sku !== undefined) {
@@ -566,7 +620,8 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
   if (f.description !== undefined) description.value = f.description
   if (f.brand !== undefined) brand.value = f.brand
   if (f.tag !== undefined) tag.value = f.tag
-  if (f.categories !== undefined) categories.value = [...f.categories]
+  // Da Vinci only ever adds to what is filed: one chosen since the draft was made stays. Another product starts clean.
+  if (f.categories !== undefined) categories.value = whole && !sameProduct ? [...f.categories] : [...new Set([...categories.value, ...f.categories])]
   if (f.collection !== undefined) collections.value = withPrimaryCollection(collections.value, f.collection)
   if (f.seoTitle !== undefined) seoTitle.value = f.seoTitle
   if (f.seoMetaDescription !== undefined) seoMetaDescription.value = f.seoMetaDescription
@@ -579,7 +634,9 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
     regenerateVariants()
     for (const variant of generatedVariants.value) {
       if (f.price !== undefined) variant.price = f.price
-      if (f.sku !== undefined && !variant.sku) variant.sku = `${f.sku}-${variant.title.replace(/[^A-Za-z0-9]+/g, '-').toUpperCase()}`
+      // A size added after the price was changed by hand: at that price, not without one.
+      else if (!variant.price && held.price && held.price !== 'several') variant.price = held.price
+      if (f.sku !== undefined && (!variant.sku || otherProduct)) variant.sku = `${f.sku}-${variant.title.replace(/[^A-Za-z0-9]+/g, '-').toUpperCase()}`
     }
   } else if (f.price !== undefined) {
     if (hasVariants.value) generatedVariants.value.forEach(v => { v.price = f.price! })
@@ -588,6 +645,10 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
   if (payload.mode === 'create') {
     unlockAll()
     goStep(1)
+  }
+  if (whole) {
+    wrote = { ...payload.fields }
+    wroteFor = payload.product
   }
   daVinciApplied.value = { at: payload.appliedAt, mode: payload.mode, field: payload.field }
   daVinciNotice.value = true

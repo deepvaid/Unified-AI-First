@@ -121,8 +121,10 @@ async function switchAccount(id: string) {
   // gating; keep the current page, swapping only the accountId.
   const current = router.currentRoute.value
   if (current.name && current.params.accountId && current.params.accountId !== id) {
+    // A conversation is one account's own.
+    const { conversationId: _theirs, ...params } = current.params
     const stayed = await router
-      .push({ name: current.name, params: { ...current.params, accountId: id }, query: current.query })
+      .push({ name: current.name, params: { ...params, accountId: id }, query: current.query })
       .catch(() => router.push({ name: 'DaVinciAI', params: { accountId: id } }))
     // The page has unsaved changes and is asking about them: the account is as it was.
     if (stayed) return

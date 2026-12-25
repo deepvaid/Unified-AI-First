@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { geminiHistory, makeId, type HistoryMessage } from '../../src/davinci/conversation.ts'
+import { geminiHistory, makeId, repliesLive, type HistoryMessage } from '../../src/davinci/conversation.ts'
 
 const msg = (id: string, role: 'user' | 'assistant', text: string): HistoryMessage => ({ id, role, text })
 
@@ -44,4 +44,18 @@ test('turns queued AFTER the one being answered are not history yet', () => {
   assert.deepEqual(geminiHistory(thread, 'u2').map((turn) => turn.text), ['Show revenue', 'Revenue is up'])
   // Answering the last queued turn keeps everything before it.
   assert.deepEqual(geminiHistory([...thread, msg('a2', 'assistant', 'Orders are flat')], 'u3').map((turn) => turn.text), ['Show revenue', 'And orders?', 'Revenue is up', 'Orders are flat'])
+})
+
+test('replies to a question of Da Vinci’s are over once the merchant has said something else', () => {
+  const asks = (id: string, props: object) => ({ id, role: 'assistant' as const, text: 'Who should receive it?', componentData: [{ type: 'intentCards', props }] })
+  const user = (id: string) => ({ id, role: 'user' as const, text: 'hello', componentData: undefined })
+  const bound = asks('a1', { bound: true, cards: [] })
+  assert.ok(repliesLive([user('u1'), bound], bound))
+  assert.ok(!repliesLive([user('u1'), bound, user('u2')], bound))
+  // The answer that lands under the same question does not end it: "Campaign setup is paused" keeps its Continue.
+  assert.ok(repliesLive([user('u1'), bound, asks('a2', { cards: [] })], bound))
+  const prompts = asks('a3', { cards: [] })
+  assert.ok(repliesLive([prompts, user('u2')], prompts))
+  const retired = asks('a4', { cards: [], retired: true })
+  assert.ok(!repliesLive([retired], retired))
 })

@@ -59,6 +59,8 @@ export interface TourStep {
   title: string
   body: string
   to: TourPlace
+  /** What it asks for goes on on other pages (the marketplace partner's own). */
+  leadsOn?: true
   review?: ReviewStage
   setup?: TourSetup
   resolve?: TourResolver
@@ -274,8 +276,9 @@ export const MARKETPLACES_TOUR: Tour = {
       id: 'connect',
       side: 'Admin',
       title: 'Connect another marketplace',
-      body: 'Pick a marketplace, then continue to Marketplace Maximizer to sign in to the seller account and choose what to list. Walmart, TikTok Shop and Temu are offered too.',
+      body: 'Pick a marketplace, then press Continue to Cresco to sign in to the seller account and choose what to list. Walmart, TikTok Shop and Temu are offered too.',
       to: { name: 'CreateSalesChannel', query: { type: 'marketplace' } },
+      leadsOn: true,
     },
   ],
   closing: {
@@ -471,7 +474,7 @@ export const MERCHANDISING_TOUR: Tour = {
     {
       id: 'locked', side: 'Admin', title: 'What a package adds',
       body: 'Reports are not in the trial. The page names the first package that has them, and See packages leads straight to it.',
-      to: { name: 'MerchandisingChannelOverview', query: { tab: 'search' } }, setup: 'trialFull',
+      to: { name: 'MerchandisingChannelOverview', query: { tab: 'search' } }, setup: 'trialFull', leadsOn: true,
     },
     {
       id: 'sessions', side: 'Admin', title: 'When the sessions run out',
@@ -481,17 +484,17 @@ export const MERCHANDISING_TOUR: Tour = {
     {
       id: 'ended', side: 'Admin', title: 'When the trial ends',
       body: 'One page says what is kept and until when, what has stopped, and the plan that brings it back.',
-      to: { name: 'TrialEnded' }, setup: 'trialEnded',
+      to: { name: 'TrialEnded' }, setup: 'trialEnded', leadsOn: true,
     },
     {
       id: 'packages', side: 'Admin', title: 'Four packages, one suggested',
       body: 'The lowest package that keeps what this store made is marked, and a cheaper one says what it would not bring back. Every Commerce plan includes Basic.',
-      to: { name: 'Plans', query: merchOrder }, setup: 'trialEnded',
+      to: { name: 'Plans', query: merchOrder }, setup: 'trialEnded', leadsOn: true,
     },
     {
       id: 'checkout', side: 'Admin', title: 'Bought for one store',
       body: 'The order has a line for Commerce and one for the store’s package. Pay with the sample card to see it through, or press Next.',
-      to: { name: 'Checkout', query: merchOrder }, setup: 'trialEnded',
+      to: { name: 'Checkout', query: merchOrder }, setup: 'trialEnded', leadsOn: true,
     },
     {
       id: 'open', side: 'Admin', title: 'The locked page is open',

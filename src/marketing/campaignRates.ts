@@ -21,6 +21,9 @@ export const delivered = (sent: number): number => Math.round(sent * DELIVERY_RA
 /** A percentage to one decimal place, 0 when there is nothing to divide by. */
 const share = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0)
 
+/** Delivered ÷ sent, for a report that shows both counts. */
+export const deliveryRate = (sent: number): number => share(delivered(sent), sent)
+
 /** Opens ÷ delivered. */
 export const openRate = (metrics: SendMetrics): number => share(metrics.opens, delivered(metrics.sent))
 
@@ -29,6 +32,10 @@ export const clickRate = (metrics: SendMetrics): number => share(metrics.clicks,
 
 /** Clicks ÷ opens ("CTOR"): of the people who opened, how many clicked. */
 export const clickToOpenRate = (metrics: SendMetrics): number => share(metrics.clicks, metrics.opens)
+
+/** A text's rates. Its carriers report what was delivered, so that count is used as it is: delivered ÷ sent, and clicks ÷ delivered. */
+export const smsRates = ({ sent, delivered: reached, clicks }: { sent: number; delivered: number; clicks: number }) =>
+  ({ delivery: share(reached, sent), click: share(clicks, reached) })
 
 /** The plain average of a rate across sends, to one decimal place; 0 for no sends. */
 export function averageRate(sends: SendMetrics[], rate: (metrics: SendMetrics) => number): number {

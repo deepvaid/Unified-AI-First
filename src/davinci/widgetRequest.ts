@@ -7,6 +7,8 @@
 // what the merchant asked for. When the request can't be honoured exactly, resolve to
 // the closest thing the catalog CAN do and say so in `note`.
 
+import { MONTH } from '../segments/describedDates.ts'
+import { revenueSource } from './revenueSource.ts'
 import { DASHBOARD_SOURCE_META, type DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
 import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '../stores/dashboards/rangeLabels.ts'
 import { WIDGET_LIBRARY } from '../stores/dashboards/widgetLibrary.ts'
@@ -166,6 +168,8 @@ const RANGE_PATTERNS: Array<{ re: RegExp; preset: DashboardDatePreset | null }> 
   { re: /\b(?:this quarter|quarter to date|qtd)\b/, preset: 'quarter_to_date' },
   { re: /\b(?:this year|year to date|ytd)\b/, preset: 'year_to_date' },
   { re: /\b(?:black friday|cyber monday|bfcm)\b/, preset: 'black_friday_cyber_monday' },
+  { re: new RegExp(`\\b(?:for|in|during|since|from) (?:the month of )?${MONTH}(?: \\d{4}\\b)?`), preset: null },
+  { re: /\b(?:for |in )?q[1-4]\b/, preset: null },
   { re: new RegExp(`\\b${RANGE_LEAD}(?:last|past|previous|this)\\s+(?:\\d+\\s+)?(?:day|week|month|quarter|year)s?\\b`), preset: null },
 ]
 
@@ -189,7 +193,7 @@ const FAMILY_PATTERNS: Array<{ family: ChartFamily; re: RegExp }> = [
 ]
 
 const DIMENSION_RE =
-  /\b(?:by|per|across) (day of (?:the )?week|weekday|sales channel|channel|email domain|domain|device(?: type)?|country|market|product(?: name)?|folder|type|status|location|store|segment|campaign|source|region|category|customer type)\b/
+  /\b(?:by|per|across) (day of (?:the )?week|weekday|sales channel|channel|email domain|domain|device(?: type)?|country|market|product(?: name)?|folder|type|status|location|store|segment|campaign|source|region|category|customer type|customer group|customer|agent|assignee|team|staff|cashier|brand|collection|city|state|age|gender|hour|tag|vendor|supplier|payment method|coupon)\b/
 const GRAIN_RE = /\b(?:by|per|each|every) (day|week|month)\b(?! of)|\b(daily|weekly|monthly)\b/
 const TIME_SHAPE_RE = /\bover time\b|\btrend(?:s|ing)?\b|\bhistor(?:y|ical)\b|\bgrowth\b|\btimeline\b|\btime series\b/
 
@@ -205,7 +209,7 @@ export function parseWidgetRequest(prompt: string): ParsedWidgetRequest {
   for (const { re, preset } of RANGE_PATTERNS) {
     const m = re.exec(text)
     if (m) {
-      range = { preset, phrase: m[0].replace(/^(?:for|in|over|during|within) /, '').replace(/^the /, '') }
+      range = { preset, phrase: m[0].replace(/^(?:for|in|over|during|within|since|from) /, '').replace(/^the /, '') }
       break
     }
   }
@@ -365,6 +369,18 @@ function mentions(metric: DashboardMetricDescriptor, dimension: string): boolean
   return tokenize(dimension).every((token) => pool.has(token) || LABEL_STOP.has(token))
 }
 
+/** "Amazon revenue", "revenue from VIP customers": one part of the business, which a widget cannot be narrowed to. */
+const SOME_CUSTOMERS = /\b(?:from|for|of|by) (?:my |our |the )?((?:vip|loyal|new|returning|repeat|first[- ]time|lapsed|wholesale|trade|b2b|business) (?:customers?|buyers?|shoppers?|accounts?|members?)|vips)\b/
+
+function partNote(metric: DashboardMetricDescriptor, text: string): string | undefined {
+  const source = revenueSource(text)
+  if (source.counts && !mentions(metric, 'channel') && !DOMAIN_WORDS[metric.dataSource]?.test(text)) {
+    return `${metric.label} counts every sales channel, not only orders ${source.phrase}.`
+  }
+  const people = SOME_CUSTOMERS.exec(text)?.[1]
+  return people && !mentions(metric, people) ? `${metric.label} counts all customers, not only ${people.replace(/\bvip/, 'VIP')}.` : undefined
+}
+
 function buildNote(
   metric: DashboardMetricDescriptor,
   chosen: WidgetOption,
@@ -402,8 +418,12 @@ function buildNote(
     else if (isTimeOption(chosen) && metric.timeBasis !== 'last_12_months') parts.push(`To see it by ${req.grain}, set Group by in this dashboard’s date menu to ${req.grain === 'week' ? 'Weekly' : 'Monthly'}.`)
   }
 
+  const part = partNote(metric, req.text)
+  if (part) parts.push(part)
+
   if (req.range) {
-    const { preset, phrase } = req.range
+    const { preset } = req.range
+    const phrase = req.range.phrase.replace(new RegExp(`^(?:${MONTH}|q[1-4]\\b)`), (word) => word[0]!.toUpperCase() + word.slice(1))
     if (metric.timeBasis === 'sends') parts.push(`${metric.label} is plotted per send (your latest sends), so it doesn't follow a date range.`)
     else if (metric.timeBasis === 'all_time') parts.push(`${metric.label} covers all time, not ${phrase}.`)
     else if (metric.timeBasis === 'latest') parts.push(`${metric.label} lists the most recent records, whatever the date range.`)

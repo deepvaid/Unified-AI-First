@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useContentStore } from '@/stores/useContent'
 import { useSmsStore } from '@/stores/useSms'
 import { storeToRefs } from 'pinia'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -16,6 +18,7 @@ import { matchingRows } from '@/utils/matchingCount'
 const route = useRoute()
 const router = useRouter()
 const store = useSmsStore()
+const contentStore = useContentStore()
 const { transactionalEmails } = storeToRefs(store)
 const search = ref('')
 
@@ -34,9 +37,7 @@ const headers = [
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const shownFlows = computed(() => matchingRows(filtered.value, headers, search.value))
 
-function editFlow(id: number) {
-  router.push({ name: 'CreateTransactional', params: { accountId: route.params.accountId }, query: { id } })
-}
+const editorOf = (id: number) => ({ name: 'CreateTransactional', params: { accountId: route.params.accountId as string }, query: { id } })
 
 function newFlow() {
   router.push({ name: 'CreateTransactional', params: { accountId: route.params.accountId } })
@@ -71,11 +72,14 @@ function confirmDelete() {
 
       <v-data-table v-if="transactionalEmails.length" :headers="visibleHeaders" :items="shownFlows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
-          <div>
-            <div class="font-weight-medium text-body-2">{{ item.name }}</div>
-            <div class="text-caption text-medium-emphasis">{{ item.subject }}</div>
-            <!-- What has no room for its own column is said here. -->
-            <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ shortDate(item.updatedAt) }}</div>
+          <div class="d-flex align-center ga-3">
+            <EmailThumb size="sm" :blocks="contentStore.emailsOf({ contentId: item.contentId ?? undefined })[0]?.blocks" />
+            <div class="min-width-0">
+              <RouterLink :to="editorOf(item.id)" class="mp-link font-weight-medium text-body-2 text-break">{{ item.name }}</RouterLink>
+              <div class="text-caption text-medium-emphasis">{{ item.subject }}</div>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ shortDate(item.updatedAt) }}</div>
+            </div>
           </div>
         </template>
         <template v-slot:item.sends="{ item }">
@@ -86,7 +90,7 @@ function confirmDelete() {
         <template v-slot:item.actions="{ item }">
           <div class="d-flex justify-end pr-2">
             <MpRowActionsMenu :ariaLabel="`Actions for ${item.name}`">
-              <MpMenuItem title="Edit" icon="pencil" @click="editFlow(item.id)" />
+              <MpMenuItem title="Edit" icon="pencil" @click="router.push(editorOf(item.id))" />
               <MpMenuItem title="Duplicate" icon="copy" @click="store.duplicateTransactionalEmail(item.id)" />
               <v-divider class="my-1" />
               <MpMenuItem title="Delete" icon="trash-2" danger @click="deleteTarget = { id: item.id, name: item.name }" />

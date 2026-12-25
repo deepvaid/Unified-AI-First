@@ -73,13 +73,13 @@ const filteredCampaigns = computed(() => {
 
 // The store editor's content column is much narrower than the window, so the table
 // chooses its columns by its own width, at the system's table stops. A column that
-// is dropped folds into a cell that stays: nothing is lost.
+// is dropped folds into a cell that stays: nothing is lost. What a campaign covers
+// always reads under its name, so a row keeps to two lines.
 const WIDE = parseFloat(mp_layout_tableColumnsLg)
 const MEDIUM = parseFloat(mp_layout_tableColumnsMd)
 const SMALL = parseFloat(mp_layout_tableColumnsSm)
 const headers = [
   { title: 'Campaign', key: 'name', sortable: true, from: 0 },
-  { title: 'Targets', key: 'targets', sortable: false, from: WIDE },
   { title: 'Offer', key: 'offer', sortable: false, from: SMALL },
   { title: 'Status', key: 'status', sortable: false, from: SMALL },
   { title: 'From', key: 'startDate', sortable: true, from: MEDIUM },
@@ -300,31 +300,22 @@ function confirmDelete() {
         density="comfortable"
         :items-per-page="15"
         fixed-header
-        class="flex-grow-1"
+        class="flex-grow-1 sc-table"
       >
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center gap-2 py-1">
-            <v-avatar size="30" rounded="lg" color="warning" variant="tonal">
+            <v-avatar v-if="shows('startDate')" size="30" rounded="lg" color="warning" variant="tonal">
               <v-icon size="16">megaphone</v-icon>
             </v-avatar>
             <div class="min-width-0">
               <button type="button" class="mp-link text-body-2 font-weight-medium sc-name" :class="{ 'text-break': !shows('status') }" @click="openEdit(item)">{{ item.name }}</button>
-              <div v-if="!shows('targets')" class="text-caption text-medium-emphasis">{{ item.targets.length ? item.targets.map(targetLabel).join(', ') : 'Whole store' }}</div>
+              <div class="text-caption text-medium-emphasis">{{ item.targets.length ? item.targets.map(targetLabel).join(', ') : 'Whole store' }}</div>
               <div v-if="!shows('email') && emailOf(item)" class="text-caption text-medium-emphasis">Email: {{ emailOf(item)!.status.toLowerCase() }}</div>
               <div v-if="!shows('offer') && item.offer?.code" class="text-caption text-medium-emphasis">{{ item.offer.discountPct }}% off · Code {{ item.offer.code }}</div>
               <div v-else-if="!shows('offer') && item.offer?.message" class="text-caption text-medium-emphasis">Message only</div>
               <div v-if="!shows('endDate')" class="text-caption text-medium-emphasis">{{ formatWindow(item.startDate, item.startTime) }} to {{ formatWindow(item.endDate, item.endTime) }}</div>
               <MpStatusChip v-if="!shows('status')" :status="campaignStatus(item)" type="campaign" size="sm" class="mt-1" />
             </div>
-          </div>
-        </template>
-
-        <template v-slot:item.targets="{ item }">
-          <div class="d-flex align-center gap-1 flex-wrap py-1">
-            <v-chip v-for="target in item.targets" :key="target" size="x-small" variant="tonal" class="font-weight-medium">
-              {{ targetLabel(target) }}
-            </v-chip>
-            <span v-if="item.targets.length === 0" class="text-caption text-medium-emphasis">Whole store</span>
           </div>
         </template>
 
@@ -347,7 +338,7 @@ function confirmDelete() {
 
         <template v-slot:item.email="{ item }">
           <RouterLink v-if="emailOf(item)" :to="emailRoute(item.emailCampaignId!)" class="mp-link text-body-2 text-no-wrap">{{ emailOf(item)!.status }}</RouterLink>
-          <span v-else class="text-body-2 text-medium-emphasis">Not sent</span>
+          <span v-else class="text-body-2 text-medium-emphasis text-no-wrap">Not sent</span>
         </template>
 
         <template v-slot:item.status="{ item }">
@@ -355,17 +346,17 @@ function confirmDelete() {
         </template>
 
         <template v-slot:item.startDate="{ item }">
-          <span class="text-body-2">{{ formatWindow(item.startDate, item.startTime) }}</span>
+          <span class="text-body-2 text-no-wrap">{{ formatWindow(item.startDate, item.startTime) }}</span>
         </template>
 
         <template v-slot:item.endDate="{ item }">
-          <span class="text-body-2">
+          <span class="text-body-2 text-no-wrap">
             <template v-if="!shows('startDate')">{{ formatWindow(item.startDate, item.startTime) }} to<br></template>{{ formatWindow(item.endDate, item.endTime) }}
           </span>
         </template>
 
         <template v-slot:item.updatedAt="{ item }">
-          <span class="text-body-2">{{ item.updatedAt }}</span>
+          <span class="text-body-2 text-no-wrap">{{ item.updatedAt }}</span>
         </template>
 
         <template v-slot:item.actions="{ item }">
@@ -479,6 +470,15 @@ function confirmDelete() {
 </template>
 
 <style scoped>
+/* Nine columns on a page narrower than the window: the closer cell inset keeps each date on one line. */
+.sc-table :deep(:is(th, td)) {
+  padding-inline: var(--mp-component-table-cellPaddingInlineCompact) !important;
+}
+
+.sc-table :deep(:is(th, td):first-child) {
+  padding-inline-start: var(--mp-component-table-cellPaddingInline) !important;
+}
+
 /* A campaign's name opens its drawer: a button that reads as the table's link. */
 .sc-name {
   padding: 0;

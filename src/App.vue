@@ -220,10 +220,26 @@ watch(copilotAvailable, (available) => {
   if (!available) copilot.close()
 }, { immediate: true })
 // `?source=davinci` brings the conversation back after a reload. Closed by hand, it stays closed.
-watch(() => copilot.isOpen, (open) => {
-  if (open || !copilotAvailable.value || route.query.source !== 'davinci') return
+// Not while a page is being opened, which that would cancel: closed on a page that sends its visitor on (the
+// campaign type, to a draft's editor), it waits for the one they are sent to. In a task of its own: a
+// navigation asked for a moment ago is only known here once the router has begun with it.
+let going: unknown = null
+let closed = false
+function forgetSource() {
+  if (going || !closed) return
+  closed = false
+  if (!copilotAvailable.value || route.query.source !== 'davinci') return
   const { source: _source, ...query } = route.query
   void router.replace({ query, hash: route.hash })
+}
+router.beforeEach((to) => { going = to })
+router.afterEach((to) => {
+  if (going === to) going = null
+  setTimeout(forgetSource)
+})
+watch(() => copilot.isOpen, (open) => {
+  closed = !open
+  setTimeout(forgetSource)
 })
 // Opening the drawer puts the keyboard in its message box. It goes `inert` when it closes, which drops
 // focus to <body>, so what had focus when it opened (or the button of the menu that was in) gets it back.
@@ -269,6 +285,10 @@ const copilotDocksFrom = computed(() => {
   const menu = rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR_WIDTH
   return menu + copilotDrawerWidth.value + 12 + page
 })
+// Where the narrow panel cannot sit beside a page, a page Da Vinci opens would be hidden behind it.
+watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR_WIDTH) + Math.min(400, Math.max(360, width.value - 32)) + 12 + 500, (covers) => {
+  copilot.overlays = covers
+}, { immediate: true })
 </script>
 
 <template>
@@ -316,6 +336,8 @@ const copilotDocksFrom = computed(() => {
          disable-resize-watcher and touchless for the same reason: Vuetify opened the drawer when a window
          or a turned tablet grew past the docking width, and at a swipe from the right edge. -->
     <v-navigation-drawer
+      tag="aside"
+      aria-label="Da Vinci"
       v-model="copilotVisible"
       location="right"
       :mobile-breakpoint="copilotDocksFrom"

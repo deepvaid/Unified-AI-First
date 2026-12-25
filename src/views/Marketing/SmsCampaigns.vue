@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useSmsStore } from '@/stores/useSms'
+import { useSmsStore, type SmsCampaign } from '@/stores/useSms'
 import { usePlgStore } from '@/stores/usePlg'
 import { storeToRefs } from 'pinia'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -11,6 +11,8 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { formatRate, smsRates } from '@/marketing/campaignRates'
+import { smsBody } from '@/marketing/smsLength'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 const route = useRoute()
@@ -23,25 +25,28 @@ function viewPlans() { router.push({ name: 'Billing', params: { accountId: accou
 const { smsCampaigns } = storeToRefs(store)
 const search = ref('')
 
+/** All of the message, its link as the contact sees it. */
+const messageOf = (c: SmsCampaign) => smsBody(c.message ?? c.messagePreview)
+
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   if (!q) return smsCampaigns.value
   return smsCampaigns.value.filter(
-    c => c.name.toLowerCase().includes(q) || c.messagePreview.toLowerCase().includes(q),
+    c => c.name.toLowerCase().includes(q) || messageOf(c).toLowerCase().includes(q),
   )
 })
 
 const headers = [
   { title: 'Campaign', key: 'name', sortable: true },
-  { title: 'Message', key: 'messagePreview', sortable: false, hideBelow: 'md' as const },
+  { title: 'Message', key: 'messagePreview', sortable: false, minWidth: '300px', hideBelow: 'lg' as const },
   { title: 'Audience', key: 'audience', hideBelow: 'lg' as const },
-  { title: 'Status', key: 'status' },
-  { title: 'Sent', key: 'sent', align: 'end' as const, hideBelow: 'sm' as const },
-  { title: 'Delivered', key: 'delivered', align: 'end' as const, hideBelow: 'lg' as const },
-  { title: 'Clicks', key: 'clicks', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Sent', key: 'sent', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Delivery rate', key: 'delivered', align: 'end' as const, nowrap: true, value: (c: SmsCampaign) => smsRates(c).delivery, hideBelow: 'sm' as const },
+  { title: 'Click rate', key: 'clicks', align: 'end' as const, nowrap: true, value: (c: SmsCampaign) => smsRates(c).click, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function openCompose() {
   router.push({ name: 'CreateSmsCampaign', params: { accountId: route.params.accountId } })
@@ -107,10 +112,16 @@ function confirmDelete() {
         class="flex-grow-1"
       >
         <template #item.name="{ item }">
-          <span class="font-weight-medium">{{ item.name }}</span>
+          <div>
+            <div class="font-weight-medium text-break">{{ item.name }}</div>
+            <!-- What has no room for its own column is said here. -->
+            <div v-if="!isVisible('messagePreview')" class="text-body-2 text-medium-emphasis text-break mt-1">{{ messageOf(item) }}</div>
+            <div v-if="!isVisible('delivered') && item.sent" class="text-caption num mt-1">{{ item.sent.toLocaleString() }} sent · {{ formatRate(smsRates(item).delivery) }} delivered · {{ formatRate(smsRates(item).click) }} clicked</div>
+            <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="campaign" size="sm" class="mt-2" />
+          </div>
         </template>
         <template #item.messagePreview="{ item }">
-          <span class="d-inline-block text-medium-emphasis text-truncate sms-msg">{{ item.messagePreview }}</span>
+          <div class="text-body-2 sms-msg">{{ messageOf(item) }}</div>
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" />
@@ -119,10 +130,18 @@ function confirmDelete() {
           <span class="num">{{ item.sent ? item.sent.toLocaleString() : '—' }}</span>
         </template>
         <template #item.delivered="{ item }">
-          <span class="num">{{ item.delivered ? item.delivered.toLocaleString() : '—' }}</span>
+          <template v-if="item.sent">
+            <div class="num font-weight-medium">{{ formatRate(smsRates(item).delivery) }}</div>
+            <div class="text-caption text-medium-emphasis num">{{ item.delivered.toLocaleString() }} delivered</div>
+          </template>
+          <span v-else>—</span>
         </template>
         <template #item.clicks="{ item }">
-          <span class="num">{{ item.clicks ? item.clicks.toLocaleString() : '—' }}</span>
+          <template v-if="item.sent">
+            <div class="num font-weight-medium">{{ formatRate(smsRates(item).click) }}</div>
+            <div class="text-caption text-medium-emphasis num">{{ item.clicks.toLocaleString() }} clicks</div>
+          </template>
+          <span v-else>—</span>
         </template>
         <template #item.actions="{ item }">
           <div class="d-flex justify-end pr-2 gap-1">
@@ -171,9 +190,10 @@ function confirmDelete() {
 </template>
 
 <style scoped>
+/* The whole message, at about the width a phone shows it. */
 .sms-msg {
-  max-width: 340px;
-  vertical-align: middle;
+  max-width: var(--mp-component-state-measure);
+  overflow-wrap: anywhere;
 }
 .num {
   font-variant-numeric: tabular-nums;

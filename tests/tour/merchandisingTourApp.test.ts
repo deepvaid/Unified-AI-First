@@ -118,7 +118,7 @@ async function refusal() {
 /** The tour's buttons with a router that only writes down where they lead. */
 function buttons(answer?: Awaited<ReturnType<typeof refusal>>) {
   const went: Route[] = []
-  return { went, nav: useDemoTourNav({ push: async (to: Route) => { went.push(to); return answer } } as never) }
+  return { went, nav: useDemoTourNav({ push: async (to: Route) => { went.push(to); return answer }, currentRoute: { value: { path: '' } } } as never) }
 }
 
 test('a visitor who paid for something else still sees the locked page open, and one who paid early skips the checkout', () => {
