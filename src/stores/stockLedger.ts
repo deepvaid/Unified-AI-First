@@ -13,6 +13,7 @@ import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/st
 import { adjustmentRequest, requestProblem } from '@/commerce/stockAdjustment'
 import { isWebOrderStock, kitUnits, madeFromParts, orderItems, pickUnits, stockedVariant } from '@/commerce/webOrderStock'
 import type { TakenUnits, WebOrderStock } from '@/commerce/webOrderStock'
+import { heldUnits } from '@/commerce/reservations'
 
 interface Ledger {
   balances: Record<string, Balances>
@@ -366,6 +367,16 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     const taken = ledger.value.webOrders?.[orderKey]?.taken ?? []
     return [...new Set(taken.filter(t => !items || items.some(i => i.productId === t.productId && i.variantId === t.variantId)).map(t => locationName(t.location)))]
   }
+  /** What an order holds, item by item and place by place; `orderKey` for one placed at a store's checkout. */
+  function heldBy(order: Pick<Order, 'lineItems'>, location: string, orderKey?: string) {
+    const record = orderKey === undefined ? undefined : ledger.value.webOrders?.[orderKey] ?? { taken: [] }
+    // A sample order's lines name a catalogue product, whose SKU may have been changed since.
+    const lines = order.lineItems.map(line => ({ ...line, productId: line.productId ?? 1000 + CATALOGUE.findIndex(p => p.name === line.product) }))
+    return heldUnits(lines, products.value, locationKey(location), record).flatMap(({ units, location: at, offCount, ...item }) => {
+      const row = rowOf(item)
+      return row ? [{ row, qty: units, location: locationName(at), offCount }] : []
+    })
+  }
   /** Units past what is there (a backorder) are not taken, so a cancellation never puts them back. */
   function takeWebOrder(orderKey: string, order: Pick<Order, 'orderNumber' | 'salesChannel' | 'channelId' | 'lineItems' | 'fulfilledFromLocation'>) {
     const taken: TakenUnits[] = []
@@ -409,7 +420,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     return Object.fromEntries(Object.entries(row.stockByLocation).map(([id, qty]) => [locationName(id), qty]))
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
-  const webOrders = { stockedIn, takenAt, take: takeWebOrder, putBack: putBackWebOrder, settle: settleWebOrders, forget: forgetWebOrders }
+  const webOrders = { stockedIn, takenAt, heldBy, take: takeWebOrder, putBack: putBackWebOrder, settle: settleWebOrders, forget: forgetWebOrders }
   return { webOrders, soldBeyond, noteOversold, productStock, inventory, inventoryById, adjustStock, requestAdjustment, saveProductForm, adoptIds, forgetStock: (p: Product) => keepStock(p), transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }

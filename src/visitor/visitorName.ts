@@ -37,9 +37,29 @@ export function normalizeVisitorName(raw: unknown): string | null {
   return name && visitorNameError(name) === null ? name : null
 }
 
-/** "Sarah Connor" → "Sarah". A greeting says one word, so a link cannot put a sentence in it. */
+const TITLE = /^(?:mr|mrs|ms|miss|mx|dr|prof|sir|madam|rev|st)\.?$/i
+
+/** "Sarah Connor" → "Sarah", "Dr. Sarah Connor" → "Sarah". A greeting says one word, so a link cannot put a sentence in it. */
 export function firstNameOf(name: string): string {
-  return tidy(name).split(' ')[0] ?? ''
+  const words = tidy(name).split(' ').filter((word) => LETTER.test(word))
+  return words.find((word) => !TITLE.test(word)) ?? words[0] ?? ''
+}
+
+/** How many letters apart two words are. */
+function lettersApart(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]!
+}
+
+/** "Not you?" is for someone else at the same screen, and for a name that was misspelt: "Sara" and "Sarah" are one person. */
+export function samePerson(before: string, after: string): boolean {
+  const [a, b] = [firstNameOf(before).toLocaleLowerCase(), firstNameOf(after).toLocaleLowerCase()]
+  return lettersApart(a, b) <= Math.max(a.length, b.length) / 4
 }
 
 /** "Sarah Connor" → "SC", "Sarah" → "S", "d'Arcy" → "D". Empty for an empty name. */

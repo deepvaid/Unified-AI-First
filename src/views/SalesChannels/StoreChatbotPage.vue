@@ -2,10 +2,12 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { sourceState } from '@/chatbot/chatbotSettings'
-import { useChatbotStore } from '@/stores/useChatbot'
+import { useChatbotStore, type ChatbotConversation, type KnowledgeSource } from '@/stores/useChatbot'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 
 // A store's Chatbot: the same chatbot that lives under Service › Chatbots, surfaced
@@ -54,6 +56,16 @@ const conversationsRoute = computed(() => ({
   params: { accountId: accountId.value, id: chatbot.value?.id },
 }))
 
+// The newest chats, each by what the shopper asked first; the link opens that conversation.
+const RECENT = 5
+const recent = computed(() => (chatbot.value ? cb.conversationsFor(chatbot.value.id).slice(0, RECENT) : []))
+const question = (c: ChatbotConversation) => c.messages.find((m) => m.from === 'shopper')?.text ?? c.topic
+const conversationRoute = (c: ChatbotConversation) => ({ ...conversationsRoute.value, query: { conversation: c.id } })
+
+/** What a knowledge source covers, by the titles in it; one that is still being read, or has no titles, says how much it holds. */
+const covers = (source: KnowledgeSource) =>
+  source.entries?.map((entry) => entry.title).join(' · ') || `${source.items} ${source.items === 1 ? 'item' : 'items'} · ${source.meta}`
+
 function viewPlans() { router.push({ name: 'Billing', params: { accountId: accountId.value } }) }
 // Creating from a store links the two and then follows the normal creation flow (Appearance first).
 function createChatbot() {
@@ -77,7 +89,8 @@ function createChatbot() {
       />
     </v-card>
 
-    <v-card v-else-if="view === 'connected' && chatbot" flat border rounded="lg" class="mp-card-inset">
+    <template v-else-if="view === 'connected' && chatbot">
+    <v-card flat border rounded="lg" class="mp-card-inset">
       <div class="sc-bot__head">
         <div class="sc-bot__mark" aria-hidden="true"><v-icon size="20">bot-message-square</v-icon></div>
         <div class="min-width-0 flex-grow-1">
@@ -110,6 +123,46 @@ function createChatbot() {
         </div>
       </dl>
     </v-card>
+
+    <div class="sc-bot__work">
+      <v-card flat border rounded="lg" class="mp-card-inset">
+        <MpSectionHeader title="What shoppers asked last" :heading-level="2" />
+        <div v-if="recent.length" class="mt-2">
+          <MpListRow
+            v-for="c in recent"
+            :key="c.id"
+            variant="divided"
+            :to="conversationRoute(c)"
+            :title="question(c)"
+            :subtitle="`${c.visitor} · ${c.startedAt}`"
+          >
+            <template #trailing>
+              <MpStatusChip :status="c.resolved ? 'Resolved' : 'Open'" type="ticket" size="sm" />
+            </template>
+          </MpListRow>
+        </div>
+        <p v-else class="text-body-2 text-medium-emphasis mt-2 mb-0">No shopper has written to it yet. Their questions appear here once they do.</p>
+      </v-card>
+
+      <v-card flat border rounded="lg" class="mp-card-inset">
+        <MpSectionHeader title="What it answers from" :heading-level="2" />
+        <div v-if="chatbot.config.knowledgeSources.length" class="mt-2">
+          <MpListRow
+            v-for="source in chatbot.config.knowledgeSources"
+            :key="source.id"
+            variant="divided"
+            :title="source.name"
+            :subtitle="covers(source)"
+          >
+            <template #trailing>
+              <MpStatusChip :status="sourceState(source)" type="general" size="sm" />
+            </template>
+          </MpListRow>
+        </div>
+        <p v-else class="text-body-2 text-medium-emphasis mt-2 mb-0">It has no knowledge sources yet. Add your help pages or a file with Manage chatbot.</p>
+      </v-card>
+    </div>
+    </template>
 
     <v-card v-else-if="view === 'limit'" flat border rounded="lg">
       <MpEmptyState
@@ -166,6 +219,13 @@ function createChatbot() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mp-space-8);
+}
+/* Questions beside knowledge where both have room, one under the other where they do not. */
+.sc-bot__work {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--mp-component-drawer-width-sm)), 1fr));
+  gap: var(--mp-component-card-gap);
+  align-items: start;
 }
 .sc-bot__facts {
   display: grid;

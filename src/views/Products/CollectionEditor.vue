@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import {
   useProductExtrasStore, CATALOG_SOURCES,
   COLLECTION_FIELDS, COLLECTION_TEXT_OPERATORS, COLLECTION_NUMBER_OPERATORS,
   type CollectionInput, type CollectionType, type CollectionRule, type CollectionField, type CatalogProduct,
 } from '@/stores/useProductExtras'
-import { useCommerceStore, type Product } from '@/stores/useCommerce'
+import type { Product } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { parseDecimal } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
+import { filledConditions } from '@/commerce/collectionRules'
+import { productPicture } from '@/utils/productPicture'
+import { useCollectionProducts } from '@/composables/useCollectionProducts'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -22,6 +26,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import CollectionMatchesCard from '@/components/products/CollectionMatchesCard.vue'
 
 /**
  * Collection editor — one page for both collection types. Automated shows the
@@ -29,7 +34,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  * `/products/collections/new?type=dynamic|manual`.
  */
 const store = useProductExtrasStore()
-const commerce = useCommerceStore()
+const { matching, ofStore, picked, pickedPicture } = useCollectionProducts()
 const salesChannels = useSalesChannelsStore()
 const route = useRoute()
 const router = useRouter()
@@ -126,16 +131,20 @@ function removeRule(index: number) {
 
 function onFieldChange(rule: CollectionRule) {
   const allowed = operatorsFor(rule.field)
-  if (!allowed.includes(rule.operator)) rule.operator = allowed[0]!
+  if (allowed.includes(rule.operator)) return
+  // Between text and Price the operator starts over, and so does the value: a word is not an amount.
+  rule.operator = allowed[0]!
+  rule.value = ''
 }
 
 const ruleErrors = computed(() => form.value.rules.map((r) => (r.value.trim() ? '' : 'Enter a value for this condition')))
 
-const selectedProducts = computed<CatalogProduct[]>(() =>
-  form.value.productItemIds
-    .map((id) => store.catalog.find((p) => p.itemId === id))
-    .filter((p): p is CatalogProduct => Boolean(p)),
-)
+// What the conditions let in as they stand, saved or not: beside them on a wide window, under them on a narrow one.
+const { mdAndUp } = useDisplay()
+const matches = computed<Product[]>(() => (isAutomated.value ? matching(form.value.rules, form.value.matchMode) : []))
+const waiting = computed(() => filledConditions(form.value.rules).length === 0)
+
+const selectedProducts = computed<CatalogProduct[]>(() => picked(form.value.productItemIds))
 
 // ── A store's collection ────────────────────────────────────────────
 // A demo store's collection (or one a theme brought) gets its products from each
@@ -148,7 +157,7 @@ const storeName = computed(() => storeChannel.value?.name ?? 'the store')
 const storeMembers = computed<Product[]>(() => {
   const id = storeId.value
   const title = saved.value?.title
-  return id && title ? commerce.products.filter((p) => p.channelIds?.includes(id) && p.collections.includes(title)) : []
+  return id && title ? ofStore(id, title) : []
 })
 
 /** A product's price in its store's currency ("399 kr"), as the Products list shows it. */
@@ -330,9 +339,10 @@ async function save() {
             Add condition
           </v-btn>
         </v-card>
+        <CollectionMatchesCard v-if="isAutomated && !mdAndUp" :products="matches" :waiting="waiting" :account-id="accountId" />
 
         <!-- Manual: products -->
-        <v-card v-else variant="flat" border rounded="lg" class="col-card">
+        <v-card v-if="!isAutomated" variant="flat" border rounded="lg" class="col-card">
           <!-- A store's collection: its products, each joined from its own page. -->
           <template v-if="storeId">
             <MpFormSection title="Products" :description="`The products of ${storeName} that list this collection.`" />
@@ -347,6 +357,12 @@ async function save() {
                 :eyebrow="product.sku"
                 :meta="money(product)"
               >
+                <template #lead>
+                  <v-avatar size="40" rounded="lg" class="border">
+                    <v-img v-if="productPicture(product)" :src="productPicture(product)" alt="" cover />
+                    <v-icon v-else size="16" class="text-medium-emphasis">image</v-icon>
+                  </v-avatar>
+                </template>
                 <template #title>
                   <RouterLink :to="{ name: 'ProductEdit', params: { accountId, productId: product.id } }" class="mp-link">{{ product.name }}</RouterLink>
                 </template>
@@ -376,6 +392,12 @@ async function save() {
                 :eyebrow="product.itemId"
                 :meta="`$${product.price.toFixed(2)}`"
               >
+                <template #lead>
+                  <v-avatar size="40" rounded="lg" class="border">
+                    <v-img v-if="pickedPicture(product)" :src="pickedPicture(product)" alt="" cover />
+                    <v-icon v-else size="16" class="text-medium-emphasis">image</v-icon>
+                  </v-avatar>
+                </template>
                 <template #trailing>
                   <v-btn
                     icon="x"
@@ -434,6 +456,8 @@ async function save() {
             <MpStatusChip :status="form.status" type="general" size="sm" />
           </div>
         </v-card>
+
+        <CollectionMatchesCard v-if="isAutomated && mdAndUp" :products="matches" :waiting="waiting" :account-id="accountId" />
 
         <v-card variant="flat" border rounded="lg" class="col-card">
           <MpFormSection title="Collection image" description="JPG, PNG, GIF or WebP up to 20 MB." />
@@ -538,6 +562,16 @@ async function save() {
 @media (max-width: 720px) {
   .col-rule {
     grid-template-columns: minmax(0, 1fr) var(--mp-component-control-height);
+  }
+
+  /* The fields one under the other, and the condition's remove button beside the first. */
+  .col-rule > * {
+    grid-column: 1;
+  }
+
+  .col-rule > :last-child {
+    grid-column: 2;
+    grid-row: 1;
   }
 }
 

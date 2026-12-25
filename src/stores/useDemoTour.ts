@@ -2,7 +2,7 @@ import { useTradeReplay } from './useTradeReplay'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useRouter } from 'vue-router'
-import type { RouteLocationRaw } from 'vue-router'
+import type { RouteLocationRaw, Router } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import { quickOrderRows } from '@/b2b/ordering'
 import { WHOLESALE_GROUP } from '@/b2b/settings'
@@ -255,20 +255,32 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     keep(null)
   }
 
-  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, resize, end, accountId }
+  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, here, resize, end, accountId }
 })
+
+/** The page the current step opened. */
+const stepPath = ref('')
+
+/** Goes to the page a step opens, and keeps which one that is. */
+export function openTourStep(router: Router, to: RouteLocationRaw): void {
+  void router.push(to).then(() => { stepPath.value = router.currentRoute.value.path })
+}
 
 /** The tour's moves for a component: each takes the visitor to the page the step opens. */
 export function useDemoTourNav() {
   const tour = useDemoTourStore()
   const router = useRouter()
   const go = (to: RouteLocationRaw | null): void => {
-    if (to) void router.push(to)
+    if (to) openTourStep(router, to)
   }
   return {
     start: () => go(tour.start()),
     next: () => go(tour.next()),
     back: () => go(tour.back()),
+    /** The visitor went elsewhere (the browser's Back, a menu): the step's own page again. */
+    returnToStep: () => go(tour.here()),
+    /** True while the page on screen is not the one the step opened. Unknown after a refresh, and then not said, nor for a step that sends the visitor on. */
+    away: computed(() => !!stepPath.value && !tour.step?.leadsOn && tour.progress?.status === 'running' && router.currentRoute.value.path !== stepPath.value),
     /** A place to go after the tour, which ends it. */
     explore(where: 'dashboard' | 'da-vinci' | 'whats-new'): void {
       const accountId = tour.accountId()
