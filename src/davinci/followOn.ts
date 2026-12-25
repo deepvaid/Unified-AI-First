@@ -170,3 +170,15 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   if (lane === 'gemini' || lane === 'widget-hint') return whole
   return { first, next: next[0]!.toUpperCase() + next.slice(1) }
 }
+
+/**
+ * The advisor wrote a request out in plain words, with "the last 30 days" for the merchant's "last month" now and
+ * then: their own dates stand. Only the dates are put back; what it is about, its channel and its shape stay.
+ */
+export function inOwnDates(request: string, text: string, now: Date = new Date()): string {
+  if (classifyIntent(request) !== 'revenue' || !namesPeriod(text, now)) return request
+  const [own, given] = [revenuePeriod(text, now), revenuePeriod(request, now)]
+  if (own.unread || own.against || own.phrase === given.phrase) return request
+  const left = withoutDates(request, now)
+  return (left.match(/#/g) ?? []).length === 1 ? left.replace(/(?:\b(?:in|for|over|during|from|on) )?(?:the )?#/, own.phrase) : request
+}

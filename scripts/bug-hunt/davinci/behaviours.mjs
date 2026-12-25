@@ -472,12 +472,36 @@ const CASES = {
     const kept = await store(page, 'commerce', (s) => s.promotions.find((p) => p.code === 'KEPT12')?.value)
     if (kept !== 12.75) bad(`after a refresh the coupon is ${kept ?? 'gone'}`)
   },
+  'voice: Enter held on Interrupt goes on listening': async (page, bad) => {
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.evaluate(() => window.__voice.say("How's revenue this week?"))
+    await until(async () => (await page.getAttribute('.dvx', 'data-orb-state')) === 'speaking')
+    await page.getByRole('button', { name: 'Interrupt' }).last().focus()
+    // Held for a second: the browser sends the key again and again.
+    for (let i = 0; i < 12; i++) { await page.keyboard.down('Enter'); await settle(page, i ? 60 : 400) }
+    await page.keyboard.up('Enter')
+    await settle(page, 700)
+    if ((await page.getAttribute('.dvx', 'data-live')) !== 'true' || !(await listening(page))) bad('the held key ended the conversation')
+  },
+  'voice: Tap to talk pressed twice starts listening': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await page.getByRole('button', { name: 'End conversation' }).last().click()
+    await settle(page, 900)
+    const at = await page.locator('.dvx__centermic').first().boundingBox()
+    for (let i = 0; i < 2; i++) { await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); await settle(page, 150) }
+    if (!(await until(() => listening(page), 4000))) bad('the second press ended it again')
+  },
   'phone: the user menu fits beside the trial chip': async (page, bad) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await visit(page, `${pathFor.page()}?plg=trial-d12`)
-    await settle(page, 800)
-    const right = await page.evaluate(() => document.querySelector('.user-pill')?.getBoundingClientRect().right)
-    if (!right || right > 390) bad(`the user menu ends at ${Math.round(right)} of 390`)
+    for (const width of [390, 360, 344, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await visit(page, `${pathFor.page()}?plg=trial-d12`)
+      await settle(page, 800)
+      const right = await page.evaluate(() => document.querySelector('.user-pill')?.getBoundingClientRect().right)
+      if (!right || right > width) bad(`the user menu ends at ${Math.round(right)} of ${width}`)
+    }
   },
 }
 

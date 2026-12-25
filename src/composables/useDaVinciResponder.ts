@@ -9,9 +9,8 @@ import { useDaVinciSetupOnboarding, type SetupOnboardingResponse } from '@/compo
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
-import { followOn, splitRequests } from '@/davinci/followOn'
-import { asksForNewProduct, classifyIntent, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
-import { namesPeriod, revenuePeriod, withoutDates } from '@/davinci/revenuePeriod'
+import { followOn, inOwnDates, splitRequests } from '@/davinci/followOn'
+import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { useDashboardsStore } from '@/stores/useDashboards'
@@ -336,16 +335,6 @@ export function useDaVinciResponder() {
     if (cards) cards.quickReplies = [chip, ...(cards.quickReplies ?? [])]
     else parts.push({ type: 'intentCards', props: { cards: [], quickReplies: [chip] } })
     return { ...turn, speech: `${turn.speech} ${line}`, message: { ...turn.message, text: `${turn.message.text}\n${line}`, componentData: parts } }
-  }
-
-  /** "Last month" comes back from the advisor as "the last 30 days" now and then: the merchant's own dates stand. */
-  function inOwnDates(request: string, text: string): string {
-    if (classifyIntent(request) !== 'revenue' || !namesPeriod(text)) return request
-    const [own, given] = [revenuePeriod(text), revenuePeriod(request)]
-    if (own.unread || own.against || own.phrase === given.phrase) return request
-    // Only the dates are put back: what the request is about, its channel and its shape stay as they are.
-    const left = withoutDates(request)
-    return (left.match(/#/g) ?? []).length === 1 ? left.replace(/(?:\b(?:in|for|over|during|from|on) )?(?:the )?#/, own.phrase) : request
   }
 
   async function answerTo(

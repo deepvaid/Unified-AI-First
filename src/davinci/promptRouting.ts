@@ -293,6 +293,8 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
 
   const decision = answerHere(text, ctx)
   if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
+  // A size chart is a table on a product, not a chart to draw.
+  if (decision.lane === 'widget-hint' && /\bsize charts?\b/i.test(text)) return { lane: 'navigate', places: ['products/size-charts'] }
   // A chart that can't be drawn, of something that has a page: "Show profit by channel".
   if (decision.lane === 'widget-hint' && !/\b(?:add|put|pin|create|make|build)\b/.test(prepare(text))) {
     const page = matchPlaces(text).map((place) => place.id)

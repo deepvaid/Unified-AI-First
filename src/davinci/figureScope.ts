@@ -7,7 +7,7 @@
 // list costs a sentence, never the answer.
 
 import { SALES_CHANNEL_WORDS } from './revenueSource.ts'
-import { withoutDates } from './revenuePeriod.ts'
+import { revenuePeriod, withoutDates } from './revenuePeriod.ts'
 
 export type Beyond =
   /** One part of the business: a product, a place, a kind of customer. */
@@ -42,9 +42,11 @@ const ORDERS_THAT = /\b(?:how many|number of) (?:new )?(?:orders|sales)\b(.*)$/
 
 /** What the question asks for beyond a total of the whole shop or of one sales channel, or null. */
 export function beyondTotal(text: string, now: Date = new Date()): Beyond | null {
-  const t = withoutDates(text.replace(/<[^>]*>/g, ' '), now).replace(new RegExp(SALES_CHANNEL_WORDS.source, 'g'), '#').replace(/#'s\b/g, '#').replace(/[“”"]/g, '').replace(/\bscooter village\b/g, 'shop')
+  const t = withoutDates(text.replace(/<[^>]*>/g, ' '), now).replace(new RegExp(SALES_CHANNEL_WORDS.source, 'g'), '#').replace(/#'s\b/g, '#').replace(/\bnon[- ]#/g, '#').replace(/[“”"]/g, '').replace(/\bscooter village\b/g, 'shop')
   for (const [kind, words] of MEASURES) {
     const said = words.exec(t)?.[0]
+    // "Which month was better, October or November?" is two totals side by side.
+    if (said && kind === 'best' && /^(?:which|what)\b/.test(said) && revenuePeriod(text, now).against) continue
     if (said) return { kind, what: said.replace(/[#?]/g, '').replace(/\s+/g, ' ').trim() }
   }
   // "Revenue from new customers": people the shop knows as customers are the whole; a kind of them is a part.
@@ -67,7 +69,8 @@ export function beyondTotal(text: string, now: Date = new Date()): Beyond | null
     if (over) return { kind: 'part', what: over }
     const words = which.split(' ').map(clean)
     const at = words.findIndex(unknown)
-    if (at >= 0) return { kind: 'part', what: nameFrom(words.slice(at)) }
+    const end = words.findIndex((word, i) => i > at && (!word || /^(?:#|in|on|during|for|since|place|placed|make|made|get|buy)$/.test(word)))
+    if (at >= 0) return { kind: 'part', what: words.slice(at, end < 0 ? at + 4 : Math.min(end, at + 4)).join(' ') }
   }
   for (const match of t.matchAll(FIGURE_WORD)) {
     const before = t.slice(0, match.index).trim().split(' ').map(clean)

@@ -21,9 +21,15 @@ test('a spoken goodbye ends the hands-free session; anything with a request in i
     ['You can stop now', true],
     ['Thank you Da Vinci bye', true],
     ['End the conversation', true],
+    ['thanks for your help bye', true],
+    ["okay thank you for your help that's all", true],
+    ["I'm good for now", true],
+    ["that's all for tonight", true],
     // A thank-you alone keeps the mic open — the merchant may have more to ask.
     ['Thanks', false],
     ['Thank you so much', false],
+    ['Thanks for the help', false],
+    ["I'm good at sales", false],
     // Requests and questions that merely contain a goodbye word.
     ["That's all the revenue?", false],
     ['No', false],

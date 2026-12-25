@@ -81,6 +81,10 @@ const WORKED_OUT: [RegExp, (match: RegExpExecArray, now: Date) => RevenuePeriod 
     const from = firstOfMonth(m[1]!, m[2], now)
     return from && dates(`since ${dayName(from, now)}`, from, now)
   }],
+  [new RegExp(`\\b(?:from |since )?(${MONTH})(?: (20\\d\\d))? (?:to|until|till|through) yesterday\\b`), (m, now) => {
+    const from = firstOfMonth(m[1]!, m[2], now)
+    return from && dates(`from ${dayName(from, now)} to yesterday`, from, addDays(now, -1))
+  }],
   [new RegExp(`\\b(?:before|until|till|up to) (${MONTH})(?: (20\\d\\d))?(?! \\d)`), (m, now) => {
     const first = firstOfMonth(m[1]!, m[2], now)
     const to = first && addDays(first, -1)
@@ -255,7 +259,7 @@ function fromWindow(w: DescribedWindow, now: Date): RevenuePeriod | null {
 const BARE_DATE = new RegExp(`\\b(?!may (?:i|we|you|be|have|not)\\b)(?:${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?!\\d)(?:,? 20\\d\\d)?|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}(?: 20\\d\\d)?|${MONTH}(?: 20\\d\\d)?|20\\d\\d)\\b`, 'g')
 /** Words that say when, left over after everything that could be read: "the first week of December", "a while ago". */
 const LEFT_OVER = new RegExp(`\\b(?:(?:start|beginning|middle|end) of (?:the )?(?:${MONTH}|month|quarter|year)|(?:early|mid|late)[- ]?${MONTH}|(?:first|second|third|last|final) (?:week|weekend|half|days?|\\d+ days?) (?:of|in) (?:the )?[\\w ]{3,14}|(?:a while|a few \\w+|\\w+ (?:hours?|weeks?|months?|quarters?|years?)) ago|the other day)\\b`)
-const COMPARES = /\b(?:or|better|worse|higher|lower|compared?|comparing|comparison|vs\.?|versus|against|than|difference between)\b/
+const COMPARES = /\b(?:or|better|worse|higher|lower|compared?|comparing|comparison|vs\.?|versus|against|than|difference)\b/
 
 /** Right before the dates that the present is set beside: "up compared to last month", "better than in November". Not "compare Amazon and eBay last month". */
 const THAN = /\b(?:compared? (?:it |that |this |them )?(?:to|with)|than|vs\.?|versus|against)(?: (?:in|on|the|for|it was|we (?:did|made|had)|that of|those of))* ?$|\b(?:up|down)(?: or (?:up|down))? on(?: the)? ?$|\b(?:gone|went|been|is|are) (?:up|down|higher|lower) (?:since|from)(?: the)? ?$/
@@ -343,6 +347,10 @@ export function withDatesSpelled(text: string): string {
     .replace(new RegExp(`\\b(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.(?= ?\\d| 20|$)`, 'g'), '$1')
     .replace(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d)\b/g, (all, a: string, b: string, year: string) => (Number(a) > 12 ? `${b}/${a}/${year}` : /\./.test(all) ? `${b}/${a}/${year}` : `${a}/${b}/${year}`))
     .replace(/(?<!\bon )\b(20\d\d-\d\d-\d\d)\b/g, 'on $1')
+    // "The 24th and 25th", "the run-up to Black Friday", "this month until today".
+    .replace(new RegExp(`\\bthe (\\d{1,2}(?:st|nd|rd|th)) ?(and|to|-|–|through) ?(?=\\d{1,2}(?:st|nd|rd|th)\\b(?! (?:of )?${MONTH}))`, 'g'), 'the $1 $2 the ')
+    .replace(/\b(?:in )?the run[- ]?up to\b/g, 'before')
+    .replace(/\b(?:up )?(?:until|till|up to|through) (?:today|now)\b/g, 'so far')
     // "By the end of November" is November, and "at the end of yesterday" is yesterday.
     .replace(/\b(?:by|to|until|till|through|up to) (?:the )?end of (?!the\b|day\b)/g, (all) => (/^(?:by|to)/.test(all) ? 'in ' : 'through '))
     .replace(/\b(?:at|by) (?:the )?end of (?:the day )?(?=yesterday|today)/g, '')
@@ -412,6 +420,9 @@ export function revenuePeriod(text: string, now: Date = new Date()): RevenuePeri
   const strange = POINTS_TO_TIME.exec(beyond)?.[0]
   if (strange && !compares) return { ...week, unread: strange }
   if (!second) {
+    // "Yesterday vs a week earlier": the same days a week, or a year, before.
+    const earlier = compares && /\b(?:a|one|the) (week|year) (?:earlier|before|ago)\b/.exec(t)?.[1]
+    if (earlier) return { ...first, against: back(first, earlier as 'week' | 'year', now) }
     if (!THAN.test(t.slice(0, found[0]!.from))) return first
     const now7 = present(first)
     // Against the week before is what the answer for the last 7 days says anyway.
