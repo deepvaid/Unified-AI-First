@@ -7,6 +7,7 @@ import { useContentStore, type ContentItem } from '@/stores/useContent'
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
 import { contentDeletionNote } from '@/marketing/campaignRules'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFolderSelect from '@/components/MpFolderSelect.vue'
@@ -133,12 +134,7 @@ function formatDate(iso: string) {
   })
 }
 
-function editContent(item: ContentItem) {
-  router.push({
-    name: 'EmailContentEditor',
-    params: { accountId: accountId.value, id: String(item.id) },
-  })
-}
+const editorOf = (item: ContentItem) => ({ name: 'EmailContentEditor', params: { accountId: accountId.value, id: String(item.id) } })
 
 function previewContent(item: ContentItem) {
   router.push({ name: 'EmailContentPreview', params: { accountId: accountId.value, id: String(item.id) } })
@@ -311,10 +307,15 @@ function doMove(folderId: string | null) {
         </template>
 
         <template #item.name="{ item }">
-          <button type="button" class="ec-name" @click="editContent(item)">{{ item.name }}</button>
-          <!-- What has no room for its own column is said here. -->
-          <div v-if="!isVisible('usedBy') && usedBy.get(item.id)" class="text-caption text-medium-emphasis">Used by {{ usedBy.get(item.id) }} campaign{{ usedBy.get(item.id) === 1 ? '' : 's' }}</div>
-          <div v-if="!isVisible('editorType')" class="text-caption text-medium-emphasis">{{ item.editorType }} · Updated {{ formatDate(item.updatedAt) }}</div>
+          <div class="d-flex align-center ga-3">
+            <EmailThumb size="sm" :blocks="item.blocks" />
+            <div class="min-width-0">
+              <RouterLink :to="editorOf(item)" class="mp-link text-body-2 font-weight-medium text-break">{{ item.name }}</RouterLink>
+              <!-- What has no room for its own column is said here. -->
+              <div v-if="!isVisible('usedBy') && usedBy.get(item.id)" class="text-caption text-medium-emphasis">Used by {{ usedBy.get(item.id) }} campaign{{ usedBy.get(item.id) === 1 ? '' : 's' }}</div>
+              <div v-if="!isVisible('editorType')" class="text-caption text-medium-emphasis">{{ item.editorType }} · Updated {{ formatDate(item.updatedAt) }}</div>
+            </div>
+          </div>
         </template>
 
         <template #item.editorType="{ item }">
@@ -338,7 +339,7 @@ function doMove(folderId: string | null) {
 
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Content actions" :item-label="item.name">
-            <MpMenuItem icon="pencil" title="Edit" @click="editContent(item)" />
+            <MpMenuItem icon="pencil" title="Edit" @click="router.push(editorOf(item))" />
             <MpMenuItem icon="eye" title="Preview" @click="previewContent(item)" />
             <MpMenuItem icon="send" title="Create a campaign" @click="createCampaignFrom(item)" />
             <MpMenuItem icon="copy" title="Duplicate" @click="doDuplicate(item)" />
@@ -399,17 +400,3 @@ function doMove(folderId: string | null) {
     <MpManageFoldersDrawer v-model="manageFolders" scope="contents" :counts="folderCounts" />
   </div>
 </template>
-
-<style scoped>
-.ec-name {
-  color: var(--accent-default);
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-medium);
-  text-align: left;
-}
-
-.ec-name:hover,
-.ec-name:focus-visible {
-  text-decoration: underline;
-}
-</style>
