@@ -34,9 +34,10 @@ import { focusTrail, returnFocus } from '@/utils/returnFocus'
 import { pageKey } from '@/router/pageKey'
 
 // Apply stored accent and theme to Vuetify on initial mount
-const { accent, mode, setAccent, setMode } = useAppTheme()
+const { accent, choice, setAccent, setMode, followSystem } = useAppTheme()
 setAccent(accent.value)
-setMode(mode.value)
+setMode(choice.value)
+followSystem()
 
 const accountsStore = useAccountsStore()
 const route = useRoute()
