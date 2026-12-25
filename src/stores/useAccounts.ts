@@ -19,6 +19,9 @@ export interface AccountOwner {
   welcomedAt?: string | null
 }
 
+/** What the person signed in may change in an account: a member sees the account's pages, and who to ask. */
+export type AccountRole = 'Owner' | 'Admin' | 'Member'
+
 /** Label a self-created account carries until its owner names the workspace. */
 export const TRIAL_WORKSPACE_FALLBACK = 'Trial workspace'
 
@@ -30,9 +33,13 @@ export interface Account {
   subscriptions: SubscriptionKey[]
   /** Sidebar appearance for this account; omitted = gray (the default). */
   sidebarTheme?: 'white' | 'gray' | 'dark'
+  /** The visitor's role in a sample account; omitted = Owner. */
+  role?: AccountRole
   /** Present on accounts created by a signup flow; drives the AppBar identity. */
   owner?: AccountOwner
 }
+
+export const roleIn = (account: Account): string => account.owner?.role ?? account.role ?? 'Owner'
 
 /** The subscriptions a plan decides. Analytics and Da Vinci come with the account. */
 const PLAN_CLOUDS: readonly SubscriptionKey[] = ['commerce', 'retail', 'marketing', 'service']
@@ -54,6 +61,7 @@ const DEFAULT_ACCOUNTS: Account[] = [
     color: 'secondary',
     subscriptions: ['commerce', 'retail', 'marketing', 'analytics', 'service', 'davinci'],
     sidebarTheme: 'white',
+    role: 'Admin',
   },
   {
     id: '2000292',
@@ -117,6 +125,7 @@ const DEFAULT_ACCOUNTS: Account[] = [
     initials: 'HF',
     color: 'secondary',
     subscriptions: ['commerce', 'marketing'],
+    role: 'Member',
   },
   {
     id: '2000301',
@@ -194,6 +203,9 @@ export const useAccountsStore = defineStore('accounts', () => {
     () => accounts.value.find(a => a.id === activeId.value) ?? accounts.value[0] ?? DEFAULT_ACCOUNTS[0]!,
   )
 
+  /** The account's keys, users and roles are the owner's and the Admins' to see and change. */
+  const canManage = computed(() => roleIn(activeAccount.value) !== 'Member')
+
   /** Made by signing up, so what is closed to it can be bought in the app. */
   const signedUp = computed(() => !!activeAccount.value.owner)
   const trialEnded = computed(() => trialEndedFor.value(activeAccount.value))
@@ -256,5 +268,5 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
   })
 
-  return { accounts, activeId, activeAccount, signedUp, trialEnded, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
+  return { accounts, activeId, activeAccount, canManage, signedUp, trialEnded, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
 })
