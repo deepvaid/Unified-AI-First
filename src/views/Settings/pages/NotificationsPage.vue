@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { browserStorage } from '@/stores/demoKeep'
+import { LANGUAGES, LANGUAGE_NOTE, useUserProfile } from '@/stores/useUserProfile'
 import { formKey, keepForm, readForm } from '@/utils/accountForm'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -21,33 +23,56 @@ const prefs = ref<NotifPref[]>([
   { key: 'productUpdates', label: 'Product Updates',           desc: 'Be notified about new Maropost features',               value: false },
 ])
 
-const prefsKey = formKey('notifications', useAccountsStore().activeId)
+const profileStore = useUserProfile()
+const accountId = useAccountsStore().activeId
+const zoneKey = formKey('time-zone', accountId)
+const zone = ref(readForm(browserStorage(), zoneKey, { timezone: 'America/New_York' }).timezone)
+
+const prefsKey = formKey('notifications', accountId)
 const asForm = () => Object.fromEntries(prefs.value.map((p) => [p.key, p.value]))
 const kept = readForm(browserStorage(), prefsKey, asForm())
 for (const pref of prefs.value) pref.value = kept[pref.key] ?? pref.value
 
 function keepPrefs() {
-  if (!keepForm(browserStorage(), prefsKey, asForm())) {
+  if (!keepForm(browserStorage(), prefsKey, asForm()) || !keepForm(browserStorage(), zoneKey, { timezone: zone.value })) {
     toast.warning('This browser is not letting us keep it, so it lasts until you leave this page.', { title: 'Not kept' })
   }
 }
 
 const toast = useToast()
-const savedPrefs = ref(JSON.stringify(prefs.value))
+const formState = () => JSON.stringify([zone.value, prefs.value])
+const savedPrefs = ref(formState())
 function save() {
-  savedPrefs.value = JSON.stringify(prefs.value)
+  savedPrefs.value = formState()
   toast.success('Preferences saved')
 }
 const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => JSON.stringify(prefs.value) !== savedPrefs.value), { beforeUnload: true })
+  useDirtyLeaveGuard(computed(() => formState() !== savedPrefs.value), { beforeUnload: true })
 </script>
 
 <template>
   <div class="settings-page">
     <MpPageHeader :level="2" density="compact"
-      title="Notifications"
-      subtitle="Choose which alerts and digests you want to receive by email."
+      title="Preferences"
+      subtitle="Your time zone, your language and the alerts you get by email. These apply only to you."
     />
+
+    <SettingsSection title="Time zone and language">
+      <MpFormGrid :cols="2">
+        <v-select v-model="zone" label="Time zone" :items="['America/New_York', 'UTC', 'Europe/London', 'Asia/Tokyo']" />
+        <!-- Same setting as Language in the menu under the name: both read and write the store. -->
+        <v-select
+          label="Language"
+          :model-value="profileStore.language"
+          :items="LANGUAGES"
+          item-title="label"
+          item-value="code"
+          :hint="`Also in the menu under your name. ${LANGUAGE_NOTE}`"
+          persistent-hint
+          @update:model-value="profileStore.setLanguage"
+        />
+      </MpFormGrid>
+    </SettingsSection>
 
     <SettingsSection title="Email Notifications">
       <!-- Divided MpListRows inside the section card: the hairline between rows is
