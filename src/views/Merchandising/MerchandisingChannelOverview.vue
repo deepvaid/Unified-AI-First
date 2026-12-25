@@ -13,7 +13,7 @@ import { ENGINE_FEATURES, REPORT_FEATURES } from '@/plg/merchandising'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import MerchandisingAnalytics, { type ReportKind } from './MerchandisingAnalytics.vue'
-import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { channelDomain, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
 const router = useRouter()
@@ -74,10 +74,6 @@ const live = computed(() => {
         <MpFilterTabs v-model="activeTab" :tabs="TABS" aria-label="Overview reports" />
       </template>
     </MpPageHeader>
-
-    <v-alert v-if="merchandisingHealth(channel) !== 'healthy'" type="warning" variant="tonal" border="start" icon="triangle-alert">
-      Search and recommendation results may be stale until this channel's catalog sync is healthy.
-    </v-alert>
 
     <template v-if="metered && activeTab === 'general'">
       <p class="text-body-2 text-medium-emphasis">{{ live }}</p>

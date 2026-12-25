@@ -41,3 +41,75 @@ export function pipelineOf(works: boolean): { stage: PipelineStage; status: 'Act
     { stage: 'Search engine', status: 'Active' },
   ]
 }
+
+// ── Products that did not make it ──────────────────────────────────────────
+
+/** failed: syncs do not come through. late: none for a day. missing: a tenth of the products or more is not in search. */
+export type SyncState = 'healthy' | 'missing' | 'late' | 'failed'
+
+const LATE_AFTER = 24 * HOUR
+/** The share of a store's products that may be missing before it is said on every page. */
+export const MISSING_SHARE = 0.1
+
+export function syncStateOf(sync: { works: boolean; last?: string; indexed: number; expected: number }, now: number): SyncState {
+  if (!sync.works) return 'failed'
+  if (sync.last && now - Date.parse(sync.last) > LATE_AFTER) return 'late'
+  return sync.expected > 0 && (sync.expected - sync.indexed) / sync.expected >= MISSING_SHARE ? 'missing' : 'healthy'
+}
+
+export type LossReason = 'no_answer' | 'no_image' | 'no_price'
+
+export interface LostProduct {
+  productId: string
+  reason: LossReason
+}
+
+/** Why a product is not in search, and what brings it back, on a store run in `platform`. */
+export function lossText(reason: LossReason, platform: string): { why: string; next: string } {
+  switch (reason) {
+    case 'no_answer': return { why: `${platform} stopped answering before it was read`, next: 'Sync now brings it back' }
+    case 'no_image': return { why: 'It has no image', next: `Add an image in ${platform}; the next sync picks it up` }
+    case 'no_price': return { why: 'It has no price', next: `Add a price in ${platform}; the next sync picks it up` }
+  }
+}
+
+/** A sample store whose sync broke off yesterday afternoon: what it lost. */
+export interface SyncIncident {
+  lost: LostProduct[]
+}
+
+export const SAMPLE_INCIDENTS: Readonly<Record<string, SyncIncident>> = {
+  'shopify-fashion': {
+    lost: [
+      { productId: 'fp8', reason: 'no_answer' },
+      { productId: 'fp11', reason: 'no_answer' },
+      { productId: 'fp14', reason: 'no_answer' },
+      { productId: 'fp17', reason: 'no_image' },
+      { productId: 'fp19', reason: 'no_answer' },
+      { productId: 'fp21', reason: 'no_price' },
+      { productId: 'fp23', reason: 'no_answer' },
+    ],
+  },
+}
+
+/** When the sample sync broke off: yesterday at 2:05 in the afternoon. */
+export function incidentAt(now: number): Date {
+  const at = new Date(now)
+  at.setDate(at.getDate() - 1)
+  at.setHours(14, 5, 0, 0)
+  return at
+}
+
+/** What is still missing: a sync asked for since brings back what only the store's silence kept out. */
+export const lostNow = (incident: SyncIncident | undefined, syncedSince: boolean): LostProduct[] =>
+  (incident?.lost ?? []).filter(({ reason }) => !syncedSince || reason !== 'no_answer')
+
+/** The products in search at the end of each of the last `days` days, today's as they are now. */
+export function countHistory(input: { total: number; lostThen: number; indexed: number }, now: number, days = 14): { date: Date; count: number }[] {
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(now)
+    date.setDate(date.getDate() - (days - 1 - index))
+    const ago = days - 1 - index
+    return { date, count: ago === 0 ? input.indexed : ago === 1 ? input.total - input.lostThen : input.total }
+  })
+}

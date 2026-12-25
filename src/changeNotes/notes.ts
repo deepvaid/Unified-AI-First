@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-sync-alerts',
+    date: '2026-12-25',
+    title: 'Merchandising says when products go missing from search',
+    body: 'Fashion Boutique lost 7 of its 24 products in a broken sync: the bell, the store list and every page of the store say so. Product sync lists each one, why it is missing and what brings it back. Sync now returns five. Home & Living can be reconnected.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingChannelProductSync', params: { channelId: 'shopify-fashion' } },
+  },
+  {
     id: 'merchandising-one-sync-truth',
     date: '2026-12-25',
     title: 'Merchandising: one answer on a store’s sync, and changes that stay',

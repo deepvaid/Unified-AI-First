@@ -4,6 +4,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { browserStorage } from '@/stores/demoKeep'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysToNow, shiftDays } from '@/utils/sampleDates'
+import { incidentAt } from '@/merchandising/syncHealth'
 
 /**
  * Mirrors the real UAT notification centre: plain messages with absolute
@@ -40,6 +41,14 @@ const at = (stamp: string): string => formatNotificationTime(shiftDays(stamp, SE
 const day = (stamp: string): string => DATE_LABEL.format(shiftDays(stamp, SEED_SHIFT))
 
 const SEED: AppNotification[] = [
+  {
+    // Told as it happened: true after the store is synced again too.
+    id: 'n-sync-fashion',
+    title: 'Fashion Boutique: 7 of 24 products went missing from search',
+    time: formatNotificationTime(incidentAt(Date.now())),
+    read: false,
+    to: { name: 'MerchandisingChannelProductSync', params: { accountId: '2000290', channelId: 'shopify-fashion' } },
+  },
   {
     id: 'n-1',
     title: "Import 10,000 contacts to 'Newsletter Opt-in' started. Emails imported: 9,988",
