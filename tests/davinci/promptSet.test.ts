@@ -1,0 +1,62 @@
+// The routing part of the prompt set (promptSet.ts): which lane answers, for which dates, with which page,
+// tour or metric. The whole answer is checked in the running app by scripts/bug-hunt/davinci/prompts.mjs.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { isSignOff } from '../../src/davinci/phrases.ts'
+import { routePrompt, type RouteDecision } from '../../src/davinci/promptRouting.ts'
+import { revenuePeriod } from '../../src/davinci/revenuePeriod.ts'
+import { isoDate } from '../../src/segments/describedDates.ts'
+import { getDateWindow } from '../../src/stores/dashboards/period.ts'
+import { ctx } from './fixtures.ts'
+import { PROMPTS, PROMPT_NOW, type ExpectedLane, type Prompt } from './promptSet.ts'
+
+/** Requests that are still misread. Fixing one means taking it off this list: the test fails until it is. */
+const OPEN = new Set<string>([
+  'business-09', 'business-10', 'business-11', 'business-14', 'business-15', 'business-17',
+  'create-07', 'create-09', 'create-22', 'create-30', 'catalog-03', 'catalog-06',
+  'way-02', 'way-04', 'way-09', 'way-13', 'way-15', 'way-16', 'way-17', 'way-18', 'way-19', 'way-20',
+  'follow-18', 'follow-20', 'messy-01', 'messy-08', 'messy-09', 'messy-10',
+])
+
+const laneOf = (decision: RouteDecision): ExpectedLane => {
+  switch (decision.lane) {
+    case 'intent': return decision.intent
+    case 'navigate': return 'place'
+    case 'gemini':
+    case 'widget-hint': return 'advisor'
+    default: return decision.lane
+  }
+}
+
+/** What is wrong with how the prompt is read, or null. */
+function misread({ say, onDashboard, expect }: Prompt): string | null {
+  const lanes = [expect.lane].flat()
+  if (lanes.includes('goodbye')) return isSignOff(say) ? null : 'not heard as a goodbye'
+  const decision = routePrompt(say, ctx({ onDashboard: !!onDashboard }))
+  const lane = laneOf(decision)
+  if (!lanes.includes(lane)) return `answered by ${lane}, not ${lanes.join(' or ')}`
+  if (decision.lane === 'navigate' && expect.place) {
+    const allowed = [expect.place].flat()
+    if (!decision.places.every((id) => allowed.includes(id))) return `leads to ${decision.places.join(' and ')}`
+  }
+  if (decision.lane === 'tour' && expect.tour !== undefined && decision.tour !== expect.tour) return `offers the tour ${decision.tour}`
+  if (decision.lane === 'widget' && expect.metric && decision.resolution.metric.id !== expect.metric) return `draws ${decision.resolution.metric.id}`
+  if (lane === 'revenue' && expect.days) {
+    const { filters } = revenuePeriod(say, PROMPT_NOW)
+    const window = getDateWindow(filters, PROMPT_NOW)
+    const days = [isoDate(window.currentStart), isoDate(window.currentEnd)]
+    if (days.join() !== expect.days.join()) return `counts ${days.join(' to ')}`
+  }
+  return null
+}
+
+// A follow-up is read with what came before it, which only the app holds.
+const alone = PROMPTS.filter((prompt) => !prompt.after)
+
+for (const prompt of alone) {
+  test(`${prompt.id}: ${prompt.say.slice(0, 80)}`, () => {
+    const wrong = misread(prompt)
+    if (OPEN.has(prompt.id)) assert.ok(wrong, 'read as it should be: take it off the OPEN list')
+    else assert.equal(wrong, null)
+  })
+}
