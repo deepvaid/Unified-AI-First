@@ -106,6 +106,7 @@ function looped(section: ThemeSection): ThemeBlock[] {
         :is="sectionComponent(section.kind)"
         v-if="sectionComponent(section.kind)"
         :section="section"
+        :data-section="section.id"
         v-bind="BANNER_KINDS.includes(section.kind) ? { headingLevel: section.id === titleSectionId ? 1 : 2 } : {}"
       />
     </template>

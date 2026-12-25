@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MpSegmentedControl, { type MpSegmentedItem } from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import type { Brand } from '@/storeMaker/brand'
-import { STORE_SHOWN } from '@/storeMaker/madeStores'
+import { STORE_FRAME, STORE_SHOWN, type LookAt } from '@/storeMaker/frame'
 import { brandVars } from './brandVars'
 
 /**
@@ -23,13 +23,23 @@ const props = withDefaults(defineProps<{
   steps?: string[]
   /** The store is open to shoppers. */
   opened?: boolean
-  /** Da Vinci is answering: Launch waits. */
+  /** Da Vinci is answering: Launch and Publish wait. */
   busy?: boolean
-}>(), { domain: '', src: undefined, steps: () => [], opened: false, busy: false })
+  /** Changes that can be taken back. */
+  changes?: number
+  /** An open store shows something shoppers do not have yet. */
+  draft?: boolean
+  /** The part of the home page to bring into view: its section, and a number that goes up each time it is asked for. */
+  look?: { section: string; at: number } | null
+}>(), { domain: '', src: undefined, steps: () => [], opened: false, busy: false, changes: 0, draft: false, look: null })
 
 const emit = defineEmits<{
   /** "Launch" was pressed. */
   launch: []
+  /** "Undo": the last change. */
+  undo: []
+  /** "Publish": the draft goes to shoppers. */
+  publish: []
 }>()
 
 /** The widths a storefront is looked at in: a common laptop, and a common phone. */
@@ -77,6 +87,13 @@ onBeforeUnmount(() => {
   clearTimeout(waiting)
 })
 const covered = computed(() => !props.src || !loaded.value)
+
+/** Where a change was made, brought into view: the merchant asked for it, and may have been looking elsewhere. */
+watch(() => [props.look, covered.value] as const, ([look, hidden], before) => {
+  if (!look || hidden || look === before?.[0]) return
+  const message: LookAt = { type: 'mp-store-look', section: look.section }
+  page.value?.contentWindow?.postMessage(message, window.location.origin)
+})
 </script>
 
 <template>
@@ -87,18 +104,26 @@ const covered = computed(() => !props.src || !loaded.value)
         <span>{{ domain || brand.name }}</span>
       </p>
       <MpStatusChip v-if="!opened && src" status="Not open yet" size="sm" class="dv-store-frame__status" />
+      <!-- What is on screen is not what shoppers have: said for as long as that is so. -->
+      <MpStatusChip v-else-if="opened && draft" status="Draft" size="sm" class="dv-store-frame__status" />
       <MpStatusChip v-else-if="opened" status="Open" type="general" size="sm" class="dv-store-frame__status" />
       <div class="dv-store-frame__tools">
         <MpSegmentedControl v-if="!narrow" v-model="device" :items="DEVICES" size="sm" ariaLabel="How wide the store is shown" />
-        <slot name="actions">
-          <v-btn v-if="!opened" color="primary" variant="flat" size="small" prepend-icon="rocket" :disabled="covered || busy" @click="emit('launch')">Launch</v-btn>
-        </slot>
+        <template v-if="changes">
+          <!-- On a phone the address needs the room more than the word does. -->
+          <v-btn v-if="narrow" icon="undo-2" variant="text" size="small" aria-label="Undo" :disabled="busy" @click="emit('undo')" />
+          <v-btn v-else variant="outlined" size="small" prepend-icon="undo-2" :disabled="busy" @click="emit('undo')">Undo</v-btn>
+        </template>
+        <v-btn v-if="!opened" color="primary" variant="flat" size="small" prepend-icon="rocket" :disabled="covered || busy" @click="emit('launch')">Launch</v-btn>
+        <v-btn v-else-if="draft" color="primary" variant="flat" size="small" prepend-icon="upload" :disabled="busy" @click="emit('publish')">Publish</v-btn>
+        <!-- An open store with nothing to publish: the way to it. -->
+        <slot v-else name="open" />
       </div>
     </header>
 
     <div ref="stage" class="dv-store-frame__stage" :class="{ 'dv-store-frame__stage--phone': device === 'phone' && !narrow }">
       <div v-if="src" class="dv-store-frame__page" :style="{ width: device === 'phone' && !narrow ? view.width : '100%' }">
-        <iframe ref="page" :src="src" :title="`${brand.name}, the store`" :style="view" @load="onLoad" />
+        <iframe ref="page" :name="STORE_FRAME" :src="src" :title="`${brand.name}, the store`" :style="view" @load="onLoad" />
       </div>
       <Transition name="dv-store-cover">
         <div v-if="covered" class="dv-store-frame__cover">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -27,7 +27,9 @@ import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
 import { checkoutLookVars, shownExpress } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import { STORE_SHOWN } from '@/storeMaker/madeStores'
+import { STORE_SHOWN, inStoreFrame, isLookAt } from '@/storeMaker/frame'
+import { useStoreChangesStore } from '@/stores/useStoreChanges'
+import { useStoreMakerStore } from '@/stores/useStoreMaker'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
@@ -54,6 +56,7 @@ import { announce } from './storefrontAnnouncer'
 // transfer, and has their cart kept at those prices.
 
 const route = useRoute()
+const router = useRouter()
 const salesChannels = useSalesChannelsStore()
 const themes = useStoreThemesStore()
 const storefronts = useStorefrontStore()
@@ -77,12 +80,36 @@ function link(href: string): string {
 
 const channel = computed(() => found.value!)
 // A store Da Vinci made is not open until its merchant opens it. Until then shoppers read that it is opening
-// soon; the frame beside the conversation (`?preview=davinci`) shows all of it. Read once: the shopper's links
-// inside the frame do not carry the query on.
-const inDaVinciFrame = route.query.preview === 'davinci' && window.self !== window.top
-onMounted(() => { if (inDaVinciFrame) window.parent.postMessage(STORE_SHOWN, window.location.origin) })
+// soon; the frame beside the conversation shows all of it, and on an open store the draft: the theme's, and
+// the products, name and pages laid over this page's own copy (useStoreChanges).
+const inDaVinciFrame = inStoreFrame()
+const root = ref<HTMLElement | null>(null)
+if (inDaVinciFrame) {
+  const accountId = String(route.params.accountId)
+  useStoreChangesStore().follow(channelId.value, () => useStoreMakerStore().briefs(accountId).find((brief) => brief.store?.channelId === channelId.value))
+  // The part of the page a change was made in, asked for by the page around the frame.
+  const onAsked = async (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent || !isLookAt(event.data)) return
+    const { section } = event.data
+    if (route.name !== 'StorefrontHome') await router.push({ name: 'StorefrontHome', params: { accountId, channelId: channelId.value } })
+    // The change itself comes by the browser's storage, a moment after this: a new part is not on the page yet.
+    const find = () => root.value?.querySelector(`[data-section="${CSS.escape(section)}"]`)
+    for (let tries = 0; tries < 20 && section !== 'top' && section !== 'bottom' && !find(); tries++) await new Promise((resolve) => setTimeout(resolve, 50))
+    const box = find()?.getBoundingClientRect()
+    const page = document.documentElement
+    const top = section === 'top' ? 0 : section === 'bottom' ? page.scrollHeight : box ? window.scrollY + box.top - Math.max(80, (window.innerHeight - box.height) / 2) : null
+    // Not scrollIntoView: that would scroll the page around the frame as well.
+    if (top !== null) window.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+  onMounted(() => {
+    window.addEventListener('message', onAsked)
+    // After the draft is laid over the store, which waits for this page's copy of it.
+    setTimeout(() => window.parent.postMessage(STORE_SHOWN, window.location.origin), 50)
+  })
+  onBeforeUnmount(() => window.removeEventListener('message', onAsked))
+}
 const unopened = computed(() => !!found.value?.webStore?.unopened && !inDaVinciFrame)
-const ownTheme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
+const ownTheme = computed(() => (found.value ? (inDaVinciFrame ? themes.themeForChannel(found.value.id) : themes.publishedThemeFor(found.value.id)) : undefined))
 const theme = computed(() => (unopened.value ? undefined : ownTheme.value))
 const chrome = computed(() => storefronts.chromeFor(channel.value))
 const currency = computed(() => found.value?.webStore?.currency ?? maropay.account?.currency ?? 'USD')
@@ -191,7 +218,7 @@ const themeVars = computed(() => ({
   <!-- A store is drawn in its theme's colours whatever the merchant's app is set to: the app's own
        parts in it (fields, rows, drawers and dialogs) stay light too. -->
   <v-theme-provider v-if="found" theme="maropostLight">
-    <div class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
+    <div ref="root" class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
       <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
       <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
       <StorefrontHome v-if="unopened" class="sf-body" />

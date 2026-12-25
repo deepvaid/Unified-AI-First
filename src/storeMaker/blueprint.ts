@@ -20,6 +20,7 @@ import type { Brand } from './brand.ts'
 import { describePlainly, listed, singular, withArticle, type CatalogItem } from './catalog.ts'
 import type { MadeStore } from './madeStores.ts'
 import { pictureOf } from './pictures.ts'
+import { USUAL_LAYOUT, homeOrder, type AddedPart } from './home.ts'
 import { heroArt, mix } from './productArt.ts'
 
 /** The id block made stores share (src/storefront/demoStores/install.ts): each has a store slot of its own, so no two meet. */
@@ -69,6 +70,9 @@ export function brandStyles(brand: Brand): ThemeStyles {
   }
 }
 
+/** A product's number in the store: its own, or its place in the catalog on a store made before they had one. */
+const numberIn = (made: MadeStore, id: string): number => made.numbers?.[id] ?? made.catalog.filter((item) => item.price !== null).findIndex((item) => item.id === id) + 1
+
 // ── Products ─────────────────────────────────────────────────────────────────
 
 /** A product's pictures: all its photos, or the one it is shown by without any. */
@@ -86,7 +90,7 @@ const skuOf = (name: string, n: number) => `${toHandle(name).split('-').map((wor
 
 export function madeProducts(made: MadeStore, ctx: InstallContext): Omit<Product, 'status'>[] {
   const priced = made.catalog.filter((item) => item.price !== null)
-  const numberOf = (id: string) => priced.findIndex((item) => item.id === id) + 1
+  const numberOf = (id: string) => numberIn(made, id)
   return priced.map((item) => {
     const n = numberOf(item.id)
     const id = ctx.ids.product(n)
@@ -179,8 +183,12 @@ export function shopLine(made: MadeStore): string {
   return said || !made.product ? `For ${buyers}.` : `${capital(made.product)}, for ${buyers}.`
 }
 
+/** The merchant's words for a place on the page, or Da Vinci's. */
+const wordsAt = (made: MadeStore, place: string, own: string): string => made.words?.[place] ?? own
+
 function chromeOf(made: MadeStore): StorefrontChrome {
-  const { name, tagline } = made.brand
+  const { name } = made.brand
+  const tagline = wordsAt(made, 'footer.line', made.brand.tagline)
   const links = {
     all: { label: 'Shop all', href: '/collections/all' },
     about: { label: 'About', href: '/page/about' },
@@ -205,10 +213,10 @@ function chromeOf(made: MadeStore): StorefrontChrome {
     ],
     tagline,
     newsletter: {
-      heading: `News from ${name}`,
+      heading: wordsAt(made, 'newsletter.title', `News from ${name}`),
       placeholder: 'Email address',
       consent: [`By signing up you agree to get emails from ${name}. See our `, { label: 'privacy page', href: '/policies/privacy-policy' }, '.'],
-      button: 'Sign up',
+      button: wordsAt(made, 'newsletter.button', 'Sign up'),
       busy: 'Signing up...',
       success: `Thanks. You’ll hear from ${name}.`,
     },
@@ -223,17 +231,15 @@ const MENU_DATE = 'Just now'
 function menusOf(chrome: StorefrontChrome, ctx: InstallContext): StoreMenu[] {
   const menu = (name: string, key: string, links: { label: string; href: string }[]): StoreMenu => ({
     id: `menu-${ctx.prefix}-${key}`, channelId: ctx.channelId, name, handle: `${key}-menu`, status: 'Active', updatedAt: MENU_DATE,
-    items: links.map((link, i) => ({ id: `mi-${ctx.prefix}-${key}-${i + 1}`, title: link.label, linkType: 'url' as const, target: link.href })),
+    items: links.map((link) => ({ id: `mi-${ctx.prefix}-${key}-${link.href.split('/').pop()}`, title: link.label, linkType: 'url' as const, target: link.href })),
   })
   return [menu('Main menu', 'main', chrome.nav), menu('Footer menu', 'footer', chrome.footerColumns.flatMap((column) => column.items))]
 }
 
-/** The pages Da Vinci writes: an About page from what the merchant said, and two short policies for them to read before opening. */
-export const MADE_PAGES = ['About', 'Terms', 'Privacy'] as const
+// The pages Da Vinci writes: an About page from what the merchant said, and two short policies for them to read before opening.
 
 function pagesOf(made: MadeStore, ctx: InstallContext): ContentEntry[] {
   const name = html(made.brand.name)
-  const goods = html(made.product || 'our products')
   const wares = made.catalog.filter((item) => item.price !== null && !item.parts)
   const page = (kind: ContentEntry['kind'], handle: string, title: string, body: string, seoDescription: string): ContentEntry => ({
     id: `${ctx.prefix}-${kind}-${handle}`, channelId: ctx.channelId, kind, title, handle, body, status: 'Active', template: 'Default',
@@ -241,7 +247,7 @@ function pagesOf(made: MadeStore, ctx: InstallContext): ContentEntry[] {
   })
   return [
     page('page', 'about', `About ${made.brand.name}`,
-      `<p>${name} sells ${goods}, for ${html(buyersOf(made))}.</p><h3>What you’ll find here</h3><ul>${wares.map((item) => (item.description.toLowerCase().startsWith(item.name.toLowerCase()) ? `<li>${html(item.description)}</li>` : `<li><strong>${html(item.name)}.</strong> ${html(item.description)}</li>`)).join('')}</ul><p><a href="/collections/all">See everything we sell</a>.</p>`,
+      `<p>${html(wordsAt(made, 'about.text', `${made.brand.name} sells ${made.product || 'our products'}, for ${buyersOf(made)}.`))}</p><h3>What you’ll find here</h3><ul>${wares.map((item) => (item.description.toLowerCase().startsWith(item.name.toLowerCase()) ? `<li>${html(item.description)}</li>` : `<li><strong>${html(item.name)}.</strong> ${html(item.description)}</li>`)).join('')}</ul><p><a href="/collections/all">See everything we sell</a>.</p>`,
       `${made.brand.name} sells ${made.product || 'its products'}.`),
     page('policy', 'terms-of-service', 'Terms',
       `<p>These terms apply when you order from ${name} on this site.</p><h3>Orders and prices</h3><p>An order is confirmed when you get our confirmation email. You pay the price shown at checkout.</p><h3>Delivery</h3><p>The checkout shows what delivery costs and how long it takes before you pay.</p><h3>Something wrong with your order?</h3><p>Tell us, with your order number, and we will put it right. Your rights as a shopper where you live always apply.</p>`,
@@ -263,28 +269,36 @@ function templatesOf(made: MadeStore, ctx: InstallContext): Record<TemplateType,
   const priced = made.catalog.filter((item) => item.price !== null)
   const set = priced.find((item) => item.parts)
   const phrases = [...priced.filter((item) => !item.parts).map((item) => item.name), brand.name]
+  const word = (place: string, own: string) => wordsAt(made, place, own)
+  const layout = made.layout ?? USUAL_LAYOUT
+  /** The parts this store has something for, each as its section. */
+  const parts: Record<string, ThemeSection> = {
+    hero: {
+      ...createSection('image-banner', { headline: word('hero.headline', brand.tagline).replace(/[.]$/, ''), subheadline: word('hero.line', shopLine(made)), height: 'Large', contentPosition: 'Beside', image: made.hero ?? heroOf(made) }, id('home-hero')),
+      blocks: [
+        createBlock('button', { label: word('hero.button', 'Shop all'), link: '/collections/all' }, id('hero-shop')),
+        createBlock('button', { label: word('hero.second', `About ${brand.name}`), link: '/page/about' }, id('hero-about')),
+      ],
+    },
+    // Names running across the page suit a loud brand; a quiet one does without, unless the merchant asks.
+    ...(phrases.length > 2 && (layout.order?.includes('names') || /\b(bold|bright|playful|loud|bubbly|energetic|fun|warm|cheerful|lively)\b/i.test(brand.feel)) && {
+      names: { ...createSection('marquee', { style: 'Solid' }, id('home-marquee')), blocks: phrases.map((phrase, index) => createBlock('marquee-item', { text: phrase }, id(`marquee-${index}`))) },
+    }),
+    products: createSection('featured-products', { title: word('products.title', `Shop ${brand.name}`), collection: 'all', productCount: Math.min(8, Math.max(2, priced.length)), layout: 'Grid' }, id('home-products')),
+    ...(set && {
+      set: createSection('image-with-text', {
+        heading: word('set.title', set.name), body: word('set.text', set.description || `${capital(listed((set.parts ?? []).map((part) => withArticle(made.catalog.find((item) => item.id === part)?.name.toLowerCase() ?? ''))))}, together.`),
+        buttonLabel: 'See the set', buttonLink: `/products/${toHandle(set.name)}-${ctx.ids.product(numberIn(made, set.id))}`, imageSide: 'Right', image: picturesOf(made, set)[0]!,
+      }, id('home-set')),
+    }),
+    about: createSection('rich-text', { heading: word('about.title', `About ${brand.name}`), body: word('about.text', `${brand.name} sells ${made.product || 'things worth keeping'}, for ${buyersOf(made)}.`), alignment: 'Center' }, id('home-about')),
+  }
+  const added = Object.fromEntries(layout.added.map((part) => [part.key, addedSection(made, part, id(`home-${part.key}`))]))
   return {
     home: [
-      createSection('announcement-bar', { text: brand.says, link: '' }, id('home-announcement')),
+      createSection('announcement-bar', { text: word('strip.text', brand.says), link: '' }, id('home-announcement')),
       header('home'),
-      {
-        ...createSection('image-banner', { headline: brand.tagline.replace(/[.]$/, ''), subheadline: shopLine(made), height: 'Large', contentPosition: 'Beside', image: made.hero ?? heroOf(made) }, id('home-hero')),
-        blocks: [
-          createBlock('button', { label: 'Shop all', link: '/collections/all' }, id('hero-shop')),
-          createBlock('button', { label: `About ${brand.name}`, link: '/page/about' }, id('hero-about')),
-        ],
-      },
-      // Names running across the page suit a loud brand; a quiet one does without.
-      ...(phrases.length > 2 && /\b(bold|bright|playful|loud|bubbly|energetic|fun|warm|cheerful|lively)\b/i.test(brand.feel) ? [{
-        ...createSection('marquee', { style: 'Solid' }, id('home-marquee')),
-        blocks: phrases.map((phrase, index) => createBlock('marquee-item', { text: phrase }, id(`marquee-${index}`))),
-      }] : []),
-      createSection('featured-products', { title: `Shop ${brand.name}`, collection: 'all', productCount: Math.min(8, Math.max(2, priced.length)), layout: 'Grid' }, id('home-products')),
-      ...(set ? [createSection('image-with-text', {
-        heading: set.name, body: set.description || `${capital(listed((set.parts ?? []).map((part) => withArticle(made.catalog.find((item) => item.id === part)?.name.toLowerCase() ?? ''))))}, together.`,
-        buttonLabel: 'See the set', buttonLink: `/products/${toHandle(set.name)}-${ctx.ids.product(priced.indexOf(set) + 1)}`, imageSide: 'Right', image: picturesOf(made, set)[0]!,
-      }, id('home-set'))] : []),
-      createSection('rich-text', { heading: `About ${brand.name}`, body: `${brand.name} sells ${made.product || 'things worth keeping'}, for ${buyersOf(made)}.`, alignment: 'Center' }, id('home-about')),
+      ...homeOrder(layout, Object.keys(parts)).map((key) => parts[key] ?? added[key]!),
       footer('home'),
     ],
     product: [
@@ -304,6 +318,25 @@ function templatesOf(made: MadeStore, ctx: InstallContext): Record<TemplateType,
     cart: [header('cart'), createSection('cart-summary', { showNotes: true, upsells: false }, id('cart-summary')), footer('cart')],
   }
 }
+
+/** A part the merchant asked for. */
+function addedSection(made: MadeStore, part: AddedPart, id: string): ThemeSection {
+  const title = wordsAt(made, `${part.key}.title`, part.title)
+  const body = wordsAt(made, `${part.key}.text`, part.text)
+  const rows = part.rows ?? []
+  switch (part.kind) {
+    case 'text': return createSection('rich-text', { heading: title, body, alignment: 'Center' }, id)
+    case 'story': {
+      const item = made.catalog.find((each) => each.id === part.itemId) ?? made.catalog.find((each) => !each.parts)
+      return createSection('image-with-text', { heading: title, body, buttonLabel: '', buttonLink: '', imageSide: 'Left', image: item ? picturesOf(made, item).slice(-1)[0]! : heroOf(made) }, id)
+    }
+    case 'questions': return { ...createSection('faq', { title }, id), blocks: rows.map((row, index) => createBlock('faq-item', { question: row.title, answer: row.text }, `${id}-${index}`)) }
+    case 'promises': return { ...createSection('icon-row', { title, alignment: 'Center' }, id), blocks: rows.map((row, index) => createBlock('feature', { icon: PROMISE_ICONS[index] ?? 'badge-check', title: row.title, text: row.text }, `${id}-${index}`)) }
+    case 'newsletter': return createSection('newsletter', { headline: title, buttonLabel: wordsAt(made, 'newsletter.button', 'Sign up') }, id)
+  }
+}
+/** In the order the promises are written (storeEdits.ts). */
+const PROMISE_ICONS = ['truck', 'clock', 'shield-check']
 
 /** The picture beside the headline: the first product's own photo, or the products drawn together. */
 function heroOf(made: MadeStore): string {

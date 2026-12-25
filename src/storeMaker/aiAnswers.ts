@@ -10,6 +10,8 @@ import { AUDIENCE_MAX, cleanName, type IdeaReading } from './idea.ts'
 import { KINDS, SHOP_KINDS, type Corner, type ShopKind } from './looks.ts'
 import { ART_SHAPES, shapeFor, shapeNamed } from './productArt.ts'
 import { themeFonts } from '../storefront/themeSections.ts'
+import { limitOf, type HomeLayout } from './home.ts'
+import { cleanWords, isAddedKind, type PageView, type StoreEdit } from './storeEdits.ts'
 
 /** The faces a brand can be set in: the store themes' own, without the browser's plain one. */
 export const BRAND_FONTS: readonly string[] = themeFonts.filter((font) => font !== 'system-ui')
@@ -153,12 +155,61 @@ export function mergeCatalog(items: readonly CatalogItem[], raw: unknown, { mess
     if (follow && price !== null) item.price = price
     if (follow && stock !== null && stock !== price) item.stock = stock
     if (follow && (price !== null || stock !== null)) item.guess = false
+    const isNew = !item.description
     const description = honest(answer.description, DESCRIPTION_MAX, own)
     // A number in a description is a claim of its own: a size, a weight, a count.
     if (description && (!item.description || follow) && numbersIn(description).every((number) => numbersIn(own).includes(number))) item.description = description
     const art = oneOf(answer.art, ART_SHAPES)
     // The name decides where it can: the AI only tells the drawing of a thing the rules have no word for.
-    if (art && art !== 'set' && !shapeNamed(item.name)) item.art = art
+    // Only the first time: the matches do not change shape because a diffuser came in.
+    if (isNew && art && art !== 'set' && !shapeNamed(item.name)) item.art = art
   }
   return list
+}
+
+/** What the AI made of a request in free words: what it is about, the changes to the page, and what it asks for that cannot be done. */
+export interface EditReading {
+  about: 'page' | 'brand' | 'products' | 'other'
+  edits: StoreEdit[]
+  missing: string | null
+}
+
+/**
+ * The AI's changes to the page, each held to the closed list: a place or part that is there, words
+ * that fit, and no claim the merchant did not make.
+ */
+export function mergeEdits(raw: unknown, { view, layout, own }: { view: PageView; layout: HomeLayout; own: string }): EditReading {
+  if (!isRaw(raw)) return { about: 'other', edits: [], missing: null }
+  const about = oneOf(raw.about, ['page', 'brand', 'products', 'other'] as const) ?? 'other'
+  const known = [...view.parts, ...layout.hidden]
+  const words = (value: unknown, place: string) => { const said = honest(value, limitOf(place), own); return said ? cleanWords(said, place) : '' }
+  const edits = about !== 'page' || !Array.isArray(raw.edits) ? [] : raw.edits.slice(0, 4).flatMap((edit): StoreEdit[] => {
+    if (!isRaw(edit)) return []
+    const part = typeof edit.part === 'string' && known.includes(edit.part) ? edit.part : null
+    const other = typeof edit.other === 'string' && view.parts.includes(edit.other) && edit.other !== part ? edit.other : null
+    switch (edit.do) {
+      case 'words': {
+        const place = typeof edit.place === 'string' && (edit.place in view.words) ? edit.place : null
+        const text = place && words(edit.text, place)
+        return place && text && text !== view.words[place] ? [{ do: 'words', place, text }] : []
+      }
+      case 'add': {
+        if (!isAddedKind(edit.kind)) return []
+        const title = words(edit.title, 'story.title')
+        const text = words(edit.text, 'story.text')
+        return [{ do: 'add', kind: edit.kind, ...(title && { title }), ...(text && { text }), ...(other && (edit.to === 'before' || edit.to === 'after') && { near: { side: edit.to, key: other } }) }]
+      }
+      case 'remove': return part ? [{ do: 'remove', key: part }] : []
+      case 'show': return edit.part === 'names' || (part && layout.hidden.includes(part)) ? [{ do: 'show', key: edit.part as string }] : []
+      case 'move': {
+        if (!part) return []
+        if (other && (edit.to === 'before' || edit.to === 'after')) return [{ do: 'move', key: part, to: { side: edit.to, key: other } }]
+        const to = oneOf(edit.to, ['top', 'bottom', 'up', 'down'] as const)
+        return to ? [{ do: 'move', key: part, to }] : []
+      }
+      default: return []
+    }
+  })
+  const missing = line(raw.missing, 40)?.replace(/[.!]+$/, '') ?? null
+  return { about, edits, missing: missing && !/^none$/i.test(missing) ? missing : null }
 }

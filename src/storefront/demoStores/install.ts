@@ -28,6 +28,9 @@ export const MERCHANT_PRODUCT_ID_FLOOR = 100_001
 /** Installs on store slots 10-99 sit above this, clear of the merchant window. */
 const HIGH_SLOT_BASE = 1_000_000
 
+/** A product in the block of a store made in this browser: seeded with it, or put there by Da Vinci since. Never one from New product. */
+export const isStoreBlockId = (id: number): boolean => id >= HIGH_SLOT_BASE
+
 /** The channel fields an install reads. */
 export type InstallChannel = Pick<SalesChannel, 'id' | 'name' | 'webStore'>
 

@@ -15,6 +15,21 @@ function assertReadable(brand: Brand, what: string) {
   for (const { on, text, ratio } of pairs(brand.palette)) assert.ok(ratio >= 4.5, `${what}: ${text} on ${on} is ${ratio.toFixed(2)}`)
 }
 
+test('warmer and cooler: never by way of a colour nobody asked for', () => {
+  const toBlue = (hex: string) => hueGap(hex, '#1a6fd1')
+  // An orange with a blue accent: the blue leads. With no cool colour, it takes one.
+  const orange = changeBrand(brandOf(IDEAS[0]!), 'use orange and blue')!.brand
+  assert.ok(toBlue(changeBrand(orange, 'make the colors cooler')!.brand.palette.main) < 40)
+  const warm = changeBrand(brandOf(IDEAS[0]!), 'use orange and yellow')!.brand
+  for (const ask of ['make the colors cooler', 'something for the winter, colder colors']) {
+    const next = changeBrand(warm, ask)!.brand
+    assertReadable(next, ask)
+    assert.ok(toBlue(next.palette.main) < 40, `${ask}: ${colorName(next.palette.main)}`)
+  }
+  const navy = changeBrand(brandOf(IDEAS[0]!), 'use navy and teal')!.brand
+  assert.ok(hueGap(changeBrand(navy, 'warmer')!.brand.palette.main, '#d9622b') < 40)
+})
+
 test('every idea gets a whole, readable brand without the AI', () => {
   for (const idea of IDEAS) {
     for (let index = 0; index < LOOKS.length; index++) {

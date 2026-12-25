@@ -6,6 +6,7 @@ import type { Brand } from './brand.ts'
 import { suggestSet, withoutPhoto, withoutPrice, type CatalogItem, type Currency, type SetIdea } from './catalog.ts'
 import type { Feel, ShopKind } from './looks.ts'
 import type { MadeStoreId } from '../storefront/demoStores/types.ts'
+import { USUAL_LAYOUT, type HomeLayout, type StoreWords } from './home.ts'
 
 /** The three parts of a brief, in order. */
 export const STAGES = ['brand', 'catalog', 'store'] as const
@@ -15,8 +16,8 @@ export type StageState = 'done' | 'now' | 'later'
 /** What Da Vinci can ask for, in the order it asks. Never two at once. */
 export type BrandQuestion = 'goods' | 'name' | 'audience' | 'look' | 'approve'
 export type CatalogQuestion = 'products' | 'prices' | 'stock' | 'photos' | 'set' | 'catalog'
-/** The store is made: whether to open it. */
-export type StoreQuestion = 'launch'
+/** The store is made: whether to open it; and once it is open, what to change. */
+export type StoreQuestion = 'launch' | 'change'
 export type Question = BrandQuestion | CatalogQuestion | StoreQuestion
 
 export interface BriefPhoto {
@@ -39,9 +40,31 @@ export interface Turn {
   brand?: Brand
   /** The store was opened to shoppers with this. */
   opened?: boolean
+  /** The part of the page this changed ("hero"), to bring into view. */
+  at?: string
   /** The catalog as it was when Da Vinci showed it here. */
   catalog?: CatalogItem[]
 }
+
+/** All that decides what the store looks like and sells. The store is built from it, so going back to an earlier one is an undo. */
+export interface StoreCore {
+  brand: Brand
+  catalog: CatalogItem[]
+  currency: Currency
+  words: StoreWords
+  layout: HomeLayout
+}
+
+/** One change to the store, with what it was before. */
+export interface StoreChange {
+  id: string
+  /** What the merchant asked for, in their words: "make it navy and mustard". */
+  asked: string
+  before: StoreCore
+}
+
+/** Changes that can be undone. The oldest goes first. */
+export const MAX_CHANGES = 20
 
 export interface StoreBrief {
   id: string
@@ -81,6 +104,18 @@ export interface StoreBrief {
   store: { channelId: string; madeId: MadeStoreId } | null
   /** The picture at the top of the store, on a brief that comes with one. */
   hero?: string
+  words: StoreWords
+  layout: HomeLayout
+  /** Each product's own number in the store, given once: its address and its orders hang on it. */
+  numbers: Record<string, number>
+  /** What the store beside the conversation is drawn from now. Null until there is a store. */
+  shown: StoreCore | null
+  /** What shoppers have, once the store is open: `shown` as it was last published. */
+  live: StoreCore | null
+  /** Since the store was made, or last published. The newest last. */
+  changes: StoreChange[]
+  /** Words Da Vinci asked for: the place they go ("hero.headline"), or "part" for what a new part is about. */
+  wordsFor?: string | null
   done: Stage[]
   turns: Turn[]
 }
@@ -95,7 +130,28 @@ export function nextQuestion(brief: StoreBrief): Question | null {
   if (brief.brand && !brief.done.includes('brand')) return 'approve'
   if (!brief.done.includes('brand')) return null
   if (!brief.done.includes('catalog')) return nextCatalogQuestion(brief)
-  return brief.done.includes('store') ? null : 'launch'
+  return brief.done.includes('store') ? 'change' : 'launch'
+}
+
+export const coreOf = (brief: Pick<StoreBrief, 'brand' | 'catalog' | 'currency' | 'words' | 'layout'>): StoreCore =>
+  ({ brand: brief.brand!, catalog: brief.catalog, currency: brief.currency, words: brief.words, layout: brief.layout })
+
+const plain = (core: StoreCore) => JSON.stringify([core.brand, core.catalog.map(({ guess: _guess, ...item }) => item), core.currency, core.words, core.layout])
+export const sameCore = (a: StoreCore, b: StoreCore): boolean => plain(a) === plain(b)
+
+/** The store is open and has changes shoppers do not see yet. */
+export const hasDraft = (brief: Pick<StoreBrief, 'live' | 'shown'>): boolean => !!brief.live && !!brief.shown && !sameCore(brief.live, brief.shown)
+
+/** What a new brief has of a store: nothing yet. */
+export const NO_STORE_YET: Pick<StoreBrief, 'store' | 'words' | 'layout' | 'numbers' | 'shown' | 'live' | 'changes'> =
+  { store: null, words: {}, layout: USUAL_LAYOUT, numbers: {}, shown: null, live: null, changes: [] }
+
+/** The numbers with one for every product that has a price: the next free one for a new product, never one used before. */
+export function numbered(catalog: readonly CatalogItem[], numbers: Readonly<Record<string, number>>): Record<string, number> {
+  const next = { ...numbers }
+  let last = Math.max(0, ...Object.values(next))
+  for (const item of catalog) if (item.price !== null) next[item.id] ??= ++last
+  return next
 }
 
 /** What the catalog still needs: the products, their prices, a count, photos, and then one set to offer. */

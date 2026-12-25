@@ -111,6 +111,21 @@ function lean(hex: string, toward: number): string {
   return shift(hex, { hue: Math.sign(way) * Math.min(Math.abs(way), Math.max(18, Math.abs(way) * 0.3)) })
 }
 
+const hueOf = (hex: string): number => (hexToHsl(hex)?.[0] ?? 0) * 360
+const isWarm = (hex: string): boolean => hueOf(hex) < 75 || hueOf(hex) > 325
+const isCool = (hex: string): boolean => hueOf(hex) > 160 && hueOf(hex) < 265
+
+/**
+ * The two leading colours, warmer or cooler. A colour of the other camp is not turned towards it: from
+ * orange to blue the short way goes through pink. The brand's own accent leads when it is what was asked
+ * for; otherwise the main colour takes a hue that is.
+ */
+function temper(main: string, pop: string, warm: boolean): [string, string] {
+  const toward = warm ? 22 : 210
+  if (!(warm ? isCool(main) : isWarm(main))) return [lean(main, toward), pop]
+  return (warm ? isWarm(pop) : isCool(pop)) ? [pop, main] : [shift(main, { hue: toward - hueOf(main) }), pop]
+}
+
 const SERIFS = ['Fraunces', 'Source Serif 4', 'Instrument Serif', 'Georgia']
 
 /** What the merchant asked to change, done; null when nothing in the message could be followed. */
@@ -161,7 +176,7 @@ export function changeBrand(brand: Brand, text: string): { brand: Brand; said: s
   } else if (/\b(warmer|cooler|colder)\b/i.test(words)) {
     const warm = /\bwarmer\b/i.test(words)
     const { main, pop } = next.palette
-    next = { ...next, palette: paletteFrom(lean(main, warm ? 22 : 218), pop) }
+    next = { ...next, palette: paletteFrom(...temper(main, pop, warm)) }
     said.push(`the colors are ${warm ? 'warmer' : 'cooler'}`)
   } else {
     const feel = feelIn(words)

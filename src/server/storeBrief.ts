@@ -1,12 +1,13 @@
-// Server-only: what the AI adds to a store Da Vinci is making. Three tasks, each with its own
+// Server-only: what the AI adds to a store Da Vinci is making. Four tasks, each with its own
 // answer shape: `idea` reads the merchant's first message, `brand` draws the look (or changes
-// the one there is), `catalog` writes about the products and follows what the rules could not. Imported ONLY by the Vercel function (api/store-brief.ts) and the Vite dev
+// the one there is), `catalog` writes about the products and follows what the rules could not, `edit`
+// reads a change to the page asked for in free words. Imported ONLY by the Vercel function (api/store-brief.ts) and the Vite dev
 // middleware, like gemini.ts, whose request and errors it shares. The answer is passed on as the
 // model gave it: the app checks every field before it uses one (src/storeMaker/aiAnswers.ts).
 
 import { askModel, DEFAULT_MODEL, GeminiError } from './gemini.js'
 
-export type StoreBriefTask = 'idea' | 'brand' | 'catalog'
+export type StoreBriefTask = 'idea' | 'brand' | 'catalog' | 'edit'
 
 // The app's own lists, written out so this module stays free of app imports. tests/store-maker holds them equal.
 export const KIND_IDS = ['ceramics', 'candles', 'drinks', 'coffee', 'food', 'sweets', 'beauty', 'wellness', 'clothing', 'jewellery', 'pets', 'plants', 'kids', 'home', 'stationery', 'sport', 'tech', 'art', 'general']
@@ -95,6 +96,41 @@ You keep the product list of this shop. "products" is the list as it is, "messag
       required: ['products'],
     },
   },
+  edit: {
+    tokens: 700,
+    temperature: 0.5,
+    instruction: `${RULES}
+The shop has a store. The merchant asks for a change to it in "message". Say what the change is.
+- "about": "page" when it is about words on the home page or its parts (adding, removing, moving one). "brand" when it is about colors, lettering, the look or the shop's name. "products" when it is about what is sold, prices, stock or a product's description. "other" for anything else.
+- "edits": only for "page": the changes, at most four, in order. Use only parts in "page" (by "key") and places in "words" (by name). Change nothing the message does not ask for.
+  - do "words": new text for one "place". If the message gives the words, use them exactly. If it asks for something shorter, warmer and so on, write it in the shop's "voice", keeping the meaning. A headline has at most eight words, a button at most three.
+  - do "add": a new part. "kind" is "story" (a picture beside a heading and text), "text" (a heading and text), "questions", "promises" or "newsletter". For a story or text write "title" (at most six words) and "text" (one to three short sentences) only from what the merchant said here: say it well, and stop there. Never add a fact, date, place, person or number of your own, nor what it is good for: not "better", "stronger" or "lasts longer" unless the merchant said so.
+  - do "remove", "show" (bring back a removed part) or "move" a "part". For a move, "to" is "top", "bottom", "up" or "down", or "before"/"after" with the "other" part.
+  - Leave every field that does not apply as an empty string.
+- If "place" is given, the message is about that place.
+- Reviews, ratings or what customers say must come from real customers: make no edit for them, and set "missing" to "customer reviews".
+- "missing": when the merchant asks for a feature none of this can make (a booking page, a blog, a map, a chat, a quiz), name it in at most four words with its article, such as "a booking page"; otherwise "none".`,
+    schema: {
+      type: 'object',
+      properties: {
+        about: { type: 'string', enum: ['page', 'brand', 'products', 'other'] },
+        edits: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              do: { type: 'string', enum: ['words', 'add', 'remove', 'show', 'move'] }, place: text('A place from "words".'), part: text('A part’s key.'),
+              kind: { type: 'string', enum: ['story', 'text', 'questions', 'promises', 'newsletter', 'none'] }, title: text('A new part’s title.'), text: text('The new words.'),
+              to: { type: 'string', enum: ['top', 'bottom', 'up', 'down', 'before', 'after', 'none'] }, other: text('The part it goes before or after.'),
+            },
+            required: ['do', 'place', 'part', 'kind', 'title', 'text', 'to', 'other'],
+          },
+        },
+        missing: text('A feature that cannot be made, or "none".'),
+      },
+      required: ['about', 'edits', 'missing'],
+    },
+  },
 }
 
 /** The brief as it is sent: small, and never the photos themselves. */
@@ -102,7 +138,7 @@ const MAX_INPUT = 6000
 
 export async function answerStoreBrief(task: unknown, input: unknown, opts: { apiKey: string | undefined; model?: string }): Promise<Record<string, unknown>> {
   if (!opts.apiKey) throw new GeminiError(503, 'Gemini not configured (missing GEMINI_API_KEY)')
-  if (task !== 'idea' && task !== 'brand' && task !== 'catalog') throw new GeminiError(400, 'Unknown task')
+  if (task !== 'idea' && task !== 'brand' && task !== 'catalog' && task !== 'edit') throw new GeminiError(400, 'Unknown task')
   const brief = input && typeof input === 'object' ? JSON.stringify(input) : ''
   if (brief.length < 3 || brief.length > MAX_INPUT) throw new GeminiError(400, 'Nothing to read, or too much')
   const { instruction, schema, tokens, temperature } = TASKS[task]

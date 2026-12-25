@@ -11,6 +11,7 @@ import { madeBlueprint } from './blueprint.ts'
 import type { Brand } from './brand.ts'
 import type { BriefPhoto } from './brief.ts'
 import type { CatalogItem, Currency } from './catalog.ts'
+import type { HomeLayout, StoreWords } from './home.ts'
 import type { ShopKind } from './looks.ts'
 import type { DemoStoreBlueprint, MadeStoreId } from '../storefront/demoStores/types.ts'
 
@@ -28,15 +29,18 @@ export interface MadeStore {
   catalog: CatalogItem[]
   currency: Currency
   photos: BriefPhoto[]
+  /** Absent on a store made before they could be changed: Da Vinci's words, the usual order, numbers in the catalog's order. */
+  words?: StoreWords
+  layout?: HomeLayout
+  numbers?: Record<string, number>
+  /** The ways to pay, for an answer that names them. */
+  payments?: string[]
   /** The picture at the top of the home page. Absent: the first product's photo, or the products drawn together. */
   hero?: string
 }
 
 export const MADE_INDEX_KEY = 'mp.store-maker.made.v1'
 export const madeKey = (id: MadeStoreId): string => `${MADE_INDEX_KEY}:${id}`
-
-/** What a storefront in Da Vinci's frame tells the page around it, once it is drawn. */
-export const STORE_SHOWN = 'mp-store-shown'
 
 export const isMadeId = (id: unknown): id is MadeStoreId => typeof id === 'string' && /^made-[a-z0-9_-]{4,40}$/i.test(id)
 

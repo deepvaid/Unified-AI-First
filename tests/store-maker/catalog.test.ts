@@ -163,6 +163,13 @@ test('the AI may give Da Vinci’s own start the name the merchant used', () => 
   assert.equal(kept!.name, 'Soy Candle', 'a name nobody said is not taken')
 })
 
+test('a drawing the AI chose stays when another product comes in', () => {
+  const by = (list: CatalogItem[], art: string, message: string) => mergeCatalog(list, { products: list.map((item) => ({ id: item.id, name: item.name, price: 0, stock: 0, description: 'Long matches for your candles.', art })) }, { message, own: message, kind: 'candles', id: () => 'n1' })
+  const [first] = by(one('matches', 'candles'), 'tag', 'matches are $6')
+  assert.equal(first!.art, 'tag')
+  assert.equal(by([first!], 'box', 'put in a diffuser')[0]!.art, 'tag')
+})
+
 test('every product has a drawing: whole, in the brand’s colors, and the same each time', () => {
   for (const shape of ART_SHAPES) {
     LOOKS.forEach((look, index) => {

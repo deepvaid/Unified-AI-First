@@ -30,7 +30,7 @@ import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { joinList } from '@/maropay/readiness'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
+import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor, isStoreBlockId } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { packedLine } from '@/subscriptions/orders'
@@ -1088,7 +1088,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     homeBlueprintOf(channelId)?.homeChannel.name ?? useSalesChannelsStore().channels.find((channel) => channel.id === channelId)?.name
 
   function setChannelProducts(channelId: string, list: Product[]): void {
-    products.value = withChannelProducts(products.value, channelId, list, seededIds.get(channelId) ?? new Set<number>(), () => storeName(channelId))
+    // What Da Vinci added to a store it made keeps its place among the store's own, as saved.
+    const own = new Set([...(seededIds.get(channelId) ?? []), ...list.map((p) => p.id).filter(isStoreBlockId)])
+    products.value = withChannelProducts(products.value, channelId, list, own, () => storeName(channelId))
   }
 
   /**
@@ -1301,6 +1303,28 @@ export const useCommerceStore = defineStore('commerce', () => {
   function saveProductForm(id: number, input: ProductDraftInput, actor: string): void {
     const product = products.value.find((p) => p.id === id)
     if (product) squareStock(product, () => updateProductDraft(id, input), actor)
+  }
+
+  /**
+   * What a store sells, changed in one go (Da Vinci's Publish): `next` is the store's whole list, in
+   * order. A changed product is saved as its form saves it, so its stock history says who did it.
+   */
+  function changeStoreProducts(channelId: string, next: readonly Omit<Product, 'status'>[], actor: string): void {
+    const own = products.value.filter(inChannel(channelId))
+    const rows = next.map((row): Product => {
+      const now: Product = { ...row, status: stockStatus(row.inventory) }
+      const product = own.find((p) => p.id === row.id)
+      if (!product) {
+        forgetStock(now)
+        return now
+      }
+      if (JSON.stringify(product) !== JSON.stringify(now)) squareStock(product, () => Object.assign(product, now), actor)
+      return product
+    })
+    const at = products.value.findIndex(inChannel(channelId))
+    const others = products.value.filter((p) => !own.includes(p))
+    const start = at < 0 ? others.length : products.value.slice(0, at).filter((p) => !own.includes(p)).length
+    products.value = [...others.slice(0, start), ...rows, ...others.slice(start)]
   }
 
   function deleteProduct(id: number): void {
@@ -2627,7 +2651,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     ...stock,
-    nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
+    nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, changeStoreProducts, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,
     inventoryImports,

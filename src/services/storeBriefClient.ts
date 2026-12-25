@@ -5,7 +5,7 @@
 
 const TIMEOUT_MS = 9_500
 
-export async function askStoreBrief(task: 'idea' | 'brand' | 'catalog', input: Record<string, unknown>): Promise<unknown> {
+export async function askStoreBrief(task: 'idea' | 'brand' | 'catalog' | 'edit', input: Record<string, unknown>): Promise<unknown> {
   try {
     const resp = await fetch('/api/store-brief', {
       method: 'POST',

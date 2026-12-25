@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { STAGES, stageState, type Stage, type StageState, type StoreBrief } from '@/storeMaker/brief'
+import { STAGES, hasDraft, stageState, type Stage, type StageState, type StoreBrief } from '@/storeMaker/brief'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import DvBrandCard from './DvBrandCard.vue'
 import DvStoreCatalog from './DvStoreCatalog.vue'
@@ -73,7 +73,7 @@ const facts = computed(() => [
             </ul>
           </template>
           <DvStoreCatalog v-else-if="step.stage === 'catalog' && step.state !== 'later' && brief.catalog.length && brief.brand" size="sm" :items="brief.catalog" :photos="brief.photos" :brand="brief.brand" :currency="brief.currency" :editable="editable" @edit="emit('editProduct', $event)" />
-          <p v-else class="dv-store-brief__waiting">{{ step.stage === 'store' && brief.store ? (step.state === 'done' ? 'Open to shoppers.' : 'Made from your brand and your catalog. Not open yet.') : WAITING[step.stage] }}</p>
+          <p v-else class="dv-store-brief__waiting">{{ step.stage === 'store' && brief.store ? (step.state === 'done' ? (hasDraft(brief) ? 'Open to shoppers, with changes they see when you publish.' : 'Open to shoppers.') : 'Made from your brand and your catalog. Not open yet.') : WAITING[step.stage] }}</p>
         </div>
       </li>
     </ol>
