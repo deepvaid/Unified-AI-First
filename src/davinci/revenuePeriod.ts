@@ -3,7 +3,7 @@
 // `node --test` (tests/davinci/revenuePeriod.test.ts). Every question used to be answered for the last
 // 7 days, whatever it asked.
 
-import { isoDate, windowsIn, type DescribedWindow } from '../segments/describedDates.ts'
+import { MONTH, isoDate, windowsIn, type DescribedWindow } from '../segments/describedDates.ts'
 import { addDays, shortDate } from '../stores/dashboards/period.ts'
 import type { DashboardDatePreset, DashboardFilterState } from '../stores/dashboards/types.ts'
 
@@ -11,6 +11,8 @@ export interface RevenuePeriod {
   /** "last month", "in November", "in the last 7 days": as the answer says it. */
   phrase: string
   filters: DashboardFilterState
+  /** The other dates of a comparison ("this month compared to last month"). */
+  against?: RevenuePeriod
   /** Dates the question names that are not understood ("last summer"): the answer says so, and is not for them. */
   unread?: string
 }
@@ -48,7 +50,7 @@ const latest = (month: number, day: number, now: Date) => new Date(now.getFullYe
 /** Dates that need a word of the question to be read. In this order: "last Friday" before "Friday". */
 const WORKED_OUT: [RegExp, (match: RegExpExecArray, now: Date) => RevenuePeriod | null][] = [
   [/\b(?:(last|past|previous) |(?:this |over )?(?:the )?)weekend\b/, (m, now) => weekend(now, !!m[1])],
-  [new RegExp(`\\b(?:on |last |this )?(${WEEKDAYS.join('|')})\\b`), (m, now) => {
+  [new RegExp(`(?<!black |cyber |good )\\b(?:on |last |this )?(?<!black |cyber |good )(${WEEKDAYS.join('|')})\\b`), (m, now) => {
     const back = (now.getDay() - WEEKDAYS.indexOf(m[1]!) + 7) % 7
     const day = addDays(now, -(back || (/^last/.test(m[0]) ? 7 : 0)))
     return oneDay(day, now, `on ${m[1]![0]!.toUpperCase()}${m[1]!.slice(1)}, ${dayName(day, now)}`)
@@ -81,6 +83,7 @@ export const NAMES_DATES = new RegExp(
 
 /** Calendar names. The rest ("the last 30 days", "in November") are read as a segment's description is. */
 const NAMED: [RegExp, (now: Date) => RevenuePeriod][] = [
+  [/\b(?:this|current) week\b/, () => preset('in the last 7 days', 'last_7_days')],
   [/\bblack friday\b|\bcyber monday\b|\bbfcm\b/, () => preset('from Black Friday to Cyber Monday', 'black_friday_cyber_monday')],
   [/\btoday\b/, () => preset('today', 'today')],
   [/\byesterday\b/, () => preset('yesterday', 'yesterday')],
@@ -118,21 +121,39 @@ function fromWindow(w: DescribedWindow, now: Date): RevenuePeriod | null {
   }
 }
 
+const COMPARES = /\b(?:compared?|comparing|comparison|vs\.?|versus|against|than|difference between)\b/
+
+/** Every period a question names, in the order it names them. */
+function periodsIn(t: string, now: Date): RevenuePeriod[] {
+  const found: { from: number; to: number; period: RevenuePeriod }[] = []
+  const add = (from: number, length: number, period: RevenuePeriod | null) => {
+    if (period && !found.some((other) => from < other.to && other.from < from + length)) found.push({ from, to: from + length, period })
+  }
+  for (const [pattern, period] of WORKED_OUT) {
+    const match = pattern.exec(t)
+    if (match) add(match.index, match[0].length, period(match, now))
+  }
+  for (const [pattern, period] of NAMED) {
+    const match = pattern.exec(t)
+    if (match) add(match.index, match[0].length, period(now))
+  }
+  // The rest ("the last 30 days", "in November") are read as a segment's description is.
+  for (const window of windowsIn(t, now)) add(window.start, window.end - window.start, fromWindow(window, now))
+  // "October and November": the preposition is said once, or not at all.
+  if (COMPARES.test(t)) for (const match of t.matchAll(new RegExp(`\\b${MONTH}(?: 20\\d\\d)?`, 'g'))) {
+    const [window] = windowsIn(`in ${match[0]}`, now)
+    if (window) add(match.index, match[0].length, fromWindow(window, now))
+  }
+  return found.sort((a, b) => a.from - b.from).map(({ period }) => period)
+}
+
 /** The period a question names, the first one when it names two; the last 7 days when it names none. */
 export function revenuePeriod(text: string, now: Date = new Date()): RevenuePeriod {
   const t = text.toLowerCase().replace(/\s+/g, ' ')
-  const worked = WORKED_OUT.map(([pattern, period]) => ({ match: pattern.exec(t), period })).filter((w) => w.match).sort((a, b) => a.match!.index - b.match!.index)
-  const named = NAMED.map(([pattern, period]) => ({ at: t.search(pattern), period })).filter((n) => n.at >= 0).sort((a, b) => a.at - b.at)[0]
-  for (const { match, period } of worked) {
-    if (named && named.at < match!.index) break
-    const read = period(match!, now)
-    if (read) return read
-  }
-  if (named) return named.period(now)
-  for (const window of windowsIn(t, now)) {
-    const period = fromWindow(window, now)
-    if (period) return period
-  }
+  const [first, second] = periodsIn(t, now)
+  // "This week compared to last week" is what the answer for this week says anyway: against the 7 days before.
+  const weeks = first?.filters.rangePreset === 'last_7_days' && second?.phrase === 'last week'
+  if (first) return second && COMPARES.test(t) && second.phrase !== first.phrase && !weeks ? { ...first, against: second } : first
   const unread = UNREAD.exec(t)?.[0]
   return { ...preset('in the last 7 days', 'last_7_days'), ...(unread ? { unread } : {}) }
 }

@@ -13,7 +13,7 @@ import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } fr
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { BUSINESS } from '@/business/profile'
 import { describeModel, type SegmentBuilderModel } from '@/segments/model'
-import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupDays, groupValues, startOfDay } from '@/stores/dashboards/period'
+import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupValues, startOfDay } from '@/stores/dashboards/period'
 import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
 import { templateById } from '@/stores/journeyFlowData'
@@ -22,7 +22,8 @@ import { parseLocalDateKey } from '@/utils/localDate'
 import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
 import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
 import { displayName, matchProductName } from '@/davinci/productMatch'
-import { revenuePeriod } from '@/davinci/revenuePeriod'
+import { chartPoints } from '@/davinci/revenueChart'
+import { revenuePeriod, type RevenuePeriod } from '@/davinci/revenuePeriod'
 import { revenueSource } from '@/davinci/revenueSource'
 import { isoDate } from '@/segments/describedDates'
 import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
@@ -348,12 +349,17 @@ export function useDaVinciIntents() {
       const summary = placeById('analytics/sales-summary')!
       return answer(`I count revenue by where an order was placed, not by what brought the shopper. Sales Summary splits it by source, ${source.elsewhere} included.`, { cards: [placeCard([summary])] })
     }
-    const { phrase, filters, unread } = revenuePeriod(text, now)
+    const named = revenuePeriod(text, now)
+    // "October and November compared": told from the later one, whichever was said first.
+    const starts = (period: RevenuePeriod) => getDateWindow(period.filters, now).currentStart
+    const later = named.against && starts(named.against) > starts(named)
+    const { phrase, filters, unread } = later ? named.against! : named
+    const other = later ? named : named.against
     if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
     const counted = source.counts ? commerce.orders.filter((order) => source.counts!(order.salesChannel)) : commerce.orders
     if (source.counts && !counted.length) return answer(`There are no orders ${source.phrase} in this account.`)
     const asked = getDateWindow(filters, now)
-    const isWeek = filters.rangePreset === 'last_7_days'
+    const isWeek = filters.rangePreset === 'last_7_days' && !other
     const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
     const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     if (asked.currentStart > now) return answer(`There is no revenue ${phrase} yet: those dates are still to come.`)
@@ -377,7 +383,10 @@ export function useDaVinciIntents() {
       return { orders: orders.length, revenue: sumTotal(orders), daily: [...daily.values()] }
     }
     const current = read(window.currentStart, window.currentEnd)
-    const before = canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
+    const against = other && getDateWindow(other.filters, now)
+    if (against && against.currentStart < firstDay) return answer(`Your orders here go back to ${since}, so I can’t compare with revenue ${other!.phrase}.`)
+    const before = against ? read(against.currentStart, against.currentEnd)
+      : canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
     const previous = before?.revenue ? before : null
     const aov = (period: typeof current) => (period.orders ? period.revenue / period.orders : 0)
 
@@ -396,24 +405,28 @@ export function useDaVinciIntents() {
     const revenueChange = pct(current.revenue, previous?.revenue ?? 0)
     const direction = revenueChange >= 0 ? 'up' : 'down'
     const span = dateSpan(window.currentStart, window.currentEnd)
-    const compared = comparedWith(filters, window)
-    const against = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
+    const compared = other ? { long: other.phrase.replace(/^(?:in|on) (?:the )?/, '') } : comparedWith(filters, window)
+    const than = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
     const orders = `${count(current.orders)} ${current.orders === 1 ? 'order' : 'orders'}`
     // The dates beside a name for them: "last month (Nov 1–30)", but not "on Dec 5 (Dec 5)".
     const dated = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${span})`
     const partly = cut ? ` Your orders here go back to ${since}, so it is counted from then.` : ''
 
+    /** A week beside a year: both are told, and no percentage or second line makes them look alike. */
+    const uneven = !!against && Math.abs(against.days - window.days) > 3
+    const capital = (words: string) => words.replace(/^./, (letter) => letter.toUpperCase())
+
     // Each day of this week beside the same weekday a week earlier; a longer period in weeks or months.
-    const { labels, groups } = groupDays(window, window.days <= 31 ? 'daily' : window.days <= 120 ? 'weekly' : 'monthly')
+    const { labels, groups, by } = chartPoints(window)
     const chart: DvCardDescriptor = {
       type: 'chart',
       props: {
         title: `Revenue${from} · ${isWeek ? 'last 7 days' : phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
-        subtitle: `${money(current.revenue)} total${previous ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
+        subtitle: `${money(current.revenue)} total${by && ` ${by}`}${previous && !uneven ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
         labels: isWeek ? groups.map(({ from }) => addDays(window.currentStart, from).toLocaleDateString('en-US', { weekday: 'short' })) : labels,
         series: [
           { name: 'Revenue', data: groupValues(current.daily, groups).map(Math.round) },
-          ...(previous ? [{ name: isWeek ? 'Previous 7 days' : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
+          ...(previous && !uneven ? [{ name: isWeek ? 'Previous 7 days' : other ? capital(compared.long) : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
         ],
         unit: 'currency',
         // The dashboard's widget counts every channel, so a chart of one is not offered as that widget.
@@ -422,19 +435,20 @@ export function useDaVinciIntents() {
     }
 
     const is = window.currentEnd >= now ? 'is' : 'was'
-    const change = previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${isWeek ? 'the week before' : against}` : ''
+    const change = previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${isWeek ? 'the week before' : than}` : ''
     // What was asked for comes first: orders, or the average order value, with the revenue behind it.
     const focus = /\b(?:how many|number of)\b.*\borders?\b/i.test(text) ? 'orders' : /\b(?:aov|average order value|average order)\b/i.test(text) ? 'average' : 'revenue'
     const plain = isWeek && !source.counts && previous && focus === 'revenue'
     const reply = plain
       ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
+      : other && previous ? `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}. ${capital(other.phrase)} it was ${money(previous.revenue)} across ${count(previous.orders)}${uneven ? '' : `, so it is ${direction} ${Math.abs(revenueChange).toFixed(1)}%`}.${partly}`
       : focus === 'orders' ? `You had ${orders}${from} ${dated}, worth ${money(current.revenue)}.${partly}`
         : focus === 'average' ? `The average order${from} ${dated} ${is} ${money(aov(current))}: ${money(current.revenue)} across ${orders}.${partly}`
           : `Revenue${from} ${dated} ${is} ${money(current.revenue)} across ${orders}${change}.${partly}`
 
     return answer(reply, {
       // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
-      speech: !plain ? (focus === 'revenue' ? `Revenue${from} ${phrase} ${is} ${money(current.revenue)}, across ${orders}.` : reply.replace(` (${span})`, ''))
+      speech: !plain ? (focus === 'revenue' && !other ? `Revenue${from} ${phrase} ${is} ${money(current.revenue)}, across ${orders}.` : reply.replace(` (${span})`, ''))
         : Math.round(revenueChange) === 0
           ? `Revenue is about level with last week — ${money(current.revenue)}, across ${orders}.`
           : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(current.revenue)}, across ${orders}.`,
@@ -443,9 +457,9 @@ export function useDaVinciIntents() {
           type: 'kpis',
           props: {
             kpis: [
-              { label: 'Revenue', value: money(current.revenue), ...trend(current.revenue, previous?.revenue), icon: 'dollar-sign' },
-              { label: 'Orders', value: count(current.orders), ...trend(current.orders, previous?.orders), icon: 'shopping-cart' },
-              { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous ? aov(previous) : undefined), icon: 'receipt' },
+              { label: 'Revenue', value: money(current.revenue), ...trend(current.revenue, uneven ? undefined : previous?.revenue), icon: 'dollar-sign' },
+              { label: 'Orders', value: count(current.orders), ...trend(current.orders, uneven ? undefined : previous?.orders), icon: 'shopping-cart' },
+              { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous && !uneven ? aov(previous) : undefined), icon: 'receipt' },
             ],
           },
         },

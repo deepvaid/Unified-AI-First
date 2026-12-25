@@ -74,3 +74,14 @@ test('a time of the year it does not know is named, not quietly answered for ano
   assert.equal(revenuePeriod('revenue this week', NOW).unread, undefined)
   assert.equal(revenuePeriod('sales in 13/45', NOW).unread, undefined)
 })
+
+test('a comparison names both of its periods, and the first one is this week when it says so', () => {
+  const pair = (text: string) => { const period = revenuePeriod(text, NOW); return [period.phrase, period.against?.phrase ?? null] }
+  assert.deepEqual(pair("How's revenue this week compared to last week?"), ['in the last 7 days', null])
+  assert.deepEqual(pair('Compare sales in October and November'), ['in October', 'in November'])
+  assert.deepEqual(pair('revenue this month vs last month'), ['this month so far', 'last month'])
+  assert.deepEqual(pair('Compare revenue on Black Friday with last weekend'), ['from Black Friday to Cyber Monday', 'last weekend'])
+  // Two dates without a comparison are one period, or the first of them.
+  assert.deepEqual(pair('Revenue between December 1 and December 10'), ['from Dec 1 to Dec 10', null])
+  assert.deepEqual(pair("How's revenue this week?"), ['in the last 7 days', null])
+})

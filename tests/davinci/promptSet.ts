@@ -75,6 +75,8 @@ const business = list('business', [
   revenue('Sales in the last 24 hours', '2026-12-24', '2026-12-24'),
   revenue('Sales last two weeks', '2026-12-11', '2026-12-24'),
   revenue("What's my average order value this month?", '2026-12-01', '2026-12-24'),
+  { say: "How's revenue this week compared to last week?", expect: { lane: 'revenue', days: ['2026-12-18', '2026-12-24'], says: [/down 1\.0% on the week before/] } },
+  { say: 'Compare sales in October and November', expect: { lane: 'revenue', says: [/October/, /November/, /\$499,521/] } },
   { say: 'Revenue in 2019', expect: { lane: 'revenue', says: [/go back to|before|no orders|don(?:'|’)?t have/i], never: [/last 7 days/i] } },
   { say: 'Sales next month', expect: { lane: ['revenue', 'advisor'], says: [/still to come|can(?:'|’)?t|not happened|forecast|predict/i], never: [/last 7 days/i] } },
   { say: 'How are my Amazon sales?', expect: { lane: ['revenue', 'advisor'], facts: ['amazonRevenue'], never: [/^Revenue is (?:up|down)/i] } },
