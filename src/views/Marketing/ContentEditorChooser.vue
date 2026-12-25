@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useContentStore, type ContentEditorType } from '@/stores/useContent'
+import { useContentStore, type ContentEditorType, type ContentItem } from '@/stores/useContent'
+import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useToast } from '@/composables/useToast'
+import { formatAgo } from '@/composables/useRelativeTime'
+import { hasResults } from '@/marketing/campaignRules'
+import { formatCurrency } from '@/utils/formatCurrency'
+import EmailThumb from '@/components/marketing/EmailThumb.vue'
+import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
 
 /**
  * Select Builder. Rebuilt from UAT `/contents/select` (4 options, creates
@@ -19,6 +26,7 @@ import MpOptionCard from '@/components/MpOptionCard.vue'
 const route = useRoute()
 const router = useRouter()
 const store = useContentStore()
+const campaigns = useCampaignsStore()
 const toast = useToast()
 
 const accountId = computed(() => String(route.params.accountId))
@@ -67,7 +75,31 @@ function choose(choice: EditorChoice) {
   const name = mode.value === 'template' ? 'Untitled template' : 'Untitled content'
   const item = store.createContent(name, choice.type)
   toast.success(`New ${mode.value} started in ${choice.type}`)
-  router.push({ name: 'EmailContentEditor', params: { accountId: accountId.value, id: String(item.id) } })
+  router.push(editorOf(item))
+}
+
+// Under the builders: what someone who came here may want instead of a blank email. A template starts
+// from its layout, so the template chooser has none of this.
+const editorOf = (item: ContentItem) => ({ name: 'EmailContentEditor', params: { accountId: accountId.value, id: String(item.id) } })
+const latest = computed(() => (mode.value === 'content' ? [...store.activeItems].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3) : []))
+
+/** The emails behind the campaigns that earned the most, each with its best campaign. */
+const best = computed(() => {
+  if (mode.value !== 'content') return []
+  const rows = new Map<number, { item: ContentItem; revenue: number }>()
+  for (const campaign of campaigns.campaigns.filter((c) => hasResults(c) && c.metrics.revenue > 0).sort((a, b) => b.metrics.revenue - a.metrics.revenue)) {
+    // An A/B test's revenue belongs to no one of its emails.
+    const [item, ...others] = store.emailsOf(campaign)
+    if (item && !others.length && !item.archived && !rows.has(item.id)) rows.set(item.id, { item, revenue: campaign.metrics.revenue })
+  }
+  return [...rows.values()].slice(0, 3)
+})
+
+function duplicate(item: ContentItem) {
+  const copy = store.cloneContent(item.id)
+  if (!copy) return
+  toast.success(`"${copy.name}" created`)
+  router.push(editorOf(copy))
 }
 </script>
 
@@ -92,10 +124,33 @@ function choose(choice: EditorChoice) {
         @click="choose(choice)"
       />
     </div>
+
+    <div v-if="latest.length || best.length" class="cec-instead">
+      <MpWidgetCard v-if="latest.length" title="Carry on with an email">
+        <MpListRow v-for="item in latest" :key="item.id" variant="divided" :to="editorOf(item)" :title="item.name" :subtitle="`Edited ${formatAgo(item.updatedAt)}`">
+          <template #lead><EmailThumb size="sm" :blocks="item.blocks" /></template>
+        </MpListRow>
+      </MpWidgetCard>
+      <MpWidgetCard v-if="best.length" title="Start from one that sold">
+        <MpListRow
+          v-for="{ item, revenue } in best"
+          :key="item.id"
+          variant="divided"
+          :to="{ name: 'EmailContentPreview', params: { accountId, id: String(item.id) } }"
+          :title="item.name"
+          :subtitle="`${formatCurrency(revenue)} from one campaign`"
+        >
+          <template #lead><EmailThumb size="sm" :blocks="item.blocks" /></template>
+          <template #actions>
+            <v-btn variant="outlined" size="small" prepend-icon="copy" class="text-none" :aria-label="`Duplicate ${item.name}`" @click="duplicate(item)">Duplicate</v-btn>
+          </template>
+        </MpListRow>
+      </MpWidgetCard>
+    </div>
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .cec-page {
   max-width: var(--mp-layout-contentMaxWidth);
 }
@@ -104,5 +159,17 @@ function choose(choice: EditorChoice) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: var(--mp-space-20);
+}
+
+.cec-instead {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mp-space-20);
+}
+
+@media (max-width: $mp-layout-breakpointCompact) {
+  .cec-instead {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>
