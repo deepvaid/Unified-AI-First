@@ -5980,7 +5980,7 @@ Left for a decision: a member is not shown the keys or the users (the proposal s
 
 ## Da Vinci: what using it live showed — 2026-12-25
 
-After the round above went live, people used it the way a merchant would. Each point has tests in `tests/davinci/`
+After the round above went live, reviewers used it the way a merchant would. Each point has tests in `tests/davinci/`
 (`asAsked`, `figureScope`, `jobs`, `revenuePeriod`) or a case in `scripts/bug-hunt/davinci/behaviours.mjs`.
 
 - **A figure says what it covers** (`figureScope.ts`, `beyondTotal`): a part of the business a total cannot be split by is
