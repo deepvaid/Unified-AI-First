@@ -5,7 +5,6 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
-import MpFormSection from '@/components/MpFormSection.vue'
 import { buildDraftPreviewWidget } from '@/components/dashboards/wizard/buildPreviewWidget'
 import { optionFor, optionsForMetric } from '@/davinci/widgetRequest'
 import { getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
@@ -90,8 +89,7 @@ function close() {
     v-model="localOpen"
     size="md"
     title="Refine draft"
-    subtitle="Rename it or pick how it’s drawn — the preview uses your live data."
-    icon="sparkles"
+    subtitle="Name it and choose how it is drawn."
   >
     <div class="dv-refine__cols">
       <MpFormGrid>
@@ -104,8 +102,8 @@ function close() {
           @keydown.enter.prevent="handleApply"
         />
 
-        <MpFormField label="Visualisation">
-          <div v-if="options.length > 1" class="dv-refine__tiles" role="group" aria-label="Visualisation">
+        <MpFormField v-if="options.length > 1" label="Chart type">
+          <div class="dv-refine__tiles" role="group" aria-label="Chart type">
             <button
               v-for="option in options"
               :key="option.key"
@@ -119,22 +117,14 @@ function close() {
               <span class="dv-refine__tile-label">{{ option.label }}</span>
             </button>
           </div>
-          <div v-else class="dv-refine__static">
-            <v-icon size="16">{{ selected.icon }}</v-icon>
-            <span>{{ selected.label }} — the only view {{ metric?.label ?? 'this metric' }} has</span>
-          </div>
         </MpFormField>
 
-        <MpFormField label="Source">
-          <div class="dv-refine__source">
-            <v-icon color="primary" size="16">database</v-icon>
-            <span>{{ sourceLabel }}</span>
-          </div>
-        </MpFormField>
+        <p class="dv-refine__source">
+          {{ sourceLabel }}<template v-if="options.length < 2">. Shown only as a {{ selected.noun }}.</template>
+        </p>
       </MpFormGrid>
 
       <div class="dv-refine__preview">
-        <MpFormSection title="Preview" />
         <div class="dv-refine__frame" :class="{ 'dv-refine__frame--kpi': selected.type === 'kpi' }">
           <!-- Keyed by view: switching tiles remounts the card instead of changing a live chart's props. -->
           <DashboardWidgetCard
@@ -168,6 +158,7 @@ function close() {
 .dv-refine__cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: start;
   gap: var(--mp-component-card-padding);
 }
 
@@ -222,16 +213,11 @@ function close() {
   text-align: center;
 }
 
-.dv-refine__static,
 .dv-refine__source {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  padding: var(--mp-space-8) var(--mp-space-12);
-  background: rgb(var(--v-theme-surface-variant));
-  border-radius: var(--mp-radius-10);
+  margin: 0;
   font-size: var(--mp-fontSize-13);
-  color: rgb(var(--v-theme-on-surface));
+  line-height: var(--mp-lineHeight-snug);
+  color: var(--on-surface-muted);
 }
 
 .dv-refine__preview {

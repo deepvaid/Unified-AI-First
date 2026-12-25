@@ -1,54 +1,65 @@
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { productPicture } from '@/utils/productPicture'
+import DvAnswerCard from './DvAnswerCard.vue'
+
+const props = defineProps<{
   type: 'email' | 'product' | 'blog' | 'sms'
   title: string
   content: string
-  /** The catalogue product a product draft is for. The host reads it to open that product; the card shows nothing for it. */
+  /** The catalogue product a product draft is for: its picture leads the card, and the host opens that product. */
   productId?: number
 }>()
 
 const emit = defineEmits<{
   copy: []
-  /** Copies the draft and opens the page it belongs on — the product editor, or email content. */
+  /** Copies the draft and opens the page it belongs on: the product editor, or email content. */
   use: []
 }>()
 
-// Colors use Vuetify semantic names — no hardcoded hex. `useLabel` names where the draft goes:
-// the button copies it and opens that page (it used to say "Use in Campaign" and drop nothing in a campaign).
-const typeConfig: Record<string, { icon: string; color: string; label: string; useLabel: string }> = {
-  email: { icon: 'mail', color: 'primary', label: 'Email Copy', useLabel: 'Open email content' },
-  product: { icon: 'package', color: 'success', label: 'Product Description', useLabel: 'Open product editor' },
-  blog: { icon: 'file-text', color: 'warning', label: 'Blog Post', useLabel: 'Open email content' },
-  sms: { icon: 'message-circle', color: 'secondary', label: 'SMS Message', useLabel: 'Open email content' },
-}
+const KIND = { email: 'Email', product: 'Product description', blog: 'Blog post', sms: 'SMS message' }
+
+const commerce = useCommerceStore()
+const picture = computed(() => {
+  const product = props.productId == null ? undefined : commerce.products.find((entry) => entry.id === props.productId)
+  return product && productPicture(product)
+})
 </script>
 
 <template>
-  <v-card flat border rounded="lg" class="content-card">
-    <v-card-text class="pa-4">
-      <div class="d-flex align-center ga-2 mb-3">
-        <v-avatar size="28" :color="typeConfig[type]?.color" variant="tonal">
-          <v-icon size="16">{{ typeConfig[type]?.icon }}</v-icon>
-        </v-avatar>
-        <span class="text-caption font-weight-bold text-uppercase" style="letter-spacing: 0.5px;">{{ typeConfig[type]?.label }}</span>
-      </div>
+  <DvAnswerCard :title="title" :meta="KIND[type]">
+    <template v-if="picture" #lead><img :src="picture" alt="" class="content-card__picture"></template>
 
-      <div class="text-subtitle-2 font-weight-bold mb-2">{{ title }}</div>
+    <!-- Focusable, so a long draft can be scrolled from the keyboard. -->
+    <div tabindex="0" role="group" :aria-label="title" class="content-card__text">{{ content }}</div>
 
-      <!-- Focusable, so a long draft can be scrolled from the keyboard. -->
-      <div tabindex="0" role="group" :aria-label="title" class="content-preview pa-3 text-body-2 bg-surface-variant" style="border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); white-space: pre-line; line-height: var(--mp-lineHeight-loose); max-height: 160px; overflow-y: auto;">
-        {{ content }}
-      </div>
-
-      <div class="d-flex ga-2 mt-3">
-        <v-btn variant="flat" size="small" class="text-none" prepend-icon="copy" @click="emit('copy')" color="surface">Copy</v-btn>
-        <v-btn color="primary" variant="flat" size="small" class="text-none" prepend-icon="arrow-up-right" @click="emit('use')">{{ typeConfig[type]?.useLabel }}</v-btn>
-      </div>
-    </v-card-text>
-  </v-card>
+    <!-- The main button names where the draft goes: it copies it and opens that page. -->
+    <template #actions>
+      <v-btn color="primary" variant="flat" size="small" @click="emit('use')">{{ type === 'product' ? 'Open product editor' : 'Open email content' }}</v-btn>
+      <v-btn variant="outlined" size="small" @click="emit('copy')">Copy</v-btn>
+    </template>
+  </DvAnswerCard>
 </template>
 
 <style scoped>
-.v-card.content-card { border-radius: var(--mp-radius-12) !important; }
-.content-preview { border-radius: var(--mp-radius-10); }
+.content-card__picture {
+  display: block;
+  width: var(--mp-space-40);
+  height: var(--mp-space-40);
+  border-radius: var(--mp-radius-8);
+  object-fit: cover;
+}
+
+.content-card__text {
+  max-height: var(--mp-component-preview-widgetHeight-sm);
+  overflow-y: auto;
+  line-height: var(--mp-lineHeight-loose);
+  white-space: pre-line;
+}
+
+.content-card__text:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 </style>

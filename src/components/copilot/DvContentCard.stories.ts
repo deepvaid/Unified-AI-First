@@ -35,9 +35,10 @@ const meta = {
   tags: ['autodocs'],
   args: PRODUCT,
   argTypes: {
-    type: { control: 'select', options: ['email', 'product', 'blog', 'sms'], description: 'What kind of copy this is. Sets the label, the icon, and where the primary button opens the draft.' },
+    type: { control: 'select', options: ['email', 'product', 'blog', 'sms'], description: 'What kind of copy this is. Sets the line under the title and where the main button opens the draft.' },
     title: { control: 'text', description: 'Headline of the draft.' },
     content: { control: 'textarea', description: 'The draft itself.' },
+    productId: { control: 'number', description: 'The catalogue product a product draft is for: its picture leads the card.' },
     onCopy: { action: 'copy', description: 'Copy the draft to the clipboard. The host reports whether it really was copied.' },
     onUse: { action: 'use', description: 'Copy the draft and open the page it belongs on — the product editor, or email content. Nothing is saved until the merchant pastes it.' },
   },
@@ -47,8 +48,8 @@ const meta = {
         component: `
 ## Overview
 A piece of copy Da Vinci drafted — product description, email, blog post or SMS — with two actions:
-**Copy**, and a primary button named for where the draft goes (**Open product editor** / **Open
-email content**). The primary button copies the draft and navigates; nothing is written into the
+a main button named for where the draft goes (**Open product editor** / **Open email content**), and
+**Copy**. The primary button copies the draft and navigates; nothing is written into the
 account, and if the browser blocks the clipboard the host says so instead of opening an empty editor.
 
 ## Do's
@@ -75,11 +76,12 @@ type Story = StoryObj<typeof meta>
 /** A product description — the drawer's most common draft. */
 export const Default: Story = {}
 
-/** One card per content type: each has its own label, icon and destination. */
+/** One card per content type: each has its own label and destination. */
 export const Variants: Story = {
   decorators: [constrain('dialog')],
   render: grid({ DvContentCard }, [
     { label: 'Product description', args: PRODUCT },
+    { label: 'For a product of the shop', args: { ...PRODUCT, title: 'Boltline Commuter Max Electric Scooter', productId: 1000 } },
     { label: 'Email copy', args: EMAIL },
     { label: 'Blog post', args: BLOG },
     { label: 'SMS message', args: SMS },

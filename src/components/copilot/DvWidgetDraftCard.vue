@@ -4,10 +4,12 @@ import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue
 import DvExpandDialog from '@/components/copilot/DvExpandDialog.vue'
 import DvRefineDialog from '@/components/copilot/DvRefineDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import DvAnswerCard from '@/components/copilot/DvAnswerCard.vue'
 import { buildDraftPreviewWidget } from '@/components/dashboards/wizard/buildPreviewWidget'
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { addBlockerMessage, optionFor, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
+import { getDateWindow } from '@/stores/dashboards/period'
 import type {
   DashboardChartVariant,
   DashboardFilterState,
@@ -33,7 +35,6 @@ const props = withDefaults(defineProps<{
   note?: string | null
   /** Set once this draft became a widget; persisted on the message so a remount can't offer Add twice. */
   added?: AddedWidgetRef | null
-  selected?: boolean
   /**
    * The host is already a live region (the chat transcript, a `role="log"`), so this card's alerts stay quiet
    * rather than be read twice. A host that isn't (the voice surface) passes `false` and they announce themselves.
@@ -44,7 +45,6 @@ const props = withDefaults(defineProps<{
   filters: undefined,
   note: null,
   added: null,
-  selected: false,
   hostAnnounces: true,
 })
 
@@ -65,7 +65,15 @@ const effectiveAccountId = computed(() => target.value?.accountId ?? props.accou
 const effectiveDashboardId = computed(() => target.value?.id ?? props.dashboardId)
 
 const DEFAULT_FILTERS: DashboardFilterState = { rangePreset: 'last_30_days', grain: 'daily', comparison: 'previous_period' }
-const previewFilters = computed(() => props.filters ?? target.value?.filters ?? DEFAULT_FILTERS)
+const filters = computed<DashboardFilterState>(() => props.filters ?? target.value?.filters ?? DEFAULT_FILTERS)
+/**
+ * A long period is drawn by week or by month here: a year of days in a 400px panel was a solid block of colour.
+ * The widget itself, and the two previews it is checked in, follow the dashboard's own dates and grain.
+ */
+const previewFilters = computed<DashboardFilterState>(() => {
+  const { days } = getDateWindow(filters.value)
+  return days > 31 && filters.value.grain === 'daily' ? { ...filters.value, grain: 'weekly' } : filters.value
+})
 
 const localDraft = ref<DashboardWidgetDraft>({ ...props.draft })
 watch(() => props.draft, (next) => { localDraft.value = { ...next } }, { deep: true })
@@ -87,11 +95,12 @@ const sourceLabel = computed(() => {
 })
 
 /** Added — and the widget is still on that dashboard (Undo or a manual delete re-enables Add). */
-const isAdded = computed(() => {
+const addedTo = computed(() => {
   const ref = props.added ?? savedHere.value
-  if (!ref) return false
-  return !!dashboardsStore.getDashboardById(ref.accountId, ref.dashboardId)?.widgets.some((w) => w.id === ref.widgetId)
+  const dashboard = ref && dashboardsStore.getDashboardById(ref.accountId, ref.dashboardId)
+  return dashboard?.widgets.some((w) => w.id === ref!.widgetId) ? dashboard : null
 })
+const isAdded = computed(() => !!addedTo.value)
 
 const blocker = computed(() => {
   if (isAdded.value) return null
@@ -148,67 +157,30 @@ function handleExpandAdd() {
 </script>
 
 <template>
-  <article class="dv-draft" :class="{ 'is-selected': selected, 'is-added': isAdded }">
-    <header class="dv-draft__top">
-      <span class="dv-draft__type">
-        <v-icon size="14">{{ option.icon }}</v-icon>
-        {{ option.noun }}
-      </span>
-      <span class="dv-draft__badge">
-        <v-icon size="11">{{ isAdded ? 'check' : 'sparkles' }}</v-icon>
-        {{ isAdded ? 'Added' : 'Draft' }}
-      </span>
-    </header>
+  <DvAnswerCard class="dv-draft" flush :aria-label="localDraft.title" :outcome="addedTo ? `Added to ${addedTo.name}.` : undefined">
+    <p v-if="note && !isAdded" class="dv-draft__note" :role="hostAnnounces ? undefined : 'status'">{{ note }}</p>
 
-    <MpAlert v-if="note && !isAdded" tone="info" icon="info" :live="hostAnnounces ? 'off' : undefined" class="dv-draft__alert">{{ note }}</MpAlert>
-
-    <!-- Drawn after the answer has landed: its axis and legend are not read out as if they were said. -->
-    <div class="dv-draft__preview" aria-live="off">
-      <div class="dv-draft__frame" :class="{ 'dv-draft__frame--kpi': isKpiPreview }">
-        <DashboardWidgetCard
-          v-if="previewWidget"
-          :key="`${previewWidget.type}-${previewWidget.chartVariant ?? ''}`"
-          :account-id="effectiveAccountId"
-          :widget="previewWidget"
-          :filters="previewFilters"
-          preview
-          :show-actions="false"
-        />
-      </div>
+    <!-- The widget's own card is the head and the chart of this one. Drawn after the answer has landed: its axis
+         and legend are not read out as if they were said. -->
+    <div class="dv-draft__frame" :class="{ 'dv-draft__frame--kpi': isKpiPreview }" aria-live="off">
+      <DashboardWidgetCard
+        v-if="previewWidget"
+        :key="`${previewWidget.type}-${previewWidget.chartVariant ?? ''}`"
+        :account-id="effectiveAccountId"
+        :widget="previewWidget"
+        :filters="previewFilters"
+        preview
+        :show-actions="false"
+      />
     </div>
 
     <MpAlert v-if="errorText && !isAdded" tone="error" icon="circle-alert" :live="hostAnnounces ? 'off' : undefined" class="dv-draft__alert">{{ errorText }}</MpAlert>
-
-    <footer class="dv-draft__actions">
-      <v-btn
-        class="dv-draft__btn dv-draft__btn--primary text-none"
-        variant="flat"
-        color="primary"
-        :disabled="isAdded || !!blocker"
-        density="comfortable"
-        @click="handleAdd"
-      >
-        <v-icon size="15" start>{{ isAdded ? 'check' : 'plus' }}</v-icon>
-        {{ isAdded ? 'Added' : 'Add widget' }}
-      </v-btn>
-      <div class="dv-draft__actions-spacer"></div>
-      <v-btn
-        icon
-        size="32"
-        variant="text"
-        aria-label="Preview at full size"
-        @click="expandOpen = true"
-      >
-        <v-icon size="16">maximize-2</v-icon>
-        <v-tooltip activator="parent" location="left">Preview at full size</v-tooltip>
-      </v-btn>
-    </footer>
 
     <DvRefineDialog
       v-model="refineOpen"
       :draft="localDraft"
       :account-id="effectiveAccountId"
-      :filters="previewFilters"
+      :filters="filters"
       :source-label="sourceLabel"
       :error="errorText"
       @apply="handleRefineApply"
@@ -218,119 +190,71 @@ function handleExpandAdd() {
       v-model="expandOpen"
       :draft="localDraft"
       :account-id="effectiveAccountId"
-      :filters="previewFilters"
+      :filters="filters"
       :type-label="option.label"
       :is-added="isAdded"
       :error="errorText"
       @add="handleExpandAdd"
     />
-  </article>
+
+    <template #actions>
+      <v-btn v-if="!isAdded" variant="flat" color="primary" size="small" :disabled="!!blocker" @click="handleAdd">Add widget</v-btn>
+      <v-btn class="dv-draft__expand" icon size="32" variant="text" aria-label="Preview at full size" @click="expandOpen = true">
+        <v-icon size="16">maximize-2</v-icon>
+        <v-tooltip activator="parent" location="left">Preview at full size</v-tooltip>
+      </v-btn>
+    </template>
+  </DvAnswerCard>
 </template>
 
 <style scoped lang="scss">
-.dv-draft {
-  border: 1px solid rgb(var(--v-theme-outline-variant));
-  border-radius: var(--mp-radius-12);
-  background: rgb(var(--v-theme-surface));
-  overflow: hidden;
-  position: relative;
-  transition: border-color 120ms ease, box-shadow 120ms ease, opacity 220ms ease, transform 220ms ease;
+.dv-draft :deep(.dv-answer__body) {
+  padding-top: 0;
 }
 
-.dv-draft:hover {
-  border-color: rgb(var(--v-theme-outline));
+/* What differs from what was asked for: a line, not a warning. */
+.dv-draft__note {
+  margin: 0;
+  padding: var(--mp-space-14) var(--mp-space-16) 0;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-snug);
+  color: var(--on-surface-muted);
 }
 
-.dv-draft.is-selected {
-  border-color: rgb(var(--v-theme-primary));
-  box-shadow: 0 0 0 2px color-mix(in oklch, rgb(var(--v-theme-primary)) 18%, transparent);
-}
-
-.dv-draft.is-added {
-  opacity: 0.55;
-}
-
-.dv-draft__top {
-  padding: var(--mp-space-12) var(--mp-space-14) var(--mp-space-8);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--mp-space-10);
-}
-
-.dv-draft__type {
-  font-size: var(--mp-fontSize-11);
-  font-weight: 600;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: rgb(var(--v-theme-on-surface-variant));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-6);
-}
-
-.dv-draft__type :deep(.v-icon) {
-  color: rgb(var(--v-theme-primary));
-}
-
-.dv-draft__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-4) var(--mp-space-8) var(--mp-space-4) var(--mp-space-6);
-  border-radius: var(--mp-radius-full);
-  font-size: var(--mp-fontSize-11);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  /* Soft Da Vinci accent tint — matches the orb/mic/chips; legible at this size.
-     The brand gradient read muddy and low-contrast as a tiny pill background. */
-  background: var(--dv-accent-soft);
-  color: var(--dv-accent);
-  border: none;
-}
-
-.dv-draft__badge :deep(.v-icon) {
-  color: var(--dv-accent) !important;
-}
-
-/* The note and any error sit inside the card's inset, like the preview. */
 .dv-draft__alert {
-  margin: 0 var(--mp-space-14) var(--mp-space-10);
+  margin: 0 var(--mp-space-16) var(--mp-space-14);
 }
 
-.dv-draft__preview {
-  padding: 0 var(--mp-space-14) var(--mp-space-14);
-}
-
-/* A live DashboardWidgetCard sizes its chart from its own body, so the frame needs a definite height. */
+/* A live DashboardWidgetCard sizes its chart from its own body, so the frame needs a definite height: a chart
+   card's, less the footer that is left off here. */
 .dv-draft__frame {
-  height: var(--mp-component-preview-widgetHeight-md);
+  height: calc(var(--mp-component-preview-widgetHeight-md) - var(--mp-component-control-height));
 }
 
 .dv-draft__frame--kpi {
   height: var(--mp-component-preview-widgetHeight-sm);
+  padding-inline: var(--mp-space-4);
 }
 
-.dv-draft__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-6);
-  padding: var(--mp-space-10) var(--mp-space-12);
-  background: rgb(var(--v-theme-surface));
-  border-top: 1px solid rgb(var(--v-theme-outline-variant));
+/* One card, not a card in a card: the widget keeps its title and its chart, and this card is its frame. */
+.dv-draft__frame :deep(.mp-widget-card) {
+  --mp-widget-card-inset: var(--mp-space-16);
+  border: 0 !important;
+  background: transparent;
+  box-shadow: none;
 }
 
-.dv-draft__btn {
-  height: var(--mp-space-32) !important;
-  min-height: var(--mp-space-32) !important;
-  border-radius: var(--mp-radius-full) !important;
-  font-size: var(--mp-fontSize-13) !important;
-  font-weight: 600 !important;
-  letter-spacing: 0;
+/* The title stands where any other answer card has its title: no control beside it to line up with. */
+.dv-draft__frame :deep(.mp-widget-card__header) {
+  --mp-widget-card-title-pad: 0px;
+  padding-top: var(--mp-space-14);
 }
 
-.dv-draft__actions-spacer {
-  flex: 1;
+.dv-draft__frame :deep(.mp-widget-card__footer) {
+  display: none;
+}
+
+.dv-draft__expand {
+  margin-inline-start: auto;
 }
 </style>

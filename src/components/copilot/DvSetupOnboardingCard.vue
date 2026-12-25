@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import MpListRow from '@/components/MpListRow.vue'
 import type { SetupOnboardingProps } from '../../stores/useCopilot'
 import type { SetupTaskStatus } from '@/stores/useOnboarding'
 import DvOnboardingCardShell from './DvOnboardingCardShell.vue'
 
-// Guided-setup chat card — the Da Vinci onboarding counterpart of
-// DvCampaignOnboardingCard, sharing its chrome through DvOnboardingCardShell.
-// The `kind` drives the eyebrow and icon; task items render with per-status
-// chips (verified vs user-confirmed vs skipped).
+// Guided setup, one card for each of its phases (`kind`): the path with its tasks, the task being done, a task
+// Da Vinci could not check, and a task or the whole path finished.
 
 const props = withDefaults(defineProps<SetupOnboardingProps>(), {
   description: '',
@@ -22,76 +21,46 @@ const emit = defineEmits<{
   action: [action: string]
 }>()
 
-const kindMeta: Record<SetupOnboardingProps['kind'], { eyebrow: string; icon: string }> = {
-  goal: { eyebrow: 'Guided setup', icon: 'compass' },
-  plan: { eyebrow: 'Guided setup · Your path', icon: 'route' },
-  task: { eyebrow: 'Guided setup', icon: 'list-checks' },
-  verification: { eyebrow: 'Guided setup · Check', icon: 'circle-help' },
-  complete: { eyebrow: 'Guided setup', icon: 'circle-check' },
-  unsupported: { eyebrow: 'Guided setup', icon: 'hand' },
+const statusMeta: Record<SetupTaskStatus, { icon: string; label: string; color?: string }> = {
+  pending: { icon: 'circle', label: 'To do' },
+  verified: { icon: 'check', label: 'Verified', color: 'success' },
+  'user-confirmed': { icon: 'check', label: 'Confirmed', color: 'success' },
+  skipped: { icon: 'redo-2', label: 'Skipped' },
 }
 
-const statusMeta: Record<SetupTaskStatus, { icon: string; label: string; color: string }> = {
-  pending: { icon: 'circle-dashed', label: 'To do', color: 'info' },
-  verified: { icon: 'check-circle-2', label: 'Verified', color: 'success' },
-  'user-confirmed': { icon: 'circle-check', label: 'Confirmed', color: 'success' },
-  skipped: { icon: 'redo-2', label: 'Skipped', color: 'warning' },
-}
-
-/** The goal and unsupported phases have no meaningful step position yet. */
-const barless = computed(() => props.kind === 'goal' || props.kind === 'unsupported')
-
-const eyebrow = computed(() => {
-  const base = kindMeta[props.kind].eyebrow
-  return props.kind === 'task' || props.kind === 'complete'
-    ? `${base} · Step ${props.step} of ${props.totalSteps}`
-    : base
-})
-
-const progress = computed(() =>
-  barless.value ? null : (props.step / Math.max(1, props.totalSteps)) * 100,
-)
+/** A task and what follows it have a place in the path; the goal, the path itself and a check do not. */
+const inPath = computed(() => props.kind === 'task' || props.kind === 'complete')
 </script>
 
 <template>
   <DvOnboardingCardShell
-    :icon="kindMeta[kind].icon"
-    :eyebrow="eyebrow"
     :title="title"
     :description="description"
-    :progress="progress"
-    progress-label="Guided setup progress"
+    :step="step"
+    :total-steps="inPath ? totalSteps : undefined"
     :primary-action="primaryAction"
     :secondary-action="secondaryAction"
     @action="emit('action', $event)"
   >
-    <div v-if="items.length" class="d-flex flex-column ga-2">
-      <div
+    <template v-if="items.length" #default>
+      <MpListRow
         v-for="item in items"
         :key="item.id"
-        class="setup-card__item d-flex align-center ga-3 pa-3"
+        density="compact"
+        :meta="item.status === 'pending' && item.minutes ? `${item.minutes} min` : statusMeta[item.status].label"
       >
-        <v-icon :color="statusMeta[item.status].color" size="20">
-          {{ statusMeta[item.status].icon }}
-        </v-icon>
-        <div class="flex-grow-1 setup-card__item-body">
-          <span class="text-body-2 font-weight-medium">{{ item.label }}</span>
-        </div>
-        <span class="text-caption text-medium-emphasis text-no-wrap">
-          {{ item.status === 'pending' && item.minutes ? `≈ ${item.minutes} min` : statusMeta[item.status].label }}
-        </span>
-      </div>
-    </div>
+        <template #lead>
+          <v-icon size="16" :color="statusMeta[item.status].color">{{ statusMeta[item.status].icon }}</v-icon>
+        </template>
+        <span class="setup-task">{{ item.label }}</span>
+      </MpListRow>
+    </template>
   </DvOnboardingCardShell>
 </template>
 
 <style scoped>
-.setup-card__item {
-  border-radius: var(--mp-radius-12);
-  background: rgb(var(--v-theme-surface-variant));
-}
-
-.setup-card__item-body {
-  min-width: 0;
+.setup-task {
+  font-size: var(--mp-fontSize-14);
+  line-height: var(--mp-lineHeight-snug);
 }
 </style>
