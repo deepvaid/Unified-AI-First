@@ -7,7 +7,7 @@ import { makeId } from '@/davinci/conversation'
 import { buildRecord, settle } from '@/davinci/history'
 import type { PendingSlot } from '@/davinci/pendingSlot'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useDaVinciOnboardingStore, type CampaignReadinessItem } from '@/stores/useDaVinciOnboarding'
+import { isStartedCampaignStage, useDaVinciOnboardingStore, type CampaignBrief, type CampaignReadinessItem } from '@/stores/useDaVinciOnboarding'
 import type { SetupTaskStatus } from '@/stores/useOnboarding'
 import type { CatalogDraft, CatalogFieldKey } from '@/composables/useCatalogGenerator'
 import type {
@@ -71,6 +71,9 @@ export interface CampaignOnboardingProps {
   step: number
   totalSteps: number
   items?: CampaignReadinessItem[]
+  /** The brief the card stands for, and the draft it became: what its buttons act on. */
+  brief?: CampaignBrief
+  draftId?: number
   primaryAction?: CampaignOnboardingAction
   secondaryAction?: CampaignOnboardingAction
 }
@@ -388,8 +391,16 @@ export const useCopilotStore = defineStore('copilot', () => {
     conversationId.value = record.id
     chatMode.value = true
     pendingSlot.value = null
+    takeUpBrief(id)
     threadEpoch.value += 1
     return true
+  }
+
+  /** The campaign brief this conversation was in the middle of goes on: its question is the last thing on screen. */
+  function takeUpBrief(id: string) {
+    const onboarding = useDaVinciOnboardingStore()
+    const saved = onboarding.peek(threadAccountId.value)
+    if (saved?.conversationId === id && isStartedCampaignStage(saved.stage)) onboarding.begin(threadAccountId.value)
   }
 
   /** Deleting the conversation on screen clears the screen too — it would otherwise be recorded again. */

@@ -1,0 +1,124 @@
+// What a message means to a campaign brief that is waiting for an answer. Pure — unit-tested under
+// `node --test` (tests/davinci/campaignTurn.test.ts).
+//
+// The rule it replaces looked for single words. While a brief waited at its last step, "create a coupon",
+// "I am not ready yet" and "no, do not draft it" all made the draft, and "take me to orders" became the
+// goal of the campaign. A message is now read as a whole: a yes, a change, another job, or an answer.
+
+import { readCampaignRequest } from './campaignBrief.ts'
+import { isAffirmation, isFlowExit, isSignOff } from './phrases.ts'
+import { matchPlaces } from './places.ts'
+import { classifyIntent, isQuestion, visualAsk } from './promptRouting.ts'
+import { asksTheWay, tourAsked } from './wayfinding.ts'
+
+export type BriefStep = 'objective' | 'audience' | 'readiness'
+
+export type BriefTurn =
+  /** "Never mind", "no, thanks", "I don't want a campaign". */
+  | { kind: 'leave' }
+  | { kind: 'skip' }
+  /** Another campaign, asked for outright: "Draft a summer sale campaign for…". */
+  | { kind: 'new-campaign' }
+  /** "Change the goal to announce our new store", "a different goal": the goal, when it is said. */
+  | { kind: 'change-goal'; goal: string | null }
+  /** "Send it to newsletter subscribers instead", "change the audience". */
+  | { kind: 'change-audience' }
+  /** "Done", "check again": something was set up meanwhile. */
+  | { kind: 'recheck' }
+  /** A plain yes to making the draft. */
+  | { kind: 'create' }
+  /** Another job or a question: the brief waits, and the normal assistant answers. */
+  | { kind: 'elsewhere' }
+  /** The goal, or who receives it. */
+  | { kind: 'answer' }
+
+const tidy = (text: string): string => text.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/[.!]+$/, '')
+
+const LEAD_IN = "(?:(?:yes|yeah|yep|ok(?:ay)?|sure|great|perfect|please|now|then|and|so)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:go ahead (?:and )?)?"
+const THE_DRAFT = "(?:it|this|that|one|(?:the|my|this|that) (?:email )?(?:draft|campaign)|(?:a|an|the|my|with a|with the) (?:new )?(?:editable |email )*draft(?: campaign)?)"
+const YES_CREATE = new RegExp(`^${LEAD_IN}(?:continue|proceed|create|draft|make|save|build|do)(?: ${THE_DRAFT})?(?: (?:now|please|for me|then))*$`)
+const READY = /^(?:(?:yes|ok(?:ay)?|great|perfect)[, ]+)*(?:(?:i'm|i am|we're|we are|it's|it is) )?(?:all )?(?:ready|good to go|looks (?:good|great|right|fine)|(?:that's|that is) (?:right|correct|fine|good|it))(?: (?:now|to go))*$/
+
+const RECHECK = /\b(?:re-?check|check (?:it |that |the domain |my domain )?again)\b|^(?:(?:ok(?:ay)?|yes|i'm|i am|it's|it is|that's|all|now)[, ]+)*(?:i(?:'ve| have) )?(?:done|finished|back|set up|verified|fixed)(?: (?:it|that|now|setting (?:it|that) up|with (?:it|that)))*$/
+
+const BRIEF_PART = '(?:goal|objective|aim|purpose|brief|occasion|topic|theme)'
+const CHANGE = '(?:change|different|another|new|other|edit|update|switch|restart|redo|wrong)'
+const CHANGE_GOAL = new RegExp(`\\b${CHANGE}\\b[^.]*\\b${BRIEF_PART}\\b|\\b${BRIEF_PART}\\b[^.]*\\b(?:instead|is wrong|should be)\\b|^(?:start over|start again|restart)$`)
+const GOAL_SAID = new RegExp(`\\b${BRIEF_PART}\\b(?: should be| instead)?(?: is)?(?: to|:) (.+)$`, 'i')
+const CHANGE_AUDIENCE = new RegExp(`\\b${CHANGE}\\b[^.]*\\b(?:audience|recipients?|list|segment|people)\\b|\\b(?:audience|recipients?)\\b[^.]*\\b(?:instead|is wrong|should be)\\b`)
+
+const MAKES = '(?:run|send|create|launch|draft|set ?up|start|schedule|build|make|write|plan|want|need|do)'
+/** With "a", "another" or "new" in front: "create the campaign" is a yes to the one on screen. */
+const ANOTHER_CAMPAIGN = new RegExp(`\\b${MAKES}\\b[^.]{0,20}\\b(?:an?|another|one more|a second|new)\\b[^.]*\\b(?:campaigns?|promotions?|promos?|blasts?|newsletters?(?! subscribers?\\b))\\b`)
+
+/** What a campaign is for, in the merchant's words. "Tell me", "let me" and "get me" ask Da Vinci for something. */
+const GOAL_LEAD = /^(?:(?:(?:i|we) (?:want|need|would like) to|(?:i|we)'d like to|let's|help (?:me|us)|the goal is(?: to)?|it(?:'s| is) (?:to|for)|mainly|just|to)\s+)*(?:promot\w*|announc\w*|advertis\w*|sell|increase|grow|boost|drive|get|win|bring|reconnect|re-?engage|share|tell|let|invite|remind|thank|introduc\w*|launch|celebrat\w*|clear|raise|reward|offer|educate|encourage|inform|push|highlight)\b(?! (?:me|us)\b)/
+/** An errand of another kind: a making or finding verb, whatever comes after it. */
+const ERRAND = /^(?:(?:please|now|then|can you|could you|i want to|i'd like to|i want you to)\s+)*(?:create|make|add|build|write|draft|delete|remove|cancel|refund|open|export|import|find|list|update|edit|set ?up|pause|schedule|generate|show|give me|tell me|get me|print|download|ship|move)\b/
+/** …unless what it makes is a message or a feeling: "make people aware of our new store", "draft a thank-you email". */
+const ERRAND_FOR_THIS = /\b(?:awareness|aware|excite\w*|buzz|demand|urgency|interest|e-?mails?|messages?|announcements?|people|everyone|sales?)\b/
+const OTHER_THINGS = /\b(?:orders?|tickets?|widgets?|charts?|dashboards?|reports?|refunds?|invoices?|revenue)\b/
+
+/** Something other than this campaign, however it is put. */
+function isElsewhere(text: string, t: string): boolean {
+  if (/^(?:what|how) about\b/.test(t)) return false // "What about the VIPs?" answers "Who should receive it?"
+  if (tourAsked(text) || (asksTheWay(text) && matchPlaces(text).length)) return true
+  if (isQuestion(text)) return true
+  const intent = classifyIntent(text)
+  if (intent === 'segment' || intent === 'engine' || intent === 'product' || intent === 'revenue') return true
+  // Goal language alone ("win back lapsed customers") is a fair goal for a campaign; a journey by name is another job.
+  if (intent === 'journey' && /\b(?:journey|automation|drip|flow|series|sequence)\b/.test(t)) return true
+  if (GOAL_LEAD.test(t)) return false
+  if (visualAsk(text) === 'chart') return true
+  if (ERRAND.test(t)) return !ERRAND_FOR_THIS.test(t) || /\bcoupons?\b/.test(t)
+  if (readCampaignRequest(text).objective) return false // "20% off orders over $50"
+  return OTHER_THINGS.test(t)
+}
+
+export function briefTurn(text: string, step: BriefStep): BriefTurn {
+  const t = tidy(text)
+  if (isFlowExit(text) || isSignOff(text)) return { kind: 'leave' }
+  if (/^(?:(?:please|let's|you can|just)\s+)*skip\b/.test(t)) return { kind: 'skip' }
+  if (CHANGE_AUDIENCE.test(t) && step === 'readiness') return { kind: 'change-audience' }
+  if (CHANGE_GOAL.test(t)) return { kind: 'change-goal', goal: GOAL_SAID.exec(text.trim())?.[1]?.replace(/[.!]+$/, '') ?? null }
+  if (step === 'readiness') {
+    if (YES_CREATE.test(t.replace(/\?$/, '')) || READY.test(t) || isAffirmation(text)) return { kind: 'create' }
+    if (RECHECK.test(t)) return { kind: 'recheck' }
+  }
+  if (ANOTHER_CAMPAIGN.test(t) && classifyIntent(text) === 'campaign') return { kind: 'new-campaign' }
+  return isElsewhere(text, t) ? { kind: 'elsewhere' } : { kind: 'answer' }
+}
+
+// ── The audience ─────────────────────────────────────────────────────────────
+
+/** "VIP Customer Circle" and "vip customers circle" are the same words. */
+const words = (text: string): string => ` ${text.toLowerCase().replace(/[’‘']/g, '').replace(/[^a-z0-9à-ÿ]+/g, ' ').trim().split(' ').map((word) => (word.length > 3 ? word.replace(/s$/, '') : word)).join(' ')} `
+
+const EVERYONE = /\b(?:everyone|everybody|all (?:of )?(?:my |our |the )?(?:contacts|subscribers|customers|people|buyers|shoppers)|(?:my|our|the) (?:whole|entire|full|master) list|(?:my|our|the) subscribers|all of them)\b|^(?:to |use )?(?:all|subscribers)$/
+
+interface Named { name: string; count: number }
+
+/** Every list or segment the text names, the longest name first: "Newsletter Subscribers" is not "Subscribers". */
+export function audiencesNamed<T extends Named>(text: string, all: T[]): T[] {
+  let rest = words(text)
+  return [...all]
+    .sort((a, b) => b.name.length - a.name.length)
+    .filter((audience) => {
+      const name = words(audience.name)
+      if (!name.trim() || !rest.includes(name)) return false
+      rest = rest.replace(name, ' · ')
+      return true
+    })
+}
+
+/** The list or segment the text means: by its name, else by who it says ("my VIPs", "everyone"). Null when it says neither. */
+export function audienceMeant<T extends Named>(text: string, all: T[]): T | null {
+  const named = audiencesNamed(text, all)[0]
+  if (named) return named
+  const t = tidy(text)
+  const find = (pattern: RegExp) => all.find((audience) => pattern.test(audience.name.toLowerCase())) ?? null
+  if (/\bvips?\b|\bloyal\b|\bbest customers?\b/.test(t)) return find(/\bvip\b|\bloyal/)
+  if (/\blapsed\b|\binactive\b|\bwin[- ]?back\b/.test(t)) return find(/\blapsed\b|\bwin.?back\b|\binactive\b/)
+  if (EVERYONE.test(t)) return find(/\bmaster\b/) ?? find(/\ball\b|\bsubscribers?\b/)
+  return null
+}

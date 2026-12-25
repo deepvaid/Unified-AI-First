@@ -30,7 +30,15 @@ function onAction(card: DvCardDescriptor, action: string) {
     <template v-for="(card, i) in cards" :key="`${card.type}-${i}`">
       <DvCampaignCard
         v-if="card.type === 'campaign'"
-        v-bind="card.props"
+        :name="card.props.name"
+        :subject="card.props.subject"
+        :audience="card.props.audience"
+        :audience-size="card.props.audienceSize"
+        :send-time="card.props.sendTime"
+        :channel="card.props.channel"
+        :status="card.props.status"
+        :draft-id="card.props.draftId"
+        :remaining="card.props.remaining"
         @review="onAction(card, 'review-draft')"
         @change="onAction(card, 'change-brief')"
       />
