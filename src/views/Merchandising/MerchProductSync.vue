@@ -7,6 +7,7 @@ import { useMerchandisingStore, type SyncInfo } from '@/stores/useMerchandising'
 import { pipelineOf, type PipelineStage } from '@/merchandising/syncHealth'
 
 const store = useMerchandisingStore()
+store.readSync()
 const sync = computed(() => store.syncInfo)
 
 /** Feed health → general status chip label. */

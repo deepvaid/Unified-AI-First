@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { effectScope, watch } from 'vue'
 import { useToast } from '@/composables/useToast'
 import { demoSlotFor } from '@/storefront/demoStorage'
 import type { DemoSlot } from '@/storefront/demoStorage'
@@ -41,12 +41,13 @@ export function keepInBrowser<T>(slot: DemoSlot<T>, read: () => T, take: (saved:
     known = JSON.stringify(read())
   }
 
-  watch(read, (value) => {
+  // In a scope of its own: started from a page, it would stop with that page.
+  effectScope(true).run(() => watch(read, (value) => {
     const current = JSON.stringify(value)
     if (current === known) return
     known = current
     if (!slot.save(value)) warnNotKept()
-  }, { deep: true })
+  }, { deep: true }))
 
   // Another tab changed the demo store (the admin, beside an open storefront): follow it.
   if (typeof window !== 'undefined') {

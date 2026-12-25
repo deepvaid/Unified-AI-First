@@ -159,7 +159,11 @@ function editRule(row: CollectionCampaignRule) {
 /** Collections another rule of this kind already holds on the chosen days. */
 const booked = computed(() => (campaign.value ? bookedCollections(campaign.value, rule.value.kind, rule.value.start, rule.value.end, rule.value.id) : []))
 const collectionOptions = computed(() => store.collectionChoices(rule.value.collectionIds).map((c) => ({ ...c, props: { disabled: booked.value.includes(c.value), subtitle: booked.value.includes(c.value) ? 'Taken by another rule on these dates' : undefined } })))
-const productOptions = computed(() => store.merchProductList.map((p) => ({ title: p.title, value: p.id })))
+/** What the rule's collection holds, with anything pinned already. */
+const productOptions = computed(() => {
+  const held = new Set(store.collectionProducts(rule.value.collectionIds[0] ?? '').map((p) => p.id))
+  return store.merchProductList.filter((p) => held.has(p.id) || rule.value.pinnedProductIds?.includes(p.id)).map((p) => ({ title: p.title, value: p.id }))
+})
 const ruleSpan = computed<CampaignSpan>({
   get: () => rule.value,
   set: (value) => { rule.value = { ...rule.value, ...value } },

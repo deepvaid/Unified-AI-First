@@ -8,7 +8,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { channelDomain, formatSyncTime, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel, syncsOf } from '@/utils/merchandisingChannels'
+import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
 const salesChannels = useSalesChannelsStore()
@@ -27,11 +27,12 @@ function reviewConnection() {
   notice.value = healthy.value ? 'The connection is healthy.' : 'The connection needs attention: the last product sync did not finish.'
 }
 
-const lastSync = computed(() => (channel.value ? syncsOf(channel.value).last : undefined))
+merch.readSync()
 
 function syncNow() {
   if (!healthy.value) return reviewConnection()
   salesChannels.connectMerchandising(accountId.value, channelId.value)
+  merch.readSync()
   // The products Data preview and Product sync count.
   const { catalogCount } = merch.syncInfo
   notice.value = `Synced now: ${catalogCount} ${catalogCount === 1 ? 'product' : 'products'} in search.`
@@ -75,7 +76,7 @@ async function copyJsTag() {
       <div class="setup-grid">
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Provider</span><strong>{{ providerLabel(channel) }}</strong></div>
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Sync health</span><strong>{{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(channel)] }}</strong></div>
-        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ lastSync ? formatSyncTime(lastSync) : 'Not synced yet' }}</strong></div>
+        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ merch.syncInfo.lastDeltaSync }}</strong></div>
       </div>
       <div class="d-flex flex-wrap ga-3 mt-6">
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" @click="reviewConnection">Review connection</v-btn>

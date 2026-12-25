@@ -25,7 +25,7 @@ Object.assign(globalThis, {
 })
 
 const { createPinia, setActivePinia } = await import('pinia')
-const { nextTick } = await import('vue')
+const { effectScope, nextTick } = await import('vue')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { useMerchandisingStore } = await import('@/stores/useMerchandising')
@@ -39,6 +39,7 @@ const ATLAS = 'retest-sales-notification'
 const FASHION = 'shopify-fashion'
 const BETA = 'beta-sales-channel'
 const NORTHFOLD = 'northfold-demo'
+const HOME = 'shopify-home-sync'
 
 function startApp() {
   setActivePinia(createPinia())
@@ -124,6 +125,67 @@ test('a sample store keeps its pins, rules and collections after a reload, and l
   // Campaigns are dated from today, so an untouched list is not kept.
   const kept = [...memory.entries()].filter(([key]) => key.includes(ATLAS) && key.includes('merchandising')).map(([, value]) => Object.keys(JSON.parse(value)))
   assert.deepEqual(kept, [['pinningRules']])
+  memory.clear()
+})
+
+test('a store opened from a page goes on keeping changes after that page is left', async () => {
+  memory.clear()
+  const { merch } = startApp()
+  const page = effectScope()
+  page.run(() => merch.setActiveChannel(HOME))
+  page.stop()
+  merch.setActiveChannel(HOME)
+  merch.saveSynonym(merch.synonymList[0]!.id, { type: 'two_way', queries: ['settee', 'sofa'], leadsTo: [] })
+  await nextTick()
+  const again = startApp().merch
+  again.setActiveChannel(HOME)
+  assert.ok(again.synonymList.some((row) => row.queries.includes('settee')))
+  memory.clear()
+})
+
+test('a store that starts from the sample rows changes its own copies, not Atlas Outfitters’', async () => {
+  memory.clear()
+  const { merch } = startApp()
+  merch.setActiveChannel(ATLAS)
+  const atlas = JSON.stringify(merch.synonymList)
+  merch.setActiveChannel(HOME)
+  const first = merch.synonymList[0]!
+  assert.equal(merch.synonymList.length, JSON.parse(atlas).length)
+  merch.deleteSynonyms([first.id])
+  for (const rule of merch.pinningRuleList) {
+    assert.ok(merch.collectionList.some((c) => c.id === rule.collectionId), rule.id)
+    const held = merch.collectionProducts(rule.collectionId).map((p) => p.id)
+    assert.ok(rule.pinnedProductIds.every((id) => held.includes(id)), rule.id)
+  }
+  await nextTick()
+  const again = startApp().merch
+  again.setActiveChannel(ATLAS)
+  assert.equal(JSON.stringify(again.synonymList), atlas)
+  again.setActiveChannel(HOME)
+  assert.ok(!again.synonymList.some((row) => row.id === first.id))
+  memory.clear()
+})
+
+test('a sample store stays connected, or not, as it was left', async () => {
+  memory.clear()
+  const { channels } = startApp()
+  channels.connectMerchandising(ACCOUNT, BETA)
+  channels.disconnectMerchandising(ACCOUNT, FASHION)
+  await nextTick()
+  const status = Object.fromEntries(startApp().channels.channels.filter((c) => c.type === 'web_store').map((c) => [c.id, merchandisingStatus(c)]))
+  assert.deepEqual([status[BETA], status[FASHION], status[ATLAS], status[HOME]], ['connected', 'setup_required', 'connected', 'sync_issue'])
+  memory.clear()
+})
+
+test('a duplicated collection holds what its original does', () => {
+  const { merch } = startApp()
+  for (const id of [ATLAS, HOME, NORTHFOLD]) {
+    merch.setActiveChannel(id)
+    const source = merch.collectionList[id === NORTHFOLD ? 0 : 4]!
+    const twice = merch.duplicateCollection(merch.duplicateCollection(source.id)!.id)!
+    assert.deepEqual(merch.collectionProducts(twice.id), merch.collectionProducts(source.id), source.name)
+    assert.ok(merch.collectionProducts(twice.id).length < merch.merchProductList.length)
+  }
   memory.clear()
 })
 

@@ -41,8 +41,11 @@ const HOLDS: Record<string, (p: CollectionProduct) => boolean> = {
   fc4: onSale,
 }
 
+/** A store that starts from another's sample rows has copies of them, "c5@its-id": the id of the row it is a copy of. */
+export const sampleId = (id: string): string => id.split('@')[0]!
+
 /** The products of a sample collection; null for a collection that is not one of the samples. */
 export function inSampleCollection<T extends CollectionProduct>(collectionId: string, products: T[]): T[] | null {
-  const holds = HOLDS[collectionId]
+  const holds = HOLDS[sampleId(collectionId)]
   return holds ? products.filter(holds) : null
 }

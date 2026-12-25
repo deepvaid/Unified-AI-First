@@ -476,6 +476,11 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   }
 
   /** A store made here with Store Builder switched on: kept in this browser, and the only kind that can be deleted. */
+  /** Whether the store is one of the samples, which are always there. */
+  function isSeededStore(channelId: string): boolean {
+    return seedChannels.some((channel) => channel.id === channelId)
+  }
+
   function isCreatedStore(channelId: string): boolean {
     return created.has(channelId)
   }
@@ -776,7 +781,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
    * starts, and what a restore puts back.
    */
   const seededConnection = (channelId: string): string | null => {
-    const seeded = homeBlueprintOf(channelId)?.homeChannel ?? created.get(channelId)
+    const seeded = homeBlueprintOf(channelId)?.homeChannel ?? created.get(channelId) ?? seedChannels.find((channel) => channel.id === channelId)
     return seeded?.webStore?.merchandiseConnected ? seeded.merchandising?.lastSyncAt ?? seeded.createdAt : null
   }
 
@@ -818,6 +823,8 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     keptConnection.attach(channel.id)
   }
   for (const seeded of SEEDED_DEMO_CHANNELS) attachStore(channelById(seeded.id)!)
+  // The other sample stores keep only their connection: made, asked to sync or ended here, it is so after a reload.
+  for (const seeded of seedChannels) if (seeded.type === 'web_store') keptConnection.attach(seeded.id)
 
   /** The store's record when it can take a theme. */
   const demoChannel = (channelId: string): SalesChannel | undefined => {
@@ -961,6 +968,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     newChannelId,
     createChannel,
     isCreatedStore,
+    isSeededStore,
     madeWith,
     startedConnected,
     deleteCreatedStore,
