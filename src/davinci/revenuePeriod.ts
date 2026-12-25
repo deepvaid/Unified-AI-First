@@ -366,6 +366,7 @@ const LEFT_OF_A_DATE = [
   `\\b(?:the )?${NTH_PART} (?:(?:few|couple(?: of)?|two|three|four|five|six|\\d+|half) )?(?:days?|weeks?|weekends?|half|hours?|months?)(?: (?:of|in)(?: the)?)? #`,
   '\\b(?:the )?(?:early|mid|middle|late|start|beginning|end|half|part|rest|remainder)(?: (?:of|in)(?: the)?)?[ -]#',
   '\\b(?:the )?(?:(?:few|two|three|\\d+) )?(?:days?|weeks?|weekends?|months?|nights?|mornings?|evenings?|hours?) (?:before|after|leading up to|following|prior to|starting|beginning|ending|until)(?: the)? #',
+  '# (?:before|after) (?:the )?#',
   '#(?: at| in the)? (?:mornings?|afternoons?|evenings?|nights?|noon|midnight|lunch(?:time)?)\\b',
   `\\b(?:the )?(?:day|week|weekend|month|quarter|year|${WEEKDAYS.join('|')}) (?:before|after)\\b`,
   '\\b(?:the )?\\d{1,2}(?:st|nd|rd|th)\\b',

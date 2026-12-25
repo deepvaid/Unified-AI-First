@@ -65,7 +65,7 @@ function toneChange(said: string, about: string): string | null {
 }
 
 /** What a refund or a cancellation can be of instead of the order on screen. */
-const OTHER_THING = /\b(?:campaigns?|journeys?|subscriptions?|coupons?|plan|trial|segments?|account|meeting|products?|tour|e-?mails?|notifications?|everything|request|deliver(?:y|ies)|customers|shoppers)\b/i
+const OTHER_THING = /\b(?:campaigns?|journeys?|subscriptions?|coupons?|plan|trial|segments?|account|meeting|products?|tour|e-?mails?|notifications?|everything|request|sales?|promotions?|promos?|discounts?|newsletters?|drafts?|offers?|the refund|deliver(?:y|ies)|customers|shoppers)\b/i
 
 /** "Show it as a bar chart", "as a line chart please". */
 const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.*?\b)?(?:it |that |this |them )?(?:as|in|into) (?:a|an) (.*\b(?:chart|graph|table|donut|pie|line|bars?|columns?)\b)/
@@ -78,13 +78,15 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
 export function followOn(text: string, about: string | null): string {
   if (!about) return text
   // "Refund it" after an order was looked up.
-  const order = /^Order (\S+)$/.exec(about)?.[1]
+  const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation)\))?$/.exec(about) ?? []
   if (order) {
+    // "Cancel that", after a refund was prepared: the refund, never the order.
+    if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
     const own = jobAsked(text, new Date())
     // "Stop" ends something; "her last order" is not the one on screen.
-    if ((own && (!('order' in own) || own.order)) || OTHER_THING.test(text) || /^\W*stop\b|\b(?:last|latest|newest|other|next) (?:order|one)\b/i.test(text) || text.split(/\s+/).length > 9) return text
+    if ((own && (!('order' in own) || own.order)) || OTHER_THING.test(text) || /^\W*stop\b|\b(?:last|latest|newest|other|next|another|different|previous|wrong|yesterday|earlier|before)\b/i.test(text) || text.split(/\s+/).length > 9) return text
     // "Refund it", "refund $20", "cancel it", "refund everything but the shipping": of the order just shown.
-    const there = `${text.replace(/[?!.]+$/, '')} order ${order}`
+    const there = `${text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()} on order ${order}`
     const ask = jobAsked(there, new Date())
     return ask?.job === 'refund-order' || ask?.job === 'cancel-order' ? there : text
   }

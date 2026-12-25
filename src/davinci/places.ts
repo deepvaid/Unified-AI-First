@@ -204,7 +204,7 @@ const EXTRA_PLACES: readonly (Omit<Place, 'id'> & { id?: string })[] = [
     about: 'Open a store to change its theme, pages, menus, shipping, payments and checkout.',
     words: [
       'my store', 'my shop', 'my online store', 'my web store', 'store settings', 'theme editor', 'theme builder', 'store theme', 'store themes', 'themes', 'checkout settings', 'checkout builder',
-      'shipping settings', 'shipping methods', 'delivery settings', 'store pages', 'store navigation', 'store menus', 'store payments', 'payment settings',
+      'shipping settings', 'shipping methods', 'shipping method', 'shipping rates', 'shipping rate', 'shipping zones', 'set up shipping', 'set up free shipping', 'free shipping', 'delivery settings', 'store pages', 'store navigation', 'store menus', 'store payments', 'payment settings',
     ],
     to: (accountId) => ({ name: 'SalesChannels', params: { accountId }, query: { tab: 'web_store' } }),
     needs: 'commerce',

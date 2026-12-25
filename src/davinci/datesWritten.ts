@@ -43,7 +43,7 @@ const REWRITES: Rewrite[] = [
   [/\b(?:in|over|during|within) the last (week|month|quarter|year)\b(?! of)/g, (_, unit) => ({ week: 'in the last 7 days', month: 'in the last 30 days', quarter: 'in the last 90 days', year: 'in the last 12 months' })[unit!]!],
   // "The run-up to Black Friday", "this month until today".
   [/\b(?:in )?the run[- ]?up to\b/g, 'before'],
-  [/\b(?:up )?(?:until|till|up to|through) (?:today|now)\b/g, 'so far'],
+  [/\b(?:up )?(?:until|till|up to|(?<!\b(?:came|come|coming|went|go|gone|got|put) )through) (?:today|now)\b/g, 'so far'],
   // "By the end of November" is November, "at the end of yesterday" is yesterday, "since the start of last month" is since last month.
   [/\b(?:by|to|until|till|through|up to) (?:the )?end of (?!the\b|day\b)/g, (all) => (/^(?:by|to)/.test(all!) ? 'in ' : 'through ')],
   [/\b(?:at|by) (?:the )?end of (?:the day )?(?=yesterday|today)/g, ''],

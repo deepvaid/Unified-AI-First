@@ -37,7 +37,7 @@ export function useDaVinciJobs() {
   const show = (reply: string, card: JobCardProps, rest: Partial<DvIntentResult> = {}): DvIntentResult => say(reply, { cards: [{ type: 'job', props: card }], ...rest })
 
   /** Asks for the one thing that is missing, and waits for it. */
-  function askFor(slot: 'order' | 'off' | 'amount' | 'dates', said: string, reply: string, quickReplies?: DvIntentResult['quickReplies']): DvIntentResult {
+  function askFor(slot: 'order' | 'off' | 'amount' | 'dates' | 'code', said: string, reply: string, quickReplies?: DvIntentResult['quickReplies']): DvIntentResult {
     const pending = { intent: 'job' as const, slot, context: { said } }
     copilot.pendingSlot = pending
     return say(reply, { pending, quickReplies })
@@ -72,7 +72,10 @@ export function useDaVinciJobs() {
       words[words.length - 1] = words[words.length - 1]!.slice(0, -1)
       theirs = newestFirst(commerce.orders.filter(isThem))
     }
-    return named.latest ? theirs.slice(0, 1) : theirs
+    // "Emma's last order", and there are 165 Emmas: the last one of each.
+    if (!named.latest) return theirs
+    const seen = new Set<string>()
+    return theirs.filter(({ customer }) => !seen.has(customer.email) && seen.add(customer.email))
   }
   const latestDay = () => commerce.orders.reduce((latest, order) => (order.date > latest ? order.date : latest), '')
 
@@ -165,7 +168,22 @@ export function useDaVinciJobs() {
     const act = (order: Order): JobAct => ({ kind: 'open-order', orderId: order.id, start, ...(amountOf(order) ? { amount: amountOf(order)! } : {}) })
     const orders = ordersNamed(ask.order)
     if (!orders.length) return say(notFound(ask.order))
-    const possible = orders.filter((order) => (refund ? refundState(order) : commerce.cancelStateOf(order)).allowed)
+    // "Refund $20 to Olivia Murphy", said with Henry's order on screen: another customer is named, and theirs is meant.
+    const beside = (ask.beside ?? ask.unclear ?? '').replace(/^(?:to|for|from) |'s$/gi, '')
+    if (ask.order.by === 'number' && /^[\p{L}'.-]+ [\p{L}'.-]+$/u.test(beside)) {
+      const other: OrderNamed = { by: 'customer', name: beside }
+      const theirs = ordersNamed(other)
+      // "Order 128872 for Willa Evans", and it is hers: nothing is unclear.
+      if (theirs.some(({ id }) => orders.some((order) => order.id === id))) return undoOrder({ ...ask, unclear: undefined, beside: undefined }, said)
+      if (theirs.length) return undoOrder({ ...ask, order: other, unclear: undefined, beside: undefined }, `${verb} ${ask.amount ? `$${ask.amount} on ` : ''}an order from ${beside}`)
+    }
+    if (!refund && ask.unclear && orders.length === 1) {
+      const all = { label: `Cancel order ${orders[0]!.orderNumber}`, value: `Cancel order ${orders[0]!.orderNumber}`, icon: 'x' }
+      return say(`I can only cancel a whole order, not ${ask.unclear === 'part of it' ? 'part of it' : `“${ask.unclear}”`}. For part of order ${orders[0]!.orderNumber}, refund an amount instead.`, { quickReplies: [all, { label: 'Refund an amount', value: `Refund part of order ${orders[0]!.orderNumber}`, icon: 'undo-2' }] })
+    }
+    // Orders that were sent free have no shipping to give back.
+    const paidShipping = (order: Order) => !refund || ask.part !== 'shipping' || parseFloat(order.shipping) > 0
+    const possible = orders.filter((order) => (refund ? refundState(order) : commerce.cancelStateOf(order)).allowed && (orders.length === 1 || paidShipping(order)))
     if (orders.length > 1 && possible.length > 1) return severalOrders(possible, `Which one should I ${verb}? These can still be ${refund ? 'refunded' : 'cancelled'}.${ask.unclear ? ` I refund an amount, not single items: you set it on the order’s page.` : ''}`, act, ask.order.by === 'customer' ? ask.order.name : undefined)
     const order = possible[0] ?? orders[0]!
     const state = refund ? refundState(order) : commerce.cancelStateOf(order)
@@ -183,10 +201,10 @@ export function useDaVinciJobs() {
     if (refund) card.rows = [{ label: 'Refund', value: money(amount ?? left, order.currency) }, ...(card.rows ?? [])]
     return show(
       refund
-        ? `I’ll open order ${order.orderNumber} with a refund of ${money(amount ?? left, order.currency)} filled in. You choose the reason and confirm it there.`
-        : `I’ll open order ${order.orderNumber} at the cancellation. You check what it does and confirm it there.`,
+        ? `I’ll open order ${order.orderNumber} from ${order.customer.name} with a refund of ${money(amount ?? left, order.currency)} filled in. You choose the reason and confirm it there.`
+        : `I’ll open order ${order.orderNumber} from ${order.customer.name} at the cancellation. You check what it does and confirm it there.`,
       card,
-      { about: about(order) },
+      { about: `${about(order)} (${refund ? 'refund' : 'cancellation'})` },
     )
   }
 
@@ -239,7 +257,7 @@ export function useDaVinciJobs() {
     // What was asked for that a coupon here has no place for: said, or it would look as if it were set.
     const unused = [...ask.unused, ...(ask.freeShipping ? ['free shipping'] : [])]
     const leftOut = unused.length ? ` I left out ${unused.map((words) => `“${words}”`).join(' and ')}: a coupon made here works on every order.` : ''
-    if (ask.code && taken(ask.code)) return say(`The code ${ask.code} is already in use. Say another code, or leave it out and I’ll choose one.`)
+    if (ask.code && taken(ask.code)) return askFor('code', said, `The code ${ask.code} is already in use. Which code should it be instead?`)
     // Offered where coupons are used at a checkout of the shop's own.
     const channels = ['Online Store']
     const input: PromotionInput = {

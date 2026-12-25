@@ -137,3 +137,78 @@ test('a request the advisor wrote out keeps the merchant’s own dates, and ever
   // No dates of their own, or a comparison: the advisor's words stand.
   assert.equal(inOwnDates('Revenue in the last 30 days', 'how is it going', NOW), 'Revenue in the last 30 days')
 })
+
+test('dictated and typed in a hurry: no apostrophe, a short day, the day before its month', () => all([
+  ['what was last months revenue', NOVEMBER],
+  ['how do this months sales compare to last months', `${THIS_MONTH} | vs ${NOVEMBER}`],
+  ['show me the last 7 days of sales', '2026-12-19 2026-12-25'],
+  ['how much did we make last week in store', '2026-12-14 2026-12-20 | in store'],
+  ['sales on the 5th november', '2026-11-05 2026-11-05'],
+  ['sales from the 1st to the 10th of november', '2026-11-01 2026-11-10'],
+  ['revenue nov 1st through the 15th', '2026-11-01 2026-11-15'],
+  ['sales from the 10th to the 20th of last month', '2026-11-10 2026-11-20'],
+  ['how much did we make last thurs', '2026-12-24 2026-12-24'],
+  ['how much did we make on 24th', '2026-12-24 2026-12-24'],
+  ['how much did we make on the first of december', '2026-12-01 2026-12-01'],
+  ['sales 1/11 to 30/11', NOVEMBER],
+  ['how much have we made all year', '2026-01-01 2026-12-25'],
+  ['how much have we made in the last year', '2025-12-26 2026-12-25'],
+  ['how much did we make over black friday and cyber monday', '2026-11-27 2026-11-30'],
+  ['how many orders came through today', '2026-12-25 2026-12-25'],
+  ['how much money did we make yesterday', '2026-12-24 2026-12-24'],
+  ['whats our turnover for last month', NOVEMBER],
+]))
+
+test('days and weeks beside a day, and since when', () => all([
+  ['sales the day before christmas', '2026-12-24 2026-12-24'],
+  ['sales the day after black friday', '2026-11-28 2026-11-28'],
+  ['how much did we make in the two weeks before christmas', '2026-12-11 2026-12-24'],
+  ['sales the week ending december 20', '2026-12-14 2026-12-20'],
+  ['how much have we made since the weekend', '2026-12-19 2026-12-25'],
+  ['sales since november last year', '2025-11-01 2026-12-25'],
+]))
+
+test('"the same day last week" and "the month before" are counted from the dates they are set beside', () => all([
+  ['sales on monday compared to the same day last week', '2026-12-21 2026-12-21 | vs 2026-12-14 2026-12-14'],
+  ['sales last week vs the previous week', '2026-12-14 2026-12-20 | vs 2026-12-07 2026-12-13'],
+  ['sales last month compared to the previous month', `${NOVEMBER} | vs ${OCTOBER}`],
+  ['sales in november vs the same time last year', `${NOVEMBER} | vs 2025-11-01 2025-11-30`],
+  ['sales last weekend vs the weekend before', '2026-12-19 2026-12-20 | vs 2026-12-12 2026-12-13'],
+  ['november this year vs november last year sales', `${NOVEMBER} | vs 2025-11-01 2025-11-30`],
+]))
+
+test('a time that is left over after a date was read is said, and no figure is given for the rest', () => {
+  for (const [text, unread] of [
+    ['sales in the first two weeks of december', 'the first two weeks of december'], ['sales the 2nd week of december', 'the 2nd week of december'], ['how much did we make yesterday morning', 'yesterday morning'],
+    ['how much did we make on saturday night', 'on saturday night'], ['how much did we make between thanksgiving and christmas', 'thanksgiving'], ['sales the monday after black friday', 'monday after black friday'],
+    ['helmet sales the first week of december', 'first week of december'], ['how much did we make on halloween', 'halloween'],
+  ]) assert.equal(revenuePeriod(text!, NOW).unread, unread, text)
+})
+
+test('a name or a town is no mistyped month, and is named as what it cannot be split by', () => all([
+  ['how much did we sell to marc', '2026-12-19 2026-12-25 | part: marc'],
+  ['how much did we sell in augusta', '2026-12-19 2026-12-25 | part: augusta'],
+  ['sales in new york last month', `${NOVEMBER} | part: new york`],
+  ['sales of full face helmets last month', `${NOVEMBER} | part: full face helmets`],
+  ['how much did sarah make in sales yesterday', '2026-12-24 2026-12-24 | part: sarah'],
+  ['how much did we make excluding helmets last month', `${NOVEMBER} | part: helmets`],
+  ['toronto store sales last month', `${NOVEMBER} | in store | part: toronto store`],
+  ['how are sales at the moment', '2026-12-19 2026-12-25'],
+]))
+
+test('after refunds is net, after costs is profit, and before either is the plain figure', () => all([
+  ['how much did we make after refunds last month', `net | ${NOVEMBER}`],
+  ['revenue excluding tax last month', `net | ${NOVEMBER}`],
+  ['revenue after fees last month', `profit | ${NOVEMBER}`],
+  ['revenue before refunds last month', NOVEMBER],
+  ['sales including tax last month', NOVEMBER],
+]))
+
+test('the next question keeps the dates, and a part of the shop stays one', () => {
+  for (const [text, about, expected] of [
+    ['what was the profit', 'how much did we make last month', `profit | ${NOVEMBER}`],
+    ['and how much did we refund', 'how much did we make last month', `refunds | ${NOVEMBER}`],
+    ['how much did we make', 'how many orders last week', '2026-12-14 2026-12-20'],
+    ['and october', 'revenue from helmets last month', `${OCTOBER} | part: helmets`],
+  ]) assert.equal(read(followOn(text!, about!)), expected, `${about} >> ${text}`)
+})

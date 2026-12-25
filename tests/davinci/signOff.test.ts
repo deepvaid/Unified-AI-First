@@ -25,6 +25,10 @@ test('a spoken goodbye ends the hands-free session; anything with a request in i
     ["okay thank you for your help that's all", true],
     ["I'm good for now", true],
     ["that's all for tonight", true],
+    ['turn off the mic', true],
+    ['cool thanks bye', true],
+    ["i think that's all", true],
+    ["i'm done here", true],
     // A thank-you alone keeps the mic open — the merchant may have more to ask.
     ['Thanks', false],
     ['Thank you so much', false],

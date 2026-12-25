@@ -108,7 +108,7 @@ test('a segment and a description can be changed by a short message after them',
 
 test('after an order, or a customer’s orders, "it" and "the last one" are theirs', () => {
   for (const [text, about, request] of [
-    ['refund it', 'Order #128873', 'refund it order #128873'], ['refund $20', 'Order #128873', 'refund $20 order #128873'], ['cancel it', 'Order #128873', 'cancel it order #128873'],
+    ['refund it', 'Order #128873', 'refund it on order #128873'], ['refund $20', 'Order #128873', 'refund $20 on order #128873'], ['cancel it', 'Order #128873', 'cancel it on order #128873'],
     ['refund the last one', 'Orders from Olivia Murphy', "refund Olivia Murphy's last order"], ['cancel the last order', 'Orders from Olivia Murphy', "cancel Olivia Murphy's last order"],
   ] as const) assert.equal(followOn(text, about), request, text)
   for (const text of ['cancel my campaign', 'how do refunds work?', 'refund order 128872', 'thanks', "How's revenue this week?"]) assert.equal(followOn(text, 'Order #128873'), text, text)
