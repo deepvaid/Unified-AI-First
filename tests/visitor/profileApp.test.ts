@@ -51,11 +51,12 @@ test('"Not you?" forgets the photo with the name', () => {
 test('read notifications stay read after a refresh, in their own account', () => {
   memory.clear()
   const { bell, accounts } = startApp()
-  assert.equal(bell.unreadCount, 6)
+  assert.equal(bell.unreadCount, 7)
   bell.markRead('n-1')
-  assert.equal(startApp().bell.unreadCount, 5)
+  assert.equal(startApp().bell.unreadCount, 6)
   bell.markAllRead()
   assert.equal(startApp().bell.unreadCount, 0)
+  // The alert about a store is told to that store's account only.
   accounts.switchTo('2000293')
   assert.equal(bell.unreadCount, 6)
   accounts.switchTo('2000290')
