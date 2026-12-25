@@ -83,6 +83,7 @@ provideMerchLinks({
   // The account the channel belongs to in the target app, which is where its screens look it up.
   accountId: computed(() => salesChannels.channels.find((channel) => channel.id === channelId.value)?.accountId ?? accountId.value),
   channelId,
+  liveOnly: true,
   // A page the first wave does not have opens the Overview.
   to: (name, params = {}, query) => ({
     path: storePath(store.value?.id ?? '', (PAGES[name] ?? 'home').replace(/:(\w+)/g, (_, key: string) => params[key] ?? '')),

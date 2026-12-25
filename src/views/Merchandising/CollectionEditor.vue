@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -12,7 +12,11 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useCollectionIssues } from '@/composables/useCollectionIssues'
+import MerchCollectionIssue from '@/components/merchandising/MerchCollectionIssue.vue'
+import type { CollectionIssue } from '@/merchandising/collectionHealth'
 import {
   useMerchandisingStore,
   COLLECTION_FILTER_LABELS,
@@ -33,6 +37,9 @@ const listRoute = computed(() => (links.to('MerchandisingChannelCollections')))
 const collectionId = computed(() => String(route.params.collectionId))
 const collection = computed(() => store.collectionList.find((c) => c.id === collectionId.value))
 const notFound = computed(() => !collection.value)
+const { issuesOf, textOf, settle } = useCollectionIssues()
+const issues = computed(() => (collection.value ? issuesOf(collection.value) : []))
+const nameOf = (id: string) => store.merchProduct(id)?.title ?? id
 
 const SORT_OPTIONS = ['Popularity', 'Newest', 'Price: low to high', 'Price: high to low', 'Best selling']
 const OPERATOR_OPTIONS: Array<{ title: string; value: CollectionFilterOperator }> = [
@@ -70,12 +77,28 @@ const tabs = computed(() => [
   { label: 'Filters & Sorting', key: 'sorting' },
 ])
 
+/** The address and the Shopify switch follow what was put right (or undone), unless they are being edited. */
+watch(collection, (now, before) => {
+  if (!now || !before || now.id !== before.id) return
+  const saved = JSON.parse(savedSnapshot.value) as typeof draft.value
+  const next = { ...saved, pageUrl: now.pageUrl ?? now.name, useShopifyFilters: now.useShopifyFilters ?? now.filterType === 'synced' }
+  if (draft.value.pageUrl === saved.pageUrl) draft.value.pageUrl = next.pageUrl
+  if (draft.value.useShopifyFilters === saved.useShopifyFilters) draft.value.useShopifyFilters = next.useShopifyFilters
+  savedSnapshot.value = JSON.stringify(next)
+}, { deep: true })
+
 function addFilter() {
   draft.value.filters.push({ id: `cf${Date.now()}-${draft.value.filters.length}`, field: '', operator: 'equals', value: '' })
 }
 
 function removeFilter(index: number) {
   draft.value.filters.splice(index, 1)
+}
+
+/** The block goes with the press: the keyboard goes on from the page's heading. */
+function onSettle(issue: CollectionIssue) {
+  settle(collection.value!, issue)
+  void nextTick(keepFocusOnPage)
 }
 
 function save() {
@@ -107,6 +130,10 @@ function save() {
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <div v-if="issues.length" class="d-flex flex-column ga-3">
+      <MerchCollectionIssue v-for="issue in issues" :key="issue.kind" :issue="issue" :text="textOf(issue)" :name-of="nameOf" @settle="onSettle(issue)" />
+    </div>
 
     <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Collection configuration tabs" />
 

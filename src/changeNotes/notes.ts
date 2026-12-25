@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-collection-health',
+    date: '2026-12-25',
+    title: 'Collections say when they no longer match the store',
+    body: 'Each collection shows how many products it holds. Four of Fashion Boutique’s need a look: one was changed in Shopify, one has a new address, one uses conditions that do not sync yet and one is empty. Each says what to do, and one press does it.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingChannelCollections', params: { channelId: 'shopify-fashion' } },
+  },
+  {
     id: 'merchandising-sync-alerts',
     date: '2026-12-25',
     title: 'Merchandising says when products go missing from search',

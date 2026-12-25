@@ -20,6 +20,8 @@ export interface MerchFrame {
    * (`MerchandisingChannelCampaignEdit`), with that route's own params (`{ campaignId }`).
    */
   to(name: string, params?: Record<string, string>, query?: LocationQueryRaw): MerchLink
+  /** In the replica of the current live app: a screen shows nothing the live one does not have. */
+  liveOnly?: boolean
 }
 
 const MERCH_FRAME: InjectionKey<MerchFrame> = Symbol('merch-frame')
