@@ -22,8 +22,8 @@ import { templateSetupById } from '@/stores/journeyTemplateSetup'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { isTextCampaign } from '@/davinci/campaignBrief'
 import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
-import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
-import { displayName, matchProductName } from '@/davinci/productMatch'
+import { detectEngineKey, detectEnginePage, detectJourneyGoal, emailsAsked, journeyTheme, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
+import { displayName, matchProductName, productAsked } from '@/davinci/productMatch'
 import { chartPoints } from '@/davinci/revenueChart'
 import { revenuePeriod, type RevenuePeriod } from '@/davinci/revenuePeriod'
 import { revenueSource } from '@/davinci/revenueSource'
@@ -235,9 +235,7 @@ export function useDaVinciIntents() {
     if (refusal('CreateCampaign')) return placeAnswer(['marketing/campaigns/email-campaigns'])
     // The brief is an email's. A text message used to come back as an email campaign without a word.
     if (isTextCampaign(audienceHint)) {
-      const way = placeAnswer(['marketing/campaigns/sms-campaigns'])
-      const line = 'I can only draft email campaigns so far, so a text message starts on its own page. '
-      return { ...way, reply: line + way.reply, speech: line + (way.speech ?? way.reply) }
+      return placeAnswer(['marketing/campaigns/sms-campaigns'], 'I can only draft email campaigns so far, so a text message starts on its own page.')
     }
     const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
     const response = campaignOnboarding.requestCampaign(accountId, audienceHint)
@@ -330,6 +328,16 @@ export function useDaVinciIntents() {
     // No product named: the best seller is the one most worth a fresh description.
     const topName = productSales(commerce.orders)[0]?.name
     const bestSeller = commerce.products.find((entry) => entry.name === topName) ?? commerce.products[0]
+    // One named that the shop does not have: said, rather than a description of another product.
+    const asked = productAsked(text)
+    if (asked && bestSeller) {
+      const other = displayName(bestSeller.name)
+      const reply = `I couldn’t find “${asked}” in your products. Name one that is there, or tell me what it is and I’ll write from that.`
+      return {
+        intent: 'product', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.product,
+        quickReplies: [{ label: `Write one for ${other}`, value: `Write a product description for ${other}`, icon: 'package' }],
+      }
+    }
     if (bestSeller) {
       const title = displayName(bestSeller.name)
       return result(title, describe(bestSeller), `You didn’t name a product, so I drafted one for your best seller, “${title}”. Name another and I’ll write that instead.`, bestSeller.id)
@@ -660,12 +668,14 @@ export function useDaVinciIntents() {
 
     if (!goal || !template) {
       pending.value = { intent: 'journey', slot: 'goal', context: {} }
+      const theme = journeyTheme(text)
+      const none = theme ? `I don’t have a template for “${theme}”. Pick one of these to start from, or build your own from scratch in Journeys.` : null
       return {
         intent: 'journey',
-        reply: 'With pleasure. What should the journey do?',
-        speech: 'Happy to draft that journey. What should it do?',
+        reply: none ?? 'With pleasure. What should the journey do?',
+        speech: none ?? 'Happy to draft that journey. What should it do?',
         cards: [],
-        quickReplies: goalOptions.slice(0, 4).map(g => ({ label: g.label, value: g.label, icon: g.icon })),
+        quickReplies: goalOptions.slice(0, theme ? goalOptions.length : 4).map(g => ({ label: g.label, value: g.label, icon: g.icon })),
         pending: pending.value,
       }
     }
@@ -675,12 +685,18 @@ export function useDaVinciIntents() {
     // The count the wizard's Setup step asks content for (a template's graph can hold more send nodes than that).
     const emails = templateSetupById[goal]?.emails.length ?? 0
     const emailCopy = emails ? ` You choose the content for ${emails} ${emails === 1 ? 'email' : 'emails'} in the wizard.` : ''
+    // What the request asked for that the template does not have.
+    const wanted = emailsAsked(text)
+    const differs = [
+      wanted && emails && wanted !== emails ? `It has ${emails} ${emails === 1 ? 'email' : 'emails'}, not ${wanted}: change that in the builder.` : '',
+      /\b(?:sms|text messages?)\b/i.test(text) ? 'It sends emails: add text messages in the builder.' : '',
+    ].filter(Boolean).join(' ')
     pending.value = { intent: 'journey', slot: 'open', context: { goal } }
 
     return {
       intent: 'journey',
-      reply: `The ${template.name} template fits that. I can open it in the journey wizard — you name it and choose the list and content there, and nothing is created until you finish.`,
-      speech: `The ${template.name} journey fits that. Want me to open the journey wizard?`,
+      reply: `The ${template.name} template ${differs ? `is the closest. ${differs}` : 'fits that.'} I can open it in the journey wizard — you name it and choose the list and content there, and nothing is created until you finish.`,
+      speech: `The ${template.name} journey ${differs ? `is the closest. ${differs}` : 'fits that.'} Want me to open the journey wizard?`,
       cards: [
         {
           type: 'insight',
@@ -911,14 +927,15 @@ export function useDaVinciIntents() {
   const spoken = (text: string): string => text.replace(/ › /g, ', ')
 
   /** The answer to "take me to…": the page (or the two that fit), what it is for, and a card to open it. */
-  function placeAnswer(ids: string[]): DvIntentResult {
+  function placeAnswer(ids: string[], first = ''): DvIntentResult {
     const places = ids.map((id) => placeById(id)).filter((place): place is Place => !!place)
     if (!places.length) return buildFallback()
     const refs = places.map(placeRef)
     const [only] = refs
-    const reply = refs.length > 1 ? 'There are two places for that.'
+    const way = refs.length > 1 ? 'There are two places for that.'
       : only!.locked ? notInPlan(only!.label, only!.missing)
         : `${whereLine(only!)} ${only!.about}`
+    const reply = first ? `${first} ${way}` : way
     return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
   }
 

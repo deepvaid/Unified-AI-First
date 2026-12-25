@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { slotVerdict, type PendingSlot } from '../../src/davinci/pendingSlot.ts'
+import { emailsAsked, journeyTheme, slotVerdict, type PendingSlot } from '../../src/davinci/pendingSlot.ts'
 import { isAffirmation, isDecline, isFlowExit } from '../../src/davinci/phrases.ts'
 
 const engine: PendingSlot = { intent: 'engine', slot: 'type', context: { page: 'Home' } }
@@ -93,4 +93,14 @@ test('isDecline / isAffirmation edge cases', () => {
   assert.equal(isAffirmation('thanks'), false)
   assert.equal(isAffirmation('please'), true)
   assert.equal(isAffirmation('Go ahead'), true)
+})
+
+test('a journey nothing was made for is named, and its number of emails is read', () => {
+  assert.equal(journeyTheme('Create a birthday journey'), 'birthday')
+  assert.equal(journeyTheme('Create a journey called "Spring hello"'), null)
+  for (const text of ['Create a journey', 'build me a new email journey for my customers', 'Draft a different journey', 'set up an automation']) assert.equal(journeyTheme(text), null, text)
+  assert.equal(slotVerdict({ intent: 'journey', slot: 'goal', context: {} }, 'a birthday journey'), 'answer')
+  assert.equal(emailsAsked('Create a win-back journey with 3 emails'), 3)
+  assert.equal(emailsAsked('a three-email welcome series'), 3)
+  assert.equal(emailsAsked('Create an abandoned cart journey'), null)
 })

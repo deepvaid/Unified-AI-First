@@ -221,6 +221,8 @@ function breakdownBeatsIntent(intent: DvIntentKind, t: string): boolean {
   return intent === 'segment' && !asksToMake(t)
 }
 
+const REMOVES_WIDGET = /^(?:(?:please|can you|could you|i want to|i'd like to|now)\s+)*(?:remove|delete|hide|get rid of|take (?:off|down|away)|take)\b(?=.*\b(?:widgets?|charts?|graphs?|tiles?|kpis?|(?:off|from) (?:my|the|this) dashboard)\b)(?!.*\bto (?:my|the) )/
+
 // ── Lane decision ────────────────────────────────────────────────────────────
 
 export interface RouteContext {
@@ -236,7 +238,7 @@ export type RouteDecision =
   | { lane: 'widget-hint' }
   | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback'> }
   /** The way to a page: one place id, or the two that fit as well as each other (src/davinci/places.ts). */
-  | { lane: 'navigate'; places: string[] }
+  | { lane: 'navigate'; places: string[]; /** What Da Vinci cannot do itself, said before the way there. */ cannot?: string }
   /** A guided tour: the one the request names, or `null` for "show me around" (all of them are offered). */
   | { lane: 'tour'; tour: TourId | null }
   | { lane: 'gemini' }
@@ -248,6 +250,10 @@ export type RouteDecision =
  * can be given, and is offered the page only when they have nothing.
  */
 export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
+  // A chart word used to be enough: "Remove the revenue chart" was answered with one more revenue chart.
+  if (REMOVES_WIDGET.test(prepare(text))) {
+    return { lane: 'navigate', places: ['dashboards/home'], cannot: 'I can’t take a widget off a dashboard. There, open the widget’s menu and choose Remove.' }
+  }
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
   const way = asksTheWay(text)

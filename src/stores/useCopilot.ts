@@ -38,6 +38,8 @@ export interface DraftSetProps {
   conversationId: string
   /** The dashboard the drafts were made for — the intro sentence names it. */
   dashboardName?: string
+  /** Set when the request named the dashboard: the drafts go there, whichever dashboard is on screen. */
+  dashboardId?: string
   /** Per draft: what differs from what was asked for ("Orders can only be shown as a KPI tile…"). */
   notes?: Array<string | null>
   /** Per draft: the widget it became once added. */
