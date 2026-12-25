@@ -394,3 +394,17 @@ test('while a product is drafted, a question or the way to a page is not a chang
   for (const text of ['What are my top selling products?', 'Take me to orders', 'How do I import products?', 'thanks', 'show me around', 'Goodbye']) assert.ok(isAside(text), text)
   for (const text of ['make it shorter', 'Can you make it shorter?', 'How about a funnier tone?', 'Set the price to $129', 'Leather wallet, $45', 'in black']) assert.ok(!isAside(text), text)
 })
+
+test('a page asked for as a page is that page, whatever else its name means', () => {
+  for (const [text, place] of [
+    ['Show me the Sales Orders page', 'commerce/orders/sales-orders'], ['Show me the Segments page', 'cdp/segments'], ['Show me the segment list', 'cdp/segments'],
+    ['Show me the Sales Summary page', 'analytics/sales-summary'], ['Open sales report', 'analytics/sales-summary'],
+  ] as const) assert.deepEqual(lane(text), { lane: 'navigate', places: [place] }, text)
+})
+
+test('several pages in one sentence are all offered', () => {
+  const places = (text: string) => { const route = lane(text); return route.lane === 'navigate' ? route.places : route.lane }
+  assert.deepEqual(places('Take me to orders, campaigns and tickets'), ['commerce/orders/sales-orders', 'marketing/campaigns/email-campaigns', 'service/tickets'])
+  assert.deepEqual(places('Take me to orders and the profit report'), ['commerce/orders/sales-orders', 'analytics/profit'])
+  assert.deepEqual(places('Take me to the profit report'), ['analytics/profit'])
+})

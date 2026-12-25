@@ -362,3 +362,14 @@ test('the list all accounts shared goes to the first account that looks for it, 
   adoptShared(storage, 'b')
   assert.equal(storage.getItem(historyKey('b')), null)
 })
+
+test('one conversation open in two tabs keeps what each of them said', () => {
+  const say = (id: string, role: 'user' | 'assistant' = 'user'): ChatMessage => ({ id, role, text: id })
+  const start = [say('u1'), say('a1', 'assistant')]
+  const first = buildRecord('c', start)!
+  const other = buildRecord('c', [...start, say('u2'), say('a2', 'assistant')], first)!
+  const mine = buildRecord('c', [...start, say('u3'), say('a3', 'assistant')], other)!
+  assert.deepEqual(mine.messages.map((m) => m.id), ['u1', 'a1', 'u2', 'a2', 'u3', 'a3'])
+  // Recorded again by either tab, nothing moves and nothing doubles.
+  assert.equal(buildRecord('c', [...start, say('u3'), say('a3', 'assistant')], mine), mine)
+})

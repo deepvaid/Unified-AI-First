@@ -202,27 +202,68 @@ const CASES = {
     await page.locator('.davinci-copilot').getByRole('button', { name: 'Review editable draft' }).last().click()
     if (!(await until(() => page.url().includes('source=davinci')))) bad('Review editable draft opens nothing')
   },
+  // ── Moving about ──
+  'ways: on a phone the page opened is the page shown': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Take me to orders')
+    await press(page, 'Open Sales Orders')
+    await page.waitForURL(/orders/)
+    await settle(page, 600)
+    const covered = await page.evaluate(() => { const h = document.querySelector('main h1')?.getBoundingClientRect(); const el = h && document.elementFromPoint(h.left + 4, h.top + h.height / 2); return !el || !!el.closest('.copilot-drawer') })
+    if (covered) bad('the page is hidden behind the panel')
+  },
+  'ways: Escape closes the history, not the drawer': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Take me to orders')
+    await press(page, 'Conversation history')
+    await settle(page)
+    await page.keyboard.press('Escape')
+    await settle(page)
+    if (!(await store(page, 'copilot', (s) => s.isOpen))) bad('the whole drawer closed')
+  },
+  'ways: a question of Da Vinci’s is answered after a refresh': async (page, bad) => {
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Create a segment')
+    await settle(page, 700)
+    await page.reload()
+    await page.waitForSelector('.davinci-copilot .dv-msg-bot')
+    const { answers } = await ask(page, 'full', 'customers who spent over $500 in the last 30 days')
+    if (!/drafted|segment/i.test(answers.map((m) => m.text).join(' ')) || /advisor/i.test(answers.map((m) => m.text).join(' '))) bad(`it was not understood: ${answers.at(-1)?.text}`)
+  },
+  'ways: an answer after New chat is in the history': async (page, bad) => {
+    page.behave({ wait: 1200 })
+    await drawer(page)
+    await enter(page, SURFACES.drawer.box, 'What needs my attention today?')
+    await settle(page, 200)
+    await page.locator('.copilot-drawer button[aria-label="Start a new chat"]').click()
+    await settle(page, 3200)
+    if ((await thread(page)).length) bad('it landed in the new chat')
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('davinci-history-v3:2000290') ?? '[]')[0]?.messages.map((m) => m.role))
+    if (!kept?.includes('assistant')) bad(`the question has no answer in the history: ${kept}`)
+  },
   // ── A product draft ──
   'product: a second draft starts clean': async (page, bad) => {
     await drawer(page, `/commerce/${2000290}/products`)
     await enter(page, SURFACES.drawer.box, 'Add a men’s trail running shoe with sizes, by Northlane, $129')
-    await page.getByRole('button', { name: /Apply/ }).last().click({ timeout: 9000 })
-    await page.waitForURL(/products\/new/)
+    await page.locator('.copilot-drawer').getByRole('button', { name: /Apply/ }).last().click({ timeout: 9000 })
+    await page.waitForURL(/product/)
     await settle(page, 900)
+    await SURFACES.drawer.open(page) // on a phone it stepped aside for the form
     await enter(page, SURFACES.drawer.box, 'Create a ceramic mug called Aurora Mug')
     await until(() => page.evaluate(() => /Aurora Mug/.test([...document.querySelectorAll('.copilot-drawer .dv-msg-bot')].at(-1)?.innerText ?? '')), 6000)
     await page.locator('.copilot-drawer').getByRole('button', { name: /Apply/ }).last().click()
     await settle(page, 900)
-    const form = await page.evaluate(() => {
-      const step = [...document.querySelectorAll('*')].find((el) => el.__vueParentComponent?.type?.__name === 'ProductWizard')
-      let at = step?.__vueParentComponent
-      while (at && at.type?.__name !== 'ProductWizard') at = at.parent
-      const s = at?.setupState
-      return s && { title: s.title, brand: s.brand, options: s.options?.length ?? 0, price: s.defaultVariant?.price }
-    })
-    if (!form) return bad('the form was not found')
-    if (form.title !== 'Aurora Mug') bad(`the title is ${form.title}`)
-    if (form.brand || form.options || Number(form.price)) bad(`the shoe’s details are left: ${JSON.stringify(form)}`)
+    const values = () => page.evaluate(() => [...document.querySelectorAll('main input, main textarea')].map((el) => el.value).filter(Boolean).concat([...document.querySelectorAll('main .v-chip, main .v-select__selection-text, main .v-combobox__selection')].map((el) => el.innerText.trim())))
+    await store(page, 'copilot', (s) => s.close())
+    await settle(page)
+    const details = await values()
+    if (!details.some((v) => v === 'Aurora Mug')) bad(`the title is not the mug’s: ${details.slice(0, 4).join(' | ')}`)
+    if (details.some((v) => /Northlane/.test(v))) bad('the shoe’s brand is left')
+    await page.locator('main').getByRole('button', { name: /Variants/ }).first().click()
+    await settle(page, 700)
+    const variants = await values()
+    if (variants.some((v) => /^129/.test(v))) bad('the shoe’s price is left')
+    if (variants.includes('13')) bad('the shoe’s sizes are left')
   },
   'product: a question while drafting is answered': async (page, bad) => {
     await drawer(page, `/commerce/${2000290}/products`)

@@ -14,7 +14,7 @@ import { MONTH } from '../segments/describedDates.ts'
 import type { TourId } from '../tour/tour.ts'
 import { isSignOff } from './phrases.ts'
 import { moneyAsked } from './moneyAsked.ts'
-import { matchPlaces } from './places.ts'
+import { matchPlaces, placesAsked } from './places.ts'
 import { NAMES_DATES } from './revenuePeriod.ts'
 import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
@@ -267,8 +267,10 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   const tour = tourAsked(text)
   if (tour) return { lane: 'tour', tour: tour.tour }
   const way = asksTheWay(text)
-  const places = way ? matchPlaces(text).map((place) => place.id) : []
-  if (way === 'hard' && places.length) return { lane: 'navigate', places }
+  const places = way ? placesAsked(text).map((place) => place.id) : []
+  // "Show me the Sales Orders page", "open sales report": a page asked for as a page, whatever its name also means.
+  const asPage = way === 'soft' && AS_A_PAGE.test(prepare(text))
+  if ((way === 'hard' || asPage) && places.length) return { lane: 'navigate', places }
 
   const decision = answerHere(text, ctx)
   if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
@@ -286,6 +288,8 @@ export function isAside(text: string): boolean {
   if (/^(?:how|what) about\b/.test(t)) return false // "How about a funnier tone?"
   return !!tourAsked(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
 }
+
+const AS_A_PAGE = /\b(?:page|screen|settings)\b|\blist$|^open\b.*\breports?$/
 
 /** The lanes that answer in the conversation itself: a widget draft, a canned intent, or the advisor. */
 function answerHere(text: string, ctx: RouteContext): RouteDecision {

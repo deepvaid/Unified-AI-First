@@ -383,7 +383,6 @@ async function respond({ text, turnId }: Turn): Promise<string | null> {
     try {
       turn = await responder.reply(plan, text, { history: geminiHistory(messages.value, turnId), signal: controller?.signal, handOverProducts: true })
     } catch {
-      if (gen !== generation || epoch !== copilot.threadEpoch) return null // superseded (New chat / another conversation) — never lands
       turn = responder.offlineTurn()
     } finally {
       // Only this turn's controller: a stale finally must not null a newer turn's.
@@ -394,7 +393,7 @@ async function respond({ text, turnId }: Turn): Promise<string | null> {
   }
   await minDelay
   if (copilot.isElsewhere(home)) {
-    if (turn) copilot.land(home, turn.message) // the account was changed after leaving: the answer stays with the one that asked
+    if (turn) copilot.land(home, turn.message) // another account, or another conversation, is on screen: the answer stays with the question
     return null
   }
   if (gen !== generation || epoch !== copilot.threadEpoch) return null
@@ -1081,8 +1080,7 @@ function appendAndSpeak(response: ExperienceResponse) {
 function exitSetupToDashboard() {
   endLive()
   copilot.queueResume('I’m here if you need me — the Get Started guide in the sidebar has your full setup list.')
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }
 
@@ -1094,8 +1092,7 @@ function openSetupRoute(routeName: string, action: string) {
     ? setupHandoffFollowText(setupOnboarding.currentTask.value)
     : 'I’m here whenever you need me — pick any task from the guide and I’ll follow along.'
   copilot.queueResume(followText)
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({ name: routeName, params: { accountId: accountId.value }, query: { source: 'davinci' } })
 }
 
@@ -1119,8 +1116,7 @@ function openProductRoute(routeName: string) {
   onboarding.setLastRoute(routeName)
   trackDaVinciOnboardingEvent('prerequisite_opened', accountId.value, { routeName })
   copilot.queueResume('I’m still with you. Complete this step, then return here and I’ll check your campaign readiness again.')
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({ name: routeName, params: { accountId: accountId.value }, query: { source: 'davinci' } })
 }
 
@@ -1131,8 +1127,7 @@ function reviewDraft(draftId: number) {
   onboarding.markHandoff(draftId)
   trackDaVinciOnboardingEvent('draft_opened', accountId.value, { draftId })
   copilot.queueResume(campaignOnboarding.openedText(draftId))
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   void router.push({
     name: 'CreateCampaign',
     params: { accountId: accountId.value },
@@ -1205,28 +1200,31 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
     if (!left) return void pushToast(toast)
     endLive({ quietly: true })
     copilot.queueResume([toast.title, toast.sub].filter(Boolean).join('. '))
-    copilot.setWidthMode('panel')
-    copilot.open()
+    copilot.openBeside()
   })
 }
 
 /** Leaves for a page of the app with Da Vinci docked beside it: the queued line is said on arrival. */
 function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
+  // Da Vinci's own full page holds the same conversation: nothing goes along, and no drawer waits for the page after it.
+  if (router.resolve(to).name === 'DaVinciCopilot') {
+    endLive({ quietly: true })
+    void router.push(to)
+    return
+  }
   endLive({ quietly: true })
   if (!prompt) copilot.queueResume(line)
-  copilot.setWidthMode('panel')
-  copilot.open()
+  copilot.openBeside()
   // Asked again there, once the page is on screen: its answer belongs to that page.
   void router.push(to).then(() => { if (prompt) copilot.openWithPrompt(prompt) })
 }
 
-/** A reply still being worked out, and what waits behind it, must not land in a fresh thread. */
+/** A reply still being worked out is let go: it lands in the conversation it was asked in, not in a fresh one. */
 function dropWork() {
   generation++
   talk++
   waiting = []
   working = false
-  replyAbort?.abort()
 }
 
 function newChat() {
@@ -1286,6 +1284,7 @@ function onKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
+  if (hasThread.value) scrollThread() // arriving with a conversation shows its latest message, not its first
   for (const type of GESTURE_EVENTS) document.addEventListener(type, unlockOnGesture, true)
   if (showDebug.value) {
     void refreshDebug()

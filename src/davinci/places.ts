@@ -114,7 +114,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Commerce › Subscriptions › Subscribers': { about: 'Everyone on a subscription, with their next delivery and any renewal on hold or failed.', words: ['subscribers', 'subscriptions', 'subscription list', 'renewals'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Plans': { label: 'Subscription plans',  about: 'The plans shoppers subscribe on: how often they deliver and what they save.', words: ['subscription plans', 'plans', 'subscription plan', 'subscriptions'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Settings': { label: 'Subscription settings',  about: 'What subscribers may change themselves: skip, pause, quantity, address, cancel.', words: ['subscription settings', 'subscriber settings', 'self-service settings'], tour: 'subscriptions' },
-  'Commerce › B2B › Invoices': { label: 'B2B invoices', about: 'See outstanding trade invoices and record payments on account.', words: ['trade invoices', 'company invoices', 'overdue invoices', 'b2b invoices', 'invoice payments'] },
+  'Commerce › B2B › Invoices': { label: 'B2B invoices', about: 'See outstanding trade invoices and record payments on account.', words: ['invoices', 'trade invoices', 'company invoices', 'overdue invoices', 'b2b invoices', 'invoice payments'] },
   'Commerce › B2B › Companies': { about: 'The businesses you approved as trade customers, each with its buyers and the documents they sent.', words: ['companies', 'company accounts', 'business customers', 'approved businesses', 'trade customers'] },
   'Commerce › B2B › Business Applications': { about: 'Businesses that applied for a business account on a store: review, approve with a customer group, or reject.', words: ['business applications', 'business accounts', 'business account applications', 'wholesale applications', 'trade applications', 'trade accounts', 'trade account applications', 'b2b applications', 'wholesale', 'b2b'], tour: 'b2b' },
   'Commerce › B2B › Price Lists': { about: 'Prices for a group of customers, such as the trade discount the Wholesale group gets on a store.', words: ['price lists', 'price list', 'trade prices', 'wholesale prices', 'wholesale pricing', 'customer group pricing'], tour: 'b2b' },
@@ -240,7 +240,8 @@ export const PLACES: readonly Place[] = [
     about: PLACE_NOTES[trail]?.about ?? '',
     words: PLACE_NOTES[trail]?.words ?? [],
     to: (accountId) => route.split(ACCOUNT).join(accountId),
-    needs,
+    // The menu lists these two for a plan with Da Vinci, but they open in every account, as the app bar's own menu does.
+    needs: /\/da-vinci\/(?:copilot|experience)$/.test(route) ? undefined : needs,
     tour: PLACE_NOTES[trail]?.tour,
   })),
   ...SETTINGS_GROUPS.flatMap((group) => group.items.map((item): Place => {
@@ -312,4 +313,15 @@ export function matchPlaces(text: string, places: readonly Place[] = PLACES): Pl
   if (!scored.length) return []
   const [first, second] = scored
   return second && second.score === first!.score ? [first!.place, second.place] : [first!.place]
+}
+
+/**
+ * The places of a request that may list several: "orders, campaigns and tickets" are three pages, not the one
+ * with the longest name. Each part has to name a page by itself, so "terms and conditions" stays one.
+ */
+export function placesAsked(text: string, places: readonly Place[] = PLACES): Place[] {
+  const parts = text.split(/\s*,\s*(?:and\s+)?|\s+(?:and|plus)\s+(?:then\s+)?(?:to\s+)?/i).filter((part) => part.trim())
+  const found = parts.length > 1 && parts.length <= 4 ? parts.map((part) => matchPlaces(part, places)) : []
+  if (!found.length || found.some((places) => !places.length)) return matchPlaces(text, places)
+  return [...new Set(found.map(([first]) => first!))]
 }
