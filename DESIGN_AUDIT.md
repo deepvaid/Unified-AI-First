@@ -5870,3 +5870,20 @@ screens were looked at; the ones that already worked stayed as they are.
   Campaign and Journey Reports show rates under their counts.
 - **API** — `MpColumnChart` columns take an optional `axis`. `EmailThumb` takes `size` sm, md or lg and `LandingThumb` sm or md;
   the defaults look as before.
+
+## One account menu and the "?" menu — 2026-12-25
+
+Jagdeep's proposal (Confluence, "One account menu for the whole Maropost app"), asked for by Akhilesh as an add-on to
+the design system roll-out under way. It is built in this app only; `/current` stays as the live app is.
+
+- [x] **New:** `MpHelpMenu`, `MpAccountDropdown` (with `account/AccountSwitchList`), `settings/SettingsAskAdmin`,
+  `Settings › Background jobs`, and the message for a link to an account you are not a user of (`AccountNoAccess`).
+- [x] **`MpUserDropdown`** has the proposal's rows and emits `find`. Its `accounts` and `#extra` are unchanged.
+- [x] **Look** has Auto, which follows the computer (`useAppTheme`: `choice` is what was picked, `mode` what is shown).
+- [x] **Renamed:** Settings › General is Profile & security, Notifications is Preferences (with time zone and language),
+  and Connections is split into API keys and HTTP Post URLs. The old addresses forward.
+- [x] An account has a role (`roleIn`, `canManage`): 2000300 is a member's, 2000291 an Admin's, the rest the owner's.
+
+Left for a decision: the gear stays in the bar until Settings is in the side menu (the proposal removes it), and a member
+is not shown the keys or the users (the proposal shows the list). The LiquidSky reference (`npm run qa:export`) was not
+exported again, so what is built now is still checked against the menu before this.
