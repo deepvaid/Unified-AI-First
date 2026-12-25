@@ -3,15 +3,13 @@ import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { catalogFor } from '@/storefront/catalog'
-import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import { canSearch } from '@/storefront/storeSearch'
 import MpBanner from '@/components/MpBanner.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { channelDomain, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel, syncWords } from '@/utils/merchandisingChannels'
 import { pageKey } from '@/router/pageKey'
 import { DEFAULTS_PAGES, includes, PAGE_FEATURES } from '@/plg/merchandising'
 import MerchLocked from '@/components/merchandising/MerchLocked.vue'
@@ -33,9 +31,18 @@ watch(channelId, (id) => merchandising.setActiveChannel(id), { immediate: true }
 onBeforeUnmount(() => { if (merchandising.activeChannelId === channelId.value) merchandising.setActiveChannel('') })
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 const status = computed(() => channel.value ? merchandisingStatus(channel.value) : 'unsupported')
-const health = computed(() => channel.value ? merchandisingHealth(channel.value) : 'error')
 const needsSetup = computed(() => status.value === 'setup_required')
-const hasHealthIssue = computed(() => health.value === 'warning' || health.value === 'error')
+// Said on every page of the store but the two that say it themselves.
+const syncState = computed(() => merchandising.syncStateFor(channelId.value))
+const syncBanner = computed(() => {
+  if (['MerchandisingChannelProductSync', 'MerchandisingChannelSetup'].includes(String(route.name))) return null
+  switch (syncState.value) {
+    case 'missing': return { title: `${syncWords('missing', merchandising.missingFor(channelId.value))} from search.`, text: `Shoppers of ${channel.value!.name} cannot find them.`, action: 'See which' }
+    case 'late': return { title: 'No sync for more than a day.', text: `What changed in ${channel.value!.name} since then is not in search yet.`, action: 'See product sync' }
+    case 'failed': return { title: 'Syncs are not coming through.', text: `Search on ${channel.value!.name} runs on the products of the last sync that worked.`, action: 'Reconnect' }
+    default: return null
+  }
+})
 const syncBannerDismissed = ref(false)
 watch(channelId, () => { syncBannerDismissed.value = false })
 // Wizard routes (route meta `wizardFlush`) bring their own MpWizardShell bands,
@@ -55,14 +62,15 @@ function backToSelector() {
 }
 
 function reviewSync() {
-  router.push({ name: 'MerchandisingChannelSetup', params: { accountId: accountId.value, channelId: channelId.value } })
+  router.push({ name: syncState.value === 'failed' ? 'MerchandisingChannelSetup' : 'MerchandisingChannelProductSync', params: { accountId: accountId.value, channelId: channelId.value } })
 }
 
 // Connecting syncs the store's products, then opens the workspace. The count
 // is the store's own published products, the ones its search will find.
 const toast = useToast()
 const commerce = useCommerceStore()
-const productCount = computed(() => catalogFor(commerce.products, channelId.value, sellsOnlyItsOwn(channel.value)).length)
+const inSearch = computed(() => merchandising.productsOf(channelId.value).length)
+const productCount = computed(() => inSearch.value + merchandising.missingFor(channelId.value).length)
 const content = ref<HTMLElement | null>(null)
 const synced = ref<number | null>(null)
 let syncTimer = 0
@@ -81,7 +89,7 @@ function connectChannel() {
     synced.value = null
     // Only what the shop has from now on: a store with nothing to sell yet has no search, and one with no product engine no recommendations.
     const on = !canSearch(channel.value, commerce.products) ? '' : merchandising.productEngineFor(channelId.value) ? ` Search and recommendations are on for ${name}.` : ` Search is on for ${name}.`
-    toast.success(`${productCount.value} ${productCount.value === 1 ? 'product is' : 'products are'} synced.${on}`, { title: 'Merchandising connected' })
+    toast.success(`${inSearch.value} ${inSearch.value === 1 ? 'product is' : 'products are'} synced.${on}`, { title: 'Merchandising connected' })
     // The button that was pressed is gone: the keyboard goes on from the page that took its place.
     void nextTick(() => content.value?.focus())
   }, 160)
@@ -109,15 +117,15 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
     <div ref="content" tabindex="-1" data-page-scroll class="merch-shell__content" :class="{ 'merch-shell__content--flush': flushChild }">
       <MpBanner
-        v-if="hasHealthIssue && !needsSetup && !syncBannerDismissed"
+        v-if="syncBanner && !needsSetup && !flushChild && !syncBannerDismissed"
         tone="warning"
         class="mb-5"
         dismissible
         @dismiss="syncBannerDismissed = true"
       >
-        <strong>Merchandising sync needs attention.</strong>&nbsp;{{ channel.name }} is available, but its catalog sync is not healthy. Review connection and sync settings before publishing changes.
+        <strong>{{ syncBanner.title }}</strong>&nbsp;{{ syncBanner.text }}
         <template #actions>
-          <v-btn variant="outlined" color="warning" size="small" class="text-none" @click="reviewSync">Review sync</v-btn>
+          <v-btn variant="outlined" color="warning" size="small" class="text-none" @click="reviewSync">{{ syncBanner.action }}</v-btn>
         </template>
       </MpBanner>
 

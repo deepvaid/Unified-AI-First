@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { ref } from 'vue'
 import { useClearOfDocked } from '@/composables/useClearOfDocked'
 import { useToast, type Toast, type ToastType } from '@/composables/useToast'
@@ -23,6 +24,8 @@ const ICON_BY_TYPE: Record<ToastType, string> = {
 function handleAction(toast: Toast) {
   toast.action?.onClick()
   dismiss(toast.id)
+  // The button leaves with its toast: a keyboard goes on from the page.
+  window.setTimeout(() => { void keepFocusOnPage() }, 250)
 }
 
 // The stack rests in the corner where a drawer, a wizard or a builder's panel docks its buttons, and rises above them.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -21,18 +21,24 @@ import {
   type CollectionFilterType,
   type SmartCollection,
 } from '@/stores/useMerchandising'
+import MpFilterTabs from '@/components/MpFilterTabs.vue'
+import { useCollectionIssues } from '@/composables/useCollectionIssues'
 import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import { matchingRows } from '@/utils/matchingCount'
+import { isItsOwn } from '@/merchandising/collectionHealth'
+import { countLabel } from '@/merchandising/countLabel'
 
 const links = useMerchLinks()
+const route = useRoute()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
+const { issuesOf, textOf } = useCollectionIssues()
 const search = ref('')
 
 /** Route to the collection configuration editor (Shopify Filters / Activation / Sorting). */
 function collectionRoute(collection: SmartCollection) {
-  return links.to('MerchandisingChannelCollectionEdit', { collectionId: collection.id })
+  return links.to('MerchandisingChannelCollectionEdit', { collectionId: collection.id }, tab.value === 'attention' ? { tab: 'attention' } : undefined)
 }
 
 function editCollection(collection: SmartCollection) {
@@ -58,19 +64,39 @@ const filterTypeQuickFilter = computed(() => ({
     .map((o) => ({ label: o.title, value: o.value })),
 }))
 const filterType = ref<string[]>([])
-const filtering = computed(() => Boolean(search.value) || filterType.value.length > 0)
+const filtering = computed(() => Boolean(search.value) || filterType.value.length > 0 || tab.value !== 'all')
+
+const noneNeeding = computed(() => tab.value === 'attention' && !search.value && !filterType.value.length)
+const issuesById = computed(() => new Map(store.collectionList.map((c) => [c.id, issuesOf(c)] as const)))
+/** The collections that do not show what the store has. A store with none has no tabs. */
+const needing = computed(() => new Set([...issuesById.value].filter(([, issues]) => issues.some(isItsOwn)).map(([id]) => id)))
+// In the address, so that the way back from a collection opens the same tab.
+const tab = computed({
+  get: () => (route.query.tab === 'attention' ? 'attention' : 'all'),
+  set: (key: string) => { void router.replace({ query: { ...route.query, tab: key === 'all' ? undefined : key } }) },
+})
+const tabs = computed(() => [
+  { label: 'All', key: 'all', count: store.collectionList.length },
+  { label: 'Needs attention', key: 'attention', count: needing.value.size },
+])
+const productsIn = (collection: SmartCollection): number | null => store.countIn(collection)
+/** A collection that follows the store was last updated by the store's last sync. */
+const updatedOf = (collection: SmartCollection): string =>
+  (collection.filterType === 'synced' && !collection.copyOf && !links.liveOnly && !needing.value.has(collection.id) ? store.syncInfo.lastDeltaSync : collection.updatedAt)
 
 const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 150 },
   { title: 'Collection', key: 'name', sortable: true },
+  ...(links.liveOnly ? [] : [{ title: 'Products', key: 'products', value: productsIn, sortable: true, align: 'end' as const, width: 110, hideBelow: 'sm' as const }]),
   { title: 'Filter Type', key: 'filterType', sortable: false, width: 160, hideBelow: 'sm' as const },
-  { title: 'Last Update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220, hideBelow: 'sm' as const },
+  { title: 'Last Update', key: 'updatedAt', value: updatedOf, sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 const filteredCollections = computed(() => {
   let rows = store.collectionList
+  if (tab.value === 'attention') rows = rows.filter((c) => needing.value.has(c.id))
   if (filterType.value.length) rows = rows.filter((c) => filterType.value.includes(c.filterType))
   return rows
 })
@@ -143,6 +169,8 @@ function submitCreate() {
 
     <MerchNotUsedNote what="changes made to collections here" />
 
+    <MpFilterTabs v-if="needing.size || tab !== 'all'" v-model="tab" :tabs="tabs" aria-label="Collections" />
+
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:quick-filter-value="filterType"
@@ -170,9 +198,11 @@ function submitCreate() {
 
         <template #item.name="{ item }">
           <router-link class="font-weight-bold text-body-2 text-primary collection-link" :class="{ 'text-break': !isVisible('filterType') }" :to="collectionRoute(item)">{{ item.name }}</router-link>
+          <div v-for="issue in issuesById.get(item.id)" :key="issue.kind" class="text-caption" :class="isItsOwn(issue) ? 'collection-issue' : 'text-medium-emphasis'">{{ textOf(issue).short }}</div>
           <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('products') && !links.liveOnly && productsIn(item) !== null" class="text-caption text-medium-emphasis">{{ countLabel(productsIn(item)!, 'product') }}</div>
           <div v-if="!isVisible('filterType')" class="text-caption text-medium-emphasis">{{ COLLECTION_FILTER_LABELS[item.filterType] }}</div>
-          <div v-if="!isVisible('updatedAt') && item.updatedAt" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
+          <div v-if="!isVisible('updatedAt') && updatedOf(item)" class="text-caption text-medium-emphasis">Updated {{ updatedOf(item) }}</div>
         </template>
 
         <template #item.filterType="{ item }">
@@ -180,7 +210,11 @@ function submitCreate() {
         </template>
 
         <template #item.updatedAt="{ item }">
-          <span class="text-body-2 text-medium-emphasis">{{ item.updatedAt }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ updatedOf(item) }}</span>
+        </template>
+
+        <template #item.products="{ item }">
+          <span class="text-body-2" :class="{ 'text-medium-emphasis': productsIn(item) === null }">{{ productsIn(item) ?? '—' }}</span>
         </template>
 
         <template #item.actions="{ item }">
@@ -206,8 +240,8 @@ function submitCreate() {
             :emphasis="filtering ? 'default' : 'prominent'"
             illustration="empty-products"
             icon="layers"
-            :title="filtering ? 'No collections match' : 'No collections yet'"
-            :description="filtering ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"
+            :title="noneNeeding ? 'Nothing needs attention' : filtering ? 'No collections match' : 'No collections yet'"
+            :description="noneNeeding ? 'Collections that no longer match the store show here.' : filtering ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"
             :action-label="!filtering ? 'Create collection' : undefined"
             action-icon="plus"
             @action="openCreate"
@@ -265,6 +299,10 @@ function submitCreate() {
 </template>
 
 <style scoped>
+.collection-issue {
+  color: var(--warn-ink);
+}
+
 .collection-link {
   text-decoration: none;
 }

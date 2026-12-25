@@ -76,7 +76,7 @@ const {
   leaveTitle,
   leaveMessage,
   leaveConfirmLabel,
-} = useDirtyLeaveGuard(isDirty, {
+} = useDirtyLeaveGuard(computed(() => isDirty.value && !notFound.value), {
   title: 'Leave engine editor?',
   message: 'You have unsaved changes. Leaving now will discard them.',
 })

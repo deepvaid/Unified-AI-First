@@ -5,15 +5,17 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import { useMerchLinks } from '@/composables/useMerchLinks'
+import { useMerchSync } from '@/composables/useMerchSync'
 import { useToast } from '@/composables/useToast'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { catalogFor } from '@/storefront/catalog'
-import { canApplyTheme } from '@/storefront/demoStores'
-import { channelDomain, formatSyncTime, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { channelDomain, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel, syncWords } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
 const salesChannels = useSalesChannelsStore()
+const merch = useMerchandisingStore()
+const links = useMerchLinks()
 const toast = useToast()
 const notice = ref('')
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
@@ -22,19 +24,8 @@ const channel = computed(() => salesChannels.getChannel(accountId.value, channel
 
 const demo = computed(() => channel.value?.webStore?.demo === true)
 
-const healthy = computed(() => !!channel.value && merchandisingHealth(channel.value) === 'healthy')
-
-function reviewConnection() {
-  notice.value = healthy.value ? 'The connection is healthy.' : 'The connection needs attention: the last product sync did not finish.'
-}
-
-function checkSync() {
-  if (!healthy.value) return reviewConnection()
-  // On a store shown to prospects the check is a sync of its own, dated now.
-  if (demo.value) salesChannels.connectMerchandising(accountId.value, channelId.value)
-  const count = catalogFor(useCommerceStore().products, channelId.value, canApplyTheme(channel.value)).length
-  notice.value = `${count} ${count === 1 ? 'product is' : 'products are'} in sync.`
-}
+merch.readSync()
+const { platform, state, syncing, sync } = useMerchSync(channelId)
 
 const disconnectDialog = ref(false)
 function disconnect() {
@@ -60,7 +51,10 @@ async function copyJsTag() {
 <template>
   <div v-if="channel" class="d-flex flex-column gap-5">
     <MpPageHeader title="Connection & sync" :subtitle="`${providerLabel(channel)} · ${channelDomain(channel)}`" />
-    <MpAlert v-if="notice" :tone="healthy ? 'success' : 'warning'" dismissible @dismiss="notice = ''">{{ notice }}</MpAlert>
+    <MpAlert v-if="state === 'failed'" tone="error" title="Syncs are not coming through">
+      {{ platform }} no longer accepts the connection. Reconnect to bring in what has changed since {{ merch.syncInfo.lastDeltaSync }}.
+    </MpAlert>
+    <MpAlert v-if="notice" tone="success" dismissible @dismiss="notice = ''">{{ notice }}</MpAlert>
     <v-card flat border rounded="lg" class="pa-6">
       <div class="d-flex align-start justify-space-between ga-4 flex-wrap">
         <div>
@@ -73,14 +67,14 @@ async function copyJsTag() {
       <v-divider class="my-5" />
       <div class="setup-grid">
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Provider</span><strong>{{ providerLabel(channel) }}</strong></div>
-        <div class="setup-row"><span class="text-caption text-medium-emphasis">Sync health</span><strong>{{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(channel)] }}</strong></div>
-        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ channel.merchandising?.lastSyncAt ? formatSyncTime(channel.merchandising.lastSyncAt) : 'Not connected' }}</strong></div>
+        <div class="setup-row"><span class="text-caption text-medium-emphasis">Sync health</span><strong>{{ syncWords(state, merch.missingFor(channelId)) }}</strong></div>
+        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ merch.syncInfo.lastDeltaSync }}</strong></div>
       </div>
       <div class="d-flex flex-wrap ga-3 mt-6">
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" @click="reviewConnection">Review connection</v-btn>
-        <v-btn variant="outlined" class="text-none" prepend-icon="package" @click="checkSync">Check product sync</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" :loading="syncing" @click="sync">{{ state === 'failed' ? `Reconnect to ${platform}` : 'Sync now' }}</v-btn>
+        <v-btn variant="outlined" class="text-none" prepend-icon="package" :to="links.to('MerchandisingChannelProductSync')">Product sync</v-btn>
         <v-spacer />
-        <v-btn variant="text" color="error" class="text-none" prepend-icon="unplug" @click="disconnectDialog = true">Disconnect</v-btn>
+        <v-btn variant="text" color="error" class="text-none" prepend-icon="unplug" :disabled="syncing" @click="disconnectDialog = true">Disconnect</v-btn>
       </div>
     </v-card>
 

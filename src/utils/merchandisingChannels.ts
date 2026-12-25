@@ -1,3 +1,4 @@
+import { lastSyncs, type SyncState } from '../merchandising/syncHealth.ts'
 import type {
   MerchandisingConnectionHealth,
   MerchandisingConnectionStatus,
@@ -27,12 +28,30 @@ export const MERCHANDISING_HEALTH_LABELS: Record<MerchandisingConnectionHealth, 
   syncing: 'Syncing',
 }
 
+/** How a store's sync is doing, in a few words: "Healthy", "7 products missing". */
+export function syncWords(state: SyncState, missing: readonly { leftOut: boolean }[]): string {
+  const count = missing.filter(({ leftOut }) => !leftOut).length
+  switch (state) {
+    case 'failed': return 'Action required'
+    case 'late': return 'Late'
+    case 'missing': return `${count} ${count === 1 ? 'product' : 'products'} missing`
+    default: return 'Healthy'
+  }
+}
+
 export function providerLabel(channel: SalesChannel): string {
   return MERCHANDISING_PROVIDER_LABELS[channel.provider]
 }
 
 export function channelDomain(channel: SalesChannel): string {
   return channel.webStore?.domain ?? 'Online channel'
+}
+
+/** A store's last sync and last full sync, as ISO times. */
+export function syncsOf(channel: SalesChannel, now = Date.now()): { last?: string; full?: string } {
+  const works = merchandisingStatus(channel) === 'connected'
+  // A store made connected had its first sync as it was made.
+  return lastSyncs({ channelId: channel.id, works, recordedAt: channel.merchandising?.lastSyncAt ?? (works ? channel.createdAt : undefined) }, now)
 }
 
 /** When a channel last synced, the one way every Merchandising page writes it: "May 26, 2026 at 6:45 AM". */
