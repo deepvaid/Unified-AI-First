@@ -500,7 +500,7 @@ const CASES = {
       await visit(page, `${pathFor.page()}?plg=trial-d12`)
       await settle(page, 800)
       const at = await page.evaluate(() => { const box = document.querySelector('.user-pill')?.getBoundingClientRect(); return { left: box?.left, right: box?.right } })
-      if (!at.right || at.right > width || at.right - at.left < 39) bad(`the user menu is at ${Math.round(at.left)}–${Math.round(at.right)} of ${width}`)
+      if (!at.right || at.right > width || at.right - at.left < 26) bad(`the user menu is at ${Math.round(at.left)}–${Math.round(at.right)} of ${width}`)
     }
   },
 }

@@ -5896,10 +5896,13 @@ After the round above went live, people used it the way a merchant would. Each p
 - **A figure says what it covers** (`figureScope.ts`, `beyondTotal`): a part of the business a total cannot be split by is
   named before the whole shop's figure. A word that is only not known costs a sentence, never the answer. An average, a best
   day and two channels or periods side by side are worked out; a goal and the sales tax lead to the Profit report.
-- **Dates:** ranges are read whole (`SPAN`, `MONTH_SPAN`), with the year they name and in other hands ("13/12/2026",
-  "10.12.2026"). A time that cannot be placed ("a week ago", "mid December") is said to be.
-- **Orders and refunds:** the customer is read from the sentence in any case, and an item or an amount that is not clear is
-  asked for. Coupons are kept in this browser (`mp.commerce.promotions.v1`).
+- **Dates:** `datesWritten.ts` turns the ways to write a date into one form ("last months sales", "the first of december",
+  "1/11 to 30/11", "on thurs"), and `revenuePeriod.ts` reads that. "The same day last week" is counted from the dates it is
+  set beside. After a date is read, any time word that is left over ("yesterday *morning*", "the *first two weeks of*
+  December") means it was not the date meant: Da Vinci says so and gives no figure.
+- **Orders and refunds** (`jobs/ask.ts`, `besideOrder`): the reason is set aside, the order and the amount are taken out, and
+  any word that is left is asked about; nothing is prepared on a guess. The reply names the customer. Customers of one name
+  are listed. Only a whole order can be cancelled, and that is said. Coupons are kept in this browser (`mp.commerce.promotions.v1`).
 - **The voice page:** a key held down or a button pressed twice counts once, and what a screen reader hears is what the
   hint shows.
 - **The checks run against a deployed site** (`live.mjs`): the same scripts, with a count that stops before the paid
