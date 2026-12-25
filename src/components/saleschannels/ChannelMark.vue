@@ -10,7 +10,10 @@ import type { SalesChannel } from '@/stores/useSalesChannels'
 // A sales channel at a glance: the top of a web store's home page, a marketplace's own colours, or
 // the store's initials when there is no picture of it. Decorative: the name is always beside it.
 
-const props = defineProps<{ channel: SalesChannel }>()
+/** All it reads of a channel, so a store that is no sales channel here (a chatbot's) can show its mark too. */
+type MarkedChannel = Pick<SalesChannel, 'id' | 'name' | 'type'> & Partial<Pick<SalesChannel, 'provider' | 'webStore' | 'marketplace'>>
+
+const props = defineProps<{ channel: MarkedChannel }>()
 
 const theme = computed(() => currentBlueprintId(props.channel, browserStorage()))
 const brand = computed(() => marketplaceFor(props.channel.marketplace?.marketplaceId)?.brand ?? (props.channel.provider === 'shopify' ? 'shopify' : undefined))

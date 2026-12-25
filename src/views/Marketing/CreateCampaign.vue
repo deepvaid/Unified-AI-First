@@ -358,8 +358,9 @@ function hydrateFrom(campaign: Campaign) {
   if (isWaiting(campaign.status)) scheduledFor.value = campaign.sentDate ? `scheduled for ${campaign.sentDate}` : 'sending on a recurring schedule'
   const c = campaign.config
   if (!c) {
-    // A sample has never been through the wizard: it has a name, its audience and maybe a date.
+    // A sample has never been through the wizard: it has a name, its audience and maybe an email and a date.
     name.value = campaign.name
+    contentId.value = campaign.contentId ?? null
     const audience = sourceIdsNamed(campaign.listName)
     audienceListIds.value = audience.listIds
     audienceSegmentIds.value = audience.segmentIds

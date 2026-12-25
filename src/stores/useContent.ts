@@ -1,12 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
-import { useCampaignsStore } from '@/stores/useCampaigns'
+import { campaignContentIds, useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
-import { usesContent } from '@/marketing/campaignRules'
 import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
 import { sampleEmailBlocks } from '@/marketing/sampleEmails'
 import { isContentItem, isEmailBlocks } from '@/marketing/storage'
+import { parseLocalDateKey } from '@/utils/localDate'
 
 /**
  * Email content — the reusable email bodies a campaign later points at.
@@ -154,8 +154,23 @@ function daysAgoAt(days: number, hour: number, minute: number): string {
   return date.toISOString()
 }
 
-function seedContent(): ContentItem[] {
-  const out: Omit<ContentItem, 'blocks'>[] = []
+/** The emails the sample campaigns send: under the campaign's name, finished the day before it went out, or yesterday. */
+function campaignEmails(campaigns: Campaign[]): Omit<ContentItem, 'blocks'>[] {
+  return campaigns.flatMap(({ id, name, sentDate, contentId }) => {
+    if (!contentId) return []
+    const goesOut = sentDate ? parseLocalDateKey(sentDate) : new Date()
+    const before = (days: number) => {
+      const date = new Date(Math.min(goesOut.getTime(), Date.now()))
+      date.setDate(date.getDate() - days)
+      date.setHours(8 + (id % 5), (id * 7) % 60, 0, 0)
+      return date.toISOString()
+    }
+    return [{ id: contentId, name, editorType: 'Drag & Drop' as const, createdAt: before(3), updatedAt: before(1), folderId: 'cnt-campaigns', archived: false, usedByCampaigns: 0 }]
+  })
+}
+
+function seedContent(campaigns: Campaign[]): ContentItem[] {
+  const out: Omit<ContentItem, 'blocks'>[] = campaignEmails(campaigns)
   for (let i = 0; i < 120; i += 1) {
     const prefix = NAME_PREFIX[scramble(i, 1) % NAME_PREFIX.length]
     const suffix = NAME_SUFFIX[scramble(i, 2) % NAME_SUFFIX.length]
@@ -290,7 +305,7 @@ function seedTemplates(): ContentTemplate[] {
 export const useContentStore = defineStore('content', () => {
   // Kept in the browser per account, like the campaigns that point at them. The samples are made once:
   // some are dated from today, which would read as a change after midnight.
-  const samples = seedContent()
+  const samples = seedContent(useCampaignsStore().sampleCampaigns())
   const items = ref<ContentItem[]>([])
   const { nextId: nextKeptId } = keepPerAccount<ContentItem>('contents', {
     samples: () => samples.map(item => ({ ...item })),
@@ -308,9 +323,14 @@ export const useContentStore = defineStore('content', () => {
     return items.value.find(i => i.id === id)
   }
 
+  /** The emails a campaign sends, as they are now: one deleted since is left out. */
+  function emailsOf(campaign: Pick<Campaign, 'config' | 'contentId'>): ContentItem[] {
+    return campaignContentIds(campaign).flatMap(id => getItem(id) ?? [])
+  }
+
   /** How many campaigns send this content: the sample's own and every one in Email Campaigns. */
   function usedBy(item: ContentItem): number {
-    return item.usedByCampaigns + useCampaignsStore().campaigns.filter(c => c.config && usesContent(c.config, [item.id])).length
+    return item.usedByCampaigns + useCampaignsStore().campaignsWithContent([item.id]).length
   }
 
   /** What a content field offers: all but the archived ones, except those it already holds. */
@@ -398,7 +418,7 @@ export const useContentStore = defineStore('content', () => {
 
   return {
     items, templates, library, activeItems, archivedItems,
-    getItem, usedBy, choices, editorSlugFor, createContent, saveBlocks, rename, moveToFolder, cloneContent,
+    getItem, emailsOf, usedBy, choices, editorSlugFor, createContent, saveBlocks, rename, moveToFolder, cloneContent,
     setArchived, removeContent, reassignFolder, removeTemplate,
   }
 })

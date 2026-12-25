@@ -333,20 +333,20 @@ function bulkDeactivate() {
           />
         </template>
         <template v-slot:item.name="{ item }">
-          <div class="d-flex align-center py-2">
+          <div class="d-flex align-center">
             <v-avatar color="primary" variant="tonal" size="34" class="mr-3 font-weight-bold text-caption">
               {{ (item as UserRow).avatar }}
             </v-avatar>
             <div class="user-identity">
               <div class="user-identity__name">
-                {{ (item as UserRow).name }}
+                <button type="button" class="mp-link" @click.stop="openAccess((item as UserRow).id)">{{ (item as UserRow).name }}</button>
                 <v-tooltip v-if="(item as UserRow).isOwner" location="top" text="Account owner — full access, protected from changes">
                   <template #activator="{ props: tipProps }">
                     <v-icon v-bind="tipProps" size="16" color="primary">shield-check</v-icon>
                   </template>
                 </v-tooltip>
               </div>
-              <div class="user-identity__email">{{ (item as UserRow).email }}</div>
+              <div class="user-identity__email" :class="{ 'user-identity__email--tight': folded('status') }">{{ (item as UserRow).email }}</div>
               <!-- Roles and Status fold in here when the table has no room for their columns. -->
               <div v-if="folded('roleNames') && (item as UserRow).roleNames" class="user-identity__roles">
                 {{ (item as UserRow).roleNames }}
@@ -567,14 +567,17 @@ function bulkDeactivate() {
   gap: var(--mp-space-4);
   font-size: var(--mp-fontSize-14);
   font-weight: var(--mp-fontWeight-semibold);
-  color: var(--text-primary);
   /* Wraps when the table is narrow: a no-wrap name kept this column at 250px on a phone. */
 }
 
 .user-identity__email {
   font-size: var(--mp-fontSize-12);
   color: var(--muted);
-  /* A long address wraps inside the cell rather than widening the table. */
+}
+
+/* The column is as wide as the longest address. On a phone, where only this column is left, a long
+   one wraps inside the cell instead of widening the table. */
+.user-identity__email--tight {
   overflow-wrap: anywhere;
 }
 

@@ -12,6 +12,7 @@ import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { matchingRows } from '@/utils/matchingCount'
+import { stockDate as dateAndTime } from '@/commerce/stockDisplay'
 
 const toast = useToast()
 const search = ref('')
@@ -35,17 +36,36 @@ const headers = [
 // For a log, Level + Message are the content, so those always show and the
 // timestamp is what drops on a phone — the inverse of the report tables, where
 // the leading identity column stays.
-const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
 // One entry a minute back from the current minute. Levels follow the entry number (mostly INFO, an
 // ERROR now and then): drawn at random, a third of the log read ERROR and the mix changed on refresh.
 const thisMinute = Math.floor(Date.now() / 60000) * 60000
-const logs = Array.from({ length: 50 }, (_, i) => ({
-  time: new Date(thisMinute - i * 60000).toISOString(),
-  level: i % 11 === 4 ? 'ERROR' : i % 5 === 2 ? 'WARNING' : 'INFO',
-  message: `System service execution log entry #${i + 1000}`
-}))
+const MESSAGES = {
+  INFO: [
+    'Order import finished',
+    'Webhook delivered: Order Fulfilled Hook',
+    'Segment recalculated: High Value Customers',
+    'Product feed refreshed',
+    'Journey step sent: Welcome Series',
+    'Contact import finished',
+    'Inventory sync finished',
+  ],
+  WARNING: [
+    'Webhook answered slowly and was tried again: New Contact Hook',
+    'Product feed skipped a product with no price',
+    'API key is close to its hourly limit: Production Key',
+  ],
+  ERROR: [
+    'Webhook failed, the address answered 500: New Contact Hook',
+    'Contact import stopped: the file has no email column',
+  ],
+}
+const logs = Array.from({ length: 50 }, (_, i) => {
+  const level = i % 11 === 4 ? 'ERROR' as const : i % 5 === 2 ? 'WARNING' as const : 'INFO' as const
+  return { time: new Date(thisMinute - i * 60000).toISOString(), level, message: MESSAGES[level][i % MESSAGES[level].length]! }
+})
 
 const activeFilterEntries = computed(() => {
   const filters: Array<{ key: string; label: string }> = []
@@ -69,8 +89,10 @@ const filteredLogs = computed(() =>
   ),
 )
 
+/** Search reads the time as the page writes it. */
+const SEARCHED = [{ value: (l: object) => dateAndTime((l as { time: string }).time) }, { key: 'level' }, { key: 'message' }]
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredLogs.value, headers, search.value))
+const shownRows = computed(() => matchingRows(filteredLogs.value, SEARCHED, search.value))
 
 function exportCsv() {
   downloadCsv('log-inspector', shownRows.value, [
@@ -86,7 +108,7 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Log Inspector"
-      subtitle="System service execution logs"
+      subtitle="What ran in the background, and what went wrong"
     >
       <template #actions>
         <MpDateRangeSelect v-model="dateRange" />
@@ -110,6 +132,13 @@ function exportCsv() {
       <v-data-table v-else :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.level="{ item }">
           <MpStatusChip :status="item.level ?? ''" type="general" size="sm" />
+        </template>
+        <template #item.time="{ item }">
+          <span class="text-body-2 text-no-wrap">{{ dateAndTime(item.time) }}</span>
+        </template>
+        <template #item.message="{ item }">
+          <span class="text-body-2">{{ item.message }}</span>
+          <div v-if="!isVisible('time')" class="text-caption text-medium-emphasis">{{ dateAndTime(item.time) }}</div>
         </template>
         <template #no-data>
           <MpEmptyState
