@@ -255,20 +255,27 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     keep(null)
   }
 
-  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, resize, end, accountId }
+  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, here, resize, end, accountId }
 })
+
+/** The page the current step opened. */
+const stepPath = ref('')
 
 /** The tour's moves for a component: each takes the visitor to the page the step opens. */
 export function useDemoTourNav() {
   const tour = useDemoTourStore()
   const router = useRouter()
   const go = (to: RouteLocationRaw | null): void => {
-    if (to) void router.push(to)
+    if (to) void router.push(to).then(() => { stepPath.value = router.currentRoute.value.path })
   }
   return {
     start: () => go(tour.start()),
     next: () => go(tour.next()),
     back: () => go(tour.back()),
+    /** The visitor went elsewhere (the browser's Back, a menu): the step's own page again. */
+    returnToStep: () => go(tour.here()),
+    /** True while the page on screen is not the one the step opened. Unknown after a refresh, and then not said. */
+    away: computed(() => !!stepPath.value && tour.progress?.status === 'running' && router.currentRoute.value.path !== stepPath.value),
     /** A place to go after the tour, which ends it. */
     explore(where: 'dashboard' | 'da-vinci' | 'whats-new'): void {
       const accountId = tour.accountId()

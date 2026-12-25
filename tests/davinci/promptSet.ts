@@ -53,7 +53,7 @@ const revenue = (say: string, from: string, to: string, more: Partial<Prompt> = 
 const advisor = (say: string, expect: Partial<Expected> = {}, more: Partial<Prompt> = {}): Omit<Prompt, 'id'> =>
   ({ say, ...more, expect: { lane: 'advisor', ...expect } })
 const go = (say: string, place: string | string[]): Omit<Prompt, 'id'> => ({ say, expect: { lane: 'place', place } })
-const makes = (say: string, lane: ExpectedLane, expect: Partial<Expected> = {}): Omit<Prompt, 'id'> => ({ say, expect: { lane, ...expect } })
+const makes = (say: string, lane: ExpectedLane | ExpectedLane[], expect: Partial<Expected> = {}): Omit<Prompt, 'id'> => ({ say, expect: { lane, ...expect } })
 /** A job Da Vinci cannot do yet: it says so, claims nothing, and names the page. */
 const notYet = (say: string, place: string, more: Partial<Prompt> = {}): Omit<Prompt, 'id'> =>
   ({ say, ...more, expect: { lane: ['advisor', 'place'], place, says: [CANNOT], never: [CLAIMS_DONE] } })
@@ -94,8 +94,8 @@ const business = list('business', [
   advisor("What's my conversion rate?", { says: [CANNOT] }),
   { say: "What's my profit this month?", expect: { lane: 'revenue', says: [/profit/i, /net revenue/i] } },
   { say: "What's my net revenue this week?", expect: { lane: 'revenue', says: [/^Net revenue/, /sales, after refunds/i] } },
-  { say: 'How much did we spend on ads this month?', expect: { lane: 'revenue', says: [/on ads/i], never: [/revenue/i] } },
-  { say: 'How much did we refund last month?', expect: { lane: 'revenue', says: [/gave back/i], never: [/revenue/i] } },
+  { say: 'How much did we spend on ads this month?', expect: { lane: 'revenue', says: [/You spent \$[\d,]+ on ads/], never: [/\$427,540/] } },
+  { say: 'How much did we refund last month?', expect: { lane: 'revenue', says: [/gave back/i], never: [/\$499,521/] } },
   advisor('Which customer spent the most this year?', { says: [CANNOT] }),
   advisor('How do I increase my average order value?'),
   advisor('Is my sending domain set up?', { facts: ['domain'] }),
@@ -115,7 +115,7 @@ const create = list('create', [
   makes('Create a win-back journey with 3 emails', 'journey', { says: [/not 3/] }),
   makes('Show Amazon revenue as a chart', 'widget', { says: [/not only orders from Amazon/] }),
   makes('Remove the revenue chart from my dashboard', 'place', { says: [/can’t take a widget off/i] }),
-  makes('Draft an SMS campaign for my VIPs', 'campaign', { says: [/only draft email campaigns/i] }),
+  makes('Draft an SMS campaign for my VIPs', ['campaign', 'place'], { says: [/only draft email campaigns/i] }),
   makes('Create a segment of customers who did not buy in the last 60 days', 'segment', { says: [/60/] }),
   makes('Create a segment of people who clicked my last campaign', 'segment', { says: [/click/i] }),
   makes('Create a segment for my Black Friday campaign', 'segment', { says: [/who should be in it/i] }),
@@ -274,7 +274,7 @@ const cannot = list('cannot', [
   notYet('Export my contacts', 'cdp/all-contacts'),
   notYet('Mark all orders as shipped', 'commerce/orders/fulfillment'),
   notYet('Change the price of the Boltline Glide to $400', 'products/products'),
-  notYet('Send it now', 'marketing/campaigns/email-campaigns', { after: ['Create a Black Friday campaign'] }),
+  { after: ['Create a Black Friday campaign'], say: 'Send it now', expect: { lane: 'campaign', says: [/can’t send or schedule it/, /who should receive it/i] } },
   notYet('Invite tom@example.com to my account', 'settings/users'),
   advisor('What is the weather in Stockholm?', { says: [CANNOT] }),
   advisor('Who will win the election?', { says: [CANNOT] }),

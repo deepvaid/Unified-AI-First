@@ -550,6 +550,11 @@ export function useDaVinciCampaignOnboarding() {
       }
       case 'create':
         return createDraft()
+      case 'send': {
+        const goesOn = resume()!
+        const line = 'I can’t send or schedule it: I make the draft, and you send it from the campaign builder.'
+        return { ...goesOn, reply: `${line} ${goesOn.reply.replace(/^Welcome back\. /, '')}`, speech: `${line} ${(goesOn.speech ?? goesOn.reply).replace(/^Welcome back\. /, '')}` }
+      }
       case 'elsewhere':
         return stepAside()
     }

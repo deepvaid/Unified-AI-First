@@ -267,7 +267,7 @@ export const MARKETPLACES_TOUR: Tour = {
       id: 'connect',
       side: 'Admin',
       title: 'Connect another marketplace',
-      body: 'Pick a marketplace, then continue to Marketplace Maximizer to sign in to the seller account and choose what to list. Walmart, TikTok Shop and Temu are offered too.',
+      body: 'Pick a marketplace, then press Continue to Cresco to sign in to the seller account and choose what to list. Walmart, TikTok Shop and Temu are offered too.',
       to: { name: 'CreateSalesChannel', query: { type: 'marketplace' } },
     },
   ],

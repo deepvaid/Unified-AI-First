@@ -114,7 +114,7 @@ const REVENUE_STATUS = /\b(?:how(?:'s| is| are| was| were| did| has| have| does|
 const REVENUE_PERIOD = /\b(?:today|yesterday|so far|to date|this (?:week|month|quarter|year)|(?:last|past) (?:week|month|quarter|year|\d+ days?)|mtd|ytd|wtd|black friday|cyber monday)\b/
 /** "Revenue in November", "sales since 1 December". */
 const REVENUE_MONTH = new RegExp(`\\b(?:in|during|for|since|on|between|from) (?:the month of )?(?:\\d{1,2}(?:st|nd|rd|th)? )?${MONTH}`)
-const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|my (?:store|shop|business))\b[^.]*\b(?:ma(?:ke|de)|making|sell|sold|selling|earn(?:ed|ing)?|t(?:ake|ook|aken)|taking|br(?:ing|ought)|bringing|gross(?:ed)?|do|done|doing)\b/
+const HOW_MUCH = /\bhow much (?:did|have|do|are|is|has|was) (?:we|i|(?:my|our|the) (?:online |web |main )?(?:store|shop|stores|shops|business|website|site)|amazon|e-?bay|instagram)\b[^.]*\b(?:ma(?:ke|de)|making|sell|sold|selling|earn(?:ed|ing)?|t(?:ake|ook|aken)|taking|br(?:ing|ought)|bringing|gross(?:ed)?|do|done|doing)\b/
 /** A figure of the Profit report, asked for as one: "how much did we spend on ads", "net revenue this week". */
 const ASKS_FIGURE = /\bhow (?:much|many)\b|\bwhat(?:'s| is| are| was| were| did)\b|\bhow(?:'s| is| was| are)\b|\b(?:show|tell|give) me\b|^(?:my |our |the |total )?(?:net|profit|refunds|ad spend|fees)\b/
 /** "How many orders did we get today?": counted with the revenue. Orders in a state ("waiting to be shipped") are another count. */
