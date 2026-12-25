@@ -17,7 +17,7 @@ export type Beyond =
 
 const MEASURES: [Exclude<Beyond['kind'], 'part'>, RegExp][] = [
   ['goal', /\b(?:goals?|targets?|on track|budget|forecast|quota)\b/],
-  ['tax', /(?<!\bafter |\bbefore |\bless |\bminus )\b(?:sales tax|tax(?:es)?|vat|gst)\b(?! (?:categor|settings?))/],
+  ['tax', /(?<!\b(?:after|before|less|minus|including|incl\.?|inc|excluding|excl\.?|ex|with|without|plus|net of|of) )\b(?:sales tax|tax(?:es)?|vat|gst)\b(?! (?:categor|settings?))/],
   ['best', /\b(?:best|worst|top|biggest|busiest|slowest|quietest|highest|lowest|strongest|weakest|record)\b[^.#]*\b(?:days?|weeks?|months?|hours?|weekdays?)\b|\b(?:which|what) (?:day|week|month|weekday|hour) (?:had|has|was|did|do|sold|made|brought)\b[^.#]*/],
   // "Our record sales this month", "the highest revenue we've had": of a day.
   ['best', /\b(?:best|worst|highest|lowest|record|strongest|weakest|biggest|busiest|slowest|quietest) (?:ever )?(?:sales|revenue|takings|turnover)\b(?! (?:channels?|products?|stores?))/],
@@ -26,9 +26,13 @@ const MEASURES: [Exclude<Beyond['kind'], 'part'>, RegExp][] = [
 ]
 
 /** The words of a question about sales that ask, name the figure or name the whole business. */
-const PLAIN = /^(?:how|what|which|who|when|is|are|was|were|be|been|am|do|does|did|done|doing|has|have|had|can|could|would|will|please|show|tell|give|get|see|check|report|compare|compared|comparing|comparison|vs|versus|against|than|difference|between|with|and|or|to|by|the|a|an|my|our|your|their|its|it|that|this|these|those|we|i|me|us|you|they|much|many|more|less|up|down|higher|lower|better|worse|good|bad|well|so|far|total|totals|overall|gross|net|all|whole|entire|every|everything|combined|together|altogether|business|company|shop|shop's|store|store's|account|sales|sale|revenue|turnover|takings|earnings|gmv|money|income|orders?|figures?|numbers?|results?|performance|summary|overview|update|make|made|making|earn|earned|sell|sold|selling|take|took|taken|bring|brought|bringing|gross(?:ed)?|come|came|go|went|going|look|looking|like|in|of|for|from|on|at|during|over|about|across|through|as|not|only|just|also|now|then|there|right|currently|again|still|ok|okay|hey|hi|average|order|value|aov|usd|dollars?|online|website|web|general|fact|detail|terms|number|amount|here|today's|yesterday's|week's|month's|year's|quarter's|dashboard|report|any|no|yes|yeah|need|want|wants|know|view|display|pull|fetch|find|list|share|gimme|got|getting|actually|meant|mean|quick|quickly|current|latest|exact|exactly|total|days?|weeks?|months?|quarters?|years?|periods?|dates?|time|same|other|before|after|last|past|next|if|because|let|lets|let's|look|think|thinking|channels?|products?|customers?|people|shoppers|sources?|stores?|shops?|today|yesterday|date|once|first|second|both|two|yet|ever|already|lately|recently|own|real|actual|please|thanks|thank|mate|man|boss|ma'am|sir|say|said|wondering|curious|break|breakdown|high|low|great|okay|alright|most|least|new|end|start|started|begin|close|closing|way|try|trying|question|note|fyi|btw|brief|briefly|final|face|rough|roughly|running|run|worldwide|storewide|companywide|company-wide|store-wide|wide|aggregate|cumulative|approximate|approximately|estimated|estimate|count|counts|calculate|clarify|confirm|confirmed|completed|memory|chance|hear|heard|thing|things|thought|opinion|example|context|course|bet|cool|asap|reference|records|present|presentation|topline|top-line|line|short|board|meeting|accountant|team|owners?|partner|wife|husband|investors?|bank|personal|extra|true|out|ecom|ecommerce|e-commerce|digital|domestic|global|site|where's|todays|yesterdays|amazons|peak|full|item|items|ago|till|receive|received|place|placed|arrive|arrived|come|coming|through|whats|hows|whos|pls|plz|uh|um|er|hm+|like|really|roughly|about|looks?|doing)$/
+const PLAIN = /^(?:how|what|which|who|when|is|are|was|were|be|been|am|do|does|did|done|doing|has|have|had|can|could|would|will|please|show|tell|give|get|see|check|report|compare|compared|comparing|comparison|vs|versus|against|than|difference|between|with|and|or|to|by|the|a|an|my|our|your|their|its|it|that|this|these|those|we|i|me|us|you|they|much|many|more|less|up|down|higher|lower|better|worse|good|bad|well|so|far|total|totals|overall|gross|net|all|whole|entire|every|everything|combined|together|altogether|business|company|shop|shop's|store|store's|account|sales|sale|revenue|turnover|takings|earnings|gmv|money|income|orders?|figures?|numbers?|results?|performance|summary|overview|update|make|made|making|earn|earned|sell|sold|selling|take|took|taken|bring|brought|bringing|gross(?:ed)?|come|came|go|went|going|look|looking|like|in|of|for|from|on|at|during|over|about|across|through|as|not|only|just|also|now|then|there|right|currently|again|still|ok|okay|hey|hi|average|order|value|aov|usd|dollars?|online|website|web|general|fact|detail|terms|number|amount|here|today's|yesterday's|week's|month's|year's|quarter's|dashboard|report|moment|minute|annual|annually|yearly|daily|weekly|monthly|hourly|quarterly|bookkeeper|bookkeeping|spreadsheet|headline|point|expected|showing|shows|plot|draw|visuali[sz]e|growth|trends?|tax(?:es)?|vat|gst|refunds?|returns?|any|no|yes|yeah|need|want|wants|know|view|display|pull|fetch|find|list|share|gimme|got|getting|actually|meant|mean|quick|quickly|current|latest|exact|exactly|total|days?|weeks?|months?|quarters?|years?|periods?|dates?|time|same|other|before|after|last|past|next|if|because|let|lets|let's|look|think|thinking|channels?|products?|customers?|people|shoppers|sources?|stores?|shops?|today|yesterday|date|once|first|second|both|two|yet|ever|already|lately|recently|own|real|actual|please|thanks|thank|mate|man|boss|ma'am|sir|say|said|wondering|curious|break|breakdown|high|low|great|okay|alright|most|least|new|end|start|started|begin|close|closing|way|try|trying|question|note|fyi|btw|brief|briefly|final|face|rough|roughly|running|run|worldwide|storewide|companywide|company-wide|store-wide|wide|aggregate|cumulative|approximate|approximately|estimated|estimate|count|counts|calculate|clarify|confirm|confirmed|completed|memory|chance|hear|heard|thing|things|thought|opinion|example|context|course|bet|cool|asap|reference|records|present|presentation|topline|top-line|line|short|board|meeting|accountant|team|owners?|partner|wife|husband|investors?|bank|personal|extra|true|out|ecom|ecommerce|e-commerce|digital|domestic|global|site|where's|todays|yesterdays|amazons|peak|full|item|items|ago|till|receive|received|place|placed|arrive|arrived|come|coming|through|whats|hows|whos|pls|plz|uh|um|er|hm+|like|really|roughly|about|looks?|doing)$/
 /** Where a part is named: after one of these, or right before the figure. */
-const INTRODUCES = /\b(?:from|of|for|in|on|at|by|to|with|through|selling) (?:(?:the|my|our|your|all|this|that|these|those|just|only) )*/g
+const INTRODUCES = /\b(?:from|of|for|in|on|off|at|by|to|with|without|excluding|except|outside|counting|through|selling) (?:(?:the|a|an|any|every|my|our|your|all|this|that|these|those|just|only) )*/g
+/** Says little alone, and much with the word after it: "new york", "full face helmets". */
+const ADDS_TO = /^(?:new|full|great|high|low|own|second|best|big|small|good|other|extra|open|real|first|old|last|top)$/
+/** "How much did Sarah make", "how much has the Toronto team sold". */
+const DID_SOMEONE = /\bhow (?:much|many(?: orders| sales)?)(?: money| revenue)? (?:did|has|have) (?:(?:the|my|our) )?([a-z][a-z' -]*?) (?:make|made|sell|sold|bring|brought|earn|earned|take|taken|spend|spent|buy|bought|orders?|ordered|place|placed)\b/
 const FIGURE_WORD = /\b(?:sales|revenue|turnover|takings|earnings)\b/g
 
 const clean = (word: string): string => word.replace(/^[^a-z#]+|[^a-z0-9#]+$/g, '')
@@ -38,7 +42,7 @@ const unknown = (word: string): boolean => word.length > 1 && word !== '#' && !/
 const PEOPLE = /\b((?:vip|loyal|new|returning|repeat|first[- ]time|lapsed|existing|old|wholesale|trade|b2b|business|retail|best|top) (?:customers?|buyers?|shoppers?|accounts?|members?|clients?)|vips|members|subscribers)\b|\bin the (us|usa|uk|eu|states)\b/
 /** "Which channel sold the most": a ranking, which the advisor and the charts know. */
 export const RANKS = /\b(?:best|top|worst)(?:[- ](?:performing|selling))? (?:sales )?(?:channels?|products?|items?|categor(?:y|ies)|stores?|customers?|brands?)\b|^(?:so |and |ok |hey )*(?:which|what) (?:sales |of (?:my|our|the) )?(?:channels?|products?|items?|categor(?:y|ies)|stores?|customers?|brands?|countr(?:y|ies)|campaigns?)\b/
-const ORDERS_THAT = /\b(?:how many|number of) (?:new )?(?:orders|sales)\b(.*)$/
+const ORDERS_THAT = /\b(?:how many|number of) (?:new |# )?(?:orders|sales)\b(.*)$/
 
 /** What the question asks for beyond a total of the whole shop or of one sales channel, or null. */
 export function beyondTotal(text: string, now: Date = new Date()): Beyond | null {
@@ -50,6 +54,9 @@ export function beyondTotal(text: string, now: Date = new Date()): Beyond | null
     if (said) return { kind, what: said.replace(/[#?]/g, '').replace(/\s+/g, ' ').trim() }
   }
   // "Revenue from new customers": people the shop knows as customers are the whole; a kind of them is a part.
+  // "Toronto store sales" are one shop's, not every register's.
+  const shop = /\b([a-z'-]+) store sales\b/.exec(text.toLowerCase())?.[1]
+  if (shop && shop !== 'and' && unknown(shop) && !SALES_CHANNEL_WORDS.test(shop) && !/^(?:online|physical|retail)$/.test(shop)) return { kind: 'part', what: `${shop} store` }
   const people = PEOPLE.exec(t)
   if (people) return { kind: 'part', what: people[1] ?? `the ${people[2]!.length < 4 ? people[2]!.toUpperCase() : people[2]}` }
   // As much of a part as reads like a name: "the toronto store", "boltline glide".
@@ -61,7 +68,11 @@ export function beyondTotal(text: string, now: Date = new Date()): Beyond | null
   for (const match of t.matchAll(INTRODUCES)) {
     const after = t.slice(match.index + match[0].length).split(' ').map(clean)
     if (unknown(after[0]!)) return { kind: 'part', what: nameFrom(after) }
+    const named = ADDS_TO.test(after[0]!) ? after.slice(1, 3).findIndex((word) => word === '#' || unknown(word)) + 1 : 0
+    if (named && after[named] !== '#') return { kind: 'part', what: [...after.slice(0, named), nameFrom(after.slice(named))].join(' ') }
   }
+  const someone = DID_SOMEONE.exec(t)?.[1]?.split(' ').map(clean)
+  if (someone?.some(unknown)) return { kind: 'part', what: someone.join(' ') }
   // "How many orders used a coupon", "… over $100", "… did Olivia Murphy place".
   const which = ORDERS_THAT.exec(t)?.[1]
   if (which) {

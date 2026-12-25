@@ -119,6 +119,8 @@ export function followOn(text: string, about: string | null): string {
   const measure = (question: string) => (figure && !HOW_MANY.test(question) && !AVERAGE_ORDER.test(question) ? `Show me ${MONEY_WORDS[figure]}` : HOW_MANY.test(question) ? 'How many orders' : AVERAGE_ORDER.test(question) ? 'Average order value' : 'Revenue')
   // "How many orders was that?": another figure for the same dates.
   if (SAME_DATES.test(asked)) return `${measure(asked)}${when}${revenueSource(about).phrase && ` ${revenueSource(about).phrase}`}`
+  // "What was the profit?", "and how much did we refund?" after an answer for last month: last month's.
+  if (when && !namesPeriod(asked) && !revenuePeriod(asked).unread && classifyIntent(asked) === 'revenue' && (asked !== said || /\b(?:was|were|did)\b/.test(asked))) return `${asked}${when}${moneyAsked(asked) || revenueSource(asked).phrase ? '' : channelBefore}`
   const comparing = /^(?:how (?:does|did|do) (?:that|it|this|they) )?(?:compared? (?:it |that )?(?:to|with)|vs\.?|versus|against|than) (?:in )?/.exec(asked)?.[0]
   const compares = !!comparing
   const change = (comparing ? asked.slice(comparing.length) : said.replace(LEAD, '')).replace(BARE_MONTH, compares ? '$&' : 'in $&')
@@ -129,8 +131,10 @@ export function followOn(text: string, about: string | null): string {
   // What it does not change stays as it was. "Compared to last month" sets those dates beside the ones before.
   const kept = [dates ? '' : revenuePeriod(about).phrase, channel.counts ? '' : revenueSource(about).phrase]
   if (compares && dates) return [measure(about), revenuePeriod(about).phrase, 'compared to', change, kept[1]].filter(Boolean).join(' ')
-  // An average, a best day and two channels side by side are asked again as they were, for the new dates.
-  if (dates && !figure && (/^(?:average|best)$/.test(beyondTotal(about)?.kind ?? '') || revenueSource(about).each)) return `${withoutDates(about).replace(/#/g, ' ').replace(/[?.!]/g, '').replace(/\s+/g, ' ').trim()} ${change}`
+  // An average, a best day, two channels side by side and one part of the shop are asked again as they were, for the new dates.
+  const beyond = figure ? null : beyondTotal(about)?.kind
+  if (!dates && beyond === 'part') return `${about.replace(/[?.!]+$/, '')} ${change}`
+  if (dates && !figure && (/^(?:average|best|part)$/.test(beyond ?? '') || revenueSource(about).each)) return `${withoutDates(about).replace(/#/g, ' ').replace(/[?.!]/g, '').replace(/\s+/g, ' ').trim()} ${change}`
   return [measure(about), change, ...kept].filter(Boolean).join(' ')
 }
 /** "Can you chart that?" */

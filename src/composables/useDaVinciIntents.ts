@@ -503,10 +503,12 @@ export function useDaVinciIntents() {
       return answer(`I count revenue by where an order was placed, not by what brought the shopper. Sales Summary splits it by source, ${source.elsewhere} included.`, { cards: [placeCard([summary])] })
     }
     // "Revenue from helmets", "sales tax", "our goal": a total is no answer, and is not given as if it were.
+    const { unread } = revenuePeriod(text, now)
+    if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
     const beyond = beyondTotal(text, now)
     const whole = `Revenue ${revenuePeriod(text, now).phrase}`
     const total = { quickReplies: [{ label: whole, value: whole, icon: 'trending-up' }] }
-// The figure is given all the same, with what it covers said first: a word that is only not known costs a sentence.
+    // The figure is given all the same, with what it covers said first: a word that is only not known costs a sentence.
     if (beyond?.kind === 'part') {
       const all = buildRevenue(wholeQuestion(text, now))
       const covers = `I can’t split ${/\borders?\b/i.test(text) && !/\b(?:revenue|sales|sell|sold|make|made|making)\b/i.test(text) ? 'orders' : 'revenue'} by “${beyond.what}”. For ${source.phrase ? `everything ${source.phrase}` : 'the whole shop'}: `
@@ -523,9 +525,8 @@ export function useDaVinciIntents() {
     // "October and November compared": told from the later one, whichever was said first.
     const starts = (period: RevenuePeriod) => getDateWindow(period.filters, now).currentStart
     const later = named.against && starts(named.against) > starts(named)
-    const { phrase, filters, unread } = later ? named.against! : named
+    const { phrase, filters } = later ? named.against! : named
     const other = later ? named : named.against
-    if (unread) return answer(`I can’t tell which dates “${unread}” means. Give me dates, such as “in November” or “from Oct 1 to Oct 31”.`)
     const counted = source.counts ? commerce.orders.filter((order) => source.counts!(order.salesChannel)) : commerce.orders
     if (source.counts && !counted.length) return answer(`There are no orders ${source.phrase} in this account.`)
     const asked = getDateWindow(filters, now)
