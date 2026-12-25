@@ -615,7 +615,7 @@ export function answerJob(said: string, slot: string, answer: string, now: Date)
   if (theirs && isName(theirs.split(' '))) return { ...ask, order: { by: 'customer', name: theirs, latest: true } }
   if (ORDER_NUMBER.test(t) || /^#?\d{4,}\b/.test(t)) {
     const whole = undoAsked(`${refunds ? 'refund' : 'cancel'} ${/^\d/.test(t) ? 'order ' : ''}${t}`)
-    if (whole && 'order' in whole && whole.order) return { ...ask, ...whole, ...(whole.amount === null && !('part' in whole && whole.part) && !('unclear' in whole && whole.unclear) ? { amount: ask.amount, ...(ask.part ? { part: ask.part } : {}) } : {}) }
+    if (whole && (whole.job === 'refund-order' || whole.job === 'cancel-order') && whole.order) return { ...ask, ...whole, ...(whole.amount === null && !whole.part && !whole.unclear ? { amount: ask.amount, ...(ask.part ? { part: ask.part } : {}) } : {}) }
   }
   const number = BARE_NUMBER.exec(wholeNumbers(`order ${t.replace(AMOUNT, ' ').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/[\s,;]+(?:for|of|with)?\s*$/i, '')}`).replace(/\s+/g, ' ').replace(/^order (?=order\b|(?:it's|its|for|from|the|number)\b)/i, '').trim())?.[1]
   const name = NOT_A_NAME.test(t) ? undefined : BARE_NAME.exec(t)?.[1]?.replace(/'s$/, '')
