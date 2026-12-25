@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-pin-health',
+    date: '2026-12-25',
+    title: 'Pins that no longer work say so, and earlier pins come back',
+    body: 'A pin on a product that is deleted, sold out or no longer in the collection is flagged, with a product to pin in its place. Shoppers do not get it as a pin meanwhile. History keeps the last ten saves of a rule, and Restore puts one back.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingChannelDefaults', params: { channelId: 'shopify-fashion' } },
+  },
+  {
     id: 'merchandising-collection-health',
     date: '2026-12-25',
     title: 'Collections say when they no longer match the store',

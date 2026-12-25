@@ -57,6 +57,8 @@ function confirmDelete() {
   pinPendingDelete.value = null
 }
 
+const toCheck = (pin: SearchPin): number => (links.liveOnly ? 0 : store.searchPinsToCheck(pin))
+
 defineExpose({ create: () => openEditor('new') })
 </script>
 
@@ -96,6 +98,7 @@ defineExpose({ create: () => openEditor('new') })
           <router-link :to="pinLocation(item.id)" class="mp-link text-body-2 font-weight-bold pin-query" :class="{ 'text-break': !isVisible('pinnedProductIds') }">
             {{ item.query }}
           </router-link>
+          <div v-if="toCheck(item)" class="pin-check text-caption">{{ toCheck(item) }} {{ toCheck(item) === 1 ? 'pin needs' : 'pins need' }} a look</div>
           <!-- What has no room for its own column is said here. -->
           <div v-if="!isVisible('pinnedProductIds')" class="text-caption text-medium-emphasis">{{ item.pinnedProductIds.length }} {{ item.pinnedProductIds.length === 1 ? 'pinned product' : 'pinned products' }}</div>
           <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ item.updatedAt }}</div>
@@ -146,6 +149,10 @@ defineExpose({ create: () => openEditor('new') })
 </template>
 
 <style scoped>
+.pin-check {
+  color: var(--warn-ink);
+}
+
 .cursor-pointer {
   cursor: pointer;
 }

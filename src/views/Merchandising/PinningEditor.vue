@@ -14,6 +14,9 @@ import MerchProductCard from '@/components/merchandising/MerchProductCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { usePinHealth } from '@/composables/usePinHealth'
+import MerchPinHistory from '@/components/merchandising/MerchPinHistory.vue'
+import MerchPinIssues from '@/components/merchandising/MerchPinIssues.vue'
 import {
   useMerchandisingStore,
   MERCH_SORT_OPTIONS,
@@ -77,6 +80,10 @@ const unpinnedProducts = computed(() => {
   )
   return sortMerchProducts(rows, sortKey.value)
 })
+
+/* ── Pins that no longer work, and earlier saves ─────────────── */
+const held = computed(() => store.idsHeldBy(collectionId.value))
+const { toCheck, replace, unpinIssue, historyOpen, history, restore, nameOf, showsHistory } = usePinHealth({ pinnedIds, rule: () => rule.value, issueOf: (id) => store.pinIssue(id, held.value), candidates: () => store.collectionProducts(collectionId.value) })
 
 /* ── Pin / unpin / select ─────────────────────────────────────── */
 const selectedIds = ref<string[]>([])
@@ -185,6 +192,7 @@ function performDelete() {
       :back-to="listRoute"
     >
       <template #actions>
+        <v-btn v-if="showsHistory && !isNew" variant="text" class="text-none" prepend-icon="history" @click="historyOpen = true">History</v-btn>
         <v-btn
           v-if="!isNew"
           variant="outlined"
@@ -246,6 +254,9 @@ function performDelete() {
       <router-link class="mp-link" :to="links.to('MerchandisingChannelPinning', { ruleId: existing.id })">Edit the pins of {{ collectionName }}</router-link>
       instead.
     </MpAlert>
+
+    <MerchPinIssues v-if="toCheck.length" :pins="toCheck" @replace="replace" @unpin="unpinIssue" />
+    <MerchPinHistory v-model="historyOpen" :history="history" :name-of="nameOf" @restore="restore" />
 
     <!-- Two-pane grid -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden pin-workspace">

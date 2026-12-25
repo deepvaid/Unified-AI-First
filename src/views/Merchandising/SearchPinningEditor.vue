@@ -17,6 +17,9 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { catalogFor } from '@/storefront/catalog'
 import { meaningWords, searchStore } from '@/storefront/search'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { usePinHealth } from '@/composables/usePinHealth'
+import MerchPinHistory from '@/components/merchandising/MerchPinHistory.vue'
+import MerchPinIssues from '@/components/merchandising/MerchPinIssues.vue'
 import {
   useMerchandisingStore,
   MERCH_SORT_OPTIONS,
@@ -100,6 +103,9 @@ const unpinnedProducts = computed(() => {
   // Its results keep the order shoppers see until the merchant picks another sort.
   return store.ownData && !f && sortKey.value === 'popularity' ? rows : sortMerchProducts(rows, sortKey.value)
 })
+
+/* ── Pins that no longer work, and earlier saves ─────────────── */
+const { toCheck, replace, unpinIssue, historyOpen, history, restore, nameOf, showsHistory } = usePinHealth({ pinnedIds, rule: () => pin.value, issueOf: (id) => store.pinIssue(id), candidates: () => queryMatches.value })
 
 /* ── Pin / unpin / select ─────────────────────────────────────── */
 const selectedIds = ref<string[]>([])
@@ -207,6 +213,7 @@ function performDelete() {
       :back-to="listRoute"
     >
       <template #actions>
+        <v-btn v-if="showsHistory && !isNew" variant="text" class="text-none" prepend-icon="history" @click="historyOpen = true">History</v-btn>
         <v-btn
           v-if="!isNew"
           variant="flat"
@@ -267,6 +274,9 @@ function performDelete() {
       <router-link class="mp-link" :to="links.to('MerchandisingChannelSearchPinEdit', { pinId: existing.id })">Edit the pins for “{{ existing.query }}”</router-link>
       instead.
     </MpAlert>
+
+    <MerchPinIssues v-if="toCheck.length" :pins="toCheck" @replace="replace" @unpin="unpinIssue" />
+    <MerchPinHistory v-model="historyOpen" :history="history" :name-of="nameOf" @restore="restore" />
 
     <!-- Two-pane grid -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden spin-workspace">

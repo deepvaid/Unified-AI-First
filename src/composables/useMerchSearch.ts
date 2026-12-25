@@ -19,7 +19,8 @@ export function useMerchSearch() {
     : {
         synonyms: store.synonymList,
         redirects: store.redirectList,
-        pins: store.searchPinList,
+        // As in the shop: a pin on a product that is sold out waits.
+        pins: store.searchPinList.map((pin) => ({ ...pin, pinnedProductIds: pin.pinnedProductIds.filter((id) => store.pinIssue(id) !== 'sold_out') })),
         hiddenProductIds: store.blacklistedProductList.filter((row) => row.active).map((row) => row.productId),
       }))
   /** The storefront's search. On a channel without one it still says how the query reads and whether a redirect takes it. */
