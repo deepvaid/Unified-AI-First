@@ -32,7 +32,7 @@ Say these in order. Each one is answered from the account's own data.
 |---|---|
 | "How's revenue this week?" | Revenue, orders and average order value for the last 7 days against the 7 before, with the dashboard's own chart. The same numbers as the Overview dashboard. |
 | "What are my top selling products?" | The five best sellers of the last 30 days with their pictures, to the dollar as in the dashboard's "Sales by product name" widget. A row opens the product. |
-| "What needs my attention today?" | How many orders to ship, returns, orders waiting for payment and products running low. A row opens just those. |
+| "What needs my attention today?" | How many orders to ship and since when, returns, orders waiting for payment, tickets to answer and products running low. A row opens just those. |
 | "How did my last campaign perform?" | The last sent campaign by name, with its open rate, click rate and revenue. |
 | "Create a segment of customers who haven't purchased in 90 days" | The account already has it: "Lapsed 90 Days", 4,201 contacts. Try "60 days" to see a new one drafted with an estimate. |
 | "Draft a flash sale campaign for my VIP customers" | Straight to the readiness check for VIP Customer Circle. Say "yes, continue" for the draft, named "Flash Sale — Special offer". |
@@ -41,6 +41,7 @@ Say these in order. Each one is answered from the account's own data.
 | "Which products are running low?" | How many products are low and the lowest four with their pictures, with a button to Inventory. |
 | "Where is Olivia Murphy's last order?" | That order with its status, payment, tracking and total, and a button to its page. |
 | "Create a coupon, 20% off until Sunday" | A card with the discount, the code and the dates. Nothing is made until you press **Create coupon**; **Undo** takes it back. |
+| "Mark orders 128874, 128873 and 128871 as shipped" | A card with the three orders, their carrier and tracking numbers. Nothing changes until you press **Mark 3 as shipped**; **Undo** takes it back. The order's history says "by Da Vinci for" you. |
 | "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
@@ -116,3 +117,7 @@ whether or not the browser is holding sound back:
   browser's own voice takes over after a few seconds.
 - A coupon has no place for conditions ("for VIP customers", "for orders over $50"): Da Vinci makes it for every order
   and names what it left out.
+- Without a tracking number, "mark as shipped" uses a sample one and says so. Orders marked as shipped stay shipped for
+  the day, in that browser; the next day the sample orders start again. More than ten at once are marked in Sales Orders.
+- After a rehearsal, press **Undo** on the card, so that the same orders can be marked again in the demo. It works for the rest
+  of the day, also after a refresh.

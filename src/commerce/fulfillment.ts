@@ -259,6 +259,9 @@ const CARRIERS_BY_COUNTRY: Record<string, string[]> = {
 }
 const CARRIERS_ELSEWHERE = ['DHL', 'UPS', 'FedEx']
 
+/** Every carrier a parcel can go with. */
+export const CARRIERS: readonly string[] = [...new Set([...Object.values(CARRIERS_BY_COUNTRY).flat(), ...CARRIERS_ELSEWHERE])]
+
 /** The carriers offered for a destination country, the usual one first. */
 export function carriersFor(country: string): string[] {
   return CARRIERS_BY_COUNTRY[country] ?? CARRIERS_ELSEWHERE
@@ -302,3 +305,43 @@ export function isFulfillmentProgress(value: unknown): value is FulfillmentProgr
 export function isProgressMap(value: unknown): value is Record<string, FulfillmentProgress> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isFulfillmentProgress)
 }
+
+/** What marking an order shipped left on it, for an order with no fulfillment of its own. */
+export interface Shipment {
+  parcel: Parcel
+  /** ISO date and time. */
+  at: string
+  /** Its line on the order's timeline. */
+  text: string
+}
+
+/** How far a sample order's fulfillment has come, and where it stood before it was marked shipped, which Undo brings back. */
+export interface KeptProgress {
+  now: FulfillmentProgress
+  was?: FulfillmentProgress
+}
+
+/**
+ * What was sent of the sample orders, by order id, and the day it was done. A sample order is made again on every
+ * load and its date moves on with the calendar, so this holds for that day only. Null: taken back.
+ */
+export interface SampleShipments {
+  day: string
+  orders: Record<string, Shipment | null>
+  progress?: Record<string, KeptProgress | null>
+  /** Where a store order's fulfillment stood before it was marked shipped, by where it is kept. */
+  was?: Record<string, FulfillmentProgress | null>
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isTime = (value: unknown): boolean => typeof value === 'string' && !Number.isNaN(Date.parse(value))
+export function isSampleShipments(value: unknown): value is SampleShipments {
+  return isRecord(value) && typeof value.day === 'string' && isRecord(value.orders) && Object.values(value.orders).every((kept) => kept === null || isShipment(kept))
+    && (value.progress === undefined || (isRecord(value.progress) && Object.values(value.progress).every((kept) => kept === null || isKeptProgress(kept))))
+    && (value.was === undefined || (isRecord(value.was) && Object.values(value.was).every((kept) => kept === null || isProgress(kept))))
+}
+const isShipment = (value: unknown): value is Shipment =>
+  isRecord(value) && isParcel(value.parcel) && !!value.parcel.carrier && !!value.parcel.trackingNumber && isTime(value.at) && typeof value.text === 'string'
+const isKeptProgress = (value: unknown): value is KeptProgress =>
+  isRecord(value) && [value.now, ...(value.was === undefined ? [] : [value.was])].every(isProgress)
+const isProgress = (value: unknown): boolean => isFulfillmentProgress(value) && value.events.every((event) => isTime(event.at))

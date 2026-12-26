@@ -68,7 +68,7 @@ import { useKeptFocus } from '@/composables/useKeptFocus'
 import { useDaVinciCampaignOnboarding } from '@/composables/useDaVinciCampaignOnboarding'
 import { setupHandoffFollowText, useDaVinciSetupOnboarding } from '@/composables/useDaVinciSetupOnboarding'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
-import type { DvCardDescriptor } from '@/composables/useDaVinciIntents'
+import { jobOutcome, type DvCardDescriptor } from '@/composables/useDaVinciIntents'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import { isStartedCampaignStage, useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { isStartedSetupStage, useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
@@ -706,6 +706,9 @@ function onIntentCardAction(payload: { card: DvCardDescriptor; action: string })
   // then reports what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
     if (toast) pushToast(toast)
+    // Pressed while Da Vinci talks: what it did takes the place of "then press the button".
+    const outcome = jobOutcome(payload, toast)
+    if (outcome && voice.state.value !== 'listening') maybeSpeak(outcome)
   })
 }
 

@@ -6,6 +6,7 @@
 
 import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked, withoutReason } from './jobs/ask.ts'
+import { shipAsked } from './jobs/ship.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
 import { beyondTotal } from './figureScope.ts'
@@ -75,13 +76,40 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
  * request ("How's revenue this week?", "Show open rate over time", "Create a segment of…"); null when it was
  * something nothing can be changed about.
  */
+const HER_LAST = /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i
 export function followOn(text: string, about: string | null): string {
-  if (!about) return text
+  if (!about || /^Coupon /.test(about)) return text
   // "Refund it" after an order was looked up.
-  const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation)\))?$/.exec(about) ?? []
+  const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation|shipping)\))?$/.exec(about) ?? []
+  // "Refund it and mark order 128873 as shipped": "it" is of the first request only.
+  const [, head, tail] = order ? /^((?:refund|cancell?|void)\b.*?|(?:mark|ship)\b.*?\b(?:it|that|this)\b.*?)((?:,| and| then| also)+ (?:refund|cancell?|void|mark|ship|fulfill?|dispatch)\b.*)$/i.exec(text) ?? [] : []
+  if (head && tail && !/\d{4,}/.test(head) && /^refund|^cancel|^void/i.test(head) !== /^(?:,| and| then| also)+ (?:refund|cancel|void)/i.test(tail)) {
+    const first = followOn(head, about)
+    return first === head ? text : `${first}${tail}`
+  }
+  const shipping = /^Orders? (#.+) \(shipping\)$/.exec(about)?.[1]
+  if (shipping) {
+    // "Refund the last one" of several is the newest, or the one at the end of the list: asked about, and never the shop's last.
+    if (shipping.includes(',') && /\b(?:refund|cancell?|void)\b/i.test(text)) return text.replace(/\b(?:the |my )?(?:last|latest|newest|most recent) one\b/i, 'an order')
+    // "With UPS, tracking 1Z999AA1", "use DHL", "the tracking number is 1Z999AA1": of the orders on the card.
+    const lead = /^\W*(?:(?:no|ok|okay|and|actually|please|instead|then|but|sorry)\b\W*)*(?:(?:make (?:it|that)|change (?:it|that|them|the carrier) to|use|go with|it(?:'s| is|’s)|send (?:it|them))\s+)?(?:(?:with|via|by|using)\s+)?(?=\S)/i.exec(text)?.[0] ?? ''
+    const said = text.slice(lead.length)
+    const beside = [`with ${said}`, said].map((parcel) => shipAsked(`mark these as shipped ${parcel}`, true))
+      .find((ask) => ask && (ask.carrier || ask.noCarrier || ask.tracking) && !ask.unclear && !ask.also && !ask.except && ask.orders?.by === 'shown')
+    if (beside) {
+      const carrier = beside.carrier ?? beside.noCarrier
+      return `Mark order${shipping.includes(',') ? 's' : ''} ${shipping} as shipped${carrier ? ` with ${carrier}` : ''}${beside.tracking ? `, tracking ${beside.tracking}` : ''}`
+    }
+  }
   if (order) {
-    // "Cancel that", after a refund was prepared: the refund, never the order.
-    if (undone === 'refund' && /^\W*(?:(?:no|ok|okay|actually|wait|sorry|please)\b\W*)*cancell? (?:that|it|this)\W*$/i.test(text)) return text
+    // "Can you cancel that", after a refund or a shipment was prepared: what was prepared. The order only when it is said.
+    if ((undone === 'refund' || undone === 'shipping') && /\b(?:cancell?|void|stop)\b/i.test(text) && !/\b(?:cancell?|void) (?:(?:the|this|that|my|her|his|their|whole|entire) )*order\b/i.test(text)) return text
+    // "Mark it as shipped", "ship it with UPS": the order just shown.
+    const ship = shipAsked(text, true)
+    if (ship) {
+      const it = !ship.unclear && !ship.noCarrier && !ship.also && (ship.orders === null ? !/\borders\b|\b(?:an?|another|any|his|her|their) (?:\w+ )?(?:order|one)\b/i.test(text) : ship.orders.by === 'shown' && !!ship.orders.one)
+      return it ? `Mark order ${order} as shipped${ship.carrier ? ` with ${ship.carrier}` : ''}${ship.tracking ? `, tracking ${ship.tracking}` : ''}` : text
+    }
     const request = text.replace(/[?!.]+$/, '').replace(/\b(?:instead|please|then)\b/gi, ' ').replace(/\s+/g, ' ').trim()
     // The order goes before the reason: "refund it on order 128870 because it was late".
     const core = withoutReason(request)
@@ -97,7 +125,8 @@ export function followOn(text: string, about: string | null): string {
   const customer = /^Orders from (.+)$/.exec(about)?.[1]
   if (customer) {
     const ask = jobAsked(text, new Date())
-    return ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i.test(text)) ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
+    const theirLast = ask?.job === 'ship-orders' && ask.orders ? ask.orders.by === 'latest' : ask?.job === 'ship-orders' ? HER_LAST.test(text) : ask && 'order' in ask && (ask.order ? ask.order.by === 'latest' : HER_LAST.test(text))
+    return theirLast ? text.replace(/\b(?:(?:the|my|our|their|his|her) )?(last|latest|newest|most recent) (?:one|order)\b/i, `${customer}'s last order`) : text
   }
   const said = normalizePrompt(text).replace(/[?!.]+$/, '')
   const ofRevenue = classifyIntent(about) === 'revenue'
@@ -163,6 +192,9 @@ const IN_REVENUE = /^(?:my |the )?(?:orders?|sales|revenue|average order value|a
  * the first is something Da Vinci does itself; "customers who ordered twice and opened an email" is one brief.
  */
 export function splitRequests(text: string, ctx: RouteContext): { first: string; next: string | null } {
+  // "Mark order 128874 as shipped and add tracking number 1Z…" is one request.
+  const ship = shipAsked(text)
+  if (ship && !ship.unclear && !ship.also) return { first: text, next: null }
   const whole = { first: text, next: null }
   if (/["“”]/.test(text)) return whole
   const two = TWO_FIGURES.exec(text.trim().replace(/[?!.]+$/, ''))
@@ -177,6 +209,8 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   if (first.split(/\s+/).length < 2 || next.split(/\s+/).length < 2 || IN_REVENUE.test(next)) return whole
   const { lane } = routePrompt(first, ctx)
   if (lane === 'gemini' || lane === 'widget-hint') return whole
+  // "Mark order 128874 as shipped and the customer cancelled it": what is no request of its own changes the first one.
+  if (ship && routePrompt(next, ctx).lane === 'gemini') return whole
   return { first, next: next[0]!.toUpperCase() + next.slice(1) }
 }
 

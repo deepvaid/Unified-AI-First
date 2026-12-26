@@ -6044,3 +6044,29 @@ About 60 pages showed the demo company's rows in a new trial. Plain lists a stor
 already kept rows per account leave their samples out; rows that belong to a store or an order are filtered in
 `useAccountRecords`; reports are worked out from the account's own orders. A list with no rows shows only its `MpEmptyState`: no
 toolbar, table head or pager. The seeded accounts were compared page by page (207 pages of 2000290) and are unchanged.
+
+
+## Da Vinci: orders and the day — 2026-12-25
+
+The first set of merchant jobs after finding an order, a coupon and a refund.
+
+- **"What needs my attention today?"** is answered by the app, not the advisor (`todayAnswer` in `src/davinci/today.ts`): where to
+  begin, then the counts. Tickets that are new or open are counted with the orders, returns, payments and low stock. An account
+  with neither orders nor tickets still gets the advisor, and a new trial has none of the demo company's tickets.
+- **"Mark orders 128874 and 128873 as shipped"** is read piece by piece (`src/davinci/jobs/ship.ts`): an order, a carrier, a tracking
+  number or a small word, else it is asked about. Taking out what is known and looking at what is left, as refunds do, let
+  "it should be 128873" and "one item of" through. By number, list, span, customer, "it", "these three" or "the second one".
+- **The card** says how each order goes. A tracking number nobody gave is marked as a sample; on hold and not paid stand beside
+  the order; what cannot ship is named and left out. Ten at most: more is Sales Orders. Confirm checks the role, each order
+  and its label again.
+- **A short message under a waiting card is about that card** (`saidToCard` in `jobs/card.ts`), for coupons too: "yes" says which
+  button to press, "cancel that" drops the card and never the order, "undo that" points to Undo. "With UPS, tracking …" is for
+  the orders on it, and what the card holds stays when it is asked for again.
+- **After the press** the result is said aloud in place of the line being read, the keyboard is on Undo, and the second press of a
+  double-click opens no row (`DvJobCard`). The result line of `DvAnswerCard` is there before it speaks, for screen readers.
+- **The order's history** says "by Da Vinci for" the person. `takeBackShipment` (`useCommerce`) brings an order back as it was, that
+  day, also after a refresh, unless something else has happened to it.
+- **What is sent of the sample orders is kept for the day** (`mp.commerce.sample-shipments.v1`): shipments, and every step on the
+  Fulfillment page. They are made again on every load, so before this a refresh undid it. Two tabs follow each other.
+- **The advisor is told only what the plan and the role may see** (`HIDES` in `useDaVinciContext.ts`).
+- Sample order #127957 waits for approval, so its fulfillment has not left any more: it was counted as to ship and could not be.

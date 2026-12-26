@@ -238,6 +238,7 @@ const filters = ref({
 watch(() => route.query.show, (show) => {
   if (posMode.value || typeof show !== 'string') return
   clearAllFilters()
+  search.value = '' // a search typed before would hide some of the orders that were counted
   activeTab.value = show === 'to-ship' ? 'not_fulfilled' : 'all'
   if (show === 'returns') {
     filters.value.fulfillment = 'Return Requested'

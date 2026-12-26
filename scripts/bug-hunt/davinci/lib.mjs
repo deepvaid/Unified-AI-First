@@ -236,6 +236,8 @@ export function wordsOf(answers) {
   const words = []
   const walk = (value) => { if (typeof value === 'string') words.push(value); else if (Array.isArray(value)) value.forEach(walk); else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) if (!/^(?:id|icon|type|routeName|severity|key|model|conversationId|dashboardId)$/.test(key)) walk(inner) }
   for (const m of answers) { words.push(m.text); for (const part of m.componentData ?? []) walk({ ...part.props, quickReplies: undefined }) }
+  // The counts of Today are numbers: said as their row reads.
+  for (const m of answers) for (const part of m.componentData ?? []) for (const card of part.props.cards ?? []) for (const row of card.type === 'today' ? card.props.rows : []) words.push(`${row.count.toLocaleString('en-US')} ${row.label}`)
   return words.join('\n')
 }
 

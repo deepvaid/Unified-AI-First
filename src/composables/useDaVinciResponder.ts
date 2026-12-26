@@ -40,7 +40,7 @@ export type DvFlowTurn =
   /** No flow claimed the message; `notices` are pause acknowledgements to show before the answer. */
   | { kind: 'pass'; notices: DvFlowResponse[] }
 
-export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'job' | 'navigate' | 'tour' | 'gemini'
+export type DvReplyLane = 'slot' | 'card' | 'widget' | 'widget-hint' | 'intent' | 'job' | 'navigate' | 'tour' | 'gemini'
 
 export interface DvReplyPlan {
   lane: DvReplyLane
@@ -55,6 +55,8 @@ export interface DvReplyPlan {
   status: string
   /** How long the working state lasts before the reply lands. */
   paceMs: number
+  /** The answer to a word about the card above ("cancel that"), which is also what drops the card. */
+  atCard?: () => DvIntentResult
 }
 
 interface ReplyOptions {
@@ -165,6 +167,10 @@ export function useDaVinciResponder() {
     // A reply that answers an open clarification (engine page, journey goal, yes/no) is a
     // conversational turn, not tool work. Anything else releases the slot and routes fresh.
     if (intents.claimsPendingSlot(text)) return { lane: 'slot', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 900 }
+
+    // "Yes", "cancel that", "undo it": about the card that waits above, and never about the order on it.
+    const atCard = intents.answerAtCard(text)
+    if (atCard) return { lane: 'card', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 400, atCard }
 
     const { first, next } = splitRequests(followOn(text, about()), routeContext.value)
     return { ...planFor(first), next }
@@ -355,19 +361,21 @@ export function useDaVinciResponder() {
       const handOver = intents.productHandOver(request)
       if (handOver) return fromIntentResult(handOver)
     }
+    if (replyPlan.atCard) return fromIntentResult(replyPlan.atCard())
     if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, request, replyPlan.steps)
     if (replyPlan.lane === 'widget-hint') return hintTurn(request)
     if (replyPlan.route?.lane === 'navigate' && replyPlan.route.places[0] === STORE_MAKER_PLACE) useStoreMakerStore().suggest(request)
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places, replyPlan.route.cannot))
-    if (replyPlan.lane === 'job') return fromIntentResult(intents.doJob(request))
+    const advisor = replyPlan.lane === 'gemini' || (replyPlan.lane === 'job' && intents.forAdvisor(request))
+    if (replyPlan.lane === 'job' && !advisor) return fromIntentResult(intents.doJob(request))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
-    if (replyPlan.lane === 'gemini') {
+    if (advisor) {
       const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal })
       // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
       // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
       // skill: written out as something the rules still can't place, the advisor's own words stand.
       const again = advice.request ? planFor(inOwnDates(advice.request, text)) : null
-      if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint') {
+      if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
       }

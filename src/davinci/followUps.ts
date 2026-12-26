@@ -89,7 +89,7 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
 // ── What to ask Da Vinci, by page and by subject ─────────────────────────────
 
 /** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
-export type AskNeed = 'orders' | 'refunds' | 'products' | 'catalog' | 'campaigns' | 'segments' | 'journeys'
+export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'products' | 'catalog' | 'campaigns' | 'segments' | 'journeys'
 export type AskCan = ReadonlySet<AskNeed>
 
 /** The requests offered, each with what it needs. The test sends every one through the router. */
@@ -97,6 +97,7 @@ const ASKS = {
   revenue: { text: 'How’s revenue this week?', needs: 'orders' },
   latestOrder: { text: 'Where is my latest order?', needs: 'orders' },
   refund: { text: 'Refund an order', needs: 'refunds' },
+  ship: { text: 'Mark an order as shipped', needs: 'shipping' },
   low: { text: 'Which products are running low?', needs: 'products' },
   describe: { text: 'Draft a product description', needs: 'catalog' },
   segment: { text: 'Build a VIP customer segment', needs: 'segments' },
@@ -151,7 +152,8 @@ const ABOUT: Array<[RegExp, readonly Ask[]]> = [
   [/\b(?:repeat|loyal\w*|win back|churn\w*|lapsed|come back|retention|abandon\w*)\b/i, ['winBack', 'lapsed', 'campaign']],
   [/\b(?:customers?|contacts?|subscribers?|shoppers?|segments?|audiences?)\b/i, ['segment', 'lapsed', 'campaign']],
   [/\b(?:products?|stock|inventory|catalog(?:ue)?|sell(?:ing|ers?)|collections?)\b/i, ['low', 'describe', 'revenue']],
-  [/\b(?:orders?|ship\w*|returns?|refunds?|deliver\w*|attention)\b/i, ['refund', 'latestOrder', 'revenue']],
+  [/\b(?:ship\w*|attention|urgent|fulfill?\w*)\b/i, ['ship', 'latestOrder', 'revenue']],
+  [/\b(?:orders?|returns?|refunds?|deliver\w*)\b/i, ['refund', 'latestOrder', 'revenue']],
   [/\b(?:sales|revenue|profit|money|grow\w*|conversion|orders? value|discounts?)\b/i, ['revenue', 'winBack', 'campaign']],
   [/\b(?:journeys?|automations?)\b/i, ['cart', 'winBack', 'campaign']],
 ]

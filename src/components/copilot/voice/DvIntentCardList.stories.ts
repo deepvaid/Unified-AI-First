@@ -126,7 +126,7 @@ export const FigureWithPage: Story = {
 }
 
 export const NeedsAttention: Story = {
-  args: { cards: [{ type: 'today', props: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, low: 19 }) } }] },
+  args: { cards: [{ type: 'today', props: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 }) } }] },
 }
 
 export const MixedCards: Story = {

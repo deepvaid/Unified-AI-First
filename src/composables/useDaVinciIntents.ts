@@ -12,8 +12,8 @@ import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { advisorFollowUps } from '@/davinci/followUps'
 import { answerJob, jobAsked } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
-import { asksForToday, asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
-import type { TodayRow } from '@/davinci/today'
+import { asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
+import { todayAnswer, type TodayRow } from '@/davinci/today'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import type { Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
@@ -28,6 +28,7 @@ import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
 import { templateById } from '@/stores/journeyFlowData'
 import { templateSetupById } from '@/stores/journeyTemplateSetup'
+import { shortDate } from '@/stores/dashboards/period'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { isTextCampaign } from '@/davinci/campaignBrief'
 import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
@@ -244,6 +245,12 @@ const SUGGESTION_CHIPS: DvQuickReply[] = [
   { label: "How's revenue this week?", value: "How's revenue this week?", icon: 'trending-up' },
   { label: 'Build a VIP segment', value: 'Build a VIP customer segment', icon: 'users' },
 ]
+
+/** What to say aloud after a press on a job's card: what it did, or why it did nothing. Opening a row says nothing. */
+export function jobOutcome({ card, action }: { card: DvCardDescriptor; action: string }, toast: DaVinciToastInput | null): string | null {
+  if (card.type !== 'job' || (action !== 'confirm' && action !== 'undo')) return null
+  return toast ? [toast.title, toast.sub].filter(Boolean).join('. ') : card.props.result ?? null
+}
 
 export function useDaVinciIntents() {
   // The open clarification lives in the copilot store: New chat clears it, and the drawer and the
@@ -907,7 +914,7 @@ export function useDaVinciIntents() {
     if (slot.intent === 'job') {
       const said = slot.context.said ?? ''
       // What is asked next (a date after the discount) is asked about both together.
-      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, text, new Date()))
+      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, text, new Date(), slot.context.of?.split(',')))
     }
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
@@ -937,9 +944,23 @@ export function useDaVinciIntents() {
     return true
   }
 
+  /** What is waiting in the shop, counted by the app: the words say where to begin, the card lists every count. */
+  function todayResult(): DvIntentResult {
+    const oldest = today.oldestToSend.value
+    const answer = todayAnswer(today.rows.value, oldest && oldest < isoDate(new Date()) ? shortDate(parseLocalDateKey(oldest)) : null)
+    return {
+      intent: 'job', ...answer, steps: INTENT_STEPS.job, pending: null,
+      cards: today.rows.value.length ? [{ type: 'today', props: { rows: today.rows.value } }] : [],
+      quickReplies: advisorFollowUps('What needs my attention today?', asks.can.value)?.map((ask) => ({ label: ask, value: ask })) ?? chips(),
+    }
+  }
+  /** "What needs my attention?" in an account with neither orders nor tickets: the advisor knows its campaigns. */
+  const forAdvisor = (text: string): boolean => jobAsked(text, new Date())?.job === 'today' && !today.counts.value
+
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
   function doJob(text: string, ask = jobAsked(text, new Date())): DvIntentResult {
     if (!ask) return buildFallback()
+    if (ask.job === 'today') return todayResult()
     const [route, page] = ask.job === 'new-coupon' ? ['Coupons', 'commerce/promotions/promotions'] : ask.job === 'low-stock' ? ['Inventory', 'products/inventory'] : ['SalesOrders', 'commerce/orders/sales-orders']
     if (refusal(route!)) return placeAnswer([page!])
     return { steps: INTENT_STEPS.job, ...jobs.prepare(ask, text) }
@@ -1036,7 +1057,6 @@ export function useDaVinciIntents() {
 
   /** The card a question about the shop is shown with, whatever words the advisor finds for it. */
   function shopCard(text: string): DvCardDescriptor | null {
-    if (asksForToday(text) && today.rows.value.length) return { type: 'today', props: { rows: today.rows.value } }
     const sellers = asksForTopSellers(text) ? jobs.topSellers() : null
     return sellers && { type: 'job', props: sellers }
   }
@@ -1210,11 +1230,11 @@ export function useDaVinciIntents() {
     const placeId = (card.type === 'place' || card.type === 'today') && action.startsWith('open:') ? action.slice('open:'.length) : card.type === 'insight' ? card.props.placeId : undefined
     if (placeId) {
       // A row of today's card says which of the page's rows it counted: "commerce/orders/sales-orders?show=returns".
-      const [id = '', show] = placeId.split('?show=')
+      const [id = '', query] = placeId.split('?')
       const place = placeById(id)
       if (!place) return null
       const page = place.to(accountId)
-      const to = show ? { path: router.resolve(page).path, query: { show } } : page
+      const to = query ? `${router.resolve(page).path}?${query}` : page
       const access = routeAccess(router, accounts, to, place.needs)
       if (!access.open) return { refused: { tone: 'warning', title: `${place.label} is not in this account’s plan`, sub: access.missing.length ? `It is part of ${cloudsNamed(access.missing)}.` : undefined } }
       return { to, line: `This is ${place.label}. ${place.about}` }
@@ -1380,6 +1400,8 @@ export function useDaVinciIntents() {
     offline: () => buildFallback('offline'),
     handle,
     doJob,
+    answerAtCard: jobs.answerAtCard,
+    forAdvisor,
     placeAnswer,
     productHandOver,
     tourAnswer,

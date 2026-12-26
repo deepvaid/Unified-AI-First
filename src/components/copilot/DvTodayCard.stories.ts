@@ -8,7 +8,7 @@ const meta = {
   component: DvTodayCard,
   tags: ['autodocs'],
   decorators: [constrain('compact')],
-  args: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, low: 19 }) },
+  args: { rows: todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 }) },
   argTypes: { rows: { control: 'object', description: 'The rows of `useDaVinciToday`: only what has something in it.' } },
   parameters: {
     docs: {
@@ -27,4 +27,4 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 /** One thing left. */
-export const OneRow: Story = { args: { rows: todayRows({ toSend: 0, returns: 1, paymentDue: 0, low: 0 }) } }
+export const OneRow: Story = { args: { rows: todayRows({ toSend: 0, returns: 1, paymentDue: 0, toAnswer: 0, low: 0 }) } }

@@ -17,7 +17,7 @@ import DvToolSteps from '@/components/copilot/DvToolSteps.vue'
 import DvVisitorWelcome from '@/components/copilot/DvVisitorWelcome.vue'
 import DvWidgetDraftCard from '@/components/copilot/DvWidgetDraftCard.vue'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
-import type { DvCardDescriptor, DvIntentResult, DvQuickReply } from '@/composables/useDaVinciIntents'
+import { jobOutcome, type DvCardDescriptor, type DvIntentResult, type DvQuickReply } from '@/composables/useDaVinciIntents'
 import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
 import { describeBrowser } from '@/davinci/browserName'
 import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor, tourGreetingFor } from '@/davinci/greeting'
@@ -485,6 +485,7 @@ const reportsDone = (text: string): boolean =>
  * while Da Vinci speaks.
  */
 async function converse(first: Turn) {
+  owed = null
   const run = ++talk
   hushed = false
   loopToken++ // the listen under way is over
@@ -514,6 +515,30 @@ async function converse(first: Turn) {
     if (run !== talk) return
   }
   if (!disposed && liveActive.value) void armListening()
+}
+
+/**
+ * What pressing a card's button did, aloud: whoever talks to this page may not be looking at it. It takes the place
+ * of a line still being said, and what was to follow that line follows this one: listening after the greeting, the end after a goodbye.
+ */
+let owed: 'end' | 'listen' | null = null // kept from one press to the next
+async function sayOutcome(line: string) {
+  if (working || voice.muted.value) return // an answer is on its way, and is what is heard next
+  if (saysGoodbye) owed = 'end'
+  else if (voice.state.value === 'speaking' && captionText.value === greetingText.value) owed = 'listen'
+  const run = ++talk
+  hushed = false
+  loopToken++
+  voice.abortListening()
+  voice.cancelSpeech()
+  captionText.value = line
+  await voice.speak(line)
+  if (run !== talk || disposed) return
+  const next = owed
+  owed = null
+  if (next === 'end') endLive()
+  else if (liveActive.value) void armListening()
+  else if (next === 'listen') listenAfterGreeting()
 }
 
 /** Typed / quick-reply turn. In live mode it interjects, then resumes the listen loop. */
@@ -684,11 +709,14 @@ async function armListening(silent = false) {
 }
 
 /** "Thanks, that's all" ends a hands-free session the way it ends a call: a short goodbye, then the mic closes. */
+let saysGoodbye = false
 async function signOff(run: number) {
   const reply = 'Anytime. I’m here when you need me.'
   appendAssistantResponse({ intent: 'fallback', reply, speech: reply, cards: [] })
   captionText.value = reply
+  saysGoodbye = true
   await voice.speak(reply)
+  saysGoodbye = false
   if (!disposed && run === talk) endLive()
 }
 
@@ -1255,7 +1283,7 @@ function onOnboardingAction(action: string, readiness: CampaignOnboardingProps) 
 
 function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   if (payload.card.type === 'insight' && payload.card.props.ask) return sendText(payload.card.props.ask)
-  if (payload.action.startsWith('ask:')) return sendText(payload.action.slice('ask:'.length))
+  if (payload.action.startsWith('ask:')) return onQuickReply(payload.action.slice('ask:'.length))
   if (payload.card.type === 'campaign') {
     const { brief, draftId: ofCard } = payload.card.props
     const pressed = { accountId: accountId.value, brief, draftId: ofCard }
@@ -1291,6 +1319,8 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // Shared with the drawer: creates the segment / copies the draft and navigates, then reports
   // what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
+    const outcome = jobOutcome(payload, toast)
+    if (outcome) void sayOutcome(outcome)
     if (!toast) return
     // "Open product editor" leaves this page, and a toast is left behind with it: Da Vinci comes along and says it there.
     const left = payload.card.type === 'content' && payload.action === 'use' && !toast.tone

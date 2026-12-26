@@ -38,6 +38,11 @@ const press = (page, name, scope = '.copilot-drawer') => page.locator(scope).get
 const settle = (page, ms = 500) => page.waitForTimeout(ms)
 const enter = async (page, box, text) => { await page.fill(box, text); await page.press(box, 'Enter') }
 
+/** Orders still to send, the newest first. */
+const waiting = (page, count) => store(page, 'commerce', (s, n) => s.orders.filter((o) => s.isToSend(o) && !o.companyId && !o.trackingNumber).slice(0, n).map((o) => ({ id: o.id, number: o.orderNumber, customer: o.customer.name })), count)
+const toSend = (page) => store(page, 'commerce', (s) => s.orders.filter(s.isToSend).length)
+const shipment = (page, id) => store(page, 'commerce', (s, id) => { const o = s.orders.find((x) => x.id === id); const shown = s.shownFulfillmentOf(o); return { status: shown.status, carrier: shown.tracking?.courier, tracking: shown.tracking?.number, entries: o.timeline.length, last: o.timeline.at(-1)?.text } }, id)
+
 const CASES = {
   // ── The voice page ──
   'voice: End conversation while it thinks': async (page, bad) => {
@@ -129,7 +134,7 @@ const CASES = {
   'thread: Stop says it stopped': async (page, bad) => {
     page.behave({ wait: 4000 })
     await drawer(page)
-    await enter(page, SURFACES.drawer.box, 'What needs my attention today?')
+    await enter(page, SURFACES.drawer.box, 'How many journeys are running?')
     await settle(page, 300)
     await page.locator('.copilot-drawer').getByRole('button', { name: /stop/i }).first().click()
     await settle(page)
@@ -233,7 +238,7 @@ const CASES = {
   'ways: an answer after New chat is in the history': async (page, bad) => {
     page.behave({ wait: 1200 })
     await drawer(page)
-    await enter(page, SURFACES.drawer.box, 'What needs my attention today?')
+    await enter(page, SURFACES.drawer.box, 'How many journeys are running?')
     await settle(page, 200)
     await page.locator('.copilot-drawer button[aria-label="Start a new chat"]').click()
     await settle(page, 3200)
@@ -257,14 +262,14 @@ const CASES = {
   'failure: the advisor can be asked again': async (page, bad) => {
     page.behave({ gemini: '500' })
     await drawer(page)
-    await ask(page, 'drawer', 'What needs my attention today?')
+    await ask(page, 'drawer', 'How many journeys are running?')
     page.behave({})
     const again = page.locator('.copilot-drawer').getByRole('button', { name: 'Try again' })
     if (!(await again.count())) return bad('no Try again')
     const before = (await thread(page)).length
     await again.last().click()
     await until(async () => (await thread(page)).length >= before + 2, 9000)
-    if ((await thread(page)).filter((m) => m.text === 'What needs my attention today?').length !== 2) bad('it does not ask the question again')
+    if ((await thread(page)).filter((m) => m.text === 'How many journeys are running?').length !== 2) bad('it does not ask the question again')
   },
   'failure: a damaged conversation still opens': async (page, bad) => {
     await visit(page, pathFor.page())
@@ -315,11 +320,131 @@ const CASES = {
   },
   'jobs: without the right role nothing is offered': async (page, bad) => {
     await drawer(page)
-    await store(page, 'rbac', (s) => { const viewer = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.manage') && !s.effectivePermissions(u.id).has('commerce.products.edit')); if (viewer) s.currentUserId = viewer.id; return viewer?.id })
-    for (const said of ['Refund my last order', 'Create a coupon, 20% off']) {
+    await store(page, 'rbac', (s) => { const viewer = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.manage') && !s.effectivePermissions(u.id).has('commerce.products.edit') && !s.effectivePermissions(u.id).has('commerce.fulfillment.manage')); if (viewer) s.currentUserId = viewer.id; return viewer?.id })
+    for (const said of ['Refund my last order', 'Create a coupon, 20% off', 'Mark order 128874 as shipped']) {
       const { answers } = await ask(page, 'drawer', said)
       if (!/your role can’t/i.test(answers.map((m) => m.text).join(' '))) bad(`“${said}”: ${answers.at(-1).text.slice(0, 90)}`)
     }
+  },
+  'jobs: an order is marked as shipped on the button, as the card says, and Undo takes it back': async (page, bad) => {
+    await drawer(page)
+    const [order] = await waiting(page, 1)
+    const before = await shipment(page, order.id)
+    await ask(page, 'drawer', `Mark order ${order.number} as shipped with UPS, tracking 1Z999AA10123456784`)
+    if (JSON.stringify(await shipment(page, order.id)) !== JSON.stringify(before)) bad('it was marked before anyone pressed the button')
+    const card = await page.locator('.copilot-drawer .dv-job-card').last().innerText()
+    for (const word of [order.number, order.customer, 'UPS', '1Z999AA10123456784']) if (!card.includes(word)) bad(`the card does not show ${word}`)
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Mark as shipped' }).last().dblclick()
+    await settle(page)
+    const sent = await shipment(page, order.id)
+    if (sent.status !== 'Shipped' || sent.tracking !== '1Z999AA10123456784' || sent.carrier !== 'UPS') bad(`the order says ${JSON.stringify(sent)}`)
+    if (sent.entries !== before.entries + 1 || !/Da Vinci for /.test(sent.last)) bad(`its history says “${sent.last}”`)
+    await settle(page, 500)
+    await press(page, 'Undo')
+    await settle(page)
+    if (JSON.stringify(await shipment(page, order.id)) !== JSON.stringify(before)) bad('Undo does not bring it back')
+  },
+  'jobs: several orders are marked, and are still shipped after a refresh': async (page, bad) => {
+    await drawer(page)
+    const orders = await waiting(page, 3)
+    const count = await toSend(page)
+    await ask(page, 'drawer', `Mark orders ${orders.map((o) => o.number).join(', ')} as shipped`)
+    await press(page, 'Mark 3 as shipped')
+    await settle(page, 700)
+    if ((await toSend(page)) !== count - 3) bad(`${count} were to send, and ${await toSend(page)} are now`)
+    const now = await Promise.all(orders.map((o) => shipment(page, o.id)))
+    await page.reload(); await settle(page, 1500)
+    const kept = await Promise.all(orders.map((o) => shipment(page, o.id)))
+    if (JSON.stringify(kept) !== JSON.stringify(now)) bad(`after a refresh: ${JSON.stringify(kept)}`)
+    if ((await toSend(page)) !== count - 3) bad('after a refresh they are to send again')
+  },
+  'jobs: an order that changed since the card was made is left alone and named': async (page, bad) => {
+    await drawer(page)
+    const [first, second] = await waiting(page, 2)
+    await ask(page, 'drawer', `Mark orders ${first.number} and ${second.number} as shipped`)
+    await store(page, 'commerce', (s, id) => { s.cancelOrder(id) }, second.id)
+    await press(page, 'Mark 2 as shipped')
+    await settle(page, 600)
+    if ((await shipment(page, first.id)).status !== 'Shipped') bad('the other one was not marked')
+    if ((await shipment(page, second.id)).status === 'Shipped') bad('a cancelled order was marked as shipped')
+    const card = await page.locator('.copilot-drawer .dv-job-card').last().innerText()
+    if (!card.includes(`${second.number} (`)) bad(`the card does not name the one it left out: ${card.slice(-160)}`)
+  },
+  'jobs: “the first two” and “it” are the orders on screen': async (page, bad) => {
+    await drawer(page)
+    const orders = await waiting(page, 3)
+    await ask(page, 'drawer', `Mark orders ${orders.map((o) => o.number).join(', ')} as shipped`)
+    const two = wordsOf((await ask(page, 'drawer', 'mark the first two as shipped')).answers)
+    if (!two.includes(orders[0].number) || !two.includes(orders[1].number) || two.includes(orders[2].number)) bad(`the first two: ${two.slice(0, 160)}`)
+    await ask(page, 'drawer', `Where is order ${orders[2].number}?`)
+    const one = wordsOf((await ask(page, 'drawer', 'ship it with FedEx')).answers)
+    if (!one.includes(orders[2].number) || !one.includes('FedEx')) bad(`it: ${one.slice(0, 160)}`)
+  },
+  'jobs: a double press marks the orders and opens none of them': async (page, bad) => {
+    await drawer(page)
+    const orders = await waiting(page, 3)
+    await ask(page, 'drawer', `Mark orders ${orders.map((o) => o.number).join(', ')} as shipped`)
+    const at = page.url()
+    const box = await page.locator('.copilot-drawer').getByRole('button', { name: 'Mark 3 as shipped' }).last().boundingBox()
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 })
+    await settle(page, 900)
+    if (page.url() !== at) bad(`it went to ${page.url()}`)
+    if ((await shipment(page, orders[2].id)).status !== 'Shipped') bad('they are not marked')
+    const undo = page.locator('.copilot-drawer').getByRole('button', { name: 'Undo' }).last()
+    const seen = await undo.evaluate((el) => { const r = el.getBoundingClientRect(); const body = el.closest('.dv-panel__body').getBoundingClientRect(); return r.bottom <= body.bottom + 1 && r.top >= body.top })
+    if (!seen) bad('Undo is out of sight after the press')
+  },
+  'jobs: Enter twice, or held, stays on the card with Undo at hand': async (page, bad) => {
+    await drawer(page)
+    const orders = await waiting(page, 3)
+    await ask(page, 'drawer', `Mark orders ${orders.map((o) => o.number).join(', ')} as shipped`)
+    const at = page.url()
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Mark 3 as shipped' }).last().focus()
+    await page.keyboard.press('Enter')
+    await settle(page, 250)
+    if (!/undo/i.test(await page.evaluate(() => document.activeElement?.textContent ?? ''))) bad(`the keyboard is on ${await focused(page)}`)
+    await page.keyboard.press('Enter')
+    await settle(page, 600)
+    if (page.url() !== at) bad(`it went to ${page.url()}`)
+    if ((await shipment(page, orders[0].id)).status !== 'Shipped') bad('the second Enter took it back')
+  },
+  'jobs: “cancel that” drops the card, never the order, and “yes” presses nothing': async (page, bad) => {
+    await visit(page, pathFor.voice())
+    const [order] = await waiting(page, 1)
+    const before = await shipment(page, order.id)
+    await ask(page, 'voice', `Mark order ${order.number} as shipped with UPS`)
+    const yes = (await ask(page, 'voice', 'yes, do it')).answers.at(-1).text
+    if (!/Press Mark as shipped/.test(yes)) bad(`“yes”: ${yes}`)
+    const no = (await ask(page, 'voice', 'cancel that')).answers.at(-1)
+    if (!/Nothing was changed/.test(no.text) || JSON.stringify(no).includes('Review the cancellation')) bad(`“cancel that”: ${no.text}`)
+    if (JSON.stringify(await shipment(page, order.id)) !== JSON.stringify(before)) bad('the order changed')
+    if (await page.getByRole('button', { name: 'Mark as shipped' }).count()) bad('the dropped card can still be pressed')
+  },
+  'jobs: what the press did is said, in place of the line before it': async (page, bad) => {
+    const said = []
+    page.on('request', (r) => { if (r.url().endsWith('/api/tts')) said.push(r.postDataJSON().text) })
+    page.behave({ seconds: 6 })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    const orders = await waiting(page, 2)
+    await enter(page, SURFACES.voice.box, `Mark orders ${orders.map((o) => o.number).join(' and ')} as shipped`)
+    await until(() => sounding(page), 9000)
+    await page.getByRole('button', { name: 'Mark 2 as shipped' }).last().click()
+    await until(() => said.some((line) => /^2 orders are marked as shipped/.test(line)), 3000)
+    if (!said.some((line) => /^2 orders are marked as shipped/.test(line))) bad(`said: ${said.map((line) => line.slice(0, 60)).join(' | ')}`)
+    page.behave({ seconds: 0.2 })
+    await settle(page, 6500)
+    if (!(await listening(page))) bad('it does not listen again')
+  },
+  'advisor: a role that cannot see orders gets no figures of them': async (page, bad) => {
+    let told = ''
+    page.on('request', (r) => { if (r.url().endsWith('/api/gemini')) told = r.postDataJSON().context })
+    await drawer(page)
+    await ask(page, 'drawer', 'How many journeys are running?')
+    if (!/awaiting fulfilment/.test(told) || !/Support tickets: \d+/.test(told)) bad('the owner’s figures are missing')
+    await store(page, 'rbac', (s) => { s.currentUserId = s.users.find((u) => !s.effectivePermissions(u.id).has('commerce.orders.view')).id })
+    await ask(page, 'drawer', 'How many customers do I have?')
+    if (/awaiting fulfilment/.test(told) || !/cannot open orders/.test(told)) bad('the advisor is told how many orders wait')
   },
   // ── A product draft ──
   'product: a second draft starts clean': async (page, bad) => {
@@ -395,15 +520,15 @@ const CASES = {
   'thread: a second question is answered in its own chat': async (page, bad) => {
     page.behave({ wait: 1500 })
     await visit(page, pathFor.voice())
-    await enter(page, SURFACES.voice.box, 'What needs my attention today?')
+    await enter(page, SURFACES.voice.box, 'How many journeys are running?')
     await settle(page, 300)
     await page.getByRole('button', { name: 'New chat' }).first().click()
     await enter(page, SURFACES.voice.box, "How's revenue this week?")
     await until(async () => (await thread(page)).length >= 2)
     await settle(page, 2500)
-    const kept = await store(page, 'copilot', (s) => JSON.stringify([...Array(localStorage.length)].map((_, i) => localStorage.getItem(localStorage.key(i))).filter((v) => /needs my attention/.test(v ?? ''))))
+    const kept = await store(page, 'copilot', (s) => JSON.stringify([...Array(localStorage.length)].map((_, i) => localStorage.getItem(localStorage.key(i))).filter((v) => /journeys are running/.test(v ?? ''))))
     if (/offline/i.test(kept)) bad('the first question is answered with “offline”')
-    if ((await thread(page)).some((m) => /needs my attention/.test(m.text))) bad('the first question is in the new chat')
+    if ((await thread(page)).some((m) => /journeys are running/.test(m.text))) bad('the first question is in the new chat')
   },
   'jobs: what a coupon cannot do is said': async (page, bad) => {
     await drawer(page)

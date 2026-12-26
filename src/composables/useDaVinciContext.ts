@@ -8,6 +8,7 @@ import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
+import { useRbacStore } from '@/stores/useRbac'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
@@ -43,6 +44,7 @@ export function useDaVinciContext() {
   const guide = useOnboardingStore()
   const setup = useDaVinciSetupStore()
   const due = useDaVinciToday()
+  const rbac = useRbacStore()
   /** What is in this account: one someone signed up for has none of the demo company's records. */
   const records = useAccountRecords(() => String(route.params.accountId ?? accountsStore.activeId))
 
@@ -129,6 +131,20 @@ export function useDaVinciContext() {
     return lines
   })
 
+  /** What a plan or a role leaves out is not told either: the advisor would pass it on. */
+  const may = (permission: string) => rbac.effectivePermissions(rbac.currentUserId).has(permission)
+  const shop = () => accountsStore.hasAnySubscription(['commerce', 'retail'])
+  const HIDES: Array<{ line: RegExp; what: string; shown: () => boolean }> = [
+    { line: /^Orders needing action/, what: 'orders', shown: () => shop() && may('commerce.orders.view') },
+    { line: /^Catalog/, what: 'products or stock', shown: () => shop() && may('commerce.products.view') },
+    // The dashboards show these to whoever may open a dashboard.
+    { line: /^(?:Revenue|Top sellers)/, what: 'store revenue', shown: () => shop() && (may('commerce.orders.view') || may('platform.dashboards.view')) },
+    { line: /^Contacts/, what: 'contacts', shown: () => may('marketing.audience.view') },
+    { line: /^(?:Last campaign|Campaign average|Sending domain)/, what: 'campaigns', shown: () => may('marketing.campaigns.view') },
+    { line: /^Journeys/, what: 'journeys', shown: () => may('marketing.journeys.view') },
+  ]
+  const mayTell = (line: string) => !HIDES.some((part) => part.line.test(line) && !part.shown())
+
   const contextBlock = computed(() => {
     const account = accountsStore.activeAccount
     const lines: string[] = []
@@ -150,6 +166,9 @@ export function useDaVinciContext() {
       if (tiers.length) lines.push(`Plan: paid — ${tiers.join(', ')}`)
       if (plg.trialClouds.length) lines.push(`Still on the free trial: ${plg.trialClouds.join(', ')} — ${plg.daysLeft} day${plg.daysLeft === 1 ? '' : 's'} left`)
     }
+
+    const tickets = due.rows.value.find(({ id }) => id === 'toAnswer')
+    if (tickets) lines.push(`Support tickets: ${count(tickets.count)} new or open, waiting for an answer (listed in Tickets)`)
 
     // Guided-setup grounding — lets Gemini anchor open questions to where the
     // merchant is in onboarding (PLG-journey accounts with work left only).
@@ -180,7 +199,9 @@ export function useDaVinciContext() {
     }
 
     lines.push('Store snapshot (live, cite freely):')
-    lines.push(...storeSnapshot.value.map((line) => `- ${line}`))
+    lines.push(...storeSnapshot.value.filter(mayTell).map((line) => `- ${line}`))
+    const hidden = HIDES.filter(({ shown }) => !shown())
+    if (hidden.length) lines.push(`- This person cannot open ${hidden.map(({ what }) => what).join(', ')} in this account: say so when asked for them`)
 
     return lines.join('\n')
   })

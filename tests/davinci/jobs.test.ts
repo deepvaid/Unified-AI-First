@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { answerJob, dayToCome, jobAsked, orderNamed } from '../../src/davinci/jobs/ask.ts'
+import type { ShipAsk } from '../../src/davinci/jobs/ship.ts'
 
 const NOW = new Date(2026, 11, 24, 15) // a Thursday
 const asked = (text: string) => jobAsked(text, NOW)
@@ -188,7 +189,8 @@ test('an order’s number is a look-up however it is asked for, unless something
   for (const text of ['order 128873 please', 'view order 128873', 'order 128873 details', 'tell me about order 128873', 'who placed order 128873', "what's in order 128873", 'when will order 128873 arrive', 'was order 128873 refunded', 'take me to order 128873']) assert.equal(asked(text)?.job, 'find-order', text)
   for (const text of ['hi, please refund order 128873', 'need to refund order 128873']) assert.equal(asked(text)?.job, 'refund-order', text)
   for (const text of ['i need you to cancel order 128873', 'actually cancel order 128873']) assert.equal(asked(text)?.job, 'cancel-order', text)
-  for (const text of ['mark order 128873 as shipped', 'order 128873 arrived broken', 'print order 128873', 'why was order 128873 cancelled']) assert.equal(asked(text), null, text)
+  assert.equal(asked('mark order 128873 as shipped')?.job, 'ship-orders')
+  for (const text of ['order 128873 arrived broken', 'print order 128873', 'why was order 128873 cancelled']) assert.equal(asked(text), null, text)
 })
 
 test('a reason is no amount, and what stays is never what goes back', () => {
@@ -355,4 +357,52 @@ test('new dates for a coupon keep the start that was given', () => {
   const dates = (said: string, answer: string) => { const ask = answerJob(said, 'dates', answer, NOW); return ask?.job === 'new-coupon' ? [ask.starts, ask.ends] : null }
   assert.deepEqual(dates('create a 10% coupon from Dec 30 until Dec 28', 'until January 31'), ['2026-12-30', '2027-01-31'])
   assert.deepEqual(dates('create a 10% coupon from Dec 30 until Dec 28', 'from today until January 31'), ['2026-12-24', '2027-01-31'])
+})
+
+test('the answer to "Which orders?" keeps the carrier that was said', () => {
+  const answer = (said: string, text: string) => answerJob(said, 'order', text, NOW) as ShipAsk | null
+  assert.deepEqual(answer('mark an order as shipped with UPS', '128874 and 128873'), { job: 'ship-orders', orders: { by: 'numbers', numbers: ['128874', '128873'] }, carrier: 'UPS', tracking: null })
+  assert.deepEqual(answer('mark an order as shipped', 'Olivia Murphy'), { job: 'ship-orders', orders: { by: 'customer', name: 'Olivia Murphy' }, carrier: null, tracking: null })
+  assert.equal(answer('mark an order as shipped', 'never mind'), null)
+  assert.deepEqual(answer('mark an order as shipped', 'it’s 128874')?.orders, { by: 'numbers', numbers: ['128874'] })
+  assert.equal(answer('mark an order as shipped with royal mail', '128874')?.noCarrier, 'royal mail')
+  const carrier = (text: string) => { const ask = answerJob('Mark order 128874 as shipped with royal mail, tracking 1Z999AA10123456784', 'carrier', text, NOW) as ShipAsk | null; return ask && [ask.carrier, ask.noCarrier, ask.tracking] }
+  for (const text of ['UPS', 'use UPS', 'with ups please', 'U P S']) assert.deepEqual(carrier(text), ['UPS', undefined, '1Z999AA10123456784'], text)
+  assert.equal(carrier('evri')?.[1], 'evri')
+  // What else is said with the carrier counts, and what was said before stays.
+  const two = (text: string) => answerJob('Mark orders 128874, 128873 as shipped and refund order 128870', 'carrier', text, NOW) as ShipAsk | null
+  assert.deepEqual([two('DHL but not 128873')?.carrier, two('DHL but not 128873')?.except, two('DHL')?.also], ['DHL', ['128873'], ['refund order 128870']])
+  assert.deepEqual(two('UPS, and refund 128873')?.also, ['refund 128873', 'refund order 128870'])
+  // "All of them" is all that were listed.
+  const listed = (text: string) => (answerJob('Mark an order as shipped with DHL', 'order', text, NOW, ['128832', '128785']) as ShipAsk | null)
+  for (const text of ['all of them', 'both', 'both of them', 'everything']) assert.deepEqual([listed(text)?.orders, listed(text)?.carrier], [{ by: 'numbers', numbers: ['128832', '128785'] }, 'DHL'], text)
+  assert.deepEqual(listed('the last one')?.orders, { by: 'latest', one: 'last' })
+  assert.deepEqual([listed('everything except 128785')?.orders, listed('all of them with UPS')?.carrier, listed('all of them with UPS')?.orders], [{ by: 'numbers', numbers: ['128832'] }, 'UPS', { by: 'numbers', numbers: ['128832', '128785'] }])
+  assert.ok(listed('both and 128874')?.unclear)
+  // The button under "which carrier?" is a whole request, and so is another one.
+  assert.deepEqual(two('Mark orders #128874, #128873 as shipped with DHL')?.carrier, 'DHL')
+  assert.equal(two('mark order 128870 as shipped with UPS'), null)
+  // The tracking number is for one of them: the other comes next.
+  const forOne = (text: string) => answerJob('Mark an order as shipped with DHL, tracking 1234567890', 'tracking', text, NOW, ['128874', '128873']) as ShipAsk | null
+  for (const text of ['128873', 'the second one', 'Mark order #128873 as shipped with DHL, tracking 1234567890']) assert.deepEqual([forOne(text)?.orders, forOne(text)?.tracking, forOne(text)?.also], [{ by: 'numbers', numbers: ['128873'] }, '1234567890', ['mark order 128874 as shipped with DHL']], text)
+  assert.deepEqual(listed('the newest one')?.orders, { by: 'latest', one: 'newest' })
+  assert.equal(carrier('how’s revenue'), null)
+  // A request of its own is one, and whose "her" is, nobody here knows.
+  for (const text of ['refund 128873', 'actually, cancel order 128873', 'her last order', '128874 or 128873']) assert.ok(!answer('mark an order as shipped', text)?.orders || answer('mark an order as shipped', text)?.unclear, text)
+})
+
+test('a second request is not read into the first', () => {
+  assert.deepEqual(asked('refund it and mark order 128873 as shipped'), { job: 'refund-order', order: null, amount: null, also: ['mark order 128873 as shipped'] })
+  assert.equal((asked('Refund Mark Chen’s last order') as { order: { name: string } }).order.name, 'Mark Chen')
+})
+
+test('a refund and a shipment in one message are both kept', () => {
+  assert.deepEqual((asked('Refund $20 on order 128874 and ship it with DHL') as { amount: number; also: string[] }).also, ['ship order 128874 with DHL'])
+  assert.equal((asked('Refund $20 on order 128874 and mark it as shipped') as { amount: number }).amount, 20)
+})
+
+test('what is waiting today is counted by the app', () => {
+  for (const text of ['What needs my attention today?', 'what needs attention', 'what should we do today', 'what do I need to do first today', 'anything urgent?', 'what’s on my plate', 'whats urgent', 'to do list', 'today’s tasks', 'good morning, what needs doing', 'give me my morning briefing', 'what are my priorities today']) assert.equal(asked(text)?.job, 'today', text)
+  // "What should I do?" is about what was just said.
+  for (const text of ['what should I do', 'what do I do now', 'what should I do about my low open rate', 'what needs attention in my last campaign', 'what should I do to grow my sales', 'anything new?']) assert.equal(asked(text)?.job ?? null, null, text)
 })

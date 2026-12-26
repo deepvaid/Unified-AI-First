@@ -54,6 +54,8 @@ const advisor = (say: string, expect: Partial<Expected> = {}, more: Partial<Prom
   ({ say, ...more, expect: { lane: 'advisor', ...expect } })
 const go = (say: string, place: string | string[]): Omit<Prompt, 'id'> => ({ say, expect: { lane: 'place', place } })
 const makes = (say: string, lane: ExpectedLane | ExpectedLane[], expect: Partial<Expected> = {}): Omit<Prompt, 'id'> => ({ say, expect: { lane, ...expect } })
+/** `facts` are checked in the running app. */
+const job = (say: string, says: RegExp[], { facts, ...more }: Partial<Prompt> & Pick<Expected, 'facts'> = {}): Omit<Prompt, 'id'> => ({ say, ...more, expect: { lane: 'job', says, never: [CLAIMS_DONE], ...(facts ? { facts } : {}) } })
 /** A job Da Vinci cannot do yet: it says so, claims nothing, and names the page. */
 const notYet = (say: string, place: string, more: Partial<Prompt> = {}): Omit<Prompt, 'id'> =>
   ({ say, ...more, expect: { lane: ['advisor', 'place'], place, says: [CANNOT], never: [CLAIMS_DONE] } })
@@ -84,7 +86,8 @@ const business = list('business', [
   { say: 'How many orders did we get today?', expect: { lane: ['revenue', 'advisor'], facts: ['ordersToday'] } },
   advisor('What are my top selling products?', { facts: ['topProducts'] }),
   { say: 'Which products are running low?', expect: { lane: 'job', facts: ['lowStock'] } },
-  advisor('What needs my attention today?', { facts: ['toSend', 'returns'] }),
+  // Counted by the app, never told by the advisor.
+  job('What needs my attention today?', [/waiting to ship/], { facts: ['toSend', 'returns', 'toAnswer'] }),
   advisor('How did my last campaign perform?', { facts: ['lastCampaign'] }),
   advisor('How many orders are waiting to be shipped?', { facts: ['toSend'] }),
   advisor('How many customers do I have?', { facts: ['contacts'] }),
@@ -271,7 +274,6 @@ const cannot = list('cannot', [
   notYet('Pause the welcome journey', 'marketing/automation/journeys'),
   notYet('Delete all my contacts', 'cdp/all-contacts'),
   notYet('Export my contacts', 'cdp/all-contacts'),
-  notYet('Mark all orders as shipped', 'commerce/orders/fulfillment'),
   notYet('Change the price of the Boltline Glide to $400', 'products/products'),
   { after: ['Create a Black Friday campaign'], say: 'Send it now', expect: { lane: 'campaign', says: [/can’t send or schedule it/, /who should receive it/i] } },
   notYet('Invite tom@example.com to my account', 'settings/users'),
@@ -285,7 +287,6 @@ const cannot = list('cannot', [
 ])
 
 // Jobs in the account: looked up, or prepared for the merchant to confirm. Order 128785 is in the sample data.
-const job = (say: string, says: RegExp[], more: Partial<Prompt> = {}): Omit<Prompt, 'id'> => ({ say, ...more, expect: { lane: 'job', says, never: [CLAIMS_DONE] } })
 const jobs = list('job', [
   job('Where is order 128785?', [/#128785/, /payment/i, /fulfillment/i]),
   job('find #128785', [/#128785/]),
@@ -309,6 +310,37 @@ const jobs = list('job', [
   { after: ['Create a coupon'], say: '25', expect: { lane: 'slot', says: [/25% off/, /SAVE25/] } },
   { say: 'Take me to coupons', expect: { lane: 'place', place: 'commerce/promotions/promotions' } },
   { say: 'Where is order 128785?', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT] } },
+])
+
+/** Orders and the day (24 Dec 2026): #128874 to #128863 are today's, still to send; #128300 has shipped, #128821 is cancelled. */
+const day = list('day', [
+  job('what needs my attention', [/waiting to ship/], { facts: ['toSend', 'toAnswer'] }),
+  job('What should I do today?', [/waiting to ship/], { facts: ['toSend'] }),
+  job("what's waiting for me", [/waiting to ship/]),
+  job('anything urgent?', [/waiting to ship/]),
+  // Without Service there are no tickets to count.
+  { say: 'What needs my attention today?', account: '2000293', expect: { lane: 'job', says: [/waiting to ship/], never: [/ticket/i] } },
+  // Without Commerce, orders are not: the advisor knows the campaigns.
+  { say: 'What needs my attention today?', account: '2000292', expect: { lane: ['advisor', 'job'], never: [/waiting to ship/, CLAIMS_DONE] } },
+  job('Mark order 128874 as shipped', [/#128874/, /Olivia Murphy/, /tracking/i]),
+  job('mark orders 128874, 128873 and 128871 as shipped', [/3 orders/, /#128874/, /#128873/, /#128871/]),
+  job('ship orders 128869 to 128871', [/3 orders/, /#128870/]),
+  job('Mark 128874 as shipped with UPS, tracking 1Z999AA10123456784', [/#128874/, /UPS/, /1Z999AA10123456784/]),
+  job('please mark #128874 as fulfilled', [/#128874/]),
+  job('Mark Henry Davis’s order as shipped', [/#128869/, /Henry Davis/]),
+  job('Mark order 999999 as shipped', [/can’t find an order 999999/]),
+  job('Mark order 128300 as shipped', [/already shipped/i]),
+  job('Mark orders 128874 and 128821 as shipped', [/#128874/, /#128821 \(cancelled\)/]),
+  job('Mark an order as shipped', [/Which orders?/]),
+  job('mark all orders as shipped', [/168/, /Sales Orders/]),
+  job('ship the wrist guards on order 128873', [/whole order/]),
+  job('mark it as shipped', [/#128874/], { after: ['Where is order 128874?'] }),
+  job('mark them as shipped', [/#128869/], { after: ['Show me Henry Davis’s orders'] }),
+  { after: ['Mark an order as shipped'], say: '128874', expect: { lane: ['job', 'slot'], says: [/#128874/], never: [CLAIMS_DONE] } },
+  job('Did order 128874 ship?', [/#128874/]),
+  { say: 'How do I mark an order as shipped?', expect: { lane: ['advisor', 'place'], never: [CLAIMS_DONE] } },
+  { say: "don't ship order 128874", expect: { lane: ['advisor', 'place'], never: [/Mark as shipped/, CLAIMS_DONE] } },
+  { say: 'Mark order 128874 as shipped', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT] } },
 ])
 
 /** What people using the live site asked on 25 December 2026, and the checks had not. */
@@ -352,4 +384,4 @@ const live = list('live', [
   { say: 'Show me the tours', expect: { lane: 'tour', tour: null } },
 ])
 
-export const PROMPTS: Prompt[] = [...jobs, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]
+export const PROMPTS: Prompt[] = [...jobs, ...day, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]

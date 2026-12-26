@@ -24,6 +24,7 @@ export const factsOf = (page) => store(page, 'commerce', (s, _more, stores) => {
     lowStock: [String(low.length), ...[...low].sort((a, b) => a.inventory - b.inventory).slice(0, 1).map((p) => p.name.split(' ').slice(0, 2).join(' '))],
     toSend: [s.orders.filter(s.isToSend).length.toLocaleString('en-US')],
     returns: [String(s.orders.filter((o) => o.fulfillmentStatus === 'Return Requested' && o.status !== 'Refunded' && o.paymentStatus !== 'Refunded').length)],
+    toAnswer: [String(stores.get('tickets')?.visibleTickets.filter((t) => t.status === 'New' || t.status === 'Open').length ?? 0)],
     lastCampaign: [sent[0]?.name ?? 'no campaign'],
     contacts: [stores.get('contacts').contacts.length.toLocaleString('en-US')],
     journeys: [String(stores.get('campaigns').journeys.filter((j) => j.status === 'Active').length)],
