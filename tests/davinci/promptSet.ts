@@ -328,7 +328,7 @@ const day = list('day', [
   // Without Service there are no tickets to count.
   { say: 'What needs my attention today?', account: '2000293', expect: { lane: 'job', says: [/waiting to ship/], never: [/ticket/i] } },
   // Without Commerce, orders are not: nothing was counted, so nothing is said to be clear.
-  { say: 'What needs my attention today?', account: '2000292', expect: { lane: ['advisor', 'job'], never: [/waiting to ship/, ALL_CLEAR, CLAIMS_DONE] } },
+  { say: 'What needs my attention today?', account: '2000292', expect: { lane: ['job', 'place'], never: [/waiting to ship/, ALL_CLEAR, CLAIMS_DONE] } },
   job('Mark order 128874 as shipped', [/#128874/, /Olivia Murphy/, /tracking/i]),
   job('mark orders 128874, 128873 and 128871 as shipped', [/3 orders/, /#128874/, /#128873/, /#128871/]),
   job('ship orders 128869 to 128871', [/3 orders/, /#128870/]),

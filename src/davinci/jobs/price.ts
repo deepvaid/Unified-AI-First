@@ -56,6 +56,9 @@ const SENTENCES: Array<{ says: RegExp; way?: 'up' | 'down'; soft?: true }> = [
   ]),
   { says: made(`(?:discount|reduce) ${P} (?:by |with )?(?<by>${SIGNED}|${PERCENT})${TAIL}`), way: 'down' },
   { says: made(`give ${P} (?:a |an )?(?<by>${SIGNED}|${PERCENT}) (?:discount|off|price cut)$`), way: 'down', soft: true },
+  // "Make the Glide 350 10% cheaper".
+  { says: made(`(?:make|sell|price|have|get) ${P} (?<by>${SIGNED}|${PERCENT}) (?:cheaper|less|lower)${TAIL}`), way: 'down' },
+  { says: made(`(?:make|sell|price|have|get) ${P} (?<by>${SIGNED}|${PERCENT}) (?:dearer|more expensive|more|higher)${TAIL}`), way: 'up' },
   { says: made(`put ${P} (?:on (?:sale|offer|special) )?(?:at |for |by |with )?(?<by>${PERCENT})(?: off| discount| less)$`), way: 'down' },
   { says: made('halve (?:the )?price (?:of|on|for) (?<p>.+)$') },
   // "Set the price of the Glide 350 to $429", "change its price to 429".
