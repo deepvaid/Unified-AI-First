@@ -64,7 +64,7 @@ function undoIt() {
 <template>
   <DvAnswerCard
     class="dv-job-card"
-    :class="{ 'dv-job-card--coupon': coupon, 'dv-job-card--undone': state === 'undone' }"
+    :class="{ 'dv-job-card--coupon': coupon, 'dv-job-card--undone': state === 'undone', 'dv-job-card--linked': state === 'done' && link }"
     :title="coupon ? undefined : title"
     :aria-label="title"
     :meta="coupon ? undefined : subtitle"
@@ -187,7 +187,12 @@ function undoIt() {
   white-space: nowrap;
 }
 
-/* The figure the job is about: an amount to give back, a discount. */
+/* Two buttons stand on a line of their own, under what happened. */
+.dv-job-card--linked :deep(.dv-answer__outcome) {
+  flex-basis: 100%;
+}
+
+/* The figure the job is about: an amount to give back, a discount, a new price. */
 .dv-job-card__big {
   font-size: var(--mp-fontSize-28);
   font-weight: var(--mp-fontWeight-bold);

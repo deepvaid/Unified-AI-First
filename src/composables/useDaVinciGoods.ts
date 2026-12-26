@@ -191,7 +191,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   const picture = ({ product, variants, name }: Thing) => {
     const only = variants?.length === 1 ? variantsOf(product).find(({ id }) => id === variants[0]) : undefined
     const all = variantsOf(product).length
-    return { name: product.name, productId: product.id, ...(only ? { variant: only.title, sku: only.sku, variantTitle: only.title } : { sku: product.sku, variant: variants ? `${name.slice(product.name.length + 1)} · ${variants.length} of ${all} versions` : all > 1 ? `All ${all} versions` : product.sku }) }
+    return { name: product.name, productId: product.id, ...(only ? { variant: only.title, sku: only.sku, variantTitle: only.title } : { sku: product.sku, variant: variants ? `${name.slice(product.name.length + 1)} · ${variants.length} of ${all} versions` : all > 1 ? `${all} versions` : product.sku }) }
   }
   const openProduct = (product: Product): JobCardProps['link'] => ({ label: 'Open product', act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: String(product.id) } } })
 
