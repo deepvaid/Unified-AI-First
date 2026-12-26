@@ -15,7 +15,8 @@ import type { TourId } from '../tour/tour.ts'
 import { isSignOff } from './phrases.ts'
 import { moneyAsked } from './moneyAsked.ts'
 import { STORE_MAKER_PLACE, matchPlaces, placesAsked } from './places.ts'
-import { jobAsked, type JobAsk } from './jobs/ask.ts'
+import { jobAsked, maybeJobAsked, type JobAsk } from './jobs/ask.ts'
+import { isGoods } from './jobs/goods.ts'
 import { NAMES_DATES, namesPeriod, withoutDates } from './revenuePeriod.ts'
 import { RANKS, beyondTotal } from './figureScope.ts'
 import { asksForStore, asksTheWay, tourAsked } from './wayfinding.ts'
@@ -295,6 +296,9 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   if ((way === 'hard' || asPage) && places.length) return { lane: 'navigate', places }
 
   const decision = answerHere(text, ctx)
+  // "Hide the Glide 350", "what does it cost?": nothing else answers it, and the shop may have a product called that.
+  const maybe = decision.lane === 'gemini' && !places.length ? maybeJobAsked(text) : null
+  if (maybe) return { lane: 'job', ask: maybe }
   if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
   // A size chart is a table on a product, not a chart to draw.
   if (decision.lane === 'widget-hint' && /\bsize charts?\b/i.test(text)) return { lane: 'navigate', places: ['products/size-charts'] }
@@ -310,7 +314,10 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
 export function isAside(text: string): boolean {
   const t = prepare(text)
   if (/^(?:how|what) about\b/.test(t)) return false // "How about a funnier tone?"
-  return !!jobAsked(text, new Date()) || !!tourAsked(text) || asksForStore(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
+  const job = jobAsked(text, new Date())
+  // "Make it $45", "set the price to $45": of the draft. Another product's place in the store, or its stock, is not.
+  if (job?.job === 'set-price' || (job && isGoods(job) && 'product' in job && job.product?.by !== 'name')) return false
+  return !!job || !!tourAsked(text) || asksForStore(text) || (!!asksTheWay(text) && matchPlaces(text).length > 0) || isQuestion(text) || isSignOff(text) || /^(?:ok(?:ay)?[, ]*)?(?:thanks?|thank you|great|perfect|cool|nice)(?: (?:a lot|so much|you))?[.!]*$/.test(t)
 }
 
 const AS_A_PAGE = /\b(?:page|screen|settings)\b|\blist$|^open\b.*\breports?$/

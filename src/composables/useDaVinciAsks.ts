@@ -32,8 +32,11 @@ export function useDaVinciAsks() {
       orders: orders && permissions.has('commerce.orders.view'),
       shipping: orders && permissions.has('commerce.orders.view') && permissions.has('commerce.fulfillment.manage'),
       refunds: orders && permissions.has('commerce.orders.manage'),
+      drafts: orders && products && permissions.has('commerce.orders.view') && (permissions.has('commerce.orders.edit') || permissions.has('commerce.orders.create')),
       products: products && permissions.has('commerce.products.view'),
       catalog: products && permissions.has('commerce.products.edit') && opens('ProductNew'),
+      // Somewhere to move it to: an account that starts has one place.
+      stock: products && !records.own.value && permissions.has('commerce.products.view') && permissions.has('commerce.inventory.manage'),
       campaigns: opens('CreateCampaign'),
       segments: records.contacts.value.length > 0 && opens('Segments'),
       journeys: opens('CreateJourney'),

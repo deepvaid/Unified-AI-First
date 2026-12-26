@@ -72,6 +72,8 @@ export interface ListingsInput {
   refusedAt?: Readonly<Record<number, string>>
   /** Whether the product has the detail now. */
   hasDetail?: (productIndex: number, detail: NeededDetail) => boolean
+  /** What the product costs in the shop now, which a sync sends on. Without it, what the catalogue started with. */
+  priceOf?: (productIndex: number) => number | undefined
 }
 
 /** Every listing of a channel, in catalogue order. */
@@ -109,7 +111,7 @@ export function listingsFor(input: ListingsInput, now: number): Listing[] {
       sku: skuOf(index),
       category: item.category,
       listingId: listingIdFor(marketplace.brand, `${channelId}:${index}`),
-      price: priceOn(marketplace, item.price, connection.priceRule),
+      price: priceOn(marketplace, input.priceOf?.(index) ?? item.price, connection.priceRule),
       status,
       ...(reason ? { reason } : {}),
       ...(fixed ? { fixed } : {}),

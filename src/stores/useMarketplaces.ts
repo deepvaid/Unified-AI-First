@@ -51,6 +51,8 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
     return detail === 'weight' ? Number(value) > 0 : value.trim() !== ''
   }
 
+  const priceOf = (productIndex: number): number | undefined => Number(commerce.products.find((product) => product.id === 1000 + productIndex)?.price) || undefined
+
   function listings(channel: MarketplaceChannel, now: number): Listing[] {
     return listingsFor({
       channelId: channel.id,
@@ -59,6 +61,7 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
       retriedAt: retried.value[channel.id],
       refusedAt: refused.value[channel.id],
       hasDetail,
+      priceOf,
     }, now)
   }
 

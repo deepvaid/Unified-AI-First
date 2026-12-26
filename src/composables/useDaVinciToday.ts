@@ -45,7 +45,7 @@ export function useDaVinciToday() {
 
   /**
    * Whether "nothing is waiting" can be said here: there is something, or there are orders or tickets that could wait.
-   * For a new trial, or a person who sees neither, what needs attention is a question for the advisor, who knows the setup.
+   * For a new trial, or a person who sees neither, nothing was counted, and nothing is said to be clear.
    */
   const counts = computed(() => rows.value.length > 0 || (seesOrders.value && records.value.length > 0) || (seesTickets.value && useTicketsStore().visibleTickets.length > 0))
 

@@ -15,6 +15,7 @@ import { useContactsStore } from '@/stores/useContacts'
 import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
 import { keepOwnRows } from '@/stores/ownRows'
+import { applyProductChange, isSampleProducts, standingOf, type ProductChange, type SampleProducts } from '@/commerce/productChange'
 import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, isSampleShipments, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, KeptProgress, Parcel, SampleShipments, Shipment, ShownFulfillment } from '@/commerce/fulfillment'
 import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundedByHand, refundState, stillToSend } from '@/commerce/orderRules'
@@ -711,6 +712,8 @@ export interface DraftOrder {
   notes: string
   /** As on an order: the account it was made in, when someone signed up for that account. */
   accountId?: string
+  /** One made in the demo company: the day it was made, which is how long it is kept. */
+  madeOn?: string
 }
 
 /** Input accepted by createDraftOrder / updateDraftOrder (the full-page composer). */
@@ -1317,6 +1320,32 @@ export const useCommerceStore = defineStore('commerce', () => {
       else delete product.handle
     }
   }
+
+  /** A product's price, or whether shoppers see it, changed on its own (Da Vinci's jobs): the rest of its form stays as it is. */
+  function changeProduct(id: number, change: ProductChange): void {
+    const product = products.value.find((p) => p.id === id)
+    if (product) applyProductChange(product, change)
+  }
+
+  // ── What was changed of the demo company's products today ────────
+  // Its catalogue is made again on every load, so a new price was gone after a refresh. A store's own products are kept with the store.
+  const isSampleProduct = (p: Product) => !p.accountId && !p.channelIds?.length
+  /** Without the sizes and colors, which a product of the catalogue has only while its form is open in this tab. */
+  const looksOf = (p: Product): ProductChange => ({ ...standingOf(p), variantPrices: undefined })
+  const sampleLooks = new Map(products.value.filter(isSampleProduct).map((p) => [p.id, looksOf(p)]))
+  const sampleProductsSlot = slotAt('mp.commerce.sample-products.v1', browserStorage(), isSampleProducts)
+  function showSampleProducts(saved: SampleProducts | null): void {
+    const kept = saved?.day === localDateKey(new Date()) ? saved.products : {}
+    for (const [id, look] of sampleLooks) changeProduct(id, kept[id] ?? look)
+  }
+  showSampleProducts(sampleProductsSlot.load())
+  keepInBrowser(sampleProductsSlot, (): SampleProducts => ({
+    day: localDateKey(new Date()),
+    products: Object.fromEntries(products.value.flatMap((p) => {
+      const look = isSampleProduct(p) && sampleLooks.get(p.id)
+      return look && JSON.stringify(looksOf(p)) !== JSON.stringify(look) ? [[p.id, looksOf(p)]] : []
+    })),
+  }), showSampleProducts)
 
   /** Bulk edits driven from the Products list selection bar. */
   function setProductsPublishStatus(ids: number[], publishStatus: PublishStatus): void {
@@ -2650,7 +2679,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingMethod: input.shippingMethod,
       discount: { ...input.discount },
       notes: input.notes,
-      ...madeHere(),
+      ...(own ? { accountId: own } : { madeOn: localDateKey(new Date()) }),
     }
     draftOrders.value.unshift(draft)
     return draft
@@ -2691,6 +2720,13 @@ export const useCommerceStore = defineStore('commerce', () => {
   const showDrafts = (saved: DraftOrder[] | null) => { draftOrders.value = [...(saved ?? []), ...draftOrders.value.filter((draft) => !draft.accountId)] }
   showDrafts(draftsSlot.load())
   keepInBrowser(draftsSlot, keptDrafts, showDrafts)
+  // One made in the demo company stays for the day, as what was sent of its orders does.
+  const isToday = (draft: DraftOrder) => draft.madeOn === localDateKey(new Date())
+  const isMadeToday = (value: unknown): value is DraftOrder[] => Array.isArray(value) && value.every((draft: DraftOrder | null) => typeof draft?.id === 'number' && typeof draft.madeOn === 'string' && Array.isArray(draft.lineItems))
+  const sampleDraftsSlot = slotAt('mp.commerce.sample-drafts.v1', browserStorage(), isMadeToday)
+  const showSampleDrafts = (saved: DraftOrder[] | null) => { draftOrders.value = [...(saved ?? []).filter(isToday), ...draftOrders.value.filter((draft) => !draft.madeOn)] }
+  showSampleDrafts(sampleDraftsSlot.load())
+  keepInBrowser(sampleDraftsSlot, () => draftOrders.value.filter((draft) => draft.madeOn), showSampleDrafts)
 
   const manualSlot = slotAt('mp.commerce.manual-orders.v1', browserStorage(), isMade<Order>)
   const manualOrders = ref<Order[]>([])
@@ -2931,7 +2967,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     ...stock,
     forgetAccount,
     nextProductId, createProduct, updateProductDraft, saveProductForm, duplicateProduct, changeStoreProducts, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
-    setProductsPublishStatus, setProductsCategory, setProductsCollection, removeProductsCollection, addProductsSalesChannel, pastSkus,
+    changeProduct, setProductsPublishStatus, setProductsCategory, setProductsCollection, removeProductsCollection, addProductsSalesChannel, pastSkus,
     productViews, addProductView, removeProductView,
     inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,

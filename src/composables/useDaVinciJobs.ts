@@ -1,10 +1,13 @@
 import router from '@/router'
 import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useDaVinciDrafts } from '@/composables/useDaVinciDrafts'
+import { useDaVinciGoods, type JobTools } from '@/composables/useDaVinciGoods'
 import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { JobAsk, OrderNamed } from '@/davinci/jobs/ask'
+import { isGoods, type GoodsAsk } from '@/davinci/jobs/goods'
 import { UNCLEAR } from '@/davinci/jobs/ship'
-import { kindNamed, saidToCard } from '@/davinci/jobs/card'
+import { isOfKind, kindNamed, saidToCard } from '@/davinci/jobs/card'
 import type { JobAct, JobCardProps, JobItem, JobPicture } from '@/davinci/jobs/card'
 import { carriersFor, fulfillmentNumber, suggestedTracking, type Parcel } from '@/commerce/fulfillment'
 import { leftToRefund, orderStatusOf, refundState, skippedText, splitByState, type SkippedOrder } from '@/commerce/orderRules'
@@ -58,7 +61,10 @@ export function useDaVinciJobs() {
   /** The same, asked with a list to choose from. */
   function waitFor(slot: string, said: string, asked: DvIntentResult, of: Order[] = []): DvIntentResult {
     // "All of them" is all that were listed.
-    const pending = { intent: 'job' as const, slot, context: { said, ...(of.length ? { of: of.map(({ orderNumber }) => orderNumber.replace('#', '')).join(',') } : {}) } }
+    return holdFor(slot, said, asked, of.map(({ orderNumber }) => orderNumber.replace('#', '')).join('|'))
+  }
+  function holdFor(slot: string, said: string, asked: DvIntentResult, of: string): DvIntentResult {
+    const pending = { intent: 'job' as const, slot, context: { said, ...(of ? { of } : {}) } }
     copilot.pendingSlot = pending
     return { ...asked, pending }
   }
@@ -338,17 +344,24 @@ export function useDaVinciJobs() {
     return null
   }
   /** A newer card for the same orders is the one that counts: the older ones can't be pressed any more. */
+  function closeOlder(is: (act: JobAct) => boolean): void {
+    for (const card of copilot.messages.flatMap(jobCardsOf)) if (card.state === 'open' && card.button?.does === 'confirm' && is(card.button.act)) card.state = 'closed'
+  }
   function replaceOlder(orders: Order[]): void {
     const ids = new Set(orders.map(({ id }) => id))
-    for (const card of copilot.messages.flatMap(jobCardsOf)) {
-      if (card.state === 'open' && card.button?.act.kind === 'ship-orders' && card.button.act.orders.some(({ orderId }) => ids.has(orderId))) card.state = 'closed'
-    }
+    closeOlder((act) => act.kind === 'ship-orders' && act.orders.some(({ orderId }) => ids.has(orderId)))
   }
+
+  // ── Products, stock and draft orders ───────────────────────────────────────
+
+  const tools: JobTools = { accountId, records, may, say, show, waitFor: (slot, said, asked, of = []) => holdFor(slot, said, asked, of.join('|')), closeOlder }
+  const goods = useDaVinciGoods(tools)
+  const drafts = useDaVinciDrafts(tools, goods)
 
   /** "Yes", "cancel that", "undo it", said under a card: what to press, or that it is dropped. Null when it is about something else. */
   function answerAtCard(text: string): (() => DvIntentResult) | null {
     const kind = kindNamed(text)
-    const named = kind ? copilot.messages.flatMap(jobCardsOf).reverse().find((card) => (card.undo ?? card.button?.act)?.kind === kind && (card.state === 'open' || !!card.undo)) : undefined
+    const named = kind ? copilot.messages.flatMap(jobCardsOf).reverse().find((card) => isOfKind(card, kind) && (card.state === 'open' || !!card.undo)) : undefined
     const above = named ? { card: named, about: cardAbove()?.about } : cardAbove()
     const said = above && saidToCard(text, above.card)
     if (!above || !said) return null
@@ -645,6 +658,7 @@ export function useDaVinciJobs() {
   }
 
   function prepareOne(ask: Exclude<JobAsk, { job: 'today' }>, said: string): DvIntentResult {
+    if (isGoods(ask)) return prepareGoods(ask)
     switch (ask.job) {
       case 'ship-orders': return may('commerce.orders.view') ? shipOrders(ask, said) : say('Your role can’t see orders.')
       case 'find-order': return may('commerce.orders.view') ? findOrder(ask.order) : say('Your role can’t see orders.')
@@ -653,6 +667,11 @@ export function useDaVinciJobs() {
       case 'new-coupon': return newCoupon(ask, said)
       case 'low-stock': return may('commerce.products.view') ? lowStock() : say('Your role can’t see products.')
     }
+  }
+
+  function prepareGoods(ask: GoodsAsk): DvIntentResult {
+    if (ask.job === 'new-draft') return may('commerce.orders.view') ? drafts.prepare(ask) : say('Your role can’t see orders.')
+    return may('commerce.products.view') ? goods.prepare(ask) : say('Your role can’t see products.')
   }
 
   function open(act: Extract<JobAct, { kind: 'open-order' | 'open-page' }>) {
@@ -717,6 +736,8 @@ export function useDaVinciJobs() {
   function confirm(card: JobCardProps): DaVinciToastInput | null {
     const act = card.button?.act
     if (card.state === 'open' && act?.kind === 'ship-orders') return ship(card, act.orders)
+    if (card.state === 'open' && act?.kind === 'new-draft') return drafts.confirm(card, act)
+    if (card.state === 'open' && act && act.kind !== 'new-coupon') return goods.confirm(card, act)
     if (card.state !== 'open' || act?.kind !== 'new-coupon') return null
     // The card can be older than the role.
     if (!may('commerce.products.edit')) return { tone: 'warning', title: 'Your role can’t create coupons', sub: 'Nothing was created.' }
@@ -737,6 +758,10 @@ const { startDate, endDate } = act.input
   function undo(card: JobCardProps): DaVinciToastInput | null {
     if (card.state !== 'done' || !card.undo) return null
     if (card.undo.kind === 'ship-orders') return takeBack(card, card.undo.orders)
+    const act = card.button?.act
+    if (act?.kind === 'new-draft') return drafts.undo(card, act)
+    if (act && card.undo.kind !== 'new-coupon') return goods.undo(card, act)
+    if (card.undo.kind !== 'new-coupon') return null
     const { promotionId } = card.undo
     const promotion = commerce.promotions.find(({ id }) => id === promotionId)
     delete card.undo
@@ -755,5 +780,5 @@ const { startDate, endDate } = act.input
     return null
   }
 
-  return { prepare, topSellers, open, confirm, undo, answerAtCard }
+  return { prepare, fits: goods.fits, topSellers, open, confirm, undo, answerAtCard }
 }

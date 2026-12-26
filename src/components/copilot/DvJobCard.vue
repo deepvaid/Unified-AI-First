@@ -9,7 +9,7 @@ import type { JobAct, JobCardProps, JobItem } from '@/davinci/jobs/card'
 /**
  * DvJobCard — a job Da Vinci does in the account, before and after: what it found or what will change, and
  * the one button: an order with its products, several orders or products to pick from, a coupon, a refund with
- * the amount to give back. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
+ * the amount to give back, a new price, stock before and after, a draft order. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
  * the others open the page that finishes them, with the form filled in. Nothing happens before the press.
  */
 const props = defineProps<JobCardProps>()
@@ -92,7 +92,8 @@ function undoIt() {
         {{ coupon.where }} · {{ coupon.uses }}
       </p>
 
-      <p v-if="figure" class="dv-job-card__figure"><span class="dv-job-card__big">{{ figure.value }}</span> {{ figure.note }}</p>
+
+      <p v-if="figure && !figure.was" class="dv-job-card__figure"><span class="dv-job-card__big">{{ figure.value }}</span> {{ figure.note }}</p>
 
       <div v-if="!coupon && statuses?.length" class="dv-job-card__statuses">
         <span v-for="entry in statuses" :key="entry.type" class="dv-job-card__status">
@@ -104,16 +105,23 @@ function undoIt() {
       <div v-if="products?.length" class="dv-job-card__products">
         <MpListRow v-for="(product, i) in products" :key="i" density="compact" :title="product.name" :subtitle="product.variant" class="dv-job-card__product">
           <template #lead><DvProductPicture :product-id="product.productId" :sku="product.sku" :variant-title="product.variantTitle" /></template>
-          <template #trailing><span class="dv-job-card__qty"><span class="d-sr-only">Quantity </span><span aria-hidden="true">× </span>{{ product.qty }}</span></template>
+          <template v-if="product.qty" #trailing><span class="dv-job-card__qty"><span class="d-sr-only">Quantity </span><span aria-hidden="true">× </span>{{ product.qty }}</span></template>
         </MpListRow>
         <div v-if="more" class="dv-job-card__more">and {{ more }} more</div>
       </div>
+
+      <!-- A new price stands under the product it is for. -->
+      <p v-if="figure?.was" class="dv-job-card__figure dv-job-card__figure--new">
+        <span class="dv-job-card__big">{{ figure.value }}</span>
+        <span><span class="d-sr-only">instead of </span><s class="dv-job-card__was">{{ figure.was }}</s></span>
+        <span>{{ figure.note }}</span>
+      </p>
 
       <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
         <div v-for="row in rows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>
-            <template v-if="row.was"><s class="dv-job-card__was">{{ row.was }}</s> {{ row.value }}</template>
+            <template v-if="row.was !== undefined"><span class="d-sr-only">from </span><s class="dv-job-card__was">{{ row.was }}</s> <v-icon size="12" class="dv-job-card__to">arrow-right</v-icon><span class="d-sr-only"> to </span> <span class="dv-job-card__new">{{ row.value }}</span></template>
             <template v-else>{{ row.value }}</template>
           </dd>
         </div>
@@ -142,9 +150,12 @@ function undoIt() {
       </MpListRow>
     </template>
 
-    <template v-if="(state === 'open' && button) || (state === 'done' && undo)" #actions>
+    <template v-if="(state === 'open' && button) || (state === 'done' && (undo || link))" #actions>
       <v-btn v-if="state === 'open' && button" color="primary" variant="flat" size="small" class="text-none" @keydown.enter="holdOnce" @click="press">{{ button.label }}</v-btn>
-      <v-btn v-else ref="undoButton" variant="text" size="small" prepend-icon="undo-2" class="text-none" @keydown.enter="holdOnce" @click="undoIt">Undo</v-btn>
+      <template v-else>
+        <v-btn v-if="link" variant="outlined" size="small" class="text-none" @keydown.enter="holdOnce" @click="openRow(link.act)">{{ link.label }}</v-btn>
+        <v-btn v-if="undo" ref="undoButton" variant="text" size="small" prepend-icon="undo-2" class="text-none" @keydown.enter="holdOnce" @click="undoIt">Undo</v-btn>
+      </template>
     </template>
   </DvAnswerCard>
 </template>
@@ -280,8 +291,25 @@ function undoIt() {
   font-weight: var(--mp-fontWeight-regular);
 }
 
-.dv-job-card__was {
+.dv-job-card__was,
+.dv-job-card__to {
   color: var(--on-surface-muted);
+}
+
+.dv-job-card__new {
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.dv-job-card__figure--new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mp-space-2) var(--mp-space-8);
+  margin-top: var(--mp-space-10);
+}
+
+.dv-job-card__figure + .dv-job-card__rows {
+  margin-top: var(--mp-space-10);
 }
 
 /* ── Several to pick from: rows from edge to edge ── */
