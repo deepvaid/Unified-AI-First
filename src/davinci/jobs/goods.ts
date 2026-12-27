@@ -137,17 +137,19 @@ export function goodsAnswered(said: string, slot: string, answer: string, of: re
   if (which && (BOTH.test(t) || (of.length && (YES.test(alone) || NO.test(alone))))) return ofThose(ask, slot, BOTH.test(t) ? t : alone, of)
   if (NO_ANSWER.test(t) || YES.test(alone) || NO.test(alone)) return null
   if (slot === 'lines' && ask.job === 'new-draft') {
+    // "Hide the Glide 350" is nothing to put in it.
+    if (/^(?:please )?(?:hide|unhide|publish|unpublish|move|transfer|raise|lower|refund|cancel|mark|create|show|open|delete|pause|change|never ?mind|forget)\b/i.test(t)) return null
     const more = ASKS.test(t) || !isShort(t, 40) || draftAsked(t) ? null : linesAnswered(t)
     return more && { ...ask, ...more }
   }
   // A request of its own wins: "actually, hide the Commuter Max". Of one that is left unanswered, nothing goes into it.
   const own = goodsAsked(t)?.ask
-  if (own?.job === 'new-draft') return ask.job === 'new-draft' ? laidOver(ask, own) : null
-  if (own && ask.job !== 'new-draft') {
-    if (own.product?.by === 'name') {
-      // "Rather put the sand one at $55": one of those listed, when it is among them.
-      return of.length && which && own.job !== 'find-product' ? { ...own, product: { ...own.product, among: [...of] } } : own.job === 'find-product' ? answered(ask, slot, t, of) : null
-    }
+  // For somebody else, it is another draft.
+  if (own?.job === 'new-draft') return ask.job === 'new-draft' && !own.customer ? laidOver(ask, own) : null
+  // "The Glide 350", "how many brass bells?": a name, or a question of its own, as below.
+  if (own && ask.job !== 'new-draft' && !(own.job === 'find-product' && own.product?.by === 'name')) {
+    // "Rather put the sand one at $55": one of those listed, when it is among them.
+    if (own.product?.by === 'name') return of.length && which ? { ...own, product: { ...own.product, among: [...of], own: true } } : null
     if (own.product?.by === 'many') return null
     // "Hide it", "move 10 to Texas", said of what the question is about.
     if (!which && ask.product) {

@@ -7,8 +7,11 @@ import { COUNTS } from './words.ts'
 
 /** `among`: what was listed with the question this answers, as the caller keys it. */
 export type ProductNamed =
-  /** `every`: "every size of the rug", where its sizes have prices of their own. */
-  | { by: 'name'; name: string; every?: true; among?: string[] }
+  /**
+   * `every`: "every size of the rug", where its sizes have prices of their own. `own`: said in a request of its own while
+   * something was listed, so it is one of those only when it fits one.
+   */
+  | { by: 'name'; name: string; every?: true; among?: string[]; own?: true }
   /** "It", "this product": the one just shown, or the one whose page is open. `nth`: "the second one" of a list. */
   | { by: 'shown'; nth?: number; among?: string[] }
   /** "All helmets", "everything": more than one at a time. */

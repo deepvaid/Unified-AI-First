@@ -85,6 +85,9 @@ test('many at once: one after the other, with what was asked of them kept', asyn
 
 test('several that fit are listed, and the answer picks one of them', async () => {
   const app = await open()
+  // A question of its own, asked instead of an answer.
+  assert.match((await app.say('Change a price')).text, /Which product/)
+  assert.match((await app.say('how many brass bells do we have?')).text, /304 units of Village Brass Handlebar Bell/)
   const which = await app.say('Put the urban helmet at $59')
   assert.match(which.text, /2 products match “urban helmet”\. Which one is it\?/)
   assert.equal(which.card.items!.length, 2)
@@ -98,6 +101,9 @@ test('several that fit are listed, and the answer picks one of them', async () =
   // Left unanswered, nothing of it goes into the next request.
   await app.say('Put the urban helmet at $59')
   assert.match((await app.say('make the Commuter Max $20 cheaper')).text, /from \$699 to \$679/)
+  // A size was asked for, and the next request is about something else: it is not held against those sizes.
+  assert.match((await app.say('Set the price of the Weave Wool Rug to $299')).text, /Which size/)
+  assert.match((await app.say('make the Commuter Max $20 cheaper')).text, /from \$699 to \$679/)
   // "Yes" is the one that was offered.
   assert.match((await app.say('put the boltline glide 350 scoter at 429')).text, /Did you mean Boltline Glide 350 Electric Scooter\?/)
   assert.match((await app.say('yes')).text, /Glide 350 Electric Scooter goes from \$449 to \$429/)
@@ -105,6 +111,8 @@ test('several that fit are listed, and the answer picks one of them', async () =
 
 test('hidden, shown again and unpublished: what shoppers see, and nothing else of the product', async () => {
   const app = await open()
+  assert.match((await app.say('Hide the Men’s Canyon Hiking Boot in size 8 from the store')).text, /only hide .* as a whole, with all its 5 versions/)
+  assert.match((await app.say('Hide the Organic Cotton Tee in black')).text, /only hide .* as a whole, with all its 15 versions/)
   const before = app.all()
   const hide = await app.say('Hide the Glide 350 from the store')
   assert.equal(app.all(), before)

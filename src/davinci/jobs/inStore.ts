@@ -94,15 +94,18 @@ export function shownAsked(text: string): StoreRead | null {
   const [back, shows] = out ? [undefined, undefined] : first(SHOWS, read)
   const found = out ?? back
   if (!found) return null
-  const phrase = found.p!.trim()
+  // "Hide the boot in size 8", "hide the tee in navy from the store": the size and the color are the product's.
+  const [, size, store] = /^((?:size|colou?r|flavou?r) .+?)(?: (?:from|in|on|off) (.+))?$/i.exec(found.w ?? '') ?? /^(.+?) from (.+)$/i.exec(found.w ?? '') ?? []
+  const w = size ? store : found.w
+  const phrase = `${found.p!.trim()}${size ? ` in ${size}` : ''}`
   // "Take 3 off the Glide 350" is stock, "take 10% off" a price. "Remove all brass bells from Bondi" is for the caller, who knows the places.
-  if ((AN_AMOUNT.test(phrase) && !/^(?:all|every|everything)\b/i.test(phrase)) || NO_STORE.test(found.w ?? '')) return null
+  if ((AN_AMOUNT.test(phrase) && !/^(?:all|every|everything)\b/i.test(phrase)) || NO_STORE.test(w ?? '')) return null
   if (!/^["“]/.test(phrase) && PART_OF_A_STORE.test(phrase.replace(/^(?:the |this |that )?(?:product|item) /i, ''))) return null
   // "Add a new item to my store", "sell a candle online": something the shop does not have yet.
   if ((!out && /^(?:an?|some|new|another|more) /i.test(phrase)) || /^(?:me|us|you|him|her)(?: |$)/i.test(phrase)) return null
-  const where = found.w && !A_STORE.test(found.w) ? found.w.replace(/^(?:(?:in|at|on) )?(?:(?:the|my|our) )?/i, '').replace(/ (?:store|shop|channel|marketplace)$/i, '') : undefined
+  const where = w && !A_STORE.test(w) ? w.replace(/^(?:(?:in|at|on) )?(?:(?:the|my|our) )?/i, '').replace(/ (?:store|shop|channel|marketplace)$/i, '') : undefined
   const product = productSaid(phrase)
-  const said = !!found.w || !!shows?.needsStore || !!hides?.draft || /\b(?:products?|items?)\b/i.test(phrase) || /\bpublished\b/i.test(t)
+  const said = !!w || !!shows?.needsStore || !!hides?.draft || /\b(?:products?|items?)\b/i.test(phrase) || /\bpublished\b/i.test(t)
   return {
     ask: {
       job: 'set-shown', product, shown: !out,

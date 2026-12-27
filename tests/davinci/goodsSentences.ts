@@ -217,6 +217,9 @@ export const SENTENCES: Record<string, Array<[said: string, read: string]>> = {
     ['how much do we sell the brass bell for', 'maybe look [brass bell] price'],
     ['how much are we selling the brass bell for', 'maybe look [brass bell] price'],
     ['show me the brass bell on the website', 'maybe look [brass bell] product'],
+    ['hide the boot in size 8 from the store', 'hide [boot in size 8]'],
+    ['hide the boot in size 8', 'maybe hide [boot in size 8]'],
+    ['hide the tee in navy from the store', 'hide [tee in navy]'],
   ],
   'stock': [
     ['Move 10 Glide 350 from Florida to Texas', 'move 10 [Glide 350] from Florida to Texas'],

@@ -176,14 +176,14 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     // By its SKU, or by a name that says more than the list did.
     const picked = listedAs.length ? listedAs : among.length ? called(named.name).filter(({ key }) => among.some((entry) => entry.key === key)) : []
     // "8 by 12", asked which size of the rug: not one of its sizes, and no other product either.
-    if (!picked.length && among.length && among.every(({ product, variants }) => variants && product.id === among[0]!.product.id)) {
+    if (!picked.length && among.length && !named.own && among.every(({ product, variants }) => variants && product.id === among[0]!.product.id)) {
       return { answer: waitFor('product', again(among[0]!.product.name), sizesOf(among[0]!.product, named.name, again), among.map(({ key }) => key)) }
     }
     const isNumber = /^\W*\d+\W*$/.test(named.name)
-    const things = picked.length ? picked : among.length && isNumber ? [] : called(named.name)
+    const things = picked.length ? picked : among.length && isNumber && !named.own ? [] : called(named.name)
     if (things.length === 1) return { thing: things[0]! }
     if (things.length > 1) return which(things, theseAre(things, named.name))
-    if (among.length && isNumber) return which(among, 'Which of them do you mean?')
+    if (among.length && isNumber && !named.own) return which(among, 'Which of them do you mean?')
     // "The helmet and the bell": one at a time, the others next.
     const parts = named.name.split(/,? and |, | & /i).map((part) => called(part.replace(/^(?:the|my|our) /i, '')))
     if (parts.length > 1 && parts.every((part) => part.length === 1)) {
@@ -196,7 +196,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     if (first && isMisread(named.name, first)) return { answer: say(`I can’t work out “${named.name}”. Say it once more with the product’s name by itself, such as “${example(again, first.name)}”.`) }
     const nearest = near.map(({ id }) => thing(records.products.value.find((product) => product.id === id)!))
     // "The boot in size 12": it is that boot, and it has no such size.
-    if (nearest.length === 1 && first!.variants.length > 1) {
+    if (nearest.length === 1 && first!.variants.length > 1 && !tickable) {
       const missing = notInName(named.name, first!)
       if (missing.length && called(named.name.split(/\s+/).filter((word) => !missing.includes(word.toLowerCase())).join(' ')).some(({ product }) => product.id === first!.id)) {
         const { product } = nearest[0]!
@@ -243,7 +243,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function soldOn(product: Product): string[] {
     // Without a store of its own, a product is in the shop's own web store, as its form says.
     const stores = [...product.salesChannelNames, ...storeNames(product)]
-    const home = stores.some((name) => !/^(?:amazon|e-?bay|walmart|tiktok|temu|pos)\b/i.test(name)) || product.channelIds?.length ? [] : [(records.own.value && channels.webStoreChannels(accountId())[0]?.name) || 'Online Store']
+    const home = stores.length ? [] : [(records.own.value && channels.webStoreChannels(accountId())[0]?.name) || 'Online Store']
     return [...new Set([...home, ...stores, ...marketplaces(product).map(({ name }) => name)])]
   }
   /** Subscriptions that send it, or renew as it: a starter kit renews as its refill. */
@@ -406,10 +406,13 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     }
     const found = find(ask.product, `Which product should I ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'}?`, again, (product) => (product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden' : 'In the store'), true)
     if ('answer' in found) return found.answer
-    const { thing: { product }, also } = found
+    const { thing: { product, variants }, also } = found
     const it = thing(product)
     const { name } = it
     const call = saidAs(it)
+    // "Hide the boot in size 8".
+    const isSize = (variants && variants.length < variantsOf(product).length) || (ask.where && variantsCalled([ask.where], variantsOf(product)).length)
+    if (isSize) return say(`I can only ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'} ${name} as a whole, with all its ${variantsOf(product).length} versions.`, { quickReplies: [chip(`${ask.shown ? 'Show' : ask.draft ? 'Unpublish' : 'Hide'} all of it`, again(call), ask.shown ? 'eye' : 'eye-off')] })
     if (ask.where) {
       const words = (text: string) => text.toLowerCase().replace(/\(demo\)/, '').trim()
       const channel = channels.channelsForAccount(accountId()).find((one) => words(one.name).includes(words(ask.where!)))
