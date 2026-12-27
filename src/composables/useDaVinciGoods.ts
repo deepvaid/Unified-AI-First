@@ -121,9 +121,9 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   type Found = { thing: Thing; also?: string[] } | { answer: DvIntentResult }
   /**
    * The one product that was named, or the question which one it is. `again` writes the request out for a product;
-   * `lists` is what stands beside each of several.
+   * `lists` is what stands beside each of several. `tickable`: the Products page does the same for many at once.
    */
-  function find(named: ProductNamed | null, ask: string, again: (name: string | null) => string, lists: (product: Product) => string): Found {
+  function find(named: ProductNamed | null, ask: string, again: (name: string | null) => string, lists: (product: Product) => string, tickable = false): Found {
     if (!records.products.value.length) return { answer: say('There are no products in this account yet.') }
     const which = (things: Thing[], reply: string): Found => {
       const some = things.slice(0, SHOWN)
@@ -134,7 +134,11 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       }, things.map(({ key }) => key)) }
     }
     if (named?.by === 'many') {
-      return { answer: show('I change one product at a time, so that you can check it. For many at once, tick them in Products.', PRODUCTS_PAGE) }
+      // Products can publish and unpublish the ones that are ticked. Nothing changes many prices, or the stock of many, at once.
+      if (tickable) return { answer: show('I do this for one product at a time, so that you can check it. For many at once, tick them in Products and choose Set as draft or Publish.', PRODUCTS_PAGE) }
+      const one = 'I change one product at a time, so that you can check it. Which one first?'
+      const those = called(named.said.replace(/^(?:all|every|each|both|any)(?: of)?(?: (?:the|my|our))? /i, ''))
+      return those.length ? which(those, one) : { answer: waitFor('product', again(null), say(one)) }
     }
     if (!named || named.by === 'shown') {
       const among = (named?.among ?? []).flatMap((key) => fromKey(key) ?? [])
@@ -316,7 +320,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function setShown(ask: StoreAsk): DvIntentResult {
     if (!may('commerce.products.edit')) return say(`Your role can’t ${ask.shown ? 'show' : 'hide'} products. Someone who manages the catalog can do it in Products.`)
     const again = (name: string | null) => goodsSaid({ ...ask, where: undefined }, name)
-    const found = find(ask.product, `Which product should I ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'}?`, again, (product) => (product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden' : 'In the store'))
+    const found = find(ask.product, `Which product should I ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'}?`, again, (product) => (product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden' : 'In the store'), true)
     if ('answer' in found) return found.answer
     const { thing: { product }, also } = found
     const it = thing(product)
@@ -383,13 +387,14 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const places = [...at].filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
     const [most] = places
     const place = ask.at ? placesCalled(ask.at, allPlaces()) : []
-    const inStock = place.length === 1 ? `${units(at.get(place[0]!.id) ?? 0)} of ${name} in stock at ${place[0]!.name}, and ${units(total)} in all.`
+    const there = (count: number) => `There ${count === 1 ? 'is' : 'are'} ${units(count)} of ${name} in stock`
+    const inStock = place.length === 1 ? `${there(at.get(place[0]!.id) ?? 0)} at ${place[0]!.name}, and ${units(total)} in all.`
       : !total ? `${name} is out of stock.`
-        : places.length === 1 ? `${units(total)} of ${name} in stock, all at ${placeName(most![0])}.`
-          : `${units(total)} of ${name} in stock, most of them (${most![1].toLocaleString('en-US')}) at ${placeName(most![0])}.`
+        : places.length === 1 ? `${there(total)}, all at ${placeName(most![0])}.`
+          : `${there(total)}, most of them (${most![1].toLocaleString('en-US')}) at ${placeName(most![0])}.`
     const state = product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden from the store' : ''
     const sizes = variantsOf(product).length > 1 && !variants ? ` That is all its ${variantsOf(product).length} versions together.` : ''
-    const reply = ask.about === 'price' ? `${name} costs ${price}.${total ? ` ${units(total)} are in stock.` : ' It is out of stock.'}` : ask.about === 'stock' ? `${inStock}${sizes}` : `${name} costs ${price}. ${inStock}`
+    const reply = ask.about === 'price' ? `${name} costs ${price}.${total ? ` ${units(total)} ${total === 1 ? 'is' : 'are'} in stock.` : ' It is out of stock.'}` : ask.about === 'stock' ? `${inStock}${sizes}` : `${name} costs ${price}. ${inStock}`
     return show(reply, {
       title: name,
       subtitle: product.sku,
@@ -468,10 +473,10 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
 
   function moveStock(ask: StockAsk): DvIntentResult {
     if (!may('commerce.inventory.manage')) return say(`Your role can’t move stock between locations. ${approval.whoApproves.value.replace(/^./, (c) => c.toUpperCase())} can do it in Inventory.`)
-    const places = allPlaces()
-    if (records.own.value && places.length < 2) return say('This account keeps its stock in one place, so there is nowhere to move it to.')
     const found = findRow(ask, 'Which product should I move?')
     if ('answer' in found) return found.answer
+    const places = allPlaces()
+    if (records.own.value && places.length < 2) return say('This account keeps its stock in one place, so there is nowhere to move it to.')
     const { row: item, name, product, also } = found
     if (item.fromParts) return say(`${name} is made from its parts, so it has no stock of its own. Move the parts instead.`)
     const full = (change: Partial<StockAsk>) => goodsSaid({ ...ask, ...change }, name)

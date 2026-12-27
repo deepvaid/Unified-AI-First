@@ -1,9 +1,9 @@
 /**
- * Eleven things a merchant does with Da Vinci, start to finish, each by voice, by typing and by keyboard, at
+ * Twelve things a merchant does with Da Vinci, start to finish, each by voice, by typing and by keyboard, at
  * three sizes, in light and dark. "By voice" asks aloud; what must be pressed (a name, Open, Apply, Save) is pressed.
  *   --flow=create     one of them         --by=voice | typing | keys
  *   --size=phone      --theme=dark        default: typing, desktop, light
- *   --all             every combination (198 walks, some minutes)
+ *   --all             every combination (216 walks, some minutes)
  *   --shots           a picture at the end of every walk, also of those that went well
  */
 import { arg } from '../lib.mjs'
@@ -133,6 +133,32 @@ const FLOWS = {
     await w.press(w.button('Mark 3 as shipped').last(), 'Mark 3 as shipped')
     await w.until(async () => /^Shipped/.test(await state('#128871')), 'the three are not marked')
     await w.expect('What needs my attention today?', 'job', String(Number(facts.toSend[0]) - 3))
+  } },
+  'products and stock': { async run(w) {
+    const glide = () => store(w.page, 'commerce', (s) => { const p = s.products.find((p) => p.id === 1003); return { price: p.price, hidden: !!p.hiddenFromStorefront, texas: s.productStock(p)['Retail Hub - TX'] ?? 0 } })
+    await visit(w.page, pathFor.page())
+    await w.openDrawer()
+    await w.expect('How many Glide 350 do we have in stock?', 'job', '262', 'Main Warehouse - FL')
+    // "It" is the product just shown, from here on.
+    await w.expect('put it at $429', 'job', '$449', '$429')
+    if ((await glide()).price !== '449.00') w.wrong('the price changes before the button is pressed')
+    await w.press(w.button('Change price').last(), 'Change price')
+    await w.until(async () => (await glide()).price === '429.00', 'the price does not change')
+    await w.page.waitForTimeout(800) // the second click of a double-click is no Undo
+    await w.press(w.button('Undo').last(), 'Undo')
+    await w.until(async () => (await glide()).price === '449.00', 'Undo does not bring the price back')
+    await w.expect('move 10 to Texas', 'job', 'Retail Hub - TX')
+    await w.press(w.button('Move 10 units').last(), 'Move 10 units')
+    await w.until(async () => (await glide()).texas === 10, 'the stock does not move')
+    await w.expect('hide it', 'job', /hidden/)
+    await w.press(w.button('Hide product').last(), 'Hide product')
+    await w.until(async () => (await glide()).hidden, 'the product is not hidden')
+    await w.expect('Make a draft order for Northside Tire with 4 cabin air filters', 'job', 'Northside Tire & Brake', '$75.95')
+    await w.press(w.button('Save as draft').last(), 'Save as draft')
+    await w.page.waitForTimeout(800)
+    await w.press(w.button('Open draft').last(), 'Open draft')
+    await w.at('/orders/drafts/')
+    await w.see(/Cabin Air Filter/)
   } },
   create: { async run(w) {
     await visit(w.page, pathFor.page())

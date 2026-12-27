@@ -126,11 +126,23 @@ test('sizes with prices of their own: which one is asked, a share goes for each'
 test('a slip is said before it is pressed: a loss, a jump, the wrong way, another currency, half understood', async () => {
   const app = await open()
   assert.match((await app.say('Put the Glide 350 at $4.49')).text, /99% less than now\. It costs you \$314, so you would sell it at a loss/)
-  for (const [said, why] of [['Lower the Glide 350 to $500', /\$500 is more, not less/], ['Put the Glide 350 at €429', /priced in USD/], ['Put the Glide 350 at $429 until Sunday', /can’t work out “until Sunday”/], ['Put the Glide 350 at $0', /above \$0/], ['Put the Glide 350 at $449', /already costs \$449/], ['Raise all prices by 10%', /one product at a time/], ['Put the red Glide 350 at $429', /can’t find a product called “red Glide 350”\. Did you mean Boltline Glide 350/]] as const) {
+  for (const [said, why] of [['Lower the Glide 350 to $500', /\$500 is more, not less/], ['Put the Glide 350 at €429', /priced in USD/], ['Put the Glide 350 at $429 until Sunday', /can’t work out “until Sunday”/], ['Put the Glide 350 at $0', /above \$0/], ['Put the Glide 350 at $449', /already costs \$449/], ['Put the red Glide 350 at $429', /can’t find a product called “red Glide 350”\. Did you mean Boltline Glide 350/]] as const) {
     const answer = await app.say(said)
     assert.match(answer.text, why, said)
     assert.notEqual(answer.card?.button?.does, 'confirm', said)
   }
+})
+
+test('many at once: one after the other, with what was asked of them kept', async () => {
+  const app = await open()
+  const all = await app.say('Raise the price of all helmets by 10%')
+  assert.match(all.text, /one product at a time, .* Which one first\?/)
+  assert.equal(all.card.items!.length, 4)
+  assert.match((await app.say('the kids one')).text, /Halocap Kids Helmet - Sky Blue goes from \$39\.99 to \$43\.99/)
+  assert.match((await app.say('Raise all prices by 10%')).text, /Which one first\?/)
+  assert.match((await app.say('the glide 350')).text, /from \$449 to \$493\.90/)
+  // Publishing and unpublishing many is what the Products page does.
+  assert.match((await app.say('Hide all helmets from the store')).text, /tick them in Products and choose Set as draft/)
 })
 
 test('several that fit are listed, and the answer picks one of them', async () => {
@@ -298,7 +310,7 @@ test('a word with no product to it goes to the advisor, and "it" is the product 
   const app = await open()
   for (const said of ['hide the sidebar', 'show me something nice', 'how much is a stamp', 'hide it', 'make it $10']) assert.match((await app.say(said)).text, /advisor is offline/i, said)
   const look = await app.say('How many Glide 350 do we have in stock?')
-  assert.match(look.text, /^262 units of Boltline Glide 350 Electric Scooter in stock, most of them \(154\) at Main Warehouse - FL\.$/)
+  assert.match(look.text, /^There are 262 units of Boltline Glide 350 Electric Scooter in stock, most of them \(154\) at Main Warehouse - FL\.$/)
   assert.match((await app.say('take 3 off in bondi, damaged')).text, /^3 units of Boltline Glide 350/)
   assert.match((await app.say('make it $439')).text, /from \$449 to \$439/)
 })
