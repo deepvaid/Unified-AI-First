@@ -129,6 +129,11 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   })
   const PRODUCTS_PAGE: JobCardProps = { title: 'Products', subtitle: 'Every product, with its price and its stores', button: { label: 'Open Products', does: 'open', act: { kind: 'open-page', routeName: 'Products' } }, state: 'open' }
 
+  /** What a request can be written out with before the product is known: the name that was said, or the one just shown. */
+  const nameSaid = (named: ProductNamed | null): string | null => {
+    const shown = named?.by === 'name' ? [] : shownThings()
+    return named?.by === 'name' ? named.name : shown.length === 1 ? saidAs(shown[0]!) : null
+  }
   /** Nothing to change yet: the first product comes first. */
   const noProducts = (): DvIntentResult => (may('commerce.products.edit')
     ? show('There are no products in this account yet.', { title: 'Products', subtitle: 'Add your first one', button: { label: 'Add a product', does: 'open', act: { kind: 'open-page', routeName: 'ProductNew' } }, state: 'open' })
@@ -280,6 +285,16 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function setPrice(ask: PriceAsk): DvIntentResult {
     if (!may('commerce.products.edit')) return say('Your role can’t change prices. Someone who manages the catalog can do it in Products.')
     const again = (name: string | null) => goodsSaid(ask, name)
+    // What is not understood is said before anything is asked: the answer to "Which one is it?" would leave it behind.
+    if (ask.unclear && !(/\d/.test(ask.unclear) && /^[$€£\d]/.test(ask.unclear))) {
+      // A price is the same for everybody. A coupon need not be.
+      const some = /^(?:only |just )?(?:for|to|with)\b.*\b(?:customers?|clients?|members?|vips?|subscribers?|shoppers?|buyers?|people|friends|family|staff|employees|students|code|coupon|voucher)\b/i.test(ask.unclear)
+      const off = ask.by && ask.by.value < 0 && ask.by.unit ? (ask.by.unit === 'percent' ? `${-ask.by.value}%` : money(-ask.by.value)) : null
+      const without = again(nameSaid(ask.product))
+      return say(`${some ? `A price is the same for everybody, so “${ask.unclear}” is no part of it. You could give just them a coupon code instead.` : `I can’t work out “${ask.unclear}”.`} I set one price, from now on and on every channel.`, {
+        quickReplies: [chip(without.replace(/ “[^”]+”/, ' it'), without, 'tag'), ...(some && off ? [chip(`Create a coupon for ${off} off`, `Create a coupon for ${off} off`, 'ticket-percent')] : [])],
+      })
+    }
     const found = find(ask.product, 'Which product’s price should I change?', again, (product) => (Number(product.price) ? money(Number(product.price), currencyOf(product)) : 'No price yet'))
     if ('answer' in found) return found.answer
     const { thing: it, also } = found
@@ -291,15 +306,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const now = costs(parts, currency)
     const said = goodsSaid({ job: 'set-price', product: null, to: null }, call)
     const askPrice = (reply: string) => waitFor('price', said, say(reply))
-    if (ask.unclear) {
-      if (/\d/.test(ask.unclear) && /^[$€£\d]/.test(ask.unclear)) return askPrice(`“${ask.unclear}” is not a price I can set: it has more than two decimals. What should ${name} cost?`)
-      // A price is the same for everybody. A coupon need not be.
-      const some = /^(?:only |just )?(?:for|to|with)\b.*\b(?:customers?|clients?|members?|vips?|subscribers?|shoppers?|buyers?|people|friends|family|staff|employees|students|code|coupon|voucher)\b/i.test(ask.unclear)
-      const off = ask.by && ask.by.value < 0 && ask.by.unit ? (ask.by.unit === 'percent' ? `${-ask.by.value}%` : money(-ask.by.value, currency)) : null
-      return say(`${some ? `A price is the same for everybody, so “${ask.unclear}” is no part of it. You could give just them a coupon code instead.` : `I can’t work out “${ask.unclear}”.`} I set one price, from now on and on every channel.`, {
-        quickReplies: [chip(again(call).replace(/ “[^”]+”/, ' it'), again(call), 'tag'), ...(some && off ? [chip(`Create a coupon for ${off} off`, `Create a coupon for ${off} off`, 'ticket-percent')] : [])],
-      })
-    }
+    if (ask.unclear) return askPrice(`“${ask.unclear}” is not a price I can set: it has more than two decimals. What should ${name} cost?`)
     const sign = { $: 'USD', '€': 'EUR', '£': 'GBP', kr: 'SEK' }[ask.currency ?? '']
     if (sign && sign !== currency && !(sign === 'USD' && !['EUR', 'GBP', 'SEK'].includes(currency))) return askPrice(`${name} is priced in ${currency}. What should it cost in ${currency}?`)
     if (ask.to === null && !ask.by) return askPrice(`${name} ${now}. What should it cost?`)
@@ -404,26 +411,28 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       const all = product?.by === 'many' ? productSaid(product.said.replace(/^(?:all|every|each)(?: of)?(?: (?:the|my|our))? /i, '')) : null
       return changeStock({ job: 'change-stock', product: all ?? product, units: all ? 'all' : null, way: 'off', at: ask.where })
     }
-    const found = find(ask.product, `Which product should I ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'}?`, again, (product) => (product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden' : 'In the store'), true)
+    // Where, and until when, before "Which one is it?": the answer to that would leave them behind.
+    const words = (text: string) => text.toLowerCase().replace(/\(demo\)/, '').trim()
+    const channel = ask.where ? channels.channelsForAccount(accountId()).find((one) => words(one.name).includes(words(ask.where!))) : undefined
+    if (channel?.type === 'marketplace') {
+      return show(`I can only ${ask.shown ? 'show it in' : 'hide it from'} your web store. What ${channel.name} lists is managed on its own page.`, {
+        title: channel.name, subtitle: 'Listings, orders and sync', button: { label: `Open ${channel.name}`, does: 'open', act: { kind: 'open-page', routeName: 'SalesChannelDetail', params: { channelId: channel.id } } }, state: 'open',
+      })
+    }
+    const isColor = !!ask.where && !channel && ask.product?.by === 'name' && called(`${ask.product.name} ${ask.where}`).length > 0
+    if (ask.where && !channel && !isColor) return say(`I can’t work out “${ask.where}”. I can ${ask.shown ? 'show it in' : 'hide it from'} the store it is in.`, { quickReplies: [chip(ask.shown ? 'Show it in the store' : 'Hide it from the store', again(nameSaid(ask.product)), ask.shown ? 'eye' : 'eye-off')] })
+    if (ask.unclear) return say(`I can’t set an end or a start: it stays ${ask.shown ? 'in the store until you hide it' : 'out of the store until you show it'} again.`, { quickReplies: [chip(ask.shown ? 'Show it now' : 'Hide it now', again(nameSaid(ask.product)), ask.shown ? 'eye' : 'eye-off')] })
+    // "Hide the Daily Greens from Daybloom": that store's, of two of one name.
+    const theirs = ask.where && ask.product?.by === 'name' && called(`${ask.product.name} ${ask.where}`).length ? { ...ask.product, name: `${ask.product.name} ${ask.where}` } : ask.product
+    const found = find(theirs, `Which product should I ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'}?`, again, (product) => (product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden' : 'In the store'), true)
     if ('answer' in found) return found.answer
     const { thing: { product, variants }, also } = found
     const it = thing(product)
     const { name } = it
     const call = saidAs(it)
     // "Hide the boot in size 8".
-    const isSize = (variants && variants.length < variantsOf(product).length) || (ask.where && variantsCalled([ask.where], variantsOf(product)).length)
-    if (isSize) return say(`I can only ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'} ${name} as a whole, with all its ${variantsOf(product).length} versions.`, { quickReplies: [chip(`${ask.shown ? 'Show' : ask.draft ? 'Unpublish' : 'Hide'} all of it`, again(call), ask.shown ? 'eye' : 'eye-off')] })
-    if (ask.where) {
-      const words = (text: string) => text.toLowerCase().replace(/\(demo\)/, '').trim()
-      const channel = channels.channelsForAccount(accountId()).find((one) => words(one.name).includes(words(ask.where!)))
-      if (channel?.type === 'marketplace') {
-        return show(`I can only ${ask.shown ? 'show it in' : 'hide it from'} your web store. What ${channel.name} lists is managed on its own page.`, {
-          title: channel.name, subtitle: 'Listings, orders and sync', button: { label: `Open ${channel.name}`, does: 'open', act: { kind: 'open-page', routeName: 'SalesChannelDetail', params: { channelId: channel.id } } }, state: 'open',
-        })
-      }
-      if (!channel || !soldOn(product).includes(channel.name)) return say(`${channel ? `${channel.name} doesn’t sell ${name}.` : `I can’t work out “${ask.where}”.`} I can ${ask.shown ? 'show it in' : 'hide it from'} the store it is in.`, { quickReplies: [chip(ask.shown ? 'Show it in the store' : 'Hide it from the store', again(call), ask.shown ? 'eye' : 'eye-off')] })
-    }
-    if (ask.unclear) return say(`I can’t set an end or a start: it stays ${ask.shown ? 'in the store until you hide it' : 'out of the store until you show it'} again.`, { quickReplies: [chip(ask.shown ? 'Show it now' : 'Hide it now', again(call), ask.shown ? 'eye' : 'eye-off')] })
+    if (variants && variants.length < variantsOf(product).length) return say(`I can only ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'} ${name} as a whole, with all its ${variantsOf(product).length} versions.`, { quickReplies: [chip(`${ask.shown ? 'Show' : ask.draft ? 'Unpublish' : 'Hide'} all of it`, again(call), ask.shown ? 'eye' : 'eye-off')] })
+    if (channel && !soldOn(product).includes(channel.name)) return say(`${channel.name} doesn’t sell ${name}. I can ${ask.shown ? 'show it in' : 'hide it from'} the store it is in.`, { quickReplies: [chip(ask.shown ? 'Show it in the store' : 'Hide it from the store', again(call), ask.shown ? 'eye' : 'eye-off')] })
     const isDraft = product.publishStatus === 'Draft'
     const hidden = !!product.hiddenFromStorefront
     if (ask.shown && !isDraft && !hidden) return say(`${name} is in the store already.`)
@@ -586,9 +595,9 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     return { answer: waitFor(slot, again(''), say(reply, { quickReplies: offer.map(({ name }) => chip(name, again(name), 'map-pin')) })) }
   }
   /** "…, 5 later", "…, but only if Florida has 50": nothing here waits for a time or a condition. */
-  function unread(ask: StockAsk, call: string): DvIntentResult | null {
+  function unread(ask: StockAsk): DvIntentResult | null {
     if (!ask.unclear || (ask.job === 'change-stock' && !ask.later)) return null
-    const now = goodsSaid({ ...ask, unclear: undefined, later: undefined }, call)
+    const now = goodsSaid({ ...ask, unclear: undefined, later: undefined }, nameSaid(ask.product))
     return say(ask.later ? `Stock changes the moment you press the button, so I can’t wait for “${ask.unclear}”. Shall I prepare it for now?` : `I can’t work out “${ask.unclear}”. Shall I go on without it?`, { quickReplies: [chip(ask.later ? 'Prepare it for now' : 'Go on without it', now, 'arrow-left-right')] })
   }
 
@@ -603,6 +612,8 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function moveStock(asked: StockAsk): DvIntentResult {
     if (!may('commerce.inventory.manage')) return say(`Your role can’t move stock between locations. ${approval.whoApproves.value.replace(/^./, (c) => c.toUpperCase())} can do it in Inventory.`)
     const ask = settled(asked)
+    const doubt = unread(ask)
+    if (doubt) return doubt
     const found = findRow(ask, 'Which product should I move?')
     if ('answer' in found) return found.answer
     const places = allPlaces()
@@ -613,8 +624,6 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const have = (at: string) => item.stockByLocation[at] ?? 0
     const total = totalUnits(item.stockByLocation)
     if (!total) return say(`${name} is out of stock, so there is nothing to move.`)
-    const doubt = unread(ask, call)
-    if (doubt) return doubt
     let to: StockPlace | undefined
     if (ask.to) {
       const place = findPlace(ask.to, 'to', (called) => full({ to: called || undefined }), places)
@@ -670,15 +679,20 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function changeStock(asked: StockAsk): DvIntentResult {
     if (!may('commerce.inventory.edit')) return say('Your role can’t change stock. Someone who manages inventory can do it in Inventory.')
     const ask = settled(asked)
+    const doubt = unread(ask)
+    if (doubt) return doubt
     const way = ask.way!
+    // "Because of a party": before "Which one is it?" and "Where?", which would leave it behind.
+    if (ask.unclear) {
+      const as = (reason?: string) => goodsSaid({ ...ask, unclear: undefined, reason }, nameSaid(ask.product))
+      return waitFor('reason', as(), say(`“${ask.unclear}” isn’t one of the reasons I can write down. Which fits best?`, { quickReplies: reasonsFor(way === 'off' ? -1 : way === 'add' ? 1 : 0).map((reason) => chip(reason, as(reason), 'clipboard-list')) }))
+    }
     const found = findRow(ask, way === 'off' ? 'What should I take off?' : way === 'add' ? 'What should I add?' : 'Which product’s stock should I change?')
     if ('answer' in found) return found.answer
     const { row: item, name, call, product, also } = found
     if (item.fromParts) return say(`${name} is made from its parts, so it has no stock of its own. Change the parts instead.`)
     const have = (at: string) => item.stockByLocation[at] ?? 0
     const full = (change: Partial<StockAsk>) => goodsSaid({ ...ask, ...change }, call)
-    const doubt = unread(ask, call)
-    if (doubt) return doubt
     // "Take 20 off the Glide 350".
     if (ask.either && typeof ask.units === 'number') {
       const less = money(ask.units, product ? currencyOf(product) : 'USD')
@@ -725,8 +739,8 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     // While its figures have to stand, whoever cannot approve only books in what arrives.
     const reasons = waiting && !allowed ? [...ADD_REASONS] : reasonsFor(change)
     const reasonFits = ask.reason && reasons.includes(ask.reason)
-    if ((ask.reason && !reasonFits) || ask.unclear || (!ask.reason && !allowed)) {
-      const why = ask.unclear ? `“${ask.unclear}” isn’t one of the reasons I can write down. Which fits best?` : ask.reason ? `“${ask.reason}” doesn’t fit ${change < 0 ? 'taking stock off' : waiting ? `here while ${waiting.kind === 'adjustment' ? 'a request for it waits' : 'it is being counted'}` : 'adding stock'}. What is the reason?` : `Why ${change < 0 ? 'do they come off' : 'are they added'}?`
+    if ((ask.reason && !reasonFits) || (!ask.reason && !allowed)) {
+      const why = ask.reason ? `“${ask.reason}” doesn’t fit ${change < 0 ? 'taking stock off' : waiting ? `here while ${waiting.kind === 'adjustment' ? 'a request for it waits' : 'it is being counted'}` : 'adding stock'}. What is the reason?` : `Why ${change < 0 ? 'do they come off' : 'are they added'}?`
       return waitFor('reason', full({ at: place, reason: undefined }), say(why, { quickReplies: reasons.map((reason) => chip(reason, full({ at: place, reason }), 'clipboard-list')) }))
     }
     const reason = ask.reason ?? (way === 'set' ? 'Recount' : 'Correction')
@@ -853,6 +867,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   }
 
   function prepare(ask: Exclude<GoodsAsk, DraftAsk>): DvIntentResult {
+    if (!records.products.value.length) return noProducts()
     switch (ask.job) {
       case 'set-price': return setPrice(ask)
       case 'set-shown': return setShown(ask)

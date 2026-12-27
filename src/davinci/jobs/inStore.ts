@@ -165,7 +165,7 @@ export function lookAsked(text: string): LookAsk | null {
     if (!/^["“]/.test(phrase) && (PART_OF_A_STORE.test(phrase) || NOT_A_NAME.test(phrase))) return null
     const product = productSaid(phrase)
     if (!product || product.by === 'many') return null
-    return { job: 'find-product', product, about, ...(found.at ? { at: found.at } : {}) }
+    return { job: 'find-product', product, about, ...(found.at ? { at: found.at.replace(/[“”]/g, '') } : {}) }
   }
   return null
 }

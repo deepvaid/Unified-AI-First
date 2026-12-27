@@ -33,7 +33,7 @@ export function goodsSaid(ask: Exclude<GoodsAsk, DraftAsk>, name: string | null)
   switch (ask.job) {
     case 'set-price': return priceSaid(ask, name, ask.product?.by === 'name' && ask.product.every)
     case 'set-shown': return name === null ? (ask.shown ? 'Show a product in the store' : ask.draft ? 'Unpublish a product' : 'Hide a product from the store') : shownSaid(ask, name)
-    case 'find-product': return `Stock of “${name}”`
+    case 'find-product': return `Stock of “${name}”${ask.at ? ` in “${ask.at}”` : ''}`
     default: return stockSaid(ask, name)
   }
 }

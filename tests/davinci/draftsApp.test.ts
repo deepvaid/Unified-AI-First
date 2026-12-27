@@ -122,6 +122,8 @@ test('what a draft cannot hold is said, and its total is the one that is saved',
   // Another number, and one thing less.
   await app.say('Make a draft order for Northside Tire with 4 cabin air filters')
   assert.equal((await app.say('make it 6')).card.products![0]!.qty, 6)
+  // Said with the question, which it would be lost behind.
+  assert.match((await app.say('Make a draft order for Northside Tire with 2 oil filters at $5 each')).text, /^Not in it: “\$5 each”\. .* Which one is it\?$/)
   // Left unanswered, nothing of it goes into the next one.
   assert.match((await app.say('Make a draft order for Northside Tire with 2 oil filters, express shipping')).text, /Which one is it/)
   const next = await app.say('Make a draft order for olivia.murphy4@gmail.com with 2 brass bells')

@@ -151,7 +151,15 @@ export function useDaVinciDrafts({ accountId, records, may, say, show, waitFor, 
   /** What a request calls them, so that it finds the same one again. */
   const callOf = (buyer: Buyer): string => (buyer.company && !buyer.isPerson && buyersCalled(buyer.company.name).length === 1 ? buyer.company.name : buyer.email || buyer.name)
 
+  /** "$15 each", "10% off the oil filters": said with the first answer, a question or the card, and not again. */
+  const notInIt = (ask: DraftAsk): string[] => (ask.unclear?.length ? [`Not in it: ${listed(ask.unclear.map((said) => `“${said}”`))}. A draft has the usual prices, and one discount for all of it.`] : [])
   function prepare(ask: DraftAsk): DvIntentResult {
+    const answer = draft(ask)
+    const [note] = notInIt(ask)
+    return note && answer.pending ? { ...answer, reply: `${note} ${answer.reply}`, speech: `${note} ${answer.speech ?? answer.reply}` } : answer
+  }
+
+  function draft(ask: DraftAsk): DvIntentResult {
     if (!may('commerce.orders.edit') && !may('commerce.orders.create')) return say('Your role can’t make orders. Someone who edits orders can do it in Draft Orders.')
     const again = (change: Partial<DraftAsk>) => draftSaid({ ...ask, ...change })
     if (!ask.customer) return waitFor('customer', again({}), say('Who is it for? Give me the name of a business or a customer.'))
@@ -193,7 +201,7 @@ export function useDaVinciDrafts({ accountId, records, may, say, show, waitFor, 
     for (const [i, line] of lines.entries()) {
       const at = lineOf(line, products, percent, (name) => again({ customer: sure, again: undefined, lines: lines.map(({ name: _said, among: _listed, ...other }, j) => ({ ...other, name: j === i ? name : named[j]! })) }), `line:${i}`, store.replace(/ ?\(demo\)/i, ''))
       if ('answer' in at) return at.answer
-      named[i] = at.thing.name
+      named[i] = goods.saidAs(at.thing)
       const same = found.find(({ thing }) => thing.key === at.thing.key)
       if (same) same.qty += at.qty
       else found.push(at)
@@ -231,7 +239,7 @@ export function useDaVinciDrafts({ accountId, records, may, say, show, waitFor, 
       ...(ones.length ? [`You gave no number for ${listed(ones.map(({ thing }) => thing.name))}, so it is 1.`] : []),
       ...(ask.again && buyer.last ? [`It is the same as their order of ${day(buyer.last.date)}${ask.lines.length ? ', with more' : ''}.`] : []),
       ...(ask.again && before.left.length ? [`${listed(before.left)} ${before.left.length === 1 ? 'is not sold any more, so it is' : 'are not sold any more, so they are'} left out.`] : []),
-      ...(ask.unclear?.length ? [`Not in it: ${listed(ask.unclear.map((said) => `“${said}”`))}. A draft has the usual prices, and one discount for all of it.`] : []),
+      ...notInIt(ask),
       ...(short.length ? [`There is not enough in stock: ${listed(short.map(({ thing }) => `${inStock(thing).toLocaleString('en-US')} of ${thing.name}`))}.`] : []),
       ...(buyer.company && !buyer.email ? ['Nobody there has a business account any more, so it has the usual prices and no buyer.'] : []),
       ...(buyer.address ? [] : ['There is no address yet: add it on the draft.']),
