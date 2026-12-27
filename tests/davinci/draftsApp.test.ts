@@ -124,6 +124,20 @@ test('what a draft cannot hold is said, and its total is the one that is saved',
   assert.equal((await app.say('make it 6')).card.products![0]!.qty, 6)
 })
 
+test('the advisor puts a request in other words, and never an amount of its own', async (t) => {
+  const app = await open()
+  const offline = globalThis.fetch
+  t.after(() => { globalThis.fetch = offline })
+  const writes = (request: string) => { globalThis.fetch = (async () => new Response(JSON.stringify({ reply: 'Noted.', speech: 'Noted.', request }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch }
+  writes('Lower the price of the Glide 350 by 10%')
+  assert.match((await app.say('could you make the glide thing somewhat cheaper for people')).text, /Glide 350 Electric Scooter costs \$449\. What should it cost\?/)
+  writes('Put the Glide 350 at $429')
+  assert.match((await app.say('el glide a 429 dólares por favor')).text, /goes from \$449 to \$429/)
+  // It can only be a price, and more is in the name than a name: the app says so itself when the advisor has no better words.
+  writes('')
+  assert.match((await app.say('put the glide 350 for each of them at $429')).text, /can’t work out “glide 350 for each of them”/)
+})
+
 test('it is all there after a reload, on the same day', async () => {
   const app = await open()
   const count = app.commerce.draftOrders.length

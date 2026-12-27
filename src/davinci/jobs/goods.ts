@@ -8,7 +8,7 @@ import { lookAsked, shownAsked, shownSaid, type LookAsk, type StoreAsk } from '.
 import { priceAnswered, priceAsked, priceSaid, type PriceAsk } from './price.ts'
 import { pickedFrom, productSaid } from './products.ts'
 import { reasonSaid, stockAsked, stockChanged, stockSaid, unitsAnswered, type StockAsk } from './stock.ts'
-import { isShort, plain, request } from './words.ts'
+import { COUNTS, isShort, plain, request } from './words.ts'
 
 export type GoodsAsk = PriceAsk | StoreAsk | LookAsk | StockAsk | DraftAsk
 /** `sure`: it can only be this. Else it is when the shop has a product called that, and something else when it has not. */
@@ -38,6 +38,35 @@ export function goodsSaid(ask: Exclude<GoodsAsk, DraftAsk>, name: string | null)
   }
 }
 export { draftSaid }
+
+/** Every number in what was said, however it was written: "20", "twenty", "a dozen", "half". */
+function numbersSaid(text: string): Set<number> {
+  const t = plain(text).toLowerCase().replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
+  const said = [...t.matchAll(/\d+(?:[.,]\d+)?/g)].map(([number]) => Number(number.replace(',', '.')))
+  for (const word of t.match(/\p{L}+/gu) ?? []) if (COUNTS[word]) said.push(COUNTS[word])
+  if (/\bdozen\b/.test(t)) said.push(6, 12, 24, 36)
+  if (/\bcouple\b/.test(t)) said.push(2)
+  if (/\b(?:half|halve)\b/.test(t)) said.push(50)
+  return new Set(said)
+}
+/**
+ * A request the advisor wrote out in its own words, without an amount the merchant never said: "a bit cheaper" is no 10%.
+ * What is left out is asked for. `said`: their message, and the conversation it stands in.
+ */
+export function withoutUnsaid(text: string, said: string): string {
+  const ask = goodsAsked(text)?.ask
+  if (!ask || ask.job === 'find-product' || ask.job === 'set-shown') return text
+  const numbers = numbersSaid(said)
+  const isSaid = (amount: number) => numbers.has(Math.abs(amount))
+  if (ask.job === 'new-draft') {
+    if (ask.lines.every(({ qty, one }) => one || qty === 1 || isSaid(qty)) && (!ask.discount || isSaid(ask.discount.value))) return text
+    const { discount, ...rest } = ask
+    return draftSaid({ ...rest, ...(discount && isSaid(discount.value) ? { discount } : {}), lines: ask.lines.map((line) => (line.qty === 1 || isSaid(line.qty) ? line : { ...line, qty: 1, one: true })) })
+  }
+  const called = (known: typeof ask) => (known.product?.by === 'name' ? goodsSaid(known, known.product.name) : known.product ? goodsSaid(known, 'it').replace(/[“”]/g, '') : goodsSaid(known, null))
+  if (ask.job === 'set-price') return isSaid(ask.to ?? ask.by?.value ?? NaN) || (ask.to === null && !ask.by) ? text : called({ ...ask, to: null, by: undefined })
+  return typeof ask.units !== 'number' || isSaid(ask.units) || (ask.units === 1 && /\ban? \w/i.test(said)) ? text : called({ ...ask, units: null })
+}
 
 /** Whether nothing is left to ask about the words themselves. */
 const isWhole = (ask: GoodsAsk): boolean =>

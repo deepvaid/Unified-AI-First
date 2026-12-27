@@ -296,7 +296,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       // A price is the same for everybody. A coupon need not be.
       const some = /^(?:only |just )?(?:for|to|with)\b.*\b(?:customers?|clients?|members?|vips?|subscribers?|shoppers?|buyers?|people|friends|family|staff|employees|students|code|coupon|voucher)\b/i.test(ask.unclear)
       const off = ask.by && ask.by.value < 0 && ask.by.unit ? (ask.by.unit === 'percent' ? `${-ask.by.value}%` : money(-ask.by.value, currency)) : null
-      return say(`${some ? `A price is the same for everybody, so “${ask.unclear}” is no part of it.` : `I can’t work out “${ask.unclear}”.`} I set one price, from now on and on every channel.`, {
+      return say(`${some ? `A price is the same for everybody, so “${ask.unclear}” is no part of it. You could give just them a coupon code instead.` : `I can’t work out “${ask.unclear}”.`} I set one price, from now on and on every channel.`, {
         quickReplies: [chip(again(call).replace(/ “[^”]+”/, ' it'), again(call), 'tag'), ...(some && off ? [chip(`Create a coupon for ${off} off`, `Create a coupon for ${off} off`, 'ticket-percent')] : [])],
       })
     }

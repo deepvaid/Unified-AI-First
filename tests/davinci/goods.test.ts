@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { answerJob, jobAsked } from '../../src/davinci/jobs/ask.ts'
-import { draftSaid, goodsAsked, goodsFollowOn, goodsSaid, twoRequests, type GoodsAsk } from '../../src/davinci/jobs/goods.ts'
+import { draftSaid, goodsAsked, goodsFollowOn, goodsSaid, twoRequests, withoutUnsaid, type GoodsAsk } from '../../src/davinci/jobs/goods.ts'
 import { closest, isMisread, pickedFrom, productsCalled, type ProductNamed, type Sellable } from '../../src/davinci/jobs/products.ts'
 import { placesCalled } from '../../src/davinci/jobs/stock.ts'
 import { followOn, splitRequests } from '../../src/davinci/followOn.ts'
@@ -222,6 +222,19 @@ test('two requests are answered one at a time, and one with "and" in it is one',
   assert.deepEqual(two('raise the glide 350 by 10% and the commuter max by 5%'), ['raise the glide 350 by 10%', 'Raise the price of commuter max by 5%'])
   for (const one of ['hide the glide 350 and the commuter max', 'set the price of the glide 350 and the commuter max to $429', 'raise the glide 350 by 10%, max $480', 'put the front and rear light set at $49', 'make a draft order for Olivia Murphy with 2 brass bells and 1 cable lock', 'put the glide 350 and the brass bell at $20', 'take 3 glide 350 off in bondi, damaged']) assert.deepEqual(two(one), [one])
   assert.equal(twoRequests('put “A and hide B” at $5', () => true), null)
+})
+
+test('an amount the advisor adds is left out, and one the merchant said in any way stays', () => {
+  const cases: Array<[written: string, said: string, want: string]> = [
+    ['Lower the price of the Glide 350 by 10%', 'make the glide a bit cheaper', 'Lower the price of “Glide 350”'],
+    ['Put the Glide 350 at $399', 'the glide should cost less than at the competition', 'Change the price of “Glide 350”'],
+    ['Move 10 Glide 350 to Texas', 'texas needs some more glides', 'Move some units of “Glide 350” to “Texas”'],
+    ['Make a draft order for Northside Tire with 4 cabin air filters', 'northside tire wants cabin air filters', 'Make a draft order for “Northside Tire” with some “cabin air filters”'],
+    ['Put the Glide 350 at $429', 'el glide a 429 dólares', 'Put the Glide 350 at $429'], ['Move 12 Glide 350 to Texas', 'a dozen glides go to dallas', 'Move 12 Glide 350 to Texas'],
+    ['Lower the price of the Glide 350 by 50%', 'glide for half', 'Lower the price of the Glide 350 by 50%'], ['Raise the price of the Glide 350 by 25%', 'glide up twenty five percent', 'Raise the price of the Glide 350 by 25%'],
+    ['Hide the Glide 350 from the store', 'glide weg aus dem shop', 'Hide the Glide 350 from the store'], ['Create a segment of VIP customers', 'vips', 'Create a segment of VIP customers'],
+  ]
+  for (const [written, said, want] of cases) assert.equal(withoutUnsaid(written, said), want, `${said} → ${written}`)
 })
 
 test('a request only the shop can tell is asked last, and what is being drafted keeps its price', () => {
