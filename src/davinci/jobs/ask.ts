@@ -7,7 +7,7 @@
 
 import { isoDate } from '../../segments/describedDates.ts'
 import { asksForToday } from '../shopQuestions.ts'
-import { goodsAnswered, goodsAsked, isGoods, type GoodsAsk } from './goods.ts'
+import { goodsAnswered, goodsAsked, isGoods, numbersSaid, withoutUnsaid, type GoodsAsk } from './goods.ts'
 import { shipAsked, type ShipAsk } from './ship.ts'
 import { plain } from './words.ts'
 
@@ -516,6 +516,31 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
  * Asked only where nothing else answers, and the caller looks whether there is such a product.
  */
 export const maybeJobAsked = (text: string): GoodsAsk | null => goodsAsked(text)?.ask ?? null
+
+const NAMES_A_DATE = /\d{1,2}[./-]\d{1,2}|\b(?:until|till|through|ends?|expires?|expiring|days?|weeks?|weekends?|months?|year|today|tonight|tomorrow|christmas|easter|black friday|cyber|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|bis|hasta|jusqu|woche|semana|semaine|heute|hoy|demain|morgen)\b/i
+/**
+ * A request the advisor wrote out, without what it took from nowhere: its instructions hold examples ("20% off until
+ * December 31", "order 128785"). An amount and a date have to be in the merchant's words (`said`), the number of an order in
+ * the conversation (`talk`) or in the facts the advisor was given. What is left out is asked for.
+ */
+export function withoutInvented(text: string, { said, talk, facts }: { said: string; talk: string; facts: string }, now: Date): string {
+  const ask = jobAsked(text, now) ?? maybeJobAsked(text)
+  if (!ask) return text
+  if (isGoods(ask)) return withoutUnsaid(text, talk)
+  if (ask.job === 'new-coupon') {
+    if (ask.off && !numbersSaid(said).has(ask.off.value)) return 'Create a coupon'
+    const isDated = !!ask.ends || ask.starts !== isoDate(now)
+    return isDated && !NAMES_A_DATE.test(said) ? text.replace(/,? (?:valid |active |running )?(?:until|till|through|ending|starting|from|on) .+$/i, '') : text
+  }
+  const known = `${talk}\n${facts}`.toUpperCase()
+  const orders = 'orders' in ask ? (ask.orders?.by === 'numbers' ? ask.orders.numbers : []) : 'order' in ask && ask.order?.by === 'number' ? [ask.order.number] : []
+  if (orders.some((number) => !known.includes(number.toUpperCase()))) {
+    return ask.job === 'refund-order' ? 'Refund an order' : ask.job === 'cancel-order' ? 'Cancel an order' : ask.job === 'ship-orders' ? `Mark an order as shipped${ask.carrier ? ` with ${ask.carrier}` : ''}` : ''
+  }
+  if (ask.job === 'refund-order' && ask.amount !== null && !numbersSaid(talk).has(ask.amount)) return text.replace(/[$€£] ?\d[\d.,]*(?: (?:on|of|for|from|to))? ?/, '')
+  if (ask.job === 'ship-orders' && ask.tracking && !known.includes(ask.tracking.toUpperCase())) return text.replace(/,? (?:and |with )?(?:the )?tracking(?: number)? \S+/i, '')
+  return text
+}
 
 const UNDO_LEAD = "(?:(?:please|pls|hi|hello|hey|ok|okay|and|then|now|also|just|actually|no|sorry|wait|i mean(?:t)?|but|so|kindly|let's|da ?vinci|can (?:you|u|we|i)|could (?:you|u|we|i)|would (?:you|u)|(?:i |we )?(?:want|need|would like|'d like|have) (?:you )?to|i'd like (?:you )?to)[,.!]? )*"
 const REFUNDS = new RegExp(`^${UNDO_LEAD}(?:(?:a |make a |do a |issue a |partial(?:ly)? |full(?:y)? |(?:process|put through|start|arrange|create) (?:a |the )?)*(?:refund|refnd|refud|reimburse)\\b|give (?:back|a refund)\\b|give (?!me\\b|us\\b|customers\\b|shoppers\\b|people\\b)(?:[\\p{L}']+ ){0,3}(?:[$€£]?\\d[\\d.,]*|half|the money|his money|her money|their money)(?: \\p{L}+)? back\\b)`, 'iu')

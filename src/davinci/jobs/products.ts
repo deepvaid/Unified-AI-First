@@ -70,7 +70,7 @@ const whole = (text: string): string => inOrder(text).join(' ')
 const same = (a: string, b: string): boolean => a === b || (COUNTS[a] !== undefined && a !== 'a' && String(COUNTS[a]) === b) || (a.length > 2 && b.length > 2 && (a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`))
 const has = (words: Set<string>, word: string): boolean => words.has(word) || [...words].some((other) => same(word, other))
 /** Said beside a name, and no part of one: "the black one in size M". */
-const SMALL = /^(?:the|a|an|my|our|of|in|for|with|and|on|x|by|size|sizes|color|colour|colors|colours|flavor|flavour|one|ones|version|variant|sku|store|shop|from|at)$/
+const SMALL = /^(?:the|a|an|my|our|of|in|for|with|and|on|x|by|size|sizes|color|colour|colors|colours|flavor|flavour|one|ones|version|variant|sku|store|shop|from|at|coloured|colored)$/
 const SIZES: Record<string, string> = { small: 's', medium: 'm', large: 'l', xsmall: 'xs', xlarge: 'xl' }
 const sized = (text: string): string => text.replace(/\bextra[- ]?small\b/gi, 'xs').replace(/\bextra[- ]?large\b/gi, 'xl')
 

@@ -2,7 +2,7 @@
 // written out and read the same way again, which product and place a name fits, and what an answer or a short message changes.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { answerJob, jobAsked } from '../../src/davinci/jobs/ask.ts'
+import { answerJob, jobAsked, withoutInvented } from '../../src/davinci/jobs/ask.ts'
 import { draftSaid, goodsAsked, goodsFollowOn, goodsSaid, twoRequests, withoutUnsaid, type GoodsAsk } from '../../src/davinci/jobs/goods.ts'
 import { closest, isMisread, pickedFrom, productsCalled, type ProductNamed, type Sellable } from '../../src/davinci/jobs/products.ts'
 import { placesCalled } from '../../src/davinci/jobs/stock.ts'
@@ -235,6 +235,21 @@ test('an amount the advisor adds is left out, and one the merchant said in any w
     ['Hide the Glide 350 from the store', 'glide weg aus dem shop', 'Hide the Glide 350 from the store'], ['Create a segment of VIP customers', 'vips', 'Create a segment of VIP customers'],
   ]
   for (const [written, said, want] of cases) assert.equal(withoutUnsaid(written, said), want, `${said} → ${written}`)
+})
+
+test('what the advisor copied from its examples never becomes a coupon, a refund or a shipment', () => {
+  const facts = 'To send: order 128874 (Willa Harper), order 128873'
+  const cases: Array<[written: string, said: string, want: string]> = [
+    ['Create a coupon for 20% off until December 31', 'offer the glide 350 to VIPs for $399', 'Create a coupon'],
+    ['Create a coupon for 15% off until December 31', 'a fifteen percent coupon please', 'Create a coupon for 15% off'],
+    ['Create a coupon for 15% off until December 31', 'un cupón del 15% hasta el 31 de diciembre', 'Create a coupon for 15% off until December 31'],
+    ['Refund $25 on order 128785', 'olivia wants her money back', 'Refund an order'], ['Refund $25 on order 128874', 'willa wants some money back on 128874', 'Refund order 128874'],
+    ['Refund $25 on order 128874', 'give 25 dollars back on 128874', 'Refund $25 on order 128874'], ['Cancel order 128785', 'stop that one', 'Cancel an order'],
+    ['Mark order 128874 as shipped with UPS, tracking 1Z999AA1', 'willa’s parcel left with ups', 'Mark order 128874 as shipped with UPS'],
+    ['Mark orders 128785 and 128790 as shipped with FedEx', 'the parcels left with fedex this morning', 'Mark an order as shipped with FedEx'],
+    ['Where is order 128785?', 'where is my stuff', ''], ['Lower the price of the Glide 350 by 10%', 'make the glide a bit cheaper', 'Lower the price of “Glide 350”'], ['How\'s revenue last month?', 'umsatz letzten monat', 'How\'s revenue last month?'],
+  ]
+  for (const [written, said, want] of cases) assert.equal(withoutInvented(written, { said, talk: said, facts }, NOW), want, `${said} → ${written}`)
 })
 
 test('a request only the shop can tell is asked last, and what is being drafted keeps its price', () => {

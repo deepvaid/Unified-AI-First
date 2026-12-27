@@ -40,7 +40,7 @@ export function goodsSaid(ask: Exclude<GoodsAsk, DraftAsk>, name: string | null)
 export { draftSaid }
 
 /** Every number in what was said, however it was written: "20", "twenty", "a dozen", "half". */
-function numbersSaid(text: string): Set<number> {
+export function numbersSaid(text: string): Set<number> {
   const t = plain(text).toLowerCase().replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
   const said = [...t.matchAll(/\d+(?:[.,]\d+)?/g)].map(([number]) => Number(number.replace(',', '.')))
   for (const word of t.match(/\p{L}+/gu) ?? []) if (COUNTS[word]) said.push(COUNTS[word])
@@ -263,7 +263,8 @@ function answered(ask: GoodsAsk, slot: string, t: string, of: readonly string[])
       return { ...known, reason }
     }
     case 'customer': {
-      const customer = customerAnswered(t)
+      // A name, and not a sentence.
+      const customer = isShort(t, 6) && !/^(?:offer|sell|give|get|buy|order|check|call|email|text)\b/i.test(t) ? customerAnswered(t) : null
       return customer && ask.job === 'new-draft' ? { ...ask, customer } : null
     }
     default: return null

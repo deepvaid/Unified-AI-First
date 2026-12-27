@@ -149,6 +149,11 @@ test('the advisor puts a request in other words, and never an amount of its own'
   assert.match((await app.say('get ten more of the glide over to bondi')).text, /from Main Warehouse - FL to Bondi Junction\. You didn’t say from where/)
   writes('Make a draft order for Northside Tire with 4 cabin air filters')
   assert.match((await app.say('write up another four cabin filters for that tyre shop')).text, /^Who is it for\?/)
+  // An example out of its instructions, and a claim about something that was not done.
+  writes('Create a coupon for 20% off until December 31')
+  assert.match((await app.say('offer the glide to our best ones, will you')).text, /How much/)
+  globalThis.fetch = (async () => new Response(JSON.stringify({ reply: 'I have lowered the price of everything.', speech: 'Done.', request: 'Sprinkle some magic on it' }), { status: 200 })) as typeof fetch
+  assert.match((await app.say('sprinkle some magic on it all')).text, /^I’m not sure what to do with that/)
   // It can only be a price, and more is in the name than a name: the app says so itself when the advisor has no better words.
   writes('')
   assert.match((await app.say('put the glide 350 for each of them at $429')).text, /can’t work out “glide 350 for each of them”/)
