@@ -2,8 +2,7 @@
 // how it goes out. Who and what are handed on as they were called: both are looked up in the account.
 // Pure — see tests/davinci/goods.test.ts.
 
-import { masked } from './stock.ts'
-import { COUNTS, countOf, request } from './words.ts'
+import { COUNTS, countOf, masked, request } from './words.ts'
 
 export interface DraftLine {
   qty: number

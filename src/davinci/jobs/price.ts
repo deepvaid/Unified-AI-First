@@ -3,7 +3,7 @@
 // passed over. Pure — see tests/davinci/goods.test.ts.
 
 import { productSaid, type ProductNamed } from './products.ts'
-import { CORRECTS, request } from './words.ts'
+import { CORRECTS, masked, request } from './words.ts'
 
 export interface PriceAsk {
   job: 'set-price'
@@ -115,7 +115,7 @@ const signOf = (said: string): string | undefined => /€|\beur/i.test(said) ? '
 
 /** What a sentence says of a price; null when it is about something else. */
 export function priceAsked(text: string): PriceRead | null {
-  const t = request(text)
+  const { t, back } = masked(request(text))
   if (NO_REQUEST.test(t)) return null
   for (const { says, way, soft } of SENTENCES) {
     const found = says.exec(t)?.groups
@@ -127,24 +127,22 @@ export function priceAsked(text: string): PriceRead | null {
     if (last) { phrase = last; beside = '' }
     const why = WHY.exec(beside)?.[0]
     let left = why && LIMITS.test(why) ? beside : beside.replace(WHY, '').trim()
-    if (!/["“]/.test(phrase)) {
-      // "10% off the Glide 350 for new customers", "sell a Glide 350 to Olivia for $429": not a price for everybody.
-      const some = FOR_SOME.exec(phrase)?.[1]
-      if (some && found.tail === undefined) { left = some; phrase = phrase.slice(0, phrase.length - some.length).replace(/[ ,]+$/, '') }
-      else if (some || (/^(?:sell|offer)\b/i.test(t) && / to \S/.test(phrase))) return null
-      // "10% off the Glide 350 until Sunday": the product stands last, and the time with it.
-      if (found.tail === undefined && !some) {
-        const reason = WHY.exec(phrase)?.[0]
-        if (reason && !LIMITS.test(reason)) phrase = phrase.slice(0, phrase.length - reason.length)
-        const when = WHEN.exec(phrase)?.[1]
-        if (when) { left = when; phrase = phrase.slice(0, phrase.length - when.length).replace(/[ ,]+$/, '') }
-      }
+    // "10% off the Glide 350 for new customers", "sell a Glide 350 to Olivia for $429": not a price for everybody.
+    const some = FOR_SOME.exec(phrase)?.[1]
+    if (some && found.tail === undefined) { left = some; phrase = phrase.slice(0, phrase.length - some.length).replace(/[ ,]+$/, '') }
+    else if (some || (/^(?:sell|offer)\b/i.test(t) && / to \S/.test(phrase))) return null
+    // "10% off the Glide 350 until Sunday": the product stands last, and the time with it.
+    if (found.tail === undefined && !some) {
+      const reason = WHY.exec(phrase)?.[0]
+      if (reason && !LIMITS.test(reason)) phrase = phrase.slice(0, phrase.length - reason.length)
+      const when = WHEN.exec(phrase)?.[1]
+      if (when) { left = when; phrase = phrase.slice(0, phrase.length - when.length).replace(/[ ,]+$/, '') }
     }
     if (NO_NAME_ALONE.test(phrase)) return null
-    if (!/^["“]/.test(phrase) && !EVERY_PRICE.test(phrase) && (NOT_A_PRODUCT.test(phrase) || (soft && (DOES_ELSE.test(phrase) || /^(?:an?|some|new|another) /i.test(phrase))))) return null
+    if (!EVERY_PRICE.test(phrase) && (NOT_A_PRODUCT.test(phrase) || (soft && (DOES_ELSE.test(phrase) || /^(?:an?|some|new|another) /i.test(phrase))))) return null
     // "Make it $10 off" is a discount, and of something else.
     if (/^(?:off|discount|less|more|or|worth|in|per (?:month|week|year|day|customer|order))\b/i.test(left) && !NOTHING.test(left)) return null
-    const product = productSaid(phrase)
+    const product = productSaid(back(phrase))
     const said = found.to ?? found.by ?? found.bare ?? ''
     const amount = found.half || /half/i.test(said) || /^halve/i.test(t) ? 50 : said ? value(said) : null
     const isShare = !!found.half || /%|percent|per cent|pct|half/i.test(said) || /^halve/i.test(t)
@@ -162,7 +160,7 @@ export function priceAsked(text: string): PriceRead | null {
     return {
       ask: {
         job: 'set-price', product, to: found.to === undefined ? null : amount,
-        ...(by ? { by } : {}), ...(way ? { way } : {}), ...(currency ? { currency } : {}), ...(unclear ? { unclear } : {}),
+        ...(by ? { by } : {}), ...(way ? { way } : {}), ...(currency ? { currency } : {}), ...(unclear ? { unclear: back(unclear) } : {}),
       },
       // "20% off" by itself may be about a coupon.
       sure: !soft && (product !== null || /\bprices?\b|\ba product\b/i.test(t)),

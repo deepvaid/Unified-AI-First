@@ -8,7 +8,7 @@ import { lookAsked, shownAsked, shownSaid, type LookAsk, type StoreAsk } from '.
 import { priceAnswered, priceAsked, priceSaid, type PriceAsk } from './price.ts'
 import { pickedFrom, productSaid } from './products.ts'
 import { reasonSaid, stockAsked, stockChanged, stockSaid, unitsAnswered, type StockAsk } from './stock.ts'
-import { COUNTS, isShort, plain, request } from './words.ts'
+import { COUNTS, isShort, masked, plain, request } from './words.ts'
 
 export type GoodsAsk = PriceAsk | StoreAsk | LookAsk | StockAsk | DraftAsk
 /** `sure`: it can only be this. Else it is when the shop has a product called that, and something else when it has not. */
@@ -94,16 +94,17 @@ function carriedOver(ask: GoodsAsk, next: string): string | null {
 
 /** "Put the Glide 350 at $429 and hide the Commuter Max": the first request, and the second. Null for one alone. */
 export function twoRequests(text: string, isOther: (text: string) => boolean): { first: string; next: string } | null {
-  if (/["“”]/.test(text)) return null
-  for (const at of text.matchAll(/(?:\s*[,;]\s*(?:(?:and|then|also)\s+)*|\s+(?:and|then|plus)\s+)(?:(?:then|also|please)\s+)*/gi)) {
-    const first = text.slice(0, at.index).trim()
-    const next = text.slice(at.index + at[0].length).trim().replace(/[.!]+$/, '')
+  const { t, back } = masked(text)
+  const both = (first: string, next: string) => ({ first: back(first), next: back(next[0]!.toUpperCase() + next.slice(1)) })
+  for (const at of t.matchAll(/(?:\s*[,;]\s*(?:(?:and|then|also)\s+)*|\s+(?:and|then|plus)\s+)(?:(?:then|also|please)\s+)*/gi)) {
+    const first = t.slice(0, at.index).trim()
+    const next = t.slice(at.index + at[0].length).trim().replace(/[.!]+$/, '')
     const ask = first && next ? goodsAsked(first)?.ask : undefined
     if (!ask || !isWhole(ask) || ('unclear' in ask && ask.unclear)) continue
     const second = goodsAsked(next)?.ask
-    if ((second && isWhole(second)) || isOther(next)) return { first, next: next[0]!.toUpperCase() + next.slice(1) }
+    if ((second && isWhole(second)) || isOther(back(next))) return both(first, next)
     const more = carriedOver(ask, next)
-    if (more) return { first, next: more }
+    if (more) return both(first, more)
   }
   return null
 }

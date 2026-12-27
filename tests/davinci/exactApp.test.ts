@@ -31,6 +31,36 @@ test('a price for one size is for that size, and every size is found by its own 
   }
 })
 
+test('a name copied from the Products list is that product, with every comma, dash and number in it', async () => {
+  const app = await open()
+  const kinds: Array<[say: (name: string) => string, isRight: (ask: Record<string, unknown>) => boolean]> = [
+    [(n) => `put the ${n} at $59`, (a) => a.job === 'set-price' && a.to === 59],
+    [(n) => `take 10% off the ${n}`, (a) => JSON.stringify(a.by) === '{"value":-10,"unit":"percent"}'],
+    [(n) => `hide the ${n} from the store`, (a) => a.job === 'set-shown' && a.shown === false && !a.where],
+    [(n) => `how many ${n} do we have in bondi`, (a) => a.job === 'find-product' && a.at === 'bondi'],
+    [(n) => `take 3 ${n} off in bondi, damaged`, (a) => a.way === 'off' && a.units === 3 && a.at === 'bondi' && a.reason === 'Damaged'],
+    [(n) => `add 5 ${n} to bondi`, (a) => a.way === 'add' && a.units === 5 && a.at === 'bondi'],
+    [(n) => `move 5 ${n} from bondi to texas`, (a) => a.job === 'move-stock' && a.units === 5 && a.from === 'bondi' && a.to === 'texas'],
+    [(n) => `set the stock of the ${n} in bondi to 40`, (a) => a.way === 'set' && a.units === 40 && a.at === 'bondi'],
+    [(n) => `make a draft order for olivia murphy with 2 ${n}`, (a) => a.job === 'new-draft' && a.customer === 'olivia murphy' && (a.lines as Array<{ qty: number }>).length === 1 && (a.lines as Array<{ qty: number }>)[0]!.qty === 2],
+  ]
+  // "Balance" is a product of one store, and in "take 10% off the balance" most likely not.
+  const names = [...new Set(app.commerce.products.map(({ name }) => name))].filter((name) => name !== 'Balance')
+  const plain = (name = '') => name.toLowerCase().replace(/’/g, '\'')
+  const wrong: string[] = []
+  for (const [say, isRight] of kinds) for (const name of names) {
+    const { route, next } = app.plan(say(name.toLowerCase()))
+    const ask = route?.lane === 'job' ? route.ask as unknown as Record<string, unknown> & { product?: { name?: string }; lines?: Array<{ name: string }> } : null
+    const said = ask?.lines?.[0]?.name ?? ask?.product?.name
+    if (!ask || next || ask.unclear || !isRight(ask) || plain(said) !== plain(name)) wrong.push(say(name.toLowerCase()))
+  }
+  assert.deepEqual(wrong, [])
+  // As an answer, and in the plural.
+  await app.say('Change a price')
+  assert.match((await app.say('Ceramic Brake Pads, Truck & SUV')).text, /^Ceramic Brake Pads, Truck & SUV costs/)
+  assert.match((await app.say('take 3 halocap light-up commuter helmets off in bondi, damaged')).text, /has only 1 of Halocap Light-Up Commuter Helmet, so I can’t take 3 off/)
+})
+
 test('the one that is chosen is the one that changes, whatever else has its name', async () => {
   const app = await open()
   // "Clear Focus" in Refill, beside a product called Clear Focus Refill.

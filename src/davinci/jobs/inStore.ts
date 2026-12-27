@@ -2,7 +2,7 @@
 // do we have?", "what does it cost?". Pure — see tests/davinci/goods.test.ts.
 
 import { productSaid, type ProductNamed } from './products.ts'
-import { COUNT, LATER, request } from './words.ts'
+import { COUNT, LATER, masked, request } from './words.ts'
 
 export interface StoreAsk {
   job: 'set-shown'
@@ -75,13 +75,11 @@ const AN_AMOUNT = new RegExp(`^(?:(?:${COUNT}|a few|some) \\S|[$€£] ?\\d|\\d+
 
 /** What a sentence says of a product's place in the store; null when it is about something else. */
 export function shownAsked(text: string): StoreRead | null {
-  let t = request(text)
+  const { t: whole, back: quoted } = masked(request(text))
+  let t = whole
   if (NO_REQUEST.test(t)) return null
-  let unclear: string | undefined
-  if (!/["“]/.test(t)) {
-    unclear = WHEN.exec(t)?.[1]
-    if (unclear) t = t.slice(0, t.length - unclear.length).replace(/[ ,]+$/, '')
-  }
+  let unclear = WHEN.exec(t)?.[1]
+  if (unclear) t = t.slice(0, t.length - unclear.length).replace(/[ ,]+$/, '')
   const again = / again$/i.test(t)
   if (!again) {
     const why = FOR_NOW.exec(t)?.[0]
@@ -100,16 +98,16 @@ export function shownAsked(text: string): StoreRead | null {
   const phrase = `${found.p!.trim()}${size ? ` in ${size}` : ''}`
   // "Take 3 off the Glide 350" is stock, "take 10% off" a price. "Remove all brass bells from Bondi" is for the caller, who knows the places.
   if ((AN_AMOUNT.test(phrase) && !/^(?:all|every|everything)\b/i.test(phrase)) || NO_STORE.test(w ?? '')) return null
-  if (!/^["“]/.test(phrase) && PART_OF_A_STORE.test(phrase.replace(/^(?:the |this |that )?(?:product|item) /i, ''))) return null
+  if (PART_OF_A_STORE.test(phrase.replace(/^(?:the |this |that )?(?:product|item) /i, ''))) return null
   // "Add a new item to my store", "sell a candle online": something the shop does not have yet.
   if ((!out && /^(?:an?|some|new|another|more) /i.test(phrase)) || /^(?:me|us|you|him|her)(?: |$)/i.test(phrase)) return null
   const where = w && !A_STORE.test(w) ? w.replace(/^(?:(?:in|at|on) )?(?:(?:the|my|our) )?/i, '').replace(/ (?:store|shop|channel|marketplace)$/i, '') : undefined
-  const product = productSaid(phrase)
+  const product = productSaid(quoted(phrase))
   const said = !!w || !!shows?.needsStore || !!hides?.draft || /\b(?:products?|items?)\b/i.test(phrase) || /\bpublished\b/i.test(t)
   return {
     ask: {
       job: 'set-shown', product, shown: !out,
-      ...(hides?.draft ? { draft: true as const } : {}), ...(where ? { where } : {}), ...(hides?.removes ? { removes: true as const } : {}), ...(unclear ? { unclear } : {}),
+      ...(hides?.draft ? { draft: true as const } : {}), ...(where ? { where } : {}), ...(hides?.removes ? { removes: true as const } : {}), ...(unclear ? { unclear: quoted(unclear) } : {}),
     },
     sure: said && product !== null,
   }
@@ -157,15 +155,15 @@ const NOT_A_NAME = /^(?:how|why|what|when|where|which|who|should|is|are|was|were
 
 /** A question about one product. It is one only when the shop has a product called that, which the caller knows. */
 export function lookAsked(text: string): LookAsk | null {
-  const t = request(text)
+  const { t, back } = masked(request(text))
   for (const [says, about] of LOOKS) {
     const found = says.exec(t)?.groups
     if (!found) continue
     const phrase = (found.p ?? 'it').replace(/^(?:any|some|all) /i, '').replace(new RegExp(` (?:in|on|at) ${STORE}$`, 'i'), '')
-    if (!/^["“]/.test(phrase) && (PART_OF_A_STORE.test(phrase) || NOT_A_NAME.test(phrase))) return null
-    const product = productSaid(phrase)
+    if (PART_OF_A_STORE.test(phrase) || NOT_A_NAME.test(phrase)) return null
+    const product = productSaid(back(phrase))
     if (!product || product.by === 'many') return null
-    return { job: 'find-product', product, about, ...(found.at ? { at: found.at.replace(/[“”]/g, '') } : {}) }
+    return { job: 'find-product', product, about, ...(found.at ? { at: back(found.at).replace(/[“”]/g, '') } : {}) }
   }
   return null
 }

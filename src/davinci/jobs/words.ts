@@ -70,3 +70,10 @@ export const isShort = (text: string, most = 9): boolean => text.split(/\s+/).le
 
 /** Puts right what was just said: "…, no wait, 12", "…, I mean SoHo". */
 export const CORRECTS = /^(?:(?:no|nope|wait|sorry|oops|actually|rather|or rather|i mean|i meant|make (?:it|that)|that should be)\b[ ,]*)+/i
+
+/** Quoted names stand still while a sentence is read: a name can have "from", a comma or a number in it. */
+export function masked(text: string): { t: string; back: (part: string) => string } {
+  const names: string[] = []
+  const t = text.replace(/[“"]([^“”"]+)[”"]/g, (_, name: string) => `NAME${String.fromCharCode(64 + names.push(name))}NAME`)
+  return { t, back: (part) => part.replace(/NAME([A-Z])NAME/g, (_, letter: string) => `“${names[letter.charCodeAt(0) - 65]}”`) }
+}

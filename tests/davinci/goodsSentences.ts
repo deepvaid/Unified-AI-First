@@ -343,6 +343,12 @@ export const SENTENCES: Record<string, Array<[said: string, read: string]>> = {
     ['move brass bells to bondi, 10 of them', 'maybe move 10 [brass bells] to bondi'],
     ['send glide 350 to bondi, 5 units', 'maybe move 5 [glide 350] to bondi'],
     ['move 2 hundred brass bells to bondi', 'move 200 [brass bells] to bondi'],
+    ['take 3 light-up commuter helmets off in bondi', 'maybe off 3 [light-up commuter helmets] at bondi'],
+    ['take 3 light-up commuter helmets off in bondi, damaged', 'maybe off 3 [light-up commuter helmets] at bondi: Damaged'],
+    ['add 5 10-inch inner tubes to bondi', 'maybe add 5 [10-inch inner tubes] at bondi'],
+    ['take 2 snap-on locks off in bondi - damaged', 'maybe off 2 [snap-on locks] at bondi: Damaged'],
+    ['take 3 brass bells off in main warehouse - fl, damaged', 'maybe off 3 [brass bells] at main warehouse - fl: Damaged'],
+    ['we received 20 10-inch inner tubes in florida', 'maybe add 20 [10-inch inner tubes] at florida: Received shipment'],
   ],
   'draft orders': [
     ['Make a draft order for Northside Tire', 'draft [Northside Tire]'],

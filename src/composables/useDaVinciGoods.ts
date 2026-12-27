@@ -97,6 +97,17 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const product = records.products.value.find((entry) => entry.id === Number(id))
     return product && thing(product, variants?.split(',').map(Number))
   }
+  /**
+   * A name the shop has, said in full, stands in quotes before anything is read: it can have a comma, a dash, a number or
+   * "all" in it ("Ceramic Brake Pads, Truck & SUV", "All-Weather Floor Mats"), as one copied from the Products list has.
+   */
+  function withNames(text: string): string {
+    if (/["“”]/.test(text)) return text
+    const names = [...new Set(records.products.value.map(({ name }) => name))].filter((name) => /[^\p{L}\p{N}]/u.test(name)).sort((a, b) => b.length - a.length)
+    if (!names.length) return text
+    const pattern = names.map((name) => `(${name.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/['’]/g, '[\'’]').replace(/×/g, '[×x]')).join('\\s+')})(?:e?s)?`).join('|')
+    return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, 'giu'), (_, ...found) => `“${names[found.findIndex((group) => group !== undefined)]}”`)
+  }
   const sellables = (products: Product[]): Sellable[] => products.map((product) => ({ id: product.id, name: product.name, sku: product.sku, stores: storeNames(product), variants: variantsOf(product).map(({ id, title, sku }) => ({ id, title, sku })) }))
   function called(name: string, products: Product[] = records.products.value): Thing[] {
     return productsCalled(name, sellables(products)).flatMap(({ id, variants }) => {
@@ -877,5 +888,5 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     }
   }
 
-  return { prepare, fits, isMisreadAsk, isProduct: (name: string) => called(name).length > 0, saidAs, confirm, undo, called, thing, fromKey, storeNames, variantsOf, currencyOf }
+  return { prepare, fits, isMisreadAsk, isProduct: (name: string) => called(name).length > 0, withNames, saidAs, confirm, undo, called, thing, fromKey, storeNames, variantsOf, currencyOf }
 }

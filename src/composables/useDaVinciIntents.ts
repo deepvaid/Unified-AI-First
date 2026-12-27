@@ -941,7 +941,9 @@ export function useDaVinciIntents() {
     if (slot.intent === 'job') {
       const said = slot.context.said ?? ''
       // What is asked next (a date after the discount) is asked about both together.
-      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, text, new Date(), slot.context.of?.split('|')))
+      const waiting = jobAsked(said, new Date()) ?? maybeJobAsked(said)
+      const answer = waiting && isGoods(waiting) ? jobs.withNames(text) : text
+      return doJob(slot.slot === 'off' ? `${said} ${text}` : said, answerJob(said, slot.slot, answer, new Date(), slot.context.of?.split('|')))
     }
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
@@ -1478,6 +1480,7 @@ export function useDaVinciIntents() {
     forAdvisor,
     isSurelyJob,
     isProduct: jobs.isProduct,
+    withNames: jobs.withNames,
     placeAnswer,
     productHandOver,
     tourAnswer,

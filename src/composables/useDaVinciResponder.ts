@@ -10,7 +10,7 @@ import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, inOwnDates, splitRequests } from '@/davinci/followOn'
-import { withoutUnsaid } from '@/davinci/jobs/goods'
+import { goodsAsked, withoutUnsaid } from '@/davinci/jobs/goods'
 import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
@@ -164,6 +164,12 @@ export function useDaVinciResponder() {
   /** What the answer on screen is about, when a short message after it can only be about the same. */
   const about = (): string | null => [...copilot.messages].reverse().find((message) => message.role === 'assistant')?.about ?? null
 
+  /** With the products it names in full in quotes, when it is about them: any other request goes on as it was said. */
+  function named(text: string): string {
+    const quoted = intents.withNames(text)
+    return quoted !== text && goodsAsked(quoted) ? quoted : text
+  }
+
   function plan(text: string): DvReplyPlan {
     // A reply that answers an open clarification (engine page, journey goal, yes/no) is a
     // conversational turn, not tool work. Anything else releases the slot and routes fresh.
@@ -173,7 +179,7 @@ export function useDaVinciResponder() {
     const atCard = intents.answerAtCard(text)
     if (atCard) return { lane: 'card', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 400, atCard }
 
-    const { first, next } = splitRequests(followOn(text, about(), intents.isProduct), routeContext.value)
+    const { first, next } = splitRequests(named(followOn(text, about(), intents.isProduct)), routeContext.value)
     return { ...planFor(first), next }
   }
 
@@ -378,7 +384,7 @@ export function useDaVinciResponder() {
       // skill: written out as something the rules still can't place, the advisor's own words stand.
       // An amount in it that nobody said is asked for instead.
       const said = copilot.messages.slice(-6).map((message) => message.text).join('\n')
-      const again = advice.request ? planFor(withoutUnsaid(inOwnDates(advice.request, text), `${said}\n${text}`)) : null
+      const again = advice.request ? planFor(named(withoutUnsaid(inOwnDates(advice.request, text), `${said}\n${text}`))) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn

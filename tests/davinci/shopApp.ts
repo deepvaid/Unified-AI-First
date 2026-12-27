@@ -68,7 +68,7 @@ export async function open({ account = '2000290', keep = false, trial = false }:
     const all = () => JSON.stringify([commerce.products, commerce.draftOrders, commerce.stocktakes, commerce.stockHistory])
     /** What a page asks of the plan: the router of a test has the pages without it. */
     const asks = (page: string, cloud?: string) => { router.getRoutes().find(({ name }) => name === page)!.meta.requires = cloud as never }
-    return { say, press, goTo, asks, trade: useTradeAccountsStore(), subscriptions: useSubscriptionsStore(), commerce, copilot, product, stock, all, rbac: useRbacStore(), channels: useSalesChannelsStore(), marketplaces: useMarketplacesStore(), context: useDaVinciContext() }
+    return { say, press, goTo, asks, plan: responder.plan, trade: useTradeAccountsStore(), subscriptions: useSubscriptionsStore(), commerce, copilot, product, stock, all, rbac: useRbacStore(), channels: useSalesChannelsStore(), marketplaces: useMarketplacesStore(), context: useDaVinciContext() }
   })
 }
 export type App = Awaited<ReturnType<typeof open>>

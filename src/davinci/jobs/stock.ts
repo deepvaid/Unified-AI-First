@@ -3,7 +3,7 @@
 // the first has to fit the catalogue, the others the shop's own locations. Pure — see tests/davinci/goods.test.ts.
 
 import { productSaid, type ProductNamed } from './products.ts'
-import { CORRECTS, COUNT, countOf, isShort, LATER, request } from './words.ts'
+import { CORRECTS, COUNT, countOf, isShort, LATER, masked, request } from './words.ts'
 
 export interface StockAsk {
   job: 'move-stock' | 'change-stock'
@@ -53,13 +53,6 @@ export function reasonSaid(text: string): string | undefined {
 const NOT_STOCK = /\b(?:orders?|parcels?|packages?|shipments?|campaigns?|journeys?|segments?|customers?|contacts?|subscribers?|people|users?|teammates?|emails?|messages?|tickets?|widgets?|charts?|dashboards?|reports?|coupons?|codes?|drafts?|carts?|lists?|folders?|tags?|collections?|categor(?:y|ies)|pages?|days?|weeks?|months?|hours?|minutes?|euros?|dollars?|percent|money|credits?|points|goals?|budgets?|plans?|accounts?|domains?|meetings?|sales|revenue|reviews?|photos?|pictures?|prices?|cart|wishlist|options?|variants?|sizes?|colou?rs?)\b/i
 const NO_REQUEST = /^(?:how|why|what|when|where|which|who|should|shall|is|are|am|was|were|do|does|did|has|if|whether|don't|do not|never|not|stop|undo|explain|tell me|show me|remind|suppose)\b/i
 
-/** Quoted names stand still while a sentence is read: a name can have "from", a comma or a number in it. */
-export function masked(text: string): { t: string; back: (part: string) => string } {
-  const names: string[] = []
-  const t = text.replace(/[“"]([^“”"]+)[”"]/g, (_, name: string) => `NAME${String.fromCharCode(64 + names.push(name))}NAME`)
-  return { t, back: (part) => part.replace(/NAME([A-Z])NAME/g, (_, letter: string) => `“${names[letter.charCodeAt(0) - 65]}”`) }
-}
-
 const MOVE = '(?:move|transfer|shift|relocate|reallocate)'
 /** Said of many things, and of stock when the product and the place are the shop's. */
 const CARRY = '(?:send|ship|bring|take|put|get|drive)'
@@ -97,7 +90,8 @@ function pieces(text: string): { rest: string; at?: string; reason?: string; why
   let rest = text
   let reason: string | undefined
   let why: string | undefined
-  const said = /(?:[,;:(–—-]+ ?| (?:because(?: of)?|since|as|due to|for being|for|cause|cos|but|except) )(.+?)\)?$/i.exec(rest)
+  // A hyphen in a name ("light-up helmets") or before a state ("Main Warehouse - FL") starts no reason.
+  const said = /(?: ?[,;:(–—]+ ?| - (?![a-z]{2}(?:$|[ ,]))| (?:because(?: of)?|since|as|due to|for being|for|cause|cos|but|except) )(.+?)\)?$/i.exec(rest)
   if (said) {
     const known = reasonSaid(said[1]!)
     if (known || !/^(?: ?(?:in|at|from|to) )/i.test(said[1]!)) {

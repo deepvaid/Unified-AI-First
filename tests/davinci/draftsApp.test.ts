@@ -114,7 +114,7 @@ test('what a draft cannot hold is said, and its total is the one that is saved',
   const each = await app.say('Make a draft order for Northside Tire with 4 cabin air filters at $15 each')
   assert.match(each.text, /Not in it: “\$15 each”\. A draft has the usual prices/)
   assert.match((await app.say('Make a draft order for Northside Tire with 12,000 cabin air filters')).text, /12,000 of Cabin Air Filter is more than one draft holds/)
-  assert.match((await app.say('Make a draft order for Northside Tire with 1.5 cabin air filters')).text, /can’t work out “1\.5 cabin air filters”/)
+  assert.match((await app.say('Make a draft order for Northside Tire with 1.5 cabin air filters')).text, /can’t work out “1\.5 Cabin Air Filter”/)
   assert.match((await app.say('Make a draft order for Northside Tire with 200 cabin air filters')).text, /There is not enough in stock: \d+ of Cabin Air Filter\./)
   const cents = await app.say('Make a draft order for olivia.murphy4@gmail.com with 5 “Halocap Urban Helmet - Matte Black”, 10% off')
   await app.press(cents)
