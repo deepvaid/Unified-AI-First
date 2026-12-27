@@ -146,7 +146,7 @@ function undoIt() {
             <span v-if="item.figure" class="dv-job-card__item-figure">{{ item.figure }}</span>
             <MpStatusChip v-for="entry in item.statuses" :key="entry.type" :status="entry.status" :type="entry.type" size="sm" />
           </span>
-          <v-icon v-if="item.act.kind !== 'answer'" size="16">chevron-right</v-icon>
+          <v-icon size="16">chevron-right</v-icon>
         </template>
       </MpListRow>
     </template>

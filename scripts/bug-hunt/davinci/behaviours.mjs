@@ -522,8 +522,69 @@ const CASES = {
     if (!/Press Change price/.test(answers.map((m) => m.text).join(' '))) bad(`“yes” was answered with ${answers.at(-1)?.text.slice(0, 80)}`)
     if ((await price()) !== '449.00') bad('“yes” changed the price')
     await page.getByRole('button', { name: 'Change price' }).last().click()
-    if (!(await until(() => said.some((line) => /costs \$429 now/.test(line)), 6000))) bad(`said: ${said.map((line) => line.slice(0, 60)).join(' | ')}`)
+    if (!(await until(() => said.some((line) => /now costs \$429/.test(line)), 6000))) bad(`said: ${said.map((line) => line.slice(0, 60)).join(' | ')}`)
     if ((await price()) !== '429.00') bad('the button did not change it')
+  },
+  'goods: the open product page takes over what Da Vinci changed, and its Save keeps it': async (page, bad) => {
+    const kept = (id) => store(page, 'commerce', (s, id) => { const p = s.products.find((p) => p.id === id); return { price: p.price, hidden: !!p.hiddenFromStorefront, versions: (p.detail?.variantsList ?? []).map((v) => v.price) } }, id)
+    const chat = page.locator('.copilot-drawer')
+    await drawer(page, '/commerce/2000290/products/3014/edit')
+    await ask(page, 'drawer', 'put it at $39')
+    await chat.getByRole('button', { name: 'Change price' }).last().click()
+    await settle(page, 900)
+    if (!/39\.00/.test(await page.locator('main').innerText())) bad('the page still shows the old price')
+    if (await chat.getByRole('button', { name: 'Open product' }).count()) bad('“Open product” is offered on that product’s own page')
+    await ask(page, 'drawer', 'hide it')
+    await chat.getByRole('button', { name: 'Hide product' }).last().click()
+    await settle(page, 900)
+    await store(page, 'copilot', (s) => s.close?.())
+    await page.getByLabel('Subtitle').first().fill('For the market')
+    await page.locator('main').getByRole('button', { name: /^Save/ }).first().click()
+    await settle(page, 1500)
+    const now = await kept(3014)
+    if (now.price !== '39.00' || !now.hidden || now.versions.some((price) => price !== '39.00')) bad(`after Save it is ${JSON.stringify(now)}`)
+    await drawer(page, '/commerce/2000290/products/3001/edit/wizard')
+    await ask(page, 'drawer', 'Put the Organic Cotton Tee at $45')
+    await chat.getByRole('button', { name: 'Change price' }).last().click()
+    await settle(page, 900)
+    const fields = await page.evaluate(() => [...document.querySelectorAll('.pw-part--price input')].map((el) => el.value))
+    if (!/45\.00/.test(await page.locator('main').innerText()) && !fields.some((value) => value === '45.00')) bad('the wizard still has the old price')
+  },
+  'goods: a row under “Which one is it?” is the answer, and the bubble says what was pressed': async (page, bad) => {
+    for (const [surface, at] of [['drawer', pathFor.page()], ['full', pathFor.full()], ['voice', pathFor.voice()]]) {
+      if (surface === 'drawer') await drawer(page, at)
+      else { await visit(page, at); await settle(page, 900) }
+      const before = page.url()
+      await ask(page, surface, 'Put the urban helmet at $59')
+      await page.locator('.dv-job-card__item').filter({ visible: true }).nth(1).click()
+      if (!(await until(() => page.getByRole('button', { name: 'Change price' }).filter({ visible: true }).count(), 6000))) { bad(`${surface}: the row did not answer`); continue }
+      if (!page.url().startsWith(before)) bad(`${surface}: it left for ${page.url()}`)
+      const card = await page.locator('.dv-job-card').filter({ visible: true }).last().innerText()
+      if (!/Sand/.test(card) || !/\$59/.test(card)) bad(`${surface}: the card is ${card.slice(0, 80)}`)
+      const bubbles = await page.evaluate(() => [...document.querySelectorAll('.dv-msg-user__bubble, .dvx__turn--user .dvx__msg')].filter((el) => el.offsetParent).map((el) => el.innerText))
+      if (bubbles.at(-1) !== 'Halocap Urban Helmet - Sand') bad(`${surface}: the bubble says “${bubbles.at(-1)}”`)
+    }
+  },
+  'goods: taken back, the card crosses out what does not count any more': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Put the Glide 350 at $429')
+    const card = page.locator('.copilot-drawer .dv-job-card').last()
+    await card.getByRole('button', { name: 'Change price' }).click()
+    await settle(page, 900)
+    await card.getByRole('button', { name: 'Undo' }).click()
+    await settle(page)
+    const now = await card.evaluate((el) => ({ big: el.querySelector('.dv-job-card__big').innerText, line: getComputedStyle(el.querySelector('.dv-job-card__big')).textDecorationLine, was: el.querySelector('.dv-job-card__was').innerText }))
+    if (now.big !== '$449' || now.was !== '$429' || now.line !== 'none') bad(`it shows ${JSON.stringify(now)}`)
+  },
+  'goods: a draft for a business is found by the business': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Make a draft order for Northside Tire with 4 cabin air filters')
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Save as draft' }).last().click()
+    await settle(page)
+    await visit(page, '/commerce/2000290/orders/drafts')
+    await page.locator('main').getByPlaceholder(/search/i).first().fill('Northside')
+    await settle(page, 900)
+    if (!(await page.locator('main tbody').innerText()).includes('Northside Tire & Brake')) bad('no draft of that business is found')
   },
   'today: where nothing can be counted, nothing is called clear': async (page, bad) => {
     await drawer(page, pathFor.page('2000292'))

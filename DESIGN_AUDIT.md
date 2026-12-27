@@ -6096,4 +6096,16 @@ The second set of merchant jobs: a price, a product's place in the store, stock,
 - **A marketplace lists what the product costs now** (`priceOf` in `listingsFor`): it kept the price the catalogue started with.
 - **"What needs my attention today?" where nothing can be counted** says so: the next setup step in a new account, the email
   campaigns for a person who sees neither orders nor tickets. The advisor is told never to call that clear.
+- **Nothing that was said is dropped.** A limit ("in store only", "max $480", "for new customers"), a second half ("5 to SoHo"), a
+  correction ("no, 12"), a time to come or a "not damaged" is acted on, offered next, or said back. A name with more than a name
+  in it goes to the advisor, and no button is offered that would lose the rest (`isMisread`).
+- **An open question takes "yes", "no", "both", "2" and more than it asked** ("in Bondi, they were stolen"). A new request that
+  names a product starts afresh: nothing of the unanswered one goes into it. Rows under "Which one is it?" are the answer (`JobAct`
+  of kind `answer`), and the person's bubble shows the words on what they pressed (`src/davinci/pressed.ts`).
+- **A button finds the same thing again.** A size's code in the product's own SKU is that size, not part of the name, and what
+  shares its name with another product is asked for by SKU (`saidAs`).
+- **Undo is exact.** A move keeps what both places had, a draft everything that is in it and when it was made. A stock change and its
+  Undo leave a count that waits as it was (`UNDONE` in `src/commerce/stocktake.ts`). Only the person who sent a request withdraws it.
+- **The product's page and its wizard take over a change made beside them** (price, status, hidden): Save wrote the old one back.
+- **A draft keeps the business it is for** (`DraftOrder.companyId`): the list shows and finds it, and its order goes to that shop.
 

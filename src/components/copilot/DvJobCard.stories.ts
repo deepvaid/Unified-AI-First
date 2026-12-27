@@ -138,6 +138,18 @@ export const Products: Story = {
   },
 }
 
+/** Under "Which one is it?": a row pressed is the answer, and nothing is opened. */
+export const WhichOne: Story = {
+  args: {
+    title: 'Products',
+    state: 'open',
+    items: [
+      { id: '1010', title: 'Halocap Urban Helmet - Matte Black', subtitle: '', figure: '$64.99', picture: { productId: 1010 }, statuses: [], act: { kind: 'answer', request: 'Put “Halocap Urban Helmet - Matte Black” at $59', productId: 1010 } },
+      { id: '1011', title: 'Halocap Urban Helmet - Sand', subtitle: '', figure: '$64.99', picture: { productId: 1011 }, statuses: [], act: { kind: 'answer', request: 'Put “Halocap Urban Helmet - Sand” at $59', productId: 1011 } },
+    ],
+  },
+}
+
 const glide = { name: 'Boltline Glide 350 Electric Scooter', productId: 1003, variant: 'SKU-10003' }
 const openGlide = { label: 'Open product', act: { kind: 'open-page' as const, routeName: 'ProductEdit' as const, params: { productId: '1003' } } }
 const editGlide = { kind: 'edit-product' as const, productId: 1003, name: glide.name, from: {}, to: {} }
@@ -166,7 +178,8 @@ export const FoundProduct: Story = {
 export const NewPrice: Story = {
   render: stack({ DvJobCard }, [
     { label: 'Before', args: newPrice },
-    { label: 'Done', args: { ...newPrice, state: 'done', result: 'Boltline Glide 350 Electric Scooter costs $429 now.', link: openGlide, undo: { kind: 'edit-product', day: '2026-12-26' } } },
+    { label: 'Done', args: { ...newPrice, state: 'done', result: 'Boltline Glide 350 Electric Scooter now costs $429.', link: openGlide, undo: { kind: 'edit-product', day: '2026-12-26' } } },
+    { label: 'Taken back: the price before it counts again', args: { ...newPrice, state: 'undone', result: 'Taken back: Boltline Glide 350 Electric Scooter costs $449.' } },
     {
       label: 'Two sizes',
       args: {
@@ -196,7 +209,7 @@ export const Stock: Story = {
       label: 'From one place to another',
       args: {
         title: 'Move stock', products: [{ ...glide, qty: 10 }], rows: [{ label: 'Main Warehouse - FL', was: '154', value: '144' }, { label: 'Retail Hub - TX', was: '0', value: '10' }],
-        button: { label: 'Move 10 units', does: 'confirm', act: { kind: 'move-stock', item: '', name: glide.name, units: 10, from: '', to: '' } }, state: 'open',
+        button: { label: 'Move 10 units', does: 'confirm', act: { kind: 'move-stock', item: '', name: glide.name, units: 10, from: '', to: '', was: { from: 154, to: 0 } } }, state: 'open',
       },
     },
     {
