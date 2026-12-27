@@ -300,9 +300,6 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   // "Hide the Glide 350", "what does it cost?": nothing else answers it, and the shop may have a product called that.
   const maybe = decision.lane === 'gemini' && !places.length ? maybeJobAsked(text) : null
   if (maybe) return { lane: 'job', ask: maybe }
-  // "Hide Daily Greens": "daily" is in the name of a product, and no chart by day is asked for.
-  const named = decision.lane === 'widget-hint' && !places.length ? maybeJobAsked(text) : null
-  if (named && 'product' in named && named.product?.by === 'name') return { lane: 'job', ask: named, orHint: true }
   if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
   // A size chart is a table on a product, not a chart to draw.
   if (decision.lane === 'widget-hint' && /\bsize charts?\b/i.test(text)) return { lane: 'navigate', places: ['products/size-charts'] }
@@ -311,6 +308,9 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
     const page = matchPlaces(text).map((place) => place.id)
     if (page.length === 1) return { lane: 'navigate', places: page }
   }
+  // "Hide Daily Greens": "daily" is in the name of a product, and no chart by day is asked for.
+  const named = decision.lane === 'widget-hint' ? maybeJobAsked(text) : null
+  if (named && 'product' in named && named.product?.by === 'name') return { lane: 'job', ask: named, orHint: true }
   return decision
 }
 

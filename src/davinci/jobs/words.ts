@@ -12,8 +12,8 @@ const ONES = 'one|two|three|four|five|six|seven|eight|nine'
 const TEENS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen'
 const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety'
 const UNDER_100 = `(?:(?:${TENS})(?:[- ](?:${ONES}))?|${TEENS}|${ONES})`
-const HUNDREDS = `(?:(?:a |${UNDER_100} )?hundred(?:(?: and)? ${UNDER_100})?)`
-const THOUSANDS = `(?:(?:a |${HUNDREDS} |${UNDER_100} )?thousand(?:,?(?: and)? (?:${HUNDREDS}|${UNDER_100}))?)`
+const HUNDREDS = `(?:(?:a |\\d{1,2} |${UNDER_100} )?hundred(?:(?: and)? ${UNDER_100})?)`
+const THOUSANDS = `(?:(?:a |\\d{1,3} |${HUNDREDS} |${UNDER_100} )?thousand(?:,?(?: and)? (?:${HUNDREDS}|${UNDER_100}))?)`
 const IS_MONEY = '(?= ?(?:dollars?|bucks|usd|percent|per cent|%))'
 /** "Twenty five", "a hundred and twenty", "two thousand": of more than one word. "Fifteen percent", "four twenty nine dollars": before an amount. */
 const IN_WORDS = new RegExp(`[“"][^“”"]*[”"]|\\b(?:(?:${ONES}) (?:(?:${TENS})(?:[- ](?:${ONES}))?|${TEENS})${IS_MONEY}|${THOUSANDS}|${HUNDREDS}|(?:${TENS})[- ](?:${ONES})|${UNDER_100}${IS_MONEY})\\b`, 'gi')
@@ -26,7 +26,7 @@ function inDigits(words: string): string {
   for (const word of said) {
     if (word === 'hundred') part = (part || 1) * 100
     else if (word === 'thousand') { total += (part || 1) * 1000; part = 0 }
-    else part += COUNTS[word]!
+    else part += COUNTS[word] ?? Number(word)
   }
   return String(total + part)
 }

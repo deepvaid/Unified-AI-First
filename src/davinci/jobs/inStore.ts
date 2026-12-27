@@ -158,7 +158,7 @@ export function lookAsked(text: string): LookAsk | null {
   for (const [says, about] of LOOKS) {
     const found = says.exec(t)?.groups
     if (!found) continue
-    const phrase = (found.p ?? 'it').replace(/^(?:any|some|all) /i, '').replace(new RegExp(` in ${STORE}$`, 'i'), '')
+    const phrase = (found.p ?? 'it').replace(/^(?:any|some|all) /i, '').replace(new RegExp(` (?:in|on|at) ${STORE}$`, 'i'), '')
     if (!/^["“]/.test(phrase) && (PART_OF_A_STORE.test(phrase) || NOT_A_NAME.test(phrase))) return null
     const product = productSaid(phrase)
     if (!product || product.by === 'many') return null

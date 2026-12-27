@@ -97,12 +97,12 @@ function pieces(text: string): { rest: string; at?: string; reason?: string; why
   let rest = text
   let reason: string | undefined
   let why: string | undefined
-  const said = /(?:[,;:(–—-]+ ?| (?:because(?: of)?|since|as|due to|for being|for|cause|cos) )(.+?)\)?$/i.exec(rest)
+  const said = /(?:[,;:(–—-]+ ?| (?:because(?: of)?|since|as|due to|for being|for|cause|cos|but|except) )(.+?)\)?$/i.exec(rest)
   if (said) {
     const known = reasonSaid(said[1]!)
     if (known || !/^(?: ?(?:in|at|from|to) )/i.test(said[1]!)) {
-      // "Damaged, and 2 in SoHo", "the delivery comes tomorrow": more than a reason.
-      const more = LATER.test(said[1]!) || /(?:^|\W)\d+ (?:more |units? |pieces? )?(?:in|at|from|to) \w|\b(?:but|except|also)\b/i.test(said[1]!)
+      // "Damaged, and 2 in SoHo", "2 were broken", "the delivery comes tomorrow": more than a reason.
+      const more = LATER.test(said[1]!) || /\d|\b(?:but|except|also)\b/i.test(said[1]!.replace(/\b(?:all|both|the) \d+\b/gi, ''))
       reason = more ? undefined : known
       why = said[1]!
       rest = rest.slice(0, said.index).trim()
@@ -121,7 +121,7 @@ function pieces(text: string): { rest: string; at?: string; reason?: string; why
   // "Add 20 to the brass bell in Bondi": the first is what they are added to.
   const [, what, where] = rest ? [] : /^(.+?) (?:in|at) (.+)$/i.exec(at ?? '') ?? []
   if (what) { rest = what; at = where }
-  rest = rest.replace(/(?:^| )(?:off|out|away|back)$/i, '').replace(new RegExp(`^(?:(?:off|out|away|of|${UNIT})(?= |$) ?)+`, 'i'), '').replace(/^(?:the )?(?:stock|inventory) (?:of|for) /i, '').trim()
+  rest = rest.replace(/(?:^| )(?:off|out|away|back)$/i, '').replace(new RegExp(`^(?:(?:off|out|away|of|${UNIT})(?= |$) ?)+`, 'i'), '').replace(/^(?:the )?(?:stock|inventory) (?:of|for) /i, '').replace(/ (?:stock|inventory)$/i, '').trim()
   return { rest, ...(at ? { at } : {}), ...(reason ? { reason } : {}), ...(why && !reason ? { why } : {}) }
 }
 
@@ -139,6 +139,9 @@ function besideMove(ask: StockAsk, tail: string): StockAsk {
   const instead = CORRECTS.test(tail) ? tail.replace(CORRECTS, '') : ''
   const right = instead && (stockChanged(instead, ask) ?? (isShort(instead, 4) && !/\d/.test(instead) ? { ...ask, [ask.to ? 'to' : 'from']: instead } : null))
   if (right) return right
+  // "Move brass bells to Bondi, 10 of them".
+  const units = ask.units === null ? unitsAnswered(tail) : null
+  if (units !== null) return { ...ask, units }
   const later = LATER.test(tail)
   return !later && EXPLAINS.test(tail) && !/\d|\b(?:but|except|only|not)\b/i.test(tail) ? ask : { ...ask, unclear: tail, ...(later ? { later: true as const } : {}) }
 }
@@ -187,8 +190,8 @@ export function stockAsked(text: string): StockRead | null {
   const about = new RegExp(`\\b${STOCK}\\b`, 'i').test(t)
 
   // ── How many there are now ──
-  let found = made(`(?:set|change|update|make|put|correct|adjust|fix) (?:the )?${STOCK}(?: levels?)?(?: (?:of|for|on) (?<p>.+?))? (?:to|at|=) (?<n>${COUNT})(?<tail>.*)`).exec(t)?.groups
-    ?? made(`(?:set|change|update|make|put|correct|adjust|fix) (?<p>.+?)(?:'s?)? ${STOCK}(?: (?<in>(?:in|at) .+?))? (?:to|at|=) (?<n>${COUNT})(?<tail>.*)`).exec(t)?.groups
+  let found = made(`(?:set|change|update|make|put|correct|adjust|fix) (?:the )?${STOCK}(?: levels?)?(?: (?:of|for|on) (?<p>.+?))?(?: from ${COUNT})? (?:to|at|=) (?<n>${COUNT})(?<tail>.*)`).exec(t)?.groups
+    ?? made(`(?:set|change|update|make|put|correct|adjust|fix) (?<p>.+?)(?:'s?)? ${STOCK}(?: (?<in>(?:in|at) .+?))?(?: from ${COUNT})? (?:to|at|=) (?<n>${COUNT})(?<tail>.*)`).exec(t)?.groups
   if (found) return change('set', `${found.p ?? ''} ${found.in ?? ''}${found.tail ?? ''}`.trim(), found.n, true)
   found = made(`(?:(?:we|i)(?:'ve| have)? (?:just )?)?count(?:ed)? (?<n>${COUNT}) (?<p>.+)`).exec(t)?.groups
   if (found) return change('set', found.p!, found.n, false, 'Recount')

@@ -47,12 +47,12 @@ const isWhole = (ask: GoodsAsk): boolean =>
         : ask.job === 'change-stock' ? ask.units !== null
           : ask.job === 'new-draft' && ask.lines.length > 0
 
-/** "… 5 to SoHo", "… and the Commuter Max by 5%": the second half says less, and means the same of what it leaves out. */
+/** "… 5 to SoHo", "… and the Commuter Max by 5%": the second half says less, and means the same of what it leaves out. Without quotes: a third half is found in it again. */
 function carriedOver(ask: GoodsAsk, next: string): string | null {
   const t = request(next).replace(/^(?:(?:and|also|then|another) )+/i, '')
   if (ask.job === 'set-price' && ask.way) {
     const more = priceAsked(`${ask.way === 'up' ? 'raise' : 'lower'} ${t}`)?.ask
-    return more?.product?.by === 'name' && more.by && !more.unclear ? priceSaid(more, more.product.name) : null
+    return more?.product?.by === 'name' && more.by && !more.unclear ? priceSaid(more, more.product.name).replace(/[“”]/g, '') : null
   }
   if ((ask.job !== 'move-stock' && ask.job !== 'change-stock') || ask.product?.by !== 'name' || !/^\d|^\w+ (?:more )?(?:to|into|from|in|at) /i.test(t)) return null
   const [, count, place] = /^(\S+)(?: more)?(?: (?:off|out|units?))* ((?:to|into|from|in|at) .+)$/i.exec(t) ?? []
@@ -60,7 +60,7 @@ function carriedOver(ask: GoodsAsk, next: string): string | null {
   if (units === null) return null
   const said = ask.job === 'change-stock' ? place!.replace(/^(?:to|into) /i, 'in ') : place!
   const more = stockChanged(said, { ...ask, units })
-  return more && stockSaid({ ...more, also: undefined, unclear: undefined }, ask.product.name)
+  return more && stockSaid({ ...more, also: undefined, unclear: undefined }, ask.product.name).replace(/[“”]/g, '')
 }
 
 /** "Put the Glide 350 at $429 and hide the Commuter Max": the first request, and the second. Null for one alone. */

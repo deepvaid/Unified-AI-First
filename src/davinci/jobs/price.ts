@@ -120,8 +120,11 @@ export function priceAsked(text: string): PriceRead | null {
   for (const { says, way, soft } of SENTENCES) {
     const found = says.exec(t)?.groups
     if (!found) continue
-    let phrase = (found.p ?? found.q ?? found.r ?? '').replace(ON_SALE, '').replace(/^(it|this|that|them) back$/i, '$1').trim()
-    const beside = (found.tail ?? '').replace(/^[ ,:;–—-]+/, '').trim()
+    let phrase = (found.p ?? found.q ?? found.r ?? '').replace(ON_SALE, '').replace(/ back$/i, '').trim()
+    let beside = (found.tail ?? '').replace(/^[ ,:;–—-]+/, '').trim()
+    // "Put the price up by 5% on the Glide 350".
+    const last = phrase ? undefined : /^(?:of|on|for) (.+)$/i.exec(beside)?.[1]
+    if (last) { phrase = last; beside = '' }
     const why = WHY.exec(beside)?.[0]
     let left = why && LIMITS.test(why) ? beside : beside.replace(WHY, '').trim()
     if (!/["“]/.test(phrase)) {

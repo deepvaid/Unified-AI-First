@@ -243,7 +243,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function soldOn(product: Product): string[] {
     // Without a store of its own, a product is in the shop's own web store, as its form says.
     const stores = [...product.salesChannelNames, ...storeNames(product)]
-    const home = stores.some((name) => !/^(?:amazon|e-?bay|walmart|tiktok|temu|pos)\b/i.test(name)) || product.channelIds?.length ? [] : [channels.webStoreChannels(accountId())[0]?.name ?? 'Online Store']
+    const home = stores.some((name) => !/^(?:amazon|e-?bay|walmart|tiktok|temu|pos)\b/i.test(name)) || product.channelIds?.length ? [] : [(records.own.value && channels.webStoreChannels(accountId())[0]?.name) || 'Online Store']
     return [...new Set([...home, ...stores, ...marketplaces(product).map(({ name }) => name)])]
   }
   /** Subscriptions that send it, or renew as it: a starter kit renews as its refill. */
