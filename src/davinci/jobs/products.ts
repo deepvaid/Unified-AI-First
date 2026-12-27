@@ -158,6 +158,12 @@ export function pickedFrom<T extends { name: string }>(said: string, listed: rea
   })
 }
 
+/** The words of a name that were said: "brass bells", of the Village Brass Handlebar Bell. */
+export function sharedWords(name: string, said: string): string[] {
+  const words = wordsIn(said)
+  return inOrder(name).filter((word) => (word.length > 2 || /\d/.test(word)) && !SMALL.test(word) && has(words, word))
+}
+
 /** The products that share most words with a name that fits none: "did you mean". */
 export function closest(said: string, list: readonly Sellable[], most = 3): number[] {
   const words = inOrder(said).filter((word) => !SMALL.test(word) && word.length > 1)

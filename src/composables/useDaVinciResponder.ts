@@ -381,9 +381,11 @@ export function useDaVinciResponder() {
       // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
       // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
       // skill: written out as something the rules still can't place, the advisor's own words stand.
-      // An amount in it that nobody said is asked for instead.
-      const said = copilot.messages.slice(-6).map((message) => message.text).join('\n')
-      const again = advice.request ? planFor(named(withoutUnsaid(inOwnDates(advice.request, text), `${said}\n${text}`))) : null
+      // An amount or a product in it that nobody named is asked for instead.
+      const talk = [...copilot.messages.slice(-6).map((message) => message.text), text].join('\n')
+      const own = advice.request ? intents.inOwnWords(withoutUnsaid(inOwnDates(advice.request, text), talk), text, talk) : null
+      if (own && typeof own !== 'string') return fromIntentResult({ ...own, steps: replyPlan.steps })
+      const again = own ? planFor(named(own)) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn

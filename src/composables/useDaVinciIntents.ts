@@ -1481,6 +1481,7 @@ export function useDaVinciIntents() {
     isSurelyJob,
     isProduct: jobs.isProduct,
     withNames: jobs.withNames,
+    inOwnWords: jobs.inOwnWords,
     placeAnswer,
     productHandOver,
     tourAnswer,

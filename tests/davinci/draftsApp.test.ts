@@ -139,6 +139,16 @@ test('the advisor puts a request in other words, and never an amount of its own'
   assert.match((await app.say('could you make the glide thing somewhat cheaper for people')).text, /Glide 350 Electric Scooter costs \$449\. What should it cost\?/)
   writes('Put the Glide 350 at $429')
   assert.match((await app.say('el glide a 429 dólares por favor')).text, /goes from \$449 to \$429/)
+  // Another product, or a place, that nobody named: their own words are looked up, or it is asked.
+  writes('Move 12 units of Village Tyre Sealant from Florida to Bondi')
+  assert.match((await app.say('bondi could use some more brass bells from florida, say a dozen')).text, /^12 units of Village Brass Handlebar Bell go from Main Warehouse - FL to Bondi Junction/)
+  writes('Take 3 units of the Village Tyre Sealant off the stock in Bondi, damaged')
+  assert.match((await app.say('las campanas en bondi, 3 se rompieron')).text, /^Do you mean Village Tyre Sealant 250ml\?$/)
+  assert.match((await app.say('no')).text, /What is it called, then\?/)
+  writes('Move 10 Glide 350 from Chadstone to Bondi')
+  assert.match((await app.say('get ten more of the glide over to bondi')).text, /from Main Warehouse - FL to Bondi Junction\. You didn’t say from where/)
+  writes('Make a draft order for Northside Tire with 4 cabin air filters')
+  assert.match((await app.say('write up another four cabin filters for that tyre shop')).text, /^Who is it for\?/)
   // It can only be a price, and more is in the name than a name: the app says so itself when the advisor has no better words.
   writes('')
   assert.match((await app.say('put the glide 350 for each of them at $429')).text, /can’t work out “glide 350 for each of them”/)

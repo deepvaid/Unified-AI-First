@@ -5,10 +5,10 @@ import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { useStockApproval } from '@/composables/useStockApproval'
 import type { JobAct, JobCardProps, JobItem, JobRow } from '@/davinci/jobs/card'
 import type { DraftAsk } from '@/davinci/jobs/draftOrder'
-import { goodsSaid, type GoodsAsk } from '@/davinci/jobs/goods'
+import { draftSaid, goodsAsked, goodsSaid, type GoodsAsk } from '@/davinci/jobs/goods'
 import type { LookAsk, StoreAsk } from '@/davinci/jobs/inStore'
 import type { PriceAsk } from '@/davinci/jobs/price'
-import { closest, isMisread, notInName, pickedFrom, productSaid, productsCalled, variantsCalled, type ProductNamed, type Sellable } from '@/davinci/jobs/products'
+import { closest, isMisread, notInName, pickedFrom, productSaid, productsCalled, sharedWords, variantsCalled, type ProductNamed, type Sellable } from '@/davinci/jobs/products'
 import { placesCalled, type StockAsk, type StockPlace } from '@/davinci/jobs/stock'
 import { LOW_STOCK_THRESHOLD } from '@/davinci/today'
 import { ADD_REASONS, heldBy, isAdjustment, reasonsFor, unitsOff } from '@/commerce/stockAdjustment'
@@ -237,6 +237,40 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const [near] = closest(ask.product.name, list)
     const first = list.find(({ id }) => id === near)
     return !!first && isMisread(ask.product.name, first) && (ask.job === 'find-product' || !('units' in ask) || settled(ask) === ask)
+  }
+
+  /**
+   * A request the advisor wrote out, about what the merchant named. The advisor knows some of the shop's products, and puts
+   * one of those where it does not know "brass bells": then the merchant's own words are looked up, and else it is asked.
+   * `talk`: the conversation it stands in, with the message itself (`said`).
+   */
+  function inOwnWords(text: string, said: string, talk: string): string | DvIntentResult {
+    const ask = goodsAsked(text)?.ask
+    if (!ask) return text
+    // Two to four words in a row, or one that is long enough to name something.
+    const words = said.split(/[^\p{L}\p{N}'’-]+/u).filter(Boolean)
+    const runs = [4, 3, 2, 1].flatMap((size) => words.slice(0, words.length - size + 1).map((_, i) => words.slice(i, i + size).join(' ')).filter((run) => size > 1 || run.length > 4))
+    const isPlaceSaid = (place: string) => { const [one] = placesCalled(place, allPlaces()); return !one || sharedWords(place, talk).length > 0 || runs.some((run) => placesCalled(run, allPlaces()).some(({ id }) => id === one.id)) }
+    const theirs = (written: string): string | undefined => {
+      const shared = sharedWords(written, talk).join(' ')
+      const [is, ...others] = called(written)
+      // Not in the shop, or named by words that are of that one and no other: "glide", and not "Village", which half the shop is called.
+      if (shared && (!is || others.length || called(shared).length === 1)) return written
+      const some = shared ? called(shared).length : 0
+      return some && some <= SHOWN ? shared : runs.find((run) => !placesCalled(run, allPlaces()).length && called(run).length > 0)
+    }
+    if (ask.job === 'new-draft') {
+      const lines = ask.lines.flatMap((line) => { const name = theirs(line.name); return name ? [{ ...line, name }] : [] })
+      const customer = ask.customer && sharedWords(ask.customer, talk).length ? ask.customer : null
+      return customer === ask.customer && lines.every(({ name }, i) => name === ask.lines[i]!.name) && lines.length === ask.lines.length ? text : draftSaid({ ...ask, customer, lines })
+    }
+    const known = ask.job === 'move-stock' || ask.job === 'change-stock'
+      ? { ...ask, ...(ask.from && !isPlaceSaid(ask.from) ? { from: undefined } : {}), ...(ask.to && !isPlaceSaid(ask.to) ? { to: undefined } : {}), ...(ask.at && !isPlaceSaid(ask.at) ? { at: undefined } : {}) } : ask
+    if (ask.product?.by !== 'name') return text
+    const name = theirs(ask.product.name)
+    if (name) return name === ask.product.name && JSON.stringify(known) === JSON.stringify(ask) ? text : goodsSaid(known, name)
+    const [meant] = called(ask.product.name)
+    return meant ? waitFor('product', goodsSaid(known, null), say(`Do you mean ${meant.name}?`, { quickReplies: [chip(meant.name, goodsSaid(known, saidAs(meant)), 'package')] }), [meant.key]) : text
   }
 
   /** Whether a request that was not sure to be about a product names one, or is about the one just shown. */
@@ -888,5 +922,5 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     }
   }
 
-  return { prepare, fits, isMisreadAsk, isProduct: (name: string) => called(name).length > 0, withNames, saidAs, confirm, undo, called, thing, fromKey, storeNames, variantsOf, currencyOf }
+  return { prepare, fits, isMisreadAsk, isProduct: (name: string) => called(name).length > 0, withNames, inOwnWords, saidAs, confirm, undo, called, thing, fromKey, storeNames, variantsOf, currencyOf }
 }

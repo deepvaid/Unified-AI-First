@@ -117,6 +117,11 @@ test('several that fit are listed, and the answer picks one of them', async () =
   // "Yes" is the one that was offered.
   assert.match((await app.say('put the boltline glide 350 scoter at 429')).text, /Did you mean Boltline Glide 350 Electric Scooter\?/)
   assert.match((await app.say('yes')).text, /Glide 350 Electric Scooter goes from \$449 to \$429/)
+  // "No" is another one, and "never mind" none.
+  await app.say('put the boltline glide 350 scoter at 429')
+  assert.match((await app.say('no')).text, /What is it called, then\?/)
+  await app.say('put the boltline glide 350 scoter at 429')
+  assert.match((await app.say('never mind')).text, /Nothing was changed/)
 })
 
 test('hidden, shown again and unpublished: what shoppers see, and nothing else of the product', async () => {

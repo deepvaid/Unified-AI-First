@@ -9,6 +9,7 @@ import type { JourneyGoal } from '../composables/useJourneyGenerator.ts'
 import { isAffirmation, isDecline } from './phrases.ts'
 import { classifyIntent, isQuestion, type DvIntentKind } from './promptRouting.ts'
 import { answerJob } from './jobs/ask.ts'
+import { saysAnother } from './jobs/goods.ts'
 import { segmentSpecFor } from './segmentRequest.ts'
 
 export interface PendingSlot {
@@ -116,7 +117,8 @@ export function slotVerdict(slot: PendingSlot, text: string): SlotVerdict {
   const t = text.trim()
   if (!t || ASKS_FOR_WIDGET.test(t)) return 'unrelated'
   if (slot.intent === 'journey' || slot.intent === 'engine' || slot.intent === 'segment' || slot.intent === 'job') {
-    if (isDecline(t)) return 'decline'
+    const isOffer = slot.intent === 'job' && !!slot.context.of && /^(?:product|line:\d+)$/.test(slot.slot)
+    if (isDecline(t) && !(isOffer && saysAnother(t))) return 'decline'
   }
   if (slot.intent === 'journey' && slot.slot === 'open') return isAffirmation(t) ? 'answer' : 'unrelated'
   // "How many carts were abandoned?" contains a goal word but asks something else.

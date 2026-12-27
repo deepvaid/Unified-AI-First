@@ -47,6 +47,7 @@ function numbersSaid(text: string): Set<number> {
   if (/\bdozen\b/.test(t)) said.push(6, 12, 24, 36)
   if (/\bcouple\b/.test(t)) said.push(2)
   if (/\b(?:half|halve)\b/.test(t)) said.push(50)
+  for (const [word, share] of [['tenth', 10], ['fifth', 20], ['quarter', 25], ['third', 33]] as const) if (new RegExp(`\\b${word}\\b`).test(t)) said.push(share)
   return new Set(said)
 }
 /**
@@ -160,6 +161,8 @@ export function goodsAnswered(said: string, slot: string, answer: string, of: re
     // "Hide the second one", of those listed.
     return own.product?.by === 'shown' && own.product.nth && of.length ? { ...own, product: { ...own.product, among: [...of] } } : null
   }
+  // "Put the Glide 350 at $429", said to "Who is it for?": nobody is called that.
+  if (slot === 'customer' && ASKS_ELSE.test(t)) return null
   // "In Bondi, they were stolen": the answer, and more.
   const more = isShort(t, 14) ? withMoreSaid(ask, slot, t) : null
   if (more) return more
@@ -168,6 +171,9 @@ export function goodsAnswered(said: string, slot: string, answer: string, of: re
 }
 
 const saidAlone = (text: string): string => plain(text).replace(/[\s.!?,]+$/, '').replace(/,/g, '')
+
+/** "No", said to a product that was offered: another one is meant, and nothing is dropped. */
+export const saysAnother = (text: string): boolean => NO.test(saidAlone(text))
 
 /** "Yes", "no" and "both", said to "Did you mean …?" and "Which one is it?". */
 function ofThose(ask: GoodsAsk, slot: string, t: string, of: readonly string[]): GoodsAsk | null {
