@@ -10,7 +10,8 @@ import type { LookAsk, StoreAsk } from '@/davinci/jobs/inStore'
 import type { PriceAsk } from '@/davinci/jobs/price'
 import { closest, pickedFrom, productsCalled, type ProductNamed, type Sellable } from '@/davinci/jobs/products'
 import { placesCalled, type StockAsk, type StockPlace } from '@/davinci/jobs/stock'
-import { heldBy, reasonsFor } from '@/commerce/stockAdjustment'
+import { LOW_STOCK_THRESHOLD } from '@/davinci/today'
+import { ADD_REASONS, heldBy, isAdjustment, reasonsFor, unitsOff } from '@/commerce/stockAdjustment'
 import { standsAs, type ProductChange } from '@/commerce/productChange'
 import { totalUnits, type InventoryItem } from '@/commerce/stocktake'
 import { CATALOGUE } from '@/business/catalogue'
@@ -398,7 +399,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     return show(reply, {
       title: name,
       subtitle: product.sku,
-      statuses: [{ status: total ? (total < 20 ? 'Low Stock' : 'In Stock') : 'Out of Stock', type: 'stock' }, ...(state ? [{ status: state === 'Draft' ? 'Draft' : 'Hidden', type: 'general' as const }] : [])],
+      statuses: [{ status: total ? (total < LOW_STOCK_THRESHOLD ? 'Low Stock' : 'In Stock') : 'Out of Stock', type: 'stock' }, ...(state ? [{ status: state === 'Draft' ? 'Draft' : 'Hidden', type: 'general' as const }] : [])],
       rows: [
         { label: 'Price', value: price },
         { label: 'In stock', value: total.toLocaleString('en-US') },
@@ -451,7 +452,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     if (rows.length === 1) return { row: only, name: it.variants || variantsOf(it.product).length < 2 ? it.name : it.product.name, product: it.product, ...(also ? { also } : {}) }
     const things = rows.map((entry) => thing(it.product, [Number(/:(\d+)$/.exec(entry.id)?.[1])]))
     const some = rows.slice(0, SHOWN)
-    return { answer: waitFor('product', again(null), say(`${it.name} comes in ${rows.length} versions, each counted on its own. Which one is it?${rows.length > SHOWN ? ' For example “Navy, M”.'.replace('Navy, M', variantTitle(rows[0]!)) : ''}`, {
+    return { answer: waitFor('product', again(null), say(`${it.name} comes in ${rows.length} versions, each counted on its own. Which one is it?${rows.length > SHOWN ? ` For example “${variantTitle(rows[0]!)}”.` : ''}`, {
       quickReplies: some.map((entry, i) => chip(variantTitle(entry), again(things[i]!.name), 'package')),
     }), things.map(({ key }) => key)) }
   }
@@ -465,9 +466,11 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const reply = places.length ? `${places.length} places match “${said}”. Which one is it?` : `I don’t know a place called “${said}”. Which one is it?`
     return { answer: waitFor(slot, again(''), say(reply, { quickReplies: offer.map(({ name }) => chip(name, again(name), 'map-pin')) })) }
   }
+  /** What the item is in the middle of there: whoever may change it anyway hears of it first, as on the Inventory page. */
   const heldNote = (entry: InventoryItem, at: string): string | null => {
     const take = heldBy(commerce.stocktakes, entry.id, at)
-    return take && take.kind !== 'adjustment' ? `It is being counted at ${placeName(at)} right now.` : null
+    if (!take) return null
+    return isAdjustment(take) ? `${take.submitted?.by ?? 'Somebody'} asked to take ${unitsOff(take).toLocaleString('en-US')} off at ${placeName(at)}, and that still waits for approval.` : `It is being counted at ${placeName(at)} right now.`
   }
   const stockPicture = (entry: InventoryItem, product?: Product) => ({ name: product?.name ?? entry.name, sku: entry.sku, ...(product ? { productId: product.id } : {}), variant: product && variantsOf(product).length > 1 ? variantTitle(entry) : entry.sku, ...(product && variantsOf(product).length > 1 ? { variantTitle: variantTitle(entry) } : {}) })
 
@@ -496,7 +499,8 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       from = place.place
     }
     const known = { ...(to ? { to: to.name } : {}), ...(from ? { from: from.name } : {}) }
-    if (!to) return waitFor('to', full({ ...known, to: undefined }), say(`Where should ${ask.units === null ? name : `${ask.units === 'all' ? 'they' : units(ask.units)} of ${name}`} go?`.replace('they of', 'all of'), { quickReplies: places.filter(({ id }) => id !== from?.id).slice(0, SHOWN).map((place) => chip(place.name, full({ ...known, to: place.name }), 'map-pin')) }))
+    const these = ask.units === null ? name : `${ask.units === 'all' ? 'all' : units(ask.units)} of ${name}`
+    if (!to) return waitFor('to', full({ ...known, to: undefined }), say(`Where should ${these} go?`, { quickReplies: places.filter(({ id }) => id !== from?.id).slice(0, SHOWN).map((place) => chip(place.name, full({ ...known, to: place.name }), 'map-pin')) }))
     // Where the page's own form starts from: its usual place, while there is enough; else where most of it is.
     const wanted = typeof ask.units === 'number' ? ask.units : 1
     const others = Object.keys(item.stockByLocation).filter((id) => id !== to!.id).sort((a, b) => have(b) - have(a))
@@ -571,10 +575,11 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const asks = change < 0 && !allowed
     const waiting = heldBy(commerce.stocktakes, item.id, at)
     if (asks && waiting) return say(`${name} is already ${waiting.kind === 'adjustment' ? 'waiting for approval' : 'being counted'} at ${place}, so nothing more can come off there until that is closed.`)
-    const reasons = reasonsFor(change)
+    // While its figures have to stand, whoever cannot approve only books in what arrives.
+    const reasons = waiting && !allowed ? [...ADD_REASONS] : reasonsFor(change)
     const reasonFits = ask.reason && reasons.includes(ask.reason)
     if ((ask.reason && !reasonFits) || ask.unclear || (!ask.reason && !allowed)) {
-      const why = ask.unclear ? `“${ask.unclear}” isn’t one of the reasons I can write down. Which fits best?` : ask.reason ? `“${ask.reason}” doesn’t fit ${change < 0 ? 'taking stock off' : 'adding stock'}. What is the reason?` : `Why ${change < 0 ? 'do they come off' : 'are they added'}?`
+      const why = ask.unclear ? `“${ask.unclear}” isn’t one of the reasons I can write down. Which fits best?` : ask.reason ? `“${ask.reason}” doesn’t fit ${change < 0 ? 'taking stock off' : waiting ? 'here while it is being counted' : 'adding stock'}. What is the reason?` : `Why ${change < 0 ? 'do they come off' : 'are they added'}?`
       return waitFor('reason', full({ at: place, reason: undefined }), say(why, { quickReplies: reasons.map((reason) => chip(reason, full({ at: place, reason }), 'clipboard-list')) }))
     }
     const reason = ask.reason ?? (way === 'set' ? 'Recount' : 'Correction')

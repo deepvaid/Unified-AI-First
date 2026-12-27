@@ -88,9 +88,9 @@ export function useDaVinciDrafts({ accountId, records, may, say, show, waitFor, 
   // ── What is in it ──────────────────────────────────────────────────────────
 
   interface Line { thing: Thing; qty: number; price: number; one?: true }
-  /** What the buyer's business pays less on its store's prices, in percent. */
+  /** What the buyer's business pays less on its store's prices, in percent. Nothing once nobody there has access any more. */
   function tradePercent(buyer: Buyer): number {
-    const channel = buyer.company && channels.channels.find(({ id }) => id === buyer.company!.channelId)
+    const channel = buyer.company && buyer.email && channels.channels.find(({ id }) => id === buyer.company!.channelId)
     return channel ? tradeDiscountFor(useProductExtrasStore().pricingConfigurations, { id: channel.id, name: channel.name }, buyer.company!.customerGroup, localMinuteKey(Date.now())) : 0
   }
   const catalogOf = (buyer: Buyer): Product[] => (buyer.company ? records.products.value.filter(({ channelIds }) => channelIds?.includes(buyer.company!.channelId)) : records.products.value).filter(({ purchaseOption }) => purchaseOption !== 'subscription')
@@ -168,9 +168,12 @@ export function useDaVinciDrafts({ accountId, records, may, say, show, waitFor, 
       }))
     }
     const found: Line[] = []
+    /** What each line turned out to be: kept when a later one has to be asked about. */
+    const named = lines.map(({ name }) => name)
     for (const [i, line] of lines.entries()) {
-      const at = lineOf(line, products, percent, (name) => again({ customer: sure, again: undefined, lines: lines.map((other, j) => ({ qty: other.qty, name: j === i ? name : found[j]?.thing.name ?? other.name })) }), `line:${i}`, store.replace(/ ?\(demo\)/i, ''))
+      const at = lineOf(line, products, percent, (name) => again({ customer: sure, again: undefined, lines: lines.map(({ qty }, j) => ({ qty, name: j === i ? name : named[j]! })) }), `line:${i}`, store.replace(/ ?\(demo\)/i, ''))
       if ('answer' in at) return at.answer
+      named[i] = at.thing.name
       const same = found.find(({ thing }) => thing.key === at.thing.key)
       if (same) same.qty += at.qty
       else found.push(at)
@@ -204,11 +207,12 @@ export function useDaVinciDrafts({ accountId, records, may, say, show, waitFor, 
       ...(percent ? [`They pay the ${buyer.company!.customerGroup} price, ${percent}% less.`] : []),
       ...(ones.length ? [`You gave no number for ${listed(ones.map(({ thing }) => thing.name))}, so it is 1.`] : []),
       ...(short.length ? [`There is not enough of ${listed(short.map(({ thing }) => thing.name))} in stock.`] : []),
+      ...(buyer.company && !buyer.email ? ['Nobody there has a business account any more, so it has the usual prices and no buyer.'] : []),
       ...(buyer.address ? [] : ['There is no address yet: add it on the draft.']),
     ]
     closeOlder((act) => act.kind === 'new-draft' && act.input.email === buyer.email && act.input.customer === buyer.name)
-    const person = buyer.company ? `${buyer.name} · ${buyer.email}` : buyer.email
-    return show(`Here is the draft order for ${who}: ${count} ${count === 1 ? 'item' : 'items'}, ${money(total, currency)} with shipping. ${[...notes, 'Check it, then press Save as draft. Nothing is sent to them.'].join(' ')}`, {
+    const person = buyer.company ? [buyer.name === who ? '' : buyer.name, buyer.email].filter(Boolean).join(' · ') : buyer.email
+    return show(`Here is the draft order for ${who}: ${count} ${count === 1 ? 'item' : 'items'}, ${money(total, currency)} with ${rate ? '' : 'free '}shipping. ${[...notes, 'Check it, then press Save as draft. Nothing is sent to them.'].join(' ')}`, {
       title: `Draft order for ${who}`,
       subtitle: person,
       total: money(total, currency),
