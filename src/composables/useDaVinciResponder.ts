@@ -374,7 +374,6 @@ export function useDaVinciResponder() {
     if (replyPlan.route?.lane === 'navigate' && replyPlan.route.places[0] === STORE_MAKER_PLACE) useStoreMakerStore().suggest(request)
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places, replyPlan.route.cannot))
     const advisor = replyPlan.lane === 'gemini' || (replyPlan.lane === 'job' && intents.forAdvisor(request))
-    if (advisor && replyPlan.route?.lane === 'job' && replyPlan.route.orHint) return hintTurn(request)
     if (replyPlan.lane === 'job' && !advisor) return fromIntentResult(intents.doJob(request))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (advisor) {

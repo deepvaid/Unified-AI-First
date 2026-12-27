@@ -265,8 +265,8 @@ export type RouteDecision =
   | { lane: 'widget'; resolution: WidgetResolution }
   | { lane: 'widget-hint' }
   | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback' | 'job'> }
-  /** Something to look up or do in the account (src/davinci/jobs/ask.ts). `orHint`: a chart was named that cannot be drawn, should the shop have no such product. */
-  | { lane: 'job'; ask: JobAsk; orHint?: true }
+  /** Something to look up or do in the account (src/davinci/jobs/ask.ts). */
+  | { lane: 'job'; ask: JobAsk }
   /** The way to a page: one place id, or the two that fit as well as each other (src/davinci/places.ts). */
   | { lane: 'navigate'; places: string[]; /** What Da Vinci cannot do itself, said before the way there. */ cannot?: string }
   /** A guided tour: the one the request names, or `null` for "show me around" (all of them are offered). */
@@ -298,7 +298,8 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
 
   const decision = answerHere(text, ctx)
   // "Hide the Glide 350", "what does it cost?": nothing else answers it, and the shop may have a product called that.
-  const maybe = decision.lane === 'gemini' && !places.length ? maybeJobAsked(text) : null
+  // A product named in full stands in quotes here: the "daily" in “Daily Greens” asks for no chart by day.
+  const maybe = (decision.lane === 'gemini' || (decision.lane === 'widget-hint' && /“/.test(text))) && !places.length ? maybeJobAsked(text) : null
   if (maybe) return { lane: 'job', ask: maybe }
   if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
   // A size chart is a table on a product, not a chart to draw.
@@ -308,9 +309,6 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
     const page = matchPlaces(text).map((place) => place.id)
     if (page.length === 1) return { lane: 'navigate', places: page }
   }
-  // "Hide Daily Greens": "daily" is in the name of a product, and no chart by day is asked for.
-  const named = decision.lane === 'widget-hint' ? maybeJobAsked(text) : null
-  if (named && 'product' in named && named.product?.by === 'name') return { lane: 'job', ask: named, orHint: true }
   return decision
 }
 

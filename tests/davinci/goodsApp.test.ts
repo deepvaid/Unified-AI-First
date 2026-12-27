@@ -109,6 +109,9 @@ test('several that fit are listed, and the answer picks one of them', async () =
     ['Put the urban helmet at $59 until Friday', /can’t work out “until Friday”/], ['Hide the urban helmet from Amazon', /only hide it from your web store/], ['Hide the urban helmet until Monday', /can’t set an end or a start/],
     ['Move 10 urban helmets to Bondi as soon as they arrive', /can’t wait for “as soon as they arrive”/], ['take 3 urban helmets off because of a party', /“a party” isn’t one of the reasons/], ['take 3 Glide 350 off because of a party', /“a party” isn’t one of the reasons/],
   ] as const) assert.match((await app.say(said)).text, say, said)
+  // "Daily" is in its name, and no chart by day.
+  assert.match((await app.say('Hide Daily Greens')).text, /2 products match “Daily Greens”/)
+  assert.match((await app.say('How many Daily NAD+ do we have?')).text, /units of Daily NAD\+ in stock/)
   // Of two of one name, the one in the store that was said.
   assert.match((await app.say('Hide the Daily Greens from Daybloom')).text, /^Daily Greens Daybloom will be hidden/)
   // "Yes" is the one that was offered.
