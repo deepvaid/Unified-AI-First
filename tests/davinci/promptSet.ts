@@ -37,6 +37,8 @@ export interface Prompt {
   onDashboard?: boolean
   /** Asked in this account. Otherwise in the main sample account, which has every cloud. */
   account?: string
+  /** The product it names in full, which the app puts in quotes before anything is read. */
+  names?: string
   expect: Expected
 }
 
@@ -397,7 +399,7 @@ const goods = list('goods', [
   job('move 10 brass bells to bondi as soon as they arrive', [/can’t wait/]),
   job('how many brass bells do we have in bondi and soho', [/Bondi Junction \(27\)/, /SoHo Flagship \(18\)/]),
   job('remove the brass bells from bondi', [/How many should I take off/]),
-  job('Hide Daily Greens', [/Which one/, /Vitaheal/, /Daybloom/]),
+  job('Hide Daily Greens', [/Which one/, /Vitaheal/, /Daybloom/], { names: 'Daily Greens' }),
   job('make it 6', [/6 items/, /Northside Tire/], { after: ['Make a draft order for Northside Tire with 4 cabin air filters'] }),
   job('Make a draft order for Northside Tire with 4 cabin air filters at $15 each', [/Not in it: “\$15 each”/]),
   { after: ['put the boltline glide 350 scoter at 429'], say: 'yes', expect: { lane: ['job', 'slot'], says: [/\$449/, /\$429/], never: [CLAIMS_DONE] } },
