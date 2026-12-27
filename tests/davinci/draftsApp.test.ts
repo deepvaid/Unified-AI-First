@@ -57,6 +57,73 @@ test('who a draft is for, and what goes in it, is asked when it is not certain',
   assert.match((await app.say('Make a draft order for Northside Tire')).text, /can’t see orders/)
 })
 
+test('a draft stays with the person it was made for, and keeps what was put in it since', async () => {
+  const app = await open()
+  // Two people buy for Northside Tire & Brake: the one who was named stays, through a question and a change.
+  await app.say('Make a draft order for Avery Keene')
+  const card = await app.say('2 cabin air filters')
+  assert.match(card.card.subtitle!, /^Avery Keene · avery/)
+  const free = await app.say('free shipping')
+  assert.match(free.card.subtitle!, /^Avery Keene · avery/)
+  await app.press(free)
+  const [draft] = app.commerce.draftOrders
+  assert.deepEqual([draft!.customer, draft!.phone, draft!.shippingMethod], ['Avery Keene', '', 'Free'], 'and nobody else’s phone number')
+  // The business is on the draft, so it is found by that name too.
+  assert.equal(app.trade.companyById(draft!.companyId!)?.name, 'Northside Tire & Brake')
+  // A note since: Undo leaves it alone.
+  app.commerce.updateDraftOrder(draft!.id, { ...JSON.parse(JSON.stringify(draft)), notes: 'Gate code 4471' })
+  assert.match((await app.press(free, 'undo'))!.title, /has changed since/)
+  assert.equal(app.commerce.draftOrders[0]!.notes, 'Gate code 4471')
+})
+
+test('a number given out again is another draft, and a shop of a business is its own', async () => {
+  const app = await open()
+  const said = 'Make a draft order for olivia.murphy4@gmail.com with 2 brass bells'
+  const first = await app.say(said)
+  await app.press(first)
+  app.commerce.convertDraftToOrder(app.commerce.draftOrders[0]!.id)
+  await app.press(await app.say(said))
+  await app.press(first, 'undo')
+  assert.equal(first.card.result, 'The draft is gone already.')
+  assert.equal(app.commerce.draftOrders.filter(({ madeOn }) => madeOn).length, 1, 'the second one stays')
+
+  const parent = app.trade.companies.find(({ name }) => name === 'Northside Tire & Brake')!
+  const shop = app.trade.addShop(parent, 'Northside Newark', { line1: '10 Mill Street', city: 'Newark', region: 'OH', postalCode: '43055', country: 'United States' } as never, '')!
+  await app.press(await app.say('Make a draft order for Northside Newark with 2 cabin air filters'))
+  assert.equal(app.commerce.convertDraftToOrder(app.commerce.draftOrders[0]!.id)!.companyId, shop.id)
+})
+
+test('the same as last time: all of it, and what is not sold any more is said', async () => {
+  const app = await open()
+  const olivia = 'olivia.murphy4@gmail.com'
+  const tee = app.product(3001)
+  const black = tee.detail!.variantsList.find(({ title }) => title === 'Black / M')!
+  await app.press(await app.say(`Make a draft order for ${olivia} with 2 ${tee.name} Black M`))
+  app.commerce.convertDraftToOrder(app.commerce.draftOrders[0]!.id)
+  const again = await app.say(`Make a draft order for ${olivia} with the same as last time plus 1 Canvas Market Tote`)
+  assert.deepEqual(again.card.products!.map(({ name, qty, sku }) => [name, qty, sku ?? '']), [[tee.name, 2, black.sku], ['Canvas Market Tote', 1, '']])
+  assert.match(again.text, /It is the same as their order of .*, with more\./)
+  await app.press(again)
+  app.commerce.convertDraftToOrder(app.commerce.draftOrders[0]!.id)
+  app.commerce.products = app.commerce.products.filter(({ id }) => id !== tee.id)
+  assert.match((await app.say(`Make a draft order for ${olivia} with the same as last time`)).text, /Organic Cotton Tee.* is not sold any more, so it is left out/)
+})
+
+test('what a draft cannot hold is said, and its total is the one that is saved', async () => {
+  const app = await open()
+  const each = await app.say('Make a draft order for Northside Tire with 4 cabin air filters at $15 each')
+  assert.match(each.text, /Not in it: “\$15 each”\. A draft has the usual prices/)
+  assert.match((await app.say('Make a draft order for Northside Tire with 12,000 cabin air filters')).text, /12,000 of Cabin Air Filter is more than one draft holds/)
+  assert.match((await app.say('Make a draft order for Northside Tire with 1.5 cabin air filters')).text, /can’t work out “1\.5 cabin air filters”/)
+  assert.match((await app.say('Make a draft order for Northside Tire with 200 cabin air filters')).text, /There is not enough in stock: \d+ of Cabin Air Filter\./)
+  const cents = await app.say('Make a draft order for olivia.murphy4@gmail.com with 5 “Halocap Urban Helmet - Matte Black”, 10% off')
+  await app.press(cents)
+  assert.equal(cents.card.total, `$${app.commerce.draftOrders[0]!.total}`)
+  // Another number, and one thing less.
+  await app.say('Make a draft order for Northside Tire with 4 cabin air filters')
+  assert.equal((await app.say('make it 6')).card.products![0]!.qty, 6)
+})
+
 test('it is all there after a reload, on the same day', async () => {
   const app = await open()
   const count = app.commerce.draftOrders.length

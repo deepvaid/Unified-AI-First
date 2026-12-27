@@ -184,14 +184,16 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       })
     }
   }
-  function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string, counted = false) {
+  /** `left`: the place that has none any more and never kept the item: written down, and then not one of its places. */
+  function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string, counted = false, left?: string) {
     record(row, balances, actor, reason, reference, counted)
+    if (left) delete balances[left]
     const p = products.value.find(item => row.id === key(item) || item.detail?.variantsList.some(v => row.id === variantKey(item, v)))
     const variant = p?.detail?.variantsList.find(v => row.id === variantKey(p, v))
     if (p && variant) {
       variant.stock = byName(balances)
       p.inventory = totalStock(p.detail!.variantsList)
-      moveKept(p, row.stockByLocation, balances)
+      moveKept(p, row.stockByLocation, balances, left)
     } else if (p) {
       keepStock(p, balances)
       p.inventory = totalUnits(balances)
@@ -203,10 +205,10 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
    * What is kept for a product with variants moves by as much as they did, so what another tab sold of it
    * stays sold. A store's own products are kept with the store.
    */
-  function moveKept(p: Product, before: Balances, after: Balances) {
+  function moveKept(p: Product, before: Balances, after: Balances, left?: string) {
     if (p.channelIds?.length || madeFromParts(p)) return
     const kept = keptStock(p)
-    keepStock(p, kept ? Object.fromEntries(Object.keys({ ...kept, ...before, ...after })
+    keepStock(p, kept ? Object.fromEntries(Object.keys({ ...kept, ...before, ...after }).filter(at => at !== left)
       .map(at => [at, Math.max(0, (kept[at] ?? 0) + (after[at] ?? 0) - (before[at] ?? 0))])) : allStock(stockUnits(p)))
   }
   /** The kits made from this product: as many as their parts still make. */
@@ -227,12 +229,13 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     write(row, { ...row.stockByLocation, [location]: qty }, actor, reason, reference, counted)
     return true
   }
-  function transferStock(id: string, to: string, qty: number, from: string, actor: string) {
+  /** `leaves`: the units go back from a place that never kept the item, which is not one of its places then. */
+  function transferStock(id: string, to: string, qty: number, from: string, actor: string, leaves = false) {
     const row = inventoryById.value.get(id)
     if (!row) return false
     const split = transfer(row.stockByLocation, from, to, qty)
     if (!split) return false
-    write(row, split, actor, 'Transfer', locationName(from) + ' → ' + locationName(to))
+    write(row, split, actor, 'Transfer', locationName(from) + ' → ' + locationName(to), false, leaves && !split[from] ? from : undefined)
     return true
   }
   /** Units somebody takes off by hand and may not approve themselves. No stock changes. The request's id, or '' when it cannot be sent. */

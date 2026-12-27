@@ -1,8 +1,8 @@
 // "Hide the Trail Lamp from the store", "publish the Apex Pro", and the questions that only look: "how many Glide 350
-// do we have?", "what does it cost?". Pure — see tests/davinci/inStore.test.ts.
+// do we have?", "what does it cost?". Pure — see tests/davinci/goods.test.ts.
 
 import { productSaid, type ProductNamed } from './products.ts'
-import { request } from './words.ts'
+import { COUNT, LATER, request } from './words.ts'
 
 export interface StoreAsk {
   job: 'set-shown'
@@ -70,6 +70,8 @@ const A_STORE = new RegExp(`^${STORE}$`, 'i')
 /** "Until Monday", "for now": hidden is hidden until it is shown again. */
 const WHEN = /[ ,]+((?:until|till|til|from (?:mon|tues|wednes|thurs|fri|satur|sun|tomorrow)|starting|for (?:a|one|two|\d+) (?:day|week|month)s?|this (?:week|month|weekend)|next|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|over the) ?.*)$/i
 const FOR_NOW = /[ ,]+(?:for a while|temporarily|again|because .*|since .*|as it .*|it's .*|it is .*|they're .*)$/i
+/** "3 brass bells", "10%", "$20": a number of units, or money. "10-inch tyre" is a name. */
+const AN_AMOUNT = new RegExp(`^(?:(?:${COUNT}|a few|some) \\S|[$€£] ?\\d|\\d+(?:[.,]\\d+)? ?(?:%|percent|per cent|dollars?|bucks|usd)|half(?: |$)|${COUNT}$)`, 'i')
 
 /** What a sentence says of a product's place in the store; null when it is about something else. */
 export function shownAsked(text: string): StoreRead | null {
@@ -81,19 +83,24 @@ export function shownAsked(text: string): StoreRead | null {
     if (unclear) t = t.slice(0, t.length - unclear.length).replace(/[ ,]+$/, '')
   }
   const again = / again$/i.test(t)
-  if (!again) t = t.replace(FOR_NOW, '')
+  if (!again) {
+    const why = FOR_NOW.exec(t)?.[0]
+    // "It's only for the weekend" is a time, and no reason.
+    if (why && (LATER.test(why) || /\b(?:only|just) (?:for|on|in|at)\b|\bfor (?:the|a|one|two|\d+) (?!while\b)/i.test(why))) unclear ??= why.replace(/^[ ,]+/, '')
+    if (why) t = t.slice(0, t.length - why.length)
+  }
   const read = (says: RegExp) => says.exec(t)?.groups
   const [out, hides] = first(HIDES, read)
   const [back, shows] = out ? [undefined, undefined] : first(SHOWS, read)
   const found = out ?? back
   if (!found) return null
   const phrase = found.p!.trim()
-  // "Take 3 off the Glide 350" is stock.
-  if (/^(?:[$€£]?\d+|a few|a couple|some|half|one|two|three|four|five|six|seven|eight|nine|ten|twelve|a dozen)(?: |$)/i.test(phrase) || NO_STORE.test(found.w ?? '')) return null
+  // "Take 3 off the Glide 350" is stock, "take 10% off" a price. "Remove all brass bells from Bondi" is for the caller, who knows the places.
+  if ((AN_AMOUNT.test(phrase) && !/^(?:all|every|everything)\b/i.test(phrase)) || NO_STORE.test(found.w ?? '')) return null
   if (!/^["“]/.test(phrase) && PART_OF_A_STORE.test(phrase.replace(/^(?:the |this |that )?(?:product|item) /i, ''))) return null
   // "Add a new item to my store", "sell a candle online": something the shop does not have yet.
-  if ((!out && /^(?:an?|some|new|another|more) /i.test(phrase)) || /^(?:me|us|you|him|her)$/i.test(phrase)) return null
-  const where = found.w && !A_STORE.test(found.w) ? found.w.replace(/^(?:the|my|our) /i, '').replace(/ (?:store|shop|channel|marketplace)$/i, '') : undefined
+  if ((!out && /^(?:an?|some|new|another|more) /i.test(phrase)) || /^(?:me|us|you|him|her)(?: |$)/i.test(phrase)) return null
+  const where = found.w && !A_STORE.test(found.w) ? found.w.replace(/^(?:(?:in|at|on) )?(?:(?:the|my|our) )?/i, '').replace(/ (?:store|shop|channel|marketplace)$/i, '') : undefined
   const product = productSaid(phrase)
   const said = !!found.w || !!shows?.needsStore || !!hides?.draft || /\b(?:products?|items?)\b/i.test(phrase) || /\bpublished\b/i.test(t)
   return {
@@ -135,9 +142,10 @@ const LOOKS: Array<[RegExp, LookAsk['about']]> = [
   [made(`${GIVE} (?:the |our |current )*price (?:of|for|on) ${P}`), 'price'],
   [made(`(?:${GIVE} )?${P}(?:'s)? price`), 'price'],
   [made(`price (?:of|for) ${P}`), 'price'],
+  [made(`how much (?:do|does|did|are|is) (?:we|i|the shop|the store) (?:sell|selling|charge|charging) (?:for )?${P}(?: for)?`), 'price'],
   [made(`how much (?:is|are|does|do) (?:the |a |an |our )?${P}(?: (?:cost|sell for|go for))?`), 'price'],
   [made(`what (?:does|do) (?:the |a |an |our )?${P} (?:cost|sell for|go for)`), 'price'],
-  [made(`what (?:do|does) (?:we|the shop|the store) (?:sell|charge for) ${P}(?: for)?`), 'price'],
+  [made(`what (?:do|does|did) (?:we|i|the shop|the store) (?:sell|charge for) ${P}(?: for)?`), 'price'],
   [made(`(?:show(?: me)?|find|open|look up|pull up|bring up|search for|see|view|tell me about) ${P}`), 'product'],
 ]
 
@@ -150,7 +158,7 @@ export function lookAsked(text: string): LookAsk | null {
   for (const [says, about] of LOOKS) {
     const found = says.exec(t)?.groups
     if (!found) continue
-    const phrase = (found.p ?? 'it').replace(/^(?:any|some|all) /i, '')
+    const phrase = (found.p ?? 'it').replace(/^(?:any|some|all) /i, '').replace(new RegExp(` in ${STORE}$`, 'i'), '')
     if (!/^["“]/.test(phrase) && (PART_OF_A_STORE.test(phrase) || NOT_A_NAME.test(phrase))) return null
     const product = productSaid(phrase)
     if (!product || product.by === 'many') return null

@@ -12,6 +12,7 @@ import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { advisorFollowUps } from '@/davinci/followUps'
 import { answerJob, jobAsked, maybeJobAsked, type JobId } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
+import { isGoods } from '@/davinci/jobs/goods'
 import { asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
 import { todayAnswer, type TodayRow } from '@/davinci/today'
 import { useCampaignsStore } from '@/stores/useCampaigns'
@@ -266,6 +267,16 @@ const PAGE_OF_JOB: Partial<Record<JobId, [route: string, place: string]>> = {
   'move-stock': ['Inventory', 'products/inventory'],
   'change-stock': ['Inventory', 'products/inventory'],
   'new-draft': ['DraftOrders', 'commerce/orders/draft-orders'],
+}
+
+/** What Da Vinci can't do in an account that does not have the page of the job. Without one, it is about orders. */
+const CANNOT: Partial<Record<JobId, string>> = {
+  'new-coupon': 'make coupons', 'low-stock': 'look at stock', 'set-price': 'change prices', 'set-shown': 'show or hide products',
+  'find-product': 'look up products', 'move-stock': 'move stock', 'change-stock': 'change stock', 'new-draft': 'make orders',
+}
+/** The page a card's button works for: closed, or not in the plan by now, the button does nothing. */
+const PAGE_OF_ACT: Partial<Record<JobAct['kind'], string>> = {
+  'new-coupon': 'Coupons', 'edit-product': 'Products', 'move-stock': 'Inventory', 'change-stock': 'Inventory', 'new-draft': 'DraftOrders', 'ship-orders': 'SalesOrders',
 }
 
 export function useDaVinciIntents() {
@@ -998,18 +1009,29 @@ export function useDaVinciIntents() {
       quickReplies: advisorFollowUps('What needs my attention today?', asks.can.value)?.map((ask) => ({ label: ask, value: ask })) ?? chips(),
     }
   }
-  /** "Hide the sidebar", "how much is that?": read as a job only because the shop could have a product called that, and it has none. */
+  /**
+   * "Hide the sidebar", "how much is that?": read as a job only because the shop could have a product called that, and it
+   * has none. And a job for sure, with more in the product's name than a name: the advisor may have better words for it.
+   */
   function forAdvisor(text: string): boolean {
-    const maybe = jobAsked(text, new Date()) ? null : maybeJobAsked(text)
+    const ask = jobAsked(text, new Date())
+    if (ask) return isGoods(ask) && !refusal(PAGE_OF_JOB[ask.job]?.[0] ?? 'Products') && jobs.isMisread(ask)
+    const maybe = maybeJobAsked(text)
     return !!maybe && !jobs.fits(maybe)
   }
+  /** Whether it can only be a job, whatever the advisor makes of it. */
+  const isSurelyJob = (text: string): boolean => !!jobAsked(text, new Date())
 
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
   function doJob(text: string, ask = jobAsked(text, new Date()) ?? maybeJobAsked(text)): DvIntentResult {
     if (!ask) return buildFallback()
     if (ask.job === 'today') return todayResult()
     const [route, page] = PAGE_OF_JOB[ask.job] ?? ['SalesOrders', 'commerce/orders/sales-orders']
-    if (refusal(route)) return placeAnswer([page])
+    if (refusal(route)) {
+      const closed = placeAnswer([page])
+      const here = (words: string) => words.replace('so I can’t open it for you', `so I can’t ${CANNOT[ask.job] ?? 'work on orders'} here`)
+      return { ...closed, reply: here(closed.reply), speech: here(closed.speech ?? closed.reply) }
+    }
     return { steps: INTENT_STEPS.job, ...jobs.prepare(ask, text) }
   }
 
@@ -1328,8 +1350,13 @@ export function useDaVinciIntents() {
    */
   async function performCardAction(card: DvCardDescriptor, action: string): Promise<DaVinciToastInput | null> {
     const accountId = currentAccountId()
-    if (card.type === 'job' && action === 'confirm') return jobs.confirm(card.props)
-    if (card.type === 'job' && action === 'undo') return jobs.undo(card.props)
+    if (card.type === 'job' && (action === 'confirm' || action === 'undo')) {
+      // The card can be older than the plan.
+      const page = card.props.button && PAGE_OF_ACT[card.props.button.act.kind]
+      const closed = page ? refusal(page) : null
+      if (closed) return { ...closed, title: accounts.trialEnded ? 'Your trial has ended' : closed.title, sub: accounts.trialEnded ? 'Nothing was changed. Choose a plan to go on.' : 'Nothing was changed.' }
+      return action === 'confirm' ? jobs.confirm(card.props) : jobs.undo(card.props)
+    }
     if (card.type === 'segment') {
       const openSegments = () => {
         void router.push({ name: 'Segments', params: { accountId } }).then(() => useCopilotStore().makeWay())
@@ -1449,6 +1476,8 @@ export function useDaVinciIntents() {
     doJob,
     answerAtCard: jobs.answerAtCard,
     forAdvisor,
+    isSurelyJob,
+    isProduct: jobs.isProduct,
     placeAnswer,
     productHandOver,
     tourAnswer,

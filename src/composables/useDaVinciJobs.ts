@@ -780,5 +780,5 @@ const { startDate, endDate } = act.input
     return null
   }
 
-  return { prepare, fits: goods.fits, topSellers, open, confirm, undo, answerAtCard }
+  return { prepare, fits: goods.fits, isMisread: goods.isMisreadAsk, isProduct: goods.isProduct, topSellers, open, confirm, undo, answerAtCard }
 }

@@ -714,6 +714,10 @@ export interface DraftOrder {
   accountId?: string
   /** One made in the demo company: the day it was made, which is how long it is kept. */
   madeOn?: string
+  /** When exactly it was made: its number is given out again once it has become an order. */
+  madeAt?: string
+  /** The business it is for: a shop of a bigger business has no buyer of its own, so the email does not tell. */
+  companyId?: string
 }
 
 /** Input accepted by createDraftOrder / updateDraftOrder (the full-page composer). */
@@ -728,6 +732,7 @@ export interface DraftOrderInput {
   shippingMethod: string
   discount: { type: string; value: number }
   notes: string
+  companyId?: string
 }
 
 export interface FulfillmentQueueItem {
@@ -1334,18 +1339,26 @@ export const useCommerceStore = defineStore('commerce', () => {
   const looksOf = (p: Product): ProductChange => ({ ...standingOf(p), variantPrices: undefined })
   const sampleLooks = new Map(products.value.filter(isSampleProduct).map((p) => [p.id, looksOf(p)]))
   const sampleProductsSlot = slotAt('mp.commerce.sample-products.v1', browserStorage(), isSampleProducts)
+  let keptLooks: SampleProducts = {}
   function showSampleProducts(saved: SampleProducts | null): void {
-    const kept = saved?.day === localDateKey(new Date()) ? saved.products : {}
-    for (const [id, look] of sampleLooks) changeProduct(id, kept[id] ?? look)
+    keptLooks = saved ?? {}
+    for (const [id, look] of sampleLooks) {
+      const { day, ...kept } = keptLooks[id] ?? {}
+      // One that was given to a store since is kept with that store.
+      if (products.value.some((p) => p.id === id && isSampleProduct(p))) changeProduct(id, day === localDateKey(new Date()) ? kept : look)
+    }
   }
   showSampleProducts(sampleProductsSlot.load())
-  keepInBrowser(sampleProductsSlot, (): SampleProducts => ({
-    day: localDateKey(new Date()),
-    products: Object.fromEntries(products.value.flatMap((p) => {
+  keepInBrowser(sampleProductsSlot, (): SampleProducts => {
+    keptLooks = Object.fromEntries(products.value.flatMap((p) => {
       const look = isSampleProduct(p) && sampleLooks.get(p.id)
-      return look && JSON.stringify(looksOf(p)) !== JSON.stringify(look) ? [[p.id, looksOf(p)]] : []
-    })),
-  }), showSampleProducts)
+      if (!look || JSON.stringify(looksOf(p)) === JSON.stringify(look)) return []
+      // Changed yesterday in a tab that stayed open: still yesterday's.
+      const { day, ...before } = keptLooks[p.id] ?? {}
+      return [[p.id, { ...looksOf(p), day: day && JSON.stringify(before) === JSON.stringify(looksOf(p)) ? day : localDateKey(new Date()) }]]
+    }))
+    return keptLooks
+  }, showSampleProducts)
 
   /** Bulk edits driven from the Products list selection bar. */
   function setProductsPublishStatus(ids: number[], publishStatus: PublishStatus): void {
@@ -2679,6 +2692,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingMethod: input.shippingMethod,
       discount: { ...input.discount },
       notes: input.notes,
+      madeAt: new Date().toISOString(),
+      ...(input.companyId ? { companyId: input.companyId } : {}),
       ...(own ? { accountId: own } : { madeOn: localDateKey(new Date()) }),
     }
     draftOrders.value.unshift(draft)
@@ -2688,6 +2703,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   function updateDraftOrder(id: number, input: DraftOrderInput): void {
     const draft = draftOrders.value.find((d) => d.id === id)
     if (!draft) return
+    // For somebody else now: no longer that business's.
+    if (input.email !== draft.email) delete draft.companyId
     draft.customer = input.customer
     draft.email = input.email
     draft.phone = input.phone
@@ -2795,7 +2812,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         discountPct: 0,
       })),
       notes: draft.notes || null,
-      ...(buyer ? { companyId: buyer.companyId } : {}),
+      ...(buyer ? { companyId: draft.companyId ?? buyer.companyId } : {}),
       tags: buyer ? [TRADE_ORDER_TAG] : [],
       salesChannel: draft.salesChannel,
       currency: 'USD',

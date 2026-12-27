@@ -1,7 +1,9 @@
 // Which product a request names, and which of the shop's products that is. The words come first: a reader (price.ts,
 // inStore.ts, stock.ts, draftOrder.ts) hands over what stands where a product is named, and it has to fit the
 // catalogue word for word. A word that is in no product's name is never passed over: "the red Glide 350" is not the
-// Glide 350. Pure — see tests/davinci/products.test.ts.
+// Glide 350. Pure — see tests/davinci/goods.test.ts.
+
+import { COUNTS } from './words.ts'
 
 /** `among`: what was listed with the question this answers, as the caller keys it. */
 export type ProductNamed =
@@ -10,7 +12,9 @@ export type ProductNamed =
   /** "It", "this product": the one just shown, or the one whose page is open. `nth`: "the second one" of a list. */
   | { by: 'shown'; nth?: number; among?: string[] }
   /** "All helmets", "everything": more than one at a time. */
-  | { by: 'many'; said: string }
+  | { by: 'many'; said: string; among?: string[] }
+  /** "No", to "Did you mean …?": another one, which is asked. */
+  | { by: 'other' }
 
 const NTH: Record<string, number> = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, last: -1 }
 const SHOWN = /^(?:it|this|that|them|these|those|(?:this|that|the|the same) (?:product|item|one)|its)$/i
@@ -60,7 +64,7 @@ function wordsIn(text: string): Set<string> {
 const inOrder = (text: string): string[] => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 const whole = (text: string): string => inOrder(text).join(' ')
 /** "Helmets" is said of a helmet, "boot" of boots. */
-const same = (a: string, b: string): boolean => a === b || (a.length > 2 && b.length > 2 && (a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`))
+const same = (a: string, b: string): boolean => a === b || (COUNTS[a] !== undefined && a !== 'a' && String(COUNTS[a]) === b) || (a.length > 2 && b.length > 2 && (a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`))
 const has = (words: Set<string>, word: string): boolean => words.has(word) || [...words].some((other) => same(word, other))
 /** Said beside a name, and no part of one: "the black one in size M". */
 const SMALL = /^(?:the|a|an|my|our|of|in|for|with|and|on|x|by|size|sizes|color|colour|colors|colours|flavor|flavour|one|ones|version|variant|sku|store|shop|from|at)$/
@@ -75,9 +79,10 @@ export function productsCalled(said: string, list: readonly Sellable[]): Fit[] {
   const key = whole(said)
   if (!key) return []
   const bySku = list.flatMap((product): Fit[] => {
-    if (whole(product.sku) === key) return [{ id: product.id }]
+    // A size's own SKU is that size, though the product goes by the SKU of its first one.
     const variants = product.variants.filter((variant) => variant.sku && whole(variant.sku) === key).map(({ id }) => id)
-    return variants.length ? [{ id: product.id, ...(product.variants.length > 1 ? { variants } : {}) }] : []
+    if (variants.length) return [{ id: product.id, ...(product.variants.length > 1 ? { variants } : {}) }]
+    return whole(product.sku) === key ? [{ id: product.id }] : []
   })
   if (bySku.length) return bySku
   const exact = list.filter((product) => whole(product.name) === key)
@@ -85,7 +90,7 @@ export function productsCalled(said: string, list: readonly Sellable[]): Fit[] {
 
   const words = inOrder(sized(said))
   return list.flatMap((product): Fit[] => {
-    const own = wordsIn(`${product.name} ${product.sku}`)
+    const own = ownWords(product)
     const stores = wordsIn(product.stores.join(' ').replace(/\(demo\)/gi, ''))
     // One word of the product itself at least: "the black one" names none.
     if (!words.some((word) => !SMALL.test(word) && has(own, word))) return []
@@ -94,6 +99,28 @@ export function productsCalled(said: string, list: readonly Sellable[]): Fit[] {
     const variants = variantsCalled(left, product.variants)
     return variants.length ? [{ id: product.id, ...(variants.length < product.variants.length ? { variants } : {}) }] : []
   })
+}
+
+/** The words of a product's name and of its SKU. A piece that only one of its sizes or colors has in its SKU ("XS", "8") is not the product's. */
+function ownWords({ name, sku, variants }: Sellable): Set<string> {
+  const all = variants.length > 1 ? variants.map((variant) => new Set(inOrder(variant.sku))) : []
+  return wordsIn(`${name} ${inOrder(sku).filter((piece) => all.every((pieces) => pieces.has(piece))).join(' ')}`)
+}
+
+/** What of a name that fits nothing is not in the name of the product it comes closest to. */
+export function notInName(said: string, near: Sellable): string[] {
+  const own = ownWords(near)
+  const stores = wordsIn(near.stores.join(' '))
+  return inOrder(sized(said)).filter((word) => !has(own, word) && !stores.has(word) && !SMALL.test(word) && !near.variants.some(({ title }) => has(wordsIn(title), word)))
+}
+/** Said of a change, and in no product's name: "five brass bells from Bondi", "the Glide 350 up by". A phrase that holds one was read wrong. */
+const NO_NAME = /^(?:to|off|up|down|per|each|apiece|only|until|till|but|not|no|if|when|than|plus|minus|every|both|them|their|again|back|another|extra|more|less|because|since|now|today|tomorrow|please|x\d+|\d+x|half|dozen|couple|hundred|thousand)$/
+export function isMisread(said: string, near: Sellable): boolean {
+  const t = plain(said)
+  const strange = notInName(said, near)
+  // A number in front of the name counts it. One that is part of it ("the Glide 360") is a slip.
+  const [first] = inOrder(said)
+  return /[$€£%@]/.test(t) || / (?:from|to|for|by|at) \S/.test(t) || strange.some((word) => NO_NAME.test(word)) || (!!first && strange.includes(first) && (/^\d+$/.test(first) || COUNTS[first] !== undefined))
 }
 
 /** The sizes and colors that have every one of these words. */
@@ -106,12 +133,22 @@ export function variantsCalled(words: readonly string[], variants: Sellable['var
   }).map(({ id }) => id)
 }
 
-/** Of what was just listed, the ones with every word of the answer: "the sand one", "size L". */
+/** Of what was just listed, what an answer means: the ones with every word of it ("the sand one", "size L"), or the one in that place ("2", "first"). */
 export function pickedFrom<T extends { name: string }>(said: string, listed: readonly T[]): T[] {
-  const words = inOrder(sized(said)).filter((word) => !SMALL.test(word))
-  if (!words.length) return []
   const exact = listed.filter(({ name }) => whole(name) === whole(said))
   if (exact.length) return exact
+  const place = /^(?:the )?(?:(?:number|no\.?|option|#) ?)?(\d|first|1st|second|2nd|third|3rd|fourth|4th|last)(?: one)?$/i.exec(said.trim())?.[1]?.toLowerCase()
+  if (place) {
+    // "8", of sizes 7 to 11, is a size.
+    const called = listed.filter(({ name }) => name.toLowerCase().split(/\s+/).includes(place))
+    if (called.length === 1) return called
+    const nth = NTH[place] ?? Number(place)
+    const shown = listed.slice(0, 4)
+    const one = nth < 0 ? shown[shown.length - 1] : shown[nth - 1]
+    return one ? [one] : []
+  }
+  const words = inOrder(sized(said)).filter((word) => !SMALL.test(word))
+  if (!words.length) return []
   return listed.filter(({ name }) => {
     const own = wordsIn(name)
     return words.every((word) => has(own, word) || (SIZES[word] !== undefined && own.has(SIZES[word]!)))

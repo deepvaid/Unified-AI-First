@@ -92,8 +92,15 @@ test('several that fit are listed, and the answer picks one of them', async () =
   await app.press(sand)
   assert.deepEqual([app.product(HELMET_SAND).price, app.product(HELMET_SAND - 1).price], ['59.00', '64.99'])
   // Pressing the name instead of saying it asks for the same.
-  const again = await app.say((await app.say('Put the urban helmet at $49')).chips[0]!.value)
-  assert.match(again.text, /Matte Black goes from \$64\.99 to \$49/)
+  const [black] = (await app.say('Put the urban helmet at $49')).card.items!
+  assert.ok(black!.act.kind === 'answer')
+  assert.match((await app.say(black!.act.request)).text, /Matte Black goes from \$64\.99 to \$49/)
+  // Left unanswered, nothing of it goes into the next request.
+  await app.say('Put the urban helmet at $59')
+  assert.match((await app.say('make the Commuter Max $20 cheaper')).text, /from \$699 to \$679/)
+  // "Yes" is the one that was offered.
+  assert.match((await app.say('put the boltline glide 350 scoter at 429')).text, /Did you mean Boltline Glide 350 Electric Scooter\?/)
+  assert.match((await app.say('yes')).text, /Glide 350 Electric Scooter goes from \$449 to \$429/)
 })
 
 test('hidden, shown again and unpublished: what shoppers see, and nothing else of the product', async () => {
@@ -129,11 +136,12 @@ test('stock moves from one place to another, and back', async () => {
   assert.deepEqual([app.stock(GLIDE)['Main Warehouse - FL'], app.stock(GLIDE)['Retail Hub - TX']], [144, 10])
   assert.deepEqual([app.commerce.stockHistory[0]!.actor, app.commerce.stockHistory[0]!.reason], ['Da Vinci for Guest', 'Transfer'])
   await app.press(move, 'undo')
-  assert.deepEqual([app.stock(GLIDE)['Main Warehouse - FL'], app.stock(GLIDE)['Retail Hub - TX']], [154, 0])
+  // Texas never kept it, and is none of its places again.
+  assert.deepEqual(app.stock(GLIDE), start)
   // Too many, a place that is not there, no place said.
   assert.match((await app.say('Move 500 Glide 350 from Florida to Texas')).text, /has 154 of .* so I can’t move 500/)
   assert.match((await app.say('Move 10 Glide 350 to Mars')).text, /don’t know a place called “Mars”/)
-  assert.match((await app.say('Move 10 Glide 350 to Texas')).text, /You didn’t say from where, so they leave Main Warehouse - FL/)
+  assert.match((await app.say('Move 10 Glide 350 to Texas')).text, /go from Main Warehouse - FL to Retail Hub - TX\. You didn’t say from where/)
 })
 
 test('taking stock off is at once for who may approve it, and a request for who may not', async () => {
@@ -158,7 +166,7 @@ test('taking stock off is at once for who may approve it, and a request for who 
   // The same units are not asked for twice.
   assert.match((await app.say('take 2 Glide 350 off in Bondi, damaged')).text, /waiting for approval/)
   // Goods can still come in, and a count cannot be written over what is waiting.
-  assert.match((await app.say('add 5 Glide 350 in Bondi, correction')).text, /“Correction” doesn’t fit here while it is being counted/)
+  assert.match((await app.say('add 5 Glide 350 in Bondi, correction')).text, /“Correction” doesn’t fit here while a request for it waits/)
   assert.match((await app.say('customer return')).text, /5 units .* are added at Bondi Junction/)
   // Whoever may approve hears that somebody has asked already.
   app.rbac.currentUserId = 'user-1'

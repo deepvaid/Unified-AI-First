@@ -42,7 +42,7 @@ Say these in order. Each one is answered from the account's own data.
 | "Where is Olivia Murphy's last order?" | That order with its status, payment, tracking and total, and a button to its page. |
 | "Create a coupon, 20% off until Sunday" | A card with the discount, the code and the dates. Nothing is made until you press **Create coupon**; **Undo** takes it back. |
 | "Mark orders 128874, 128873 and 128871 as shipped" | A card with the three orders, their carrier and tracking numbers. Nothing changes until you press **Mark 3 as shipped**; **Undo** takes it back. The order's history says "by Da Vinci for" you. |
-| "How many Glide 350 do we have in stock?" | 262 units and where they are, with the price. Then say "put it at $429", "move 10 to Texas" or "hide it": they are about the scooter on screen. |
+| "How many Glide 350 do we have in stock?" | 262 units and where they are, with the price. Then say "put it at $439", "move 10 to Texas" or "hide it": they are about the scooter on screen. |
 | "Put the Glide 350 at $429" | The new price beside the old one, and where it is sold. Nothing changes until you press **Change price**; **Undo** takes it back. |
 | "Move 10 Glide 350 from Florida to Texas" | Both warehouses before and after. **Move 10 units** does it, and Inventory › Movements says "Da Vinci for" you. |
 | "Make a draft order for Northside Tire with 4 cabin air filters" | A draft for that business at its Wholesale price (25% less). **Save as draft** keeps it in Draft Orders. Nothing is sent. |

@@ -146,9 +146,17 @@ export const difference = (line: CountLine) => (line.counted ?? line.expected) -
 /** Movements of real goods. A correction by hand is not one, nor is any new total typed in: either may already hold what the count found. */
 const GOODS_MOVED = new Set(['Register sale', 'Register return', 'Register void', 'Web order', 'Web order cancelled', 'Transfer', 'Received shipment', 'Customer return'])
 
-/** What happened to a submitted line's stock since. */
-const since = (line: CountLine, location: string, history: Movement[]) => history.slice(0, history.length - (line.settled ?? history.length))
-  .filter(move => move.item === line.id && move.location === location)
+/** The mark on a change that takes the one before it back. */
+export const UNDONE = 'Undo'
+/** What happened to a submitted line's stock since, newest first. A change that was taken back at once left everything as it was. */
+const since = (line: CountLine, location: string, history: Movement[]) => {
+  const moves = history.slice(0, history.length - (line.settled ?? history.length)).filter(move => move.item === line.id && move.location === location)
+  for (let i = moves.length - 2; i >= 0; i--) {
+    const [undo, move] = [moves[i]!, moves[i + 1]]
+    if (move && undo.reference === UNDONE && undo.before === move.after && undo.after === move.before) moves.splice(i, 2)
+  }
+  return moves
+}
 
 /** What sales, returns, transfers and deliveries did to a submitted line's stock since. */
 export function movedSince(line: CountLine, location: string, history: Movement[]) {

@@ -14,13 +14,16 @@ export type JobAct =
   | { kind: 'ship-orders'; orders: Array<{ orderId: number; number: string; parcel: Parcel }> }
   /** A price, or a product's place in the store: from how it stands to how it should. Never from anything else. */
   | { kind: 'edit-product'; what: 'price' | 'store'; productId: number; name: string; from: ProductChange; to: ProductChange }
-  | { kind: 'move-stock'; item: string; name: string; units: number; from: string; to: string }
+  /** `was`: what both places had. `isNew`: the item was never kept at `to`. */
+  | { kind: 'move-stock'; item: string; name: string; units: number; from: string; to: string; was: { from: number; to: number }; isNew?: true }
   /** `units` is what the place has afterwards. `asks`: somebody else has to approve it. */
   | { kind: 'change-stock'; item: string; name: string; at: string; was: number; units: number; reason: string; counted?: true; asks?: true }
   | { kind: 'new-draft'; input: DraftOrderInput }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
-  | { kind: 'open-page'; routeName: 'GetStarted' | 'Inventory' | 'Products' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder'; params?: Record<string, string>; query?: Record<string, string> }
+  /** The answer to the question above the card, as a request in full. */
+  | { kind: 'answer'; request: string; productId?: number }
+  | { kind: 'open-page'; routeName: 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder'; params?: Record<string, string>; query?: Record<string, string> }
 
 export interface JobRow {
   label: string
@@ -115,7 +118,8 @@ export interface JobCardProps {
     | { kind: 'ship-orders'; day: string; orders: Array<{ orderId: number; number: string; tracking?: string }> }
     /** What is on the button is what is taken back. `request`: the one that was sent for approval. */
     | { kind: 'edit-product' | 'move-stock' | 'change-stock'; day: string; request?: string }
-    | { kind: 'new-draft'; day: string; draftId: number }
+    /** `madeAt`: a number is given out again once its draft has become an order. */
+    | { kind: 'new-draft'; day: string; draftId: number; madeAt: string }
 }
 
 /**

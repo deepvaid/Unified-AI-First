@@ -172,7 +172,7 @@ export function useDaVinciResponder() {
     const atCard = intents.answerAtCard(text)
     if (atCard) return { lane: 'card', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 400, atCard }
 
-    const { first, next } = splitRequests(followOn(text, about()), routeContext.value)
+    const { first, next } = splitRequests(followOn(text, about(), intents.isProduct), routeContext.value)
     return { ...planFor(first), next }
   }
 
@@ -342,9 +342,9 @@ export function useDaVinciResponder() {
 
   /** The second request of a message is not dropped: it is named, and one press away. */
   function withNext(turn: DvAssistantTurn, next: string): DvAssistantTurn {
-    const line = `I take these one at a time. Next: “${next}”.`
+    const line = `I take these one at a time. Next: “${next.replace(/[“”]/g, '')}”.`
     const parts = turn.message.componentData ?? []
-    const chip = { label: next, value: next, icon: 'arrow-right' }
+    const chip = { label: next.replace(/[“”]/g, ''), value: next, icon: 'arrow-right' }
     const cards = parts.find((part) => part.type === 'intentCards')?.props as IntentCardsProps | undefined
     if (cards) cards.quickReplies = [chip, ...(cards.quickReplies ?? [])]
     else parts.push({ type: 'intentCards', props: { cards: [], quickReplies: [chip] } })
@@ -367,6 +367,7 @@ export function useDaVinciResponder() {
     if (replyPlan.route?.lane === 'navigate' && replyPlan.route.places[0] === STORE_MAKER_PLACE) useStoreMakerStore().suggest(request)
     if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places, replyPlan.route.cannot))
     const advisor = replyPlan.lane === 'gemini' || (replyPlan.lane === 'job' && intents.forAdvisor(request))
+    if (advisor && replyPlan.route?.lane === 'job' && replyPlan.route.orHint) return hintTurn(request)
     if (replyPlan.lane === 'job' && !advisor) return fromIntentResult(intents.doJob(request))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (advisor) {
@@ -379,6 +380,8 @@ export function useDaVinciResponder() {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
       }
+      // It can only be a job, and nobody had better words for it: what is not understood is said, by the app itself.
+      if (replyPlan.lane === 'job' && intents.isSurelyJob(request)) return fromIntentResult(intents.doJob(request))
       return fromIntentResult(advice)
     }
     const intent = replyPlan.route?.lane === 'intent' ? replyPlan.route.intent : null

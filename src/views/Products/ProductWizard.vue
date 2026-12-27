@@ -691,6 +691,25 @@ function productVariant(product: Product) {
   return makeVariant('Default variant', { sku: product.sku, price: product.price, stock: store.productStock(product) })
 }
 
+/**
+ * Da Vinci changes a price while this page is open beside the chat: a row whose price was not edited here takes it over,
+ * so Save never brings the old one back.
+ */
+const storedPrices = () => {
+  const product = store.products.find(p => p.id === editingId.value)
+  return product ? { own: product.price, variants: Object.fromEntries((product.detail?.variantsList ?? []).map(v => [String(v.id), v.price])) } : null
+}
+watch(() => JSON.stringify(storedPrices()), (now, before) => {
+  const [next, last] = [now, before].map(text => JSON.parse(text) as ReturnType<typeof storedPrices>)
+  if (!next || !last) return
+  const isSaved = savedSnapshot.value === formSnapshot()
+  for (const row of [...generatedVariants.value, defaultVariant.value]) {
+    const price = (of: typeof next) => of.variants[String(row.id)] ?? (row === defaultVariant.value ? of.own : undefined)
+    if (price(next) !== undefined && row.price === price(last)) row.price = price(next)!
+  }
+  if (isSaved) savedSnapshot.value = formSnapshot()
+})
+
 onMounted(() => {
   if (isEdit.value) {
     const product = store.products.find(p => p.id === editingId.value)

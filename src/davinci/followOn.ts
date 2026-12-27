@@ -6,7 +6,7 @@
 
 import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked, withoutReason } from './jobs/ask.ts'
-import { goodsAsked, goodsFollowOn, twoRequests } from './jobs/goods.ts'
+import { goodsAsked, goodsFollowOn, isOneRequest, twoRequests } from './jobs/goods.ts'
 import { shipAsked } from './jobs/ship.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
@@ -78,10 +78,10 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
  * something nothing can be changed about.
  */
 const HER_LAST = /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i
-export function followOn(text: string, about: string | null): string {
+export function followOn(text: string, about: string | null, isProduct?: (name: string) => boolean): string {
   if (!about || /^Coupon /.test(about)) return text
   // "Hide it", "make it $45", "to Florida instead": of the product on the card.
-  if (/“/.test(about) && goodsAsked(about)) return goodsFollowOn(text, about) ?? text
+  if (/“/.test(about) && goodsAsked(about)) return goodsFollowOn(text, about, isProduct) ?? text
   // "Refund it" after an order was looked up.
   const [, order, undone] = /^Order (\S+?)(?: \((refund|cancellation|shipping)\))?$/.exec(about) ?? []
   // "Refund it and mark order 128873 as shipped": "it" is of the first request only.
@@ -201,7 +201,7 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   const jobs = twoRequests(text, (next) => !!jobAsked(next, new Date()))
   if (jobs) return jobs
   const whole = { first: text, next: null }
-  if (/["“”]/.test(text)) return whole
+  if (/["“”]/.test(text) || isOneRequest(text)) return whole
   const two = TWO_FIGURES.exec(text.trim().replace(/[?!.]+$/, ''))
   if (two && !(TOGETHER.test(two[2]!) && TOGETHER.test(two[3]!)) && classifyIntent(text) === 'revenue' && !/\b(?:vs|versus|compare|minus|less|after)\b/i.test(text)) {
     const first = /^orders$/i.test(two[2]!) && !/\bhow many\b/i.test(two[1]!) ? `How many orders${two[4]}` : `${two[1]}${two[2]}${two[4]}`

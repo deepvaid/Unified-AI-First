@@ -8,12 +8,12 @@ import type { DraftAsk } from '@/davinci/jobs/draftOrder'
 import { goodsSaid, type GoodsAsk } from '@/davinci/jobs/goods'
 import type { LookAsk, StoreAsk } from '@/davinci/jobs/inStore'
 import type { PriceAsk } from '@/davinci/jobs/price'
-import { closest, pickedFrom, productsCalled, type ProductNamed, type Sellable } from '@/davinci/jobs/products'
+import { closest, isMisread, notInName, pickedFrom, productSaid, productsCalled, variantsCalled, type ProductNamed, type Sellable } from '@/davinci/jobs/products'
 import { placesCalled, type StockAsk, type StockPlace } from '@/davinci/jobs/stock'
 import { LOW_STOCK_THRESHOLD } from '@/davinci/today'
 import { ADD_REASONS, heldBy, isAdjustment, reasonsFor, unitsOff } from '@/commerce/stockAdjustment'
 import { standsAs, type ProductChange } from '@/commerce/productChange'
-import { totalUnits, type InventoryItem } from '@/commerce/stocktake'
+import { totalUnits, UNDONE, type InventoryItem } from '@/commerce/stocktake'
 import { CATALOGUE } from '@/business/catalogue'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useMarketplacesStore } from '@/stores/useMarketplaces'
@@ -83,6 +83,15 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       name: [product.name, ...shared, isTwin(product) ? storeNames(product)[0]?.replace(/ ?\(demo\)/i, '') : ''].filter(Boolean).join(' '),
     }
   }
+  /**
+   * What a request calls it, so that it finds this one again: its name, or its SKU where another product has that
+   * name ("Clear Focus" in Refill, and the product Clear Focus Refill).
+   */
+  function saidAs({ product, variants, name, key }: Thing): string {
+    const isIt = (said: string) => { const found = called(said); return found.length === 1 && found[0]!.key === key }
+    const only = variants?.length === 1 ? variantsOf(product).find(({ id }) => id === variants[0]) : undefined
+    return isIt(name) ? name : [only ? only.sku : product.sku].find((sku) => sku && isIt(sku)) ?? name
+  }
   function fromKey(key: string): Thing | undefined {
     const [id, variants] = key.split(':')
     const product = records.products.value.find((entry) => entry.id === Number(id))
@@ -100,24 +109,30 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function shownThings(): Thing[] {
     const last = [...useCopilotStore().messages].reverse().find((message) => message.role === 'assistant')
     const cards = (last?.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : []))
-    const ids = cards.flatMap((card) => (card.type !== 'job' ? [] : card.props.items?.length
-      ? card.props.items.flatMap(({ act }) => (act.kind === 'open-page' && act.params?.productId ? [Number(act.params.productId)] : []))
-      : (card.props.products ?? []).flatMap(({ productId }) => productId ?? [])))
+    const ids = cards.flatMap((card): string[] => (card.type !== 'job' ? [] : card.props.items?.length
+      ? card.props.items.flatMap(({ id, act }) => (act.kind === 'answer' ? [id] : act.kind === 'open-page' && act.params?.productId ? [act.params.productId] : []))
+      : (card.props.products ?? []).flatMap(({ productId }) => (productId === undefined ? [] : [String(productId)]))))
     const route = router.currentRoute.value
-    const open = /^ProductEdit/.test(String(route.name)) ? [Number(route.params.productId)] : []
-    return [...new Set(ids.length ? ids : open)].flatMap((id) => { const product = records.products.value.find((entry) => entry.id === id); return product ? [thing(product)] : [] })
+    const open = /^ProductEdit/.test(String(route.name)) ? [String(route.params.productId)] : []
+    return [...new Set(ids.length ? ids : open)].flatMap((key) => fromKey(key) ?? [])
   }
 
-  const row = ({ product, name, variants }: Thing, figure: string): JobItem => ({
-    id: String(product.id),
-    title: name,
-    subtitle: variants || variantsOf(product).length < 2 ? '' : `${variantsOf(product).length} versions`,
+  /** A row under "Which one is it?": pressed, it is the answer. */
+  const row = (entry: Thing, figure: string, request: string): JobItem => ({
+    id: entry.key,
+    title: entry.name,
+    subtitle: entry.variants || variantsOf(entry.product).length < 2 ? '' : `${variantsOf(entry.product).length} versions`,
     statuses: [],
     figure,
-    picture: { productId: product.id },
-    act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: String(product.id) } },
+    picture: { productId: entry.product.id },
+    act: { kind: 'answer', request, productId: entry.product.id },
   })
   const PRODUCTS_PAGE: JobCardProps = { title: 'Products', subtitle: 'Every product, with its price and its stores', button: { label: 'Open Products', does: 'open', act: { kind: 'open-page', routeName: 'Products' } }, state: 'open' }
+
+  /** Nothing to change yet: the first product comes first. */
+  const noProducts = (): DvIntentResult => (may('commerce.products.edit')
+    ? show('There are no products in this account yet.', { title: 'Products', subtitle: 'Add your first one', button: { label: 'Add a product', does: 'open', act: { kind: 'open-page', routeName: 'ProductNew' } }, state: 'open' })
+    : say('There are no products in this account yet.'))
 
   type Found = { thing: Thing; also?: string[] } | { answer: DvIntentResult }
   /**
@@ -125,27 +140,31 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
    * `lists` is what stands beside each of several. `tickable`: the Products page does the same for many at once.
    */
   function find(named: ProductNamed | null, ask: string, again: (name: string | null) => string, lists: (product: Product) => string, tickable = false): Found {
-    if (!records.products.value.length) return { answer: say('There are no products in this account yet.') }
+    if (!records.products.value.length) return { answer: noProducts() }
     const which = (things: Thing[], reply: string): Found => {
       const some = things.slice(0, SHOWN)
       return { answer: waitFor('product', again(null), {
-        ...show(reply, { title: 'Products', items: some.map((entry) => row(entry, lists(entry.product))), state: 'open' }),
+        ...show(reply, { title: 'Products', items: some.map((entry) => row(entry, lists(entry.product), again(saidAs(entry)))), state: 'open' }),
         speech: `${reply}${things.length <= SHOWN ? ` ${listed(some.map(({ name }) => name), 'or')}.` : ''}`,
-        quickReplies: some.map(({ name }) => chip(name, again(name), 'package')),
       }, things.map(({ key }) => key)) }
     }
+    const theseAre = (things: Thing[], said: string) => `${things.length} products match “${said}”.${things.length > SHOWN ? ` Here are the first ${SHOWN}: pick one, or tell me more of its name.` : ' Which one is it?'}`
     if (named?.by === 'many') {
       // Products can publish and unpublish the ones that are ticked. Nothing changes many prices, or the stock of many, at once.
       if (tickable) return { answer: show('I do this for one product at a time, so that you can check it. For many at once, tick them in Products and choose Set as draft or Publish.', PRODUCTS_PAGE) }
       const one = 'I change one product at a time, so that you can check it. Which one first?'
-      const those = called(named.said.replace(/^(?:all|every|each|both|any)(?: of)?(?: (?:the|my|our))? /i, ''))
+      const among = (named.among ?? []).flatMap((key) => fromKey(key) ?? [])
+      const those = among.length ? among : called(named.said.replace(/^(?:all|every|each|both|any)(?: of)?(?: (?:the|my|our))? /i, ''))
       return those.length ? which(those, one) : { answer: waitFor('product', again(null), say(one)) }
     }
+    if (named?.by === 'other') return { answer: waitFor('product', again(null), say('What is it called, then? Give me its name or its SKU.')) }
     if (!named || named.by === 'shown') {
       const among = (named?.among ?? []).flatMap((key) => fromKey(key) ?? [])
       const shown = among.length ? among : shownThings()
       if (named?.nth) {
-        const one = named.nth < 0 ? shown[shown.length - 1] : shown[named.nth - 1]
+        // "The last one" of the ones on screen.
+        const seen = shown.slice(0, SHOWN)
+        const one = named.nth < 0 ? seen[seen.length - 1] : seen[named.nth - 1]
         if (one) return { thing: one }
       } else if (shown.length === 1) return { thing: shown[0]! }
       if (shown.length > 1) return which(shown, `Which of them do you mean?`)
@@ -153,31 +172,64 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     }
     // The answer to "Which one is it?" is one of those, before it is anything else.
     const among = (named.among ?? []).flatMap((key) => fromKey(key) ?? [])
-    const picked = among.length ? pickedFrom(named.name, among) : []
+    const listedAs = among.length ? pickedFrom(named.name, among) : []
+    // By its SKU, or by a name that says more than the list did.
+    const picked = listedAs.length ? listedAs : among.length ? called(named.name).filter(({ key }) => among.some((entry) => entry.key === key)) : []
     // "8 by 12", asked which size of the rug: not one of its sizes, and no other product either.
     if (!picked.length && among.length && among.every(({ product, variants }) => variants && product.id === among[0]!.product.id)) {
-      return { answer: waitFor('product', again(among[0]!.product.name), say(`${among[0]!.product.name} has no “${named.name}”. Which one is it?`, { quickReplies: among.slice(0, SHOWN).map(({ product, variants, name }) => chip(variantsOf(product).find(({ id }) => id === variants![0])!.title, again(name), 'package')) }), among.map(({ key }) => key)) }
+      return { answer: waitFor('product', again(among[0]!.product.name), sizesOf(among[0]!.product, named.name, again), among.map(({ key }) => key)) }
     }
-    const things = picked.length ? picked : called(named.name)
+    const isNumber = /^\W*\d+\W*$/.test(named.name)
+    const things = picked.length ? picked : among.length && isNumber ? [] : called(named.name)
     if (things.length === 1) return { thing: things[0]! }
-    if (things.length > 1) return which(things, `${things.length} products match “${named.name}”.${things.length > SHOWN ? ` Here are the first ${SHOWN}.` : ''} Which one is it?`)
+    if (things.length > 1) return which(things, theseAre(things, named.name))
+    if (among.length && isNumber) return which(among, 'Which of them do you mean?')
     // "The helmet and the bell": one at a time, the others next.
     const parts = named.name.split(/,? and |, | & /i).map((part) => called(part.replace(/^(?:the|my|our) /i, '')))
     if (parts.length > 1 && parts.every((part) => part.length === 1)) {
-      return { thing: parts[0]![0]!, also: parts.slice(1).map(([part]) => again(part!.name)) }
+      return { thing: parts[0]![0]!, also: parts.slice(1).map(([part]) => again(saidAs(part!))) }
     }
-    const near = closest(named.name, sellables(records.products.value)).flatMap((id) => records.products.value.find((product) => product.id === id) ?? []).map((product) => thing(product))
+    const list = sellables(records.products.value)
+    const near = closest(named.name, list).map((id) => list.find((entry) => entry.id === id)!)
+    const [first] = near
+    // "Five brass bells", "the bell from Bondi": something of the change is in the name. A name offered here would lose it.
+    if (first && isMisread(named.name, first)) return { answer: say(`I can’t work out “${named.name}”. Say it once more with the product’s name by itself, such as “${example(again, first.name)}”.`) }
+    const nearest = near.map(({ id }) => thing(records.products.value.find((product) => product.id === id)!))
+    // "The boot in size 12": it is that boot, and it has no such size.
+    if (nearest.length === 1 && first!.variants.length > 1) {
+      const missing = notInName(named.name, first!)
+      if (missing.length && called(named.name.split(/\s+/).filter((word) => !missing.includes(word.toLowerCase())).join(' ')).some(({ product }) => product.id === first!.id)) {
+        const { product } = nearest[0]!
+        return { answer: waitFor('product', again(product.name), sizesOf(product, missing.join(' '), again), variantsOf(product).map(({ id }) => thing(product, [id]).key)) }
+      }
+    }
     return { answer: near.length
-      ? waitFor('product', again(null), say(`I can’t find a product called “${named.name}”. Did you mean ${listed(near.map(({ name }) => name), 'or')}?`, { quickReplies: near.map(({ name }) => chip(name, again(name), 'package')) }), near.map(({ key }) => key))
+      ? waitFor('product', again(null), say(`I can’t find a product called “${named.name}”. Did you mean ${listed(nearest.map(({ name }) => name), 'or')}?`, { quickReplies: nearest.map((entry) => chip(entry.name, again(saidAs(entry)), 'package')) }), nearest.map(({ key }) => key))
       : show(`I can’t find a product called “${named.name}”. Check the name, or give me its SKU.`, PRODUCTS_PAGE) }
+  }
+  /** What was asked for is no size or color of the product: these are. */
+  function sizesOf(product: Product, said: string, again: (name: string | null) => string): DvIntentResult {
+    const own = variantsOf(product)
+    return say(`${product.name} doesn’t come in “${said}”. Which one is it?${own.length > SHOWN ? ` It comes in ${own.length} versions, such as ${own[0]!.title}.` : ''}`, { quickReplies: own.slice(0, SHOWN).map(({ id, title }) => chip(title, again(saidAs(thing(product, [id]))), 'package')) })
+  }
+  const example = (again: (name: string | null) => string, name: string) => again(name).replace(/[“”]/g, '')
+
+  /** A request that can only be this, with something else caught in the product's name: the advisor may put it in better words. */
+  function isMisreadAsk(ask: GoodsAsk): boolean {
+    if (ask.job === 'new-draft' || ask.product?.by !== 'name' || ask.product.among || called(ask.product.name).length || stockRows(ask.product.name).length) return false
+    const list = sellables(records.products.value)
+    const [near] = closest(ask.product.name, list)
+    const first = list.find(({ id }) => id === near)
+    return !!first && isMisread(ask.product.name, first) && (ask.job === 'find-product' || !('units' in ask) || settled(ask) === ask)
   }
 
   /** Whether a request that was not sure to be about a product names one, or is about the one just shown. */
-  function fits(ask: GoodsAsk): boolean {
-    if (ask.job === 'new-draft') return true
+  function fits(asked: GoodsAsk): boolean {
+    if (asked.job === 'new-draft') return true
+    const ask = 'units' in asked ? settled(asked) : asked
     const { product } = ask
     if (!product || product.by === 'shown') return shownThings().length > 0
-    if (product.by === 'many') return false
+    if (product.by === 'many' || product.by === 'other') return false
     if (called(product.name).length) return true
     const parts = product.name.split(/,? and |, | & /i)
     if (parts.length > 1 && parts.every((part) => called(part.replace(/^(?:the|my|our) /i, '')).length)) return true
@@ -189,9 +241,14 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
 
   const marketplaces = (product: Product) => useMarketplacesStore().channelsListing(accountId(), product.id)
   function soldOn(product: Product): string[] {
-    return [...new Set([...product.salesChannelNames, ...storeNames(product), ...marketplaces(product).map(({ name }) => name)])]
+    // Without a store of its own, a product is in the shop's own web store, as its form says.
+    const stores = [...product.salesChannelNames, ...storeNames(product)]
+    const home = stores.some((name) => !/^(?:amazon|e-?bay|walmart|tiktok|temu|pos)\b/i.test(name)) || product.channelIds?.length ? [] : [channels.webStoreChannels(accountId())[0]?.name ?? 'Online Store']
+    return [...new Set([...home, ...stores, ...marketplaces(product).map(({ name }) => name)])]
   }
-  const subscribers = (product: Product): number => useSubscriptionsStore().contracts.filter((contract) => contract.productId === product.id && contract.status !== 'Cancelled').length
+  /** Subscriptions that send it, or renew as it: a starter kit renews as its refill. */
+  const subscribers = (product: Product): number => useSubscriptionsStore().contracts
+    .filter((contract) => contract.status !== 'Cancelled' && (contract.productId === product.id || contract.plan.renewsAs?.productId === product.id)).length
   const currencyOf = (product: Product): string => channels.getChannel(accountId(), product.channelIds?.[0])?.webStore?.currency ?? 'USD'
   const picture = ({ product, variants, name }: Thing) => {
     const only = variants?.length === 1 ? variantsOf(product).find(({ id }) => id === variants[0]) : undefined
@@ -202,43 +259,56 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
 
   // ── A price ────────────────────────────────────────────────────────────────
 
-  /** What is sold at a price of its own: each size and color, or the product itself. */
+  /** What is sold at a price of its own: each size and color, or the product itself. 0 while it has none. */
   function priced({ product, variants }: Thing): Array<{ id: number | null; title: string; price: number }> {
     const own = variantsOf(product)
-    if (!own.length) return [{ id: null, title: '', price: Number(product.price) }]
-    return own.filter(({ id }) => !variants || variants.includes(id)).map(({ id, title, price }) => ({ id, title, price: Number(price) }))
+    if (!own.length) return [{ id: null, title: '', price: Number(product.price) || 0 }]
+    return own.filter(({ id }) => !variants || variants.includes(id)).map(({ id, title, price }) => ({ id, title, price: Number(price) || 0 }))
   }
-  /** "$349 for 5 × 8 ft and $549 for 8 × 10 ft". */
-  function pricesSaid(parts: ReturnType<typeof priced>, currency: string): string {
+  /** "Costs $349 for 5 × 8 ft and $549 for 8 × 10 ft", "has no price yet". */
+  function costs(parts: ReturnType<typeof priced>, currency: string): string {
     const by = new Map<number, string[]>()
     for (const { price, title } of parts) by.set(price, [...(by.get(price) ?? []), title])
-    if (by.size === 1) return money(parts[0]!.price, currency)
-    return listed([...by].map(([price, titles]) => `${money(price, currency)} for ${titles.length > 3 ? `${titles.length} of them` : listed(titles)}`))
+    const named = (titles: string[]) => (titles.length > 3 ? `${titles.length} of them` : listed(titles))
+    const none = by.get(0)
+    if (none?.length === parts.length) return 'has no price yet'
+    by.delete(0)
+    if (by.size === 1 && !none) return `costs ${money(parts[0]!.price, currency)}`
+    return `costs ${listed([...by].map(([price, titles]) => `${money(price, currency)} for ${named(titles)}`))}${none ? `, and has no price yet for ${named(none)}` : ''}`
   }
 
   function setPrice(ask: PriceAsk): DvIntentResult {
     if (!may('commerce.products.edit')) return say('Your role can’t change prices. Someone who manages the catalog can do it in Products.')
     const again = (name: string | null) => goodsSaid(ask, name)
-    const found = find(ask.product, 'Which product’s price should I change?', again, (product) => money(Number(product.price), currencyOf(product)))
+    const found = find(ask.product, 'Which product’s price should I change?', again, (product) => (Number(product.price) ? money(Number(product.price), currencyOf(product)) : 'No price yet'))
     if ('answer' in found) return found.answer
     const { thing: it, also } = found
     const { product, name } = it
+    /** What the next request calls it. */
+    const call = saidAs(it)
     const currency = currencyOf(product)
     const parts = priced(it)
-    const now = pricesSaid(parts, currency)
-    const said = goodsSaid({ job: 'set-price', product: null, to: null }, name)
+    const now = costs(parts, currency)
+    const said = goodsSaid({ job: 'set-price', product: null, to: null }, call)
     const askPrice = (reply: string) => waitFor('price', said, say(reply))
     if (ask.unclear) {
       if (/\d/.test(ask.unclear) && /^[$€£\d]/.test(ask.unclear)) return askPrice(`“${ask.unclear}” is not a price I can set: it has more than two decimals. What should ${name} cost?`)
-      return say(`I can’t work out “${ask.unclear}”. I set one price, from now on and on every channel.`, { quickReplies: [chip(again(name).replace(/ “[^”]+”/, ' it'), again(name), 'tag')] })
+      // A price is the same for everybody. A coupon need not be.
+      const some = /^(?:only |just )?(?:for|to|with)\b.*\b(?:customers?|clients?|members?|vips?|subscribers?|shoppers?|buyers?|people|friends|family|staff|employees|students|code|coupon|voucher)\b/i.test(ask.unclear)
+      const off = ask.by && ask.by.value < 0 && ask.by.unit ? (ask.by.unit === 'percent' ? `${-ask.by.value}%` : money(-ask.by.value, currency)) : null
+      return say(`${some ? `A price is the same for everybody, so “${ask.unclear}” is no part of it.` : `I can’t work out “${ask.unclear}”.`} I set one price, from now on and on every channel.`, {
+        quickReplies: [chip(again(call).replace(/ “[^”]+”/, ' it'), again(call), 'tag'), ...(some && off ? [chip(`Create a coupon for ${off} off`, `Create a coupon for ${off} off`, 'ticket-percent')] : [])],
+      })
     }
     const sign = { $: 'USD', '€': 'EUR', '£': 'GBP', kr: 'SEK' }[ask.currency ?? '']
     if (sign && sign !== currency && !(sign === 'USD' && !['EUR', 'GBP', 'SEK'].includes(currency))) return askPrice(`${name} is priced in ${currency}. What should it cost in ${currency}?`)
-    if (ask.to === null && !ask.by) return askPrice(`${name} costs ${now}. What should it cost?`)
+    if (ask.to === null && !ask.by) return askPrice(`${name} ${now}. What should it cost?`)
+    // Half of nothing is nothing: what has no price yet has to be given one.
+    if (ask.by && parts.every(({ price }) => !price)) return askPrice(`${name} has no price yet. What should it cost?`)
     if (ask.by && ask.by.unit === null) {
       const { value } = ask.by
-      const as = (unit: 'money' | 'percent') => goodsSaid({ ...ask, by: { value, unit } }, name)
-      return waitFor('unit', again(name), say(`${name} costs ${now}. By ${money(Math.abs(value), currency)}, or by ${Math.abs(value)}%?`, { quickReplies: [chip(money(Math.abs(value), currency), as('money'), 'tag'), chip(`${Math.abs(value)}%`, as('percent'), 'percent')] }))
+      const as = (unit: 'money' | 'percent') => goodsSaid({ ...ask, by: { value, unit } }, call)
+      return waitFor('unit', again(call), say(`${name} ${now}. By ${money(Math.abs(value), currency)}, or by ${Math.abs(value)}%?`, { quickReplies: [chip(money(Math.abs(value), currency), as('money'), 'tag'), chip(`${Math.abs(value)}%`, as('percent'), 'percent')] }))
     }
     // One price for what costs different amounts: which size is it, or all of them?
     const several = new Set(parts.map(({ price }) => price)).size > 1
@@ -246,20 +316,21 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     if (ask.to !== null && several && !every) {
       const option = product.detail?.options.length === 1 ? product.detail.options[0]!.name.toLowerCase() : 'one'
       const things = parts.map(({ id }) => thing(product, [id!]))
-      return waitFor('product', again(name), say(`${name} costs ${now}. Which ${option} should be ${money(ask.to, currency)}, or all of them?`, {
-        quickReplies: [...things.slice(0, SHOWN - 1).map((one, i) => chip(parts[i]!.title, again(one.name), 'package')), chip('All of them', goodsSaid({ ...ask, product: { by: 'name', name, every: true } }, name), 'layers')],
+      return waitFor('product', again(call), say(`${name} ${now}. Which ${option} should be ${money(ask.to, currency)}, or all of them?`, {
+        quickReplies: [...things.slice(0, SHOWN - 1).map((one, i) => chip(parts[i]!.title, again(saidAs(one)), 'package')), chip('All of them', goodsSaid({ ...ask, product: { by: 'name', name: call, every: true } }, call), 'layers')],
       }), things.map(({ key }) => key))
     }
     const next = (price: number): number => Math.round((ask.to ?? (ask.by!.unit === 'percent' ? price * (1 + ask.by!.value / 100) : price + ask.by!.value)) * 100) / 100
-    const changed = parts.map((part) => ({ ...part, next: next(part.price) }))
+    // "Raise them all by 10%" leaves a size without a price as it is.
+    const changed = parts.filter(({ price }) => price || ask.to !== null).map((part) => ({ ...part, next: next(part.price) }))
     const low = changed.find((part) => part.next <= 0)
     if (low) return askPrice(`That would make it ${money(low.next, currency)}. Give me a price above ${money(0, currency)}.`)
     if (changed.some((part) => part.next >= 1_000_000)) return askPrice(`${money(changed[0]!.next, currency)} is more than I can set. What should ${name} cost?`)
-    if (changed.every((part) => part.next === part.price)) return say(`${name} already costs ${now}.`)
+    if (changed.every((part) => part.next === part.price)) return say(`${name} already ${now}.`)
     const wrongWay = ask.to !== null && ask.way && changed.every((part) => (ask.way === 'down' ? part.next > part.price : part.next < part.price))
     if (wrongWay) {
-      const to = goodsSaid({ job: 'set-price', product: null, to: ask.to }, name)
-      return waitFor('price', said, say(`${name} costs ${now}, so ${money(ask.to!, currency)} is ${ask.way === 'down' ? 'more, not less' : 'less, not more'}. What should it cost?`, { quickReplies: [chip(money(ask.to!, currency), to, 'tag')] }))
+      const to = goodsSaid({ job: 'set-price', product: null, to: ask.to }, call)
+      return waitFor('price', said, say(`${name} ${now}, so ${money(ask.to!, currency)} is ${ask.way === 'down' ? 'more, not less' : 'less, not more'}. What should it cost?`, { quickReplies: [chip(money(ask.to!, currency), to, 'tag')] }))
     }
 
     // ── The card ──
@@ -267,13 +338,14 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const alike = !several && new Set(changed.map((part) => part.next)).size === 1
     const [one] = changed
     const share = (part: { price: number; next: number }) => Math.round(Math.abs(part.next / part.price - 1) * 100)
-    const goes = alike ? `goes from ${money(one!.price, currency)} to ${money(one!.next, currency)}` : `goes ${one!.next < one!.price ? 'down' : 'up'}: ${listed(changed.slice(0, SHOWN).map((part) => `${part.title} from ${money(part.price, currency)} to ${money(part.next, currency)}`))}`
+    const isFirst = alike && !one!.price
+    const goes = isFirst ? `gets its first price, ${money(one!.next, currency)}` : alike ? `goes from ${money(one!.price, currency)} to ${money(one!.next, currency)}` : `goes ${one!.next < one!.price ? 'down' : 'up'}: ${listed([...changed.slice(0, SHOWN).map((part) => `${part.title} ${part.price ? `from ${money(part.price, currency)} ` : ''}to ${money(part.next, currency)}`), ...(changed.length > SHOWN ? [`${changed.length - SHOWN} more`] : [])])}`
     const cost = Math.max(0, ...changed.map(({ id }) => Number(variantsOf(product).find((variant) => variant.id === id)?.costPrice) || (product.channelIds?.length ? 0 : CATALOGUE[product.id - 1000]?.cost ?? 0)))
     const lowest = Math.min(...changed.map((part) => part.next))
     const stay = subscribers(product)
     const listing = marketplaces(product).map(({ name: channel }) => channel)
     const notes = [
-      ...(alike && share(one!) >= 50 ? [`That is ${share(one!)}% ${one!.next < one!.price ? 'less' : 'more'} than now.`] : []),
+      ...(alike && !isFirst && share(one!) >= 50 ? [`That is ${share(one!)}% ${one!.next < one!.price ? 'less' : 'more'} than now.`] : []),
       ...(cost && lowest < cost ? [`It costs you ${money(cost, currency)}, so you would sell it at a loss.`] : []),
       ...(listing.length ? [`${listed(listing)} ${listing.length === 1 ? 'follows' : 'follow'} at the next sync.`] : []),
       ...(stay ? [`${stay === 1 ? 'Its one subscriber keeps' : `Its ${stay} subscribers keep`} the price they have.`] : []),
@@ -285,28 +357,33 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     return withNext(show(reply, {
       title: changed.length > 1 && !alike ? 'New prices' : 'New price',
       products: [picture(it)],
-      ...(alike ? { figure: { value: money(one!.next, currency), was: money(one!.price, currency), note: `${share(one!) || 'under 1'}% ${one!.next < one!.price ? 'less' : 'more'}` } } : {}),
+      ...(alike ? { figure: { value: money(one!.next, currency), was: isFirst ? 'No price' : money(one!.price, currency), note: isFirst ? '' : `${share(one!) || 'under 1'}% ${one!.next < one!.price ? 'less' : 'more'}` } } : {}),
       rows: [
-        ...(alike ? [] : changed.slice(0, 6).map((part): JobRow => ({ label: part.title, value: money(part.next, currency), was: money(part.price, currency) }))),
+        ...(alike ? [] : changed.slice(0, 6).map((part): JobRow => ({ label: part.title, value: money(part.next, currency), was: part.price ? money(part.price, currency) : 'No price' }))),
+        ...(!alike && changed.length > 6 ? [{ label: 'And', value: `${changed.length - 6} more versions` }] : []),
         ...(where.length ? [{ label: 'Sold on', value: where.join(', ') }] : []),
       ],
       button, state: 'open',
-    }, { about: again(name) }), also)
+    }, { about: again(call) }), also)
   }
 
-  /** How the product stands, and how it will: the variants that change, the product's own price beside them and its crossed-out one. */
+  /**
+   * How the product stands, and how it will: every size's price, the product's own beside them, which is the lowest of
+   * them, and its crossed-out one. A size that got another price since is a product that has changed since.
+   */
   function priceChange(product: Product, changed: Array<{ id: number | null; price: number; next: number }>): { from: ProductChange; to: ProductChange } {
     const own = variantsOf(product)
     const to = new Map(changed.map(({ id, next }) => [id, next.toFixed(2)]))
     const after = own.map((variant) => ({ ...variant, price: to.get(variant.id) ?? variant.price }))
-    const lowest = after.length ? after.reduce((low, variant) => (Number(variant.price) < Number(low.price) ? variant : low)) : null
+    const lowest = after.reduce<(typeof after)[number] | null>((low, variant) => (Number(variant.price) && (!low || Number(variant.price) < Number(low.price)) ? variant : low), null)
     const price = lowest ? Number(lowest.price).toFixed(2) : to.get(null)!
     // As the product's form saves it: the shared catalogue is always on offer, a store keeps the price it crosses out.
     const compareAtPrice = !product.channelIds?.length ? (Number(price) * 1.2).toFixed(2) : after.some((variant) => variant.compareAtPrice) ? lowest?.compareAtPrice ?? '' : product.compareAtPrice
-    const variantPrices = (of: typeof own) => Object.fromEntries(of.filter(({ id }) => to.has(id)).map((variant) => [String(variant.id), variant.price]))
+    // The one version of a product that has no others is the product, and costs what it does.
+    const variantPrices = (of: typeof own) => (own.length > 1 ? { variantPrices: Object.fromEntries(of.map((variant) => [String(variant.id), variant.price])) } : {})
     return {
-      from: { price: product.price, compareAtPrice: product.compareAtPrice, ...(own.length ? { variantPrices: variantPrices(own) } : {}) },
-      to: { price, compareAtPrice, ...(own.length ? { variantPrices: variantPrices(after) } : {}) },
+      from: { price: product.price, compareAtPrice: product.compareAtPrice, ...variantPrices(own) },
+      to: { price, compareAtPrice, ...variantPrices(after) },
     }
   }
 
@@ -321,11 +398,18 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   function setShown(ask: StoreAsk): DvIntentResult {
     if (!may('commerce.products.edit')) return say(`Your role can’t ${ask.shown ? 'show' : 'hide'} products. Someone who manages the catalog can do it in Products.`)
     const again = (name: string | null) => goodsSaid({ ...ask, where: undefined }, name)
+    // "Remove the brass bells from Bondi": a place of the shop, so it is stock that goes.
+    if (!ask.shown && ask.where && placesCalled(ask.where, allPlaces()).length && !channels.channelsForAccount(accountId()).some(({ name }) => name.toLowerCase().includes(ask.where!.toLowerCase()))) {
+      const { product } = ask
+      const all = product?.by === 'many' ? productSaid(product.said.replace(/^(?:all|every|each)(?: of)?(?: (?:the|my|our))? /i, '')) : null
+      return changeStock({ job: 'change-stock', product: all ?? product, units: all ? 'all' : null, way: 'off', at: ask.where })
+    }
     const found = find(ask.product, `Which product should I ${ask.shown ? 'show' : ask.draft ? 'unpublish' : 'hide'}?`, again, (product) => (product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden' : 'In the store'), true)
     if ('answer' in found) return found.answer
     const { thing: { product }, also } = found
     const it = thing(product)
     const { name } = it
+    const call = saidAs(it)
     if (ask.where) {
       const words = (text: string) => text.toLowerCase().replace(/\(demo\)/, '').trim()
       const channel = channels.channelsForAccount(accountId()).find((one) => words(one.name).includes(words(ask.where!)))
@@ -334,9 +418,9 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
           title: channel.name, subtitle: 'Listings, orders and sync', button: { label: `Open ${channel.name}`, does: 'open', act: { kind: 'open-page', routeName: 'SalesChannelDetail', params: { channelId: channel.id } } }, state: 'open',
         })
       }
-      if (!channel || !soldOn(product).includes(channel.name)) return say(`${channel ? `${channel.name} doesn’t sell ${name}.` : `I can’t work out “${ask.where}”.`} I can ${ask.shown ? 'show it in' : 'hide it from'} the store it is in.`, { quickReplies: [chip(ask.shown ? 'Show it in the store' : 'Hide it from the store', again(name), ask.shown ? 'eye' : 'eye-off')] })
+      if (!channel || !soldOn(product).includes(channel.name)) return say(`${channel ? `${channel.name} doesn’t sell ${name}.` : `I can’t work out “${ask.where}”.`} I can ${ask.shown ? 'show it in' : 'hide it from'} the store it is in.`, { quickReplies: [chip(ask.shown ? 'Show it in the store' : 'Hide it from the store', again(call), ask.shown ? 'eye' : 'eye-off')] })
     }
-    if (ask.unclear) return say(`I can’t set an end or a start: it stays ${ask.shown ? 'in the store until you hide it' : 'out of the store until you show it'} again.`, { quickReplies: [chip(ask.shown ? 'Show it now' : 'Hide it now', again(name), ask.shown ? 'eye' : 'eye-off')] })
+    if (ask.unclear) return say(`I can’t set an end or a start: it stays ${ask.shown ? 'in the store until you hide it' : 'out of the store until you show it'} again.`, { quickReplies: [chip(ask.shown ? 'Show it now' : 'Hide it now', again(call), ask.shown ? 'eye' : 'eye-off')] })
     const isDraft = product.publishStatus === 'Draft'
     const hidden = !!product.hiddenFromStorefront
     if (ask.shown && !isDraft && !hidden) return say(`${name} is in the store already.`)
@@ -353,7 +437,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       : [
           ...(ask.removes ? ['Nothing is deleted.'] : []),
           ...(listing.length ? [`${listed(listing)} ${listing.length === 1 ? 'keeps' : 'keep'} listing it.`] : []),
-          ...(stay ? [ask.draft ? `${many} can’t renew while it is a draft. Hidden, ${stay === 1 ? 'it goes' : 'they go'} on.` : `${many} ${stay === 1 ? 'goes' : 'go'} on.`] : []),
+          ...(stay ? [ask.draft ? `${many} can’t renew while it is a draft. If you hide it instead, ${stay === 1 ? 'that goes' : 'they go'} on.` : `${many} ${stay === 1 ? 'goes' : 'go'} on.`] : []),
         ]
     const label = ask.shown ? (isDraft ? 'Publish product' : 'Show product') : ask.draft ? 'Unpublish product' : 'Hide product'
     const button: JobCardProps['button'] = { label, does: 'confirm', act: { kind: 'edit-product', what: 'store', productId: product.id, name, from, to } }
@@ -369,50 +453,63 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
         ...(where.length ? [{ label: 'Sold on', value: where.join(', ') }] : []),
       ],
       button, state: 'open',
-    }, { about: again(name), ...(ask.draft && stay ? { quickReplies: [chip('Hide it instead', goodsSaid({ job: 'set-shown', product: null, shown: false }, name), 'eye-off')] } : {}) }), also)
+    }, { about: again(call), ...(ask.draft && stay ? { quickReplies: [chip('Hide it instead', goodsSaid({ job: 'set-shown', product: null, shown: false }, call), 'eye-off')] } : {}) }), also)
   }
 
   // ── One product, looked at ─────────────────────────────────────────────────
 
   function look(ask: LookAsk): DvIntentResult {
-    const found = find(ask.product, 'Which product do you mean?', (name) => (name === null ? 'Show me a product' : goodsSaid(ask, name)), (product) => (ask.about === 'price' ? money(Number(product.price), currencyOf(product)) : `${product.inventory.toLocaleString('en-US')} in stock`))
+    const found = find(ask.product, 'Which product do you mean?', (name) => (name === null ? 'Show me a product' : goodsSaid(ask, name)), (product) => (ask.about === 'price' && Number(product.price) ? money(Number(product.price), currencyOf(product)) : `${product.inventory.toLocaleString('en-US')} in stock`))
     if ('answer' in found) return found.answer
-    const { thing: it } = found
+    // "In medium": a size of it, where no place is called that.
+    const sizes = ask.at && !placesCalled(ask.at, allPlaces()).length ? variantsCalled([ask.at], variantsOf(found.thing.product)) : []
+    const it = sizes.length ? thing(found.thing.product, sizes) : found.thing
     const { product, name, variants } = it
+    const call = saidAs(it)
     const currency = currencyOf(product)
-    const price = pricesSaid(priced(it), currency)
-    const rows = rowsOf(it)
+    const price = costs(priced(it), currency)
     const at = new Map<string, number>()
-    for (const { stockByLocation } of rows) for (const [place, count] of Object.entries(stockByLocation)) at.set(place, (at.get(place) ?? 0) + count)
+    for (const { stockByLocation } of rowsOf(it)) for (const [place, count] of Object.entries(stockByLocation)) at.set(place, (at.get(place) ?? 0) + count)
     const total = [...at.values()].reduce((sum, count) => sum + count, 0)
     const places = [...at].filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
     const [most] = places
-    const place = ask.at ? placesCalled(ask.at, allPlaces()) : []
-    const there = (count: number) => `There ${count === 1 ? 'is' : 'are'} ${units(count)} of ${name} in stock`
-    const inStock = place.length === 1 ? `${there(at.get(place[0]!.id) ?? 0)} at ${place[0]!.name}, and ${units(total)} in all.`
-      : !total ? `${name} is out of stock.`
-        : places.length === 1 ? `${there(total)}, all at ${placeName(most![0])}.`
-          : `${there(total)}, most of them (${most![1].toLocaleString('en-US')}) at ${placeName(most![0])}.`
+    const there = (count: number, what = name) => `There ${count === 1 ? 'is' : 'are'} ${units(count)} of ${what} in stock`
+    // "In Bondi and SoHo", "in the warehouse": each place that is meant. One that nobody has is said to be so.
+    const asked = !ask.at || sizes.length ? [] : ask.at.split(/,? and |, | & /i).map((said) => ({ said, places: placesCalled(said, allPlaces()) }))
+    const unknown = asked.filter((entry) => !entry.places.length).map(({ said }) => `“${said}”`)
+    const meant = [...new Set(asked.flatMap((entry) => entry.places))]
+    const all = !total ? 'is out of stock.'
+      : places.length === 1 ? `${there(total)}, all at ${placeName(most![0])}.`
+        : `${there(total)}, most of them (${most![1].toLocaleString('en-US')}) at ${placeName(most![0])}.`
+    const inStock = [
+      ...(unknown.length ? [`I don’t know a place called ${listed(unknown, 'or')}.`] : []),
+      meant.length === 1 && total ? `${there(at.get(meant[0]!.id) ?? 0)} at ${meant[0]!.name}, and ${units(total)} in all.`
+        : meant.length && total ? `${name} is at ${listed(meant.slice(0, 6).map(({ id }) => `${placeName(id)} (${(at.get(id) ?? 0).toLocaleString('en-US')})`))}. There ${total === 1 ? 'is' : 'are'} ${units(total)} in all.`
+          : total ? all : `${name} ${all}`,
+    ].join(' ')
     const state = product.publishStatus === 'Draft' ? 'Draft' : product.hiddenFromStorefront ? 'Hidden from the store' : ''
-    const sizes = variantsOf(product).length > 1 && !variants ? ` That is all its ${variantsOf(product).length} versions together.` : ''
-    const reply = ask.about === 'price' ? `${name} costs ${price}.${total ? ` ${units(total)} ${total === 1 ? 'is' : 'are'} in stock.` : ' It is out of stock.'}` : ask.about === 'stock' ? `${inStock}${sizes}` : `${name} costs ${price}. ${inStock}`
+    const versions = variantsOf(product).length
+    const together = versions > 1 && !variants ? ` That is all its ${versions} versions together.` : ''
+    const where = total || unknown.length ? inStock : 'It is out of stock.'
+    const reply = ask.about === 'price' ? `${name} ${price}.${total ? ` ${units(total)} ${total === 1 ? 'is' : 'are'} in stock.` : ' It is out of stock.'}` : ask.about === 'stock' ? `${inStock}${together}` : `${name} ${price}. ${where}${total ? together : ''}`
     return show(reply, {
       title: name,
-      subtitle: product.sku,
+      subtitle: versions > 1 ? (variants?.length === 1 ? variantsOf(product).find(({ id }) => id === variants[0])!.sku : `${variants ? `${variants.length} of ` : ''}${versions} versions`) : product.sku,
       statuses: [{ status: total ? (total < LOW_STOCK_THRESHOLD ? 'Low Stock' : 'In Stock') : 'Out of Stock', type: 'stock' }, ...(state ? [{ status: state === 'Draft' ? 'Draft' : 'Hidden', type: 'general' as const }] : [])],
       rows: [
-        { label: 'Price', value: price },
+        { label: 'Price', value: price.startsWith('costs ') ? price.slice(6) : 'None yet' },
         { label: 'In stock', value: total.toLocaleString('en-US') },
         ...(places.length > 1 ? places.slice(0, 6).map(([id, count]): JobRow => ({ label: placeName(id), value: count.toLocaleString('en-US') })) : []),
+        ...(places.length > 6 ? [{ label: 'Elsewhere', value: places.slice(6).reduce((sum, [, count]) => sum + count, 0).toLocaleString('en-US') }] : []),
       ],
       button: { label: 'Open product', does: 'open', act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: String(product.id) } } },
       state: 'open',
     }, {
-      about: `Stock of “${name}”`,
+      about: `Stock of “${call}”`,
       quickReplies: [
-        ...(may('commerce.products.edit') ? [chip('Change the price', `Change the price of “${name}”`, 'tag')] : []),
-        ...(may('commerce.inventory.manage') && total && allPlaces().length > 1 ? [chip('Move stock', `Move some units of “${name}”`, 'arrow-left-right')] : []),
-        ...(may('commerce.products.edit') && !state ? [chip('Hide it from the store', `Hide “${name}” from the store`, 'eye-off')] : []),
+        ...(may('commerce.products.edit') ? [chip('Change the price', `Change the price of “${call}”`, 'tag')] : []),
+        ...(may('commerce.inventory.manage') && total && allPlaces().length > 1 ? [chip('Move stock', `Move some units of “${call}”`, 'arrow-left-right')] : []),
+        ...(may('commerce.products.edit') && !state ? [chip('Hide it from the store', `Hide “${call}” from the store`, 'eye-off')] : []),
       ],
     })
   }
@@ -436,24 +533,43 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     return productsCalled(name, loose.map((entry, id) => ({ id, name: entry.name, sku: entry.sku, stores: [], variants: [] }))).map(({ id }) => loose[id]!)
   }
 
-  /** The one item stock is kept of, or the question which one. */
-  function findRow(ask: StockAsk, question: string): { row: InventoryItem; name: string; product?: Product; also?: string[] } | { answer: DvIntentResult } {
+  /**
+   * What only the shop's own names tell: "add 20 to the brass bell" has a product where a place stands, "10 brass
+   * bells Bondi to SoHo" a place behind the product.
+   */
+  function settled(ask: StockAsk): StockAsk {
+    const isNamed = (name: string) => called(name).length > 0 || stockRows(name).length > 0
+    const isPlace = (name: string) => placesCalled(name, allPlaces()).length > 0
+    if (!ask.product && ask.job === 'change-stock' && ask.at && !isPlace(ask.at) && isNamed(ask.at)) return { ...ask, product: productSaid(ask.at), at: undefined }
+    const spot = ask.job === 'change-stock' ? 'at' : 'from'
+    if (ask.product?.by !== 'name' || ask.product.among || ask[spot] || isNamed(ask.product.name)) return ask
+    const words = ask.product.name.split(' ')
+    for (let cut = words.length - 1; cut > 0; cut--) {
+      const name = words.slice(0, cut).join(' ')
+      if (isNamed(name) && isPlace(words.slice(cut).join(' '))) return { ...ask, product: { by: 'name', name }, [spot]: words.slice(cut).join(' ') }
+    }
+    return ask
+  }
+
+  /** The one item stock is kept of, or the question which one. `call`: what a request calls it. */
+  function findRow(ask: StockAsk, question: string): { row: InventoryItem; name: string; call: string; product?: Product; also?: string[] } | { answer: DvIntentResult } {
     const again = (name: string | null) => goodsSaid(ask, name)
     if (ask.product?.by === 'name' && !ask.product.among && !called(ask.product.name).length) {
       const [only, ...more] = stockRows(ask.product.name)
-      if (only && !more.length) return { row: only, name: only.name }
+      if (only && !more.length) return { row: only, name: only.name, call: only.name, also: ask.also }
     }
     const found = find(ask.product, question, again, (product) => `${product.inventory.toLocaleString('en-US')} in stock`)
     if ('answer' in found) return found
-    const { thing: it, also } = found
+    const { thing: it } = found
+    const also = [...(found.also ?? []), ...(ask.also ?? [])]
     const rows = rowsOf(it)
     const [only] = rows
     if (!only) return { answer: say(`The stock of ${it.name} isn’t tracked, so there is nothing to change.`) }
-    if (rows.length === 1) return { row: only, name: it.variants || variantsOf(it.product).length < 2 ? it.name : it.product.name, product: it.product, ...(also ? { also } : {}) }
+    if (rows.length === 1) return { row: only, name: it.variants || variantsOf(it.product).length < 2 ? it.name : it.product.name, call: saidAs(it), product: it.product, ...(also.length ? { also } : {}) }
     const things = rows.map((entry) => thing(it.product, [Number(/:(\d+)$/.exec(entry.id)?.[1])]))
     const some = rows.slice(0, SHOWN)
     return { answer: waitFor('product', again(null), say(`${it.name} comes in ${rows.length} versions, each counted on its own. Which one is it?${rows.length > SHOWN ? ` For example “${variantTitle(rows[0]!)}”.` : ''}`, {
-      quickReplies: some.map((entry, i) => chip(variantTitle(entry), again(things[i]!.name), 'package')),
+      quickReplies: some.map((entry, i) => chip(variantTitle(entry), again(saidAs(things[i]!)), 'package')),
     }), things.map(({ key }) => key)) }
   }
   const variantTitle = (entry: InventoryItem): string => entry.name.split(' · ').slice(1).join(' · ') || entry.name
@@ -466,6 +582,13 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const reply = places.length ? `${places.length} places match “${said}”. Which one is it?` : `I don’t know a place called “${said}”. Which one is it?`
     return { answer: waitFor(slot, again(''), say(reply, { quickReplies: offer.map(({ name }) => chip(name, again(name), 'map-pin')) })) }
   }
+  /** "…, 5 later", "…, but only if Florida has 50": nothing here waits for a time or a condition. */
+  function unread(ask: StockAsk, call: string): DvIntentResult | null {
+    if (!ask.unclear || (ask.job === 'change-stock' && !ask.later)) return null
+    const now = goodsSaid({ ...ask, unclear: undefined, later: undefined }, call)
+    return say(ask.later ? `Stock changes the moment you press the button, so I can’t wait for “${ask.unclear}”. Shall I prepare it for now?` : `I can’t work out “${ask.unclear}”. Shall I go on without it?`, { quickReplies: [chip(ask.later ? 'Prepare it for now' : 'Go on without it', now, 'arrow-left-right')] })
+  }
+
   /** What the item is in the middle of there: whoever may change it anyway hears of it first, as on the Inventory page. */
   const heldNote = (entry: InventoryItem, at: string): string | null => {
     const take = heldBy(commerce.stocktakes, entry.id, at)
@@ -474,18 +597,21 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
   }
   const stockPicture = (entry: InventoryItem, product?: Product) => ({ name: product?.name ?? entry.name, sku: entry.sku, ...(product ? { productId: product.id } : {}), variant: product && variantsOf(product).length > 1 ? variantTitle(entry) : entry.sku, ...(product && variantsOf(product).length > 1 ? { variantTitle: variantTitle(entry) } : {}) })
 
-  function moveStock(ask: StockAsk): DvIntentResult {
+  function moveStock(asked: StockAsk): DvIntentResult {
     if (!may('commerce.inventory.manage')) return say(`Your role can’t move stock between locations. ${approval.whoApproves.value.replace(/^./, (c) => c.toUpperCase())} can do it in Inventory.`)
+    const ask = settled(asked)
     const found = findRow(ask, 'Which product should I move?')
     if ('answer' in found) return found.answer
     const places = allPlaces()
     if (records.own.value && places.length < 2) return say('This account keeps its stock in one place, so there is nowhere to move it to.')
-    const { row: item, name, product, also } = found
+    const { row: item, name, call, product, also } = found
     if (item.fromParts) return say(`${name} is made from its parts, so it has no stock of its own. Move the parts instead.`)
-    const full = (change: Partial<StockAsk>) => goodsSaid({ ...ask, ...change }, name)
+    const full = (change: Partial<StockAsk>) => goodsSaid({ ...ask, ...change }, call)
     const have = (at: string) => item.stockByLocation[at] ?? 0
     const total = totalUnits(item.stockByLocation)
     if (!total) return say(`${name} is out of stock, so there is nothing to move.`)
+    const doubt = unread(ask, call)
+    if (doubt) return doubt
     let to: StockPlace | undefined
     if (ask.to) {
       const place = findPlace(ask.to, 'to', (called) => full({ to: called || undefined }), places)
@@ -499,17 +625,20 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       from = place.place
     }
     const known = { ...(to ? { to: to.name } : {}), ...(from ? { from: from.name } : {}) }
+    // Where it is kept already comes first, the place with the fewest before the others.
+    const kept = (id: string) => (id in item.stockByLocation ? have(id) : Infinity)
+    const others = places.filter(({ id }) => id !== from?.id && (from || id !== item.locationId)).sort((a, b) => kept(a.id) - kept(b.id) || 0)
     const these = ask.units === null ? name : `${ask.units === 'all' ? 'all' : units(ask.units)} of ${name}`
-    if (!to) return waitFor('to', full({ ...known, to: undefined }), say(`Where should ${these} go?`, { quickReplies: places.filter(({ id }) => id !== from?.id).slice(0, SHOWN).map((place) => chip(place.name, full({ ...known, to: place.name }), 'map-pin')) }))
+    if (!to) return waitFor('to', full({ ...known, to: undefined }), say(`Where should ${these} go?${others.length > SHOWN ? ' Pick a place, or name another one.' : ''}`, { quickReplies: others.slice(0, SHOWN).map((place) => chip(place.name, full({ ...known, to: place.name }), 'map-pin')) }))
     // Where the page's own form starts from: its usual place, while there is enough; else where most of it is.
     const wanted = typeof ask.units === 'number' ? ask.units : 1
-    const others = Object.keys(item.stockByLocation).filter((id) => id !== to!.id).sort((a, b) => have(b) - have(a))
-    const usual = item.locationId !== to.id && have(item.locationId) >= wanted ? item.locationId : others[0]
+    const holders = Object.keys(item.stockByLocation).filter((id) => id !== to!.id).sort((a, b) => have(b) - have(a))
+    const usual = item.locationId !== to.id && have(item.locationId) >= wanted ? item.locationId : holders[0]
     const start = from?.id ?? usual
     if (!start || (from && from.id === to.id)) return waitFor('from', full({ ...known, from: undefined }), say(`${name} is at ${to.name} already. Where should it come from?`))
     const left = have(start)
     if (!left) {
-      const there = others.filter((id) => have(id) > 0)
+      const there = holders.filter((id) => have(id) > 0)
       return waitFor('from', full({ ...known, from: undefined }), say(`${placeName(start)} has none of ${name}. ${there.length ? 'Which place should they come from?' : ''}`.trim(), { quickReplies: there.slice(0, SHOWN).map((id) => chip(`${placeName(id)} (${have(id)})`, full({ ...known, from: placeName(id) }), 'map-pin')) }))
     }
     if (ask.units === null) return waitFor('units', full({ ...known, from: placeName(start) }), say(`How many should I move? ${placeName(start)} has ${left.toLocaleString('en-US')} of ${name}.`))
@@ -517,9 +646,9 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     if (!count) return waitFor('units', full({ ...known, units: null }), say('How many units should I move? Give me a number from 1.'))
     if (count > left) return waitFor('units', full({ ...known, from: placeName(start), units: null }), say(`${placeName(start)} has ${left.toLocaleString('en-US')} of ${name}, so I can’t move ${count.toLocaleString('en-US')}. How many should it be?`, { quickReplies: [chip(`All ${left.toLocaleString('en-US')}`, full({ ...known, from: placeName(start), units: left }), 'arrow-left-right')] }))
 
-    const button: JobCardProps['button'] = { label: `Move ${units(count)}`, does: 'confirm', act: { kind: 'move-stock', item: item.id, name, units: count, from: start, to: to.id } }
+    const button: JobCardProps['button'] = { label: `Move ${units(count)}`, does: 'confirm', act: { kind: 'move-stock', item: item.id, name, units: count, from: start, to: to.id, was: { from: left, to: have(to.id) }, ...(to.id in item.stockByLocation ? {} : { isNew: true as const }) } }
     const notes = [
-      ...(from ? [] : [`You didn’t say from where, so ${count === 1 ? 'it leaves' : 'they leave'} ${placeName(start)}.`]),
+      ...(from ? [] : ['You didn’t say from where: tell me if it is another place.']),
       ...(left === count ? [`That leaves none at ${placeName(start)}.`] : []),
       ...[heldNote(item, start), heldNote(item, to.id)].filter((note): note is string => !!note),
     ]
@@ -532,18 +661,31 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
         { label: to.name, was: have(to.id).toLocaleString('en-US'), value: (have(to.id) + count).toLocaleString('en-US') },
       ],
       button, state: 'open',
-    }, { about: goodsSaid({ ...ask, units: count, from: placeName(start), to: to.name }, name) }), also)
+    }, { about: goodsSaid({ ...ask, units: count, from: placeName(start), to: to.name }, call) }), also)
   }
 
-  function changeStock(ask: StockAsk): DvIntentResult {
+  function changeStock(asked: StockAsk): DvIntentResult {
     if (!may('commerce.inventory.edit')) return say('Your role can’t change stock. Someone who manages inventory can do it in Inventory.')
+    const ask = settled(asked)
     const way = ask.way!
     const found = findRow(ask, way === 'off' ? 'What should I take off?' : way === 'add' ? 'What should I add?' : 'Which product’s stock should I change?')
     if ('answer' in found) return found.answer
-    const { row: item, name, product, also } = found
+    const { row: item, name, call, product, also } = found
     if (item.fromParts) return say(`${name} is made from its parts, so it has no stock of its own. Change the parts instead.`)
     const have = (at: string) => item.stockByLocation[at] ?? 0
-    const full = (change: Partial<StockAsk>) => goodsSaid({ ...ask, ...change }, name)
+    const full = (change: Partial<StockAsk>) => goodsSaid({ ...ask, ...change }, call)
+    const doubt = unread(ask, call)
+    if (doubt) return doubt
+    // "Take 20 off the Glide 350".
+    if (ask.either && typeof ask.units === 'number') {
+      const less = money(ask.units, product ? currencyOf(product) : 'USD')
+      return waitFor('kind', full({}), say(`Do you mean ${less} off the price of ${name}, or ${units(ask.units)} off its stock?`, {
+        quickReplies: [
+          ...(product ? [chip(`${less} off the price`, goodsSaid({ job: 'set-price', product: null, to: null, by: { value: -ask.units, unit: 'money' }, way: 'down' }, call), 'tag')] : []),
+          chip(`${units(ask.units)} off the stock`, full({ either: undefined }), 'package-minus'),
+        ],
+      }))
+    }
     const places = allPlaces()
     const held = Object.keys(item.stockByLocation).filter((id) => have(id) > 0).sort((a, b) => have(b) - have(a))
     let at: string | undefined
@@ -555,9 +697,11 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     else if (way === 'off' && held.length === 1) at = held[0]
     else if (Object.keys(item.stockByLocation).length === 1) at = Object.keys(item.stockByLocation)[0]
     if (!at) {
-      const offer = (way === 'off' ? held : [...new Set([item.locationId, ...held])]).slice(0, SHOWN)
+      const spots = way === 'off' ? held : [...new Set([item.locationId, ...held])]
+      const offer = spots.slice(0, SHOWN)
       if (!offer.length) return say(`${name} is out of stock, so there is nothing to take off.`)
-      return waitFor('at', full({ at: undefined }), say(`${way === 'off' ? 'Where do they come off?' : way === 'add' ? 'Where do they go?' : 'At which location?'} ${name} is at ${listed(offer.map((id) => `${placeName(id)} (${have(id)})`))}.`, { quickReplies: offer.map((id) => chip(placeName(id), full({ at: placeName(id) }), 'map-pin')) }))
+      const more = spots.length - offer.length
+      return waitFor('at', full({ at: undefined }), say(`${way === 'off' ? 'Where do they come off?' : way === 'add' ? 'Where do they go?' : 'At which location?'} ${name} is at ${listed([...offer.map((id) => `${placeName(id)} (${have(id)})`), ...(more ? [`${more} more ${more === 1 ? 'place' : 'places'}`] : [])])}.`, { quickReplies: offer.map((id) => chip(placeName(id), full({ at: placeName(id) }), 'map-pin')) }))
     }
     const place = placeName(at)
     const was = have(at)
@@ -579,7 +723,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const reasons = waiting && !allowed ? [...ADD_REASONS] : reasonsFor(change)
     const reasonFits = ask.reason && reasons.includes(ask.reason)
     if ((ask.reason && !reasonFits) || ask.unclear || (!ask.reason && !allowed)) {
-      const why = ask.unclear ? `“${ask.unclear}” isn’t one of the reasons I can write down. Which fits best?` : ask.reason ? `“${ask.reason}” doesn’t fit ${change < 0 ? 'taking stock off' : waiting ? 'here while it is being counted' : 'adding stock'}. What is the reason?` : `Why ${change < 0 ? 'do they come off' : 'are they added'}?`
+      const why = ask.unclear ? `“${ask.unclear}” isn’t one of the reasons I can write down. Which fits best?` : ask.reason ? `“${ask.reason}” doesn’t fit ${change < 0 ? 'taking stock off' : waiting ? `here while ${waiting.kind === 'adjustment' ? 'a request for it waits' : 'it is being counted'}` : 'adding stock'}. What is the reason?` : `Why ${change < 0 ? 'do they come off' : 'are they added'}?`
       return waitFor('reason', full({ at: place, reason: undefined }), say(why, { quickReplies: reasons.map((reason) => chip(reason, full({ at: place, reason }), 'clipboard-list')) }))
     }
     const reason = ask.reason ?? (way === 'set' ? 'Recount' : 'Correction')
@@ -589,7 +733,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     const notes = [
       ...(asks ? [`Taking stock off needs approval from ${approval.whoApproves.value}, and stock stays at ${was.toLocaleString('en-US')} until then.`] : []),
       ...(next === 0 ? [`That leaves none at ${place}.`] : []),
-      ...(ask.reason ? [] : [`I write it down as “${reason}”: say another reason to change it.`]),
+      ...(ask.reason ? [] : [`The reason will be “${reason}”. Tell me if it is another one.`]),
       ...[asks ? null : heldNote(item, at)].filter((note): note is string => !!note),
     ]
     const does = way === 'set' ? `${place} will have ${units(next)} of ${name}` : `${units(Math.abs(change))} of ${name} ${change < 0 ? (Math.abs(change) === 1 ? 'comes off' : 'come off') : Math.abs(change) === 1 ? 'is added' : 'are added'} at ${place}`
@@ -599,7 +743,7 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       products: [stockPicture(item, product)],
       rows: [{ label: place, was: was.toLocaleString('en-US'), value: next.toLocaleString('en-US') }, { label: 'Reason', value: reason }],
       button, state: 'open',
-    }, { about: goodsSaid({ ...ask, units: way === 'set' ? next : Math.abs(change), at: place, reason }, name) }), also)
+    }, { about: goodsSaid({ ...ask, units: way === 'set' ? next : Math.abs(change), at: place, reason }, call) }), also)
   }
 
   // ── Doing it, and taking it back ───────────────────────────────────────────
@@ -612,6 +756,12 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     return { tone: 'warning', title, sub }
   }
 
+  /** What was changed of it, as it costs now: "$149", of the one size that has a new price. */
+  function costsNow(product: Product, { from, to }: Extract<JobAct, { kind: 'edit-product' }>): string {
+    const sizes = Object.keys(to.variantPrices ?? {}).filter((id) => to.variantPrices![id] !== from.variantPrices?.[id]).map(Number)
+    return costs(priced(thing(product, sizes.length ? sizes : undefined)), currencyOf(product))
+  }
+
   function confirm(card: JobCardProps, act: JobAct): DaVinciToastInput | null {
     if (act.kind === 'edit-product') {
       if (!may('commerce.products.edit')) return { tone: 'warning', title: 'Your role can’t change products', sub: NOTHING }
@@ -620,14 +770,17 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       if (!standsAs(product, act.from)) return refused(card, `${act.name} has changed since`, `${NOTHING} Ask again to see how it stands now.`)
       commerce.changeProduct(product.id, act.to)
       card.state = 'done'
-      card.result = act.what === 'price' ? `${act.name} costs ${pricesSaid(priced(thing(product)), currencyOf(product))} now.`
+      card.result = act.what === 'price' ? `${act.name} ${costsNow(product, act).replace(/^costs/, 'now costs')}.`
         : act.to.publishStatus === 'Draft' ? `${act.name} is a draft again.` : act.to.hidden ? `${act.name} is hidden from the store.` : `${act.name} is in the store.`
-      card.link = openProduct(product)
+      // Its page is open beside the card, and shows it.
+      const route = router.currentRoute.value
+      if (!/^ProductEdit/.test(String(route.name)) || String(route.params.productId) !== String(product.id)) card.link = openProduct(product)
       card.undo = { kind: act.kind, day: today() }
       return null
     }
     if (act.kind === 'move-stock') {
       if (!may('commerce.inventory.manage')) return { tone: 'warning', title: 'Your role can’t move stock', sub: NOTHING }
+      if (!movesFrom(act, act.was)) return refused(card, `The stock of ${act.name} has changed since`, `${NOTHING} Ask again to see how it stands now.`)
       if (!commerce.transferStock(act.item, act.to, act.units, act.from, by())) return refused(card, `${placeName(act.from)} has too few of ${act.name} by now`, NOTHING)
       card.state = 'done'
       card.result = `${units(act.units)} moved to ${placeName(act.to)}.`
@@ -639,6 +792,8 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     if (!may('commerce.inventory.edit') || (act.units < act.was && !act.asks && !approval.mayApprove.value)) return { tone: 'warning', title: 'Your role can’t change this stock', sub: NOTHING }
     const item = commerce.inventoryById.get(act.item)
     if (!item || (item.stockByLocation[act.at] ?? 0) !== act.was) return refused(card, `The stock of ${act.name} has changed since`, `${NOTHING} Ask again to see how it stands now.`)
+    // A count or a request that came in between: its figures have to stand.
+    if (!act.asks && !approval.mayApprove.value && heldBy(commerce.stocktakes, act.item, act.at) && !ADD_REASONS.includes(act.reason)) return refused(card, `${act.name} is being counted, or waits for approval`, NOTHING)
     if (act.asks) {
       // Kept under the person's own name: they can withdraw it, and somebody else approves it.
       const request = commerce.requestAdjustment(act.item, act.units, act.at, approval.actor.value, act.reason, 'Sent with Da Vinci')
@@ -656,8 +811,17 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     return null
   }
 
+  /** Whether both places of a move have these many of it now. */
+  const movesFrom = (act: Extract<JobAct, { kind: 'move-stock' }>, has: { from: number; to: number }): boolean => {
+    const now = commerce.inventoryById.get(act.item)?.stockByLocation
+    return !!now && (now[act.from] ?? 0) === has.from && (now[act.to] ?? 0) === has.to
+  }
+
   function undo(card: JobCardProps, act: JobAct): DaVinciToastInput | null {
     const request = card.undo && 'request' in card.undo ? card.undo.request : undefined
+    // Somebody else's, or not theirs to change: it stays for whoever may take it back.
+    const take = request ? commerce.stocktakes.find(({ id }) => id === request) : undefined
+    if (take?.status === 'Awaiting approval' && take.submitted?.by !== approval.actor.value) return { tone: 'warning', title: `${take.submitted?.by ?? 'Whoever sent it'} sent this request`, sub: 'Only they can withdraw it. Whoever approves it can decline it in Inventory.' }
     delete card.undo
     const stays = (title: string, sub = 'It has changed since, so it stays as it is.'): DaVinciToastInput => ({ tone: 'warning', title, sub })
     if (act.kind === 'edit-product') {
@@ -665,19 +829,20 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
       const product = records.products.value.find(({ id }) => id === act.productId)
       if (!product || !standsAs(product, act.to)) return stays(`${act.name} was not changed back`)
       commerce.changeProduct(product.id, act.from)
-      card.result = act.what === 'price' ? `Taken back: ${act.name} costs ${pricesSaid(priced(thing(product)), currencyOf(product))}.` : `Taken back: ${act.name} is as it was.`
+      card.result = act.what === 'price' ? `Taken back: ${act.name} ${costsNow(product, act)}.` : `Taken back: ${act.name} is as it was.`
     } else if (act.kind === 'move-stock') {
       if (!may('commerce.inventory.manage')) return stays('Your role can’t move stock', NOTHING)
-      if (!commerce.transferStock(act.item, act.from, act.units, act.to, by())) return stays('The units were not moved back', `${placeName(act.to)} has too few of them by now.`)
+      // Moved back already, by hand or in another window, or sold since: it is not moved a second time.
+      if (!movesFrom(act, { from: act.was.from - act.units, to: act.was.to + act.units })) return stays('The units were not moved back')
+      if (!commerce.transferStock(act.item, act.from, act.units, act.to, by(), act.isNew)) return stays('The units were not moved back')
       card.result = `Taken back: ${units(act.units)} moved back to ${placeName(act.from)}.`
     } else if (act.kind === 'change-stock' && request) {
-      const take = commerce.stocktakes.find(({ id }) => id === request)
       if (take?.status !== 'Awaiting approval' || !commerce.cancelStocktake(request, approval.actor.value)) return stays('The request was answered already', 'Open it in Inventory to see how.')
       card.result = 'Withdrawn. Stock was not changed.'
     } else if (act.kind === 'change-stock') {
       if (!may('commerce.inventory.edit') || (act.units > act.was && !approval.mayApprove.value)) return stays('Your role can’t take stock off', NOTHING)
       if ((commerce.inventoryById.get(act.item)?.stockByLocation[act.at] ?? 0) !== act.units) return stays('The stock was not changed back')
-      commerce.adjustStock(act.item, act.was, act.at, by(), 'Correction', 'Undo')
+      commerce.adjustStock(act.item, act.was, act.at, by(), 'Correction', UNDONE)
       card.result = `Taken back: ${placeName(act.at)} has ${units(act.was)} again.`
     } else return null
     card.state = 'undone'
@@ -694,5 +859,5 @@ export function useDaVinciGoods({ accountId, records, may, say, show, waitFor, c
     }
   }
 
-  return { prepare, fits, confirm, undo, called, thing, fromKey, storeNames, variantsOf, currencyOf }
+  return { prepare, fits, isMisreadAsk, isProduct: (name: string) => called(name).length > 0, saidAs, confirm, undo, called, thing, fromKey, storeNames, variantsOf, currencyOf }
 }

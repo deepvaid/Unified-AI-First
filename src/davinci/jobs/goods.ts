@@ -6,9 +6,9 @@
 import { customerAnswered, draftAsked, draftSaid, linesAnswered, type DraftAsk } from './draftOrder.ts'
 import { lookAsked, shownAsked, shownSaid, type LookAsk, type StoreAsk } from './inStore.ts'
 import { priceAnswered, priceAsked, priceSaid, type PriceAsk } from './price.ts'
-import { productSaid } from './products.ts'
-import { reasonSaid, stockAsked, stockSaid, unitsAnswered, type StockAsk } from './stock.ts'
-import { request } from './words.ts'
+import { pickedFrom, productSaid } from './products.ts'
+import { reasonSaid, stockAsked, stockChanged, stockSaid, unitsAnswered, type StockAsk } from './stock.ts'
+import { isShort, plain, request } from './words.ts'
 
 export type GoodsAsk = PriceAsk | StoreAsk | LookAsk | StockAsk | DraftAsk
 /** `sure`: it can only be this. Else it is when the shop has a product called that, and something else when it has not. */
@@ -47,6 +47,22 @@ const isWhole = (ask: GoodsAsk): boolean =>
         : ask.job === 'change-stock' ? ask.units !== null
           : ask.job === 'new-draft' && ask.lines.length > 0
 
+/** "… 5 to SoHo", "… and the Commuter Max by 5%": the second half says less, and means the same of what it leaves out. */
+function carriedOver(ask: GoodsAsk, next: string): string | null {
+  const t = request(next).replace(/^(?:(?:and|also|then|another) )+/i, '')
+  if (ask.job === 'set-price' && ask.way) {
+    const more = priceAsked(`${ask.way === 'up' ? 'raise' : 'lower'} ${t}`)?.ask
+    return more?.product?.by === 'name' && more.by && !more.unclear ? priceSaid(more, more.product.name) : null
+  }
+  if ((ask.job !== 'move-stock' && ask.job !== 'change-stock') || ask.product?.by !== 'name' || !/^\d|^\w+ (?:more )?(?:to|into|from|in|at) /i.test(t)) return null
+  const [, count, place] = /^(\S+)(?: more)?(?: (?:off|out|units?))* ((?:to|into|from|in|at) .+)$/i.exec(t) ?? []
+  const units = count ? unitsAnswered(count) : null
+  if (units === null) return null
+  const said = ask.job === 'change-stock' ? place!.replace(/^(?:to|into) /i, 'in ') : place!
+  const more = stockChanged(said, { ...ask, units })
+  return more && stockSaid({ ...more, also: undefined, unclear: undefined }, ask.product.name)
+}
+
 /** "Put the Glide 350 at $429 and hide the Commuter Max": the first request, and the second. Null for one alone. */
 export function twoRequests(text: string, isOther: (text: string) => boolean): { first: string; next: string } | null {
   if (/["“”]/.test(text)) return null
@@ -54,20 +70,29 @@ export function twoRequests(text: string, isOther: (text: string) => boolean): {
     const first = text.slice(0, at.index).trim()
     const next = text.slice(at.index + at[0].length).trim().replace(/[.!]+$/, '')
     const ask = first && next ? goodsAsked(first)?.ask : undefined
-    if (!ask || !isWhole(ask)) continue
+    if (!ask || !isWhole(ask) || ('unclear' in ask && ask.unclear)) continue
     const second = goodsAsked(next)?.ask
     if ((second && isWhole(second)) || isOther(next)) return { first, next: next[0]!.toUpperCase() + next.slice(1) }
+    const more = carriedOver(ask, next)
+    if (more) return { first, next: more }
   }
   return null
 }
 
+/** "Hide the Glide 350 and the Commuter Max": one request for two products, whatever "and the" starts elsewhere. */
+export function isOneRequest(text: string): boolean {
+  const ask = goodsAsked(text)?.ask
+  return !!ask && isWhole(ask) && 'product' in ask && ask.product?.by === 'name' && / and (?:the|my|our) /i.test(` ${ask.product.name}`) && !('unclear' in ask && ask.unclear)
+}
+
 const ASKS = /\?\s*$|^(?:how|why|what|when|where|which|who|should|is|are|do|does|did)\b/i
-/** An answer is a few words: more is a message of its own. */
-const isShort = (text: string, most = 9): boolean => text.split(/\s+/).length <= most
 const NO_ANSWER = /^(?:i don't know|not sure|don't know|no idea|whatever|any|wait|hold on|hmm+|help|thanks?|hello|hi|ok(?:ay)?|sure|maybe)$/i
 
 /** A request of another kind, said where a name was asked for: "create a segment of VIPs". */
-const ASKS_ELSE = /^(?:please )?(?:create|make|build|add|draft|write|mark|refund|cancel|ship|find|show|open|take me|go to|send|delete|remove|export|import|invite|pause|start|run|launch|compare|explain|give me|tell me|never ?mind|forget|nothing|none)\b/i
+const ASKS_ELSE = /^(?:please )?(?:create|make|build|add|draft|write|mark|refund|cancel|ship|find|show|open|take|go to|send|delete|remove|export|import|invite|pause|start|run|launch|compare|explain|give me|tell me|never ?mind|forget|nothing|none|hide|unhide|publish|unpublish|put|move|transfer|raise|lower|change|increase|reduce|restock)\b/i
+const YES = /^(?:yes|yeah|yep|yup|ja|si|sure|correct|right|exactly|that's (?:it|right|the one)|that (?:is|one)(?: it)?|it is|i do|i did|ok(?:ay)?)(?: (?:please|that one|it is))?$/i
+const NO = /^(?:no|nope|nah|neither|none(?: of (?:them|these|those))?|not (?:that|those|these)(?: ones?)?)$/i
+const BOTH = /^(?:(?:all|both|every one|everything|each)(?: of (?:them|it))?(?: (?:sizes|colou?rs|versions))?|the lot)$/i
 
 /**
  * The request `said`, with the answer to the one question it was waiting on. `of`: what was listed with the question,
@@ -76,16 +101,74 @@ const ASKS_ELSE = /^(?:please )?(?:create|make|build|add|draft|write|mark|refund
 export function goodsAnswered(said: string, slot: string, answer: string, of: readonly string[] = []): GoodsAsk | null {
   const ask = goodsAsked(said)?.ask
   const t = request(answer)
-  if (!ask || !t || NO_ANSWER.test(t)) return null
+  if (!ask || !t) return null
+  const which = slot === 'product' || /^line:/.test(slot)
+  // `request` leaves a "yes" or "no" out: here they are all of it.
+  const alone = saidAlone(answer)
+  if (which && (BOTH.test(t) || (of.length && (YES.test(alone) || NO.test(alone))))) return ofThose(ask, slot, BOTH.test(t) ? t : alone, of)
+  if (NO_ANSWER.test(t) || YES.test(alone) || NO.test(alone)) return null
   if (slot === 'lines' && ask.job === 'new-draft') {
     const more = ASKS.test(t) || !isShort(t, 40) || draftAsked(t) ? null : linesAnswered(t)
     return more && { ...ask, ...more }
   }
-  // A request of its own wins: "actually, hide the Commuter Max". The same one again with more in it is the answer.
-  const own = goodsAsked(t)
-  if (own && own.ask.job !== 'find-product' && (own.sure || own.ask.job === ask.job)) return own.ask.job === ask.job && slot !== 'price' ? laidOver(ask, own.ask) : slot === 'price' && own.ask.job === ask.job ? answered(ask, slot, t, of) ?? laidOver(ask, own.ask) : null
-  if (ASKS.test(t) || !isShort(t) || (!/^(?:price|units|unit)$/.test(slot) && ASKS_ELSE.test(t))) return null
+  // A request of its own wins: "actually, hide the Commuter Max". Of one that is left unanswered, nothing goes into it.
+  const own = goodsAsked(t)?.ask
+  if (own?.job === 'new-draft') return ask.job === 'new-draft' ? laidOver(ask, own) : null
+  if (own && ask.job !== 'new-draft') {
+    if (own.product?.by === 'name') {
+      // "Rather put the sand one at $55": one of those listed, when it is among them.
+      return of.length && which && own.job !== 'find-product' ? { ...own, product: { ...own.product, among: [...of] } } : own.job === 'find-product' ? answered(ask, slot, t, of) : null
+    }
+    if (own.product?.by === 'many') return null
+    // "Hide it", "move 10 to Texas", said of what the question is about.
+    if (!which && ask.product) {
+      const same = own.job === ask.job ? (slot === 'price' ? answered(ask, slot, t, of) : null) ?? laidOver(ask, { ...own, product: null }) : { ...own, product: ask.product }
+      return own.job === 'find-product' && own.product === null ? answered(ask, slot, t, of) ?? same : same
+    }
+    // "Hide the second one", of those listed.
+    return own.product?.by === 'shown' && own.product.nth && of.length ? { ...own, product: { ...own.product, among: [...of] } } : null
+  }
+  // "In Bondi, they were stolen": the answer, and more.
+  const more = isShort(t, 14) ? withMoreSaid(ask, slot, t) : null
+  if (more) return more
+  if (ASKS.test(t) || !isShort(t) || (!/^(?:price|units|unit|kind|reason)$/.test(slot) && ASKS_ELSE.test(t))) return null
   return answered(ask, slot, t, of)
+}
+
+const saidAlone = (text: string): string => plain(text).replace(/[\s.!?,]+$/, '').replace(/,/g, '')
+
+/** "Yes", "no" and "both", said to "Did you mean …?" and "Which one is it?". */
+function ofThose(ask: GoodsAsk, slot: string, t: string, of: readonly string[]): GoodsAsk | null {
+  const line = Number(/^line:(\d+)$/.exec(slot)?.[1] ?? -1)
+  if (ask.job === 'new-draft') {
+    if (!ask.lines[line]) return null
+    if (NO.test(t)) return { ...ask, lines: ask.lines.map((entry, i) => (i === line ? { ...entry, name: '' } : entry)) }
+    // One was meant: that one. Of several, "yes" is asked again, and "both" is a line each.
+    const keys = BOTH.test(t) || of.length === 1 ? of.map((key) => [key]) : [[...of]]
+    return { ...ask, lines: ask.lines.flatMap((entry, i) => (i === line ? keys.map((among) => ({ ...entry, among })) : [entry])) }
+  }
+  if (!('product' in ask)) return null
+  if (NO.test(t)) return { ...ask, product: { by: 'other' } }
+  if (YES.test(t)) return { ...ask, product: { by: 'shown', among: [...of], ...(of.length === 1 ? { nth: 1 } : {}) } }
+  return ask.job === 'set-price' && ask.product?.by === 'name' ? { ...ask, product: { ...ask.product, every: true, ...(of.length ? { among: [...of] } : {}) } } : { ...ask, product: { by: 'many', said: t, ...(of.length ? { among: [...of] } : {}) } }
+}
+
+/** An answer that says one thing more: read as the end of the request it answers. */
+function withMoreSaid(ask: GoodsAsk, slot: string, t: string): GoodsAsk | null {
+  if (ask.job === 'new-draft') {
+    // "With express shipping", said to "Which one is it?"; "Olivia Murphy, 2 brass bells", said to "Who is it for?".
+    const whole = draftAsked(`make a draft order ${slot === 'customer' ? `for ${t.replace(/^(?:for|to|it's for) /i, '')}` : /^with /i.test(t) ? t : `with ${t}`}`)
+    if (!whole) return null
+    if (slot === 'customer') return whole.customer && (whole.lines.length || whole.again || whole.shipping || whole.discount) ? laidOver(ask, whole) : null
+    const only = !whole.lines.length && !whole.customer && (whole.shipping || whole.discount)
+    const line = Number(/^line:(\d+)$/.exec(slot)?.[1] ?? -1)
+    return only && ask.lines[line] ? { ...ask, ...(whole.shipping ? { shipping: whole.shipping } : {}), ...(whole.discount ? { discount: whole.discount } : {}) } : null
+  }
+  if ((ask.job !== 'move-stock' && ask.job !== 'change-stock') || !/^(?:from|to|at)$/.test(slot) || !/[,;]| (?:from|to|because|as|since|they) /i.test(t)) return null
+  const word = /^(?:to|into|from|in|at) /i.test(t) ? '' : slot === 'at' ? 'in ' : `${slot} `
+  const known = { ...ask, also: undefined, unclear: undefined }
+  const more = stockAsked(`${stockSaid({ ...known, [slot]: undefined, reason: undefined, ...(slot === 'at' ? {} : { from: undefined, to: undefined }) }, 'it')} ${word}${t}`)?.ask
+  return more && more[slot as 'from' | 'to' | 'at'] ? { ...ask, ...Object.fromEntries(Object.entries(more).filter(([key, value]) => /^(?:from|to|at|reason|unclear|later)$/.test(key) && value !== undefined)) } : null
 }
 
 function answered(ask: GoodsAsk, slot: string, t: string, of: readonly string[]): GoodsAsk | null {
@@ -93,18 +176,20 @@ function answered(ask: GoodsAsk, slot: string, t: string, of: readonly string[])
   const line = /^line:(\d+)$/.exec(slot)?.[1]
   if (line) {
     const named = productSaid(t.replace(/^(?:it's|its|i mean|i meant|the one (?:called|named)) /i, ''))
-    if (ask.job !== 'new-draft' || !named || named.by === 'many') return null
+    if (ask.job !== 'new-draft' || !named || (named.by !== 'name' && named.by !== 'shown')) return null
     const nth = named.by === 'shown' ? named.nth : undefined
     if (named.by === 'shown' && !nth) return null
-    const key = nth ? (nth < 0 ? of[of.length - 1] : of[nth - 1]) : undefined
+    const listed = of.slice(0, 4)
+    const key = nth ? (nth < 0 ? listed[listed.length - 1] : listed[nth - 1]) : undefined
+    // "2 brass bells", said where only the bell was asked for: the number as well.
+    const [given] = named.by === 'name' ? linesAnswered(t)?.lines ?? [] : []
+    if (given && !given.one && /^\S+ [x×]? ?\S/.test(t) && given.name !== t) return { ...ask, lines: ask.lines.map((entry, i) => (i === Number(line) ? { qty: given.qty, name: given.name, among: [...of] } : entry)) }
     return { ...ask, lines: ask.lines.map((entry, i) => (i === Number(line) ? { ...entry, name: named.by === 'name' ? named.name : entry.name, among: key ? [key] : [...of] } : entry)) }
   }
   const place = t.replace(/^(?:to|from|in|at|into|it's|the one in) /i, '')
   switch (slot) {
     case 'product': {
       if (!('product' in ask)) return null
-      const every = /^(?:(?:all|both|every one|everything|each)(?: of (?:them|it))?(?: (?:sizes|colou?rs|versions))?|the lot)$/i.test(t)
-      if (every) return ask.job === 'set-price' && ask.product?.by === 'name' ? { ...ask, product: { ...ask.product, every: true } } : null
       const product = productSaid(t.replace(/^(?:it's|its|i mean|i meant|for|the one (?:called|named)) /i, ''))
       if (!product || product.by === 'many') return null
       return { ...ask, product: { ...product, ...(of.length ? { among: [...of] } : {}) } }
@@ -118,6 +203,14 @@ function answered(ask: GoodsAsk, slot: string, t: string, of: readonly string[])
       const unit = /%|\bper ?cent/i.test(t) ? 'percent' as const : /\$|\bdollars?|\bbucks/i.test(t) ? 'money' as const : null
       return unit && { ...ask, by: { ...ask.by, unit } }
     }
+    // "Take 20 off the Glide 350": of its price, or of its stock?
+    case 'kind': {
+      if (ask.job !== 'change-stock' || typeof ask.units !== 'number') return null
+      if (/%|\bper ?cent/i.test(t)) return { job: 'set-price', product: ask.product, to: null, by: { value: -ask.units, unit: 'percent' }, way: 'down' }
+      if (/\$|\b(?:price|dollars?|bucks|money|cost|cheaper|discount|the first)\b/i.test(t)) return { job: 'set-price', product: ask.product, to: null, by: { value: -ask.units, unit: 'money' }, way: 'down' }
+      const { either: _asked, ...known } = ask
+      return /\b(?:stock|units?|pieces?|inventory|items?|the second)\b/i.test(t) ? known : null
+    }
     case 'units': {
       const units = unitsAnswered(t)
       return units !== null && 'units' in ask ? { ...ask, units } : null
@@ -128,7 +221,7 @@ function answered(ask: GoodsAsk, slot: string, t: string, of: readonly string[])
     case 'reason': {
       const reason = reasonSaid(t)
       if (!reason || ask.job !== 'change-stock') return null
-      const { unclear: _asked, ...known } = ask
+      const { unclear: _asked, later: _later, ...known } = ask
       return { ...known, reason }
     }
     case 'customer': {
@@ -149,9 +242,9 @@ const NAMES_ONE = /[“"]([^”"]+)[”"]/
 /**
  * A short message after a card, as a request that stands on its own: "hide it" of the product just shown, "make it
  * $45" of the price on the card, "to Florida instead". Null when it is about something else. `about` is the request the
- * card answered, in full.
+ * card answered, in full; `isProduct`, whether the shop has a product that is called so.
  */
-export function goodsFollowOn(text: string, about: string): string | null {
+export function goodsFollowOn(text: string, about: string, isProduct: (name: string) => boolean = () => false): string | null {
   const before = NAMES_ONE.test(about) || /^Make a draft order/.test(about) ? goodsAsked(about)?.ask : undefined
   if (!before) return null
   const t = request(text)
@@ -170,29 +263,31 @@ export function goodsFollowOn(text: string, about: string): string | null {
     if (changed) return stockSaid(changed, name)
   }
   const own = goodsAsked(t)
+  // "No, the Commuter Max": the same, of another product.
+  const other = own ? undefined : /^(?:(?:no|nope|sorry|wait|actually|rather|not that one|the other one|i mean|i meant)[ ,]+)+(?:the |my |our )?(.+?)(?: instead)?$/i.exec(plain(text).replace(/[\s.!?,]+$/, ''))?.[1]
+  if (other && before.job !== 'find-product' && isProduct(other)) return goodsSaid(before, other)
   if (!own || own.ask.job === 'new-draft') return null
   const said = own.ask.product
   if (said && (said.by !== 'shown' || said.nth)) return null
+  // "Add 20 to the brass bell", after the scooter's card: that is what they are added to, and no place.
+  if (!said && own.ask.job === 'change-stock' && own.ask.at && isProduct(own.ask.at)) return null
   // "Change a price" starts afresh; "how many do we have?" is asked of this one.
   if (!said && /\b(?:a|another|an|any|some) (?:price|product|item)\b/i.test(t)) return null
   return goodsSaid(own.ask, name)
 }
 
-function stockChanged(t: string, before: StockAsk): StockAsk | null {
-  const said = t.replace(/^(?:(?:no|make it|make that|change it to|just|only|rather|actually)[ ,]+)+/i, '').replace(/ instead$/i, '')
-  const units = unitsAnswered(said)
-  if (units !== null) return { ...before, units }
-  const [, word, place] = /^(to|into|from|in|at) (.+)$/i.exec(said) ?? []
-  if (place) {
-    if (before.job === 'change-stock') return /^(?:in|at|from)$/i.test(word!) ? { ...before, at: place } : null
-    return /^from$/i.test(word!) ? { ...before, from: place } : { ...before, to: place }
-  }
-  const reason = before.job === 'change-stock' && isShort(said, 5) ? reasonSaid(said) : undefined
-  return reason ? { ...before, reason } : null
-}
-
 function draftChanged(t: string, before: DraftAsk): string | null {
   if (!isShort(t, 20)) return null
+  // "Take the oil filters out", "without the bell".
+  const out = /^(?:remove|delete|drop|leave out|take (?:out|off|away)|without|no|not) (?:the )?(.+?)(?: (?:from (?:it|the (?:draft|order|draft order))|again))?$/i.exec(t)?.[1] ?? /^(?:take|leave) (?:the )?(.+?) (?:out|off|away)(?: of it)?$/i.exec(t)?.[1]
+  const gone = out ? pickedFrom(out, before.lines) : []
+  if (gone.length === 1) return draftSaid({ ...before, again: undefined, lines: before.lines.filter((line) => line !== gone[0]) })
+  // "Make it 6", "6 cabin air filters instead": another number of what is in it.
+  const [, count, of] = /^(?:(?:no|rather|actually|just|only|make (?:it|that|them)|change (?:it|that) to|it should be)[ ,]+)+(\S+|a dozen|half a dozen|a couple)(?: (?:of )?(?:the )?(.+?))?(?: instead)?$/i.exec(t) ?? /^(\d+) (.+) instead$/i.exec(t) ?? []
+  const qty = count ? unitsAnswered(count) : null
+  const meant = of ? pickedFrom(of, before.lines) : before.lines
+  if (typeof qty === 'number' && qty > 0 && meant.length === 1) return draftSaid({ ...before, again: undefined, lines: before.lines.map((line) => (line === meant[0] ? { ...line, qty, one: undefined } : line)) })
+
   const added = /^(?:(?:and|also|please) )*(?:add|include|put in|plus|and|also) (.+?)(?: (?:to (?:it|the (?:draft|order|draft order))|as well|too))?$/i.exec(t)?.[1]
   const whole = draftAsked(`make a draft order ${/^(?:for|to) /i.test(t) ? t : `with ${added ?? t}`}`)
   if (!whole) return null

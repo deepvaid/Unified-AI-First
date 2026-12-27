@@ -39,16 +39,18 @@ export const standsAs = (product: Changeable, change: ProductChange): boolean =>
 
 export function applyProductChange(product: Changeable, { variantPrices = {}, hidden, ...rest }: ProductChange): void {
   Object.assign(product, rest)
-  for (const variant of product.detail?.variantsList ?? []) if (variantPrices[variant.id] !== undefined) variant.price = variantPrices[variant.id]!
+  const variants = product.detail?.variantsList ?? []
+  for (const variant of variants) if (variantPrices[variant.id] !== undefined) variant.price = variantPrices[variant.id]!
+  // The one version of a product that has no others is the product.
+  if (variants.length === 1 && rest.price !== undefined) variants[0]!.price = rest.price
   // Shown is kept as no key at all, as the seeds have it.
   if (hidden) product.hiddenFromStorefront = true
   else if (hidden === false) delete product.hiddenFromStorefront
 }
 
-/** What was changed of the demo company's products on one day, by product id. */
-export interface SampleProducts { day: string; products: Record<string, ProductChange> }
+/** What was changed of the demo company's products, by product id, and the day it was: each is kept until that day is over. */
+export type SampleProducts = Record<string, ProductChange & { day: string }>
 export function isSampleProducts(value: unknown): value is SampleProducts {
-  const saved = value as SampleProducts | null
-  return typeof saved?.day === 'string' && !!saved.products && typeof saved.products === 'object'
-    && Object.values(saved.products).every((change) => !!change && Number.isFinite(Number.parseFloat(change.price ?? '')) && typeof change.compareAtPrice === 'string' && /^(?:Draft|Published)$/.test(change.publishStatus ?? ''))
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value as SampleProducts).every((change) => typeof change?.day === 'string' && Number.isFinite(Number.parseFloat(change.price ?? '')) && typeof change.compareAtPrice === 'string' && /^(?:Draft|Published)$/.test(change.publishStatus ?? ''))
 }

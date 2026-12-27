@@ -24,6 +24,7 @@ const emit = defineEmits<{
 
 const CLOSED = 'This was not confirmed. Ask again for up-to-date details.'
 const outcome = computed(() => (props.state === 'closed' ? CLOSED : props.result))
+const isUndone = computed(() => props.state === 'undone')
 
 // Undo comes up where Confirm was, and a row can: the second click of a double-click took back what the first had
 // just done, or left for the order on that row.
@@ -51,8 +52,8 @@ function openRow(act: JobAct) {
   if (!isSecondClick()) emit('open', act)
 }
 
-/** The row is one button: it is named by what it opens, then what it says. */
-const itemName = (item: JobItem) => [`Open ${item.title}`, item.figure, ...item.statuses.map(({ status }) => status), item.subtitle].filter(Boolean).join(', ')
+/** The row is one button: it is named by what it does, then what it says. */
+const itemName = (item: JobItem) => [item.act.kind === 'answer' ? `Choose ${item.title}` : `Open ${item.title}`, item.figure, ...item.statuses.map(({ status }) => status), item.subtitle].filter(Boolean).join(', ')
 
 function undoIt() {
   if (isSecondClick()) return
@@ -110,18 +111,18 @@ function undoIt() {
         <div v-if="more" class="dv-job-card__more">and {{ more }} more</div>
       </div>
 
-      <!-- A new price stands under the product it is for. -->
+      <!-- A new price stands under the product it is for. Taken back, the one before it counts again. -->
       <p v-if="figure?.was" class="dv-job-card__figure dv-job-card__figure--new">
-        <span class="dv-job-card__big">{{ figure.value }}</span>
-        <span><span class="d-sr-only">instead of </span><s class="dv-job-card__was">{{ figure.was }}</s></span>
-        <span>{{ figure.note }}</span>
+        <span class="dv-job-card__big">{{ isUndone ? figure.was : figure.value }}</span>
+        <span><span class="d-sr-only">instead of </span><s class="dv-job-card__was">{{ isUndone ? figure.value : figure.was }}</s></span>
+        <span v-if="!isUndone">{{ figure.note }}</span>
       </p>
 
       <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
         <div v-for="row in rows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>
-            <template v-if="row.was !== undefined"><span class="d-sr-only">from </span><s class="dv-job-card__was">{{ row.was }}</s> <v-icon size="12" class="dv-job-card__to">arrow-right</v-icon><span class="d-sr-only"> to </span> <span class="dv-job-card__new">{{ row.value }}</span></template>
+            <template v-if="row.was !== undefined"><span class="d-sr-only">from </span><s class="dv-job-card__was">{{ isUndone ? row.value : row.was }}</s> <v-icon size="12" class="dv-job-card__to">arrow-right</v-icon><span class="d-sr-only"> to </span> <span class="dv-job-card__new">{{ isUndone ? row.was : row.value }}</span></template>
             <template v-else>{{ row.value }}</template>
           </dd>
         </div>
@@ -145,7 +146,7 @@ function undoIt() {
             <span v-if="item.figure" class="dv-job-card__item-figure">{{ item.figure }}</span>
             <MpStatusChip v-for="entry in item.statuses" :key="entry.type" :status="entry.status" :type="entry.type" size="sm" />
           </span>
-          <v-icon size="16">chevron-right</v-icon>
+          <v-icon v-if="item.act.kind !== 'answer'" size="16">chevron-right</v-icon>
         </template>
       </MpListRow>
     </template>
@@ -166,7 +167,7 @@ function undoIt() {
 }
 
 /* On the narrowest phones the picture gives way, so that an order's number stays whole. */
-@container (max-width: 280px) {
+@container (max-width: 260px) {
   .dv-job-card__item :deep(.mp-list-row__lead) {
     display: none;
   }
@@ -246,8 +247,9 @@ function undoIt() {
   margin-top: var(--mp-space-12);
 }
 
-/* Taken back: what it was, crossed out. */
-.dv-job-card--undone .dv-job-card__big,
+/* Taken back: what it was, crossed out. A price before and after says so itself. */
+.dv-job-card--undone .dv-job-card__figure:not(.dv-job-card__figure--new) .dv-job-card__big,
+.dv-job-card--undone .dv-job-card__off .dv-job-card__big,
 .dv-job-card--undone .dv-job-card__code {
   color: var(--on-surface-muted);
   text-decoration: line-through;

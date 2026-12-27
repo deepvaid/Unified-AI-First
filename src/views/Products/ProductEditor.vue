@@ -218,6 +218,29 @@ load()
 watch(productId, load)
 
 /**
+ * Da Vinci changes a price, the status or whether shoppers see the product while its page is open beside the chat. The
+ * page takes that over at once, so Save never brings the old one back. What was typed here and not saved stays.
+ */
+const kept = () => {
+  const p = product.value
+  return p ? { price: p.price, publishStatus: p.publishStatus, hiddenFromStorefront: !!p.hiddenFromStorefront, variants: p.detail?.variantsList ?? [] } : null
+}
+watch(() => JSON.stringify([productId.value, kept()]), (now, before) => {
+  type Kept = [id: number, product: ReturnType<typeof kept>]
+  const [[id, next], [was, last]] = [JSON.parse(now) as Kept, JSON.parse(before) as Kept]
+  if (id !== was || !next || !last || !snapshot.value) return
+  const saved = JSON.parse(snapshot.value) as typeof form.value
+  for (const target of [saved, form.value]) {
+    if (target.price === last.price) target.price = next.price
+    if (target.publishStatus === last.publishStatus) target.publishStatus = next.publishStatus
+    if (target.hiddenFromStorefront === last.hiddenFromStorefront) target.hiddenFromStorefront = next.hiddenFromStorefront
+    // Variants are edited in the wizard, never here.
+    if (next.variants.length) target.detail.variantsList = JSON.parse(JSON.stringify(next.variants)) as ProductVariant[]
+  }
+  snapshot.value = JSON.stringify(saved)
+})
+
+/**
  * The variants shown in the grid: the ones the wizard built. A product saved
  * before it had any shows one default row with its own SKU, price and stock; one
  * that has options but no variants yet shows none (the grid's empty state).

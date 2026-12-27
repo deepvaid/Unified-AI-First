@@ -148,7 +148,8 @@ export const DIAGNOSTIC = /\b(?:drop(?:ped|ping)?|fell|fall(?:ing|en)?|declin(?:
 /** "How's revenue this week?" / "how much did we make" — a status ask, not advice or copywriting. */
 function isRevenueStatus(t: string): boolean {
   if (DIAGNOSTIC.test(t) || ADVICE.test(t)) return false
-  if (HOW_MUCH.test(t)) return true
+  // "How much do we sell the brass bell for?" is a price.
+  if (HOW_MUCH.test(t)) return !/\b(?:sell|sold|selling|charg(?:e|ed|ing)) .+ for$/.test(t)
   if (ORDER_COUNT.test(t)) return !ORDER_STATE.test(t)
   // "How did we do on tickets last week?" is about tickets.
   if (HOW_IT_WENT.test(withoutDates(t)) && namesPeriod(t) && !CONTENT.test(t) && !beyondTotal(t) && !moneyAsked(t)) return true
@@ -264,8 +265,8 @@ export type RouteDecision =
   | { lane: 'widget'; resolution: WidgetResolution }
   | { lane: 'widget-hint' }
   | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback' | 'job'> }
-  /** Something to look up or do in the account (src/davinci/jobs/ask.ts). */
-  | { lane: 'job'; ask: JobAsk }
+  /** Something to look up or do in the account (src/davinci/jobs/ask.ts). `orHint`: a chart was named that cannot be drawn, should the shop have no such product. */
+  | { lane: 'job'; ask: JobAsk; orHint?: true }
   /** The way to a page: one place id, or the two that fit as well as each other (src/davinci/places.ts). */
   | { lane: 'navigate'; places: string[]; /** What Da Vinci cannot do itself, said before the way there. */ cannot?: string }
   /** A guided tour: the one the request names, or `null` for "show me around" (all of them are offered). */
@@ -299,6 +300,9 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   // "Hide the Glide 350", "what does it cost?": nothing else answers it, and the shop may have a product called that.
   const maybe = decision.lane === 'gemini' && !places.length ? maybeJobAsked(text) : null
   if (maybe) return { lane: 'job', ask: maybe }
+  // "Hide Daily Greens": "daily" is in the name of a product, and no chart by day is asked for.
+  const named = decision.lane === 'widget-hint' && !places.length ? maybeJobAsked(text) : null
+  if (named && 'product' in named && named.product?.by === 'name') return { lane: 'job', ask: named, orHint: true }
   if (places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint')) return { lane: 'navigate', places }
   // A size chart is a table on a product, not a chart to draw.
   if (decision.lane === 'widget-hint' && /\bsize charts?\b/i.test(text)) return { lane: 'navigate', places: ['products/size-charts'] }
