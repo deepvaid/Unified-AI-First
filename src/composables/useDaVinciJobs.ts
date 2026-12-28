@@ -706,7 +706,7 @@ export function useDaVinciJobs() {
 
   function open(act: Extract<JobAct, { kind: 'open-order' | 'open-page' | 'open-invite' }>) {
     if (act.kind === 'open-invite') {
-      rbac.inviteDraft = { emails: [...act.emails], roleIds: [act.roleId] }
+      rbac.inviteDraft = { emails: [...act.emails], roleIds: [...act.roleIds] }
       return { name: 'SettingsUsersPermissions', params: { accountId: accountId() } }
     }
     if (act.kind === 'open-page') return { name: act.routeName, params: { accountId: accountId(), ...act.params }, query: act.query ?? {} }

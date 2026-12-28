@@ -439,7 +439,7 @@ export const BusinessAccounts: Story = {
       args: {
         title: 'Invite tom@example.com', subtitle: 'Nothing is sent until you press Send there', state: 'open',
         rows: [{ label: 'Role', value: 'Stock Counter' }, { label: 'Allows', value: 'Counts and adds stock. Counts, and any stock taken off, go to someone who can approve them.' }],
-        button: { label: 'Open the invitation', does: 'open', act: { kind: 'open-invite', emails: ['tom@example.com'], roleId: 'role-mcc-stock-counter' } },
+        button: { label: 'Open the invitation', does: 'open', act: { kind: 'open-invite', emails: ['tom@example.com'], roleIds: ['role-mcc-stock-counter'] } },
       },
     },
   ]),

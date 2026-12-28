@@ -25,7 +25,7 @@ export const BUSINESS_SENTENCES: Record<string, Array<[said: string, reading: st
   'what the subscription’s page finishes': [
     ["Cancel Emma's subscription", 'open cancel [Emma]'], ['cancel subscription S-1001', 'open cancel [S-1001]'], ['End the subscription of Emma Collins', 'open cancel [Emma Collins]'], ['Cancel a subscription', 'open cancel -'],
     ["Retry Noah's payment", 'open retry [Noah]'], ["Retry Noah Patel's renewal", 'open retry [Noah Patel]'], ['retry the payment for S-1006', 'open retry [S-1006]'], ["Charge Emma's subscription now", 'open charge [Emma]'],
-    ["Change Emma's plan", 'open plan [Emma]'], ["Change the quantity of Emma's subscription to 2", 'open quantity [Emma]'], ["Change the address on Emma's subscription", 'open address [Emma]'], ["Swap the product in Maya's subscription", 'open product [Maya]'],
+    ["Change Emma's plan", 'open plan [Emma]'], ["Change the quantity of Emma's subscription to 2", 'open quantity [Emma] beside: to 2'], ["Change the address on Emma's subscription", 'open address [Emma]'], ["Swap the product in Maya's subscription", 'open product [Maya]'],
   ],
   'looking one up': [
     ["Show Emma's subscription", 'show [Emma]'], ['Show me the subscription of Emma Collins', 'show [Emma Collins]'], ['What is S-1001?', 'show [S-1001]'], ['S-1001', 'show [S-1001]'], ["When is Emma's next delivery?", 'show [Emma]'],
@@ -49,7 +49,7 @@ export const BUSINESS_SENTENCES: Record<string, Array<[said: string, reading: st
     ['Any overdue invoices?', 'invoices [Overdue]'], ['Which invoices are overdue?', 'invoices [Overdue]'], ['Show unpaid invoices', 'invoices [unpaid]'], ['Which invoices are open?', 'invoices [Open]'], ['How many invoices are overdue?', 'invoices [Overdue] count'],
     ['Who owes us money?', 'invoices [unpaid]'], ['How much are we owed?', 'invoices [unpaid]'], ['How much does Northside Tire owe us?', 'invoices [unpaid of Northside Tire]'], ['What does Northside owe?', 'invoices [unpaid of Northside]'],
     ["Show Northside's invoices", 'invoices [of Northside]'], ['Invoices for Saltwater Sweets', 'invoices [of Saltwater Sweets]'], ['Show invoice INV-1002', 'invoice [INV-1002]'], ['INV-1002', 'invoice [INV-1002]'], ['Is INV-1002 paid?', 'invoice [INV-1002]'],
-    ['what did Northside pay us', 'invoices [Paid of Northside]'], ['How much has Northside Tire paid?', 'invoices [Paid of Northside Tire]'],
+    ['what did Northside pay us', 'maybe invoices [Paid of Northside]'], ['How much has Northside Tire paid?', 'maybe invoices [Paid of Northside Tire]'],
     ['Mark INV-1002 as paid', 'invoice [INV-1002] pay'], ['Record a payment for INV-1002', 'invoice [INV-1002] pay'], ['Has Northside paid?', 'maybe invoices [unpaid of Northside]'],
   ],
   'inviting somebody': [
@@ -58,7 +58,30 @@ export const BUSINESS_SENTENCES: Record<string, Array<[said: string, reading: st
     ['Give tom@example.com read-only access', 'invite [tom@example.com] as read-only'], ['Invite a colleague as a campaign manager', 'invite [] as campaign manager'], ['Add a team member', 'invite []'], ['Invite tom@example.com with the MSC Agent role', 'invite [tom@example.com] as MSC Agent'],
     ['send an invite to tom@example.com', 'invite [tom@example.com]'],
   ],
+  // What two reviewers said on 28 December 2026 and the first version got wrong.
+  'whoever is named is meant, and nothing is dropped': [
+    ['cancel the subscription for the customer Jacob Turner', 'open cancel [Jacob Turner]'], ['cancel the subscription Jacob has', 'open cancel [Jacob]'], ['charge the subscription of my customer Jacob', 'open charge [Jacob]'], ['cancel the subscription for our customer Jacob', 'open cancel [Jacob]'],
+    ['move the next delivery for my customer Jacob to January 20', 'move [Jacob] to 2027-01-20'], ['Move the next delivery of Jacob to January 20', 'move [Jacob] to 2027-01-20'], ['Push the next delivery for Jacob Turner back two weeks', 'move [Jacob Turner] by 14'],
+    ['Cancel the subscription for olivia@other.com', 'open cancel [olivia@other.com]'], ['Skip the next delivery for emma.collins@example.com', 'skip [emma.collins@example.com]'], ["Skip Mr Turner's next delivery", 'skip [Turner]'], ["Pause Ms Bennett's subscription", 'pause [Bennett]'],
+    ['skip emmas next delivery', 'skip [emmas]'], ['pause olivia', 'maybe pause [olivia]'], ["Cancel Emma's subscription at the end of March", 'open cancel [Emma] beside: at the end of March'], ["Charge Emma's subscription $20", 'open charge [Emma] beside: $20'], ["Cancel Emma's subscription now", 'open cancel [Emma]'],
+    ['Pause a subscription until March', 'pause - unclear: until March'], ['Skip a delivery in June', 'skip - unclear: in June'], ["Push Emma's next delivery back a month", 'move [Emma] by 1 months'], ["Postpone Jacob's next delivery to the 30th", 'move [Jacob] to 2026-12-30 later: to the 30th'],
+    ["Move Jacob's next delivery from January 14 to January 20", 'move [Jacob] to 2027-01-20'], ["Change Jacob's next delivery to January 20", 'move [Jacob] to 2027-01-20'], ["Move Jacob's next delivery to today", 'move [Jacob] to 2026-12-28'],
+    ['Put Olivia on the monthly plan', 'open plan [Olivia] beside: the monthly plan'], ["Change Olivia's plan to the 3-month supply", 'open plan [Olivia] beside: to the 3-month supply'], ["retry Noah's", 'maybe open retry [Noah]'],
+  ],
+  'lists by day, product, customer or store': [
+    ['Which subscriptions renew today?', 'subs [2026-12-28..2026-12-28]'], ['Which renewals failed this month?', 'subs [Payment failed 2026-12-01..2026-12-31]'], ['Which subscriptions were cancelled in November?', 'subs [Cancelled 2026-11-01..2026-11-30]'],
+    ['Which subscriptions were paused last week?', 'subs [Paused 2026-12-21..2026-12-27]'], ['Any subscriptions for Jacob?', 'subs [of Jacob]'], ['Do we have a subscription for Emma Collins?', 'subs [of Emma Collins]'], ['Show subscriptions on Daybloom', 'subs [of Daybloom]'],
+    ['Which subscriptions are for the starter kit?', 'subs [of starter kit]'], ['Show subscriptions for “Clear Focus”', 'subs [of Clear Focus]'], ['Which subscriptions are for the Collagen+?', 'subs [of Collagen+]'],
+  ],
+  'applications, invoices and invitations in other words': [
+    ["What's the status of Riverbend Strength's application?", 'application [Riverbend Strength]'], ['Show the oldest application', 'application [oldest]'], ['Approve the Riverbend Strength and Harlow Pharmacy applications', 'application [Riverbend Strength and Harlow Pharmacy] approve'],
+    ['Show me the applications from Torqline', 'application [Torqline]'], ['approve riverbend strength', 'maybe application [riverbend strength] approve'], ['Cancel INV-1002', 'invoice [INV-1002] beside: Cancel INV-1002'], ['Send a reminder for INV-1002', 'invoice [INV-1002] beside: Send a reminder for INV-1002'],
+    ['Northside paid INV-1002', 'invoice [INV-1002] pay'], ['INV-1002 is paid', 'invoice [INV-1002] pay'], ['Record a payment of $200 for INV-1002', 'invoice [INV-1002] pay beside: $200'], ['Mark invoice INV-1001 of Saltwater Sweets as paid', 'invoice [INV-1001 of Saltwater Sweets] pay'],
+    ["Show Northside's overdue invoices", 'invoices [Overdue of Northside]'], ['Does Northside owe us money?', 'invoices [unpaid of Northside]'], ["Who hasn't paid us yet?", 'invoices [unpaid]'], ['How much did Emma pay?', 'maybe invoices [Paid of Emma]'],
+    ['Invite my colleague tom@example.com as a stock counter', 'invite [tom@example.com] as stock counter'], ['Invite ann@example.com as a stock counter and campaign manager', 'invite [ann@example.com] as stock counter and campaign manager'],
+  ],
   'none of these': [
+    ['cancel the subscription campaign', ''], ['Pause the renewal campaign', ''], ['Move the renewal campaign to Friday', ''], ['Retry the payment for order 40003', ''], ['Move the delivery of order 40003 to Friday', ''], ['Add emma@example.com', ''], ['Add emma@example.com to the store', ''],
     ['Pause the welcome journey', ''], ['Skip the tour', ''], ['skip this step', ''], ['Skip it', ''], ['Cancel order 128874', ''], ['Cancel my subscription', ''], ['Cancel my plan', ''], ['How do subscriptions work?', ''], ['Take me to subscriptions', ''],
     ['How many subscribers do we have?', ''], ['Save a segment of subscribers with a gmail address', ''], ['Build an automation for new subscribers', ''], ['Text my subscribers about the sale', ''], ['Show subscription revenue over time', ''],
     ['Take me to business applications', ''], ['How do I approve an application?', ''], ['Open invoices', ''], ['Show my Maropost invoice', ''], ['Show my billing invoices', ''], ['Invite my VIPs to the sale', ''], ['Invite customers to leave a review', ''],

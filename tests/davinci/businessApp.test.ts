@@ -133,6 +133,104 @@ test('applications and invoices are counted as their pages count them', async ()
   assert.equal((await app.say('INV-1001')).card.items!.length, 2, 'two stores have an INV-1001')
 })
 
+test('whoever is named is meant, and never the one on the card', async () => {
+  const app = await open()
+  for (const said of ['Move the next delivery of Jacob to January 20', 'cancel the subscription for the customer Jacob Turner', 'cancel the subscription Jacob has', "retry Noah's"]) {
+    await app.say("Show Emma's subscription")
+    assert.doesNotMatch((await app.say(said)).text, /Emma/, said)
+  }
+  await app.say("Skip Emma's next delivery")
+  assert.match((await app.say("no, Jacob's")).text, /^Jacob Turner’s delivery .* will be skipped/)
+  assert.match((await app.say('what about Olivia?')).text, /^Olivia Bennett’s delivery .* will be skipped/)
+  await app.say("Show Emma's subscription")
+  assert.match((await app.say('Change the delivery address')).text, /^I’ll open Emma Collins.* at the address/)
+  assert.match((await app.say('change her plan to monthly')).text, /at its plans.*Not filled in: “to monthly”/)
+  // An address is the whole address.
+  assert.match((await app.say('Cancel the subscription for olivia@other.com')).text, /Nobody with the address olivia@other\.com/)
+  assert.match((await app.say('Skip the next delivery for emma.collins@example.com')).text, /^Emma Collins/)
+  // Two people of one name are asked about, also when it can be done for one of them only.
+  assert.match((await app.say("Skip Reyes's next delivery")).text, /2 subscriptions fit “Reyes”/)
+  assert.match((await app.say('Daily Greens')).text, /^Marcus Reyes/)
+})
+
+test('a list counts every charge in those days, and what happened in them', async () => {
+  const app = await open()
+  const { upcomingCharges } = await import('@/subscriptions/contracts')
+  const { isoDate } = await import('@/segments/describedDates')
+  const now = new Date()
+  const [from, to] = [isoDate(new Date(now.getFullYear(), now.getMonth() + 1, 1)), isoDate(new Date(now.getFullYear(), now.getMonth() + 2, 0))]
+  const renews = app.subscriptions.contracts.filter((contract) => contract.status === 'Active' && upcomingCharges(contract, 12).some((date) => date >= from && date <= to))
+  assert.match((await app.say('Which subscriptions renew next month?')).text, new RegExp(`^${renews.length} subscriptions? renews? between`))
+  const all = async (said: string) => { const { card } = await app.say(said); return (card?.items?.length ?? 0) + (card?.more ?? 0) }
+  const on = (name: string) => app.subscriptions.contracts.filter(({ channelId }) => channelId === name).length
+  assert.equal(await all('Show subscriptions on Daybloom'), on('daybloom-demo'))
+  assert.equal(await all('Any subscriptions for Jacob?'), 1)
+  assert.equal(await all('Show subscriptions for the starter kit'), 1)
+  assert.match((await app.say('Show subscriptions for juice')).text, /can’t find “juice”/)
+  // A charge whose day has passed is due today.
+  app.subscriptions.put({ ...app.held('Jacob Turner'), nextChargeOn: isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 3)) })
+  assert.match((await app.say('Which subscriptions renew today?')).text, /^1 subscription renews on/)
+})
+
+test('a day is counted as the plan counts it, and putting something off never brings it forward', async () => {
+  const app = await open()
+  app.subscriptions.put({ ...app.held('Jacob Turner'), nextChargeOn: '2099-01-31' })
+  const act = async (said: string) => ((await app.say(said)).card.button!.act as { to?: string }).to
+  assert.equal(await act("Push Jacob's next delivery back a month"), '2099-02-28')
+  assert.equal(await act("Push Jacob's next delivery back two weeks"), '2099-02-14')
+  assert.equal(await act('make it a week later'), '2099-02-21')
+  assert.ok((await act("Postpone Olivia's next delivery to the 28th"))! > app.held('Olivia Bennett').nextChargeOn!)
+  // What was not understood is still not understood once it is known whose.
+  await app.say('Pause a subscription until March')
+  assert.match((await app.say('Olivia')).text, /can’t work out “until March”/)
+})
+
+test('a question about applications and invoices is answered in words, and what is said next follows on', async () => {
+  const app = await open()
+  assert.match((await app.say('Approve Pantry')).text, /2 applications fit “Pantry”/)
+  assert.match((await app.say('Corner Pantry')).text, /^I’ll open the application from Corner Pantry/)
+  await app.say('INV-1001')
+  assert.match((await app.say('the second one')).text, /^Invoice INV-1001 for /)
+  assert.match((await app.say("it's paid")).text, /INV-1001/)
+  await app.say('INV-1002')
+  assert.match((await app.say('mark it as paid')).text, /You record the payment there/)
+  await app.say("What's the status of Riverbend Strength's application?")
+  assert.match((await app.say('approve it')).text, /approve it there/)
+  await app.say('Who owes us money?')
+  assert.match((await app.say('open the first one')).text, /^Invoice INV-/)
+  assert.match((await app.say('Record a payment of $200 for INV-1002')).text, /“\$200” is not filled in/)
+  assert.match((await app.say('Cancel INV-1002')).text, /do nothing else with them/)
+  assert.match((await app.say('Show me the applications from Torqline')).text, /3 applications .* on Torqline/)
+})
+
+test('an invitation: roles in words, two of them, and one the plan does not have', async () => {
+  const app = await open()
+  await app.say('Invite ann@example.com')
+  assert.match((await app.say("she's a stock counter")).text, /the role Stock Counter/)
+  await app.say('Invite ann@example.com')
+  assert.doesNotMatch((await app.say('how many orders today')).text, /role/)
+  await app.say('Invite ann@example.com as an admin')
+  assert.match((await app.say('the second one')).text, /the role MMC Admin/)
+  assert.deepEqual(((await app.say('Invite ann@example.com as a stock counter and campaign manager')).card.button!.act as { roleIds: string[] }).roleIds.length, 2)
+  assert.match((await app.say('Invite ann@example.com as campaign manager and bob@example.com as stock counter')).text, /Campaign Manager[^]*Next: “Invite bob@example\.com as stock counter”/)
+  assert.match((await app.say('Invite ann@example.com as an owner')).text, /one owner/)
+  await app.goTo('2000295')
+  assert.match((await app.say('Invite ann@example.com as a marketing manager')).text, /part of Marketing Cloud, which this account does not have/)
+})
+
+test('of two cards, the later one can be taken back first, and then the earlier', async () => {
+  const app = await open()
+  const before = app.everything()
+  const skip = await app.say("Skip Jacob's next delivery")
+  await app.press(skip)
+  const pause = await app.say('pause it')
+  await app.press(pause)
+  assert.match((await app.press(skip, 'undo'))!.title, /Something else has happened/)
+  await app.press(pause, 'undo')
+  await app.press(skip, 'undo')
+  assert.equal(app.everything(), before)
+})
+
 test('the advisor is told what is owed and what waits, and nothing a role or a plan leaves out', async () => {
   const app = await open()
   const told = () => app.context.contextBlock.value

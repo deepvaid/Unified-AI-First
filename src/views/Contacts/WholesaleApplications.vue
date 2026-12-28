@@ -84,8 +84,15 @@ const allRows = computed<Row[]>(() => tradeApplications.value.map((application) 
 // ── Tabs ─────────────────────────────────────────────────────────────
 // A revoked approval stays under Approved, where its chip says Revoked.
 const TABS = ['Pending', 'Approved', 'Rejected', 'Withdrawn'] as const
-// A link can open another tab (?tab=Rejected), as Da Vinci's does.
-const activeTab = ref<string>(TABS.find((status) => status === route.query.tab) ?? 'Pending')
+const activeTab = ref<string>('Pending')
+// A link can open a tab (?tab=Rejected), as Da Vinci's does. The address is tidied, so that the same link works again.
+watch(() => route.query.tab, (tab) => {
+  const status = TABS.find((entry) => entry === tab)
+  if (!status) return
+  activeTab.value = status
+  const { tab: _tab, ...query } = route.query
+  void router.replace({ query })
+}, { immediate: true })
 const tabs = computed(() => [
   ...TABS.map((status) => ({ label: status, key: status, count: allRows.value.filter((row) => row.application.status === status).length })),
   { label: 'All', key: 'all', count: allRows.value.length },

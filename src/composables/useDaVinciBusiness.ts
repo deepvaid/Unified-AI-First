@@ -4,9 +4,9 @@ import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { listed, type JobTools } from '@/composables/useDaVinciGoods'
 import { applicantName, applicationNumber, businessName, daysWaiting, isOpen, statusLabel as applicationStatus, type TradeApplication } from '@/b2b/applications'
 import { invoiceDate, invoiceStatus, isUnpaid, termsLabels, type Invoice } from '@/b2b/invoices'
-import { inviteSaid, isBusinessAbout, type AccountsAsk, type BusinessAsk, type InvoiceState } from '@/davinci/jobs/business'
+import { applicationSaid, invoiceSaid, inviteSaid, listAbout, type AccountsAsk, type BusinessAsk, type InvoiceState } from '@/davinci/jobs/business'
 import type { JobAct, JobCardProps, JobItem, JobRow } from '@/davinci/jobs/card'
-import { subscriptionSaid, type SubscriptionAsk, type SubscriptionFilter, type SubscriptionNamed, type SubscriptionStart } from '@/davinci/jobs/subscriptions'
+import { dayIn, isSubscriptionAbout, shifted, subscriptionSaid, type SubscriptionAsk, type SubscriptionFilter, type SubscriptionNamed, type SubscriptionStart } from '@/davinci/jobs/subscriptions'
 import { formatMoney, sum } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 import router from '@/router'
@@ -35,7 +35,13 @@ const count = (n: number, one: string) => `${n.toLocaleString('en-US')} ${n === 
 const isAre = (n: number) => (n === 1 ? 'is' : 'are')
 const words = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 /** Whether every word of what was said is in one of these. */
-const isCalled = (said: string, ...names: string[]) => names.some((name) => { const own = words(name); return words(said).length > 0 && words(said).every((word) => own.includes(word)) })
+const isCalled = (said: string, ...names: string[]) => names.some((name) => {
+  const own = words(name)
+  // "Emmas" is Emma's, with the apostrophe left out.
+  return words(said).length > 0 && words(said).every((word) => own.includes(word) || (word.length > 3 && own.includes(word.replace(/s$/, ''))))
+})
+/** A product by part of its name: "vitamin D" is Vitamin D3 + K2, "the electrolytes" Vitaheal Electrolytes. */
+const isProduct = (said: string, ...names: string[]) => names.some((name) => { const own = words(name); return words(said).length > 0 && words(said).every((word) => own.some((entry) => entry.startsWith(word) || entry === word.replace(/s$/, ''))) })
 const day = rules.dayLabel
 
 type Change = Extract<SubscriptionAsk, { job: 'change-subscription' }>
@@ -68,14 +74,18 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   /** The one on the page, else the one of the answer before. */
   function shown(): SubscriptionContract | undefined {
     const last = [...copilot.messages].reverse().find(({ role }) => role === 'assistant')
-    const number = last?.about && isBusinessAbout(last.about) ? /S-\d+/.exec(last.about)?.[0] : undefined
+    const number = last?.about && isSubscriptionAbout(last.about) ? /S-\d+/.exec(last.about)?.[0] : undefined
     const { name, params } = router.currentRoute.value
     return contracts().find((contract) => (number ? contract.number === number : name === 'SubscriptionDetail' && contract.id === params.subscriptionId))
   }
+  const heldBy = (name: string) => contracts().filter(({ customer }) => (name.includes('@') ? customer.email.toLowerCase() === name.toLowerCase() : isCalled(name, customer.name)))
+  const ofProduct = (name: string) => contracts().filter((contract) => isProduct(name, contract.product, rules.sendsText(contract)))
   function named(who: SubscriptionNamed): SubscriptionContract[] {
     if (who.by === 'shown') return [shown() ?? []].flat()
     if (who.by === 'number') return contracts().filter(({ number }) => number === who.number)
-    return contracts().filter(({ customer }) => (who.name.includes('@') ? customer.email.toLowerCase() === who.name.toLowerCase() : isCalled(who.name, customer.name)))
+    // "Daily Greens", said to "Whose?": what is sent tells them apart as well.
+    const theirs = heldBy(who.name)
+    return theirs.length || who.name.includes('@') ? theirs : ofProduct(who.name)
   }
   const row = (contract: SubscriptionContract, act: JobAct = openContract(contract)): JobItem => ({
     id: `subscription:${contract.id}`, title: contract.customer.name, subtitle: [contract.number, contract.product, contract.status === 'Active' ? `next charge ${day(contract.nextChargeOn!)}` : ''].filter(Boolean).join(' · '),
@@ -87,7 +97,7 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     const question = `${lead}${from.length > some.length ? ` Here are ${some.length} of the ${from.length}.` : ''}`.trim()
     if (!some.length) return say(question)
     const asked = show(question, { title: 'Subscriptions', items: some.map((contract) => row(contract, { kind: 'answer', request: subscriptionSaid(ask, contract.number) })), ...(from.length > some.length ? { more: from.length - some.length } : {}), state: 'open' },
-      { speech: `${question} ${listed(some.map(({ customer, product }) => `${customer.name}, ${product}`), 'or')}?` })
+      { speech: `${question} ${listed(some.map(({ customer, product }) => `${customer.name}, ${product}`), 'or')}?`, about: listAbout('Subscriptions', some.map(({ number }) => number)) })
     return waitFor('subscription', subscriptionSaid(ask), asked, some.map(({ number }) => number))
   }
   /** The one that is meant, or the answer that says why there is none. `able`: those the request can be done to. */
@@ -99,12 +109,15 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     const found = named(ask.who)
     if (!found.length) {
       return ask.who.by === 'number' ? say(`I can’t find subscription ${ask.who.number} in this account.`)
-        : ask.who.by === 'customer' ? show(`Nobody called ${ask.who.name} has a subscription in this account.`, { title: 'Subscribers', button: { label: 'Open Subscribers', does: 'open', act: { kind: 'open-page', routeName: 'Subscribers' } }, state: 'open' })
+        : ask.who.by === 'customer' ? show(`Nobody ${ask.who.name.includes('@') ? 'with the address' : 'called'} ${ask.who.name} has a subscription in this account.`, { title: 'Subscribers', button: { label: 'Open Subscribers', does: 'open', act: { kind: 'open-page', routeName: 'Subscribers' } }, state: 'open' })
           : whichOf(possible.length ? possible : all, question, ask)
     }
     if (found.length === 1) return found[0]!
+    // Two people of one name are asked about, also when it can be done for one of them only. One customer's own are told apart by that.
+    const people = new Set(found.map(({ customer }) => customer.email)).size
     const fit = found.filter(able)
-    return fit.length === 1 ? fit[0]! : whichOf(fit.length ? fit : found, `${count(found.length, 'subscription')} belong to ${ask.who.by === 'customer' ? ask.who.name : 'them'}. Which one do you mean?`, ask)
+    if (people === 1 && fit.length === 1) return fit[0]!
+    return whichOf(people > 1 || !fit.length ? found : fit, `${count(found.length, 'subscription')} fit ${quoted(ask.who.by === 'customer' ? ask.who.name : '')}. Which one do you mean?`, ask)
   }
   const isAnswer = (found: SubscriptionContract | DvIntentResult): found is DvIntentResult => 'reply' in found
 
@@ -135,33 +148,70 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     }, { about: subscriptionSaid(ask, number), quickReplies: may('commerce.orders.edit') ? offers : undefined })
   }
 
-  function described(filter: SubscriptionFilter, n: number): string {
-    const state = filter.status === 'Payment failed' ? (n === 1 ? 'has a failed payment' : 'have a failed payment') : filter.status ? `${isAre(n)} ${filter.status.toLowerCase()}` : ''
-    const due = filter.due ? (filter.due.from === filter.due.to ? `renew${n === 1 ? 's' : ''} on ${day(filter.due.from)}` : `renew${n === 1 ? 's' : ''} between ${day(filter.due.from)} and ${day(filter.due.to)}`) : ''
-    return [`${n ? count(n, 'subscription') : 'No subscription'}${filter.product ? ` for ${filter.product}` : ''}`, [n ? state : state.replace(/^are /, 'is ').replace(/^have /, 'has '), n ? due : due.replace(/^renew /, 'renews ')].filter(Boolean).join(' and ')].filter(Boolean).join(' ')
+  /** When something last happened to it, by its history: paused, cancelled, or a renewal that was not charged. */
+  const stoppedOn = (contract: SubscriptionContract): string | undefined => contract.failure?.lastAttemptOn ?? (contract.status === 'Payment failed' ? contract.nextChargeOn ?? undefined
+    : contract.history.find(({ text }) => text.startsWith(contract.status))?.date)
+  /** The day in these it is charged on: a charge that is overdue is due today, and a monthly one comes more than once. */
+  function chargedIn(contract: SubscriptionContract, { from, to }: { from: string; to: string }): string | undefined {
+    if (contract.status !== 'Active' || to < today()) return undefined
+    const start = contract.nextChargeOn! < today() ? { ...contract, nextChargeOn: today() } : contract
+    for (let n = 6; n <= 96; n *= 2) {
+      const days = rules.upcomingCharges(start, n)
+      const inside = days.find((date) => date >= from && date <= to)
+      if (inside || days[days.length - 1]! > to) return inside
+    }
+    return undefined
+  }
+  const span = ({ from, to }: { from: string; to: string }) => (from === to ? `on ${day(from)}` : `between ${day(from)} and ${day(to)}`)
+  function described({ status, due, of }: SubscriptionFilter, n: number, whose: string): string {
+    const one = n <= 1
+    const did = status === 'Payment failed' ? (due ? 'had a failed payment' : one ? 'has a failed payment' : 'have a failed payment') : status === 'Cancelled' && due ? 'cancelled' : status && status !== 'Active' && due ? (status === 'Paused' ? 'paused' : 'put on hold') : ''
+    const was = did.startsWith('ha') ? did : did ? `${one ? 'was' : 'were'} ${did}` : ''
+    const renews = status && status !== 'Active' ? was || `${isAre(one ? 1 : n)} ${status.toLowerCase()}` : due ? `${status ? `${isAre(one ? 1 : n)} active and ` : ''}renew${one ? 's' : ''}` : status ? `${isAre(one ? 1 : n)} active` : ''
+    return [`${n ? count(n, 'subscription') : 'No subscription'}${of ? ` ${whose}` : ''}`, renews, due ? span(due) : ''].filter(Boolean).join(' ')
+  }
+  /** "On Daybloom", "for Jacob", "for Unwind": a store, a customer or a product, and the words for it. */
+  function ofWhat(of: string): { all: SubscriptionContract[]; whose: string } | null {
+    const store = channels.channels.find(({ id, name }) => contracts().some(({ channelId }) => channelId === id) && isCalled(of, name))
+    // "Vitaheal Electrolytes" starts like the store's own name.
+    if (store) return { all: contracts().filter(({ channelId }) => channelId === store.id), whose: `on ${store.name}` }
+    const theirs = heldBy(of)
+    if (theirs.length) return { all: theirs, whose: `of ${of}` }
+    const product = ofProduct(of)
+    return product.length ? { all: product, whose: `for ${of}` } : null
   }
   function list(ask: Extract<SubscriptionAsk, { job: 'list-subscriptions' }>): DvIntentResult {
     const { filter } = ask
     if (!contracts().length) return say('There are no subscriptions in this account yet.')
-    const all = contracts().filter((contract) => (!filter.status || rules.statusLabel(contract) === filter.status)
-      && (!filter.product || isCalled(filter.product, contract.product, rules.sendsText(contract)))
-      && (!filter.due || (contract.status === 'Active' && contract.nextChargeOn! >= filter.due.from && contract.nextChargeOn! <= filter.due.to)))
-      .sort((a, b) => (a.nextChargeOn ?? '9').localeCompare(b.nextChargeOn ?? '9'))
-    const tab = { 'Payment failed': 'failed', 'On hold': 'on-hold', Paused: 'paused', Cancelled: 'cancelled', Active: 'active' }[filter.status ?? 'Active']
-    const button: JobCardProps['button'] = { label: 'Open Subscribers', does: 'open', act: { kind: 'open-page', routeName: 'Subscribers', ...(filter.status ? { query: { tab } } : {}) } }
+    const found = filter.of ? ofWhat(filter.of) : null
+    const tab = filter.status ? { 'Payment failed': 'failed', 'On hold': 'on-hold', Paused: 'paused', Cancelled: 'cancelled', Active: 'active' }[filter.status] : 'all'
+    const button: JobCardProps['button'] = { label: 'Open Subscribers', does: 'open', act: { kind: 'open-page', routeName: 'Subscribers', query: { tab } } }
+    if (filter.of && !found) return show(`I can’t find ${quoted(filter.of)} among your subscribers, the products they get or your stores.`, { title: 'Subscribers', button, state: 'open' })
+    const days = new Map<string, string>()
+    const all = (found?.all ?? contracts()).filter((contract) => {
+      if (filter.status && rules.statusLabel(contract) !== filter.status) return false
+      if (!filter.due) return true
+      const on = filter.status && filter.status !== 'Active' ? stoppedOn(contract) : chargedIn(contract, filter.due)
+      if (!on || on < filter.due.from || on > filter.due.to) return false
+      days.set(contract.id, on)
+      return true
+    }).sort((a, b) => (days.get(a.id) ?? a.nextChargeOn ?? '9').localeCompare(days.get(b.id) ?? b.nextChargeOn ?? '9'))
     // Without anything asked of them: how many there are, and how they stand.
     if (!Object.keys(filter).length) {
       const states = rules.statusCounts(contracts())
       const rows = rules.STATUS_LABELS.filter((status) => states[status]).map((status): JobRow => ({ label: status, value: String(states[status]) }))
       return show(`There ${isAre(all.length)} ${count(all.length, 'subscription')}, and ${states.Active} of them ${isAre(states.Active)} active.`, { title: 'Subscriptions', rows, button, state: 'open' })
     }
-    const reply = filter.status || filter.due || !all.length ? `${described(filter, all.length)}.` : `There ${isAre(all.length)} ${described(filter, all.length)}.`
+    const words = described(filter, all.length, found?.whose ?? '')
+    const reply = filter.status || filter.due || !all.length ? `${words}.` : `There ${isAre(all.length)} ${words}.`
     if (!all.length) return say(reply)
     const some = all.slice(0, SHOWN)
-    // The page has tabs for how they stand, and none for a day or a product.
-    const lead = [reply, all.length > SHOWN ? 'Here are the first ones.' : '', filter.due || filter.product ? 'The Subscribers page has no filter for that, so it shows more than these.' : ''].filter(Boolean).join(' ')
-    return show(lead, { title: 'Subscriptions', items: some.map((contract) => row(contract)), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button, state: 'open' }, {
-      speech: `${lead} ${listed(some.map(({ customer, product }) => `${customer.name}, ${product}`))}.`,
+    // The page has tabs for how they stand, and none for a day, a customer, a product or a store.
+    const isMore = !!filter.due || !!filter.of
+    const lead = [reply, all.length > SHOWN ? 'Here are the first ones.' : '', isMore ? 'The Subscribers page has no filter for that, so it shows more than these.' : ''].filter(Boolean).join(' ')
+    const dated = (contract: SubscriptionContract): JobItem => { const on = days.get(contract.id); return on && contract.status === 'Active' ? { ...row(contract), subtitle: `${contract.number} · ${contract.product} · charge on ${day(on)}` } : row(contract) }
+    return show(lead, { title: 'Subscriptions', items: some.map(dated), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button, state: 'open' }, {
+      speech: `${lead} ${listed(some.map(({ customer, product }) => `${customer.name}, ${product}`))}.`, about: listAbout('Subscriptions', some.map(({ number }) => number)),
     })
   }
 
@@ -206,14 +256,17 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     }
     let to = ask.to
     if (what === 'move') {
-      if (ask.by !== undefined) { const from = new Date(`${contract.nextChargeOn}T00:00:00`); to = isoDate(new Date(from.getFullYear(), from.getMonth(), from.getDate() + ask.by)) }
-      const wrong = to ? rules.rescheduleError(to, today()) : null
-      const lead = !to ? (ask.unclear ? `I can’t work out ${quoted(ask.unclear)}.` : '') : wrong ? `${day(to)} is not after today.` : to === contract.nextChargeOn ? `It is on ${day(to)} already.` : ''
-      if (!to || wrong || to === contract.nextChargeOn) return waitFor('date', about({ to: undefined, by: undefined }), say([lead, `${customer.name}’s next charge is on ${day(contract.nextChargeOn!)}. Which day should it move to?`].filter(Boolean).join(' '), { about: `Show subscription ${number}` }))
+      if (ask.by !== undefined || ask.months !== undefined) to = shifted(contract.nextChargeOn!, ask)
+      // "Postpone it to the 30th", "until Friday": the one after the day it is on.
+      if (ask.later && to && to <= contract.nextChargeOn!) to = dayIn(ask.later, new Date(`${contract.nextChargeOn}T12:00:00`)) ?? to
+      const wrong = to ? (ask.later && to <= contract.nextChargeOn! ? `${day(to)} is not later than the day it is on.` : rules.rescheduleError(to, today()) ? `${day(to)} is not after today.` : null) : null
+      const lead = !to ? (ask.unclear ? `I can’t work out ${quoted(ask.unclear)}.` : '') : wrong ? wrong : to === contract.nextChargeOn ? `It is on ${day(to)} already.` : ''
+      if (!to || wrong || to === contract.nextChargeOn) return waitFor('date', about({ to: undefined, by: undefined, months: undefined, later: undefined, unclear: undefined }), say([lead, `${customer.name}’s next charge is on ${day(contract.nextChargeOn!)}. Which day should it move to?`].filter(Boolean).join(' '), { about: `Show subscription ${number}` }))
     }
     const act: Act = { kind: 'change-subscription', what, id: contract.id, number, was: stampOf(contract), ...(to ? { to } : {}) }
     const after = apply(contract, act)
-    const dropped = what === 'move' ? contract.skipped?.length ?? 0 : 0
+    // Skipped ahead of time, and still to come after the new day.
+    const dropped = what === 'move' ? (contract.skipped ?? []).filter((date) => date > after.nextChargeOn!).length : 0
     closeOlder((other) => other.kind === 'change-subscription' && other.id === contract.id)
     const press = `Check it, then press ${LABEL[what]}.`
     const reply = what === 'skip' ? `${customer.name}’s delivery of ${day(contract.nextChargeOn!)} will be skipped, and nothing is charged for it. The next charge is then on ${day(after.nextChargeOn!)}.`
@@ -228,7 +281,7 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
         { label: 'Sends', value: rules.sendsText(contract) }, { label: 'Per delivery', value: price(contract) },
       ],
       button: { label: LABEL[what], does: 'confirm', act }, state: 'open',
-    }, { about: about(what === 'move' ? { to, by: undefined } : {}) })
+    }, { about: about(what === 'move' ? { to, by: undefined, months: undefined, later: undefined, unclear: undefined } : {}) })
   }
 
   const showNow = (card: JobCardProps, contract: SubscriptionContract) => { card.statuses = statusOf(contract) }
@@ -251,12 +304,12 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   function undo(card: JobCardProps, act: Act): DaVinciToastInput | null {
     if (!may('commerce.orders.edit')) return { tone: 'warning', title: 'Your role can’t change subscriptions', sub: 'It stays as it is.' }
     const made = card.undo?.kind === 'change-subscription' ? card.undo.made : ''
-    delete card.undo
     const contract = subscriptions.contractById(act.id)
-    // Charged, moved or edited since, here or by the shopper on the store: that stays.
+    // Charged, moved or edited since, here or by the shopper on the store: that stays. Undo stays too: what came after it can be taken back first.
     if (!contract || stampOf(contract) !== made) return { tone: 'warning', title: 'Something else has happened to it since', sub: 'It stays as it is. Open the subscription to see what.' }
     const before = JSON.parse(act.was) as SubscriptionContract
     subscriptions.put(before)
+    delete card.undo
     delete card.link
     card.state = 'undone'
     showNow(card, before)
@@ -278,14 +331,16 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   function openAt(ask: Extract<SubscriptionAsk, { job: 'open-subscription' }>): DvIntentResult {
     const permission = ask.start === 'cancel' || ask.start === 'charge' || ask.start === 'retry' ? 'commerce.orders.manage' : 'commerce.orders.edit'
     if (!may(permission)) return say(ask.start === 'cancel' ? 'Your role can’t cancel subscriptions.' : `Your role can’t ${ask.start === 'charge' || ask.start === 'retry' ? 'charge' : 'change'} subscriptions.`)
-    const { needs, label, at, there, cannot } = STARTS[ask.start]
-    const able = (contract: SubscriptionContract) => rules.allowedActions(contract).includes(needs)
+    const able = (contract: SubscriptionContract) => rules.allowedActions(contract).includes(STARTS[ask.start].needs) || (ask.start === 'charge' && rules.allowedActions(contract).includes('retry'))
     const contract = oneOf(ask, 'Whose subscription do you mean?', able)
     if (isAnswer(contract)) return contract
+    // Charging one whose last payment failed is trying that payment again.
+    const start = ask.start === 'charge' && contract.status === 'Payment failed' ? 'retry' : ask.start
+    const { label, at, there, cannot } = STARTS[start]
     const card = { ...heading(contract), statuses: statusOf(contract), rows: [{ label: 'Next charge', value: ahead(contract) }, { label: 'Per delivery', value: price(contract) }] }
     const about = `Show subscription ${contract.number}`
     if (!able(contract)) return show(`${contract.customer.name}’s subscription ${contract.number} ${cannot}.`, { ...card, button: { label: 'Open subscription', does: 'open', act: openContract(contract) }, state: 'open' }, { about })
-    return show(`I’ll open ${contract.customer.name}’s subscription ${contract.number} ${at}. ${there}`, { ...card, button: { label, does: 'open', act: openContract(contract, ask.start) }, state: 'open' }, { about })
+    return show(`I’ll open ${contract.customer.name}’s subscription ${contract.number} ${at}. ${there}${ask.unclear ? ` Not filled in: ${quoted(ask.unclear)}.` : ''}`, { ...card, button: { label, does: 'open', act: openContract(contract, start) }, state: 'open' }, { about })
   }
 
   // ── Applications for a business account ────────────────────────────────────
@@ -296,18 +351,21 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     id: `application:${application.id}`, title: businessName(application), subtitle: [applicationNumber(application), applicantName(application), storeName(application.channelId), waitingFor(application)].filter(Boolean).join(' · '),
     statuses: [{ status: applicationStatus(application), type: 'application' }], act: openApplication(application),
   })
-  function listApplications(ask: Extract<AccountsAsk, { job: 'list-applications' }>): DvIntentResult {
-    const all = records.tradeApplications.value.filter(({ status }) => status === ask.status).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
+  const waitsLongest = (a: TradeApplication, b: TradeApplication) => a.submittedAt.localeCompare(b.submittedAt)
+  /** `from`: the store they were made on. */
+  function listApplications(ask: Extract<AccountsAsk, { job: 'list-applications' }>, from?: { id: string; name: string }): DvIntentResult {
+    const all = records.tradeApplications.value.filter(({ status, channelId }) => status === ask.status && (!from || channelId === from.id)).sort(waitsLongest)
     const state = ask.status === 'Pending' ? '' : ask.status.toLowerCase()
-    if (!all.length) return say(ask.status === 'Pending' ? 'No application for a business account is waiting.' : `No application is ${state}.`)
+    const on = from ? ` on ${from.name}` : ''
+    if (!all.length) return say(ask.status === 'Pending' ? `No application for a business account${on} is waiting.` : `No application is ${state}.`)
     const reply = [
-      ask.status === 'Pending' ? `${count(all.length, 'application')} for a business account ${all.length === 1 ? 'waits' : 'wait'} for an answer.` : `${count(all.length, 'application')} ${isAre(all.length)} ${state}.`,
+      ask.status === 'Pending' ? `${count(all.length, 'application')} for a business account${on} ${all.length === 1 ? 'waits' : 'wait'} for an answer.` : `${count(all.length, 'application')} ${isAre(all.length)} ${state}.`,
       all.length > SHOWN ? (ask.status === 'Pending' ? 'Here are the ones that have waited longest.' : 'Here are the oldest.') : '',
       ask.all ? 'You approve them one at a time, each on its own page, where you choose the customer group.' : '',
     ].filter(Boolean).join(' ')
     const some = all.slice(0, SHOWN)
-    return show(reply, { title: 'Business applications', items: some.map(applicationRow), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open applications', does: 'open', act: { kind: 'open-page', routeName: 'WholesaleApplications', ...(ask.status === 'Pending' ? {} : { query: { tab: ask.status } }) } }, state: 'open' }, {
-      speech: `${reply} ${listed(some.map((application) => businessName(application)))}.`,
+    return show(reply, { title: 'Business applications', items: some.map(applicationRow), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open applications', does: 'open', act: { kind: 'open-page', routeName: 'WholesaleApplications', query: { tab: ask.status } } }, state: 'open' }, {
+      speech: `${reply} ${listed(some.map((application) => businessName(application)))}.`, about: listAbout('Applications', some.map(applicationNumber)),
     })
   }
   function applicationsNamed(which: string): TradeApplication[] {
@@ -316,12 +374,27 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   }
   function findApplication(ask: Extract<AccountsAsk, { job: 'find-application' }>): DvIntentResult {
     if (ask.decide && !may('commerce.wholesale.manage')) return say(`Your role can’t ${ask.decide} applications.`)
-    const found = applicationsNamed(ask.which)
+    const waiting = records.tradeApplications.value.filter(isOpen).sort(waitsLongest)
+    if (ask.end && !waiting.length) return say('No application for a business account is waiting.')
+    const found = ask.end ? [ask.end === 'oldest' ? waiting[0]! : waiting[waiting.length - 1]!] : applicationsNamed(ask.which)
+    // "The applications from Torqline": a store, and no business.
+    const store = found.length || ask.end ? undefined : channels.channels.find(({ id, name }) => records.tradeApplications.value.some(({ channelId }) => channelId === id) && isCalled(ask.which, name))
+    if (store) return listApplications({ job: 'list-applications', status: 'Pending', ...(ask.decide ? { all: true } : {}) }, store)
+    // "Riverbend Strength and Harlow Pharmacy": more than one, and one at a time.
+    const several = found.length ? [] : ask.which.split(/,| and /i).map((name) => applicationsNamed(name.trim())).filter((some) => some.length === 1).flat()
     // One that waits is what somebody approves.
-    const open = ask.decide ? found.filter(isOpen) : found
+    const open = several.length > 1 ? several : ask.decide ? found.filter(isOpen) : found
     const [application] = open.length ? open : found
     if (!application) return say(`I can’t find an application ${/^TA-/.test(ask.which) ? ask.which : `from ${ask.which}`} in this account.`)
-    if (open.length > 1) return show(`${count(open.length, 'application')} fit ${quoted(ask.which)}. Which one do you mean?`, { title: 'Business applications', items: open.slice(0, SHOWN).map(applicationRow), ...(open.length > SHOWN ? { more: open.length - SHOWN } : {}), state: 'open' })
+    const verb = (number: string) => applicationSaid(number, ask.decide)
+    if (open.length > 1) {
+      const some = open.slice(0, SHOWN)
+      const question = several.length > 1 ? `I take these one at a time${ask.decide ? `, each on its own page` : ''}. Which one first?` : `${count(open.length, 'application')} fit ${quoted(ask.which)}. Which one do you mean?`
+      const items = some.map((entry) => ({ ...applicationRow(entry), act: { kind: 'answer' as const, request: verb(applicationNumber(entry)) } }))
+      return waitFor('which', verb(applicationNumber(application)), show(question, { title: 'Business applications', items, ...(open.length > SHOWN ? { more: open.length - SHOWN } : {}), state: 'open' }, {
+        speech: `${question} ${listed(some.map(businessName), 'or')}?`, about: listAbout('Applications', some.map(applicationNumber)),
+      }), some.map((entry) => verb(applicationNumber(entry))))
+    }
     const name = businessName(application)
     const status = applicationStatus(application)
     const matches = isOpen(application) ? trade.companyMatching(application)?.company.name : undefined
@@ -335,7 +408,7 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
         { label: 'Documents', value: application.documents?.length ? String(application.documents.length) : 'None' },
       ].filter(({ value }) => value),
       button: { label: ask.decide && isOpen(application) ? 'Review the application' : 'Open application', does: 'open', act: openApplication(application) }, state: 'open',
-    })
+    }, { about: verb(applicationNumber(application)) })
   }
 
   // ── Trade invoices ─────────────────────────────────────────────────────────
@@ -367,25 +440,36 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
       : state === 'Overdue' ? `${count(all.length, 'invoice')}${from} ${isAre(all.length)} overdue: ${total(all)}.`
         : state ? `${count(all.length, 'invoice')}${from} ${isAre(all.length)} ${state.toLowerCase()}: ${total(all)}.` : `There ${isAre(all.length)} ${count(all.length, 'invoice')}${from}.`
     const some = all.slice(0, SHOWN)
-    const query = { ...(state && state !== 'unpaid' ? { status: state } : {}), ...(company ? { q: company } : {}) }
-    return show(lead, { title: 'Trade invoices', items: some.map(invoiceRow), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open invoices', does: 'open', act: { kind: 'open-page', routeName: 'TradeInvoices', ...(Object.keys(query).length ? { query } : {}) } }, state: 'open' }, {
-      speech: `${lead} ${listed(some.map((invoice) => `${companyName(invoice)}, ${formatMoney(invoice.amount)}`))}.`,
+    // Said in full: the page can still be on the tab and the search of the answer before.
+    const query = { status: state && state !== 'unpaid' ? state : 'All', q: company ?? '' }
+    return show(lead, { title: 'Trade invoices', items: some.map(invoiceRow), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open invoices', does: 'open', act: { kind: 'open-page', routeName: 'TradeInvoices', query } }, state: 'open' }, {
+      speech: `${lead} ${listed(some.map((invoice) => `${companyName(invoice)}, ${formatMoney(invoice.amount)}`))}.`, about: listAbout('Invoices', some.map((invoice) => `${invoice.number} of ${companyName(invoice)}`)),
     })
   }
   function findInvoice(ask: Extract<AccountsAsk, { job: 'find-invoice' }>): DvIntentResult {
-    const found = records.tradeInvoices.value.filter(({ number }) => number === ask.number)
-    const [invoice] = found
-    if (!invoice) return say(`I can’t find invoice ${ask.number} in this account.`)
-    // Each store counts its own from 1001.
-    if (found.length > 1) return show(`${count(found.length, 'store')} have an invoice ${ask.number}. Which one do you mean?`, { title: ask.number, items: found.map(invoiceRow), state: 'open' })
+    const every = records.tradeInvoices.value.filter(({ number }) => number === ask.number)
+    const theirs = ask.company ? every.filter((invoice) => ofCompany(invoice, ask.company!)) : every
+    if (!theirs.length) return say(`I can’t find invoice ${ask.number}${ask.company && every.length ? ` for ${ask.company}` : ''} in this account.`)
+    // Each store counts its own from 1001. A payment is of one that is not paid.
+    const unpaid = ask.pays ? theirs.filter(isUnpaid) : []
+    const found = unpaid.length ? unpaid : theirs
+    const invoice = found[0]!
+    const request = (entry: Invoice) => invoiceSaid(entry.number, companyName(entry), !!ask.pays)
+    if (found.length > 1) {
+      const question = `${count(found.length, 'store')} have an invoice ${ask.number}. Which one do you mean?`
+      return waitFor('which', invoiceSaid(ask.number, '', !!ask.pays), show(question, { title: ask.number, items: found.map((entry) => ({ ...invoiceRow(entry), act: { kind: 'answer' as const, request: request(entry) } })), state: 'open' }, {
+        speech: `${question} ${listed(found.map(companyName), 'or')}?`, about: listAbout('Invoices', found.map((entry) => `${entry.number} of ${companyName(entry)}`)),
+      }), found.map(request))
+    }
     const state = stateOf(invoice)
     const stands = state === 'Paid' ? `was paid on ${invoiceDate(invoice.receipt!.date)}` : state === 'Overdue' ? `is overdue since ${invoiceDate(invoice.due)}` : state === 'Open' ? `is open, and due on ${invoiceDate(invoice.due)}` : `is ${state.toLowerCase()}`
     const pays = ask.pays && isUnpaid(invoice)
-    return show(pays ? `I’ll open invoice ${invoice.number} for ${companyName(invoice)}: ${formatMoney(invoice.amount)}. You record the payment there.` : `Invoice ${invoice.number} for ${companyName(invoice)} ${stands}: ${formatMoney(invoice.amount)}.`, {
+    const more = !ask.unclear ? '' : pays ? ` An invoice is recorded as paid in full, so ${quoted(ask.unclear)} is not filled in.` : ' I look invoices up and open their payment, and do nothing else with them.'
+    return show(`${pays ? `I’ll open invoice ${invoice.number} for ${companyName(invoice)}: ${formatMoney(invoice.amount)}. You record the payment there.` : `Invoice ${invoice.number} for ${companyName(invoice)} ${stands}: ${formatMoney(invoice.amount)}.`}${more}`, {
       title: companyName(invoice), subtitle: `${invoice.number} · ${storeName(invoice.channelId)}`, statuses: [{ status: state, type: 'invoice' }], total: formatMoney(invoice.amount),
       rows: [{ label: 'Order', value: orderNumber(invoice) }, { label: 'Issued', value: invoiceDate(invoice.issued) }, { label: 'Due', value: invoiceDate(invoice.due) }, { label: 'Terms', value: termsLabels[invoice.terms] }],
       button: { label: pays ? 'Record the payment' : 'Open invoice', does: 'open', act: openInvoice(invoice) }, state: 'open',
-    })
+    }, { about: invoiceSaid(invoice.number, companyName(invoice)) })
   }
 
   // ── An invitation ──────────────────────────────────────────────────────────
@@ -394,10 +478,17 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   const roles = (): Role[] => rbac.assignableRoles.filter(({ locked }) => !locked).flatMap((group) => group.roles)
   const spoken = (text: string) => words(text).map((word) => word.replace(/^administrators?$/, 'admin').replace(/(?<=\w{3})s$/, ''))
   /** "Stock counter" is one role; "admin" is several. */
-  function rolesCalled(said: string): Role[] {
+  function rolesCalled(said: string, among = roles()): Role[] {
     const wanted = spoken(said).filter((word) => word !== 'role' && word !== 'access')
-    const whole = roles().filter(({ name }) => spoken(name).join(' ') === wanted.join(' '))
-    return whole.length ? whole : wanted.length ? roles().filter(({ name }) => { const own = spoken(name); return wanted.every((word) => own.includes(word)) }) : []
+    const whole = among.filter(({ name }) => spoken(name).join(' ') === wanted.join(' '))
+    return whole.length ? whole : wanted.length ? among.filter(({ name }) => { const own = spoken(name); return wanted.every((word) => own.includes(word)) }) : []
+  }
+  /** Why a role is not among them: the plan does not have it, it is the owner's, or there is none. */
+  function elsewhere(said: string): string {
+    const locked = rbac.assignableRoles.filter((group) => group.locked)
+    const [role] = rolesCalled(said, locked.flatMap((group) => group.roles))
+    if (role) return `The role ${role.name} is part of ${locked.find(({ product }) => product === role.product)!.label.replace(/ \(.*\)$/, '')}, which this account does not have.`
+    return /^(?:account )?owners?$/i.test(said) ? 'An account has one owner, and that role is not given in an invitation.' : `I can’t find a role called ${quoted(said)}.`
   }
   function invite(ask: Extract<AccountsAsk, { job: 'invite-user' }>): DvIntentResult {
     if (!accounts.canManage || !may('platform.users.create')) return say('Your role can’t invite users. Someone who manages this account can.')
@@ -410,21 +501,23 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
       return show(known.length > 1 ? `All of them are users or invited already. You change what they can do in ${users}.` : `${user!.email} ${state}. You change what they can do in ${users}.`, { title: 'Users', button: { label: 'Open Users', does: 'open', act: { kind: 'open-page', routeName: 'SettingsUsersPermissions' } }, state: 'open' })
     }
     const found = ask.role ? rolesCalled(ask.role) : []
-    const role = found.length === 1 ? found[0] : undefined
-    const said = inviteSaid({ ...ask, emails, ...(role ? { role: role.name } : {}) })
+    // "Stock counter and campaign manager": the form takes more than one.
+    const both = ask.role && !found.length && / and |,|&/.test(ask.role) ? ask.role.split(/,|&| and /i).map((part) => rolesCalled(part.trim().replace(/^(?:an?|the) /i, ''))) : []
+    const picked = found.length === 1 ? found : both.length > 1 && both.every((some) => some.length === 1) ? both.flat() : []
+    const said = inviteSaid({ ...ask, emails, ...(picked.length ? { role: listed(picked.map(({ name }) => name)) } : {}) })
     // The address first: without one there is nobody to invite.
     if (!emails.length) return waitFor('email', said, say(`Which email address should ${ask.name ? `${ask.name}’s` : 'the'} invitation go to?`))
     const note = known.length ? `${listed(known.map(({ email }) => email))} ${isAre(known.length)} in this account already, so I leave ${known.length === 1 ? 'that one' : 'those'} out.` : ''
-    if (!role) {
+    if (!picked.length) {
       const some = (found.length ? found : ['role-mcc-stock-counter', 'role-mcc-store-ops', 'role-mmc-marketing-manager', 'role-msc-agent', 'role-analyst', 'role-platform-admin'].flatMap((id) => roles().find((entry) => entry.id === id) ?? [])).slice(0, SHOWN)
-      const lead = !ask.role ? '' : found.length ? `${count(found.length, 'role')} fit ${quoted(ask.role)}.` : `I can’t find a role called ${quoted(ask.role)}.`
+      const lead = !ask.role ? '' : found.length ? `${count(found.length, 'role')} fit ${quoted(ask.role)}.` : elsewhere(ask.role)
       const { role: _role, ...rest } = ask
-      return waitFor('role', inviteSaid({ ...rest, emails }), say([note, lead, `Which role should ${emails.length === 1 ? emails[0] : 'they'} have?`].filter(Boolean).join(' '), { quickReplies: some.map(({ name }) => chip(name, name, 'user')) }))
+      return waitFor('role', inviteSaid({ ...rest, emails }), say([note, lead, `Which role should ${emails.length === 1 ? emails[0] : 'they'} have?`].filter(Boolean).join(' '), { quickReplies: some.map(({ name }) => chip(name, name, 'user')) }), some.map(({ name }) => name))
     }
-    return show([note, `I’ll open the invitation with ${listed(emails)} and the role ${role.name} filled in. You check it and send it there.`].filter(Boolean).join(' '), {
+    return show([note, `I’ll open the invitation with ${listed(emails)} and ${picked.length > 1 ? 'the roles' : 'the role'} ${listed(picked.map(({ name }) => name))} filled in. You check it and send it there.`].filter(Boolean).join(' '), {
       title: emails.length === 1 ? `Invite ${emails[0]}` : `Invite ${emails.length} people`, subtitle: 'Nothing is sent until you press Send there',
-      rows: [...(emails.length > 1 ? [{ label: 'To', value: listed(emails) }] : []), { label: 'Role', value: role.name }, { label: 'Allows', value: role.description.replace(/\s*\(Provisional\)$/, '') }],
-      button: { label: 'Open the invitation', does: 'open', act: { kind: 'open-invite', emails, roleId: role.id } }, state: 'open',
+      rows: [...(emails.length > 1 ? [{ label: 'To', value: listed(emails) }] : []), ...picked.flatMap(({ name, description }) => [{ label: 'Role', value: name }, { label: 'Allows', value: description.replace(/\s*\(Provisional\)$/, '') }])],
+      button: { label: 'Open the invitation', does: 'open', act: { kind: 'open-invite', emails, roleIds: picked.map(({ id }) => id) } }, state: 'open',
     })
   }
 
@@ -440,7 +533,8 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
   /** Whether a request read as "maybe" is about something here. */
   function fits(ask: BusinessAsk): boolean {
     if (ask.job === 'find-application') return applicationsNamed(ask.which).length > 0
-    if (ask.job === 'list-invoices') return !!ask.company && records.tradeInvoices.value.some((invoice) => ofCompany(invoice, ask.company!))
+    if (ask.job === 'list-invoices') return !!ask.company && records.tradeCompanies.value.some(({ name }) => isCalled(ask.company!, name))
+    if (ask.job === 'change-subscription' || ask.job === 'open-subscription') return ask.who?.by === 'customer' && heldBy(ask.who.name).length > 0
     return ask.job === 'list-subscriptions' && contracts().length > 0
   }
   return { prepare, fits, confirm, undo }

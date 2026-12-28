@@ -52,7 +52,7 @@ export type JobAct =
   /** `was`: the subscription as it stood, whole: another one when the button is pressed is left alone, and Undo puts this one back. `to`: the day of a move. */
   | { kind: 'change-subscription'; what: 'skip' | 'pause' | 'resume' | 'move'; id: string; number: string; was: string; to?: string }
   /** Opens the invitation with these filled in. They are handed over in the app, and are never part of an address. */
-  | { kind: 'open-invite'; emails: string[]; roleId: string }
+  | { kind: 'open-invite'; emails: string[]; roleIds: string[] }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
   /** The answer to the question above the card, as a request in full. */

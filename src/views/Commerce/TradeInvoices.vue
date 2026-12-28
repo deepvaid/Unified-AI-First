@@ -28,11 +28,11 @@ const active = ref('All')
 const search = ref('')
 // A link can open one status, a search or one invoice (?status=Overdue, ?q=Northside, ?invoice=<store>:<order>), as Da Vinci's does.
 watch(() => route.query, async ({ status, q, invoice, ...query }) => {
-  if (status || q) { active.value = ['Open', 'Overdue', 'Paid'].find((key) => key === status) ?? 'All'; search.value = String(q ?? '') }
-  if (!invoice) return
+  if (status === undefined && q === undefined && !invoice) return
+  if (status !== undefined || q !== undefined) { active.value = ['Open', 'Overdue', 'Paid'].find((key) => key === status) ?? 'All'; search.value = String(q ?? '') }
   // A drawer closes when the address changes, so it opens after that. Once: a reload does not open it again.
   await router.replace({ query })
-  selected.value = tradeInvoices.value.find((entry) => `${entry.channelId}:${entry.orderId}` === invoice)
+  if (invoice) selected.value = tradeInvoices.value.find((entry) => `${entry.channelId}:${entry.orderId}` === invoice)
 }, { immediate: true })
 const headers = [
   { title: 'Invoice', key: 'number' }, { title: 'Company', key: 'company' }, { title: 'Order', key: 'orderId', hideBelow: 'md' as const },
