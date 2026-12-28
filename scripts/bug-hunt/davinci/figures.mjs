@@ -69,8 +69,8 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
   const lapsed = (await cardOf('Export my lapsed buyers'))?.figure
   const everyone = (await cardOf('Export my contacts'))?.figure
   // The tickets that wait, and those of one status, beside the page's own tabs.
-  const said = async (question) => (await ask(page, 'drawer', question)).answers.at(-1).text
-  const tickets = { 'waiting for an answer': [await said('Which tickets are waiting for an answer?'), ['New', 'Open']], pending: [await said('Which tickets are pending?'), ['Pending']], closed: [await said('Which tickets are closed?'), ['Closed']] }
+  const answerTo = async (question) => (await ask(page, 'drawer', question)).answers.at(-1).text
+  const tickets = { 'waiting for an answer': [await answerTo('Which tickets are waiting for an answer?'), ['New', 'Open']], pending: [await answerTo('Which tickets are pending?'), ['Pending']], closed: [await answerTo('Which tickets are closed?'), ['Closed']] }
   const texts = {}
   for (const [what, [where, onPage, inFacts]] of Object.entries(FIGURES)) {
     if (!(where in texts)) {
