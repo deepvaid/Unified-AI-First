@@ -23,20 +23,11 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
-    id: 'davinci-business',
+    id: 'current-app-campaign-cards',
     date: '2026-12-28',
-    title: 'Da Vinci looks after subscriptions, business accounts, invoices and invitations',
-    body: 'Say “Skip Emma’s next delivery”, “Which renewals failed?”, “Any applications waiting?”, “Who owes us money?” or “Invite tom@example.com as a stock counter”. A delivery is skipped or moved, and a subscription paused or resumed, when you press the button, and Undo puts it back. Cancelling, charging, approving, recording a payment and inviting open on their own page with the form ready.',
+    title: 'Bigger cards on the current app’s Create New Campaign',
+    body: 'At /current, Email Campaign and A/B Email Campaign are large cards with the same drawings as the real app.',
     area: 'Platform',
-    to: { name: 'Subscribers' },
-  },
-  {
-    id: 'davinci-service',
-    date: '2026-12-28',
-    title: 'Da Vinci sums up tickets, drafts replies and gives tickets to somebody',
-    body: 'Say “Summarize ticket 1523”, “Which tickets are waiting for an answer?”, “Draft a reply to this ticket”, “Assign ticket 1519 to Priya” or “Close ticket 1517”. A reply is written from what the order says, and goes into the ticket’s reply box: you read it there and press Send. Nothing changes until you press the button, and Undo takes it back.',
-    area: 'Platform',
-    to: { name: 'Tickets' },
   },
   {
     id: 'current-app-widgets-as-uat',
@@ -72,6 +63,22 @@ export const CHANGE_NOTES: ChangeNote[] = [
     title: 'One font everywhere: Inter',
     body: 'Small captions, some headings, the cards in Settings and the number on the bell were drawn in Roboto, or in Arial on a computer without it. They are now in Inter like the rest, here and at /current. The stores keep their own fonts.',
     area: 'Platform',
+  },
+  {
+    id: 'davinci-business',
+    date: '2026-12-28',
+    title: 'Da Vinci looks after subscriptions, business accounts, invoices and invitations',
+    body: 'Say “Skip Emma’s next delivery”, “Which renewals failed?”, “Any applications waiting?”, “Who owes us money?” or “Invite tom@example.com as a stock counter”. A delivery is skipped or moved, and a subscription paused or resumed, when you press the button, and Undo puts it back. Cancelling, charging, approving, recording a payment and inviting open on their own page with the form ready.',
+    area: 'Platform',
+    to: { name: 'Subscribers' },
+  },
+  {
+    id: 'davinci-service',
+    date: '2026-12-28',
+    title: 'Da Vinci sums up tickets, drafts replies and gives tickets to somebody',
+    body: 'Say “Summarize ticket 1523”, “Which tickets are waiting for an answer?”, “Draft a reply to this ticket”, “Assign ticket 1519 to Priya” or “Close ticket 1517”. A reply is written from what the order says, and goes into the ticket’s reply box: you read it there and press Send. Nothing changes until you press the button, and Undo takes it back.',
+    area: 'Platform',
+    to: { name: 'Tickets' },
   },
   {
     id: 'davinci-marketing',
