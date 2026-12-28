@@ -669,6 +669,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const notes = [
       ...(kept ? [`${quoted(kept.name)} stays in SMS Campaigns as you saved it: this is another one.`] : []),
       ...(!ask.unclear ? [] : /^(?:an? )?(?:e-?mail|newsletter)$/i.test(ask.unclear) ? ['I do one at a time: ask me for the email next.'] : /^(?:two|three|four|five|\d+|a few|several|some|a couple(?: of)?|multiple)$/i.test(ask.unclear) ? ['I draft one text at a time.'] : [`Not in it: ${quoted(ask.unclear)}.`]),
+      ...(ask.style && !ask.message ? [`Not in it: ${quoted(ask.style)}. Give me the words, and I put them in.`] : []),
       ...(everyone && !exact ? [`A text goes only to people who agreed to get texts, so it is for ${quoted(audience.name)}.`] : []),
       ...(!accounts.signedUp && !everyone && !AGREED.test(audience.name) && !/^SMS /.test(audience.name) ? ['Of these, only the ones who agreed to texts get it.'] : []),
       ...(ask.at && !sends ? [`I can’t tell when ${quoted(ask.at)} is: you set the time on its page.`] : []),

@@ -406,6 +406,33 @@ test('an answer is one of those that were listed, and a new request is no answer
   assert.match((await app.say('Take 20% off this weekend')).card.message!, /: Take 20% off this weekend\. /)
 })
 
+test('a text in Spanish waits for the advisor’s words, and says so when it has none', async () => {
+  const app = await open()
+  const text = await app.say('Draft a text message for my VIPs about the winter sale in Spanish')
+  assert.match(text.text, /Not in it: “in Spanish”\. Give me the words/)
+  assert.doesNotMatch(text.card.message!, /Spanish/)
+  assert.equal(text.card.button!.label, 'Save as draft')
+
+  // With an advisor that answers.
+  const away = globalThis.fetch
+  const asked: string[] = []
+  const advisor = (request: string) => { globalThis.fetch = (async (_: string, init: { body: string }) => { asked.push(init.body); return new Response(JSON.stringify({ reply: 'Here it is.', speech: 'Here it is.', request }), { status: 200, headers: { 'Content-Type': 'application/json' } }) }) as never }
+  try {
+    advisor('Draft a text message for my VIPs saying “Empezó la venta de invierno. Mira: {{link}}”')
+    assert.match((await app.say('Draft a text message for my VIPs about the winter sale in Spanish')).card.message!, /: Empezó la venta de invierno\. Mira: \S+ Text STOP/)
+    // Whatever else the sentence is about: "lapsed customers" are a segment too.
+    advisor('Draft a text message for my lapsed customers saying “New helmets. Your head will thank you: {{link}}”')
+    assert.match((await app.say('Draft a funny text for my lapsed customers about the new helmets')).card.message!, /Your head will thank you/)
+    // A code nobody mentioned: the app's own words, and what is missing is said.
+    advisor('Draft a text message for my VIPs saying “Dieses Wochenende 20% Rabatt mit dem Code VIP20: {{link}}”')
+    const german = await app.say('Draft a text message for my VIPs about 20% off this weekend in German')
+    assert.match(german.text, /Not in it: “in German”/)
+    assert.match(german.card.message!, /20% off this weekend/)
+    assert.doesNotMatch(german.card.message!, /VIP20/)
+    assert.equal(asked.length, 3)
+  } finally { globalThis.fetch = away }
+})
+
 test('a draft that was taken back is offered nowhere any more', async () => {
   const app = await open()
   const draft = await app.say('Draft a text message for my VIPs about the winter sale')

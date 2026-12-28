@@ -29,8 +29,8 @@ const one = (named: CampaignNamed): string => {
 function reading(ask: MarketingAsk): string {
   switch (ask.job) {
     case 'new-text': {
-      const { audience, about, message, at, sends, unclear } = ask
-      return `text to ${audience ? `[${audience}]` : '-'}${about ? ` about [${about}]` : ''}${message ? ` saying [${message}]` : ''}${at ? ` at [${at}]` : ''}${sends ? ' sends' : ''}${unclear ? ` unclear: ${unclear}` : ''}`
+      const { audience, about, message, at, sends, style, unclear } = ask
+      return `text to ${audience ? `[${audience}]` : '-'}${about ? ` about [${about}]` : ''}${message ? ` saying [${message}]` : ''}${at ? ` at [${at}]` : ''}${sends ? ' sends' : ''}${style ? ` style: ${style}` : ''}${unclear ? ` unclear: ${unclear}` : ''}`
     }
     case 'tag-contacts': case 'export-contacts': {
       const who = !ask.who ? '-' : ask.who.by === 'shown' ? '[these]' : `[${ask.who.who}]`
@@ -205,6 +205,9 @@ test('the advisor names no campaign, tag or discount that nobody mentioned', () 
   // New words for a text are its own to write; a promise in them is not.
   const funny = 'Draft a text message for my VIPs saying “You get first pick. Go wild.”'
   assert.equal(clean(funny, 'make it funnier'), funny)
+  // In another language too: a merchant who asks for Spanish may not read it.
+  for (const promise of ['Envío gratis para ti', 'La venta termina hoy', 'Ein Geschenk für dich', 'Un cadeau pour toi']) assert.equal(clean(`Draft a text message for my VIPs saying “${promise}”`, 'write it in their language'), 'Draft a text message for “my VIPs” with other words')
+  assert.equal(clean('Draft a text message for my VIPs saying “Empezó la venta de invierno”', 'about the winter sale, in Spanish'), 'Draft a text message for my VIPs saying “Empezó la venta de invierno”')
   for (const promise of ['Free shipping for you', 'Only 24 hours left', 'See you on Friday', 'Use code HAPPY']) assert.equal(clean(`Draft a text message for my VIPs saying “${promise}”`, 'make it funnier'), 'Draft a text message for “my VIPs” with other words', promise)
   assert.equal(clean('Draft a text message for my VIPs saying “Free shipping for you”', 'say free shipping, but nicer'), 'Draft a text message for my VIPs saying “Free shipping for you”')
   assert.equal(clean('Tag my VIPs as Gold', 'put a label on my best people'), 'Tag “my VIPs”')

@@ -157,7 +157,7 @@ const NEW: Subject = {
 const SUBJECTS: Subject[] = [
   LIFETIME,
   BEST,
-  { pattern: new RegExp(`\\b(?:lapsed|lapsing|churn\\w*|win[- ]?back)(?: ${PEOPLE})?\\b|\\bstopped (?:buying|ordering|purchasing)\\b`), takes: ['window'],
+  { pattern: new RegExp(`\\b(?:lapsed|lapsing|churn\\w*|win[- ]?back)(?: ${PEOPLE})?\\b|\\bstopped (?:buying|ordering|purchasing|shopping)\\b|\\b(?:went|gone) quiet\\b`), takes: ['window'],
     make: (f) => (f.negation ? null : [{ category: 'Purchase Activity', field: 'Placed Orders' }, none('Purchase Activity', 'Placed Orders', f, 90)]) },
   { pattern: new RegExp(`\\b(?:repeat|returning|frequent) ${PEOPLE}`), takes: ['window', 'count'],
     make: (f) => (f.negation ? null : activity('Purchase Activity', 'Placed Orders', { ...f, count: f.count ?? { ...f, op: 'At Least', value: 2 } })) },
@@ -200,7 +200,7 @@ const SEPARATOR = /\b(?:and|or|but|then|while|plus|who|whom|that|whose|which)\b|
 const FILLER = new Set(`a an the of in on at to for from by with into my our your their his her its this these those all any every each some one ones
   is are was were be been being am have has had having do does did i we you they them it me us there i'd i've we've who've they've that've who's that's
   please can could would will want need like get find show give make build create
-  contact contacts customer customers subscriber subscribers people person shopper shoppers buyer buyers member members user users recipient recipients
+  contact contacts customer customers subscriber subscribers people folks person shopper shoppers buyer buyers member members user users recipient recipients
   lead leads everyone everybody anyone anybody someone somebody segment segments audience audiences cohort cohorts group groups
   subscribed placed made done got ever also both either as well own already still currently only just whose during within over since time times rule`.split(/\s+/))
 /** What an email is opened, clicked or received as, beside a condition on it. */
@@ -214,6 +214,8 @@ const gap = (a: Span, b: Span) => (a.end <= b.start ? b.start - a.end : a.start 
 
 export function readDescription(text: string, today: Date = new Date()): Reading {
   const said = text.replace(/[’‘]/g, "'").replace(/–/g, '-').replace(/>=/g, ' at least ').replace(/<=/g, ' at most ').replace(/>/g, ' over ').replace(/</g, ' under ')
+    // "2 grand", "1.5 thousand dollars": $2k.
+    .replace(/\$?\s?\b(\d[\d,]*(?:\.\d+)?|a) (?:grand|thousand (?:dollars|bucks|usd))\b/gi, (_, n: string) => ` $${/^a$/i.test(n) ? 1 : n}k`)
     .replace(/\s+/g, ' ').trim()
   /** What is still to be read: a part that has been read is blanked with #, so its words are not read twice. */
   let rest = said.toLowerCase()

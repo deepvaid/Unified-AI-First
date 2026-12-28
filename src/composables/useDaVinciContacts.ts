@@ -37,7 +37,7 @@ const BY_STATUS: Array<[RegExp, 'Subscribed' | 'Unsubscribed' | 'Bounced' | 'Spa
   [/^(?:(?:all|every)(?: of)?(?: my| our| the)? ?|(?:my|our|the) )?(?:bounced (?:contacts|e-?mails?|addresses|people)|(?:people|contacts) who bounced)$/i, 'Bounced', 'Bounced contacts'],
 ]
 
-const THOSE = "(?:(?:(?:all|every|only)(?: of)?(?: my| our| the)? ?|(?:my|our|the) )?(?:everyone|everybody|anyone|those|contacts?|customers?|people|subscribers?|buyers?|ones)?)"
+const THOSE = "(?:(?:(?:all|every|only)(?: of)?(?: my| our| the)? ?|(?:my|our|the) )?(?:everyone|everybody|anyone|those|contacts?|customers?|people|folks|subscribers?|buyers?|ones)?)"
 /** "Everyone tagged VIP", "contacts with the tag Newsletter", "people who have the VIP tag". */
 const TAGGED = [
   new RegExp(`^${THOSE} ?(?:(?:who|that)(?: are| is|'s|'re)? )?(?:tagged|labell?ed)(?: (?:as|with))?(?: the tag)? (.+)$`, 'i'),
@@ -49,7 +49,7 @@ const HAS = new RegExp(`^${THOSE} ?(?:who|that) (?:already )?(?:has|have)(?: got
 /** Nobody in particular: what stands beside it says who. */
 const ANYBODY = new RegExp(`^${THOSE}$`, 'i')
 /** A word for people: each part of "my VIPs, lapsed customers and new signups" has one. */
-const GROUP = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|everyone|everybody|vips?|members?|leads?|sign-?ups?|clients?|segment|list)\b/i
+const GROUP = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|folks|everyone|everybody|vips?|members?|leads?|sign-?ups?|clients?|segment|list)\b/i
 /** "Customers on my VIP list", "people in the Lapsed 90 Days segment". */
 const ON_LIST = new RegExp(`^${THOSE} ?(?:(?:who|that) (?:are |is )?)?(?:on|in|from|of) (?:my |the |our )?(.+?) (list|segment)$`, 'i')
 /** Fewer of a group: "VIPs who spent over $1,000", "lapsed customers in Texas". */

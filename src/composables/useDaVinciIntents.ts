@@ -1025,8 +1025,10 @@ export function useDaVinciIntents() {
    * "Hide the sidebar", "how much is that?": read as a job only because the shop could have a product called that, and it
    * has none. And a job for sure, with more in the product's name than a name: the advisor may have better words for it.
    */
-  function forAdvisor(text: string): boolean {
+  function forAdvisor(text: string, wasAsked = false): boolean {
     const ask = jobAsked(text, new Date())
+    // "In Spanish", "with emojis": the words are the advisor's to find. When it had none, the card says what is missing.
+    if (ask?.job === 'new-text' && ask.style && !ask.message) return !wasAsked
     if (ask) return isGoods(ask) && !refusal(PAGE_OF_JOB[ask.job]?.[0] ?? 'Products') && jobs.isMisread(ask)
     const maybe = maybeJobAsked(text)
     return !!maybe && !jobs.fits(maybe)
@@ -1084,13 +1086,14 @@ export function useDaVinciIntents() {
    */
   async function answer(
     text: string,
-    opts: { history?: GeminiTurn[]; context?: string; signal?: AbortSignal } = {},
+    opts: { history?: GeminiTurn[]; context?: string; signal?: AbortSignal; isJob?: boolean } = {},
   ): Promise<DvIntentResult> {
     const trimmed = text.trim()
 
     // Deterministic flows stay byte-for-byte: a pending clarification or any known
-    // intent goes straight through the existing synchronous handler.
-    if (claimsPendingSlot(trimmed) || classifyIntent(trimmed) !== 'fallback') {
+    // intent goes straight through the existing synchronous handler. A job the advisor has to help with is
+    // neither: "a funny text for my lapsed customers" asks for no segment.
+    if (!opts.isJob && (claimsPendingSlot(trimmed) || classifyIntent(trimmed) !== 'fallback')) {
       return handle(text)
     }
 

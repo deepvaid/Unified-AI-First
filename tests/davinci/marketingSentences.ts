@@ -276,6 +276,21 @@ export const SENTENCES: Record<string, Array<[said: string, read: string]>> = {
     ['Draft a text for my VIPs with 20% off', 'text to [my VIPs] about [20% off]'],
     ['Send the loyalty VIP offer text', ''],
   ],
+  'how to write it is not what it is about': [
+    ['Draft a text message for my VIPs about the winter sale in Spanish', 'text to [my VIPs] about [the winter sale] style: in Spanish'],
+    ['Draft a text message for my VIPs with some emojis', 'text to [my VIPs] style: with some emojis'],
+    ['Draft a text for my VIPs in a friendly tone', 'text to [my VIPs] style: in a friendly tone'],
+    ['Write a funny text for my VIPs about the new helmets', 'text to [my VIPs] about [the new helmets] style: funny'],
+    ['Draft a Spanish text message for my VIPs', 'text to [my VIPs] style: Spanish'],
+    ['Draft a text for my VIPs saying we teach in Spanish', 'text to [my VIPs] saying [we teach in Spanish]'],
+    ['Draft a text for my VIPs about our Spanish wines', 'text to [my VIPs] about [our Spanish wines]'],
+  ],
+  'a file, a badge and folks': [
+    ['get me a spreadsheet of folks who stopped buying', 'export [folks who stopped buying]'],
+    ['Export folks who spent over $500', 'export [folks who spent over $500]'],
+    ['put a VIP badge on everyone who spent more than $2,000', 'tag [everyone who spent more than $2,000] as [VIP]'],
+    ['put the label Gold on my VIPs', 'tag [my VIPs] as [Gold]'],
+  ],
   'a date, a call and “it” are no campaigns': [
     ['end of January', ''],
     ['no end date', ''],

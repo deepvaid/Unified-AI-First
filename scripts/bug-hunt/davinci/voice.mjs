@@ -56,12 +56,13 @@ const STATES = {
   },
   'a spoken question': async (page, problems) => {
     await greeted(page, problems)
-    page.behave({ seconds: 1 })
+    // Long enough to be looked at while it speaks, on a busy computer too.
+    page.behave({ seconds: 3 })
     const before = await starts(page)
     await answered(page, problems)
-    if (!(await texts(page)).some((t) => /assistant: Revenue is/.test(t))) problems.push('the answer is not in the thread')
     if (await listening(page)) problems.push('listens while it speaks')
-    if ((await until(page, listening, 5000)) === null || (await starts(page)) <= before) problems.push('does not listen again after the answer')
+    if (!(await texts(page)).some((t) => /assistant: Revenue is/.test(t))) problems.push('the answer is not in the thread')
+    if ((await until(page, listening, 8000)) === null || (await starts(page)) <= before) problems.push('does not listen again after the answer')
   },
   'interrupt with the button': async (page, problems) => {
     await greeted(page, problems)

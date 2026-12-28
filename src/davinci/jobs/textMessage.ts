@@ -19,11 +19,13 @@ export interface TextAsk {
   sends?: true
   /** "Change the words": what it should say is asked. */
   other?: true
+  /** How to write it, and not what it is about: "in Spanish", "with some emojis", "funny". Those words are the advisor's to find. */
+  style?: string
   unclear?: string
 }
 export interface TextRead { ask: TextAsk; sure: boolean }
 
-const PEOPLE = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|everyone|everybody|anyone|vips?|members?|leads?|sign-?ups?|segments?|audiences?|lists?|them|these|those|who|circle|clients?|fans|followers|opted)\b/i
+const PEOPLE = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|folks|everyone|everybody|anyone|vips?|members?|leads?|sign-?ups?|segments?|audiences?|lists?|them|these|those|who|circle|clients?|fans|followers|opted)\b/i
 const MAKES = '(?:draft|write|create|make|compose|prepare|set ?up|build|start|generate|do|new|send(?: out)?|schedule|plan|launch|run|(?:i|we) (?:need|want))'
 const SMS = '(?:sms(?:es)?|text[- ]messages?)(?: (?:messages?|campaigns?|blasts?|drafts?))?|texts? (?:campaigns?|blasts?|drafts?)'
 const NOUN_FORM = new RegExp(`^(${MAKES})\\s+(?:(?:me|us|out)\\s+)?(?:(?:an?|the|another|some|one|my|our)\\s+)?((?:(?!to\\b|for\\b|that\\b|saying\\b|about\\b)\\S+\\s+){0,4}?)(${SMS}|texts?)(?![\\w-])\\s*(.*)$`, 'i')
@@ -51,9 +53,16 @@ const CUE = `(?=\\s*,?\\s+(?!${WHO_STILL})(?:to|${ABOUT}|on)\\b|\\s*$)`
 const THAT = new RegExp(`\\s(?:that|to (?:say|let (?:them|people|everyone) know)(?: that)?)\\s+(${CLAUSE}(?![\\p{L}]).*)$`, 'iu')
 /** Words for the customers follow. */
 const MESSAGE = new RegExp(`\\s${SAYS_WORDS}\\s|:\\s|\\s(?:that|know(?: that)?)\\s+${CLAUSE}(?![\\p{L}])`, 'iu')
+const LANGUAGE = '(?:english|spanish|french|german|italian|portuguese|dutch|swedish|danish|norwegian|finnish|polish|hindi|chinese|japanese|korean|arabic|turkish|greek)'
+/** "In Spanish", "with some emojis", "in a friendly tone", "but funnier": how to write it. */
+const STYLE = new RegExp(`(?:^|[\\s,]+)(?:and |but )?((?:written )?in (?:simple |plain |mexican |british |american )?${LANGUAGE}|with(?:out)? (?:(?:some|a few|an?|lots of|more|no|any|two|a couple of) )?emojis?|in an? (?:[\\w-]+ ){1,3}(?:tone|voice|style|way)|(?:make it )?(?:much |a bit |a little )?(?:shorter|longer|nicer|funnier|friendlier|warmer|more (?:formal|casual|friendly|fun|playful|urgent|exciting|personal)))(?=[\\s,|]|$)`, 'i')
+/** "A funny text", "a Spanish one". */
+const STYLE_BESIDE = new RegExp(`^(?:(?:very|really|more|super) )?(?:funny|fun|playful|formal|casual|polite|cheeky|witty|catchy|exciting|urgent|warm|personal|cute|cool|clever|better|different|${LANGUAGE})$`, 'i')
 const DURING = /\b(?:this (?:weekend|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|today(?: only)?|tonight(?: only)?|tomorrow(?: only)?|(?:until|till|through) (?:the end of )?[\w']+(?: \d{1,2}(?:st|nd|rd|th)?)?|for (?:the next )?(?:\d+|two|three|24|48) (?:hours|days))\b/i
 
 const OTHER_WORDS = / with other words$/
+/** Whether a request only asks what the text should say. */
+export const asksForWords = (text: string): boolean => OTHER_WORDS.test(text)
 
 /** A day it goes out on, and not one it tells of: "for Friday at 9am", but not "our Friday sale". */
 function sendTimeIn(text: string): string | null {
@@ -114,7 +123,17 @@ export function textAsked(text: string): TextRead | null {
     ask.at = at
     rest = rest.replace(new RegExp(`\\b(?:on|for|at|by)?\\s*${at.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), ' ').replace(/\s+/g, ' ').trim()
   }
-  if (beside && !KIND.test(`${beside} `)) ask.about = beside.replace(/^(?:(?:quick|short|little|friendly|nice|simple)\s+)+/i, '').replace(/^(new year)(?:'?s)?$/i, 'the $1')
+  const how = STYLE.exec(rest)
+  if (how) {
+    ask.style = how[1]!.trim()
+    rest = `${rest.slice(0, how.index)} ${rest.slice(how.index + how[0].length)}`
+  }
+  const plainBeside = beside.replace(/^(?:(?:quick|short|little|friendly|nice|simple)\s+)+/i, '')
+  if (STYLE_BESIDE.test(plainBeside)) {
+    ask.style ??= plainBeside
+    beside = ''
+  }
+  if (beside && !KIND.test(`${beside} `)) ask.about = plainBeside.replace(/^(new year)(?:'?s)?$/i, 'the $1')
 
   const isPeople = (words: string) => PEOPLE.test(words) || /NAME[A-Z]NAME/.test(words)
   const isMatter = (words: string) => !isPeople(words) && (!!readCampaignRequest(words).topic || !!readCampaignDetails(words).offer || /\b(?:sales?|offers?|launch|event|opening|holidays?|arrivals?)\b/i.test(words))

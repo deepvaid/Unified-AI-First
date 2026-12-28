@@ -42,6 +42,7 @@ test('other ways of asking', () => {
     ['repeat buyers', ['Placed Orders · at least 2 times · at any time']],
     ['customers with 2+ orders', ['Placed Orders · at least 2 times · at any time']],
     ['lifetime value over $500', ['Lifetime Value · greater than $500']],
+    ['everyone who spent over 2 grand', ['Lifetime Value · greater than $2,000']],
     ['big spenders who spent more than 1,000 dollars', ['Lifetime Value · greater than $1,000']],
     ['contacts with a yahoo address', ['domain name equals “yahoo.com”']],
     ['new subscribers this month', ['created_at in the past 30 days']],
@@ -92,6 +93,7 @@ test('each condition keeps its own count, window and amount', () => {
     ['have not opened in 60 days but bought twice in the last year', ['Opened Emails · not at all · in the past 60 days', 'Placed Orders · equal to 2 times · in the past 365 days']],
     // "In a while" was dropped, and left everyone who never bought.
     ['customers who haven’t bought in a while', ['Placed Orders · at least once · at any time', 'Placed Orders · not at all · in the past 90 days']],
+    ['folks who went quiet', ['Placed Orders · at least once · at any time', 'Placed Orders · not at all · in the past 90 days']],
     ['subscribers who have not opened an email for a long time', ['Opened Emails · not at all · in the past 90 days']],
     ['opened between 3 and 10 emails in the last 30 days', ['Opened Emails · between 3 and 10 times · in the past 30 days']],
     ['customers who purchased more than $200 in the last 90 days', ['Placed Orders · at least once · in the past 90 days · monetary value greater than $200']],

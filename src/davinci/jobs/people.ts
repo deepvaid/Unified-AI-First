@@ -11,7 +11,7 @@ export type PeopleAsk =
   | { job: 'export-contacts'; who: Who | null }
 export interface PeopleRead { ask: PeopleAsk; sure: boolean }
 
-const PEOPLE = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|persons?|everyone|everybody|anyone|vips?|members?|leads?|sign-?ups?|segments?|audiences?|lists?|clients?|them|these|those)\b/i
+const PEOPLE = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|folks|fans|persons?|everyone|everybody|anyone|vips?|members?|leads?|sign-?ups?|segments?|audiences?|lists?|clients?|them|these|those)\b/i
 /** Things with tags, labels or an Export button of their own. */
 const THINGS = /\b(?:orders?|tickets?|products?|items?|skus?|campaigns?|journeys?|images?|photos?|pictures?|posts?|blogs?|files?|refunds?|returns?|conversations?|chats?|parcels?|shipments?|invoices?|reports?|results?|revenue|sales|stock|inventory|payouts?|transactions?|coupons?|forms?|data|dashboards?|charts?|apps?|receipts?|prices?|collections?|variants?|bookings?|reviews?)\b|#\d/i
 /** "Customers who ordered twice", "people with 3 orders": the orders say who they are. */
@@ -44,7 +44,11 @@ function tagSaid(words: string | undefined, back: (part: string) => string): str
 /** "With more than 3 orders", "with no email": who they are, and no tag. */
 const CONDITION = /^(?:more|less|fewer|over|under|at least|at most|no|an?\b(?! \w+$)|\d|the (?:tag|most|highest)|orders?|purchases?|emails?)\b/i
 
-function tagAsked(t: string, back: (part: string) => string): PeopleRead | null {
+/** "Put a VIP badge on them", "the label Gold": a tag by another word. */
+const BADGE = /^((?:add|apply|assign|put|attach|set|give|remove|take|drop|strip)\b.*?\b)(?:badge|label|sticker)\b/i
+
+function tagAsked(words: string, back: (part: string) => string): PeopleRead | null {
+  const t = words.replace(BADGE, '$1tag')
   const ask = (who: string, tag: string | undefined, remove = false): PeopleRead | null => {
     if (isThing(who) || /^(?:it|this|that)$/i.test(who.trim())) return null
     const said = whoSaid(who, back)

@@ -253,6 +253,16 @@ const isNamed = (name: string, said: string): boolean => { const own = new Set(w
 
 const PROMISES = /\b(?:free|gifts?|discounts?|sale|half price|cheapest|lowest|best prices?|guarantee\w*|last chance|limited|final|today|tonight|tomorrow|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day|ends?|expires?|only \d+|\d+ (?:hours?|days?)|vouchers?|coupons?|codes?)\b/gi
 
+/** The same promises in the languages a text is often asked for in, and the English words that allow them: who asks for Spanish may not read it. */
+const PROMISES_ABROAD: Array<[RegExp, RegExp]> = [
+  [/(?<!\p{L})(?:gratis|grátis|gratuit\p{L}*|kostenlos\p{L}*|umsonst)(?!\p{L})/iu, /\bfree\b/i],
+  [/(?<!\p{L})(?:regalos?|geschenk\p{L}*|cadeaux?|regal[io])(?!\p{L})/iu, /\bgifts?\b|\bpresents?\b/i],
+  [/(?<!\p{L})(?:descuentos?|rebajas?|rabatt\p{L}*|remises?|réductions?|sconti?|sconto|ofertas?|venta|angebot\p{L}*|soldes?|saldi|promoção)(?!\p{L})/iu, /\bsales?\b|\bdiscounts?\b|\boffers?\b|\bdeals?\b|\boff\b/i],
+  [/(?<!\p{L})(?:hoy|heute|aujourd['’]hui|oggi|hoje|esta noche)(?!\p{L})/iu, /\btoday\b|\btonight\b/i],
+  [/(?<!\p{L})(?:mañana|morgen|demain|domani|amanhã)(?!\p{L})/iu, /\btomorrow\b/i],
+  [/(?<!\p{L})(?:últim[oa]s?|letzte\p{L}*|dernière?s?|ultim[oai]|termina\p{L}*|acaba\p{L}*|endet)(?!\p{L})/iu, /\blast\b|\bfinal\b|\bends?\b|\bending\b/i],
+]
+
 /**
  * A request the advisor wrote out, without a name, a tag or a discount nobody mentioned: it takes the first campaign it
  * was told of for one it does not know. What is left out is asked for.
@@ -263,7 +273,7 @@ export function withoutUnsaidWords(ask: MarketingAsk, text: string, said: string
     const numbers = numbersSaid(said)
     const invented = [...claims.matchAll(/\d+(?:[.,]\d+)?(?=\s?(?:%|percent|off))|(?<=[$€£]\s?)\d+(?:[.,]\d+)?/gi)].some(([number]) => !numbers.has(Number(number.replace(',', '.'))))
       // Words of its own for a text are welcome, a promise in them is not.
-      || (!!ask.message && [...ask.message.matchAll(PROMISES)].some(([promise]) => !said.toLowerCase().includes(promise.toLowerCase())))
+      || (!!ask.message && ([...ask.message.matchAll(PROMISES)].some(([promise]) => !said.toLowerCase().includes(promise.toLowerCase())) || PROMISES_ABROAD.some(([promise, english]) => promise.test(ask.message!) && !promise.test(said) && !english.test(said))))
     return invented ? textSaid({ ...ask, message: null, about: null, ...(ask.message ? { other: true as const } : {}) }) : text
   }
   if (ask.job === 'tag-contacts') {
