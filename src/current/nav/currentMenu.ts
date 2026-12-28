@@ -145,8 +145,7 @@ export function buildCurrentMenu(accountId: string): SidebarMenu {
     },
     // An account with Merchandising Cloud (live account 2000290, read 17 Dec 2026): the item opens the
     // store selection. Without it, live shows the upsell page at /preview/Merchandising, which stays built.
-    // Its name is the one the release takes; live called it "Merchandising (Unified)" when it was read.
-    { title: 'Merchandising', icon: 'shapes', singleRoute: cur(`/merchandise/${accountId}/stores`), items: [] },
+    { title: 'Merchandising (Unified)', icon: 'shapes', singleRoute: cur(`/merchandise/${accountId}/stores`), items: [] },
     {
       title: 'Retail',
       icon: 'store',

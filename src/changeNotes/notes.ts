@@ -23,13 +23,6 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
-    id: 'menu-row-details',
-    date: '2026-12-28',
-    title: 'Menus show where you are pointing',
-    body: 'In the + menu, Help, Da Vinci, the account list and the menu under your picture, the row you point at now turns grey. In the side menu, the open row is one clean shade and the keyboard focus ring is whole. At /current, notifications no longer touch the edges of their panel, and the menu says Merchandising instead of Merchandising (Unified).',
-    area: 'Platform',
-  },
-  {
     id: 'inter-everywhere',
     date: '2026-12-28',
     title: 'One font everywhere: Inter',

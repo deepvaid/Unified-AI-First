@@ -619,19 +619,6 @@ const searchGroups = computed(() => {
  * is the search field itself, not a title bar, so the shell's header contract
  * does not fit it. Every other dialog in the app composes MpDialog. */
 
-/* A heading over its control, not a row to press. */
-.um-item[role='group'] {
-  cursor: default;
-}
-
-.um-item[role='group']:hover {
-  background: none;
-}
-
-.um-item[role='group']:active {
-  transform: none;
-}
-
 .um-plg-demo {
   display: flex;
   align-items: center;

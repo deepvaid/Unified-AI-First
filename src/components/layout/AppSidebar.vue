@@ -766,7 +766,6 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             'sidebar-parent--hovered-after-open': flyoutOpen && openedByClick && hoveredParentId === keyOf(group),
           }"
         >
-          <!-- No ripple from the keyboard: focus moves into the panel before it ends, so it stayed on the row. -->
           <v-list-item
             :prepend-icon="group.icon"
             :title="group.title"
@@ -778,7 +777,6 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             :active="isModuleActive(group)"
             active-class="active-nav-item"
             class="mb-1 sidebar-text sidebar-parent-row__label"
-            :ripple="{ keys: [] }"
             @click.prevent="onParentClick(group, $event)"
             @keydown.capture="onModuleKeydown($event, group)"
             @pointerenter="onParentHover(group, $event)"
@@ -1438,17 +1436,15 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   opacity: 1 !important;
 }
 
-/* The arrow is part of the row, so it takes no hover fill of its own over the row's. */
-.mp-sidebar :deep(.sidebar-parent-row .sidebar-parent-row__chevron:hover) {
-  background: none !important;
-}
-
-/* ─── Expanded-mode click flyout parent highlight ───
-   No fill here: the open row has the active one (`isModuleActive`), and a second on this square box
-   made it twice as dark, with the box's corners showing. */
+/* ─── Expanded-mode click flyout parent highlight ─── */
 .mp-sidebar :deep(.sidebar-parent--flyout-open) {
+  background: var(--sidebar-active-bg) !important;
   color: var(--sidebar-active-text) !important;
   font-weight: var(--mp-fontWeight-semibold);
+}
+
+.mp-sidebar :deep(.sidebar-parent--flyout-open > .v-list-item__overlay) {
+  opacity: 0 !important;
 }
 
 .mp-sidebar :deep(.sidebar-parent--flyout-open .v-list-item__prepend > .v-icon),
@@ -1515,17 +1511,9 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   --v-list-prepend-gap: var(--mp-space-16);
   min-height: var(--mp-component-listItem-minHeight);
   margin-bottom: var(--mp-space-2);
-  /* Room for the focus ring when the menu scrolls to a row. */
-  scroll-margin-block: var(--mp-space-4);
   padding-block: var(--mp-component-listItem-paddingBlock);
   border-radius: var(--sidebar-radius) !important;
   color: var(--sidebar-text);
-}
-
-/* Vuetify clips a list in a drawer, which cut the sides off a row's focus ring. `.sidebar-scroll` around
-   it still clips, 8 further out. */
-.mp-sidebar :deep(.v-list) {
-  overflow: visible;
 }
 
 .mp-sidebar :deep(.v-list .v-list-item) {
@@ -1594,6 +1582,11 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 
 .mp-sidebar.v-navigation-drawer--temporary :deep([aria-expanded="true"] .sidebar-parent-row__chevron) {
   transform: rotate(90deg);
+}
+
+/* An open module is a heading over its pages, not one highlighted block with them. */
+.mp-sidebar.v-navigation-drawer--temporary :deep(.sidebar-parent--flyout-open) {
+  background: transparent !important;
 }
 
 .sidebar-pages {

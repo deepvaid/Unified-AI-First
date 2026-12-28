@@ -222,15 +222,13 @@ function markRead(id: string) {
   color: var(--on-surface);
 }
 
-/* A row reaches 12 past the list's inset on each side (MpListRow), so 16 puts its icon and its dot on
-   the header's 16 and leaves its hover fill 4 in from the panel's edge, as in MpNotificationsMenu. */
 .cur-bell__list {
   overflow-y: auto;
-  padding: var(--mp-space-4) var(--mp-space-16);
+  padding-block: var(--mp-space-4);
 }
 
 .cur-bell__day {
-  padding-block: var(--mp-space-12) var(--mp-space-4);
+  padding: var(--mp-space-12) var(--mp-space-16) var(--mp-space-4);
 }
 
 .cur-bell__footer {
