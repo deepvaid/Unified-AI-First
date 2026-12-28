@@ -48,6 +48,7 @@ export const SERVICE_SENTENCES: Record<string, Array<[said: string, read: string
     ['Show me tickets older than 30 days', 'list [older:30]'],
     ['Show me the tickets that are on hold', 'list [On Hold]'],
     ['which tickets are solved?', 'list [Closed]'],
+    ["who's been waiting the longest for us to get back to them", 'list [New|Open]'], ['Who is waiting for an answer?', 'list [New|Open]'],
     // A page, a chart, a figure by date.
     ['Open tickets', ''], ['Take me to tickets', ''], ['Show me the tickets page', ''], ['Show ticket volume over time', ''], ['Show tickets by type as a column chart', ''],
     ['How many tickets did we get last week?', ''], ['how did we do on tickets last week', ''], ['Show me a chart of tickets', ''], ['Take me to ticket types', ''], ['Create a ticket', ''],
@@ -107,6 +108,7 @@ export const SERVICE_SENTENCES: Record<string, Array<[said: string, read: string
   ],
   'two things at once': [
     ['Assign ticket 1523 to Priya and set it to high priority', 'change [#1523] agent=Priya priority=High'],
+    ['Set the priority of ticket 1514 to high and assign ticket 1514 to Chris', 'change [#1514] agent=Chris priority=High'],
     ['Assign ticket 1519 to me and put it on hold', 'change [#1519] agent=me status=On Hold'],
     ['Close ticket 1512 and unassign it', 'change [#1512] agent=- status=Closed'],
     ['set ticket 1523 to pending, high priority', 'change [#1523] status=Pending priority=High'],

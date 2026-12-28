@@ -13,6 +13,7 @@ import { advisorFollowUps } from '@/davinci/followUps'
 import { answerJob, jobAsked, maybeJobAsked, type JobId } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
 import { isGoods } from '@/davinci/jobs/goods'
+import { isTicketAsk } from '@/davinci/jobs/tickets'
 import { asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
 import { todayAnswer, type TodayRow } from '@/davinci/today'
 import { useCampaignsStore } from '@/stores/useCampaigns'
@@ -1032,12 +1033,21 @@ export function useDaVinciIntents() {
    * has none. And a job for sure, with more in the product's name than a name: the advisor may have better words for it.
    */
   function forAdvisor(text: string, wasAsked = false): boolean {
-    const ask = jobAsked(text, new Date())
     // "In Spanish", "with emojis": the words are the advisor's to find. When it had none, the card says what is missing.
-    if ((ask?.job === 'new-text' || ask?.job === 'reply-ticket') && ask.style && !ask.message) return !wasAsked
+    if (asksForStyle(text)) return !wasAsked
+    const ask = jobAsked(text, new Date())
     if (ask) return isGoods(ask) && !refusal(PAGE_OF_JOB[ask.job]?.[0] ?? 'Products') && jobs.isMisread(ask)
     const maybe = maybeJobAsked(text)
     return !!maybe && !jobs.fits(maybe)
+  }
+  /** "… in Spanish", "a sympathetic reply": words somebody has to find. */
+  function asksForStyle(text: string): boolean {
+    const ask = jobAsked(text, new Date())
+    return (ask?.job === 'new-text' || ask?.job === 'reply-ticket') && !!ask.style && !ask.message
+  }
+  function hasWords(text: string): boolean {
+    const ask = jobAsked(text, new Date())
+    return !!ask && 'message' in ask && !!ask.message
   }
   /** "Resume the spring collection campaign", and there is one called that. */
   function resumesOneHere(text: string): boolean {
@@ -1052,7 +1062,8 @@ export function useDaVinciIntents() {
     if (!ask) return buildFallback()
     if (ask.job === 'today') return todayResult()
     const [route, page] = PAGE_OF_JOB[ask.job] ?? ['SalesOrders', 'commerce/orders/sales-orders']
-    if (refusal(route)) {
+    // The ticket pages open in every plan that has not ended; whether tickets are in it, the menu knows.
+    if (refusal(route) || (isTicketAsk(ask) && placeRef(placeById(page)!).locked)) {
       const closed = placeAnswer([page])
       const here = (words: string) => words.replace('so I can’t open it for you', `so I can’t ${CANNOT[ask.job] ?? 'work on orders'} here`)
       return { ...closed, reply: here(closed.reply), speech: here(closed.speech ?? closed.reply) }
@@ -1502,6 +1513,8 @@ export function useDaVinciIntents() {
     doJob,
     answerAtCard: jobs.answerAtCard,
     forAdvisor,
+    asksForStyle,
+    hasWords,
     isSurelyJob,
     isProduct: jobs.isProduct,
     isWaiting: jobs.isWaiting,

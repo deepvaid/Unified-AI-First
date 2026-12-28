@@ -588,6 +588,48 @@ const CASES = {
     await settle(page, 900)
     if (!(await page.locator('main tbody').innerText()).includes('Northside Tire & Brake')) bad('no draft of that business is found')
   },
+  'service: a reply goes into the box of the ticket that is open, above the sign-off, and is not sent': async (page, bad) => {
+    await visit(page, '/service/2000290/tickets/1523')
+    await SURFACES.drawer.open(page)
+    const thread = () => store(page, 'tickets', (s) => s.find(1523).thread.length)
+    const before = await thread()
+    await ask(page, 'drawer', 'Draft a reply to this ticket')
+    const card = await page.locator('.copilot-drawer .dv-job-card').last().innerText()
+    if (!/Hi Rohan,/.test(card) || !/refunded in full/.test(card)) bad(`the card says ${card.slice(0, 120)}`)
+    if (/Finance|5–7/.test(card)) bad('the internal note is in the reply')
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Put in reply box' }).last().dblclick()
+    await settle(page, 900)
+    const box = await store(page, 'tickets', (s) => s.drafts[1523]?.body ?? '')
+    if (box.split('refunded in full').length !== 2) bad(`the box holds ${JSON.stringify(box.slice(0, 160))}`)
+    if (await page.locator('.tw-composer-body textarea').count() !== 1) bad('the reply box is not open on the page')
+    else if ((await page.locator('.tw-composer-body textarea').inputValue()) !== box) bad('the page shows other words than the box holds')
+    if ((await thread()) !== before) bad('something was sent')
+    await press(page, 'Undo')
+    await settle(page, 900)
+    if (await store(page, 'tickets', (s) => !!s.drafts[1523]?.body.includes('refunded'))) bad('Undo leaves it in the box')
+  },
+  'service: “this ticket” is the one beside the list, and a change shows on the page at once': async (page, bad) => {
+    await visit(page, '/service/2000290/tickets?selected=1519')
+    await SURFACES.drawer.open(page)
+    await ask(page, 'drawer', 'assign this ticket to Priya')
+    await press(page, 'Assign ticket')
+    await settle(page, 900)
+    if ((await store(page, 'tickets', (s) => s.find(1519).assignee)) !== 'Priya Shah') bad('it is not with Priya')
+    if (page.viewportSize().width > 1000 && !/Priya Shah/.test(await page.locator('main').innerText())) bad('the page does not show who has it now')
+    await page.reload()
+    await page.waitForTimeout(1500)
+    if ((await store(page, 'tickets', (s) => s.find(1519).assignee)) !== 'Priya Shah') bad('a refresh takes it back')
+  },
+  'service: a row of a list opens its ticket, and a row under a question answers it': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Summarize Rohan’s ticket')
+    await page.locator('.copilot-drawer .dv-job-card__item').filter({ hasText: 'Where is my refund?' }).last().click()
+    await settle(page, 2500)
+    if (!/Rohan Bhatia is open/.test(await page.locator('.copilot-drawer').innerText())) bad('the row does not answer')
+    await ask(page, 'drawer', 'Which tickets does Chris have?')
+    await page.locator('.copilot-drawer .dv-job-card__item').filter({ hasText: 'Exchange for a different size' }).last().click()
+    await page.waitForURL(/tickets\/1512/, { timeout: 8000 })
+  },
   'marketing: a journey is paused on the button, its page says so, a refresh keeps it, and Undo starts it again': async (page, bad) => {
     const status = () => store(page, 'campaigns', (s) => s.journeys.find((j) => j.id === 1).status)
     const chat = page.locator('.davinci-copilot')

@@ -215,7 +215,8 @@ function changeIn(t: string): { read: TicketRead; next?: string } | null {
   for (const [i, part] of parts.slice(1).entries()) {
     const more = clauseIn(part)
     const theirs = more && more.target !== null ? ticketsIn(more.target) : null
-    if (more && (more.target === null || theirs?.which?.by === 'shown') && !theirs?.unclear) Object.assign(to, more.to)
+    const isSame = theirs?.which?.by === 'numbers' && which?.by === 'numbers' && theirs.which.numbers.join() === which.numbers.join()
+    if (more && (more.target === null || theirs?.which?.by === 'shown' || isSame) && !theirs?.unclear) Object.assign(to, more.to)
     else { next = parts.slice(i + 1).join(' and '); break }
   }
   const isShown = which?.by === 'shown'
@@ -303,6 +304,8 @@ function lookIn(t: string): TicketRead | null {
     const person = WANTS.test(t) ? personIn(looked) : null
     if (person) return { ask: { job: 'sum-up-ticket', which: { by: 'filter', filter: { from: person }, one: 'latest' } }, sure: false }
   }
+  // "Who has been waiting the longest?"
+  if (/^who(?:'s| is| has)(?: still)?(?: been)? waiting\b(?: (?:the )?longest)?(?: for (?:us|me|an? (?:answer|reply)))?(?: to (?:answer|reply|(?:get|write) back(?: to them)?))?$/i.test(t)) return { ask: { job: 'list-tickets', which: { by: 'filter', filter: { status: ['New', 'Open'] } } }, sure: true }
   const [, many, said] = LISTS.exec(t) ?? (new RegExp(`^(?:(?:the|all|my|our) )?${MANY}\\s+\\S`, 'i').test(t) ? [t, undefined, t] : [])
   const found = said ? filterIn(said) : null
   if (!found || found.left || found.one || isEmpty(found.filter)) return null
@@ -357,7 +360,9 @@ export function ticketAnswered(said: string, slot: string, answer: string, of: r
   if (!ask || !t) return null
   const own = ticketAsked(answer)
   if (slot === 'message' && ask.job === 'reply-ticket') {
-    if (NO_ANSWER.test(t) || (own?.sure && own.ask.job !== 'reply-ticket')) return null
+    if (NO_ANSWER.test(t)) return null
+    // "Draft a reply to ticket 1519": another request, and no words for a customer.
+    if (own?.sure) return own.ask
     return { ...ask, other: undefined, message: plain(answer).replace(/^["“]|["”]$/g, '').replace(/^(?:(?:just )?(?:tell|let) (?:him|her|them|the customer) (?:know )?(?:that )?|(?:it should )?say(?:ing)?(?: that)?:? )/i, '') }
   }
   if (own?.sure) return own.ask
@@ -398,6 +403,9 @@ export function ticketFollowOn(text: string, about: string): string | null {
   const other = /^(?:(?:and|what about|how about)\s+)+(?:ticket\s+)?#?(\d{3,6})$/i.exec(t)?.[1]
   if (other) return ABOUT_REPLY.test(about) ? replySaid(other) : sumSaid(other)
   const reply = ABOUT_REPLY.exec(about)?.[1]
+  // "Tell him it ships on Monday", after a summary.
+  const tells = !reply && numbers.length === 1 ? /^(?:tell|let) (?:him|her|them|the customer)(?: know)?(?: that)? (.+)$/i.exec(request(text, true))?.[1] : undefined
+  if (tells) return replySaid(numbers[0]!, tells)
   if (reply) {
     if (HOW_TO_SAY.test(t)) return null
     if (/^(?:change|edit|rewrite|redo) (?:the )?(?:words|wording|text|message|reply|answer)(?: of (?:the|it|that)(?: reply)?)?$|^(?:say|write) something else$/i.test(t)) return `${replySaid(reply)} with other words`

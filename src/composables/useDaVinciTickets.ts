@@ -12,6 +12,7 @@ import { inboxReplyState, type TicketStatus } from '@/service/model'
 import { money } from '@/service/orderSummary'
 import { replyDue, replyFrom, signOff, tagValues } from '@/service/replies'
 import { matchesSearch, UNASSIGNED } from '@/service/ticketFilters'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useCopilotStore, type IntentCardsProps } from '@/stores/useCopilot'
 import { shortDate } from '@/stores/dashboards/period'
@@ -47,6 +48,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
   const settings = useServiceSettingsStore()
   const commerce = useCommerceStore()
   const copilot = useCopilotStore()
+  const accounts = useAccountsStore()
 
   // ── Which ones ─────────────────────────────────────────────────────────────
 
@@ -151,7 +153,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
 
   /** Whether there is a ticket a request read as "maybe" can be about. */
   function fits(ask: TicketAsk): boolean {
-    if (!store.visibleTickets.length || ask.job === 'list-tickets') return false
+    if (!accounts.hasSubscription('service') || !store.visibleTickets.length || ask.job === 'list-tickets') return false
     if (!ask.which) return true
     if (ask.which.by === 'shown') return !!onPage() || onCard().length > 0 || ask.job === 'reply-ticket'
     return ask.which.by === 'numbers' ? ask.which.numbers.every((number) => !!store.find(Number(number))) : fitting(whose(ask.which.filter)).length > 0

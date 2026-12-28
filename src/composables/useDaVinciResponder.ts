@@ -396,7 +396,9 @@ export function useDaVinciResponder() {
       const own = advice.request ? intents.inOwnWords(withoutInvented(inOwnDates(advice.request, text), { said, talk, facts: contextBlock.value }, new Date()), text, talk) : null
       if (own && typeof own !== 'string') return fromIntentResult({ ...own, steps: replyPlan.steps })
       // Its words for a text held a promise nobody made: what was asked is drafted with the app's own, and the card says so.
-      const again = own && !(replyPlan.lane === 'job' && asksForWords(own)) ? planFor(named(own)) : null
+      // The same when it was asked for them ("in Spanish") and sent none.
+      const isWordless = !!own && replyPlan.lane === 'job' && (asksForWords(own) || (intents.asksForStyle(request) && !intents.hasWords(own)))
+      const again = own && !isWordless ? planFor(named(own)) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request, true)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn

@@ -341,6 +341,10 @@ function undoIt() {
 }
 
 .dv-job-card__figure + .dv-job-card__rows,
+.dv-job-card__message + .dv-job-card__message {
+  margin-top: var(--mp-space-10);
+}
+
 .dv-job-card__message + .dv-job-card__rows {
   margin-top: var(--mp-space-10);
 }

@@ -62,7 +62,8 @@ export type JobId = JobAsk['job']
 // ── Which order ──────────────────────────────────────────────────────────────
 
 /** "#128785", "order 128785", "POS-1042". Letters only before a hyphen, and three digits at least: "order 2 more" is not one, nor "orders over 100". */
-const ORDER_NUMBER = /#\s?((?:[a-z]{2,5}-)?\d{3,})\b|\b(?:order|receipt)s?(?: (?:number|no\.?|nr\.?|id))?[ :]*#?\s?((?:[a-z]{2,5}-)?\d{3,})\b(?!\s+(?:more|new|extra|units?|pieces?|of(?!\s*[$€£\d]))\b)|\b(pos-\d{3,})\b/i
+/** Not "if he orders 200", which is what somebody does. */
+const ORDER_NUMBER = /#\s?((?:[a-z]{2,5}-)?\d{3,})\b|(?<!\b(?:he|she|they|you|we|who) )\b(?:order|receipt)s?(?: (?:number|no\.?|nr\.?|id))?[ :]*#?\s?((?:[a-z]{2,5}-)?\d{3,})\b(?!\s+(?:more|new|extra|units?|pieces?|of(?!\s*[$€£\d]))\b)|\b(pos-\d{3,})\b/i
 const LATEST_ORDER = /\b(?:last|latest|newest|most recent) (?:order|sale|one)\b/i
 
 /** What a request says beside the order and whose it is. */

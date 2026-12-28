@@ -185,6 +185,30 @@ const FLOWS = {
     await w.press(w.button('Open draft').last(), 'Open draft')
     await w.at('/sms_campaigns/new')
   } },
+  service: { async run(w) {
+    const look = () => store(w.page, 'tickets', (s) => ({ with: s.find(1519).assignee, status: s.find(1517).status, box: s.drafts[1523]?.body ?? '', sent: s.find(1523).thread.length }))
+    await visit(w.page, pathFor.page())
+    await w.openDrawer()
+    await w.expect('Summarize ticket 1523', 'job', '#1523', 'Rohan Bhatia', 'refunded in full')
+    const before = await look()
+    await w.expect('Draft a reply to ticket 1523', 'job', 'Hi Rohan', 'refunded in full')
+    if ((await look()).box) w.wrong('the reply is in the box before the button is pressed')
+    await w.press(w.button('Put in reply box').last(), 'Put in reply box')
+    await w.until(async () => (await look()).box.startsWith('Hi Rohan'), 'the reply is not in the box')
+    if ((await look()).sent !== before.sent) w.wrong('something was sent')
+    await w.expect('Assign ticket 1519 to Priya', 'job', '#1519', 'Priya Shah')
+    await w.press(w.button('Assign ticket').last(), 'Assign ticket')
+    await w.until(async () => (await look()).with === 'Priya Shah', 'the ticket is not with Priya')
+    await w.page.waitForTimeout(800) // the second click of a double-click is no Undo
+    await w.press(w.button('Undo').last(), 'Undo')
+    await w.until(async () => (await look()).with === before.with, 'Undo does not give it back')
+    await w.expect('Close ticket 1517', 'job', '#1517', 'no answer')
+    await w.press(w.button('Close ticket').last(), 'Close ticket')
+    await w.until(async () => (await look()).status === 'Closed', 'the ticket is not closed')
+    await w.page.waitForTimeout(800)
+    await w.press(w.button('Open ticket').last(), 'Open ticket')
+    await w.at('/tickets/1517')
+  } },
   create: { async run(w) {
     await visit(w.page, pathFor.page())
     await w.openDrawer()

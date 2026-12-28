@@ -68,6 +68,9 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
   const tagged = (await cardOf('Tag my VIPs as Gold'))?.rows
   const lapsed = (await cardOf('Export my lapsed buyers'))?.figure
   const everyone = (await cardOf('Export my contacts'))?.figure
+  // The tickets that wait, and those of one status, beside the page's own tabs.
+  const said = async (question) => (await ask(page, 'drawer', question)).answers.at(-1).text
+  const tickets = { 'waiting for an answer': [await said('Which tickets are waiting for an answer?'), ['New', 'Open']], pending: [await said('Which tickets are pending?'), ['Pending']], closed: [await said('Which tickets are closed?'), ['Closed']] }
   const texts = {}
   for (const [what, [where, onPage, inFacts]] of Object.entries(FIGURES)) {
     if (!(where in texts)) {
@@ -91,6 +94,15 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
     compared++
     // Tickets counts each of its statuses, Sales Orders the rows it lists.
     wrong(`today: ${label}`, count, placeId === 'service/tickets' ? at(/\| New \| ([\d,]+)/) + at(/\| Open \| ([\d,]+)/) : at(/([\d,]+) records?\b/i))
+  }
+  if (/^There (?:are|is)/.test(tickets['waiting for an answer'][0])) {
+    await visit(page, `/service/${run.account}/tickets`)
+    await page.waitForTimeout(400)
+    const text = (await page.locator('main').innerText()).replace(/\s*\n\s*/g, ' | ')
+    for (const [what, [answer, statuses]] of Object.entries(tickets)) {
+      compared++
+      wrong(`tickets ${what}`, number(/There (?:are|is) ([\d,]+)/.exec(answer)?.[1]), statuses.reduce((sum, status) => sum + number(new RegExp(`\\| ${status} \\| ([\\d,]+)`).exec(text)?.[1]), 0))
+    }
   }
   const rowOf = async (where) => {
     await visit(page, `/commerce/${run.account}/${where}`)

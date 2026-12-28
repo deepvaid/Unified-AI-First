@@ -158,6 +158,12 @@ test('the advisor’s words hold no promise and no figure that nobody gave', asy
     assert.doesNotMatch(sent.join(' '), /still don’t see the money|Finance confirms/)
     advisor('Draft a reply to ticket 1523 saying “Hi Rohan, here is a free gift and $50 for the trouble.”')
     assert.match((await app.say('make it friendlier')).text, /What should the reply to Rohan say\?/)
+    // Asked for in a certain way, and written without words: the card says what is not in it.
+    advisor('Draft a reply to ticket 1523')
+    assert.match((await app.say('Draft a sympathetic reply to ticket 1523')).text, /Not in it: “sympathetic”/)
+    await app.say('Summarize ticket 1519')
+    advisor('Draft a reply to ticket 1519 saying “You can have 5% off if you order 200.”')
+    assert.match((await app.say('he can have 5% if he orders 200, tell him nicely')).card.message!, /You can have 5% off if you order 200\./)
     advisor('Assign ticket 1599 to Priya')
     assert.doesNotMatch((await app.say('could somebody look after this')).text, /1599|Priya/)
   } finally { globalThis.fetch = away }
@@ -170,6 +176,9 @@ test('who may, and where', async () => {
   assert.equal((await app.say('Assign ticket 1519 to me')).card.button!.label, 'Assign ticket')
   as(app, 'role-mcc-stock-counter', 'Otto')
   for (const said of ['Summarize ticket 1523', 'Close ticket 1523', 'Draft a reply to ticket 1523']) assert.match((await app.say(said)).text, /Your role can’t see tickets/)
+  const without = await open()
+  await without.goTo('2000293')
+  for (const said of ['Summarize ticket 1523', 'Assign ticket 1523 to Priya']) assert.match((await without.say(said)).text, /Service Cloud/)
   const trial = await open({ trial: true })
   assert.doesNotMatch((await trial.say('Summarize ticket 1523')).text, /Rohan/)
 })
