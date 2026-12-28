@@ -6130,6 +6130,8 @@ Left as live has them: the side menu's order and its groups without headings, an
 - [x] `src/current/nav/findPages.ts` is the menu's rows and what the top bar's search finds (side menu, user menu, Settings).
 - [x] **New page:** Settings › API keys at `/current`, as the proposal draws it (`docs/current-app/specs/settings-api-keys.md`).
 - [x] **Renamed pages:** Users & permissions → Users & roles, Process Queue → Background jobs, API Keys → API keys.
+- [x] **One line a row** in Quick create, Help, DaVinci and the user menu at `/current`: no second lines, `component.menu.itemHeight`,
+  the same groups. The future app's menus keep theirs.
 
 Open: the Connections page's address (the proposal forwards it to Integrations; its Infusionsoft setup has no home yet), and what a member sees.
 

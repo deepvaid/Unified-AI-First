@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-one-line-menus',
+    date: '2026-12-28',
+    title: 'Shorter menus in the current app',
+    body: 'At /current, the +, Help and DaVinci menus and the menu under your picture have one line a row, without the descriptions, so they take less space. The rows and their groups are the same.',
+    area: 'Platform',
+  },
+  {
     id: 'inter-everywhere',
     date: '2026-12-28',
     title: 'One font everywhere: Inter',
