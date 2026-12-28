@@ -10,7 +10,6 @@ import { useRoute, useRouter } from 'vue-router'
 import StarterDashboard from '@/components/dashboards/StarterDashboard.vue'
 import { useTrialAccount } from '../../../kit/trialAccount'
 import { resolveDashboard } from '../../../kit/subscriptions'
-import { SAMPLE_USER } from '../../../kit/seed'
 import CommerceBoard from './CommerceBoard.vue'
 import MarketingBoard from './MarketingBoard.vue'
 import RetailBoard from './RetailBoard.vue'
@@ -29,17 +28,14 @@ watch(
   { immediate: true },
 )
 
-const hour = new Date().getHours()
-const greeting = `Good ${hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'}, ${SAMPLE_USER.firstName}!`
-
 /** The widgets on the Marketing dashboard, in order, for this visit: Remove Widget takes one off, Add Widget puts one back. */
 const marketingWidgets = ref([...MARKETING_WIDGET_KEYS])
 </script>
 
 <template>
   <StarterDashboard v-if="account" :account-id="account.id" />
-  <MarketingBoard v-else-if="board === 'marketing'" v-model:widgets="marketingWidgets" :greeting="greeting" />
-  <ServiceBoard v-else-if="board === 'service'" :greeting="greeting" />
+  <MarketingBoard v-else-if="board === 'marketing'" v-model:widgets="marketingWidgets" />
+  <ServiceBoard v-else-if="board === 'service'" />
   <CommerceBoard v-else-if="board === 'commerce'" />
   <RetailBoard v-else-if="board === 'retail'" />
 </template>

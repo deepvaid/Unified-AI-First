@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-no-greeting',
+    date: '2026-12-28',
+    title: 'The current app’s dashboards have no greeting',
+    body: 'At /current, the Marketing and Service dashboards no longer say “Good Afternoon” under their title, so the cards start higher.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-filter-in-table',
     date: '2026-12-28',
     title: 'Filter is in the same place on every list of the current app',
