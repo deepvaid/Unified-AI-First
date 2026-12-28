@@ -44,6 +44,5 @@ The cards lead to the wizards: "Email Campaign" → `/campaigns/new/email` (seen
 
 ## Deviations
 - Heading and sub-line: drawn as MpPageHeader's title and subtitle, centred (CurPage has no subtitle); no title bar, as live.
-- Campaign type cards: large icon over the label → MpOptionCard, its icon in a small tonal disc beside the title; the cards are wider than tall.
-- "A/B Email Campaign" icon: phone with a slash → Lucide `split`; "Email Campaign": envelope with a letter → `mail-open`.
-- Card label link (`href="#"`) + clickable card → one MpOptionCard per type. "Email Campaign" opens the wizard at `/campaigns/new/email` (`email-campaign-wizard.md`, round 6); "A/B Email Campaign" opens `/campaigns/new_ab_test` (`ab-campaign-wizard.md`, round 7).
+- Campaign type cards: live's size and its own two drawings over the name (product owner, 28 Dec 2026: "make email campaign screen card bigger with icons like UAT"), on the design system's card, left aligned under the page head. The drawings are `CampaignArt.vue`, in the text colour so they show in dark theme.
+- Card label link (`href="#"`) + clickable card → one card that is a link, per type. "Email Campaign" opens the wizard at `/campaigns/new/email` (`email-campaign-wizard.md`, round 6); "A/B Email Campaign" opens `/campaigns/new_ab_test` (`ab-campaign-wizard.md`, round 7).

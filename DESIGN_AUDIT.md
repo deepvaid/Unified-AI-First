@@ -6221,3 +6221,8 @@ The fourth set of merchant jobs: support tickets.
   campaign. Put in, because UAT has them: Retail's Add register, Recent Sent Campaigns' last 10, 15 and 20, shares in Email
   Address by Domain. Each was read on UAT first (Light theme, accounts 2000290 and 2000291).
 - [ ] The ⓘ icons still have no tooltip; UAT's have one each.
+
+## `/current` Create New Campaign has large cards — 2026-12-28
+
+- [x] Product owner: "make email campaign screen card bigger with icons like UAT". The two types are square cards with live's own
+  drawings (`CampaignArt.vue`) over the name, in place of small option cards. New Form and New Journey are not changed.
