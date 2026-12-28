@@ -96,7 +96,7 @@ function buckets(range: Range): Bucket[] {
   return Array.from({ length: n }, (_, i) => ({ date: dateAgo(n - 1 - i), days: [n - 1 - i], month: false }))
 }
 
-const labelsOf = (list: Bucket[], format: (d: Date) => string) => list.map((b) => (b.month ? MONTHS[b.date.getMonth()]! : format(b.date)))
+const labelsOf = (list: Bucket[], format: (d: Date) => string) => list.map((b) => (b.month ? `${MONTHS[b.date.getMonth()]} ${b.date.getFullYear()}` : format(b.date)))
 const daysOf = (range: Range) => Array.from({ length: rangeDays(range) }, (_, d) => d)
 
 // ── Email ───────────────────────────────────────────────────────────────────
@@ -161,10 +161,15 @@ function emailSeries(range: Range, format: (d: Date) => string, lines: [name: st
 /** Email Volume: Sent and Delivered. */
 export const emailVolume = (range: Range) => emailSeries(range, ddMon, [['Sent', 'sent'], ['Delivered', 'delivered']])
 
-/** Total Campaign Revenue: the range's total and the line. */
+/** Total Campaign Revenue: the range's total, its change on the same number of days before, and the line. */
 export function campaignRevenue(range: Range) {
+  const n = rangeDays(range)
+  const total = emailTotal(daysOf(range), 'revenue')
+  const before = emailTotal(Array.from({ length: n }, (_, d) => n + d), 'revenue')
+  const change = Math.round(((total - before) / before) * 100)
   return {
-    total: dollars(emailTotal(daysOf(range), 'revenue')),
+    total: dollars(total),
+    change: `${change >= 0 ? '+' : ''}${change}%`,
     chart: emailSeries(range, ddMon, [['Revenue', 'revenue']], 'currency'),
   }
 }

@@ -289,7 +289,10 @@ const campaignTable = computed(() => ({
             <template #headline>
               <div>
                 <div class="text-body-2 text-medium-emphasis">Total Revenue</div>
-                <div class="mp-kpi-value">{{ revenue.total }}</div>
+                <div class="d-flex align-center ga-2">
+                  <span class="mp-kpi-value">{{ revenue.total }}</span>
+                  <v-chip size="small" variant="tonal" :color="revenue.change.startsWith('-') ? 'error' : 'success'">{{ revenue.change }}</v-chip>
+                </div>
               </div>
             </template>
             <DashFill v-slot="{ height }">
