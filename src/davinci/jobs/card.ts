@@ -6,6 +6,24 @@ import { shipAsked } from './ship.ts'
 import type { Parcel } from '../../commerce/fulfillment.ts'
 import type { ProductChange } from '../../commerce/productChange.ts'
 import type { DraftOrderInput, PromotionInput } from '../../stores/useCommerce.ts'
+import type { SmsCampaign } from '../../stores/useSms.ts'
+import type { SegmentBuilderModel } from '../../segments/model.ts'
+import type { CampaignKind } from './campaigns.ts'
+
+/** Whom a card is about: looked up again when its button is pressed, and it is not pressed for another number of people. */
+export type Audience = { name: string } & (
+  | { of: 'segment' | 'list'; id: number }
+  /** By their status, or everyone who has bought something. */
+  | { of: 'all' | 'buyers' | 'Subscribed' | 'Unsubscribed' | 'Bounced' | 'Spam' }
+  /** Everyone who fits a description. `estimate`: of a segment that was drafted, which holds subscribed contacts only. */
+  | { of: 'rules'; model: SegmentBuilderModel; estimate?: number }
+  /** Everyone who has it. */
+  | { of: 'tag'; tag: string }
+  | { of: 'person'; id: number }
+  /** In at least one of them, in every one of them, or in the first and not in the others. */
+  | { of: 'any' | 'both' | 'but'; all: Audience[] })
+
+export type TextDraftInput = Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks' | 'changedAt'>
 
 /** What the button does. Everything it needs is in it: the card is acted on as it was read, or not at all. */
 export type JobAct =
@@ -19,11 +37,17 @@ export type JobAct =
   /** `units` is what the place has afterwards. `asks`: somebody else has to approve it. */
   | { kind: 'change-stock'; item: string; name: string; at: string; was: number; units: number; reason: string; counted?: true; asks?: true }
   | { kind: 'new-draft'; input: DraftOrderInput }
+  /** Stops each of them. `was`: how it stood, so that Undo puts it back. */
+  | { kind: 'pause-campaigns'; of: Array<{ kind: CampaignKind; id: number; name: string; was: { status: string; sentDate: string | null } }> }
+  | { kind: 'new-text'; input: TextDraftInput }
+  /** `count`: how many it is put on, or taken off. */
+  | { kind: 'tag-contacts'; who: Audience; tag: string; on: boolean; count: number; print: string }
+  | { kind: 'export-contacts'; who: Audience; count: number; print: string }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
   /** The answer to the question above the card, as a request in full. */
   | { kind: 'answer'; request: string; productId?: number }
-  | { kind: 'open-page'; routeName: 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder'; params?: Record<string, string>; query?: Record<string, string> }
+  | { kind: 'open-page'; routeName: 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder' | 'Journeys' | 'JourneyBuilder' | 'JourneyReports' | 'EmailCampaigns' | 'CreateEmailCampaign' | 'CreateAbCampaign' | 'CampaignReport' | 'CampaignReports' | 'SmsCampaigns' | 'CreateSmsCampaign' | 'AllContacts' | 'Billing'; params?: Record<string, string>; query?: Record<string, string> }
 
 export interface JobRow {
   label: string
@@ -35,7 +59,7 @@ export interface JobRow {
 export interface JobStatus {
   status: string
   /** MpStatusChip's own type. */
-  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'general'
+  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'campaign' | 'general'
   /** What the status is of, where the word alone does not say: "Payment". */
   label?: string
 }
@@ -72,6 +96,13 @@ export interface JobCoupon {
   uses: string
 }
 
+/** Two campaigns or journeys side by side, with the figures of their own reports. */
+export interface JobComparison {
+  columns: Array<{ title: string; subtitle: string; act: JobAct }>
+  /** `best`: the column that did better; none where neither did, or where more is not better. */
+  rows: Array<{ label: string; values: string[]; best?: number }>
+}
+
 /** One of several things found, each opened on its own. */
 export interface JobItem {
   id: string
@@ -99,6 +130,9 @@ export interface JobCardProps {
   products?: JobProduct[]
   more?: number
   coupon?: JobCoupon
+  /** A text message as a phone shows it. */
+  message?: string
+  compare?: JobComparison
   rows?: JobRow[]
   items?: JobItem[]
   /** The one button. `confirm` does it here; `open` goes to the page. None for a card that only shows. */
@@ -120,6 +154,11 @@ export interface JobCardProps {
     | { kind: 'edit-product' | 'move-stock' | 'change-stock'; day: string; request?: string }
     /** `madeAt`: a number is given out again once its draft has become an order. */
     | { kind: 'new-draft'; day: string; draftId: number; madeAt: string }
+    /** `stamps`: what each of them held once it was paused. Another mark says that somebody has worked on it since. */
+    | { kind: 'pause-campaigns'; day: string; stamps: string[] }
+    | { kind: 'new-text'; day: string; id: number }
+    /** `change`: what was really put on or taken off (src/segments/tagChanges.ts). */
+    | { kind: 'tag-contacts'; day: string; change: string }
 }
 
 /**
@@ -132,18 +171,25 @@ export function settleJob(card: JobCardProps, now = new Date()): void {
 }
 
 const LEAD = '(?:(?:yes|yeah|yep|yup|ok|okay|sure|please|and|so|then|now|just|no|nope|nah|sorry|actually|wait|oh|oops|um|uh|well|right|great|da vinci|(?:can|could|would|will) you|i want to|i would like to|i\'d like to|let\'s)[, ]+)*'
-const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card|price(?: change)?|stock(?: change| move)?|move|transfer|draft(?: order)?|change|request))'
+const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card|price(?: change)?|stock(?: change| move)?|move|transfer|draft(?: order)?|text(?: message)?|sms|tags?|export|download|file|pause|change|request))'
 const IT = `(?: ${CARD})?`
 const END = '(?:[, ]+(?:please|now|then|again|thanks|thank you|for now|instead|(?:it\'s |that\'s )?(?:the )?wrong (?:one|order|orders|number)))*'
 const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${IT}|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead(?: and do it)?|for it)|proceed|(?:create|save|change) (?:it|the coupon|coupon|the price|the draft|it as a draft)|(?:press|click|tap|hit|push)(?: on)? (?:it|that|the (?:blue )?button|confirm|yes)|(?:(?:that|it|this)(?:'s| is| looks) |looks |sounds )(?:right|correct|good|fine|perfect))${END}$`)
 const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})${END}$`)
-const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put|move|change|set) (?:it|that|them|those|the price|the stock) back|un-?hide it|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)${END}$`)
+const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put|move|change|set) (?:it|that|them|those|the price|the stock) back|un-?hide it|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped|(?:resume|un-?pause|re-?start|re-?activate|activate|un-?tag)${IT}|(?:turn|switch|put|start) (?:it|that|them|those) (?:(?:back )?on|again|back on again))${END}$`)
+/** The verb of the card itself, said once more under it: "stop it" of a journey that waits to be paused is no "no". "Pause everything" asks for more. */
+const SAYS_ITS_VERB: Partial<Record<JobAct['kind'], RegExp>> = {
+  'pause-campaigns': new RegExp(`^(?!.*\\b(?:everything|all)\\b(?! of (?:them|these|those)))${LEAD}(?:(?:pause|stop|halt|hold|disable)${IT}|(?:turn|switch) (?:it|that|them) off|put (?:it|that|them) on hold)${END}$`),
+  'tag-contacts': new RegExp(`^${LEAD}(?:un-?)?tag${IT}${END}$`),
+  'export-contacts': new RegExp(`^${LEAD}(?:export|download)${IT}${END}$`),
+}
 
 /** The cards that wait for a press, by what they do. */
 export type JobKind = NonNullable<JobCardProps['undo']>['kind']
 /** The card a message names: "cancel the coupon" is never about the shipment beside it. */
 export const kindNamed = (text: string): JobKind | null =>
   /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : /\bprice\b/i.test(text) ? 'edit-product'
+    : /\b(?:text(?: message)?|sms)\b/i.test(text) ? 'new-text' : /\btags?\b/i.test(text) ? 'tag-contacts'
     : /\bdraft\b/i.test(text) ? 'new-draft' : /\btransfer\b|\b(?:the|that|this) move\b/i.test(text) ? 'move-stock' : /\bstock\b/i.test(text) ? 'change-stock' : null
 
 /** Whether a card is of the kind that was named: "the stock change" is said of a move as well. */
@@ -162,6 +208,7 @@ export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'but
   if (kind && !isOfKind(card, kind)) return null
   if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
   if (card.state !== 'open' || card.button?.does !== 'confirm') return null
+  if (SAYS_ITS_VERB[card.button.act.kind]?.test(said)) return 'press'
   if (DROPS.test(said)) return 'drop'
   if (PRESSES.test(said) || said === card.button.label.toLowerCase()) return 'press'
   // "Mark it as shipped" under the card that waits to do just that.

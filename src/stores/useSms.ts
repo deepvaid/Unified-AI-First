@@ -4,6 +4,8 @@ import { keepPerAccount } from '@/stores/marketingKeep'
 import { keepOwnRows } from '@/stores/ownRows'
 import { isSmsCampaign } from '@/marketing/storage'
 import { isEditable, isWaiting, sendProgress } from '@/marketing/campaignRules'
+import { localDateKey } from '@/utils/localDate'
+import { stampOf } from '@/utils/stamp'
 import { nextOccurrence } from '@/utils/sampleDates'
 
 export type SmsScheduleType = 'now' | 'scheduled'
@@ -29,6 +31,8 @@ export interface SmsCampaign {
   audience: string
   status: 'Sent' | 'Scheduled' | 'Sending' | 'Draft'
   sentDate: string | null
+  /** When it was last paused. */
+  changedAt?: number
   sent: number
   delivered: number
   clicks: number
@@ -147,6 +151,23 @@ export const useSmsStore = defineStore('sms', () => {
     return true
   }
 
+  /** Stops a scheduled text campaign: it is a draft again, with its schedule still filled in. */
+  function pauseSmsCampaign(id: number): void {
+    const campaign = getSmsCampaign(id)
+    if (campaign && isWaiting(campaign.status)) Object.assign(campaign, { status: 'Draft', sentDate: null, changedAt: Date.now() })
+  }
+  /** What is in it: another mark says that somebody has worked on it since. */
+  const smsStamp = (id: number): string | null => { const campaign = getSmsCampaign(id); return campaign ? stampOf(campaign) : null }
+  /** Puts one that was just paused back in line. False when it has changed since, or its day has passed. */
+  function resumeSmsCampaign(id: number, was: Pick<SmsCampaign, 'status' | 'sentDate'>): boolean {
+    const campaign = getSmsCampaign(id)
+    if (!campaign || campaign.status !== 'Draft' || !isWaiting(was.status) || (was.sentDate && was.sentDate < localDateKey(new Date()))) return false
+    // Its time came while it was paused: put back in line, it would go out at once.
+    if (campaign.scheduleDate && sendProgress({ status: was.status }, { date: campaign.scheduleDate, time: campaign.scheduleTime }, new Date())) return false
+    Object.assign(campaign, { status: was.status, sentDate: was.sentDate, changedAt: undefined })
+    return true
+  }
+
   function getSmsCampaign(id: number): SmsCampaign | undefined {
     return smsCampaigns.value.find(c => c.id === id)
   }
@@ -258,7 +279,7 @@ export const useSmsStore = defineStore('sms', () => {
 
   return {
     transactionalSms, smsCampaigns, transactionalEmails,
-    createSmsCampaign, updateSmsCampaign, getSmsCampaign, duplicateSmsCampaign, deleteSmsCampaigns, catchUp,
+    createSmsCampaign, updateSmsCampaign, pauseSmsCampaign, resumeSmsCampaign, smsStamp, getSmsCampaign, duplicateSmsCampaign, deleteSmsCampaigns, catchUp,
     createTransactionalSms, updateTransactionalSms, getTransactionalSms, duplicateTransactionalSms, deleteTransactionalSms,
     createTransactionalEmail, updateTransactionalEmail, getTransactionalEmail, duplicateTransactionalEmail, deleteTransactionalEmails,
   }

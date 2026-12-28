@@ -1,9 +1,9 @@
 /**
- * Twelve things a merchant does with Da Vinci, start to finish, each by voice, by typing and by keyboard, at
+ * Thirteen things a merchant does with Da Vinci, start to finish, each by voice, by typing and by keyboard, at
  * three sizes, in light and dark. "By voice" asks aloud; what must be pressed (a name, Open, Apply, Save) is pressed.
  *   --flow=create     one of them         --by=voice | typing | keys
  *   --size=phone      --theme=dark        default: typing, desktop, light
- *   --all             every combination (216 walks, some minutes)
+ *   --all             every combination (234 walks, some minutes)
  *   --shots           a picture at the end of every walk, also of those that went well
  */
 import { arg } from '../lib.mjs'
@@ -159,6 +159,31 @@ const FLOWS = {
     await w.press(w.button('Open draft').last(), 'Open draft')
     await w.at('/orders/drafts/')
     await w.see(/Cabin Air Filter/)
+  } },
+  marketing: { async run(w) {
+    const look = () => store(w.page, 'campaigns', (s, _more, stores) => ({ journey: s.journeys.find((j) => j.id === 1).status, texts: stores.get('sms').smsCampaigns.length, gold: stores.get('contacts').contacts.filter((c) => c.tags.includes('Gold')).length }))
+    await visit(w.page, pathFor.page())
+    await w.openDrawer()
+    await w.expect('Pause the welcome journey', 'job', 'Welcome Series', '4,201')
+    const before = await look()
+    if (before.journey !== 'Active') w.wrong('the journey is paused before the button is pressed')
+    await w.press(w.button('Pause journey').last(), 'Pause journey')
+    await w.until(async () => (await look()).journey === 'Paused', 'the journey is not paused')
+    await w.page.waitForTimeout(800) // the second click of a double-click is no Undo
+    await w.press(w.button('Undo').last(), 'Undo')
+    await w.until(async () => (await look()).journey === 'Active', 'Undo does not start it again')
+    await w.expect('Compare my last two campaigns', 'job', 'Last Order Dates for Holiday Delivery', 'VIP Thank-You', '$58,121', '91.2%')
+    await w.expect('Draft a text message for my VIPs about the winter sale', 'job', 'Winter Sale', '312', 'STOP')
+    await w.press(w.button('Save as draft').last(), 'Save as draft')
+    await w.until(async () => (await look()).texts === before.texts + 1, 'the text is not saved')
+    await w.expect('Tag my VIPs as Gold', 'job', '312', 'Gold')
+    await w.press(w.button('Tag 312 contacts').last(), 'Tag 312 contacts')
+    await w.until(async () => (await look()).gold === before.gold + 312, 'the tag is not on them')
+    await w.expect('Export my lapsed buyers', 'job', '4,201')
+    await Promise.all([w.page.waitForEvent('download', { timeout: 8000 }).catch(() => w.wrong('no file is downloaded')), w.press(w.button('Download file').last(), 'Download file')])
+    await w.page.waitForTimeout(800)
+    await w.press(w.button('Open draft').last(), 'Open draft')
+    await w.at('/sms_campaigns/new')
   } },
   create: { async run(w) {
     await visit(w.page, pathFor.page())

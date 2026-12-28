@@ -7,8 +7,11 @@
 
 import { isoDate } from '../../segments/describedDates.ts'
 import { asksForToday } from '../shopQuestions.ts'
+import { sendAsked } from './campaigns.ts'
 import { goodsAnswered, goodsAsked, isGoods, numbersSaid, withoutUnsaid, type GoodsAsk } from './goods.ts'
+import { isMarketing, marketingAnswered, marketingAsked, withoutUnsaidWords, type MarketingAsk } from './marketing.ts'
 import { shipAsked, type ShipAsk } from './ship.ts'
+import { MONTHS, MONTH_NAME, SHORT_MONTH, WEEKDAYS, addDays, count, dayToCome } from './when.ts'
 import { plain } from './words.ts'
 
 /** Which order, as it was named: its number, the latest one, or a customer's (`latest`: the newest of theirs). */
@@ -20,6 +23,8 @@ export type JobAsk =
   | ShipAsk
   /** A price, a product's place in the store, stock, a draft order. */
   | GoodsAsk
+  /** Journeys, campaigns, text messages, tags and exports of contacts. */
+  | MarketingAsk
   | { job: 'find-order'; order: OrderNamed; also?: string[] }
   | {
       job: 'refund-order' | 'cancel-order'
@@ -50,8 +55,6 @@ export type JobAsk =
     }
 
 export type JobId = JobAsk['job']
-
-const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 // ── Which order ──────────────────────────────────────────────────────────────
 
@@ -240,62 +243,6 @@ const tidy = (left: string): string => {
 const NOT_AN_ITEM = /^(?:everything|amount|cost|price|balance|remaining|rest|paid|customer|buyer|shopper|person|again|asap|quickly|right|away|refund|order's)$/i
 
 // ── How long a coupon runs ───────────────────────────────────────────────────
-
-const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const MONTH_NAME = '(january|february|march|april|may|june|july|august|september|october|november|december)'
-const SHORT_MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
-const NUMBER: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 }
-const count = (word: string) => NUMBER[word] ?? Number(word)
-
-/** The next day a date to come means: "Sunday", "31 December", "Dec 31", "12/31", "tomorrow". Null when it is none. */
-export function dayToCome(text: string, now: Date): string | null {
-  const t = plain(text).toLowerCase()
-  if (/^today\b|^tonight\b/.test(t)) return isoDate(now)
-  if (/^tomorrow\b/.test(t)) return isoDate(addDays(now, 1))
-  if (/^(?:the )?end of (?:the |this )?week\b/.test(t)) return isoDate(addDays(now, (7 - now.getDay()) % 7))
-  const later = /^in (a|an|one|two|three|four|five|six|seven|ten|\d{1,3}) (day|week|month)s?\b/.exec(t)
-  if (later) return isoDate(later[2] === 'month' ? new Date(now.getFullYear(), now.getMonth() + count(later[1]!), now.getDate()) : addDays(now, count(later[1]!) * (later[2] === 'week' ? 7 : 1)))
-  const nth = /^(?:the )?(\d{1,2})(?:st|nd|rd|th)\b(?! (?:of )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/.exec(t)
-  if (nth) {
-    const date = new Date(now.getFullYear(), now.getMonth() + (Number(nth[1]) < now.getDate() ? 1 : 0), Number(nth[1]))
-    return date.getDate() === Number(nth[1]) ? isoDate(date) : null
-  }
-  if (/^(?:the )?end of (?:the |this )?month\b/.test(t)) return isoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0))
-  const endOf = new RegExp(`^(?:the )?end of (?:the month of )?${MONTH_NAME}\\b`).exec(t)
-  if (endOf) {
-    const at = MONTHS.indexOf(endOf[1]!.slice(0, 3))
-    return isoDate(new Date(now.getFullYear() + (at < now.getMonth() ? 1 : 0), at + 1, 0))
-  }
-  if (/^(?:the )?end of (?:the |this )?year\b/.test(t)) return isoDate(new Date(now.getFullYear(), 11, 31))
-  if (/^new year'?s'? eve\b/.test(t)) return isoDate(new Date(now.getFullYear(), 11, 31))
-  if (/^(?:the )?new year(?:'?s'?)?(?: day)?\b/.test(t)) return coming(0, 1, now)
-  if (/^christmas eve\b/.test(t)) return coming(11, 24, now)
-  if (/^christmas(?: day)?\b/.test(t)) return coming(11, 25, now)
-  const weekday = /^(?:next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(t)
-  if (weekday) return isoDate(addDays(now, (WEEKDAYS.indexOf(weekday[1]!) - now.getDay() + 7) % 7 || 7))
-  const iso = /^(20\d\d)-(\d\d)-(\d\d)\b/.exec(t)
-  if (iso) return real(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
-  const slashed = /^(\d{1,2})\/(\d{1,2})(?:\/(?:20)?(\d\d))?\b/.exec(t)
-  // The month first, as the app writes dates; 31/12 can only be the day first.
-  if (slashed && Number(slashed[1]) > 12) [slashed[1], slashed[2]] = [slashed[2]!, slashed[1]!]
-  if (slashed) return slashed[3] ? real(2000 + Number(slashed[3]), Number(slashed[1]) - 1, Number(slashed[2])) : coming(Number(slashed[1]) - 1, Number(slashed[2]), now)
-  const named = new RegExp(`^(?:(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${SHORT_MONTH})|(${SHORT_MONTH}) (\\d{1,2})(?:st|nd|rd|th)?(?!\\s?(?:%|percent|per cent)|[\\d.,]*\\d))(?:,? (20\\d\\d))?\\b`).exec(t)
-  if (!named) return null
-  const month = MONTHS.indexOf((named[2] ?? named[3])!.slice(0, 3))
-  const day = Number(named[1] ?? named[4])
-  if (month < 0) return null
-  return named[5] ? real(Number(named[5]), month, day) : coming(month, day, now)
-}
-function real(year: number, month: number, day: number): string | null {
-  const date = new Date(year, month, day)
-  return date.getMonth() === month && date.getDate() === day ? isoDate(date) : null
-}
-/** This year's, or next year's once it has passed. */
-function coming(month: number, day: number, now: Date): string | null {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return real(now.getFullYear() + (new Date(now.getFullYear(), month, day) < today ? 1 : 0), month, day)
-}
 
 const STARTS = /\b(?:from|starting(?: on| from)?|starts?(?: on)?|beginning(?: on)?)\s+(.{3,30})/gi
 /** "to" and "by" say other things too ("to give VIPs 20% off"): asked last. */
@@ -488,6 +435,8 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
   const t = plain(text)
   const coupon = couponAsked(t, now)
   if (coupon) return coupon
+  const marketing = marketingAsked(text, now)
+  if (marketing?.sure) return marketing.ask
   if (LOW_STOCK.test(t) && ASKS_LIST.test(t) && !OTHER_THING.test(t) && !NOT_STOCK.test(t) && !OF_WHICH.test(t.replace(LOW_STOCK, ' ').replace(ASKS_LIST, ' ')) && !/^(?:how (?:do|can|should)|what (?:should|can|do) (?:i|we))\b|\bof (?:those|these|them)\b/i.test(t)) return { job: 'low-stock' }
   const undo = undoAsked(t)
   if (undo) return undo
@@ -512,10 +461,10 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
 }
 
 /**
- * The job a request may ask for, when the shop has a product called that: "hide the Glide 350", "what does it cost?".
- * Asked only where nothing else answers, and the caller looks whether there is such a product.
+ * The job a request may ask for, when the shop has a product or a campaign called that: "hide the Glide 350", "what does it
+ * cost?", "pause the abandoned cart". Asked only where nothing else answers, and the caller looks whether there is one.
  */
-export const maybeJobAsked = (text: string): GoodsAsk | null => goodsAsked(text)?.ask ?? null
+export const maybeJobAsked = (text: string): GoodsAsk | MarketingAsk | null => goodsAsked(text)?.ask ?? marketingAsked(text, new Date())?.ask ?? sendAsked(text, new Date())
 
 const NAMES_A_DATE = /\d{1,2}[./-]\d{1,2}|\b(?:until|till|through|ends?|expires?|expiring|days?|weeks?|weekends?|months?|year|today|tonight|tomorrow|christmas|easter|black friday|cyber|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|bis|hasta|jusqu|woche|semana|semaine|heute|hoy|demain|morgen)\b/i
 /**
@@ -527,6 +476,7 @@ export function withoutInvented(text: string, { said, talk, facts }: { said: str
   const ask = jobAsked(text, now) ?? maybeJobAsked(text)
   if (!ask) return text
   if (isGoods(ask)) return withoutUnsaid(text, talk)
+  if (isMarketing(ask)) return withoutUnsaidWords(ask, text, said, talk)
   if (ask.job === 'new-coupon') {
     if (ask.off && !numbersSaid(said).has(ask.off.value)) return 'Create a coupon'
     const isDated = !!ask.ends || ask.starts !== isoDate(now)
@@ -685,6 +635,11 @@ export function answerJob(said: string, slot: string, answer: string, now: Date,
     // "Mark order 128874 as shipped", said to "Which product?": a job of its own.
     const other = jobAsked(answer, now)
     return other && !isGoods(other) ? null : goodsAnswered(said, slot, answer, of)
+  }
+  if (ask && isMarketing(ask)) {
+    // "20% off this weekend" is what a text says, and no price.
+    const other = slot === 'message' ? null : jobAsked(answer, now)
+    return other && !isMarketing(other) ? null : marketingAnswered(said, slot, answer, now, of)
   }
   const t = plain(answer).replace(/[?!.]+$/, '').replace(/^please,? |,? (?:please|thanks|thank you)$/gi, '')
   if (!ask || ABOUT_ONE.test(t)) return null

@@ -28,10 +28,10 @@ export interface OwnContact {
 }
 
 const DAY = 86_400_000
-const numberIn = (text: string) => Number(text.replace(/,/g, ''))
+export const numberIn = (text: string) => Number(text.replace(/,/g, ''))
 const daysAgo = (day: string, today: string) => Math.round((Date.parse(day) - Date.parse(today)) / -DAY)
 
-function amountFits(operator: string, amount: number, against: number): boolean {
+export function amountFits(operator: string, amount: number, against: number): boolean {
   switch (operator) {
     case 'Less Than': return amount < against
     case 'At Most': return amount <= against
@@ -43,7 +43,7 @@ function amountFits(operator: string, amount: number, against: number): boolean 
 }
 
 /** Whether a day is in the window a rule names: "In The Past" 60, "Before" 2026-12-01. */
-function dayFits(window: string, day: string, value: string, valueTo: string, today: string): boolean {
+export function dayFits(window: string, day: string, value: string, valueTo: string, today: string): boolean {
   const ago = daysAgo(day, today)
   switch (window) {
     case 'At Anytime': return true
@@ -125,7 +125,9 @@ function timesFit(c: StoredCriterion, times: number): boolean {
   }
 }
 
-function fits(c: StoredCriterion, contact: OwnContact, today: string): boolean {
+/** Whether a contact meets a condition. */
+export type Meets = (c: StoredCriterion, contact: OwnContact, today: string) => boolean
+export const fits: Meets = (c, contact, today) => {
   if (c.field === 'Lifetime Value') return amountFits(c.monetaryOperator, contact.orders.reduce((sum, order) => sum + order.total, 0), numberIn(c.monetaryValue))
   if (usesFrequency(c)) {
     // Orders are what such an account has on record. It has sent nothing, so no email or text was opened or clicked.
@@ -144,10 +146,13 @@ function fits(c: StoredCriterion, contact: OwnContact, today: string): boolean {
 const together = (all: boolean, checks: boolean[]) => (all ? checks.every(Boolean) : checks.some(Boolean))
 
 /** The contacts the segment's rules keep: every rule, or with `any` one of them. `today` is yyyy-mm-dd. */
-function matching(model: SegmentBuilderModel, contacts: OwnContact[], today: string, logic: SegmentMatchLogic): OwnContact[] {
+function matching(model: SegmentBuilderModel, contacts: OwnContact[], today: string, logic: SegmentMatchLogic, isMet: Meets): OwnContact[] {
   return contacts.filter((contact) => together(logic !== 'any', model.rules.map(({ connector, criteria }) =>
-    together(connector !== 'OR', criteria.map((c) => fits(c, contact, today))))))
+    together(connector !== 'OR', criteria.map((c) => isMet(c, contact, today))))))
 }
+
+/** Everyone who fits the rules, whatever they agreed to get: for a tag or a file, and never for a send. */
+export const whoFits = (model: SegmentBuilderModel, contacts: OwnContact[], today: string, isMet: Meets = fits): OwnContact[] => matching(model, contacts, today, 'all', isMet)
 
 /** A field of the drawer on the Segments page, as text. */
 function drawerField(field: string, contact: OwnContact): string {
@@ -166,12 +171,12 @@ function drawerFits({ field, operator, value }: SegmentCriterion, contact: OwnCo
   return operator === 'does not contain' || operator === 'is not equal' ? !found : found
 }
 
-/** Which of an account's contacts a segment holds, whichever builder it was made in. */
-export function contactsInOwnSegment(segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>, contacts: OwnContact[], today: string): OwnContact[] {
+/** Which of an account's contacts a segment holds, whichever builder it was made in. `isMet`: how a condition is looked up. */
+export function contactsInOwnSegment(segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>, contacts: OwnContact[], today: string, isMet: Meets = fits): OwnContact[] {
   const { matchLogic = 'all', rules = [], nextGen } = segment
   // Only subscribed contacts, unless the segment asks for everyone. Never one on the Do Not Email list.
   const audience = contacts.filter((contact) => !contact.doNotEmail && (nextGen?.includeAllActive || contact.subscribed))
-  if (nextGen) return matching(nextGen, audience, today, matchLogic)
+  if (nextGen) return matching(nextGen, audience, today, matchLogic, isMet)
   if (matchLogic === 'active') return audience
   return audience.filter((contact) => together(matchLogic !== 'any', rules.map(({ matchAll, criteria }) =>
     together(matchAll, criteria.map((c) => drawerFits(c, contact))))))

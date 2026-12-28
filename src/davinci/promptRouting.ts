@@ -16,6 +16,8 @@ import { isSignOff } from './phrases.ts'
 import { moneyAsked } from './moneyAsked.ts'
 import { STORE_MAKER_PLACE, matchPlaces, placesAsked } from './places.ts'
 import { jobAsked, maybeJobAsked, type JobAsk } from './jobs/ask.ts'
+import { sendAsked, type OneCampaignAsk } from './jobs/campaigns.ts'
+import { marketingAsked } from './jobs/marketing.ts'
 import { isGoods } from './jobs/goods.ts'
 import { NAMES_DATES, namesPeriod, withoutDates } from './revenuePeriod.ts'
 import { RANKS, beyondTotal } from './figureScope.ts'
@@ -75,6 +77,8 @@ const JOURNEY_TEMPLATE = /welcome series|abandoned cart (?:journey|flow|recovery
 const JOURNEY_GOAL = /\b(?:win[- ]?back|lapsed|stopped buying|re-?engage|dormant|abandoned carts?|cart abandon)/
 const REVIEW_VERB = /\b(?:review|analy[sz]e|check|audit|improve|optimi[sz]e|edit|fix|pause|delete|understand|explain|summari[sz]e|performance)\b/
 
+/** Something is done to a journey or its people that is there, whatever goal its name has: "stop the abandoned cart", "export my lapsed buyers". */
+const NOT_TO_MAKE = /^(?:please )?(?:stop|halt|suspend|disable|deactivate|end|kill|resume|restart|re-?activate|activate|export|download|tag|untag|label|remove|compare|make sure|(?:turn|switch|shut) (?:off|on|down))\b|\b(?:turn|switch) (?:\S+ ){1,6}(?:off|on)\b|\bon hold\b|\b(?:paused|stopped|(?:switched|turned) off)$|\bnot that one\b|\bthe same for\b/
 const REVIEW_QUESTION = /\b(?:was|were|did|how (?:good|well|is|are|many|big)|how's|performance|results|report|doing|any good)\b/
 const CAMPAIGN_A = /\b(?:run|send|create|launch|draft|set ?up|start|schedule|build|make|want|need|plan)\b[^.]*\b(?:campaign|promo|promotion|blast|newsletter)\b/
 const CAMPAIGN_B = /send .*(?:email|campaign)|email .*(?:blast|campaign)/
@@ -94,7 +98,8 @@ const isProductAsk = (t: string): boolean => !NOT_A_PRODUCT.test(t.replace(NAMED
 /** A product to ADD, not a text about one: "Add a product called Trail Lamp", and not "Write a product description for…". */
 export const asksForNewProduct = (text: string): boolean => {
   const t = prepare(text)
-  return classifyIntent(text) === 'product' && !/\bdescriptions?\b/.test(t)
+  // "Draft a text message for my VIPs about the new helmets" is a job of its own.
+  return classifyIntent(text) === 'product' && !/\bdescriptions?\b/.test(t) && !marketingAsked(text, new Date())?.sure
 }
 // "Draft an email announcing our new product" is email copy, not a product description.
 const NOT_PRODUCT_COPY = /\b(?:email|newsletter|campaign|sms|blog|post|announcement)\b/
@@ -180,7 +185,7 @@ export function classifyIntent(text: string): Exclude<DvIntentKind, 'job'> {
 
   // Journey CREATION only. Reviews, journeys named in quotes (already being built) and
   // questions ("What's my cart abandonment rate?") go to the advisor.
-  const asksToCreate = !/["“”]/.test(text) && !REVIEW_VERB.test(t) && !isQuestion(t)
+  const asksToCreate = !/["“”]/.test(text) && !REVIEW_VERB.test(t) && !NOT_TO_MAKE.test(t) && !isQuestion(t)
   if (asksToCreate && (JOURNEY_MAKE.test(t) || JOURNEY_TEMPLATE.test(t))) return 'journey'
 
   // "Was my last campaign any good?" and "How do I run a campaign?" are questions for the
@@ -259,6 +264,8 @@ export interface RouteContext {
   hasDashboard: boolean
   metrics: DashboardMetricDescriptor[]
   dashboardRange?: DashboardDatePreset
+  /** Whether the account has a campaign or a journey called that, which is not out yet. */
+  isWaiting?: (ask: OneCampaignAsk) => boolean
 }
 
 export type RouteDecision =
@@ -295,6 +302,10 @@ export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
   // "Show me the Sales Orders page", "open sales report": a page asked for as a page, whatever its name also means.
   const asPage = way === 'soft' && AS_A_PAGE.test(prepare(text))
   if ((way === 'hard' || asPage) && places.length) return { lane: 'navigate', places }
+
+  // "Send the spring collection campaign": the one that is there, before a new one is made.
+  const sent = ctx.isWaiting ? sendAsked(text, new Date()) : null
+  if (sent && ctx.isWaiting!(sent)) return { lane: 'job', ask: sent }
 
   const decision = answerHere(text, ctx)
   // "Hide the Glide 350", "what does it cost?": nothing else answers it, and the shop may have a product called that.

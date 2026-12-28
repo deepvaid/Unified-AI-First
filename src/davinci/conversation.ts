@@ -7,6 +7,20 @@ export interface HistoryMessage {
   text: string
 }
 
+/** The parts of a job's card that its answer does not repeat (src/davinci/jobs/card.ts). */
+interface CardShown {
+  compare?: { rows: Array<{ label: string; values: string[] }> }
+  button?: { act: { kind: string; input?: { message?: string } } }
+}
+/** What stands on the card: the words of a text message, the figures of two campaigns. "Make it shorter" is about them. */
+function onTheCard(message: HistoryMessage & { componentData?: Array<{ type: string; props: unknown }> }): string {
+  const cards = (message.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as { cards?: Array<{ type: string; props: CardShown }> }).cards ?? [] : []))
+  const card = cards.find(({ type }) => type === 'job')?.props
+  if (card?.compare) return ` (On the card: ${card.compare.rows.map(({ label, values }) => `${label} ${values.join(' and ')}`).join('; ')}.)`
+  const act = card?.button?.act
+  return act?.kind === 'new-text' && act.input?.message ? ` (The text on the card: “${act.input.message}”)` : ''
+}
+
 export interface HistoryTurn {
   role: 'user' | 'assistant'
   text: string
@@ -47,5 +61,5 @@ export function geminiHistory(messages: HistoryMessage[], excludeId: string | nu
     .filter((message, index) => message.id !== excludeId && !(at !== -1 && index > at && message.role === 'user'))
     .filter((message) => message.text.trim().length > 0)
     .slice(-limit)
-    .map((message) => ({ role: message.role, text: message.text }))
+    .map((message) => ({ role: message.role, text: `${message.text}${message.role === 'assistant' ? onTheCard(message) : ''}` }))
 }

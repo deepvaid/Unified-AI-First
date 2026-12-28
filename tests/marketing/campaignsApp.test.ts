@@ -173,6 +173,29 @@ test('a scheduled campaign can be paused, and changing it takes it off its date'
   assert.equal(campaigns.getCampaign(1)!.status, 'Sent')
 })
 
+test('a paused campaign can go back to the date it had, and never goes out by it', () => {
+  memory.clear()
+  const { campaigns, sms } = open()
+  const id = campaigns.createCampaign(input(), true)
+  const { status, sentDate } = campaigns.getCampaign(id)!
+  campaigns.pauseCampaign(id)
+  assert.equal(campaigns.resumeCampaign(id, { status, sentDate }), true)
+  assert.deepEqual([campaigns.getCampaign(id)!.status, campaigns.getCampaign(id)!.sentDate], [status, sentDate])
+  assert.equal(campaigns.resumeCampaign(id, { status, sentDate }), false, 'it was not paused')
+  // Its time came while it was paused.
+  campaigns.pauseCampaign(id)
+  campaigns.getCampaign(id)!.config!.scheduleDate = '2020-01-04'
+  assert.equal(campaigns.resumeCampaign(id, { status, sentDate }), false)
+  assert.equal(campaigns.getCampaign(id)!.status, 'Draft')
+  const text = sms.smsCampaigns.find((c) => c.status === 'Scheduled')!
+  const was = { status: text.status, sentDate: text.sentDate }
+  sms.pauseSmsCampaign(text.id)
+  assert.equal(text.status, 'Draft')
+  assert.equal(sms.resumeSmsCampaign(text.id, { ...was, sentDate: '2020-01-04' }), false)
+  assert.equal(sms.resumeSmsCampaign(text.id, was), true)
+  assert.deepEqual({ status: text.status, sentDate: text.sentDate }, was)
+})
+
 test('a copied campaign opens under its own name', () => {
   memory.clear()
   const { campaigns } = open()

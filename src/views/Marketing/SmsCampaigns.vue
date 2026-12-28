@@ -12,8 +12,10 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { formatRate, smsRates } from '@/marketing/campaignRates'
+import { isWaiting } from '@/marketing/campaignRules'
 import { smsBody } from '@/marketing/smsLength'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
 const router = useRouter()
@@ -54,6 +56,12 @@ function openCompose() {
 
 function editCampaign(id: number) {
   router.push({ name: 'CreateSmsCampaign', params: { accountId: route.params.accountId }, query: { id } })
+}
+
+const toast = useToast()
+function pauseCampaign(id: number, name: string) {
+  store.pauseSmsCampaign(id)
+  toast.success('It is a draft again and won’t send until you schedule it.', { title: `“${name}” is paused` })
 }
 
 // Delete (row + bulk not needed here — legacy list has no multi-select)
@@ -148,6 +156,7 @@ function confirmDelete() {
           <div class="d-flex justify-end pr-2 gap-1">
             <MpRowActionsMenu :ariaLabel="`Actions for ${item.name}`">
               <MpMenuItem v-if="item.status === 'Draft'" title="Edit" icon="pencil" @click="editCampaign(item.id)" />
+              <MpMenuItem v-if="isWaiting(item.status)" title="Pause" icon="circle-pause" @click="pauseCampaign(item.id, item.name)" />
               <MpMenuItem title="Duplicate" icon="copy" @click="store.duplicateSmsCampaign(item.id)" />
               <v-divider class="my-1" />
               <MpMenuItem title="Delete" icon="trash-2" danger @click="deleteTarget = { id: item.id, name: item.name }" />

@@ -36,6 +36,8 @@ async function drawer(page, on = pathFor.page()) {
 }
 const press = (page, name, scope = '.copilot-drawer') => page.locator(scope).getByRole('button', { name }).last().click()
 const settle = (page, ms = 500) => page.waitForTimeout(ms)
+/** To another page inside the app, as a link does: the conversation comes along. */
+const go = async (page, path) => { await page.evaluate((to) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(to), path); await page.waitForTimeout(1200) }
 const enter = async (page, box, text) => { await page.fill(box, text); await page.press(box, 'Enter') }
 
 /** Orders still to send, the newest first. */
@@ -585,6 +587,147 @@ const CASES = {
     await page.locator('main').getByPlaceholder(/search/i).first().fill('Northside')
     await settle(page, 900)
     if (!(await page.locator('main tbody').innerText()).includes('Northside Tire & Brake')) bad('no draft of that business is found')
+  },
+  'marketing: a journey is paused on the button, its page says so, a refresh keeps it, and Undo starts it again': async (page, bad) => {
+    const status = () => store(page, 'campaigns', (s) => s.journeys.find((j) => j.id === 1).status)
+    const chat = page.locator('.davinci-copilot')
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Pause the welcome journey')
+    if ((await status()) !== 'Active') bad('it was paused before anyone pressed the button')
+    const card = await chat.locator('.dv-job-card').last().innerText()
+    for (const word of ['Welcome Series', '18,432', '4,201', 'Active']) if (!card.includes(word)) bad(`the card does not show ${word}`)
+    await chat.getByRole('button', { name: 'Pause journey' }).last().dblclick()
+    await settle(page)
+    if ((await status()) !== 'Paused') bad(`it is ${await status()}`)
+    await go(page, '/accounts/2000290/journeys')
+    if (!/Paused/.test(await page.locator('main tbody tr', { hasText: 'Welcome Series' }).first().innerText())) bad('its page does not say that it is paused')
+    await go(page, pathFor.full())
+    await page.reload()
+    await page.waitForSelector('.davinci-copilot .dv-job-card')
+    if ((await status()) !== 'Paused') bad('a refresh starts it again')
+    await chat.getByRole('button', { name: 'Undo' }).last().click({ timeout: 8000 })
+    await settle(page)
+    if ((await status()) !== 'Active') bad('Undo does not start it again')
+  },
+  'marketing: a paused campaign is a draft on its page, and Undo gives it its day back': async (page, bad) => {
+    const look = () => store(page, 'campaigns', (s) => { const c = s.campaigns.find((c) => /^Spring Collection/.test(c.name)); return `${c.status} ${c.sentDate}` })
+    await drawer(page)
+    const before = await look()
+    await ask(page, 'drawer', 'How is the spring collection campaign doing?')
+    await ask(page, 'drawer', 'pause it')
+    if ((await look()) !== before) bad('it changed before anyone pressed the button')
+    await press(page, 'Pause campaign')
+    await settle(page, 900)
+    if (!/^Draft/.test(await look())) bad(`it is ${await look()}`)
+    await press(page, 'Undo')
+    await settle(page)
+    if ((await look()) !== before) bad(`after Undo it is ${await look()}, and was ${before}`)
+  },
+  'marketing: side by side, each name opens its own report, with the same figures': async (page, bad) => {
+    for (const nth of [0, 1]) {
+      await drawer(page)
+      await ask(page, 'drawer', 'Compare my last two campaigns')
+      const table = page.locator('.copilot-drawer .dv-job-card__compare').last()
+      const name = (await table.getByRole('button').nth(nth).innerText()).replace(/^Open\s+/, '') // "Open" is for a screen reader
+      const told = await table.evaluate((el, n) => Object.fromEntries([...el.querySelectorAll('tbody tr')].map((row) => [row.querySelector('th').innerText, row.querySelectorAll('td')[n].childNodes[0].textContent])), nth)
+      await table.getByRole('button').nth(nth).click()
+      await page.waitForURL(/campaigns\/\d+\/report/, { timeout: 8000 })
+      await settle(page, 1500)
+      const report = await page.locator('main').innerText()
+      if (!report.includes(name)) bad(`${name} opens another report`)
+      for (const what of ['Sent', 'Opened', 'Clicked', 'Revenue']) if (!report.includes(told[what])) bad(`${name}: ${what} is ${told[what]} on the card, and not on its report`)
+    }
+  },
+  'marketing: the comparison fits the narrowest phone, and words stay whole': async (page, bad) => {
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await drawer(page)
+      await ask(page, 'drawer', 'compare the welcome and win-back journeys')
+      const wide = await page.locator('.copilot-drawer .dv-job-card').last().evaluate((el) => { const table = el.querySelector('table'); return { card: el.scrollWidth - el.clientWidth, table: Math.round(table.getBoundingClientRect().right - el.getBoundingClientRect().right) } })
+      if (wide.card > 0 || wide.table > 0) bad(`at ${width} the table is ${JSON.stringify(wide)} too wide`)
+    }
+  },
+  'marketing: a text is saved as a draft once, opens on its page as the card said, and is never sent': async (page, bad) => {
+    const texts = () => store(page, 'sms', (s) => s.smsCampaigns.map(({ id, status, audience, message, sent }) => ({ id, status, audience, message, sent })))
+    await drawer(page)
+    const before = await texts()
+    await ask(page, 'drawer', 'Draft a text message for my VIPs saying “We open at 9 on Saturday”')
+    if ((await texts()).length !== before.length) bad('it was saved before anyone pressed the button')
+    const to = (await page.locator('.copilot-drawer .dv-job-card').last().innerText()).match(/To\s+(.+?), ([\d,]+) contacts/)
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Save as draft' }).last().dblclick()
+    await settle(page)
+    const made = (await texts()).filter(({ id }) => !before.some((b) => b.id === id))
+    if (made.length !== 1) return bad(`${made.length} drafts were made`)
+    if (made[0].status !== 'Draft' || made[0].sent || made[0].audience !== to?.[1]) bad(`the card says ${to?.[0]} and the draft ${JSON.stringify(made[0])}`)
+    const { answers } = await ask(page, 'drawer', 'send it')
+    if (!/don’t send messages myself/.test(answers.map((m) => m.text).join(' '))) bad(`“send it”: ${answers.at(-1)?.text.slice(0, 90)}`)
+    if ((await texts()).find(({ id }) => id === made[0].id).status !== 'Draft') bad('it was sent')
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Open draft' }).last().click()
+    await page.waitForURL(/sms_campaigns\/new\?.*id=\d+/)
+    await settle(page, 1200)
+    if (!/We open at 9 on Saturday/.test(await page.evaluate(() => `${document.querySelector('main').innerText} ${[...document.querySelectorAll('main textarea, main input')].map((el) => el.value).join(' ')}`))) bad('its page does not have the words')
+  },
+  'marketing: a tag is on the contacts and in the list of tags, stays after a refresh, and Undo takes it off': async (page, bad) => {
+    const look = () => store(page, 'contacts', (s, _more, stores) => ({ on: s.contacts.filter((c) => c.tags.includes('Holiday 2026')).length, listed: stores.get('cdpEntities')?.tags.find((t) => t.name === 'Holiday 2026')?.count ?? null }))
+    const chat = page.locator('.davinci-copilot')
+    await visit(page, pathFor.full())
+    await ask(page, 'full', 'Tag my VIPs as Holiday 2026')
+    if ((await look()).on) bad('it was put on before anyone pressed the button')
+    const size = Number((await chat.locator('.dv-job-card').last().innerText()).match(/Contacts\s+([\d,]+)/)[1].replace(/,/g, ''))
+    await chat.getByRole('button', { name: `Tag ${size} contacts` }).last().dblclick()
+    await settle(page)
+    if ((await look()).on !== size) bad(`${(await look()).on} contacts have it, not ${size}`)
+    await chat.getByRole('button', { name: 'See them' }).last().click()
+    await page.waitForURL(/contacts\?tag=/)
+    await settle(page, 900)
+    if (!new RegExp(`\\b${size}\\b`).test(await page.locator('main').innerText())) bad(`“See them” does not list ${size}`) // a phone leaves the Tags column out
+    await go(page, '/accounts/2000290/tags')
+    await page.locator('main').getByPlaceholder(/search/i).first().fill('Holiday 2026')
+    await settle(page, 900)
+    if (!new RegExp(`Holiday 2026[^]*\\b${size}\\b`).test(await page.locator('main tbody').innerText())) bad('the Tags page does not count it')
+    await go(page, pathFor.full())
+    await page.reload()
+    await page.waitForSelector('.davinci-copilot .dv-job-card')
+    if ((await look()).on !== size) bad('a refresh takes it off')
+    await chat.getByRole('button', { name: 'Undo' }).last().click({ timeout: 8000 })
+    await settle(page)
+    const after = await look()
+    if (after.on || after.listed !== null) bad(`after Undo: ${JSON.stringify(after)}`)
+  },
+  'marketing: the file holds the contacts the card counted, and the page exports the same columns': async (page, bad) => {
+    await drawer(page)
+    await ask(page, 'drawer', 'Export my lapsed buyers')
+    const size = Number((await page.locator('.copilot-drawer .dv-job-card__big').last().innerText()).replace(/,/g, ''))
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.locator('.copilot-drawer').getByRole('button', { name: 'Download file' }).last().dblclick()])
+    const { readFile } = await import('node:fs/promises')
+    const lines = (await readFile(await file.path(), 'utf8')).split('\n')
+    if (lines.length - 1 !== size) bad(`${lines.length - 1} contacts are in the file, not ${size}`)
+    if (!/^First Name|Email/.test(lines[0])) bad(`it starts with ${lines[0].slice(0, 80)}`)
+    const said = await page.locator('.copilot-drawer .dv-job-card').last().innerText()
+    if (!said.includes(`Downloaded: ${size.toLocaleString('en-US')} contacts`)) bad('the card does not say what was downloaded')
+  },
+  'marketing: “yes” presses nothing, and what the press did is said aloud': async (page, bad) => {
+    const said = []
+    const status = () => store(page, 'campaigns', (s) => s.journeys.find((j) => j.id === 1).status)
+    page.on('request', (r) => { if (r.url().endsWith('/api/tts')) said.push(r.postDataJSON().text) })
+    await visit(page, pathFor.voice())
+    await until(() => listening(page), 12_000)
+    await ask(page, 'voice', 'Pause the welcome journey')
+    if (!said.some((line) => /4,201 people/.test(line))) bad(`who is in it is not said: ${said.at(-1)?.slice(0, 90)}`)
+    const { answers } = await ask(page, 'voice', 'yes, do it')
+    if (!/Press Pause journey/.test(answers.map((m) => m.text).join(' '))) bad(`“yes” was answered with ${answers.at(-1)?.text.slice(0, 80)}`)
+    if ((await status()) !== 'Active') bad('“yes” paused it')
+    await page.getByRole('button', { name: 'Pause journey' }).last().click()
+    if (!(await until(() => said.some((line) => /journey is paused/.test(line)), 6000))) bad(`said: ${said.map((line) => line.slice(0, 60)).join(' | ')}`)
+    if ((await status()) !== 'Paused') bad('the button did not pause it')
+  },
+  'marketing: a role that may not is told so, and gets no card': async (page, bad) => {
+    await drawer(page)
+    await store(page, 'rbac', (s) => { s.users.push({ ...s.users[1], id: 'counter', name: 'Cara Counter', roleIds: ['role-mcc-stock-counter'], status: 'active' }); s.currentUserId = 'counter' })
+    for (const said of ['Pause the welcome journey', 'Compare my last two campaigns', 'Draft a text message for my VIPs', 'Tag my VIPs as Gold', 'Export my lapsed buyers']) {
+      const { answers } = await ask(page, 'drawer', said)
+      if (!/your role can’t/i.test(answers.map((m) => m.text).join(' ')) || answers.some((m) => m.componentData?.some((c) => c.props.cards?.some((card) => card.type === 'job')))) bad(`“${said}”: ${answers.at(-1).text.slice(0, 90)}`)
+    }
   },
   'today: where nothing can be counted, nothing is called clear': async (page, bad) => {
     await drawer(page, pathFor.page('2000292'))

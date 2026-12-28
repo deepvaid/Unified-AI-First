@@ -21,7 +21,8 @@ A job Da Vinci does in the account ("Where is order 128785?", "Create a coupon, 
 - Nothing happens before the press, and a card in a conversation that is opened again cannot be confirmed.
 
 The rules are in \`src/davinci/jobs/\`; looking up and doing is \`src/composables/useDaVinciJobs.ts\`, with
-\`useDaVinciGoods.ts\` (prices, the store, stock) and \`useDaVinciDrafts.ts\` (draft orders).`,
+\`useDaVinciGoods.ts\` (prices, the store, stock), \`useDaVinciDrafts.ts\` (draft orders), \`useDaVinciCampaigns.ts\`
+(journeys, campaigns, text messages) and \`useDaVinciContacts.ts\` (tags, exports).`,
       },
     },
   },
@@ -233,6 +234,81 @@ export const DraftOrder: Story = {
     button: { label: 'Save as draft', does: 'confirm', act: { kind: 'new-draft', input: {} as never } },
     state: 'open',
   },
+}
+
+const pauseJourney: JobCardProps = {
+  title: 'Welcome Series — 5-Step Onboarding',
+  subtitle: 'Journey',
+  statuses: [{ status: 'Active', type: 'campaign' }],
+  rows: [{ label: 'Starts with', value: 'List Join' }, { label: 'Entered', value: '18,432' }, { label: 'Finished', value: '14,231' }, { label: 'Still in it', value: '4,201' }],
+  button: { label: 'Pause journey', does: 'confirm', act: { kind: 'pause-campaigns', of: [] } },
+  state: 'open',
+}
+
+/** Who is in it when it stops. Switching it on again happens on its own page, or with Undo. */
+export const PauseJourney: Story = {
+  render: stack({ DvJobCard }, [
+    { label: 'Before', args: pauseJourney },
+    { label: 'Done', args: { ...pauseJourney, state: 'done', statuses: [{ status: 'Paused', type: 'campaign' }], result: 'The journey is paused.', link: { label: 'Open journey', act: { kind: 'open-page', routeName: 'Journeys' } }, undo: { kind: 'pause-campaigns', day: '2026-12-28' } } },
+  ]),
+}
+
+const report = (id: string) => ({ kind: 'open-page' as const, routeName: 'CampaignReport' as const, params: { id } })
+/** Two campaigns with their report's own figures. The better one is bold, where one is better; each name opens its report. */
+export const SideBySide: Story = {
+  args: {
+    title: 'Side by side',
+    compare: {
+      columns: [
+        { title: 'Last Order Dates for Holiday Delivery', subtitle: 'Dec 16', act: report('106') },
+        { title: 'VIP Thank-You — First Look at the New Year', subtitle: 'Dec 10', act: report('105') },
+      ],
+      rows: [
+        { label: 'Sent', values: ['45,231', '312'] },
+        { label: 'Delivered', values: ['98.6%', '98.7%'] },
+        { label: 'Opened', values: ['45.4%', '91.2%'], best: 1 },
+        { label: 'Clicked', values: ['15.4%', '39.3%'], best: 1 },
+        { label: 'Unsubscribed', values: ['0.3%', '0.3%'] },
+        { label: 'Revenue', values: ['$58,121', '$9,840'], best: 0 },
+        { label: 'Per email', values: ['$1.30', '$31.95'], best: 1 },
+      ],
+    },
+    button: { label: 'Open campaign reports', does: 'open', act: { kind: 'open-page', routeName: 'EmailCampaigns' } },
+    state: 'open',
+  },
+}
+
+/** A text as it arrives on a phone. It is saved as a draft; sending stays on its own page. */
+export const TextMessage: Story = {
+  args: {
+    title: 'Winter Sale — VIP Members',
+    message: 'Scooter Village: Our Winter Sale is on. Take a look: 0.mpt1.co/x7Fh2 Text STOP to opt-out',
+    rows: [{ label: 'To', value: 'VIP Members, 312 contacts' }, { label: 'Length', value: '1 SMS, 89 of 160 characters' }],
+    button: { label: 'Save as draft', does: 'confirm', act: { kind: 'new-text', input: {} as never } },
+    state: 'open',
+  },
+}
+
+const vips = { of: 'segment' as const, id: 1, name: 'VIP Members' }
+/** How many contacts get the tag, or are in the file. The button says how many it changes. */
+export const Contacts: Story = {
+  render: stack({ DvJobCard }, [
+    {
+      label: 'A tag',
+      args: {
+        title: 'Tag contacts', subtitle: 'High-value customers · over $2,000', rows: [{ label: 'Tag', value: 'VIP' }, { label: 'Contacts', value: '460' }, { label: 'Have it already', value: '41' }],
+        button: { label: 'Tag 419 contacts', does: 'confirm', act: { kind: 'tag-contacts', who: vips, tag: 'VIP', on: true, count: 419 } }, state: 'open',
+      },
+    },
+    {
+      label: 'A file',
+      args: {
+        title: 'Export contacts', subtitle: 'Lapsed 90 Days', figure: { value: '4,201', note: 'contacts' },
+        rows: [{ label: 'File', value: 'lapsed-90-days-contacts.csv' }, { label: 'In it', value: 'Name, email, phone, status, tags, orders and what they spent' }],
+        button: { label: 'Download file', does: 'confirm', act: { kind: 'export-contacts', who: vips, count: 4201 } }, state: 'open',
+      },
+    },
+  ]),
 }
 
 /** Before the press, after it, taken back, and in a conversation opened again. */

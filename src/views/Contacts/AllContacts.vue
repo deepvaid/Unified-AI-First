@@ -6,7 +6,8 @@ import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Contact } from '@/stores/useContacts'
 import { useCdpEntitiesStore, type CdpField } from '@/stores/useCdpEntities'
-import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
+import { contactCsvColumns } from '@/utils/contactCsv'
+import { downloadCsv } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -42,23 +43,6 @@ const selected = ref<number[]>([])
 const { loading } = useInitialLoad()
 
 const listNames = computed(() => cdp.lists.map(l => l.name))
-
-// CSV export column definitions (shared by header Export + bulk Export)
-const contactCsvColumns: CsvColumn<Contact>[] = [
-  { title: 'First Name', value: 'firstName' },
-  { title: 'Last Name', value: 'lastName' },
-  { title: 'Email', value: 'email' },
-  { title: 'Phone', value: 'phone' },
-  { title: 'Company', value: (r) => r.company ?? '' },
-  { title: 'Location', value: 'location' },
-  { title: 'Status', value: 'status' },
-  { title: 'Score', value: 'score' },
-  { title: 'Tags', value: (r) => r.tags.join('; ') },
-  { title: 'Revenue', value: 'revenue' },
-  { title: 'Orders', value: 'orders' },
-  { title: 'Last Active', value: 'lastActive' },
-  { title: 'Created', value: 'createdAt' },
-]
 
 // Quick-Add drawer
 const addDrawer = ref(false)
@@ -241,17 +225,22 @@ const statusFilter = ref<string[]>([])
 
 // Filters — vocab aligned to store enum values
 const filters = ref({
+  tag: null as string | null,
   score: null as string | null,
   activity: null as string | null,
 })
+// "?tag=VIP": the contacts Da Vinci has just tagged. Asked for again while the page is open, it shows the next ones.
+watch(() => route.query.tag, (tag) => { if (typeof tag === 'string') filters.value.tag = tag }, { immediate: true })
 
-const filterOptions = {
+const filterOptions = computed(() => ({
+  tag: cdp.tags.map(({ name }) => name).sort((a, b) => a.localeCompare(b)),
   score: ['80–100 (Hot)', '50–79 (Warm)', '0–49 (Cold)'],
   activity: ['Last 7 days', 'Last 30 days', 'Last 90 days', 'Over 90 days'],
-}
+}))
 
 const filterLabels: Record<string, string> = {
   status: 'Status',
+  tag: 'Tag',
   score: 'Score',
   activity: 'Last Activity',
 }
@@ -275,6 +264,7 @@ const filteredContacts = computed(() => {
     if (term && ![`${c.firstName} ${c.lastName}`, c.email, c.company ?? '', c.status, ...c.tags]
       .some(v => v.toLowerCase().includes(term))) return false
     if (statusFilter.value.length && !statusFilter.value.includes(c.status)) return false
+    if (filters.value.tag && !c.tags.includes(filters.value.tag)) return false
     if (filters.value.score) {
       const s = c.score
       if (filters.value.score.startsWith('80') && s < 80) return false
@@ -304,7 +294,7 @@ function removeFilter(key: string) {
 
 function clearAllFilters() {
   statusFilter.value = []
-  filters.value = { score: null, activity: null }
+  filters.value = { tag: null, score: null, activity: null }
 }
 
 // Table

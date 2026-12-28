@@ -92,7 +92,8 @@ export function briefTurn(text: string, step: BriefStep): BriefTurn {
   const t = tidy(text)
   // "I'm done" where Da Vinci asked to be told so is no goodbye.
   if (step === 'readiness' && RECHECK.test(t)) return { kind: 'recheck' }
-  if (isFlowExit(text) || isSignOff(text)) return { kind: 'leave' }
+  // "Stop the campaign", said while one is being made: that one, and none that is out there.
+  if (isFlowExit(text) || isSignOff(text) || /^(?:please )?(?:stop|cancel|end|quit|abort|drop) (?:the|this|that|my) campaign(?: (?:setup|brief|draft))?$/.test(t)) return { kind: 'leave' }
   if (/^(?:(?:please|let's|you can|just)\s+)*skip\b/.test(t)) return { kind: 'skip' }
   if (SENDS_IT.test(t)) return { kind: 'send' }
   if (CHANGE_AUDIENCE.test(t) && step === 'readiness') return { kind: 'change-audience' }
