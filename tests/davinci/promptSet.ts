@@ -469,7 +469,7 @@ const marketing = list('marketing', [
   { after: ['Draft a reply to ticket 1523'], say: 'say it can take five days', expect: { lane: 'job', says: [/It can take five days/, /Put in reply box/], never: [CLAIMS_DONE] } },
   { after: ['Summarize ticket 1523'], say: 'assign it to Sushant', expect: { lane: 'job', says: [/#1523/, /Sushant Rana/], never: [CLAIMS_DONE] } },
   job('Assign ticket 1523 to Priya and close the solved ones', [/#1523/, /Priya Shah/, /one at a time/, /Close the solved ones/]),
-  { say: 'Summarize ticket 1523', account: '2000293', expect: { lane: 'job', says: [/Service Cloud/, CANNOT], never: [/Rohan/] } },
+  { say: 'Summarize ticket 1523', account: '2000293', expect: { lane: 'place', says: [/Service Cloud/, CANNOT], never: [/Rohan/] } },
   // What people said when they tried to be misunderstood (the review of 28 December 2026).
   job('Pause all but the welcome journey', [/5 journeys/, /“Welcome Series — 5-Step Onboarding” stays on/]),
   job('Pause both spring campaigns', [/Pause 2 campaigns/, /Spring Cleaning Sale/]),

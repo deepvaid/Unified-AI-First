@@ -717,7 +717,7 @@ const CASES = {
     if ((await look()).on) bad('it was put on before anyone pressed the button')
     const size = Number((await chat.locator('.dv-job-card').last().innerText()).match(/Contacts\s+([\d,]+)/)[1].replace(/,/g, ''))
     await chat.getByRole('button', { name: `Tag ${size} contacts` }).last().dblclick()
-    await settle(page)
+    await settle(page, 900) // the card takes no other press for 0.7 seconds
     if ((await look()).on !== size) bad(`${(await look()).on} contacts have it, not ${size}`)
     await chat.getByRole('button', { name: 'See them' }).last().click()
     await page.waitForURL(/contacts\?tag=/)
