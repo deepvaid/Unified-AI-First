@@ -89,6 +89,9 @@ const cards = computed(() => [
             <v-col cols="12" md="6">
               <MpOptionCard title="View transactions" description="Search and refund POS sales" icon="list" />
             </v-col>
+            <v-col cols="12" md="6">
+              <MpOptionCard title="Add register" description="Pair a new device to a store" icon="tablet" />
+            </v-col>
           </v-row>
         </DashCard>
       </v-col>

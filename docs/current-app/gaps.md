@@ -116,8 +116,10 @@ For LiquidSky, the "Missing components" list is the one to read.
   `specs/settings.md`, `store-admin.md`, `theme-builder.md`, `email-campaign-wizard.md` and
   `ab-campaign-wizard.md`. Not rebuilt: a store's setup progress page, Edit Code, Checkout Builder,
   five of six integrations, and twenty of the builder's twenty-four page types.
-- **Contact Search lists the top seven contacts** under its field (live: the field alone), and the
-  first seven rows of All Contacts are full records with order histories (product owner's ask).
+- **A dashboard widget tells what UAT's tells, no more and no less** (product owner, 28 Dec 2026, "for now"):
+  no top contacts on Marketing, no figures at the foot of a card where UAT has none. Commerce is not part of
+  this: UAT has no Commerce dashboard yet.
+- The first seven rows of All Contacts are full records with order histories (product owner's ask).
 - "DaVinci AI" was a label row on `2002172`. On `2000290` (18 Dec) it expands to Ask DaVinci
   and Chatbots. The commerce links remain separate on both accounts.
 - **Filter is in the table card's toolbar on every list** (product owner, 28 Dec 2026): it changes what the

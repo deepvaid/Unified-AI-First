@@ -82,7 +82,7 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
 
       <v-col cols="12" md="4">
         <DashCard title="Contact Search" info>
-          <ContactSearch />
+          <ContactSearch top-contacts />
         </DashCard>
       </v-col>
     </v-row>
