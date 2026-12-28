@@ -6109,3 +6109,28 @@ The second set of merchant jobs: a price, a product's place in the store, stock,
 - **The product's page and its wizard take over a change made beside them** (price, status, hidden): Save wrote the old one back.
 - **A draft keeps the business it is for** (`DraftOrder.companyId`): the list shows and finds it, and its order goes to that shop.
 
+## Da Vinci: marketing — 2026-12-28
+
+The third set of merchant jobs: journeys and campaigns, text messages, contacts.
+
+- **One reader per job** (`src/davinci/jobs/campaigns.ts`, `textMessage.ts`, `people.ts`), together in `marketing.ts`, in the shape of the
+  products' ones: each request can be written out in full and read the same way again (`…Said`), an open question holds it, and
+  "pause it", "compare it with the last one", "make it say …" change it (`marketingFollowOn`). What only the account can tell
+  ("pause the abandoned cart") is asked last (`fits`).
+- **Pausing says who is in it** and keeps what the campaign had: Undo gives it its day back, and is refused once that day has passed
+  or somebody changed it, so that nothing goes out by itself. A text campaign can be paused on its own page too, as an email could.
+- **Sending is never done here.** "Send the spring campaign", "launch the referral journey" open the one that is there (`sendAsked`,
+  `isWaiting` in the router's context); a new one is drafted only where there is none of that name.
+- **Two side by side** is a table with the report's own figures (`campaignRates.ts`), the better value in bold. More sent is not
+  better, and is not bold. When the two went to very different numbers of contacts, the answer says so.
+- **A text message** is drawn as it arrives (`MpChatBubble`), with its length and the opt-out line. The draft claims nothing that was
+  not said: no discount, no date. Its audiences and counts are the SMS page's own (`useTextAudiences.ts`).
+- **Who is in a segment of the demo company** (`src/segments/members.ts`): its sample segments state a size. Everyone in them fits the
+  rules, best spenders first, and they are exactly as many as stated, so a tag and a file hold the number the page shows.
+- **Tags put on many at once** are kept for the day (`src/segments/tagChanges.ts`, one bit per contact) and put on again after a reload,
+  since the demo company's contacts are made anew on every load. Undo takes the tag off exactly those who got it. The Tags page
+  counts them, and a new tag is listed there.
+- **An export** reads the people again on the press and is refused when their number has changed since the card. The columns are
+  All Contacts' own (`contactCsv.ts`). All Contacts takes `?search=`.
+- **"In a while"** means lapsed (90 days) wherever a segment is described; the words were dropped, which left everyone who never bought.
+- **The greeting no longer waits for the opening sound** when the connection stalls: it goes on after one second.

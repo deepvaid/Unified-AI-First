@@ -288,7 +288,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const check = `Check ${several ? 'them' : 'it'}, then press ${button.label}.`
     if (several) {
       const items: JobItem[] = allowed.map((thing) => ({ id: `${thing.kind}:${thing.id}`, title: thing.name, subtitle: [kindLine(thing), thing.day ? when(thing) : '', inside(thing) ? `${count(inside(thing))} still in it` : ''].filter(Boolean).join(' · '), statuses: [{ status: thing.status, type: 'campaign' }], act: pageOf(thing) }))
-      const what = allowed.every(({ kind }) => kind === 'journey') ? 'Nobody new starts them, and everyone in them waits where they are.' : allowed.every(({ kind }) => kind !== 'journey') ? 'They become drafts, and don’t go out until somebody schedules them again.' : 'Journeys stop where they are, and campaigns become drafts.'
+      const what = allowed.every(({ kind }) => kind === 'journey') ? 'Once paused, nobody new starts them, and everyone in them waits where they are.' : allowed.every(({ kind }) => kind !== 'journey') ? 'They become drafts, and don’t go out until somebody schedules them again.' : 'Journeys stop where they are, and campaigns become drafts.'
       return show([`I can pause ${several ? `these ${allowed.length}` : 'it'}.`, what, ...notes, check].join(' '), { title: `${allowed.length} to pause`, items, button, state: 'open' }, {
         speech: [`I can pause ${allowed.length <= SHOWN ? listed(allowed.map(({ name }) => name)) : `these ${allowed.length}`}.`, ...notes, check].join(' '),
         about: `Pause ${allowed.length} ${noun}`,
@@ -297,7 +297,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const thing = first!
     const stay = inside(thing)
     const what = thing.kind === 'journey'
-      ? `Nobody new starts ${quoted(thing.name)}${stay ? `, and the ${plural(stay, 'person', 'people')} who ${stay === 1 ? 'has' : 'have'} not finished it ${stay === 1 ? 'waits' : 'wait'} where they are` : ''}.`
+      ? `Once it is paused, nobody new starts ${quoted(thing.name)}${stay ? `, and the ${plural(stay, 'person', 'people')} who ${stay === 1 ? 'has' : 'have'} not finished it ${stay === 1 ? 'waits' : 'wait'} where they are` : ''}.`
       : `${quoted(thing.name)} won’t go out${thing.day ? ` on ${day(thing.day)}` : ''}. It becomes a draft and keeps what is in it.`
     const card: JobCardProps = {
       title: thing.name, subtitle: kindLine(thing), statuses: [{ status: thing.status, type: 'campaign' }],

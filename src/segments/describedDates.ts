@@ -85,6 +85,8 @@ const FORMS: [string, Read][] = [
     return /^an?$/.test(amount!) && !lead && !last && !compared ? UNSAID : past
   }],
   [`(?:\\b(?:in|within|over|during|for) )?\\b(?:the )?(?:this|last|past|previous|current) (week|month|quarter|year)\\b`, (m) => inThePast(UNIT_DAYS[m[1]!]!)],
+  // "Haven't bought in a while": as long as it takes to be lapsed. The words were dropped, and that was everyone who never bought.
+  ['\\b(?:in|for) (?:a (?:(?:very )?long |good )?(?:while|time)|ages|some time)\\b', () => inThePast(90)],
   ['\\btoday\\b', () => ({ recency: 'Today', value: '' })],
   ['\\byesterday\\b', (_, today) => ({ recency: 'On', value: isoDate(dayBeside(today, -1)) })],
 ]

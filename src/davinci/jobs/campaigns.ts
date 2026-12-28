@@ -159,7 +159,7 @@ export const nameParts = (name: string): string[] => name.split(/\s*,\s*(?:and\s
 // ── Pausing, and putting on again ────────────────────────────────────────────
 
 const PAUSES = /^(?:pause|stop|halt|suspend|freeze|disable|deactivate|switch off|turn off|shut (?:off|down)|hold(?: off(?: on)?)?)\s+(.+)$/i
-const PAUSES_AROUND = /^(?:(?:put|place)\s+(.+?)\s+on (?:hold|pause|ice)|(?:turn|switch|shut)\s+(.+?)\s+off)\b\s*(.*)$/i
+const PAUSES_AROUND = /^(?:(?:put|place)\s+(.+?)\s+on (?:hold|pause|ice)|(?:turn|switch|shut)\s+(.+?)\s+off|take\s+(.+?)\s+(?:off (?:the )?air|offline|down))\b\s*(.*)$/i
 /** Said of a campaign, it is not sent. Of an order, a plan or a booking it is another thing. */
 const CALLS_OFF = /^(?:cancel|call off|unschedule|un-schedule|abort)\s+(.+)$/i
 const RESUMES = /^(?:resume|un-?pause|re-?start|re-?activate|activate|re-?enable|enable|turn on|switch on|turn back on)\s+(.+)$/i
@@ -169,10 +169,11 @@ function stateAsked(t: string, now: Date): CampaignRead | null {
   const around = PAUSES_AROUND.exec(t)
   const plainly = PAUSES.exec(t)?.[1]?.replace(/^(?:sending|running)(?: out)?\s+/i, '')
   const calledOff = CALLS_OFF.exec(t)?.[1]
-  const pauses = around ? [around[1] ?? around[2], around[3]].filter(Boolean).join(' ') : plainly ?? calledOff
+  const pauses = around ? [around[1] ?? around[2] ?? around[3], around[4]].filter(Boolean).join(' ') : plainly ?? calledOff
   if (pauses) {
     const thing = thingsSaid(pauses, now)
-    if (!thing || (calledOff && !thing.kind)) return null
+    // "Take the Glide 350 offline" is about a product.
+    if (!thing || ((calledOff || around?.[3]) && !thing.kind)) return null
     // "Turn off emails", "stop the texts": which ones, and to whom, is not said.
     if ((thing.kind === 'email' || thing.kind === 'text') && !thing.which.length && !/\bcampaigns?|\bblasts?|\bnewsletters?/i.test(pauses)) return null
     return { ask: { job: 'pause-campaign', ...thing }, sure: thing.kind !== null || !!thing.all }
@@ -230,7 +231,9 @@ const NOT_THESE = /\b(?:revenue|sales|turnover|profit|orders?|months?|weeks?|yea
 const BETWEEN = String.raw`(?:with|to|against|vs\.?|versus|next to)`
 
 function compareAsked(t: string, now: Date): CampaignRead | null {
-  const few = COMPARES.test(t) ? LAST_FEW.exec(t.replace(/\s+(?:compare|side by side|next to each other|stack up)$/i, '')) : null
+  // "Which of my two latest mailings went better?"
+  const which = /^which (?:one )?of\s+(.+?)\s+(?:went|did|was|worked|performed|sold|got|had|made|brought in|has done|is doing)\b.*\b(?:better|best|worse|worst|more|most)\b/i.exec(t)?.[1]
+  const few = which ? LAST_FEW.exec(which) : COMPARES.test(t) ? LAST_FEW.exec(t.replace(/\s+(?:compare|side by side|next to each other|stack up)$/i, '')) : null
   if (few) {
     const noun = [...few[3]!.matchAll(NOUN)][0]
     if (!noun || noun.index !== 0 || few[3]!.slice(noun[0].length).trim()) return null
@@ -263,15 +266,15 @@ function compareAsked(t: string, now: Date): CampaignRead | null {
   if (!sides) return null
   const nouns = [...still.matchAll(NOUN)].map(kindOf)
   if (!nouns.length && NOT_THESE.test(still)) return null
-  const which = sides.map((side) => {
+  const both = sides.map((side) => {
     const [noun] = [...side.matchAll(NOUN)]
     const name = (noun ? `${side.slice(0, noun.index)} ${side.slice(noun.index + noun[0].length)}` : side).replace(/\s+/g, ' ').trim()
     return named(name, back, now, 'journey')
   })
-  if (which.some((entry) => !entry) || which.some((entry) => entry!.by === 'name' && entry!.name.split(' ').length > 12)) return null
+  if (both.some((entry) => !entry) || both.some((entry) => entry!.by === 'name' && entry!.name.split(' ').length > 12)) return null
   const kind: CampaignKind = nouns.includes('journey') ? 'journey' : nouns.includes('text') ? 'text' : 'email'
   // A figure beside them ("compare revenue from Halloween and Veterans Day") is in the card anyway.
-  const clean = which.map((entry): CampaignNamed => (entry!.by === 'name' && !entry!.exact ? { by: 'name', name: entry!.name.replace(/^(?:the )?(?:revenue|results|performance|figures|open rates?|numbers) (?:of|from|for) (?:the |my )?/i, '') } : entry!))
+  const clean = both.map((entry): CampaignNamed => (entry!.by === 'name' && !entry!.exact ? { by: 'name', name: entry!.name.replace(/^(?:the )?(?:revenue|results|performance|figures|open rates?|numbers) (?:of|from|for) (?:the |my )?/i, '') } : entry!))
   return { ask: { job: 'compare-campaigns', kind, which: clean }, sure: nouns.length > 0 }
 }
 

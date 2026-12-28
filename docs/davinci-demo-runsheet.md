@@ -46,6 +46,11 @@ Say these in order. Each one is answered from the account's own data.
 | "Put the Glide 350 at $429" | The new price beside the old one, and where it is sold. Nothing changes until you press **Change price**; **Undo** takes it back. |
 | "Move 10 Glide 350 from Florida to Texas" | Both warehouses before and after. **Move 10 units** does it, and Inventory › Movements says "Da Vinci for" you. |
 | "Make a draft order for Northside Tire with 4 cabin air filters" | A draft for that business at its Wholesale price (25% less). **Save as draft** keeps it in Draft Orders. Nothing is sent. |
+| "Pause the welcome journey" | The journey, and the 4,201 people who are still in it. Nothing changes until you press **Pause journey**; **Undo** starts it again. |
+| "Compare my last two campaigns" | Both side by side with their report's own figures, the better one in bold. Each name opens its report. |
+| "Draft a text message for my VIPs about the winter sale" | The text as it arrives on a phone, for 312 contacts. **Save as draft** keeps it in SMS Campaigns. Nothing is sent. |
+| "Tag my VIPs as Holiday 2026" | 312 contacts and the new tag. **Tag 312 contacts** puts it on, **See them** lists them, **Undo** takes it off. |
+| "Export my lapsed buyers" | 4,201 contacts. **Download file** saves them as a CSV on your computer. |
 | "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
@@ -125,6 +130,8 @@ whether or not the browser is holding sound back:
   the day, in that browser; the next day the sample orders start again. More than ten at once are marked in Sales Orders.
 - Prices, hidden products and draft orders of the demo shop also last for the day in that browser. Stock that is moved, and
   everything in a demo store (Vitaheal, Torqline and the others), stays until it is changed back or the store is restored.
+- A journey or a campaign that is paused stays paused in that browser, and a text stays in SMS Campaigns, until you press
+  **Undo**. A tag put on many contacts lasts for the day.
 - One product at a time: "raise all prices by 10%" and "until Sunday" are not done, and Da Vinci says so.
 - After a rehearsal, press **Undo** on the card, so that the same orders can be marked again in the demo. It works for the rest
   of the day, also after a refresh.

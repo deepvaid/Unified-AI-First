@@ -184,18 +184,17 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
         quickReplies: some.map((person) => chip(person.name.split(', ').pop()!, peopleSaid(ask, callOf(person, null)), 'user')),
       }))
     }
-    const { who, note } = found
+    const { who } = found
     const ids = idsOf(who)
+    const note = found.note ?? estimated(shown, ids)
     if (!ids.length) return say(`Nobody is in ${quoted(who.name)} yet.`)
     const call = callOf(who, said)
     return tags ? tagCard(ask, who, ids, call, note) : exportCard(who, ids, call, note)
   }
 
-  /** Beside how many they are: what the merchant may not expect. */
-  function noteOn(who: Audience, ids: number[], note?: string): string[] {
-    const said = who.of === 'rules' && who.most !== Number.MAX_SAFE_INTEGER && ids.length < who.most ? [`${contactsIn(ids.length)} fit it today.`] : []
-    return [...(note ? [note] : []), ...said]
-  }
+  /** The segment just drafted held an estimate, and these are the ones who fit it. */
+  const estimated = (shown: Audience | null, ids: number[]): string | undefined =>
+    shown?.of === 'rules' && shown.most !== Number.MAX_SAFE_INTEGER && ids.length < shown.most ? `The segment said about ${count(shown.most)}: ${contactsIn(ids.length)} fit it today.` : undefined
   const nameOf = (who: Audience) => (who.of === 'person' ? who.name.split(', ')[0]! : who.name)
   /** Those who no longer want email are among them: said, where the audience was not asked for by its status. */
   function unsubscribedIn(who: Audience, ids: number[]): number {
@@ -209,7 +208,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const file = `${fileOf(nameOf(who))}.csv`
     const away = unsubscribedIn(who, ids)
     const size = contactsIn(ids.length)
-    return show([who.of === 'person' ? `This is ${nameOf(who)} alone.` : `${quoted(nameOf(who))} has ${size}.`, ...noteOn(who, ids, note), 'Check it, then press Download file. It holds names, emails and phone numbers, so keep it safe.'].join(' '), {
+    return show([who.of === 'person' ? `This is ${nameOf(who)} alone.` : `${quoted(nameOf(who))} has ${size}.`, ...(note ? [note] : []), 'Check it, then press Download file. It holds names, emails and phone numbers, so keep it safe.'].join(' '), {
       title: 'Export contacts', subtitle: nameOf(who),
       figure: { value: count(ids.length), note: ids.length === 1 ? 'contact' : 'contacts' },
       rows: [
@@ -254,7 +253,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const button: JobCardProps['button'] = { label: `${ask.remove ? 'Untag' : 'Tag'} ${contactsIn(changes)}`, does: 'confirm', act: { kind: 'tag-contacts', who, tag, on: !ask.remove, count: changes, ...(known ? {} : { isNew: true as const }) } }
     const what = ask.remove ? `The tag ${quoted(tag)} comes off ${one ? name : `the ${contactsIn(changes)} in ${quoted(name)} who have it`}.`
       : `${one ? name : `The ${contactsIn(ids.length)} in ${quoted(name)}`} ${one ? 'gets' : 'get'} the tag ${quoted(tag)}${known ? '' : ', a new one'}.${have ? ` ${count(have)} ${have === 1 ? 'has' : 'have'} it already.` : ''}`
-    return show([what, ...noteOn(who, ids, note), `Check it, then press ${button.label}.`].join(' '), {
+    return show([what, ...(note ? [note] : []), `Check it, then press ${button.label}.`].join(' '), {
       title: ask.remove ? 'Take a tag off' : 'Tag contacts', subtitle: name,
       rows: [
         { label: 'Tag', value: known ? tag : `${tag} (new)` },
