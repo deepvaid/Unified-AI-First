@@ -1,0 +1,291 @@
+// Journeys, campaigns, texts and contacts as the app runs them (src/composables/useDaVinciCampaigns.ts and
+// useDaVinciContacts.ts): asking changes nothing, the button does what the card says, Undo takes back exactly that and never
+// what somebody changed since, the figures are the reports' own, and a role or a plan that may not is told so.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { as, memory, nextTick, open, type App } from './shopApp.ts'
+
+const { clickRate, formatRate, openRate } = await import('@/marketing/campaignRates')
+const { useTextAudiences } = await import('@/composables/useTextAudiences')
+
+const WELCOME = 1
+const SPRING = 'Spring Collection Preview — First Look'
+/** The day after today's end, for what is kept for a day only. */
+const YESTERDAY = '2020-01-01'
+
+/** Everything these jobs can change. */
+const state = ({ campaigns, sms, contacts, cdp }: App) => JSON.stringify([campaigns.journeys, campaigns.campaigns, sms.smsCampaigns, contacts.tagChanges, cdp.tags])
+const journey = ({ campaigns }: App, id: number) => campaigns.journeys.find((entry) => entry.id === id)!
+const campaign = ({ campaigns }: App, name: string) => campaigns.campaigns.find((entry) => entry.name === name)!
+const withTag = ({ contacts }: App, tag: string) => contacts.contacts.filter(({ tags }) => tags.includes(tag)).map(({ id }) => id)
+/** A card from the conversation the browser kept, after a reload. */
+const kept = <T extends { held?: unknown }>(answer: T): T => ({ ...answer, held: JSON.parse(JSON.stringify(answer.held)) })
+const row = (answer: Awaited<ReturnType<App['say']>>, label: string) => answer.card.rows?.find((entry) => entry.label === label)?.value
+
+// ── Pausing ──────────────────────────────────────────────────────────────────
+
+test('a journey is paused by the press and not before, stays so after a reload, and Undo puts it on again', async () => {
+  const app = await open()
+  const before = state(app)
+  const answer = await app.say('Pause the welcome journey')
+  assert.equal(state(app), before, 'asking changes nothing')
+  const { name, enrolled, completed } = journey(app, WELCOME)
+  assert.equal(answer.card.title, name)
+  assert.equal(row(answer, 'Still in it'), (enrolled - completed).toLocaleString('en-US'))
+  assert.match(answer.text, /press Pause journey/)
+  assert.equal(await app.press(answer), null)
+  assert.deepEqual([journey(app, WELCOME).status, answer.card.state, answer.card.statuses], ['Paused', 'done', [{ status: 'Paused', type: 'campaign' }]])
+  assert.deepEqual(app.campaigns.journeys.filter(({ status }) => status === 'Paused').length, JSON.parse(before)[0].filter(({ status }: { status: string }) => status === 'Paused').length + 1, 'and no other')
+  await nextTick()
+  const later = await open({ keep: true })
+  assert.equal(journey(later, WELCOME).status, 'Paused')
+  assert.equal(await later.press(kept(answer), 'undo'), null)
+  assert.equal(journey(later, WELCOME).status, 'Active')
+})
+
+test('a scheduled campaign becomes a draft, and Undo gives it its day back', async () => {
+  const app = await open()
+  const { sentDate } = campaign(app, SPRING)
+  const before = state(app)
+  const answer = await app.say('Pause the spring collection campaign')
+  assert.equal(state(app), before)
+  assert.match(answer.text, /draft/)
+  await app.press(answer)
+  assert.deepEqual([campaign(app, SPRING).status, answer.card.result], ['Draft', 'It is a draft again and won’t go out.'])
+  await app.press(answer, 'undo')
+  assert.deepEqual([campaign(app, SPRING).status, campaign(app, SPRING).sentDate, answer.card.state], ['Scheduled', sentDate, 'undone'])
+  assert.equal(state(app), before, 'as it was')
+})
+
+test('all that are scheduled, emails and texts, in one press; one that has gone out meanwhile is left', async () => {
+  const app = await open()
+  const waiting = [...app.campaigns.campaigns, ...app.sms.smsCampaigns].filter(({ status }) => status === 'Scheduled').map(({ name }) => name)
+  const answer = await app.say('Pause all scheduled campaigns')
+  assert.deepEqual(answer.card.items!.map(({ title }) => title).sort(), [...waiting].sort())
+  campaign(app, SPRING).status = 'Sent'
+  await app.press(answer)
+  assert.match(answer.card.result!, new RegExp(`^${waiting.length - 1} are paused\\. “${SPRING}” went out`))
+  assert.equal(campaign(app, SPRING).status, 'Sent')
+  assert.ok(![...app.campaigns.campaigns, ...app.sms.smsCampaigns].some(({ status }) => status === 'Scheduled'))
+  await app.press(answer, 'undo')
+  assert.deepEqual([...app.campaigns.campaigns, ...app.sms.smsCampaigns].filter(({ status }) => status === 'Scheduled').map(({ name }) => name), waiting.filter((name) => name !== SPRING))
+})
+
+test('Undo never sends: not once the day has passed, and not over a change made since', async () => {
+  const app = await open()
+  const late = await app.say('Pause the spring collection campaign')
+  await app.press(late)
+  const act = late.card.button!.act as { of: Array<{ was: { sentDate: string | null } }> }
+  act.of[0]!.was.sentDate = YESTERDAY
+  assert.ok(await app.press(late, 'undo'))
+  assert.equal(campaign(app, SPRING).status, 'Draft')
+  const changed = await app.say('Pause the welcome journey')
+  await app.press(changed)
+  app.campaigns.setJourneyStatus(WELCOME, 'Active')
+  assert.ok(await app.press(changed, 'undo'))
+  assert.equal(journey(app, WELCOME).status, 'Active')
+})
+
+test('what can’t be paused is said, and gets no button that would', async () => {
+  const app = await open()
+  for (const [said, why] of [
+    ['pause the black friday campaign', /nothing left to pause/], ['pause the referral journey', /is a draft, so nobody is in it/], ['pause the VIP upgrade journey', /is paused already/],
+    ['pause the abandoned cart campaign', /can’t be stopped any more/], ['pause the unicorn journey', /can’t find a journey called “unicorn”/], ['Pause the welcome journey until Monday', /until Monday/],
+  ] as const) {
+    const answer = await app.say(said)
+    assert.match(answer.text, why, said)
+    if (!/until/.test(said)) assert.notEqual(answer.card?.button?.does, 'confirm', said)
+  }
+})
+
+test('sending and switching on happen on their own page', async () => {
+  const app = await open()
+  const before = state(app)
+  for (const [said, opens] of [['Send the Spring Collection campaign now', 'Open campaign'], ['launch the referral journey', 'Open journey'], ['Resume the VIP Upgrade journey', 'Open journey'], ['send the customer feedback survey', 'Open draft']] as const) {
+    const answer = await app.say(said)
+    assert.deepEqual([answer.lane, answer.card.button!.does, answer.card.button!.label], ['job', 'open', opens], said)
+  }
+  assert.equal(state(app), before)
+  // Where there is none of that name, a new one is drafted, as before.
+  assert.equal(app.plan('Run a Black Friday campaign').lane, 'intent')
+  assert.equal(app.plan('Launch the winter clearance campaign').lane, 'intent')
+})
+
+// ── Side by side ─────────────────────────────────────────────────────────────
+
+test('two campaigns side by side show their report’s own figures', async () => {
+  const app = await open()
+  const [last, before] = app.campaigns.campaigns.filter(({ status, metrics }) => status === 'Sent' && metrics.sent > 0).sort((a, b) => b.sentDate!.localeCompare(a.sentDate!))
+  const answer = await app.say('Compare my last two campaigns')
+  const { columns, rows } = answer.card.compare!
+  assert.deepEqual(columns.map(({ title }) => title), [last!.name, before!.name])
+  const of = (label: string) => rows.find((entry) => entry.label === label)!
+  assert.deepEqual(of('Sent').values, [last!, before!].map(({ metrics }) => metrics.sent.toLocaleString('en-US')))
+  assert.deepEqual(of('Opened').values, [last!, before!].map(({ metrics }) => formatRate(openRate(metrics))))
+  assert.deepEqual(of('Clicked').values, [last!, before!].map(({ metrics }) => formatRate(clickRate(metrics))))
+  assert.deepEqual(of('Revenue').values, [last!, before!].map(({ metrics }) => `$${Math.round(metrics.revenue).toLocaleString('en-US')}`))
+  assert.equal(of('Opened').best, openRate(last!.metrics) > openRate(before!.metrics) ? 0 : 1)
+  assert.equal(of('Sent').best, undefined, 'more sent is not better')
+  // Each head opens its own report.
+  assert.deepEqual(columns.map(({ act }) => act.kind === 'open-page' && act.params), [last!, before!].map(({ id }) => ({ id: String(id) })))
+})
+
+// ── A text message ───────────────────────────────────────────────────────────
+
+test('a text is saved as a draft for the audience on the card, never sent, and Undo removes it', async () => {
+  const app = await open()
+  const before = state(app)
+  const answer = await app.say('Draft a text message for my VIPs saying “We open at 9 on Saturday”')
+  assert.equal(state(app), before)
+  assert.match(answer.card.message!, /We open at 9 on Saturday\. .*STOP/)
+  const to = useTextAudiences().value.find(({ name }) => row(answer, 'To')!.startsWith(`${name}, `))!
+  assert.equal(row(answer, 'To'), `${to.name}, ${to.count.toLocaleString('en-US')} contacts`, 'as many as its page says')
+  await app.press(answer)
+  const saved = app.sms.smsCampaigns.find(({ message }) => message === 'We open at 9 on Saturday.')!
+  assert.deepEqual([saved.status, saved.audience, saved.sent, saved.optOutConfirmed, saved.sentDate], ['Draft', to.name, 0, false, null])
+  assert.deepEqual(answer.card.link?.act, { kind: 'open-page', routeName: 'CreateSmsCampaign', query: { id: String(saved.id) } })
+  const again = await app.say('send it')
+  assert.match(again.text, /saved as a draft\. Open it to send or schedule it/)
+  assert.equal(again.card.button!.does, 'open')
+  await app.press(answer, 'undo')
+  assert.equal(state(app), before)
+})
+
+test('a draft somebody has worked on since is not removed', async () => {
+  const app = await open()
+  const answer = await app.say('Draft a text message for my VIPs')
+  await app.press(answer)
+  const { id } = app.sms.smsCampaigns.find(({ name }) => name === answer.card.title)!
+  app.sms.getSmsCampaign(id)!.message = 'Something better'
+  assert.match((await app.press(answer, 'undo'))!.title, /has changed since/)
+  assert.ok(app.sms.getSmsCampaign(id))
+})
+
+test('a text for everyone goes to those who agreed to texts, and never to one person', async () => {
+  const app = await open()
+  const everyone = await app.say('Text all my customers about the winter sale')
+  assert.match(everyone.text, /only to people who agreed to get texts, so it is for “SMS Opted-In”/)
+  assert.match((await app.say('text the customer about order 128870')).text, /not for one person/)
+  assert.match((await app.say('draft a text for people in Texas')).text, /can’t find a list or a segment for “people in Texas”/)
+})
+
+// ── Contacts ─────────────────────────────────────────────────────────────────
+
+test('a tag goes on those who do not have it, stays for the day, and Undo takes it off no one else', async () => {
+  const app = await open()
+  const had = withTag(app, 'VIP')
+  const listed = app.cdp.tags.find(({ name }) => name === 'VIP')!.count
+  const answer = await app.say('Tag everyone who spent over $2,000 as VIP')
+  assert.deepEqual(withTag(app, 'VIP'), had, 'asking changes nothing')
+  const all = Number(row(answer, 'Contacts')!.replace(/,/g, '')), have = Number(row(answer, 'Have it already')!.replace(/,/g, ''))
+  assert.equal(answer.card.button!.label, `Tag ${(all - have).toLocaleString('en-US')} contacts`)
+  await app.press(answer)
+  assert.equal(withTag(app, 'VIP').length, had.length + all - have)
+  assert.equal(app.cdp.tags.find(({ name }) => name === 'VIP')!.count, listed + all - have, 'the Tags page counts them too')
+  await nextTick()
+  const later = await open({ keep: true })
+  assert.equal(withTag(later, 'VIP').length, had.length + all - have, 'after a reload')
+  await later.press(kept(answer), 'undo')
+  assert.deepEqual(withTag(later, 'VIP'), had, 'whoever had it before still has it')
+})
+
+test('a new tag is in the list of tags once it is used, and gone again with Undo', async () => {
+  const app = await open()
+  const before = state(app)
+  const answer = await app.say('Tag my VIPs as Holiday 2026')
+  assert.equal(row(answer, 'Tag'), 'Holiday 2026 (new)')
+  assert.equal(state(app), before)
+  await app.press(answer)
+  const size = Number(row(answer, 'Contacts')!.replace(/,/g, ''))
+  assert.deepEqual([withTag(app, 'Holiday 2026').length, app.cdp.tags.find(({ name }) => name === 'Holiday 2026')!.count], [size, size])
+  await app.press(answer, 'undo')
+  assert.equal(state(app), before)
+  assert.equal(withTag(app, 'Holiday 2026').length, 0)
+})
+
+test('tomorrow the demo company’s contacts are as they came', async () => {
+  const app = await open()
+  await app.press(await app.say('Tag my VIPs as Holiday 2026'))
+  await nextTick()
+  for (const [key, value] of memory) if (key.includes('tag-changes')) memory.set(key, value.replace(/"day":"[\d-]+"/g, `"day":"${YESTERDAY}"`))
+  const next = await open({ keep: true })
+  assert.equal(withTag(next, 'Holiday 2026').length, 0)
+  assert.ok(!next.cdp.tags.some(({ name }) => name === 'Holiday 2026'))
+})
+
+test('an export holds exactly the people on the card, and nothing leaves when they have changed', async () => {
+  const app = await open()
+  const files: Array<{ name: string; text: string }> = []
+  let blob: Blob | null = null
+  const link = { href: '', download: '', click() { void blob!.text().then((text) => files.push({ name: link.download, text })) } }
+  Object.assign(globalThis, { document: { createElement: () => link } })
+  const made = URL.createObjectURL
+  URL.createObjectURL = (given) => { blob = given as Blob; return 'blob:test' }
+  try {
+    const answer = await app.say('Export my lapsed buyers')
+    const size = Number(answer.card.figure!.value.replace(/,/g, ''))
+    assert.equal(files.length, 0)
+    await app.press(answer)
+    await new Promise((done) => setTimeout(done, 20))
+    const [head, ...lines] = files[0]!.text.split('\n')
+    assert.deepEqual([files[0]!.name, lines.length], [row(answer, 'File'), size])
+    assert.match(head!, /Email/)
+    // The number on the card is no longer true: asked again before anything leaves.
+    const stale = await app.say('Export my lapsed buyers')
+    ;(stale.card.button!.act as { count: number }).count -= 1
+    assert.match((await app.press(stale))!.sub!, /Nothing was downloaded/)
+    assert.equal(files.length, 1)
+  } finally {
+    URL.createObjectURL = made
+    delete (globalThis as { document?: unknown }).document
+  }
+})
+
+test('“them” are the people of the card before, and a condition nobody can look up is never dropped', async () => {
+  const app = await open()
+  await app.say('Export my lapsed buyers')
+  const tagged = await app.say('tag them as Asleep')
+  assert.equal(tagged.card.subtitle, 'Lapsed 90 Days')
+  for (const said of ['export people in Texas', 'tag my VIPs in Texas as Texan']) {
+    const answer = await app.say(said)
+    assert.match(answer.text, /Texas/, said)
+    assert.equal(answer.card, undefined, said)
+  }
+})
+
+// ── Who may, and where ───────────────────────────────────────────────────────
+
+test('a role that may not is told so, on the question and on an older card', async () => {
+  const app = await open()
+  const [pause, tag, text, file] = [await app.say('Pause the welcome journey'), await app.say('Tag my VIPs as Gold'), await app.say('Draft a text message for my VIPs'), await app.say('Export my lapsed buyers')]
+  const before = state(app)
+  as(app, 'role-mcc-stock-counter')
+  for (const [said, why] of [['Pause the welcome journey', /role can’t see journeys/], ['Compare my last two campaigns', /role can’t see campaigns/], ['Draft a text message for my VIPs', /role can’t create campaigns/], ['Export my lapsed buyers', /role can’t see contacts/], ['Tag my VIPs as Gold', /role can’t see contacts/]] as const) {
+    const answer = await app.say(said)
+    assert.match(answer.text, why, said)
+    assert.equal(answer.card, undefined, said)
+  }
+  for (const older of [pause, tag, text, file]) assert.match((await app.press(older))!.title, /role can’t/)
+  // Somebody who sees more than they may change.
+  as(app, 'role-mmc-campaign-manager', 'Cam Campaigns')
+  assert.match((await app.say('Compare my last two campaigns')).text, /opened|brought in/)
+  assert.match((await app.say('Tag my VIPs as Gold')).text, /role can’t change contacts/)
+  as(app, 'role-mmc-audience-manager', 'Ada Audience')
+  assert.match((await app.say('Pause the welcome journey')).text, /role can’t pause/)
+  assert.equal(state(app), before)
+})
+
+test('text messages follow the plan, and a new account starts with nothing to pause, compare or export', async () => {
+  const commerce = await open()
+  await commerce.goTo('2000295')
+  const answer = await commerce.say('Draft a text message for my VIPs')
+  assert.match(answer.text, /not part of this account’s plan/)
+  assert.equal(answer.card.button!.label, 'See plans')
+  assert.ok(!(await commerce.say('Pause all scheduled campaigns')).card.items!.some(({ subtitle }) => /Text/.test(subtitle)), 'nor are they offered elsewhere')
+  const trial = await open({ trial: true })
+  for (const said of ['Pause the welcome journey', 'Pause all scheduled campaigns', 'Compare my last two campaigns', 'Export my contacts', 'Tag my VIPs as Gold', 'Draft a text message for my VIPs']) {
+    const nothing = await trial.say(said)
+    assert.doesNotMatch(nothing.text, /\d{2,}|Welcome Series|Scooter/, `${said}: ${nothing.text}`)
+    assert.notEqual(nothing.card?.button?.does, 'confirm', said)
+  }
+})

@@ -62,6 +62,12 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
   const today = (await ask(page, 'drawer', 'What needs my attention today?')).answers.at(-1).componentData?.flatMap((c) => c.props.cards ?? []).find((c) => c.type === 'today')?.props.rows ?? []
   // A product's price and stock: what the card says, beside the product's own rows on two pages.
   const glide = (await ask(page, 'drawer', 'How many Glide 350 do we have in stock?')).answers.at(-1).componentData?.flatMap((c) => c.props.cards ?? []).find((c) => c.type === 'job')?.props.rows
+  // Two campaigns side by side, a tag and a file: the card beside the report, the Segments page and the Contacts page.
+  const cardOf = async (said) => (await ask(page, 'drawer', said)).answers.at(-1).componentData?.flatMap((c) => c.props.cards ?? []).find((c) => c.type === 'job')?.props
+  const pair = (await cardOf('Compare my last two campaigns'))?.compare
+  const tagged = (await cardOf('Tag my VIPs as Gold'))?.rows
+  const lapsed = (await cardOf('Export my lapsed buyers'))?.figure
+  const everyone = (await cardOf('Export my contacts'))?.figure
   const texts = {}
   for (const [what, [where, onPage, inFacts]] of Object.entries(FIGURES)) {
     if (!(where in texts)) {
@@ -99,6 +105,24 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
     wrong('Glide 350: price', told.Price, number(/\$([\d,.]+)/.exec(await rowOf('products'))?.[1]))
     wrong('Glide 350: its places together', Object.entries(told).reduce((sum, [label, count]) => (/^(?:Price|In stock)$/.test(label) ? sum : sum + count), 0), told['In stock'])
   }
+  for (const [nth, { act }] of (pair?.columns ?? []).entries()) {
+    await visit(page, `/accounts/${run.account}/campaigns/${act.params.id}/report`)
+    await page.waitForTimeout(900)
+    const report = await page.locator('main').innerText()
+    for (const { label, values } of pair.rows.filter((row) => ['Sent', 'Opened', 'Clicked', 'Revenue'].includes(row.label))) {
+      compared++
+      wrong(`report ${act.params.id}: ${label}`, values[nth], report.includes(values[nth]) ? values[nth] : 'another figure')
+    }
+  }
+  const segmentRow = async (name) => {
+    await visit(page, `/accounts/${run.account}/segments`)
+    await page.locator('main').getByPlaceholder(/search/i).first().fill(name)
+    await page.waitForTimeout(700)
+    return (await page.locator('main tbody tr', { hasText: name }).first().innerText()).replace(/\s*\n\s*/g, ' | ')
+  }
+  if (tagged) { compared++; wrong('tag my VIPs', number(tagged.find(({ label }) => label === 'Contacts').value), number(/([\d,]{3,})/.exec((await segmentRow('VIP Members')).replace(/VIP Members/, ''))?.[1])) }
+  if (lapsed) { compared++; wrong('export my lapsed buyers', number(lapsed.value), number(/([\d,]{3,})/.exec((await segmentRow('Lapsed 90 Days')).replace(/Lapsed 90 Days/, ''))?.[1])) }
+  if (everyone) { compared++; wrong('export my contacts', number(everyone.value), number(/([\d,]+) total contacts/.exec(texts.contacts ?? '')?.[1])) }
   for (const line of page.heard) found.push({ run: run.name, what: 'console', page: line })
   await page.context().close()
 })

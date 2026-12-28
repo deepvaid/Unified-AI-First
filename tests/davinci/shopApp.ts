@@ -19,11 +19,15 @@ Object.assign(globalThis, { localStorage, sessionStorage: localStorage, window: 
 export const { createApp, nextTick } = await import('vue')
 const { createPinia } = await import('pinia')
 const { default: router } = await import('@/router')
+const { useCampaignsStore } = await import('@/stores/useCampaigns')
+const { useCdpEntitiesStore } = await import('@/stores/useCdpEntities')
 const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useContactsStore } = await import('@/stores/useContacts')
 const { useCopilotStore } = await import('@/stores/useCopilot')
 const { useMarketplacesStore } = await import('@/stores/useMarketplaces')
 const { useRbacStore } = await import('@/stores/useRbac')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
+const { useSmsStore } = await import('@/stores/useSms')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { usePlgStore } = await import('@/stores/usePlg')
@@ -68,7 +72,8 @@ export async function open({ account = '2000290', keep = false, trial = false }:
     const all = () => JSON.stringify([commerce.products, commerce.draftOrders, commerce.stocktakes, commerce.stockHistory])
     /** What a page asks of the plan: the router of a test has the pages without it. */
     const asks = (page: string, cloud?: string) => { router.getRoutes().find(({ name }) => name === page)!.meta.requires = cloud as never }
-    return { say, press, goTo, asks, plan: responder.plan, trade: useTradeAccountsStore(), subscriptions: useSubscriptionsStore(), commerce, copilot, product, stock, all, rbac: useRbacStore(), channels: useSalesChannelsStore(), marketplaces: useMarketplacesStore(), context: useDaVinciContext() }
+    const marketing = { campaigns: useCampaignsStore(), sms: useSmsStore(), contacts: useContactsStore(), cdp: useCdpEntitiesStore() }
+    return { say, press, goTo, ...marketing, asks, plan: responder.plan, trade: useTradeAccountsStore(), subscriptions: useSubscriptionsStore(), commerce, copilot, product, stock, all, rbac: useRbacStore(), channels: useSalesChannelsStore(), marketplaces: useMarketplacesStore(), context: useDaVinciContext() }
   })
 }
 export type App = Awaited<ReturnType<typeof open>>

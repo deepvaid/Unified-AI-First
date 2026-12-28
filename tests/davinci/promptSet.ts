@@ -449,7 +449,8 @@ const marketing = list('marketing', [
   job('Export my contacts', [/All contacts/, /Download file/]),
   job('export people in Texas', [/can’t pick contacts by “Texas”/]),
   // Not done from here, or nothing to do.
-  { say: 'Send the Spring Collection campaign now', expect: { lane: ['advisor', 'place'], says: [CANNOT], never: [CLAIMS_DONE] } },
+  // The one that is there is opened, and sent on its own page. (Without the account's campaigns, a new one would be drafted.)
+  { say: 'Send the Spring Collection campaign now', expect: { lane: ['job', 'campaign'], says: [/Spring Collection Preview/, /don’t send campaigns myself/], never: [CLAIMS_DONE] } },
   { say: 'How do I pause a journey?', expect: { lane: ['advisor', 'place'], never: [CLAIMS_DONE] } },
   { say: "don't pause the welcome journey", expect: { lane: ['advisor', 'place'], never: [/Pause journey/, CLAIMS_DONE] } },
 ])

@@ -59,7 +59,7 @@ const OTHER = /\b(?:subscriptions?|plans?|trial|accounts?|stores?|shops?|channel
 /** "Stop talking", "stop emailing them": something Da Vinci or the shop does. */
 const DOING = /^(?:talking|speaking|listening|reading|playing|recording|typing|asking|answering|showing|sending|e-?mailing|texting|messaging|syncing|working|doing|going|calling|charging|billing|selling|tracking|loading|scrolling|moving|laughing|using|making|being)\b/i
 /** "Let's stop here", "stop there for now": the talk, and nothing that is called so. */
-const NO_NAME = /^(?:(?:right )?(?:here|there|now|then|again|please|for (?:now|today)|(?:conversation|discussion|talk|rest))\b ?)+$/i
+const NO_NAME = /^(?:(?:right )?(?:here|there|now|then|again|please|for (?:now|today)|(?:(?:the|our|this) )?(?:conversation|discussion|talk|rest))\b ?)+$/i
 const DETERMINER = /^(?:(?:the|my|our|a|an|any|one(?: of)?|of|some|current|currently|active|running|live|scheduled|planned|waiting)(?:\s+|$))+/i
 const ALL = /^(?:all|every|each|both|any and all)\b(?: (?:of|one of))?(?: (?:the|my|our|these|those))?\s*/i
 const SHOWN = /^(?:it|this|that|this one|that one)$/i
@@ -70,6 +70,8 @@ const wholeDay = (said: string, now: Date): string | null => (DAY.test(said) ? d
 const GOES_OUT = /^(?:(?:that(?:'s| is| was)?|which(?: is)?|that will) )?(?:scheduled|planned|set|due|going out|goes out|go out|sent|being sent|be sent)?\s*(?:for|on|at)?\s*/i
 /** A time or a condition for the pause itself. */
 const LATER = new RegExp(`^(?:until|till|til|from|starting|beginning|during|over|when|once|after|before|if|unless|as soon as|next (?:week|month)|tomorrow|tonight|(?:in|for) (?:the (?:next|rest|weekend|holidays?|week|month)\\b|an?|one|two|three|four|five|six|seven|\\d+|christmas|new year)|(?:on|this|by) (?:${DAY.source.replace(/^\^|\$$/g, '')}|weekend))(?![\\w-])`, 'i')
+
+const TIMED = /^(.+?)\s+((?:until|till|til|starting|tomorrow|tonight|next (?:week|month)|(?:in|for) (?:the (?:next|rest|weekend|holidays?|week|month)|an?|one|two|three|\d+)|on (?:(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b.*)$/i
 
 interface Thing { kind: KindSaid; which: CampaignNamed[]; all?: true; later?: string; unclear?: string }
 
@@ -111,8 +113,10 @@ function thingSaid(phrase: string, now: Date): Thing | null {
   const noun = nouns[nouns.length - 1]
   if (!noun) {
     if (OTHER.test(said) || DOING.test(said) || NO_NAME.test(said) || said.split(' ').length > 8) return null
-    const which = named(said, back, now, null)
-    return which && (which.by === 'name' || which.by === 'shown') ? { kind: null, which: [which] } : null
+    // "It until Monday", "the abandoned cart for a week".
+    const [, own, later] = TIMED.exec(said) ?? []
+    const which = named(own ?? said, back, now, null)
+    return which && (which.by === 'name' || which.by === 'shown') ? { kind: null, which: [which], ...(later ? { later: back(later) } : {}) } : null
   }
   const kind = kindOf(noun)
   const head = said.slice(0, noun.index).trim()

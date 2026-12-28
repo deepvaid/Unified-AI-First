@@ -297,6 +297,7 @@ function undoIt() {
 
 .dv-job-card__figure + .dv-job-card__statuses,
 .dv-job-card__statuses + .dv-job-card__products,
+.dv-job-card__statuses + .dv-job-card__message,
 .dv-job-card__statuses + .dv-job-card__rows,
 .dv-job-card__products + .dv-job-card__rows {
   margin-top: var(--mp-space-10);
@@ -343,15 +344,15 @@ function undoIt() {
 }
 
 /* ── Two side by side ── */
+/* The labels take what they need, and the two share the rest. */
 .dv-job-card__compare {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
   font-size: var(--mp-fontSize-13);
   line-height: var(--mp-lineHeight-compact);
 }
 .dv-job-card__compare :is(th, td) {
-  padding: var(--mp-space-6) 0 var(--mp-space-6) var(--mp-space-10);
+  padding: var(--mp-space-6) 0 var(--mp-space-6) var(--mp-space-8);
   border-top: 1px solid var(--border-subtle);
   text-align: end;
   vertical-align: top;
@@ -362,15 +363,21 @@ function undoIt() {
 .dv-job-card__compare :is(th, td):first-child {
   padding-inline-start: 0;
   text-align: start;
+  white-space: nowrap;
   color: var(--on-surface-muted);
 }
 .dv-job-card__compare thead :is(th, td) {
   padding-top: 0;
   border-top: 0;
 }
+.dv-job-card__compare thead th {
+  width: 50%;
+  font-size: var(--mp-fontSize-12);
+}
 .dv-job-card__compared {
   text-align: end;
   font-weight: var(--mp-fontWeight-semibold);
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .dv-job-card__when {

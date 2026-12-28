@@ -61,14 +61,16 @@ export function marketingAnswered(said: string, slot: string, answer: string, no
     if (own.ask.job === ask.job || 'which' in own.ask) return own.ask
     return null
   }
-  if (ASKS.test(t) || (slot !== 'tag' && ASKS_ELSE.test(t))) return null
+  // "Send it to my VIPs", to "Who should get it?".
+  const to = slot === 'audience' ? t.replace(/^(?:send (?:it|this|that) to|make it for|to|for|use|it's for) /i, '') : t
+  if (ASKS.test(t) || (slot !== 'tag' && ASKS_ELSE.test(to))) return null
   if (slot === 'tag') {
     const tag = isShort(t, 6) && !NO_NAME.test(t) ? tagAnswered(answer) : null
     return tag && ask.job === 'tag-contacts' ? { ...ask, tag } : null
   }
   if (!isShort(t, 12)) return null
   if (slot === 'who') return ask.job === 'tag-contacts' || ask.job === 'export-contacts' ? (NO_NAME.test(t) ? null : { ...ask, who: { by: 'said', who: plain(answer).replace(/^(?:for |to |it's )/i, '').replace(/[.!?“”"]/g, '') } }) : null
-  if (slot === 'audience') return ask.job === 'new-text' && !NO_NAME.test(t) ? { ...ask, audience: t.replace(/^(?:to |for |use |send it to |it's for )+/i, '') } : null
+  if (slot === 'audience') return ask.job === 'new-text' && !NO_NAME.test(t) ? { ...ask, audience: to } : null
   if (!('which' in ask)) return null
   if (ask.job === 'compare-campaigns') {
     const other = /^(?:the )?(?:last|latest|newest)(?: one)?$/i.test(t) ? { by: 'last' as const } : /^(?:the )?one before(?: (?:it|that))?$/i.test(t) ? { by: 'last' as const, back: 1 } : pickedName(t, of)
