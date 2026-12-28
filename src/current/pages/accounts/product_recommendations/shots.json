@@ -4,7 +4,7 @@
     "path": "/current/accounts/2002172/product_recommendations",
     "states": {
       "source-select": [
-        ".cur-head-select .v-field"
+        ".cur-filter-select"
       ],
       "row-menu": [
         "button[aria-label^='Product actions']"

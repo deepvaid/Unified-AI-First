@@ -123,6 +123,8 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **Filter is in the table card's toolbar on every list** (product owner, 28 Dec 2026): it changes what the
   table shows, so the design system puts it there. Live has it in the page head on eleven commerce lists.
   Export, Import and New stay in the head, as in the target.
+- **A table's own select is the design system's pill** (`kit/CurFilterSelect.vue`; product owner, 28 Dec 2026) on
+  seventeen pages: live has a boxed field that says "All", the pill says "All statuses", "All locations".
 - Table footers keep the design system's first-page and last-page buttons beside live's ‹ ›.
 - Trails (eyebrows) and table headers wear the design system's uppercase label style on the older
   pages too (live: sentence case there, uppercase on the newer pages).

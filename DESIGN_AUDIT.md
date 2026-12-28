@@ -6135,6 +6135,8 @@ Left as live has them: the side menu's order and its groups without headings, an
 - [x] **Filter sits in the table card** on eleven `/current` lists that had it in the page head (Sales Orders, Returns, Fulfillments,
   Products, Collections, Product Tax Category, Price Lists, Product Categories, Shipping Zones, Custom Shipping, Storefront
   Campaigns), as in the Data Table pattern. Export, Import and New stay in the head.
+- [x] **A table's select is the round pill** on seventeen `/current` pages (`src/current/kit/CurFilterSelect.vue`): the toolbar's
+  one-choice quick filter, `MpFilterButton` with a chevron and a menu. A box with 10px corners is a form's field.
 - [x] **No greeting on the dashboards** at `/current`: Marketing and Service had "Good Afternoon, Alex!" under the title.
 
 Open: the Connections page's address (the proposal forwards it to Integrations; its Infusionsoft setup has no home yet), and what a member sees.

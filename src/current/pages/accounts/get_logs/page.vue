@@ -2,6 +2,7 @@
 // Log Inspector — live /accounts/:accountId/get_logs (docs/current-app/specs/log-inspector.md).
 // A legacy page: no title, then a table card, empty on the account, with live's search row in its head.
 import { ref } from 'vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurTable from '../../../kit/CurTable.vue'
 
 const headers = [
@@ -23,8 +24,7 @@ const text = ref('')
     <h1 class="d-sr-only">Log Inspector</h1>
     <CurTable :headers="headers" :items="[]" empty-text="No data found" hide-default-footer>
       <template #actions>
-        <!-- no label and no message line: it is a toolbar control, as live draws it -->
-        <v-select v-model="field" :items="FIELDS" aria-label="Search field" hide-details class="cur-logs__field" />
+        <CurFilterSelect v-model="field" :items="FIELDS" label="Search field" all-label="All fields" />
         <v-text-field v-model="text" aria-label="Search text" hide-details class="cur-logs__text" />
         <v-btn color="primary" variant="flat">Search</v-btn>
       </template>
@@ -39,7 +39,6 @@ const text = ref('')
   gap: var(--mp-space-16);
 }
 
-.cur-logs__field,
 .cur-logs__text {
   flex: 0 0 var(--mp-component-toolbar-searchMinWidth);
   width: var(--mp-component-toolbar-searchMinWidth);

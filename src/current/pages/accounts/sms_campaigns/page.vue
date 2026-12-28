@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { cur } from '../../../paths'
@@ -43,8 +44,7 @@ function remove(row: SmsRow) {
 
     <CurTable :headers="headers" :items="visible">
       <template #actions>
-        <!-- The table's filter in its head: no label, no message line, as live. -->
-        <v-select v-model="status" :items="SMS_STATUS_OPTIONS" aria-label="Campaign status" hide-details class="cur-status-select" />
+        <CurFilterSelect v-model="status" :items="SMS_STATUS_OPTIONS" label="Status" all-label="All statuses" />
       </template>
       <template #item.status="{ item }">
         <MpStatusChip :status="item.status" type="campaign" size="sm" variant="outlined" />
@@ -61,10 +61,3 @@ function remove(row: SmsRow) {
     </CurTable>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-status-select {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>

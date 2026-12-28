@@ -113,7 +113,7 @@ src/current/pages/<live path without the account id>/
 | Link in a cell | `<router-link class="mp-link" :to="cur(…)">` |
 | Yellow / blue / red notice | `MpAlert tone="warning|info|error"`; static furniture `live="off"` |
 | Page-wide strip | `MpBanner` |
-| Select filter with no label | `<v-select :items aria-label="…" hide-details>` (comment why: no label, no message line) |
+| Select that filters a table | `CurFilterSelect` in the table's `#actions`: the round pill, naming what is chosen (`all-label="All statuses"` where live says "All"). A select with a box is for forms |
 | Tabs | `MpFilterTabs` in `#tabs`; counts only if live shows them |
 | Modal | `MpDialog` (`size` sm 440 / md 640 / lg 880; `#footer`: secondary then primary) |
 | Confirm prompt | `MpConfirmDialog` (only where live has one) |

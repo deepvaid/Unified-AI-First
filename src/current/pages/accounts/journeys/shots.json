@@ -3,7 +3,7 @@
     "slug": "journeys",
     "path": "/current/accounts/2002172/journeys",
     "states": {
-      "status-select": [".cur-status-select"],
+      "status-select": [".cur-filter-select"],
       "row-menu": ["button[aria-label^='Journey actions']"],
       "new-journey": ["a:has-text('New Journey')"],
       "folder-menu": ["button[aria-label^='Filter by folder']"]

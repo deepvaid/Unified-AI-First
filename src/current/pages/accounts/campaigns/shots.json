@@ -4,7 +4,7 @@
     "path": "/current/accounts/2002172/campaigns",
     "states": {
       "folder-menu": ["button[aria-label^='Filter by folder']"],
-      "status-select": [".cur-status-select"],
+      "status-select": [".cur-filter-select"],
       "change-content-url": ["button:has-text('Change Content URL')"]
     }
   }

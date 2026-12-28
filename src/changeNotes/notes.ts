@@ -32,8 +32,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'current-app-filter-in-table',
     date: '2026-12-28',
-    title: 'Filter is in the same place on every list of the current app',
-    body: 'At /current, Filter now sits in the table’s own toolbar on Sales Orders, Products and nine other commerce lists that had it beside the page title. Export, Import and New stay beside the title.',
+    title: 'Table filters look and sit the same on every list of the current app',
+    body: 'At /current, Filter now sits in the table’s own toolbar on Sales Orders, Products and nine other commerce lists that had it beside the page title. Status, location, editor type and the other one-choice filters are round pills that name what is chosen, like “All statuses”, in place of boxed fields.',
     area: 'Platform',
   },
   {

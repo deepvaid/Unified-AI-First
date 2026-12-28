@@ -9,6 +9,7 @@ import MpFilterButton from '@/components/MpFilterButton.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { liveDateTime } from '../../../kit/seed'
@@ -65,8 +66,7 @@ function moveTo(next: string) {
   <CurPage title="Fulfillments" eyebrow="Fulfillments">
     <CurTable v-model:sort-by="sortBy" :headers="headers" :items="visible" title="Fulfillment Queue" :meta="recordsLabel">
       <template #actions>
-        <!-- A filter of this table: no label, no message line, as live. -->
-        <v-select v-model="location" :items="LOCATION_ITEMS" aria-label="Location" hide-details class="ff-location" />
+        <CurFilterSelect v-model="location" :items="LOCATION_ITEMS" label="Location" all-label="All locations" />
         <MpFilterButton :count="Object.keys(filters).length" @click="drawerOpen = true" />
       </template>
       <template #item.number="{ item }">
@@ -96,10 +96,3 @@ function moveTo(next: string) {
     <ChangeLocationDialog v-model="changeOpen" :fulfillment="changing" @save="moveTo" />
   </CurPage>
 </template>
-
-<style scoped>
-.ff-location {
-  width: var(--mp-component-toolbar-searchWidth);
-  flex: 0 0 auto;
-}
-</style>

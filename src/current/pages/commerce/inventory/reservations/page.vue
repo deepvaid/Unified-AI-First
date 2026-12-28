@@ -8,6 +8,7 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import CurFilterSelect from '../../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
 import { cur } from '../../../../paths'
@@ -59,8 +60,7 @@ function remove(row: ReservationRow) {
 
     <CurTable :headers="headers" :items="visible" title="All reservations" :meta="recordsLabel">
       <template #actions>
-        <!-- A filter of this table: no label, no message line, as live. -->
-        <v-select v-model="location" :items="FILTER_ITEMS" aria-label="Location" hide-details class="cur-location-select" />
+        <CurFilterSelect v-model="location" :items="FILTER_ITEMS" label="Location" all-label="All locations" />
       </template>
       <template #item.orderNumber="{ item: row }">
         <router-link v-if="row.orderId" class="mp-link" :to="cur(`/commerce/${accountId}/orders/${row.orderId}`)">#{{ row.orderNumber }}</router-link>
@@ -90,10 +90,3 @@ function remove(row: ReservationRow) {
     </MpDialog>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-location-select {
-  width: var(--mp-component-toolbar-searchWidth);
-  flex: 0 0 auto;
-}
-</style>
