@@ -132,6 +132,12 @@ const capital = (text: string): string => text.replace(/^\p{Ll}/u, (letter) => l
 const SALE_DAY = /^(?:Black Friday|Cyber Monday|Cyber Week|Boxing Day|Clearance)$/
 const IS_NEW = /\bnew\b|\barrivals?\b|\bcollection\b|\blaunch|\brestock|\bback in stock\b/i
 
+/** Words of a subject that its short form leaves out. */
+const hasMore = (about: string, used: string[]): boolean => {
+  const known = new Set(used.join(' ').toLowerCase().split(/[^\p{L}\p{N}%]+/u))
+  return about.toLowerCase().split(/[^\p{L}\p{N}%]+/u).some((word) => word.length > 2 && !known.has(word) && !/^(?:the|our|my|and|for|now|big|new|this|its|sales?|day|offers?|deals?)$/.test(word))
+}
+
 /** What a draft starts with, from what was said it is about. It claims nothing that was not said: no discount, no date. */
 export function textCopy({ message, about }: Pick<TextAsk, 'message' | 'about'>, audience: string): { name: string; message: string } {
   if (message) {
@@ -143,8 +149,15 @@ export function textCopy({ message, about }: Pick<TextAsk, 'message' | 'about'>,
     const { offer } = readCampaignDetails(about)
     const during = DURING.exec(about)?.[0]
     const matter = about.replace(/^(?:the|our|my|a|an)\s+/i, '')
+    const code = /,?\s*\b(?:(?:and|with|use|using) )?(?:the |our )?(?:(?:discount|coupon|promo) )?code ([A-Z0-9][A-Z0-9-]{2,})\b/i.exec(about)
+    if (code) {
+      const rest = textCopy({ message: null, about: about.replace(code[0], '').trim() || 'a special offer' }, audience)
+      return { name: rest.name, message: rest.message.replace(/ (Take a look|Shop now|See the offers): /, ` Use code ${code[1]!.toUpperCase()}. $1: `) }
+    }
     if (offer) return { name: topic ? `${topic}: ${offer}` : offer, message: forSms(`${topic ? `${topic}: ` : ''}${offer}${during ? ` ${during}` : ''}${topic ? '' : ', just for you'}. Shop now: {{link}}`) }
-    if (topic) return { name: topic, message: forSms(SALE_DAY.test(topic) ? `${topic} is here. See the offers: {{link}}` : / Sale$/.test(topic) ? `Our ${topic} is on${during ? ` ${during}` : ''}. Take a look: {{link}}` : `${topic} is coming. Take a look: {{link}}`) }
+    // "The winter sale at our Austin store": more than the occasion was said, so it stands as it was said.
+    if (topic && hasMore(about, [topic, during ?? ''])) return { name: capital(matter), message: forSms(`${capital(about.replace(/^my /i, 'our '))}. Take a look: {{link}}`) }
+    if (topic) return { name: topic, message: forSms(SALE_DAY.test(topic) ? `${topic} is here${during ? ` ${during}` : ''}. See the offers: {{link}}` : / Sale$/.test(topic) ? `Our ${topic} is on${during ? ` ${during}` : ''}. Take a look: {{link}}` : `${topic} is coming. Take a look: {{link}}`) }
     if (IS_NEW.test(about)) return { name: capital(matter), message: forSms(`Just in: ${about.replace(/^my /i, 'our ')}. Take a look: {{link}}`) }
     return { name: capital(matter), message: forSms(`A quick note about ${about.replace(/^my /i, 'our ')}: {{link}}`) }
   }

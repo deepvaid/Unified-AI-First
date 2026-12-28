@@ -182,6 +182,10 @@ export function campaignContentIds({ config, contentId }: Pick<Campaign, 'config
   return [...new Set(ids.filter((id): id is number => typeof id === 'number'))]
 }
 
+/** When it goes out, for `sendProgress`. Sent now, every split group goes out at once. */
+const sendTimes = ({ scheduleDate: date, scheduleTime: time, scheduleMethod, splitGroups }: CampaignDraftInput) =>
+  ({ date, time, groups: scheduleMethod === 'send_now' ? undefined : splitGroups })
+
 export const useCampaignsStore = defineStore('campaigns', () => {
   const sampleCampaigns = (): Campaign[] => inSeason([
     { id: 1, name: 'Black Friday 2025 — Early Access VIP', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-22', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 287, clicks: 134, unsubscribes: 2, revenue: 18420.50 } },
@@ -282,9 +286,6 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       catchUp()
     },
   })
-  const sendTimes = ({ scheduleDate: date, scheduleTime: time, scheduleMethod, splitGroups }: CampaignDraftInput) =>
-    // Sent now, every split group goes out at once.
-    ({ date, time, groups: scheduleMethod === 'send_now' ? undefined : splitGroups })
   /** Brings the campaigns made here to where they stand now. The samples, which have no configuration, stay as written. */
   function catchUp(now: Date = new Date()): void {
     for (const campaign of campaigns.value) {

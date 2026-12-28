@@ -86,6 +86,15 @@ export function marketingAnswered(said: string, slot: string, answer: string, no
 const KIND: Array<[RegExp, CampaignKind]> = [[/\bjourney “/, 'journey'], [/\btext campaign “/, 'text'], [/\bcampaign “/, 'email']]
 const THE_ONE = /^(?:Pause|Resume|How is) the (?:journey|email campaign|text campaign|campaign) “([^”]+)”/
 
+/** "No, the birthday one", "actually the abandoned cart one instead", "and the birthday one?": the same, asked of another. Its name, or null. */
+function anotherOne(t: string): string | null {
+  const [, corrects, said] = /^((?:(?:no|nope|sorry|wait|actually|rather|i mean|i meant|not that one)\b[ ,]*)+)?(?:(?:and|what about|how about)\s+)?(?:the |my |our )(.+)$/i.exec(t) ?? []
+  if (!said || !isShort(said, 6)) return null
+  const name = said.replace(/ instead$/i, '').replace(/ one$/i, '')
+  const isNamed = name !== said || / (?:journey|automation|series|flow|campaign)$/i.test(said) || !!corrects
+  return isNamed && !NTH[name.toLowerCase()] && !/^(?:other|same|whole|next|one before)\b/i.test(name) ? name : null
+}
+
 /** "Pause it", "how is it doing?", "compare it with the last one": of the journey or campaign that `about` names. */
 function ofTheOne(text: string, about: string, now: Date): string | null {
   const name = THE_ONE.exec(about)?.[1]
@@ -97,6 +106,12 @@ function ofTheOne(text: string, about: string, now: Date): string | null {
   if (/^(?:send|launch|publish|schedule|start|run|resend)(?: out)? (?:it|this|that)(?: (?:journey|campaign|one))?(?: out)?(?: (?:right )?(?:now|today|again))*$/i.test(t)) return `Send the ${campaignSaid('resume-campaign', kind, name).replace(/^Resume the /, '')}`
   const other = /^compare (?:it|this|that)(?: one)? (?:with|to|and|against) (.+)$/i.exec(t)?.[1]
   if (other) return `Compare the ${kind === 'journey' ? 'journey' : kind === 'text' ? 'text campaign' : 'campaign'} “${name}” with ${other}`
+  const another = anotherOne(t)
+  if (another) {
+    const noun = kind === 'journey' ? 'journey' : kind === 'text' ? 'text campaign' : 'email campaign'
+    const named = / (?:journey|automation|series|flow|campaign|email|newsletter)$/i.test(another) ? another : `${another} ${noun}`
+    return /^How is/.test(about) ? `How is the ${named} doing?` : `${about.split(' ')[0]} the ${named}`
+  }
   const read = campaignAsked(text, now)?.ask
   if (!read || read.job === 'compare-campaigns' || read.which[0]?.by !== 'shown' || read.which.length > 1) return null
   // "Pause this campaign", said of a journey: another thing is meant.
@@ -123,9 +138,12 @@ function ofTheText(text: string, about: string): string | null {
   if (/^(?:change|edit|rewrite|redo) (?:the )?(?:words|wording|text|message|copy)(?: of (?:the|it|that)(?: text| message)?)?$|^(?:say|write) something else$/i.test(t)) return textSaid({ ...before, message: null, about: null, other: true })
   // "Send it": it is drafted, and sent on its own page.
   if (/^(?:send|schedule|publish) (?:it|that|this|them|the (?:text|message|campaign))(?: out)?(?: to them)?$/i.test(t)) return textSaid(before).replace(/^Draft/, 'Send')
-  const says = /^(?:(?:no|rather|actually|just)[ ,]+)*(?:(?:change|set) (?:it|the (?:text|message|words)) to|(?:make it|it should|let it|have it) (?:say|read)|(?:it should )?say(?: that)?|write|use (?:the words|this text)?)\s*:?\s*(.+?)(?: instead)?$/i.exec(plain(text).replace(/\s+$/, ''))?.[1]
+  const says = /^(?:(?:no|rather|actually|just)[ ,]+)*(?:(?:change|set) (?:it|the (?:text|message|words)) to(?: (?:say|read))?|(?:make it|it should|let it|have it) (?:say|read)|(?:it should )?say(?: that)?|write|use (?:the words|this text)?)\s*:?\s*(.+?)(?: instead)?$/i.exec(plain(text).replace(/\s+$/, ''))?.[1]
   if (says) return textSaid({ ...before, message: says.replace(/^["“]|["”]$/g, ''), about: null })
   if (/^["“].+["”]$/.test(t)) return textSaid({ ...before, message: t.slice(1, -1), about: null })
+  // "Add the code SAVE20", "mention that it ends on Sunday".
+  const more = before.about ? /^(?:and )?(?:also )?(?:add|include|mention|put in|with)(?: that)? (.+?)(?: (?:to it|in it|too|as well))*$/i.exec(t)?.[1] : undefined
+  if (more) return textSaid({ ...before, about: `${before.about}, ${more.replace(/^(?:it's|it is) /i, '')}` })
   const matter = /^(?:make it )?(?:about|with|announcing) (.+?)(?: instead)?$/i.exec(t)?.[1]
   if (matter) return textSaid({ ...before, message: null, about: matter })
   const when = /^(?:schedule it |set it |send it |plan it )?(?:for|on) ((?:next |this )?(?:\w+day|tomorrow|tonight|\w+ \d{1,2}(?:st|nd|rd|th)?)(?:,? (?:at )?\d{1,2}(?::\d{2})? ?(?:am|pm)?)?)(?: instead)?$/i.exec(t)?.[1]
@@ -143,8 +161,17 @@ function ofTheTag(text: string, about: string): string | null {
   return tag ? peopleSaid({ ...before, tag }, before.who.who) : null
 }
 
+/** "Only the ones who spent over $100", "except the VIPs": fewer of the people on the card. Whether they can be told apart is the app's to say. */
+function ofThePeople(text: string, about: string): string | null {
+  const before = /^(?:Tag|Untag|Export|Remove the tag) “/.test(about) ? peopleAsked(about)?.ask : undefined
+  if (before?.who?.by !== 'said') return null
+  const fewer = /^(?:(?:no|but|and|actually)[ ,]+)*(?:(?:only|just) (?:(?:the )?(?:ones|those|people|customers|contacts) )?((?:who|that|with|in|from|whose)\b .+)|((?:except|without|excluding|but not|not) .+))$/i.exec(request(text))
+  const words = fewer?.[1] ?? fewer?.[2]
+  return words && isShort(words, 14) ? peopleSaid(before, `${before.who.who} ${words}`) : null
+}
+
 /** A short message after one of these cards, as a request that stands on its own. Null when it is about something else. */
-export const marketingFollowOn = (text: string, about: string, now: Date): string | null => ofTheOne(text, about, now) ?? ofTheTwo(text, about, now) ?? ofTheText(text, about) ?? ofTheTag(text, about)
+export const marketingFollowOn = (text: string, about: string, now: Date): string | null => ofThePeople(text, about) ?? ofTheOne(text, about, now) ?? ofTheTwo(text, about, now) ?? ofTheText(text, about) ?? ofTheTag(text, about)
 /** What an answer of these jobs is about, as a request. */
 export const isMarketingAbout = (about: string): boolean => THE_ONE.test(about) || /^(?:Draft a text message|Tag “|Remove the tag “|Export “|Compare the (?:campaigns|journeys|text campaigns) “)/.test(about)
 

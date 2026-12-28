@@ -141,6 +141,8 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const [named] = audiencesNamed(text, all)
     const beside = (name: string) => text.toLowerCase().replace(name.toLowerCase(), ' ').replace(/\b(?:the|my|our|all|of|in|on|from|contacts?|people|customers?|subscribers?|everyone|everybody|segment|list|audience)\b/g, ' ').replace(/[^a-z0-9$]+/g, '')
     if (named && !beside(named.name)) return { who: named.who }
+    // "Lapsed 90 Days who spent over $100": one of them by its whole name, and fewer than are in it.
+    if (named && text.toLowerCase().startsWith(`${named.name.toLowerCase()} `)) return { none: `I use ${quoted(named.name)} as it is, and can’t add ${quoted(text.slice(named.name.length).trim())} to it.` }
     const asked = answerSegmentRequest(`Create a segment of ${text}`, contacts.segments, contacts.lists.find(({ id }) => id === 1)?.subscribers ?? records.contacts.value.length)
     if (asked.unused.length) return { none: `I can’t pick contacts by ${asked.unused.map(quoted).join(' or ')}.` }
     if (asked.existing) return { who: { of: 'segment', id: asked.existing.id, name: asked.existing.name } }

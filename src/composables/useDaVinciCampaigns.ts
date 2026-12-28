@@ -230,7 +230,9 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     }
     const nothing = kind === 'journey' ? 'No journey is running, so there is nothing to pause.' : kind === null ? 'Nothing is running or scheduled, so there is nothing to pause.' : `No ${kind === 'campaign' ? 'campaign' : NOUN[kind]} is scheduled, so there is nothing to pause.`
     if (ask.all) return running.length ? pauseCard(running, ask) : say(nothing)
-    if (!ask.which.length) return running.length ? whichOf(running, `Which ${kind === null || kind === 'campaign' ? 'campaign' : NOUN[kind]} should I pause?`, 'pause-campaign', kind, kind === 'journey' ? 'Running journeys' : 'Scheduled') : say(nothing)
+    // Said beside it, and no name: "my newsletter to new subscribers".
+    const beside = ask.unclear ? `I can’t work out ${quoted(ask.unclear)}: I pause a whole campaign or journey, for everybody in it. ` : ''
+    if (!ask.which.length) return running.length ? whichOf(running, `${beside}Which ${kind === null || kind === 'campaign' ? 'campaign' : NOUN[kind]} should I pause?`, 'pause-campaign', kind, kind === 'journey' ? 'Running journeys' : 'Scheduled') : say(nothing)
 
     const chosen: Thing[] = []
     for (const named of ask.which) {

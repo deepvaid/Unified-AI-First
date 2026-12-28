@@ -144,6 +144,14 @@ test('a short message after a card is about what is on it', () => {
     ['send it now', campaign, 'Send the email campaign “Halloween Night Ride”'],
     ['launch this journey', journey, 'Send the journey “Welcome Series — 5-Step Onboarding”'],
     ['pause the second one', 'Compare the journeys “Welcome Series — 5-Step Onboarding” and “Win-Back — 90-Day Lapsed Customers”', 'Pause the journey “Win-Back — 90-Day Lapsed Customers”'],
+    ['no, the birthday one', 'Pause the journey “Welcome Series — 5-Step Onboarding”', 'Pause the birthday journey'],
+    ['actually the abandoned cart one instead', 'Pause the journey “Welcome Series — 5-Step Onboarding”', 'Pause the abandoned cart journey'],
+    ['and the birthday one?', journey, 'How is the birthday journey doing?'],
+    ['what about the Veterans Day campaign?', campaign, 'How is the Veterans Day campaign doing?'],
+    ['only the ones who spent over $100', 'Export “Lapsed 90 Days”', 'Export “Lapsed 90 Days who spent over $100”'],
+    ['except the ones in Texas', 'Tag “VIP Members” as “Gold”', 'Tag “VIP Members except the ones in Texas” as “Gold”'],
+    ['add the code SAVE20', 'Draft a text message for “VIP Members” about the winter sale', 'Draft a text message for “VIP Members” about the winter sale, the code SAVE20'],
+    ['change it to say hello', text, 'Draft a text message for “VIP Members” saying “hello”'],
     ['make it say Doors open at 9', text, 'Draft a text message for “VIP Members” saying “Doors open at 9”'],
     ['for my lapsed customers instead', text, 'Draft a text message for “lapsed customers”'],
     ['with 20% off', text, 'Draft a text message for “VIP Members” about 20% off'],
@@ -152,7 +160,7 @@ test('a short message after a card is about what is on it', () => {
     ['make it Platinum', 'Tag “VIP Members” as “Gold”', 'Tag “VIP Members” as “Platinum”'],
   ] as const) assert.equal(followOn(said, about, () => false), meant, said)
   // Its own request, or about something else.
-  for (const said of ['How’s revenue this week?', 'refund order 128874', 'pause the birthday journey', 'thanks']) {
+  for (const said of ['How’s revenue this week?', 'what about the revenue?', 'no thanks', 'no', 'refund order 128874', 'pause the birthday journey', 'thanks']) {
     for (const about of [journey, text, 'Tag “VIP Members” as “Gold”']) assert.equal(followOn(said, about, () => false), said, `${said} after ${about}`)
   }
 })
@@ -172,6 +180,10 @@ test('a draft claims nothing that was not said', () => {
   }
   assert.equal(copy({ about: '20% off this weekend' }), '20% off this weekend, just for you. Shop now: {{link}}')
   assert.equal(copy({ message: 'we open at 9 on Saturday' }), 'We open at 9 on Saturday.')
+  // What was said beside the occasion is in it too.
+  assert.equal(copy({ about: 'the winter sale, the code SAVE20' }), 'Our Winter Sale is on. Use code SAVE20. Take a look: {{link}}')
+  assert.equal(copy({ about: 'the winter sale at our Austin store' }), 'The winter sale at our Austin store. Take a look: {{link}}')
+  assert.equal(copy({ about: 'Black Friday this weekend' }), 'Black Friday is here this weekend. See the offers: {{link}}')
   // Characters that make a text more than twice as long are written plainly.
   assert.equal(forSms('It’s here — “new” gear…'), 'It\'s here - "new" gear...')
 })
