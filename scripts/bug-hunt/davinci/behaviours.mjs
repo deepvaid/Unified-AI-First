@@ -628,7 +628,7 @@ const CASES = {
       await drawer(page)
       await ask(page, 'drawer', 'Compare my last two campaigns')
       const table = page.locator('.copilot-drawer .dv-job-card__compare').last()
-      const name = await table.getByRole('button').nth(nth).innerText()
+      const name = (await table.getByRole('button').nth(nth).innerText()).replace(/^Open\s+/, '') // "Open" is for a screen reader
       const told = await table.evaluate((el, n) => Object.fromEntries([...el.querySelectorAll('tbody tr')].map((row) => [row.querySelector('th').innerText, row.querySelectorAll('td')[n].childNodes[0].textContent])), nth)
       await table.getByRole('button').nth(nth).click()
       await page.waitForURL(/campaigns\/\d+\/report/, { timeout: 8000 })

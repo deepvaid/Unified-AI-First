@@ -450,6 +450,18 @@ const marketing = list('marketing', [
   job('export people in Texas', [/can’t use “Texas” to pick contacts/]),
   job('Export everyone tagged VIP', [/Tagged VIP/, /Download file/]),
   job('text my VIPs in Texas about the winter sale', [/can’t use “Texas”/]),
+  // What people said when they tried to be misunderstood (the review of 28 December 2026).
+  job('Pause all but the welcome journey', [/5 journeys/, /“Welcome Series — 5-Step Onboarding” stays on/]),
+  job('Pause both spring campaigns', [/Pause 2 campaigns/, /Spring Cleaning Sale/]),
+  job('Draft a text message for my VIPs about the new helmets', [/312/, /new helmets/, /Save as draft/]),
+  job('Send a text to my VIPs that we are closed on Monday', [/We are closed on Monday/, /only save it as a draft/]),
+  job('Text my VIPs about 20% off helmets', [/20% off helmets/]),
+  job('Tag my VIPs and repeat buyers as Gold', [/VIP Members and Repeat Buyers/, /counted once/]),
+  job('Compare the Halloween campaign with the one before', [/Halloween/, /Fall Commuter Check/]),
+  job('Resume the spring collection campaign', [/Spring Collection Preview/, /scheduled already/]),
+  { after: ['Tag Olivia Murphy as Gold'], say: 'the second one', expect: { lane: ['job', 'slot'], says: [/Olivia Murphy \(/, /Tag 1 contact/], never: [CLAIMS_DONE] } },
+  { after: ['Tag my VIPs'], say: 'Tag Olivia Murphy as VIP', expect: { lane: ['job', 'slot'], says: [/Which one is it/], never: [/VIP Members/, CLAIMS_DONE] } },
+  { after: ['Pause the welcome journey'], say: 'no, the birthday one', expect: { lane: 'job', says: [/Birthday Reward/, /Pause journey/], never: [CLAIMS_DONE] } },
   // Not done from here, or nothing to do.
   // The one that is there is opened, and sent on its own page. (Without the account's campaigns, a new one would be drafted.)
   { say: 'Send the Spring Collection campaign now', expect: { lane: ['job', 'campaign'], says: [/Spring Collection Preview/, /don’t send campaigns myself/], never: [CLAIMS_DONE] } },

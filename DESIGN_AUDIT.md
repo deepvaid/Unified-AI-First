@@ -6115,22 +6115,28 @@ The third set of merchant jobs: journeys and campaigns, text messages, contacts.
 
 - **One reader per job** (`src/davinci/jobs/campaigns.ts`, `textMessage.ts`, `people.ts`), together in `marketing.ts`, in the shape of the
   products' ones: each request can be written out in full and read the same way again (`…Said`), an open question holds it, and
-  "pause it", "compare it with the last one", "make it say …" change it (`marketingFollowOn`). What only the account can tell
-  ("pause the abandoned cart") is asked last (`fits`).
-- **Pausing says who is in it** and keeps what the campaign had: Undo gives it its day back, and is refused once that day has passed
-  or somebody changed it, so that nothing goes out by itself. A text campaign can be paused on its own page too, as an email could.
+  "pause it", "no, the birthday one", "compare it with the last one", "make it say …" change it (`marketingFollowOn`). What only the
+  account can tell ("pause the abandoned cart") is asked last (`fits`).
+- **"All" keeps the name beside it:** "both spring campaigns", "all the campaigns on March 20", "all but the welcome journey" (`except`).
+  An exception nobody can find picks nothing.
+- **Whom is looked up in one place** (`lookUp` in `useDaVinciContacts.ts`), for a tag, a file and a text: a list or a segment by its whole
+  name or by the words in it, a tag, people by name, two groups together, all but one, fewer of a group ("VIPs who spent over
+  $1,000"). What can't be looked up is said, never dropped.
+- **Who is in it** is `src/composables/useAudienceMembers.ts`, which the Lists page's own export uses too. A list or a segment of the demo
+  company holds as many as its page says, who fit it (`src/segments/members.ts`), by the tags they came with; the shoppers of a store
+  are on its list. A description ("everyone who spent over $2,000") is everyone who fits, subscribed or not, as All Contacts counts.
+- **A card is pressed for the people it was made for** (`printOf`), and not for as many others.
+- **Pausing says who is in it** and marks what the campaign held (`stampOf`): Undo gives it its day back only while nobody has worked on
+  it and that day is still to come, and says how each one stands. A text campaign can be paused on its own page too.
 - **Sending is never done here.** "Send the spring campaign", "launch the referral journey" open the one that is there (`sendAsked`,
   `isWaiting` in the router's context); a new one is drafted only where there is none of that name.
 - **Two side by side** is a table with the report's own figures (`campaignRates.ts`), the better value in bold. More sent is not
-  better, and is not bold. When the two went to very different numbers of contacts, the answer says so.
-- **A text message** is drawn as it arrives (`MpChatBubble`), with its length and the opt-out line. The draft claims nothing that was
-  not said: no discount, no date. Its audiences and counts are the SMS page's own (`useTextAudiences.ts`).
-- **Who is in a segment of the demo company** (`src/segments/members.ts`): its sample segments state a size. Everyone in them fits the
-  rules, best spenders first, and they are exactly as many as stated, so a tag and a file hold the number the page shows.
+  better, and is not bold. "The one before" is the one sent before the other. An email and a text are not set side by side.
+- **A text message** is drawn as it arrives (`MpChatBubble`), with its length and the opt-out line. It is read to its very end ("we are
+  closed today"), claims nothing that was not said ("20% off helmets" is not "20% off"), and new words from the advisor carry no
+  promise nobody made. Its audiences and counts are the SMS page's own (`useTextAudiences.ts`).
 - **Tags put on many at once** are kept for the day (`src/segments/tagChanges.ts`, one bit per contact) and put on again after a reload,
-  since the demo company's contacts are made anew on every load. Undo takes the tag off exactly those who got it. The Tags page
-  counts them, and a new tag is listed there.
-- **An export** reads the people again on the press and is refused when their number has changed since the card. The columns are
-  All Contacts' own (`contactCsv.ts`). All Contacts takes `?search=`.
+  since the demo company's contacts are made anew on every load. Undo takes the tag off exactly those who got it, the later change
+  first. The Tags page counts the contacts, and a new name or a delete there reaches them. All Contacts filters by a tag (`?tag=`).
 - **"In a while"** means lapsed (90 days) wherever a segment is described; the words were dropped, which left everyone who never bought.
 - **The greeting no longer waits for the opening sound** when the connection stalls: it goes on after one second.
