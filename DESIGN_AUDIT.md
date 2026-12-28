@@ -6168,3 +6168,24 @@ The third set of merchant jobs: journeys and campaigns, text messages, contacts.
   first. The Tags page counts the contacts, and a new name or a delete there reaches them. All Contacts filters by a tag (`?tag=`).
 - **"In a while"** means lapsed (90 days) wherever a segment is described; the words were dropped, which left everyone who never bought.
 - **The greeting no longer waits for the opening sound** when the connection stalls: it goes on after one second.
+
+## Da Vinci: customer service — 2026-12-28
+
+The fourth set of merchant jobs: support tickets.
+
+- **One reader** (`src/davinci/jobs/tickets.ts`) for summing up, listing, changing and answering, in the shape of the other sets: `…Said`
+  writes a request out in full, an open question holds it, `ticketFollowOn` reads "to Sushant instead", "close the second one", "say it
+  ships on Monday". It is asked first, because a reply can be about a refund, a coupon or a parcel.
+- **Which ticket** is never guessed: "this ticket" is the one on the page, "it" the one we were talking about; several that fit are
+  listed, and a row under a question is its answer. "Them", after a list that was cut, is the ones that were listed, and the card says so.
+- **A reply is written from what the order says** (`src/service/answer.ts`): refunded, cancelled, on its way, or not sent yet. Without one
+  order it asks which; where the app knows nothing, it says so. An internal note is never in it. It goes into the ticket's reply box above
+  the sign-off (`src/service/drafts.ts`), under what somebody has written there, and a person sends it.
+- **A stranger's words do not go to the advisor.** What a customer wrote, a subject and a note are on the card (`bubbles`, `rows`), and not
+  in Da Vinci's message, which the advisor gets as history. It is told the number of the ticket that is open, and nothing else of it.
+- **"Solved" is no state here.** "Close the solved ones" lists those the team answered and the customer has not written back to, and asks.
+  Closing one that waits for an answer, or has an unsent reply, says so.
+- **Undo** gives each ticket back to whoever had it, and leaves alone what somebody changed since.
+- **Giving a ticket to somebody else** needs "Assign & escalate"; taking one needs only the right to edit. A plan without the Service Cloud is
+  told so: the pages themselves open in every plan that has not ended, so the menu's own rule is asked (`placeRef(…).locked`).
+- **"If he orders 200"** is no order number (`ORDER_NUMBER`), and a style that came back without words is said to be missing, for texts too.
