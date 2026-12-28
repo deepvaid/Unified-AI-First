@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-widgets-as-uat',
+    date: '2026-12-28',
+    title: 'The current app’s dashboard cards show what the real app shows',
+    body: 'At /current, cards on the Marketing, Service and Retail dashboards no longer have information the real app does not: Contact Search has no top contacts on Marketing and no spend on Service, and Average Contact Lifecycle and Total Campaign Revenue have no figures at the bottom. Retail has its Add register action.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-no-greeting',
     date: '2026-12-28',
     title: 'The current app’s dashboards have no greeting',

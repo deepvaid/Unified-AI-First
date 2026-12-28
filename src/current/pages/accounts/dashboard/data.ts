@@ -161,26 +161,11 @@ function emailSeries(range: Range, format: (d: Date) => string, lines: [name: st
 /** Email Volume: Sent and Delivered. */
 export const emailVolume = (range: Range) => emailSeries(range, ddMon, [['Sent', 'sent'], ['Delivered', 'delivered']])
 
-/** Total Campaign Revenue: the range's total, its change on the range before, and the line. */
+/** Total Campaign Revenue: the range's total and the line. */
 export function campaignRevenue(range: Range) {
-  const n = rangeDays(range)
-  const total = emailTotal(daysOf(range), 'revenue')
-  const before = emailTotal(Array.from({ length: n }, (_, d) => n + d), 'revenue')
-  const days = daysOf(range)
-  const campaigns = sum(days.map(campaignsOn))
-  const sent = emailTotal(days, 'sent')
-  const change = Math.round(((total - before) / before) * 100)
   return {
-    total: dollars(total),
-    change: `${change >= 0 ? '+' : ''}${change}%`,
-    /** "vs previous 7 days", or "vs previous year to date". */
-    against: `vs previous ${range === 'Year To Date' ? 'year to date' : `${n} days`}`,
+    total: dollars(emailTotal(daysOf(range), 'revenue')),
     chart: emailSeries(range, ddMon, [['Revenue', 'revenue']], 'currency'),
-    footer: [
-      { label: 'Campaigns sent', value: count(campaigns) },
-      { label: 'Emails sent', value: count(sent) },
-      { label: 'Revenue per email', value: `$${(sent ? total / sent : 0).toFixed(2)}` },
-    ],
   }
 }
 
@@ -273,19 +258,20 @@ export function domains() {
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1])
   const top = sorted.slice(0, 5).map(([label, n]) => ({ label, count: n }))
-  domainList = [...top, { label: 'other', count: sum(sorted.slice(5).map(([, n]) => n)) }]
+  domainList = [...top, { label: 'Other', count: sum(sorted.slice(5).map(([, n]) => n)) }]
   return domainList
 }
 
 export function domainDonut() {
   const list = domains()
   const total = sum(list.map((d) => d.count))
+  const share = (n: number) => `${((n / total) * 100).toFixed(1)}%`
   return {
     kind: 'donut' as const,
     // The legend goes beside the ring: six rows under it made the card taller than any it shares a row with.
     variant: 'pie' as const,
-    segments: list.map((d) => ({ label: d.label, value: d.count, formattedValue: count(d.count) })),
-    centerValue: `${((list[0]!.count / total) * 100).toFixed(1)}%`,
+    segments: list.map((d) => ({ label: d.label, value: d.count, formattedValue: share(d.count) })),
+    centerValue: share(list[0]!.count),
     centerCaption: list[0]!.label,
   }
 }
@@ -317,16 +303,6 @@ export function lifetimeTotals() {
     { label: 'Ever subscribed', value: count(subscribed + unsubscribed) },
     { label: 'Unsubscribed', value: count(unsubscribed) },
     { label: 'Subscribed now', value: count(subscribed) },
-  ]
-}
-
-/** What Average Contact Lifecycle's figure is drawn from, under it. */
-export function lifecycleFacts() {
-  const list = allContacts()
-  return [
-    { label: 'Contacts', value: count(list.length) },
-    { label: 'Active in 30 days', value: count(list.filter((c) => c.lastActiveDaysAgo < 30).length) },
-    { label: 'Joined in 30 days', value: count(list.filter((c) => c.createdDaysAgo < 30).length) },
   ]
 }
 

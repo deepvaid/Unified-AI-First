@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// Contact Search (Marketing and Service): By Email or By Phone, the search field whose placeholder
-// follows the choice, and under it the account's top seven contacts by lifetime value, or the
-// contacts that match what was typed, in a list that scrolls. A row opens the contact.
+// Contact Search (Marketing and Service), with what UAT shows and no more (product owner, 28 Dec
+// 2026): By Email or By Phone, and the search field whose placeholder follows the choice and which
+// says when an email is not complete. On Service the account's top contacts are listed under it.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { cur } from '../../../paths'
@@ -12,35 +11,36 @@ import { contactRows } from '../contacts/data'
 import { contactDetail } from '../contacts/[contactId]/data'
 import DashScroll from './DashScroll.vue'
 
-const route = useRoute()
-const accountId = String(route.params.accountId)
+const props = defineProps<{
+  /** Lists the account's top contacts under the field, as Service does. */
+  topContacts?: boolean
+}>()
 
-const SHOWN = 7
+const accountId = String(useRoute().params.accountId)
+
 const BY = [
   { value: 'email', label: 'By Email' },
   { value: 'phone', label: 'By Phone' },
 ]
 const by = ref<string | null>('email')
 const query = ref('')
-
-/** Contacts with a name, each with the lifetime value their contact page shows. */
-const named = contactRows
-  .filter((row) => row.name !== '--' && row.name !== 'Guest Customer')
-  .map((row) => {
-    const detail = contactDetail(row.id)
-    return { row, value: Number(detail.lifetimeValue), orders: detail.orders.length }
-  })
-const top = [...named].sort((a, b) => b.value - a.value || a.row.id - b.row.id).slice(0, SHOWN)
-
-const matches = computed(() => {
-  const text = query.value.trim().toLowerCase()
-  if (!text) return top
-  const field = by.value === 'phone' ? 'phone' : 'email'
-  return named.filter((c) => c.row[field].toLowerCase().replace(/\s/g, '').includes(text.replace(/\s/g, ''))).slice(0, SHOWN)
+const placeholder = computed(() => (by.value === 'phone' ? 'Search by Phone Number' : 'Search by Email'))
+const error = computed(() => {
+  const text = query.value.trim()
+  return by.value === 'email' && text && !/^\S+@\S+\.\S+$/.test(text) ? 'Invalid email.' : ''
 })
 
+/** The seven named contacts with the highest lifetime value. */
+const top = props.topContacts
+  ? contactRows
+      .filter((row) => row.name !== '--' && row.name !== 'Guest Customer')
+      .map((row) => ({ row, value: Number(contactDetail(row.id).lifetimeValue) }))
+      .sort((a, b) => b.value - a.value || a.row.id - b.row.id)
+      .slice(0, 7)
+      .map(({ row }) => row)
+  : []
+
 const initials = (name: string) => name.split(' ').map((part) => part[0]).join('').slice(0, 2)
-const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 </script>
 
 <template>
@@ -50,36 +50,31 @@ const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', curr
     <v-text-field
       v-model="query"
       prepend-inner-icon="search"
-      :placeholder="by === 'email' ? 'Search by Email' : 'Search by Phone'"
-      :aria-label="by === 'email' ? 'Search by Email' : 'Search by Phone'"
-      hide-details
+      :placeholder="placeholder"
+      :aria-label="placeholder"
+      :error-messages="error"
       class="flex-grow-0"
     />
-    <div class="mp-meta-label">{{ query.trim() ? 'Matching contacts' : 'Top contacts' }}</div>
-    <DashScroll>
-      <div v-if="matches.length" role="list" :aria-label="query.trim() ? 'Matching contacts' : 'Top contacts'">
-        <MpListRow
-          v-for="c in matches"
-          :key="c.row.id"
-          role="listitem"
-          variant="divided"
-          :title="c.row.name"
-          :subtitle="by === 'phone' ? c.row.phone : c.row.email"
-          :to="cur(`/accounts/${accountId}/contacts/${c.row.id}`)"
-        >
-          <template #lead>
-            <v-avatar size="32" color="primary" variant="tonal" class="text-caption font-weight-medium">{{ initials(c.row.name) }}</v-avatar>
-          </template>
-          <template #trailing>
-            <div class="text-end">
-              <div class="text-body-2 font-weight-medium">{{ money(c.value) }}</div>
-              <div class="text-caption text-medium-emphasis">{{ c.orders }} {{ c.orders === 1 ? 'order' : 'orders' }}</div>
-            </div>
-          </template>
-        </MpListRow>
-      </div>
-      <MpEmptyState v-else title="No contacts match" :description="`No contact's ${by === 'phone' ? 'phone' : 'email'} has “${query.trim()}” in it.`" :heading-level="3" />
-    </DashScroll>
+    <template v-if="topContacts">
+      <div class="mp-meta-label">Top contacts</div>
+      <DashScroll>
+        <div role="list" aria-label="Top contacts">
+          <MpListRow
+            v-for="contact in top"
+            :key="contact.id"
+            role="listitem"
+            variant="divided"
+            :title="contact.name"
+            :subtitle="contact.email"
+            :to="cur(`/accounts/${accountId}/contacts/${contact.id}`)"
+          >
+            <template #lead>
+              <v-avatar size="32" color="primary" variant="tonal" class="text-caption font-weight-medium">{{ initials(contact.name) }}</v-avatar>
+            </template>
+          </MpListRow>
+        </div>
+      </DashScroll>
+    </template>
   </div>
 </template>
 
