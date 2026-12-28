@@ -28,7 +28,14 @@ type Order = OwnContact['orders'][number]
 interface Member extends OwnContact { id: number; status: string; score: number; spent: number }
 
 const DAY = 86_400_000
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10)
+/** Written once for each day: there are 54,000 contacts, and a few thousand days. */
+const days = new Map<number, string>()
+function dayOf(time: number): string {
+  const day = Math.floor(time / DAY)
+  const written = days.get(day) ?? new Date(day * DAY).toISOString().slice(0, 10)
+  days.set(day, written)
+  return written
+}
 
 /**
  * The orders behind a contact's count: the real ones of the last weeks (`recent`), and the ones before them, spread over

@@ -65,7 +65,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
   const contacts = useContactsStore()
   const cdp = useCdpEntitiesStore()
 
-  const { idsOf } = useAudienceMembers(records)
+  const { idsOf, everyone } = useAudienceMembers(records)
 
   type Named = { name: string; count: number; who: Audience }
   const audiences = (): Named[] => [
@@ -107,7 +107,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const address = said.includes('@') ? said.toLowerCase().trim() : null
     const words = said.toLowerCase().split(/\s+/)
     if (!address && (words.length < 2 || words.length > 3)) return []
-    return records.contacts.value.filter(({ firstName, lastName, email }) => (address ? email.toLowerCase() === address : `${firstName} ${lastName}`.toLowerCase() === words.join(' ')))
+    return everyone().filter(({ firstName, lastName, email }) => (address ? email.toLowerCase() === address : `${firstName} ${lastName}`.toLowerCase() === words.join(' ')))
       .map(({ id, firstName, lastName, email }) => ({ of: 'person', id, name: `${`${firstName} ${lastName}`.trim() || email}, ${email}` }))
   }
 
@@ -256,7 +256,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
   function unsubscribedIn(who: Audience, ids: number[]): number {
     if (who.of === 'Unsubscribed' || who.of === 'Bounced' || who.of === 'Spam') return 0
     const wanted = new Set(ids)
-    return records.contacts.value.filter(({ id, status }) => wanted.has(id) && status !== 'Subscribed').length
+    return everyone().filter(({ id, status }) => wanted.has(id) && status !== 'Subscribed').length
   }
 
   function exportCard(who: Audience, ids: number[], call: string, note?: string): DvIntentResult {
@@ -279,7 +279,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
 
   /** The account's own spelling of a tag, wherever it is used: spelled as it was said, before one that only sounds the same. */
   function tagCalled(said: string): string | undefined {
-    const used = new Set([...cdp.tags.map(({ name }) => name), ...(records.own.value ? records.contacts.value.flatMap(({ tags }) => tags) : contacts.tagCounts.keys())])
+    const used = new Set([...cdp.tags.map(({ name }) => name), ...(records.own.value ? everyone().flatMap(({ tags }) => tags) : contacts.tagCounts.keys())])
     return used.has(said) ? said : [...used].find((tag) => tag.toLowerCase() === said.toLowerCase()) ?? [...used].find((tag) => sameTag(tag, said))
   }
 
@@ -290,7 +290,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
       const wanted = new Set(ids)
       // The ones they have, when one is taken off; else the account's most used.
       const theirs = new Map<string, number>()
-      if (ask.remove) for (const { id, tags } of records.contacts.value) if (wanted.has(id)) for (const tag of tags) theirs.set(tag, (theirs.get(tag) ?? 0) + 1)
+      if (ask.remove) for (const { id, tags } of everyone()) if (wanted.has(id)) for (const tag of tags) theirs.set(tag, (theirs.get(tag) ?? 0) + 1)
       const offered = ask.remove ? [...theirs].sort((a, b) => b[1] - a[1]).map(([tag]) => tag) : [...cdp.tags].sort((a, b) => b.count - a.count).map((tag) => tag.name)
       if (ask.remove && !offered.length) return say(`Nobody in ${quoted(name)} has a tag.`)
       const asks = ask.remove ? `Which tag should I take off the ${contactsIn(ids.length)} in ${quoted(name)}?` : `Which tag should the ${contactsIn(ids.length)} in ${quoted(name)} get? Give me one of yours, or a new one.`
@@ -303,7 +303,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const tag = known ?? ask.tag
     if (ask.remove && !known) return say(`No contact here has a tag called ${quoted(ask.tag)}.`)
     const wanted = new Set(ids)
-    const have = records.contacts.value.filter(({ id, tags }) => wanted.has(id) && tags.includes(tag)).length
+    const have = everyone().filter(({ id, tags }) => wanted.has(id) && tags.includes(tag)).length
     const changes = ask.remove ? have : ids.length - have
     const one = ids.length === 1
     const these = theseSaid(who, ids.length)
@@ -333,7 +333,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
       if (!may('marketing.audience.view')) return { tone: 'warning', title: 'Your role can’t see contacts', sub: 'Nothing was downloaded.' }
       if (!isSame) return changed(card, 'Nothing was downloaded.')
       const wanted = new Map(ids.map((id, at) => [id, at]))
-      const rows = records.contacts.value.filter(({ id }) => wanted.has(id)).sort((a, b) => wanted.get(a.id)! - wanted.get(b.id)!)
+      const rows = everyone().filter(({ id }) => wanted.has(id)).sort((a, b) => wanted.get(a.id)! - wanted.get(b.id)!)
       const file = fileOf(nameOf(act.who))
       downloadCsv(file, rows, contactCsvColumns)
       card.state = 'done'
@@ -342,7 +342,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     }
     if (!may('marketing.audience.edit')) return { tone: 'warning', title: 'Your role can’t change contacts', sub: 'Nothing was changed.' }
     const wanted = new Set(ids)
-    const changes = records.contacts.value.filter(({ id, tags }) => wanted.has(id) && tags.includes(act.tag) !== act.on).length
+    const changes = everyone().filter(({ id, tags }) => wanted.has(id) && tags.includes(act.tag) !== act.on).length
     if (!isSame || changes !== act.count) return changed(card, 'Nothing was changed.')
     const isNew = act.on && !cdp.tags.some(({ name }) => name === act.tag)
     if (isNew) cdp.addTag(act.tag)

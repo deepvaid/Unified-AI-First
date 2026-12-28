@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import type { Audience } from '@/davinci/jobs/card'
 import { isoDate } from '@/segments/describedDates'
 import { demoMembers, fitting, listMembers, segmentMembers } from '@/segments/members'
@@ -27,6 +28,9 @@ export function useAudienceMembers(records: Pick<ReturnType<typeof useAccountRec
   const contacts = useContactsStore()
   const cdp = useCdpEntitiesStore()
 
+  /** The account's contacts, to read. Past Vue, which has no need to follow 54,000 of them one by one. */
+  const everyone = () => toRaw(records.contacts.value).map(toRaw)
+
   /** The demo company's contacts with their orders, as they came: a tag put on today moves nobody from one list to another. */
   function members() {
     const since = isoDate(addDays(startOfDay(new Date()), -RECENT_DAYS))
@@ -36,25 +40,24 @@ export function useAudienceMembers(records: Pick<ReturnType<typeof useAccountRec
       const email = customer.email.toLowerCase()
       recent.set(email, [...(recent.get(email) ?? []), { date: date.slice(0, 10), total: parseFloat(total) }])
     }
-    return demoMembers(records.contacts.value, recent, since, contacts.tagsAtFirst)
+    return demoMembers(everyone(), recent, since, contacts.tagsAtFirst)
   }
 
   /** Those who ordered in the store a list is for ("Torqline customers"): they are on it, whoever else is. */
   function shoppersOf(brand: string): Set<number> {
     const emails = new Set(records.orders.value.filter(({ salesChannel, customer }) => customer.email && salesChannel?.startsWith(brand)).map(({ customer }) => customer.email.toLowerCase()))
-    return emails.size ? new Set(records.contacts.value.filter(({ email }) => emails.has(email.toLowerCase())).map(({ id }) => id)) : new Set()
+    return emails.size ? new Set(everyone().filter(({ email }) => emails.has(email.toLowerCase())).map(({ id }) => id)) : new Set()
   }
 
   /** The numbers of its contacts, as they are now. */
   function idsOf(who: Audience): number[] {
-    const everyone = records.contacts.value
     const today = isoDate(new Date())
     switch (who.of) {
-      case 'all': return everyone.map(({ id }) => id)
-      case 'buyers': return everyone.filter(({ orders }) => orders > 0).map(({ id }) => id)
-      case 'Subscribed': case 'Unsubscribed': case 'Bounced': case 'Spam': return everyone.filter(({ status }) => status === who.of).map(({ id }) => id)
-      case 'tag': return everyone.filter(({ tags }) => tags.includes(who.tag)).map(({ id }) => id)
-      case 'person': return everyone.some(({ id }) => id === who.id) ? [who.id] : []
+      case 'all': return everyone().map(({ id }) => id)
+      case 'buyers': return everyone().filter(({ orders }) => orders > 0).map(({ id }) => id)
+      case 'Subscribed': case 'Unsubscribed': case 'Bounced': case 'Spam': return everyone().filter(({ status }) => status === who.of).map(({ id }) => id)
+      case 'tag': return everyone().filter(({ tags }) => tags.includes(who.tag)).map(({ id }) => id)
+      case 'person': return everyone().some(({ id }) => id === who.id) ? [who.id] : []
       case 'any': return [...new Set(who.all.flatMap(idsOf))]
       case 'both': return who.all.map(idsOf).reduce((kept, ids) => { const also = new Set(ids); return kept.filter((id) => also.has(id)) })
       case 'but': {
@@ -64,21 +67,22 @@ export function useAudienceMembers(records: Pick<ReturnType<typeof useAccountRec
       }
       case 'rules': {
         // A segment that was just drafted holds subscribed contacts, as many as its card says.
-        const asSegment = { matchLogic: 'all' as const, nextGen: who.model }
-        if (records.own.value) return who.estimate === undefined ? contacts.whoFitsHere(who.model) : contacts.idsHere(asSegment)
-        return who.estimate === undefined ? fitting(who.model, members(), today) : segmentMembers({ ...asSegment, count: who.estimate }, members(), today)
+        const model = toRaw(who.model)
+        const asSegment = { matchLogic: 'all' as const, nextGen: model }
+        if (records.own.value) return who.estimate === undefined ? contacts.whoFitsHere(model) : contacts.idsHere(asSegment)
+        return who.estimate === undefined ? fitting(model, members(), today) : segmentMembers({ ...asSegment, count: who.estimate }, members(), today)
       }
       case 'segment': {
-        const segment = contacts.segments.find(({ id }) => id === who.id)
+        const segment = toRaw(contacts.segments.find(({ id }) => id === who.id))
         return !segment ? [] : records.own.value ? contacts.idsHere(segment) : segmentMembers(segment, members(), today)
       }
       case 'list': {
-        if (records.own.value) return everyone.filter(({ listId }) => listId === who.id).map(({ id }) => id)
+        if (records.own.value) return everyone().filter(({ listId }) => listId === who.id).map(({ id }) => id)
         const list = cdp.lists.find(({ id }) => id === who.id)
         return list ? listMembers(list, members(), today, /\b(?:customers|buyers)$/i.test(list.name) && list.brand ? shoppersOf(list.brand) : undefined) : []
       }
     }
   }
 
-  return { idsOf }
+  return { idsOf, everyone }
 }
