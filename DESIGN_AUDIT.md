@@ -6122,3 +6122,13 @@ this release, so `/current`, which the developers build from, has them.
   Deviations).
 
 Left as live has them: the side menu's order and its groups without headings, and "Merchandising (Unified)".
+
+### The profile menu's rows, from the proposal — 2026-12-28
+
+- [x] `CurrentUserMenu` has the rows, names and order of Jagdeep's One account menu proposal, with your role on the account
+  card and in the account list, Auto in Look, and Find any page or setting.
+- [x] `src/current/nav/findPages.ts` is the menu's rows and what the top bar's search finds (side menu, user menu, Settings).
+- [x] **New page:** Settings › API keys at `/current`, as the proposal draws it (`docs/current-app/specs/settings-api-keys.md`).
+- [x] **Renamed pages:** Users & permissions → Users & roles, Process Queue → Background jobs, API Keys → API keys.
+
+Open: the Connections page's address (the proposal forwards it to Integrations; its Infusionsoft setup has no home yet), and what a member sees.

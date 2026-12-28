@@ -1,4 +1,4 @@
-// Sample users for Users & permissions: fictional (person() from the kit), 29 of them as live holds.
+// Sample users for Users & roles: fictional (person() from the kit), 29 of them as live holds.
 import { person } from '../../../kit/seed'
 
 export interface UserRow {

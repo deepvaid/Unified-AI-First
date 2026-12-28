@@ -1,20 +1,24 @@
 <script setup lang="ts">
-// The menu under the name, in the new account menu's shape (docs/current-app/specs/shell.md › Deviations):
-// who you are, the account you are in with a way to switch, this account's pages with Settings among them,
-// your own, and Sign Out. The rows keep live's names, so a row and the page it opens say the same thing.
-// Help is in CurrentHelpMenu.
+// The menu under the name, as the One account menu proposal draws it (docs/current-app/specs/shell.md ›
+// Deviations): who you are, the account you are in with your role and a way to switch, this account's
+// pages, your own, Find any page or setting, and Sign out. The same rows in every account and for every
+// role (nav/findPages.ts). Help is in CurrentHelpMenu.
 import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
-import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
+import { useAppTheme, type ThemeChoice } from '@/composables/useAppTheme'
+import { commandKey } from '@/utils/commandKey'
 import CurrentAccountList from './CurrentAccountList.vue'
 import { useCurrentAccounts } from './accounts'
 import { useTrialAccount } from '../kit/trialAccount'
+import { YOUR_PAGES, accountPages } from '../nav/findPages'
 import { CURRENT_ACCOUNT_ID, cur } from '../paths'
 
 const props = defineProps<{ accountId: string }>()
+/** "Find any page or setting": the bar goes to its search. */
+const emit = defineEmits<{ find: [] }>()
 const router = useRouter()
-const { mode, setMode } = useAppTheme()
+const { choice, setMode } = useAppTheme()
 const { account, user } = useCurrentAccounts(() => props.accountId)
 
 const { exit } = useTrialAccount()
@@ -24,24 +28,17 @@ function exitTrial() {
   void router.push(cur(`/accounts/${CURRENT_ACCOUNT_ID}/dashboard`))
 }
 
-// Where each row goes live (docs/current-app/specs/profile.md and the account pages' specs).
-const ACCOUNT_PAGES = computed(() => [
-  { title: 'Account & Billing', icon: 'credit-card', to: cur(`/accounts/${props.accountId}/account-&-billing`) },
-  { title: 'Users & Permissions', icon: 'users', to: cur(`/accounts/${props.accountId}/users-&-permissions`) },
-  { title: 'Connections', icon: 'plug', to: cur(`/accounts/${props.accountId}/connections`) },
-  { title: 'Process Queue', icon: 'list-checks', to: cur(`/accounts/${props.accountId}/process-queue`) },
-  { title: 'All Settings', icon: 'settings', to: cur(`/accounts/${props.accountId}/settings`) },
-])
-const YOUR_PAGES = [
-  { title: 'Profile', icon: 'user', to: cur('/profile') },
-  { title: 'Timezone', icon: 'globe', to: cur('/profile?tab=preferences') },
-]
+const ACCOUNT_PAGES = computed(() => accountPages(props.accountId))
 
 const open = ref(false)
 const switcherOpen = ref(false)
 function close() {
   open.value = false
   switcherOpen.value = false
+}
+function find() {
+  close()
+  emit('find')
 }
 
 // The focus goes with the account list: to Back where it shows (a narrow screen, where the list takes the
@@ -89,7 +86,7 @@ async function toggleSwitcher() {
           <v-icon class="um-item__icon" size="20">building-2</v-icon>
           <span class="um-item__body">
             <span class="um-item__title d-block">{{ account.name }}</span>
-            <span class="um-item__sub d-block">Account #{{ account.id }}</span>
+            <span class="um-item__sub d-block">Account {{ account.id }} · {{ account.role }}</span>
           </span>
           <span class="cur-user-account__switch">Switch <v-icon size="14">chevron-right</v-icon></span>
         </button>
@@ -109,25 +106,32 @@ async function toggleSwitcher() {
           <router-link v-for="row in YOUR_PAGES" :key="row.title" class="um-item" :to="row.to" @click="close">
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
             <span class="um-item__body um-item__title">{{ row.title }}</span>
+            <span v-if="row.aside" class="um-item__aside">{{ row.aside }}</span>
           </router-link>
-          <div class="um-item cur-user-theme">
+          <div class="um-item cur-user-look">
             <v-icon class="um-item__icon" size="20">sun-moon</v-icon>
-            <span class="um-item__body um-item__title">Theme</span>
+            <span class="um-item__body um-item__title">Look</span>
             <MpSegmentedControl
-              :model-value="mode"
+              :model-value="choice"
               size="sm"
-              ariaLabel="Theme"
+              ariaLabel="Look"
               :items="[
-                { value: 'light', icon: 'sun', label: 'Light theme' },
-                { value: 'dark', icon: 'moon', label: 'Dark theme' },
+                { value: 'light', icon: 'sun', label: 'Light' },
+                { value: 'dark', icon: 'moon', label: 'Dark' },
+                { value: 'auto', label: 'Auto' },
               ]"
-              @update:model-value="(v) => { if (v) setMode(v as ThemeMode) }"
+              @update:model-value="(picked) => { if (picked) setMode(picked as ThemeChoice) }"
             />
           </div>
         </div>
         <div class="um-divider" />
 
         <div class="um-section um-section--last">
+          <button type="button" class="um-item" @click="find">
+            <v-icon class="um-item__icon" size="20">search</v-icon>
+            <span class="um-item__body um-item__title">Find any page or setting</span>
+            <kbd class="um-kbd">{{ commandKey('K') }}</kbd>
+          </button>
           <button v-if="exit" type="button" class="um-item" @click="exitTrial">
             <v-icon class="um-item__icon" size="20">door-open</v-icon>
             <span class="um-item__body">
@@ -137,7 +141,7 @@ async function toggleSwitcher() {
           </button>
           <button type="button" class="um-item um-item--danger" @click="close">
             <v-icon class="um-item__icon" size="20">log-out</v-icon>
-            <span class="um-item__body um-item__title">Sign Out</span>
+            <span class="um-item__body um-item__title">Sign out</span>
           </button>
         </div>
       </div>
@@ -277,15 +281,15 @@ async function toggleSwitcher() {
 }
 
 /* Not a button: the switch in it is. */
-.cur-user-theme {
+.cur-user-look {
   cursor: default;
 }
 
-.cur-user-theme:hover {
+.cur-user-look:hover {
   background: none;
 }
 
-.cur-user-theme:active {
+.cur-user-look:active {
   transform: none;
 }
 </style>

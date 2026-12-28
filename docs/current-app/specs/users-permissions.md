@@ -1,7 +1,7 @@
 # Users & permissions
 
 - **Live path:** `/accounts/2002172/users-&-permissions`
-- **Reached from:** avatar menu › ACCOUNT › "Users & Permissions" ("Manage users and permissions")
+- **Reached from:** avatar menu › ACCOUNT › "Users & Permissions" ("Manage users and permissions"); in the replica the row and the page are "Users & roles" since 28 Dec 2026 (`shell.md` › Deviations)
 - **Captured:** 2026-12-16 · window 1728×887 · screenshots: users-permissions.jpg, users-permissions--2.jpg, users-permissions--row-menu.jpg, users-permissions--invite-drawer.jpg, users-permissions--invite-marketing.jpg, users-permissions--invite-service.jpg, users-permissions--invite-commerce.jpg, users-permissions--invite-retail.jpg
 - **Older record:** none
 - **Generation:** new layout (bold title, pill black button, card table). Title casing is "Users & permissions" (lowercase p, differs from the menu row "Users & Permissions").
