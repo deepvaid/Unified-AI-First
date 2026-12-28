@@ -49,6 +49,7 @@ export const SERVICE_SENTENCES: Record<string, Array<[said: string, read: string
     ['Show me the tickets that are on hold', 'list [On Hold]'],
     ['which tickets are solved?', 'list [Closed]'],
     ["who's been waiting the longest for us to get back to them", 'list [New|Open]'], ['Who is waiting for an answer?', 'list [New|Open]'],
+    ['who hasnt had an answer from us yet', 'list [New|Open]'], ['Which customers have we not replied to yet?', 'list [New|Open]'], ['Which customers are still waiting for a reply?', 'list [New|Open]'], ['Who has not ordered yet?', ''],
     // A page, a chart, a figure by date.
     ['Open tickets', ''], ['Take me to tickets', ''], ['Show me the tickets page', ''], ['Show ticket volume over time', ''], ['Show tickets by type as a column chart', ''],
     ['How many tickets did we get last week?', ''], ['how did we do on tickets last week', ''], ['Show me a chart of tickets', ''], ['Take me to ticket types', ''], ['Create a ticket', ''],
@@ -103,6 +104,7 @@ export const SERVICE_SENTENCES: Record<string, Array<[said: string, read: string
     ['mark this ticket as urgent', 'change [this] priority=High'],
     ['set the priority to low', 'maybe change [this] priority=Low'],
     ['Set priority to high on ticket 1519', 'change [#1519] priority=High'],
+    ['Assign ticket 1519 to Priya and set the priority of ticket 1519 to high', 'change [#1519] agent=Priya priority=High'],
     ['Set ticket 1519 priority to high', 'change [#1519] priority=High'],
     ['set status to pending for ticket 1519', 'change [#1519] status=Pending'],
     ['Set the status of my campaign to paused', ''],

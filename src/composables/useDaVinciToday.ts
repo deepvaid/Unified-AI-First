@@ -7,6 +7,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useRbacStore } from '@/stores/useRbac'
 import { useTicketsStore } from '@/stores/useTickets'
 import { lowOnStock, todayRows, type TodayRow } from '@/davinci/today'
+import { isAnswered } from '@/service/answer'
 
 /**
  * What the shop needs from its people today, counted once: Da Vinci's start panel, its answer to "What needs
@@ -25,7 +26,10 @@ export function useDaVinciToday() {
   const returns = computed(() => records.value.filter((order) => order.fulfillmentStatus === 'Return Requested' && orderStatusOf(order) !== 'Refunded').length)
   const low = computed(() => lowOnStock(products.value).length)
   // The list the Tickets page opens on for `?status=New&status=Open`.
-  const toAnswer = computed(() => useTicketsStore().visibleTickets.filter((ticket) => ticket.status === 'New' || ticket.status === 'Open').length)
+  const liveTickets = computed(() => useTicketsStore().visibleTickets.filter((ticket) => ticket.status === 'New' || ticket.status === 'Open'))
+  const toAnswer = computed(() => liveTickets.value.length)
+  /** Of those, the ones whose customer has had no answer to what they wrote last. */
+  const unanswered = computed(() => liveTickets.value.filter((ticket) => !isAnswered(ticket)).length)
   /** The day of the order that has waited longest, as yyyy-mm-dd. */
   const oldestToSend = computed(() => records.value.reduce<string | null>((oldest, order) => ((oldest === null || order.date < oldest) && commerce.isToSend(order) ? order.date : oldest), null))
 
@@ -49,5 +53,5 @@ export function useDaVinciToday() {
    */
   const counts = computed(() => rows.value.length > 0 || (seesOrders.value && records.value.length > 0) || (seesTickets.value && useTicketsStore().visibleTickets.length > 0))
 
-  return { toSend, paymentDue, returns, low, toAnswer, oldestToSend, counts, rows }
+  return { toSend, paymentDue, returns, low, toAnswer, unanswered, oldestToSend, counts, rows }
 }

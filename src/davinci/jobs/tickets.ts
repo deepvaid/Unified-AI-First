@@ -232,7 +232,8 @@ const TWO_AGENTS = new RegExp(`^((?:re-?)?assign|give)\\s+(.+?)\\s+to\\s+(${WORD
 /** The change a request asks for, and what comes after it as a request of its own. */
 function changeIn(t: string): { read: TicketRead; next?: string } | null {
   const two = TWO_AGENTS.exec(t)
-  if (two && agentIn(two[3]!) !== null && ticketsIn(two[2]!)) {
+  // "… and set the priority of ticket 1519 to high" names no second agent.
+  if (two && agentIn(two[3]!) !== null && ticketsIn(two[2]!) && !clauseIn(two[4]!)) {
     const first = changeIn(`${two[1]} ${two[2]} to ${two[3]}`)
     if (first) return { read: first.read, next: `${two[1]} ${two[4]}` }
   }
@@ -366,6 +367,8 @@ const LOOKS = [
 ]
 const WANTS = /^what (?:does|did|do) (.+?) (?:say|want|need|ask(?: for)?|write)$/i
 const LISTS = /^(?:(how many)|(?:show|list|give|get|find|tell)(?: me| us)?|see|view|which|what|any|are there(?: any)?|do (?:i|we) have(?: any)?|is there(?: any)?)\s+(.+)$/i
+/** "Who hasn't had an answer from us yet". */
+const UNHEARD = /^(?:who|which (?:customers?|people|shoppers?))\b(?=.*(?:\b(?:has|have|is|are|did)n'?t|\bnot|\bnever|\bno)\b).*\b(?:(?:had|got|received|been given) (?:an? |any |our )?(?:answer|reply|response)|answered|replied to|heard(?: back)?)(?: (?:from|by) (?:us|the team))?(?: yet| so far)?$/i
 
 function lookIn(t: string): TicketRead | null {
   const summed = SUMS.exec(t)?.[1]
@@ -382,7 +385,7 @@ function lookIn(t: string): TicketRead | null {
     if (person) return { ask: { job: 'sum-up-ticket', which: { by: 'filter', filter: { from: person }, one: 'latest' } }, sure: false }
   }
   // "Who has been waiting the longest?"
-  if (/^who(?:'s| is| has)(?: still)?(?: been)? waiting\b(?: (?:the )?longest)?(?: for (?:us|me|an? (?:answer|reply)))?(?: to (?:answer|reply|(?:get|write) back(?: to them)?))?$/i.test(t)) return { ask: { job: 'list-tickets', which: { by: 'filter', filter: { status: ['New', 'Open'], waits: true } } }, sure: true }
+  if (UNHEARD.test(t) || /^(?:who|which (?:customers?|people|shoppers?))(?:'s| is| are| has| have)?(?: still)?(?: been)? waiting\b(?: (?:the )?longest)?(?: for (?:us|me|an? (?:answer|reply)))?(?: to (?:answer|reply|(?:get|write) back(?: to them)?))?$/i.test(t)) return { ask: { job: 'list-tickets', which: { by: 'filter', filter: { status: ['New', 'Open'], waits: true } } }, sure: true }
   const [, many, said] = LISTS.exec(t) ?? (new RegExp(`^(?:(?:the|all|my|our) )?${MANY}\\s+\\S`, 'i').test(t) ? [t, undefined, t] : [])
   const found = said ? filterIn(said) : null
   if (!found || found.left || found.one || isEmpty(found.filter)) return null

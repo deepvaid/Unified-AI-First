@@ -116,7 +116,7 @@ const FLOWS = {
     const state = (number) => store(w.page, 'commerce', (s, n) => { const o = s.orders.find((x) => x.orderNumber === n); return `${s.shownFulfillmentOf(o).status} ${s.shownFulfillmentOf(o).tracking?.number ?? ''}`.trim() }, number)
     await w.openDrawer()
     await w.expect('What needs my attention today?', 'job', facts.toSend[0], facts.toAnswer[0])
-    await w.press(w.button(/tickets to answer/), 'the tickets of the answer')
+    await w.press(w.button(/tickets new or open/), 'the tickets of the answer')
     await w.arrive('/tickets')
     if (!/status=New&status=Open/.test(w.page.url())) w.wrong('Tickets opens on others than it counted')
     await w.press(w.button(/orders to ship/), 'the orders of the answer')
