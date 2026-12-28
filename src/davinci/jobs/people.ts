@@ -3,8 +3,8 @@
 
 import { masked, plain, request } from './words.ts'
 
-/** Whom: the people of the answer before ("these customers", "them"), or in the merchant's words. */
-export type Who = { by: 'shown' } | { by: 'said'; who: string }
+/** Whom: the people of the answer before ("these customers", "them"), or in the merchant's words. `in`: it was called a list, or a segment. */
+export type Who = { by: 'shown' } | { by: 'said'; who: string; in?: 'list' | 'segment' }
 
 export type PeopleAsk =
   | { job: 'tag-contacts'; who: Who | null; tag: string | null; remove?: true }
@@ -16,25 +16,28 @@ const PEOPLE = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|
 const THINGS = /\b(?:orders?|tickets?|products?|items?|skus?|campaigns?|journeys?|images?|photos?|pictures?|posts?|blogs?|files?|refunds?|returns?|conversations?|chats?|parcels?|shipments?|invoices?|reports?|results?|revenue|sales|stock|inventory|payouts?|transactions?|coupons?|forms?|data|dashboards?|charts?|apps?|receipts?|prices?|collections?|variants?|bookings?|reviews?)\b|#\d/i
 /** "Customers who ordered twice", "people with 3 orders": the orders say who they are. */
 const WHO_THEY_ARE = /\b(?:who|that|with(?:out)?|whose|having)\b.*$/i
-const isThing = (who: string): boolean => THINGS.test(who.replace(WHO_THEY_ARE, ' '))
+const TRAIL = / (?:segment|list|audience)$/i
+/** "The product list" is products; "the Product Announcements list" is a list of people. */
+const isThing = (who: string): boolean => THINGS.test((TRAIL.test(who) ? who.replace(TRAIL, '').split(' ').pop()! : who).replace(WHO_THEY_ARE, ' '))
 
 const SHOWN = /^(?:(?:all (?:of )?)?(?:them|these|those)(?: all)?|(?:these|those|the same|this|that|the)(?: \d[\d,]*)? (?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|members?|segment|audience|list|group)|(?:this|that) (?:segment|audience|list|group))$/i
 const LEAD = /^(?:(?:all |just )?(?:the )?(?:contacts|people|customers|subscribers|members|everyone|everybody) (?:in|on|from|of) (?:the |my |our )?(?:segment|list|audience)? ?|(?:the |my |our )?(?:segment|list|audience) (?:of |called |named )?(?=\S)|(?:a |the )?list of )/i
-const TRAIL = / (?:segment|list|audience)$/i
 
 function whoSaid(words: string, back: (part: string) => string): Who | null {
   const said = words.trim().replace(/[,;]$/, '')
   if (!said || /^(?:(?:the|my|our|some|a) )?(?:contacts?|customers?|people|somebody|someone)$/i.test(said) && !/^(?:my|our|the)\b/i.test(said)) return null
   if (SHOWN.test(said)) return { by: 'shown' }
-  const inner = said.replace(LEAD, '')
-  const named = inner !== said || TRAIL.test(inner) ? inner.replace(TRAIL, '').replace(/^(?:the|my|our) (?=[\p{Lu}\d])/u, '') : inner
-  return { by: 'said', who: back(named).replace(/^“(.*)”$/, '$1') }
+  const lead = LEAD.exec(said)?.[0] ?? ''
+  const inner = said.slice(lead.length)
+  const noun = /\b(list|segment)\b/i.exec(TRAIL.exec(inner)?.[0] ?? '')?.[1] ?? /\b(list|segment)\b/i.exec(lead)?.[1]
+  const named = lead || TRAIL.test(inner) ? inner.replace(TRAIL, '').replace(/^(?:the|my|our) (?=[\p{Lu}\d])/u, '') : inner
+  return { by: 'said', who: back(named).replace(/^“(.*)”$/, '$1'), ...(noun && !/ of $/i.test(lead) ? { in: noun.toLowerCase() as 'list' | 'segment' } : {}) }
 }
 
-/** A tag is a word or a few: "Holiday 2026", "loyalty_member". */
+/** A tag is a word or a few, with whatever signs are in it: "Holiday 2026", "loyalty_member", "20% off", "#vip2026", "A/B test (January)". */
 function tagSaid(words: string | undefined, back: (part: string) => string): string | null {
   const said = back((words ?? '').trim()).replace(/[“”"]/g, '').replace(/^(?:a|an|the|tag)\s+/i, '').replace(/\s+tag$/i, '').replace(/[.!?,;:]+$/, '').trim()
-  if (!said || said.length > 40 || !/^[\p{L}\p{N}][\p{L}\p{N} &/_.'+-]*$/u.test(said)) return null
+  if (!said || said.length > 60 || !/[\p{L}\p{N}]/u.test(said)) return null
   return said === said.toLowerCase() ? said.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()) : said
 }
 
@@ -48,8 +51,14 @@ function tagAsked(t: string, back: (part: string) => string): PeopleRead | null 
     const isPerson = said?.by === 'said' && (/^[\p{L}.'-]+(?: [\p{L}.'-]+){1,2}$/u.test(said.who) || said.who.includes('@'))
     return { ask: { job: 'tag-contacts', who: said, tag: tagSaid(tag, back), ...(remove ? { remove: true as const } : {}) }, sure: !said || said.by === 'shown' || PEOPLE.test(who) || /NAME[A-Z]NAME/.test(who) || isPerson || !!tag }
   }
+  // "Remove the tag from my VIPs": which one is asked.
+  const which = /^(?:remove|take|drop|strip|clear)\s+(?:the |a |their |that )?tags?\s+(?:from|off(?: of)?)\s+(.+)$/i.exec(t)?.[1]
+  if (which) return ask(which, undefined, true)
   const off = /^(?:remove|take|delete|drop|strip|clear)\s+(?:the\s+)?(?:(?:contact )?tag\s+(.+?)|(.+?)\s+tag)\s+(?:from|off(?: of)?|of)\s+(.+)$/i.exec(t)
   if (off) return ask(off[3]!, off[1] ?? off[2], true)
+  // "Take VIP off my lapsed customers": a word or two, and people.
+  const word = /^(?:remove|take|drop|strip)\s+([\p{L}][\p{L}\p{N}_-]*(?: [\p{L}\p{N}_-]+)?)\s+(?:from|off(?: of)?)\s+(.+)$/iu.exec(t)
+  if (word && !/^(?:the|all|my|our|every|each|these|those|them|it)\b/i.test(word[1]!) && PEOPLE.test(word[2]!) && !isThing(word[2]!) && !THINGS.test(word[1]!) && !PEOPLE.test(word[1]!.replace(/^vips?$/i, ''))) return ask(word[2]!, word[1], true)
   const un = /^(?:un-?tag)\s+(.+?)(?:\s+(?:as|from|with)\s+(.+))?$/i.exec(t)
   if (un) return ask(un[1]!, un[2], true)
   // "Add a tag to my VIPs": which one is asked.
@@ -71,8 +80,8 @@ function tagAsked(t: string, back: (part: string) => string): PeopleRead | null 
   if (verb!.toLowerCase() === 'mark') return withTag && PEOPLE.test(withTag[1]!) && !isThing(withTag[1]!) && !/^(?:(?:shipped|sent|fulfill?ed|delivered)\b|(?:paid|read|done|solved|spam|unsubscribed|subscribed)$)/i.test(withTag[2]!) ? ask(withTag[1]!, withTag[2]) : null
   if (withTag) return ask(withTag[1]!, withTag[2])
   // "Label my repeat buyers Loyal": the word after the people.
-  const loose = verb!.toLowerCase() === 'label' ? /^(.*\b(?:customers|contacts|subscribers|buyers|shoppers|vips|members|people|everyone|them|these|those))\s+(\S+(?: \S+)?)$/i.exec(rest!) : null
-  if (loose && !/^(?:who|that|with|from|in|on|of)\b/i.test(loose[2]!)) return ask(loose[1]!, loose[2])
+  const loose = /^(.*\b(?:customers|contacts|subscribers|buyers|shoppers|vips|members|people|everyone|them|these|those))\s+(\S+(?: \S+)?)$/i.exec(rest!)
+  if (loose && !/^(?:who|that|with|without|from|in|on|of|and|or|except|but|not|tagged|segment|list|all|too|instead)\b/i.test(loose[2]!) && !PEOPLE.test(loose[2]!.replace(/\bvips?\b/i, ''))) return ask(loose[1]!, loose[2])
   const read = ask(rest!, undefined)
   return read && (read.sure || PEOPLE.test(rest!)) ? read : null
 }
@@ -93,8 +102,16 @@ function exportAsked(t: string, back: (part: string) => string): PeopleRead | nu
 
 export function peopleAsked(text: string): PeopleRead | null {
   if (/^(?:how|what|why|when|where|should|can i|could i|do i|don't|do not|never|which)\b/i.test(plain(text))) return null
-  const { t, back } = masked(request(text))
+  // "Everyone who ordered today" ends in what is meant.
+  const whole = request(text, true)
+  const { t, back } = masked(/\btoday$/i.test(whole) ? whole : request(text))
   return tagAsked(t, back) ?? exportAsked(t, back)
+}
+
+/** "Tag lapsed customers as Lapsed and VIPs as VIP": two, and the second is offered next. */
+export function twoTags(text: string): { first: string; next: string } | null {
+  const [, first, next] = /^\s*(tag .+? as .+?)(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?:tag )?(.+? as .+?)[.!]*\s*$/i.exec(plain(text)) ?? []
+  return first && next && !/[“"]/.test(text) ? { first, next: `Tag ${next}` } : null
 }
 
 /** The request in full, for the people `who` names: read the same way again. */

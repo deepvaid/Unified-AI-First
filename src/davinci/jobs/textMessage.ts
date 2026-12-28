@@ -30,15 +30,27 @@ const NOUN_FORM = new RegExp(`^(${MAKES})\\s+(?:(?:me|us|out)\\s+)?(?:(?:an?|the
 const VERB_FORM = /^(?:text|sms)\s+(?!me\b|us\b|him\b|her\b|back\b|size\b|editor\b|messages?\b|campaigns?\b)(.+)$/i
 /** "The customer", "this buyer": one person, whom a campaign never goes to. */
 export const ONE_PERSON = /^(?:(?:the|this|that|my|our|a|one|her|his) )?(?:customer|contact|subscriber|buyer|shopper|client|person|member|guest|lead)(?: (?:who|that|of|from|with|on)\b.*)?$/i
+/** "Send my VIPs a text about …", "write them a quick SMS": who gets it stands before the word. */
+const TO_FIRST = new RegExp(`^(?:draft|write|send|shoot|drop|give|prepare|create|make)\\s+(.+?)\\s+(?:an?|the|another|one)\\s+(?:(?:new|quick|short|little|friendly|nice|simple|single)\\s+)*(?:${SMS}|texts?)(?![\\w-])\\s*(.*)$`, 'i')
+/** "That the new helmets are in" is what it says; "that haven't bought in 90 days" is who gets it. */
+const CLAUSE = "(?:the|a|an|we|we're|we've|we'll|our|my|you|you're|you've|your|there|there's|it|it's|its|this|these|all|everything|everyone|every|new|free|shipping|delivery|i|i'm|nobody|no|some|from|starting|as of|today|tomorrow|tonight|on|until|\\d|black friday|cyber|halloween|christmas|easter|spring|summer|autumn|fall|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+/** "Customers with more than 3 orders", "people on my VIP list": still who gets it. */
+const WHO_STILL = "(?:with (?:more|less|fewer|over|under|at least|at most|no|the tag|\\d+(?! ?%)|an? (?:[\\w@.-]+ ){0,2}(?:address|account|cart|orders?|subscription|birthday|tag|phone|number))\\b|on (?:my|the|our)\\b.+?\\b(?:list|segment|group)\\b)"
+/** "Two texts": one is drafted at a time. */
+const SEVERAL = /^(?:two|three|four|five|\d{1,2}|a few|several|some|a couple(?: of)?|multiple)$/i
 /** Of a message, and nothing of what it is about. */
 const KIND = /^(?:(?:new|quick|short|little|friendly|nice|simple|marketing|promotional|promo|single)\s+)+$/i
 /** A text that is read on a page, not on a phone. */
 const COPY = /\b(?:for|on|in|of|under|above|to go on)\s+(?:the\s+|my\s+|our\s+|a\s+)?(?:[\w-]+\s+){0,3}(?:page|website|site|homepage|banner|button|footer|header|blog|poster|flyer|label|image|photo|form|checkout|popup|pop-up|widget|app|template|policy|post)\b/i
 const COPY_KIND = /\b(?:product|alt|seo|meta|legal|button|body|placeholder|help|error|intro|marketing copy|ad|website|landing)\b/i
 
-const SAYS = /(?:^|\s)(?:(?:that|which) (?:says?|reads)|saying(?: that)?|reading|to (?:say|tell (?:them|people|everyone))(?: that)?|telling (?:them|people|everyone)(?: that)?|with the (?:text|message|words))\s*:?\s+(.+)$|\s*:\s*(.+)$/i
+const SAYS_WORDS = '(?:(?:that|which) (?:says?|reads)|saying(?: that)?|reading|to (?:say|tell (?:them|people|everyone))(?: that)?|telling (?:them|people|everyone)(?: that)?|with the (?:text|message|words))'
+const SAYS = new RegExp(`(?:^|\\s)${SAYS_WORDS}\\s*:?\\s+(.+)$|\\s*:\\s*(.+)$`, 'i')
 const ABOUT = 'about|announcing|promoting|advertising|regarding|mentioning|with|offering|for'
-const CUE = `(?=\\s*,?\\s+(?:to|${ABOUT}|on)\\b|\\s*$)`
+const CUE = `(?=\\s*,?\\s+(?!${WHO_STILL})(?:to|${ABOUT}|on)\\b|\\s*$)`
+const THAT = new RegExp(`\\s(?:that|to (?:say|let (?:them|people|everyone) know)(?: that)?)\\s+(${CLAUSE}(?![\\p{L}]).*)$`, 'iu')
+/** Words for the customers follow. */
+const MESSAGE = new RegExp(`\\s${SAYS_WORDS}\\s|:\\s|\\s(?:that|know(?: that)?)\\s+${CLAUSE}(?![\\p{L}])`, 'iu')
 const DURING = /\b(?:this (?:weekend|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|today(?: only)?|tonight(?: only)?|tomorrow(?: only)?|(?:until|till|through) (?:the end of )?[\w']+(?: \d{1,2}(?:st|nd|rd|th)?)?|for (?:the next )?(?:\d+|two|three|24|48) (?:hours|days))\b/i
 
 const OTHER_WORDS = / with other words$/
@@ -57,25 +69,38 @@ function sendTimeIn(text: string): string | null {
 export function textAsked(text: string): TextRead | null {
   if (/^(?:how|what|why|when|should|can i|could i|do i|don't|do not|never)\b/i.test(plain(text))) return null
   const other = OTHER_WORDS.test(text)
-  const { t, back } = masked(request(text.replace(OTHER_WORDS, '')))
+  // Read to its very end first: "we are closed today", "shop now" and "thank you" are words for the customers.
+  const said0 = text.replace(OTHER_WORDS, '')
+  const whole = masked(request(said0, true))
+  const { t, back } = MESSAGE.test(whole.t) ? whole : masked(request(said0))
   const verb = VERB_FORM.exec(t)?.[1]
-  const noun = verb ? null : NOUN_FORM.exec(t)
-  if (!verb && !noun) return null
+  const first = verb ? null : TO_FIRST.exec(t)
+  const people = first && !/^(?:me|us|out)$/i.test(first[1]!) && (PEOPLE.test(first[1]!) || /^\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+){0,2}$/u.test(first[1]!)) ? first : null
+  const noun = verb || people ? null : NOUN_FORM.exec(t)
+  if (!verb && !noun && !people) return null
+  // "Send the loyalty text": one that is there, which is opened on its own page.
+  if (noun && /^(?:send|schedule|launch|run)/i.test(noun[1]!) && /^\S+(?: out)?\s+(?:the|this|that)\s/i.test(t) && !/^\s*(?:to|for)\s/i.test(noun[4]!) && !/\b(?:that says|saying)\b/i.test(noun[4]!)) return null
   if (verb && !PEOPLE.test(verb) && !/^NAME/.test(verb)) return null
-  const isSms = !!verb || /sms|message|campaign|blast/i.test(noun![3]!)
-  const beside = noun?.[2]?.trim() ?? ''
-  let rest = verb ? `to ${verb}` : noun![4]!
+  const isSms = !!verb || !!people || /sms|message|campaign|blast/i.test(noun![3]!)
+  let beside = noun?.[2]?.trim() ?? ''
+  let rest = verb ? `to ${verb}` : people ? `to ${people[1]} ${people[2]}` : noun![4]!
   // "Make a coupon I can text to customers" makes a coupon.
   if (/\b(?:i|we|you|they|he|she|it|can|could|will|would)\b/i.test(beside)) return null
   if (COPY_KIND.test(beside) || (!isSms && COPY.test(` ${rest}`)) || /\b(?:whats ?app|push)\b/i.test(t)) return null
 
   const ask: TextAsk = { job: 'new-text', audience: null, message: null, about: null, ...(other ? { other: true as const } : {}) }
-  if (verb || /^(?:send|schedule|launch|run)/i.test(noun![1]!)) ask.sends = true
+  if (verb || /^(?:send|schedule|launch|run|shoot|drop)/i.test(t)) ask.sends = true
+  // "An email and a text", "two texts": the text is drafted, one of them, and the rest is said.
+  const more = /^(.*?)\s*(?:and|&|or)\s+(?:an?|one)$/i.exec(beside)?.[1] ?? (SEVERAL.test(beside) ? beside : null)
+  if (more !== null) { ask.unclear = more; beside = '' }
 
   // The message runs to the end, whatever words are in it.
-  const said = SAYS.exec(rest) ?? (verb ? /\s(?:that)\s+(.+)$/i.exec(rest) : null)
+  const said = SAYS.exec(rest) ?? THAT.exec(rest)
   if (said) {
     ask.message = back(said[1] ?? said[2]!).replace(/^“|”$/g, '').trim()
+    // Its own full stop, "!" or "?" went with the end of the request.
+    const end = /([!?]+)["”]?\s*$/.exec(text)?.[1]
+    if (end && /[\p{L}\p{N}]$/u.test(ask.message)) ask.message += end
     rest = rest.slice(0, said.index)
   }
   // "Draft a text “Doors open at 9” for my VIPs": in quotes, unless it is who gets it.
@@ -89,7 +114,7 @@ export function textAsked(text: string): TextRead | null {
     ask.at = at
     rest = rest.replace(new RegExp(`\\b(?:on|for|at|by)?\\s*${at.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), ' ').replace(/\s+/g, ' ').trim()
   }
-  if (beside && !KIND.test(`${beside} `)) ask.about = beside.replace(/^(?:new|quick|short)\s+/i, '')
+  if (beside && !KIND.test(`${beside} `)) ask.about = beside.replace(/^(?:(?:quick|short|little|friendly|nice|simple)\s+)+/i, '').replace(/^(new year)(?:'?s)?$/i, 'the $1')
 
   const isPeople = (words: string) => PEOPLE.test(words) || /NAME[A-Z]NAME/.test(words)
   const isMatter = (words: string) => !isPeople(words) && (!!readCampaignRequest(words).topic || !!readCampaignDetails(words).offer || /\b(?:sales?|offers?|launch|event|opening|holidays?|arrivals?)\b/i.test(words))
@@ -109,7 +134,7 @@ export function textAsked(text: string): TextRead | null {
   const left = rest.replace(/[|,]/g, ' ').replace(/\s+/g, ' ').trim()
   if (ask.audience) ask.audience = back(ask.audience).replace(/^(?:the |my |our )?“([^“”]*)”$/, '$1')
   if (ask.about) ask.about = back(ask.about)
-  if (left) ask.unclear = back(left)
+  if (left) ask.unclear = [ask.unclear, back(left)].filter(Boolean).join(', ')
   // "Make the text bigger": words on a page.
   if (!isSms && left && !ask.audience && !ask.message && !ask.about) return null
   // "Write a text for the Glide 350" is copy for a page, unless a list is called so.
@@ -154,6 +179,8 @@ export function textCopy({ message, about }: Pick<TextAsk, 'message' | 'about'>,
       const rest = textCopy({ message: null, about: about.replace(code[0], '').trim() || 'a special offer' }, audience)
       return { name: rest.name, message: rest.message.replace(/ (Take a look|Shop now|See the offers): /, ` Use code ${code[1]!.toUpperCase()}. $1: `) }
     }
+    // "20% off helmets", "up to 40% off", "20% off orders over $50": a customer is not promised more than was said.
+    if (offer && (hasMore(about, [topic ?? '', offer, during ?? '']) || /\bup to\b/i.test(about))) return { name: capital(matter), message: forSms(`${capital(about.replace(/^my /i, 'our '))}. Shop now: {{link}}`) }
     if (offer) return { name: topic ? `${topic}: ${offer}` : offer, message: forSms(`${topic ? `${topic}: ` : ''}${offer}${during ? ` ${during}` : ''}${topic ? '' : ', just for you'}. Shop now: {{link}}`) }
     // "The winter sale at our Austin store": more than the occasion was said, so it stands as it was said.
     if (topic && hasMore(about, [topic, during ?? ''])) return { name: capital(matter), message: forSms(`${capital(about.replace(/^my /i, 'our '))}. Take a look: {{link}}`) }

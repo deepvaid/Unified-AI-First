@@ -7,7 +7,7 @@
 import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked, withoutReason } from './jobs/ask.ts'
 import { goodsAsked, goodsFollowOn, isOneRequest, twoRequests } from './jobs/goods.ts'
-import { isMarketingAbout, marketingFollowOn } from './jobs/marketing.ts'
+import { isMarketingAbout, marketingFollowOn, marketingParts } from './jobs/marketing.ts'
 import { shipAsked } from './jobs/ship.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
@@ -201,6 +201,8 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   // "Mark order 128874 as shipped and add tracking number 1Z…" is one request.
   const ship = shipAsked(text)
   if (ship && !ship.unclear && !ship.also) return { first: text, next: null }
+  const marketing = marketingParts(text, new Date(), (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
+  if (marketing) return marketing
   const jobs = twoRequests(text, (next) => !!jobAsked(next, new Date()))
   if (jobs) return jobs
   const whole = { first: text, next: null }

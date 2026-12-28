@@ -3,8 +3,8 @@
 // most first, and there are never more than the segment says it holds. An account someone signed up for is counted contact
 // by contact instead (ownCount.ts). Pure — tests/segments/members.test.ts.
 
-import { contactsInOwnSegment, dayFits, fits, type Meets, type OwnContact } from './ownCount.ts'
-import type { Segment } from './model.ts'
+import { contactsInOwnSegment, dayFits, fits, whoFits, type Meets, type OwnContact } from './ownCount.ts'
+import type { Segment, SegmentBuilderModel } from './model.ts'
 
 /** What the contacts page shows of a contact of the demo company. */
 export interface DemoContact {
@@ -73,11 +73,14 @@ const shows: Meets = (c, contact, today) => {
   return fits(c, contact, today)
 }
 
-/** The demo company's contacts with what is on record about each. `recent`: the orders of the last weeks by email, from `since` on. */
-export function demoMembers(contacts: readonly DemoContact[], recent: ReadonlyMap<string, Order[]>, since: string): Member[] {
+/**
+ * The demo company's contacts with what is on record about each. `recent`: the orders of the last weeks by email, from `since` on.
+ * `tagsOf`: the tags they came with, since a list does not change with a tag that is put on or taken off.
+ */
+export function demoMembers(contacts: readonly DemoContact[], recent: ReadonlyMap<string, Order[]>, since: string, tagsOf: (contact: DemoContact) => string[] = ({ tags }) => tags): Member[] {
   return contacts.map((contact) => ({
     id: contact.id, email: contact.email, firstName: contact.firstName, lastName: contact.lastName, phone: contact.phone, company: contact.company ?? undefined,
-    location: contact.location, createdAt: contact.createdAt.slice(0, 10), lastActive: contact.lastActive.slice(0, 10), tags: contact.tags,
+    location: contact.location, createdAt: contact.createdAt.slice(0, 10), lastActive: contact.lastActive.slice(0, 10), tags: tagsOf(contact),
     subscribed: contact.status === 'Subscribed', status: contact.status, score: contact.score, spent: Number(contact.revenue),
     orders: ordersOf(contact, recent.get(contact.email.toLowerCase()) ?? [], since),
   }))
@@ -97,8 +100,15 @@ export function segmentMembers(segment: Pick<Segment, 'matchLogic' | 'rules' | '
   return [...subscribed, ...others].slice(0, count).map((m) => m.id)
 }
 
-/** The contacts of a list, which is whoever was put on it: by what the list is for, as far as a contact shows it. */
-export function listMembers(list: { id: number; name: string; type?: string; count: number }, members: readonly Member[], today: string): number[] {
+/** Everyone who fits a description, subscribed or not, the ones who spent most first: "everyone who spent over $2,000". */
+export const fitting = (model: SegmentBuilderModel, members: readonly Member[], today: string): number[] =>
+  (whoFits(model, members as Member[], today, shows) as Member[]).sort(bestFirst).map(({ id }) => id)
+
+/**
+ * The contacts of a list, which is whoever was put on it: by what the list is for, as far as a contact shows it. `sure`: those
+ * who are known to be on it, such as the shoppers of the store a list is for.
+ */
+export function listMembers(list: { id: number; name: string; type?: string; count: number }, members: readonly Member[], today: string, sure: ReadonlySet<number> = new Set()): number[] {
   const { name, type, count } = list
   const isOn = (m: Member): boolean =>
     type === 'Suppressed' ? !m.subscribed
@@ -108,10 +118,10 @@ export function listMembers(list: { id: number; name: string; type?: string; cou
             : /\btrade\b/i.test(name) ? !!m.company
               : /\b(?:customers|buyers)\b/i.test(name) ? m.orders.length > 0
                 : /\bsms\b/i.test(name) ? !!m.phone : true
-  const on = members.filter(isOn)
-  if (on.length <= count) return on.map(({ id }) => id)
-  if (/\bvip\b/i.test(name)) return on.sort(bestFirst).slice(0, count).map(({ id }) => id)
+  const known = members.filter(({ id }) => sure.has(id)).map(({ id }) => id)
+  const on = members.filter((m) => !sure.has(m.id) && isOn(m))
+  if (known.length + on.length <= count) return [...known, ...on.map(({ id }) => id)]
   // A steady pick, another one for each list.
   const place = (m: Member) => (m.id * 7919 + list.id * 104_729) % 999_983
-  return on.sort((a, b) => place(a) - place(b)).slice(0, count).map(({ id }) => id)
+  return [...known, ...on.sort(/\bvip\b/i.test(name) ? bestFirst : (a, b) => place(a) - place(b)).map(({ id }) => id)].slice(0, count)
 }

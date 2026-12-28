@@ -64,7 +64,7 @@ const isConfig = shape<CampaignDraftInput>({
 
 export const isCampaign = shape<Campaign>({
   id: number, name: text, folderId: orNull(text), status: oneOf('Draft', 'Scheduled', 'Recurring', 'Sending', 'Sent'),
-  sentDate: orNull(text), listName: text,
+  sentDate: orNull(text), listName: text, changedAt: optional(number),
   metrics: shape<CampaignMetrics>({ sent: number, opens: number, clicks: number, unsubscribes: number, revenue: number }),
   config: optional(isConfig), storeChannelId: optional(text), sentAt: optional(text), contentId: optional(number),
 })
@@ -77,7 +77,7 @@ const isFlow = listOf(shape<FlowNode>({
 
 export const isJourney = shape<WithFlow<Journey>>({
   id: number, name: text, trigger: text, status: oneOf('Active', 'Paused', 'Draft'), enrolled: number, completed: number,
-  revenue: number, created: text, updatedAt: optional(text),
+  revenue: number, created: text, updatedAt: optional(text), changedAt: optional(number),
   settings: optional(shape<JourneySettings>({ endDate: optional(text), endTime: optional(text), enabled: flag, retrigger: flag })),
   flow: isFlow,
 })
@@ -89,7 +89,7 @@ export const isDataJourney = shape<WithFlow<DataJourney>>({
 
 export const isSmsCampaign = shape<SmsCampaign>({
   id: number, name: text, messagePreview: text, audience: text, status: oneOf('Sent', 'Scheduled', 'Sending', 'Draft'),
-  sentDate: orNull(text), sent: number, delivered: number, clicks: number, message: optional(text), fromNumber: optional(text),
+  sentDate: orNull(text), changedAt: optional(number), sent: number, delivered: number, clicks: number, message: optional(text), fromNumber: optional(text),
   optOutConfirmed: optional(flag), scheduleType: optional(oneOf('now', 'scheduled')),
   scheduleDate: optional(orNull(text)), scheduleTime: optional(orNull(text)), sentAt: optional(text),
 })

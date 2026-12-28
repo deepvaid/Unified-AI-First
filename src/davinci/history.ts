@@ -8,6 +8,7 @@
 
 import type { ChatComponent, ChatMessage, DraftSetProps } from '../stores/useCopilot.ts'
 import type { PendingSlot } from './pendingSlot.ts'
+import { jobAsked } from './jobs/ask.ts'
 import { settleJob, type JobCardProps } from './jobs/card.ts'
 
 export interface HistoryConversation {
@@ -111,13 +112,15 @@ function persistable(message: ChatMessage): ChatMessage {
   for (const component of message.componentData ?? []) {
     if (isSessionBound(component)) continue
     if (component.type === 'intentCards') {
-      const props = component.props as { cards?: unknown[]; quickReplies?: unknown[]; bound?: boolean }
+      const props = component.props as { cards?: unknown[]; quickReplies?: Array<{ value: string }>; bound?: boolean }
       if (!props.bound) {
         kept.push(component)
         continue
       }
-      const { quickReplies: _chips, ...rest } = props
-      if (rest.cards?.length) kept.push({ ...component, props: rest as never })
+      const { quickReplies, ...rest } = props
+      // "olivia.murphy2@aol.com" under "Which one is it?" sends a whole request, which can be sent at any time.
+      const whole = (quickReplies ?? []).filter(({ value }) => !!jobAsked(value, new Date()))
+      if (rest.cards?.length || whole.length) kept.push({ ...component, props: { ...rest, ...(whole.length ? { quickReplies: whole, bound: false } : {}) } as never })
       continue
     }
     kept.push(component)

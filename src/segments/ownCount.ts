@@ -151,6 +151,9 @@ function matching(model: SegmentBuilderModel, contacts: OwnContact[], today: str
     together(connector !== 'OR', criteria.map((c) => isMet(c, contact, today))))))
 }
 
+/** Everyone who fits the rules, whatever they agreed to get: for a tag or a file, and never for a send. */
+export const whoFits = (model: SegmentBuilderModel, contacts: OwnContact[], today: string, isMet: Meets = fits): OwnContact[] => matching(model, contacts, today, 'all', isMet)
+
 /** A field of the drawer on the Segments page, as text. */
 function drawerField(field: string, contact: OwnContact): string {
   const spent = contact.orders.reduce((sum, order) => sum + order.total, 0)

@@ -5,6 +5,7 @@ import { cloneFlowNodes, instantiateTemplate, seedJourneyFlows, templateById, tr
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { stampOf } from '@/utils/stamp'
 import { localDateKey } from '@/utils/localDate'
 import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
@@ -122,6 +123,8 @@ export interface Campaign {
   folderId: string | null
   status: string
   sentDate: string | null
+  /** When it was last paused. */
+  changedAt?: number
   listName: string
   metrics: CampaignMetrics
   /** Full wizard configuration — present once a campaign has been through the Create Campaign wizard. */
@@ -150,6 +153,8 @@ export interface Journey {
   created: string
   /** Set whenever the flow or status is persisted from the builder. */
   updatedAt?: string
+  /** When it was last paused or switched on. */
+  changedAt?: number
   settings?: JourneySettings
 }
 
@@ -344,8 +349,14 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   /** Stops a scheduled or recurring campaign: it is a draft again, with its schedule still filled in. */
   function pauseCampaign(id: number) {
     const campaign = getCampaign(id)
-    if (campaign && isWaiting(campaign.status)) backToDraft(campaign)
+    if (!campaign || !isWaiting(campaign.status)) return
+    backToDraft(campaign)
+    campaign.changedAt = Date.now()
   }
+
+  /** What is in it, wherever it is filed: another mark says that somebody has worked on it since. */
+  const campaignStamp = (id: number): string | null => { const campaign = getCampaign(id); return campaign ? stampOf({ ...campaign, folderId: null }) : null }
+  const journeyStamp = (id: number): string | null => { const journey = journeys.value.find((j) => j.id === id); return journey ? stampOf({ ...journey, folderId: null, flow: journeyFlows.value[id] }) : null }
 
   /** Puts a campaign that was just paused back in line, for the time it had. False when it has changed since, or that time has passed. */
   function resumeCampaign(id: number, was: Pick<Campaign, 'status' | 'sentDate'>): boolean {
@@ -353,7 +364,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     if (!campaign || campaign.status !== 'Draft' || !isWaiting(was.status) || (was.sentDate && was.sentDate < localDateKey(new Date()))) return false
     // Its time came while it was paused: put back in line, it would go out at once.
     if (campaign.config && sendProgress({ status: was.status }, sendTimes(campaign.config), new Date())) return false
-    Object.assign(campaign, { status: was.status, sentDate: was.sentDate })
+    Object.assign(campaign, { status: was.status, sentDate: was.sentDate, changedAt: undefined })
     return true
   }
 
@@ -516,7 +527,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   function setJourneyStatus(id: number, status: JourneyStatus): string | null {
     const blocker = status === 'Active' ? activationBlocker(journeyFlows.value[id] ?? []) : null
     const journey = journeys.value.find(j => j.id === id)
-    if (journey && !blocker) journey.status = status
+    if (journey && !blocker) Object.assign(journey, { status, changedAt: Date.now() })
     return blocker
   }
 
@@ -566,7 +577,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   }
 
   return {
-    campaigns, sampleCampaigns, createCampaign, updateCampaignDraft, pauseCampaign, resumeCampaign, campaignsWithContent, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
+    campaigns, sampleCampaigns, createCampaign, updateCampaignDraft, pauseCampaign, resumeCampaign, campaignStamp, journeyStamp, campaignsWithContent, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
     journeys, journeyFlows, getFlow, createJourney, setJourneyStatus,
     saveJourneyFlow, duplicateJourney, deleteJourney,
   }

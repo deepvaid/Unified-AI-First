@@ -55,12 +55,18 @@ export const LATER = new RegExp(`\\b(?:tomorrow|tonight|later|soon|next (?:week|
 const GOODBYE = /(?:[ ,]+(?:please|pls|plz|thanks?(?: you)?(?: (?:so|very) much)?|thx|cheers|mate|for (?:me|us|now|the moment|the time being)|if (?:you|that)(?: can|'s ok(?:ay)?| is ok(?:ay)?)?|right (?:away|now)|straight ?away|asap|immediately|today|from now on|now|then|instead|again please))+$/i
 const CAN_YOU = /^(?:(?:can|could|will|would) (?:you|u|we|i)(?: please| just| also| maybe)*|(?:i|we) (?:want|need|would like|'d like) (?:you )?to|i'd like (?:you )?to|we'd like to|go ahead and|let's|lets|help me(?: to)?)[ ,]+/i
 
-/** The request itself: without its greeting, "can you" and "please", the full stop at its end, or two spaces in it. */
-export function request(text: string): string {
-  let t = plain(text).replace(/\p{Extended_Pictographic}|\uFE0F/gu, ' ').replace(/\s+/g, ' ').replace(/[\s.!?,;:]+$/, '').trim()
+/** A courtesy, and nothing a sentence can end in: "closed today", "shop now" and "thank you" are said to customers too. */
+const PLEASE = /[ ,]+(?:please|pls|plz)$/i
+
+/**
+ * The request itself: without its greeting, "can you" and "please", the full stop at its end, or two spaces in it.
+ * `toItsEnd`: what stands last can be what is meant ("who ordered today", "saying thank you"), and only a "please" goes.
+ */
+export function request(text: string, toItsEnd = false): string {
+  let t = (toItsEnd ? plain(text) : plain(text).replace(/\p{Extended_Pictographic}|\uFE0F/gu, ' ')).replace(/\s+/g, ' ').replace(/[\s.!?,;:]+$/, '').trim()
   for (let before = ''; before !== t;) {
     before = t
-    t = t.replace(HELLO, '').replace(CAN_YOU, '').replace(GOODBYE, '').replace(/[\s.!?,;:]+$/, '').trim()
+    t = t.replace(HELLO, '').replace(CAN_YOU, '').replace(toItsEnd ? PLEASE : GOODBYE, '').replace(/[\s.!?,;:]+$/, '').trim()
   }
   return t
 }

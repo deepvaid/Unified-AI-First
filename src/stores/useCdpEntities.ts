@@ -335,30 +335,14 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   // ── Tags ─────────────────────────────────────────────────────────────────────
-  /** The tags the demo company's contacts have, and how many have each (src/business/contacts.ts; a test counts them). */
-  const tagRows = ref<CdpTag[]>([
-    { id: 1, name: 'VIP', count: 4493 },
-    { id: 2, name: 'Newsletter', count: 4483 },
-    { id: 3, name: 'E-Bike Owner', count: 4501 },
-    { id: 4, name: 'Commuter', count: 4477 },
-    { id: 5, name: 'Loyal', count: 4493 },
-    { id: 6, name: 'High Value', count: 4469 },
-    { id: 7, name: 'Sale Buyer', count: 4511 },
-    { id: 8, name: 'Referral', count: 4499 },
-    { id: 9, name: 'New', count: 4499 },
-    { id: 10, name: 'Re-engagement', count: 4510 },
-    { id: 11, name: 'Churned', count: 4512 },
-    { id: 12, name: 'Loyalty', count: 12 },
-    { id: 13, name: 'Wholesale', count: 7 },
-  ])
+  /** The tags the demo company's contacts come with. How many have each is counted. */
+  const tagRows = ref<CdpTag[]>(['VIP', 'Newsletter', 'E-Bike Owner', 'Commuter', 'Loyal', 'High Value', 'Sale Buyer', 'Referral', 'New', 'Re-engagement', 'Churned', 'Loyalty', 'Wholesale']
+    .map((name, i) => ({ id: i + 1, name, count: 0 })))
 
-  const tags = computed(() => (own.value
-    ? tagRows.value.map((tag) => ({ ...tag, count: mine.value.filter((c) => c.tags.includes(tag.name)).length }))
-    // What Da Vinci tagged today counts beside what the tag came with.
-    : contacts.tagsAdded.size ? tagRows.value.map((tag) => ({ ...tag, count: Math.max(0, tag.count + (contacts.tagsAdded.get(tag.name) ?? 0)) })) : tagRows.value))
-  /** In an account of someone's own the contacts carry the tag, so they follow a new name or a delete. */
-  function retagMine(from: string, to?: string): void {
-    if (!own.value) return
+  const tags = computed(() => tagRows.value.map((tag) => ({ ...tag, count: own.value ? mine.value.filter((c) => c.tags.includes(tag.name)).length : contacts.tagCounts.get(tag.name) ?? 0 })))
+  /** The contacts carry the tag, so they follow a new name or a delete. */
+  function retag(from: string, to?: string): void {
+    if (!own.value) return contacts.renameTag(from, to)
     for (const c of mine.value.filter((c) => c.tags.includes(from))) {
       contacts.updateContact(c.id, { tags: [...new Set(c.tags.flatMap((tag) => (tag !== from ? [tag] : to ? [to] : [])))] })
     }
@@ -375,13 +359,13 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     if (!tag) return
     const before = tag.name
     tag.name = name
-    retagMine(before, name)
+    retag(before, name)
   }
   function deleteTag(id: number): void {
     const ix = tagRows.value.findIndex(t => t.id === id)
     if (ix === -1) return
     const [gone] = tagRows.value.splice(ix, 1)
-    retagMine(gone!.name)
+    retag(gone!.name)
   }
 
   // ── Relational Tables ──────────────────────────────────────────────────────────
@@ -494,10 +478,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   const { nextId } = keepOwnRows('contact-setup', { lists: listRows, fields, defaultFields, tags: tagRows, tables, queries, secureLists }, () => ({ defaultFields: builtInFields() }))
-  // A tag made today with the contacts it was put on is there again after a refresh, as they are.
-  if (!own.value) for (const { tag, account, isNew } of contacts.tagChanges) if (isNew && !account && !tagRows.value.some(({ name }) => name === tag)) addTag(tag)
-  // A tag typed on a contact, or brought by an import, is one of the account's tags too.
-  watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : []), (used) => {
+  // A tag typed on a contact, brought by an import, or put on many at once (here or in another tab), is one of the account's tags too.
+  watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : contacts.tagChanges.filter(({ account, tag }) => !account && contacts.tagCounts.has(tag)).map(({ tag }) => tag)), (used) => {
     for (const name of new Set(used)) if (!tagRows.value.some((tag) => tag.name === name)) addTag(name)
   }, { immediate: true })
 

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRaw, watch } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
@@ -11,8 +11,8 @@ import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { slotAt } from '@/storefront/demoStorage'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { calendarDay } from '@/utils/displayDate'
-import type { Segment } from '@/segments/model'
-import { canGetText, contactsInOwnSegment, type OwnContact } from '@/segments/ownCount'
+import type { Segment, SegmentBuilderModel } from '@/segments/model'
+import { canGetText, contactsInOwnSegment, whoFits, type OwnContact } from '@/segments/ownCount'
 import { isSampleSegment, seedSegments } from '@/segments/seeds'
 import { noteDeleted, readLastDeleted, readSegments, writeSegments } from '@/segments/storage'
 import { isTagChanges, packIds, unpackIds, type TagChange } from '@/segments/tagChanges'
@@ -136,6 +136,8 @@ export const useContactsStore = defineStore('contacts', () => {
   // beside lists that claimed 45,231 subscribers.
   const seedNow = Date.now()
   const dayKey = (daysAgo: number) => localDateKey(new Date(seedNow - daysAgo * 86_400_000))
+  /** Goes up with every tag that is put on a contact or taken off. */
+  const tagsTouched = ref(0)
   const contacts = ref<Contact[]>(contactFacts().map((fact): Contact => ({
     id: fact.id,
     firstName: fact.firstName,
@@ -289,7 +291,8 @@ export const useContactsStore = defineStore('contacts', () => {
   }
 
   function keepMember(contact: Contact): void {
-    keptMembers.value = { ...keptMembers.value, [accounts.activeId]: [withStoreOrders(copyOf(contact), -1), ...membersHere().filter((c) => c.id !== contact.id)] }
+    const kept = { ...withStoreOrders(copyOf(contact), -1), tags: tagsBeforeToday(contact) }
+    keptMembers.value = { ...keptMembers.value, [accounts.activeId]: [kept, ...membersHere().filter((c) => c.id !== contact.id)] }
   }
 
   function forgetMembers(ids: number[]): void {
@@ -302,6 +305,18 @@ export const useContactsStore = defineStore('contacts', () => {
   const tagSlot = slotAt('mp.contacts.tag-changes.v1', browserStorage(), isTagChanges)
   const keptToday = (saved: TagChange[] | null) => (saved ?? []).filter(({ day }) => day === today())
   const tagChanges = ref<TagChange[]>(keptToday(tagSlot.load()))
+  /** The tags the demo company's contacts came with: who is on its lists does not change with a tag put on or taken off. */
+  const firstTags = new Map(toRaw(contacts.value).map(({ id, tags }) => [id, tags]))
+  const tagsAtFirst = (contact: Pick<Contact, 'id' | 'tags'>): string[] => firstTags.get(contact.id) ?? contact.tags
+  /** Without what was put on or taken off many at once today, which is done again on each load. */
+  function tagsBeforeToday(contact: Contact): string[] {
+    let tags = [...contact.tags]
+    if (accounts.signedUp) return tags
+    for (const { account, tag, on, who } of [...tagChanges.value].reverse()) {
+      if (!account && unpackIds(who).includes(contact.id)) tags = on ? tags.filter((own) => own !== tag) : [...new Set([...tags, tag])]
+    }
+    return tags
+  }
   function applyTags(changes: readonly TagChange[], forward = true): void {
     const demo = changes.filter(({ account }) => !account)
     if (!demo.length) return
@@ -313,7 +328,15 @@ export const useContactsStore = defineStore('contacts', () => {
   function setTag(contact: Contact | undefined, tag: string, on: boolean): void {
     if (!contact || contact.tags.includes(tag) === on) return
     contact.tags = on ? [...contact.tags, tag] : contact.tags.filter((own) => own !== tag)
+    tagsTouched.value++
   }
+  /** How many contacts of the demo company have each tag. Read past the 54,000 contacts themselves, which nothing here has to follow one by one. */
+  const tagCounts = computed(() => {
+    void [tagsTouched.value, contacts.value.length]
+    const counts = new Map<string, number>()
+    for (const { tags, accountId } of toRaw(contacts.value)) if (!accountId) for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+    return counts
+  })
   applyTags(tagChanges.value)
   keepInBrowser(tagSlot, () => tagChanges.value, (saved) => {
     applyTags(tagChanges.value, false)
@@ -392,6 +415,8 @@ export const useContactsStore = defineStore('contacts', () => {
   const sizeHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number => inSegment(segment).length
   /** Which ones, by their number. */
   const idsHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number[] => (inSegment(segment) as Array<OwnContact & { id: number }>).map(({ id }) => id)
+  /** Everyone who fits a description, subscribed or not: for a tag or a file. */
+  const whoFitsHere = (model: SegmentBuilderModel): number[] => (whoFits(model, ownPeople.value, localDateKey(new Date())) as Array<OwnContact & { id: number }>).map(({ id }) => id)
   /** How many of them would get a text sent to this segment or list, by its name, or to all contacts. */
   function textsHere(audience: string): number {
     const segment = segmentRows.value.find((s) => s.name === audience)
@@ -754,6 +779,7 @@ export const useContactsStore = defineStore('contacts', () => {
     const contact = contacts.value.find(c => c.id === id)
     if (!contact) return
     Object.assign(contact, patch)
+    if (patch.tags) tagsTouched.value++
     if (contact.loyalty) keepMember(contact)
     keepOwn(contact)
   }
@@ -829,9 +855,7 @@ export const useContactsStore = defineStore('contacts', () => {
   function addContactTags(id: number, newTags: string[]): void {
     const contact = contacts.value.find(c => c.id === id)
     if (!contact) return
-    for (const tag of newTags) {
-      if (tag && !contact.tags.includes(tag)) contact.tags.push(tag)
-    }
+    for (const tag of newTags) if (tag) setTag(contact, tag, true)
     keepOwn(contact)
   }
 
@@ -851,24 +875,33 @@ export const useContactsStore = defineStore('contacts', () => {
     tagChanges.value = [...keptToday(tagChanges.value), change]
     return change
   }
-  /** Takes such a change back, from the contacts it changed and no other. False when it was taken back already, or its day is over. */
-  function takeBackTags(changeId: string): boolean {
-    const change = tagChanges.value.find(({ id, account }) => id === changeId && account === (accounts.signedUp ? accounts.activeId : ''))
-    if (!change) return false
+  /**
+   * Takes such a change back, from the contacts it changed and no other: from how many. 'later' when the same tag was changed
+   * the other way since, on some of them: that one has to be taken back first. 'gone' when it was taken back already, or its
+   * day is over.
+   */
+  function takeBackTags(changeId: string): number | 'later' | 'gone' {
+    const here = accounts.signedUp ? accounts.activeId : ''
+    const at = tagChanges.value.findIndex(({ id, account }) => id === changeId && account === here)
+    const change = tagChanges.value[at]
+    if (!change) return 'gone'
     const wanted = new Set(unpackIds(change.who))
-    for (const contact of contacts.value.filter(({ id }) => wanted.has(id))) {
+    if (tagChanges.value.slice(at + 1).some(({ account, tag, on, who }) => account === here && tag === change.tag && on !== change.on && unpackIds(who).some((id) => wanted.has(id)))) return 'later'
+    const changed = contacts.value.filter(({ id, tags }) => wanted.has(id) && tags.includes(change.tag) === change.on)
+    tagChanges.value = tagChanges.value.filter(({ id }) => id !== changeId)
+    for (const contact of changed) {
       setTag(contact, change.tag, !change.on)
       keepOwn(contact)
     }
-    tagChanges.value = tagChanges.value.filter(({ id }) => id !== changeId)
-    return true
+    return changed.length
   }
-  /** What today's changes add to, or take from, the number of contacts each tag of the demo company has. */
-  const tagsAdded = computed(() => {
-    const added = new Map<string, number>()
-    for (const { account, tag, on, count } of tagChanges.value) if (!account) added.set(tag, (added.get(tag) ?? 0) + (on ? count : -count))
-    return added
-  })
+  /** Another name for a tag of the demo company, or none any more: its contacts follow, as those of an account of one's own do. */
+  function renameTag(from: string, to?: string): void {
+    for (const contact of toRaw(contacts.value)) {
+      if (!contact.accountId && contact.tags.includes(from)) contact.tags = [...new Set(contact.tags.flatMap((tag) => (tag !== from ? [tag] : to ? [to] : [])))]
+    }
+    tagsTouched.value++
+  }
 
   // ── Segment mutations ────────────────────────────────────────────────────────
   function addSegment(input: Omit<Segment, 'id' | 'lastCalc'>): Segment {
@@ -908,6 +941,7 @@ export const useContactsStore = defineStore('contacts', () => {
     segments,
     sizeHere,
     idsHere,
+    whoFitsHere,
     textsHere,
     lists,
     getContactById,
@@ -923,7 +957,9 @@ export const useContactsStore = defineStore('contacts', () => {
     tagContacts,
     takeBackTags,
     tagChanges,
-    tagsAdded,
+    tagCounts,
+    tagsAtFirst,
+    renameTag,
     addSegment,
     updateSegment,
     deleteSegment,

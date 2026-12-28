@@ -38,8 +38,7 @@ const store = useContactsStore()
 const accountId = computed(() => route.params.accountId as string)
 const cdp = useCdpEntitiesStore()
 const toast = useToast()
-// "?search=VIP": the contacts Da Vinci has just tagged.
-const search = ref(typeof route.query.search === 'string' ? route.query.search : '')
+const search = ref('')
 const selected = ref<number[]>([])
 const { loading } = useInitialLoad()
 
@@ -226,17 +225,22 @@ const statusFilter = ref<string[]>([])
 
 // Filters — vocab aligned to store enum values
 const filters = ref({
+  tag: null as string | null,
   score: null as string | null,
   activity: null as string | null,
 })
+// "?tag=VIP": the contacts Da Vinci has just tagged. Asked for again while the page is open, it shows the next ones.
+watch(() => route.query.tag, (tag) => { if (typeof tag === 'string') filters.value.tag = tag }, { immediate: true })
 
-const filterOptions = {
+const filterOptions = computed(() => ({
+  tag: cdp.tags.map(({ name }) => name).sort((a, b) => a.localeCompare(b)),
   score: ['80–100 (Hot)', '50–79 (Warm)', '0–49 (Cold)'],
   activity: ['Last 7 days', 'Last 30 days', 'Last 90 days', 'Over 90 days'],
-}
+}))
 
 const filterLabels: Record<string, string> = {
   status: 'Status',
+  tag: 'Tag',
   score: 'Score',
   activity: 'Last Activity',
 }
@@ -260,6 +264,7 @@ const filteredContacts = computed(() => {
     if (term && ![`${c.firstName} ${c.lastName}`, c.email, c.company ?? '', c.status, ...c.tags]
       .some(v => v.toLowerCase().includes(term))) return false
     if (statusFilter.value.length && !statusFilter.value.includes(c.status)) return false
+    if (filters.value.tag && !c.tags.includes(filters.value.tag)) return false
     if (filters.value.score) {
       const s = c.score
       if (filters.value.score.startsWith('80') && s < 80) return false
@@ -289,7 +294,7 @@ function removeFilter(key: string) {
 
 function clearAllFilters() {
   statusFilter.value = []
-  filters.value = { score: null, activity: null }
+  filters.value = { tag: null, score: null, activity: null }
 }
 
 // Table

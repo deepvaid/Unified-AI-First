@@ -3,13 +3,14 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCdpEntitiesStore, type CdpList } from '@/stores/useCdpEntities'
-import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
-import type { Contact } from '@/stores/useContacts'
+import { contactCsvColumns } from '@/utils/contactCsv'
+import { downloadCsv } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAudienceMembers } from '@/composables/useAudienceMembers'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -20,7 +21,9 @@ import { matchingRows } from '@/utils/matchingCount'
 import { calendarDay } from '@/utils/displayDate'
 
 const store = useCdpEntitiesStore()
-const { own, contacts: accountContacts } = useAccountRecords(() => useAccountsStore().activeId)
+const records = useAccountRecords(() => useAccountsStore().activeId)
+const { own } = records
+const { idsOf } = useAudienceMembers(records)
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
@@ -44,16 +47,6 @@ const searched = [...headers, { value: 'description' }, { value: (list: CdpList)
 const shownLists = computed(() => matchingRows(store.lists, searched, search.value))
 const { loading } = useInitialLoad()
 
-const contactCsvColumns: CsvColumn<Contact>[] = [
-  { title: 'First Name', value: 'firstName' },
-  { title: 'Last Name', value: 'lastName' },
-  { title: 'Email', value: 'email' },
-  { title: 'Phone', value: 'phone' },
-  { title: 'Company', value: (r) => r.company ?? '' },
-  { title: 'Status', value: 'status' },
-]
-
-
 // Create and edit are a full page (CreateList.vue), matching the source.
 const createRoute = computed(() => ({ name: 'CreateList', params: { accountId: route.params.accountId } }))
 function editRoute(list: CdpList) {
@@ -65,7 +58,8 @@ function viewContacts() {
 }
 
 function exportContacts(list: CdpList) {
-  const rows = own.value ? accountContacts.value.filter((contact) => contact.listId === list.id) : accountContacts.value
+  const on = new Set(idsOf({ of: 'list', id: list.id, name: list.name }))
+  const rows = records.contacts.value.filter(({ id }) => on.has(id))
   downloadCsv(`${list.name.replace(/\s+/g, '-').toLowerCase()}-contacts`, rows, contactCsvColumns)
   toast.success('Contacts exported')
 }

@@ -120,14 +120,14 @@ function undoIt() {
         <span v-if="!isUndone">{{ figure.note }}</span>
       </p>
 
-      <MpChatBubble v-if="message" class="dv-job-card__message">{{ message }}</MpChatBubble>
+      <MpChatBubble v-if="message" class="dv-job-card__message"><span class="d-sr-only">The text message: </span>{{ message }}</MpChatBubble>
 
       <table v-if="compare" class="dv-job-card__compare">
         <thead>
           <tr>
             <td></td>
             <th v-for="(column, i) in compare.columns" :key="i" scope="col">
-              <button type="button" class="mp-link dv-job-card__compared" @click="openRow(column.act)">{{ column.title }}</button>
+              <button type="button" class="mp-link dv-job-card__compared" @click="openRow(column.act)"><span class="d-sr-only">Open </span>{{ column.title }}</button>
               <span class="dv-job-card__when">{{ column.subtitle }}</span>
             </th>
           </tr>

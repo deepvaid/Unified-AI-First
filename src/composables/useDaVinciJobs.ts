@@ -681,7 +681,7 @@ export function useDaVinciJobs() {
   }
 
   function prepareMarketing(ask: MarketingAsk): DvIntentResult {
-    if (ask.job === 'new-text') return campaigns.draftText(ask, people.shownName())
+    if (ask.job === 'new-text') return campaigns.draftText(ask, people.shownBefore())
     if (ask.job === 'tag-contacts' || ask.job === 'export-contacts') return may('marketing.audience.view') ? people.prepare(ask) : say('Your role can’t see contacts.')
     return campaigns.prepare(ask)
   }

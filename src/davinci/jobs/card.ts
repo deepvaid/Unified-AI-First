@@ -15,13 +15,15 @@ export type Audience = { name: string } & (
   | { of: 'segment' | 'list'; id: number }
   /** By their status, or everyone who has bought something. */
   | { of: 'all' | 'buyers' | 'Subscribed' | 'Unsubscribed' | 'Bounced' | 'Spam' }
-  /** By what they did, as a segment drafted from the same words holds them. */
-  | { of: 'rules'; model: SegmentBuilderModel; most: number }
+  /** Everyone who fits a description. `estimate`: of a segment that was drafted, which holds subscribed contacts only. */
+  | { of: 'rules'; model: SegmentBuilderModel; estimate?: number }
   /** Everyone who has it. */
   | { of: 'tag'; tag: string }
-  | { of: 'person'; id: number })
+  | { of: 'person'; id: number }
+  /** In at least one of them, in every one of them, or in the first and not in the others. */
+  | { of: 'any' | 'both' | 'but'; all: Audience[] })
 
-export type TextDraftInput = Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks'>
+export type TextDraftInput = Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks' | 'changedAt'>
 
 /** What the button does. Everything it needs is in it: the card is acted on as it was read, or not at all. */
 export type JobAct =
@@ -39,8 +41,8 @@ export type JobAct =
   | { kind: 'pause-campaigns'; of: Array<{ kind: CampaignKind; id: number; name: string; was: { status: string; sentDate: string | null } }> }
   | { kind: 'new-text'; input: TextDraftInput }
   /** `count`: how many it is put on, or taken off. */
-  | { kind: 'tag-contacts'; who: Audience; tag: string; on: boolean; count: number; isNew?: true }
-  | { kind: 'export-contacts'; who: Audience; count: number }
+  | { kind: 'tag-contacts'; who: Audience; tag: string; on: boolean; count: number; print: string }
+  | { kind: 'export-contacts'; who: Audience; count: number; print: string }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
   /** The answer to the question above the card, as a request in full. */
@@ -152,7 +154,8 @@ export interface JobCardProps {
     | { kind: 'edit-product' | 'move-stock' | 'change-stock'; day: string; request?: string }
     /** `madeAt`: a number is given out again once its draft has become an order. */
     | { kind: 'new-draft'; day: string; draftId: number; madeAt: string }
-    | { kind: 'pause-campaigns'; day: string }
+    /** `stamps`: what each of them held once it was paused. Another mark says that somebody has worked on it since. */
+    | { kind: 'pause-campaigns'; day: string; stamps: string[] }
     | { kind: 'new-text'; day: string; id: number }
     /** `change`: what was really put on or taken off (src/segments/tagChanges.ts). */
     | { kind: 'tag-contacts'; day: string; change: string }

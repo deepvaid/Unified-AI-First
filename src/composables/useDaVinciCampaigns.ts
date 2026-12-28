@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { Found } from '@/composables/useDaVinciContacts'
@@ -5,7 +6,7 @@ import { listed, type JobTools } from '@/composables/useDaVinciGoods'
 import { activationBlocker } from '@/composables/useFlowTree'
 import { useTextAudiences } from '@/composables/useTextAudiences'
 import { campaignSaid, compareSaid, nameParts, type CampaignAsk, type CampaignKind, type CampaignNamed, type CompareAsk, type KindSaid, type OneCampaignAsk } from '@/davinci/jobs/campaigns'
-import type { JobAct, JobCardProps, JobComparison, JobItem, JobRow, TextDraftInput } from '@/davinci/jobs/card'
+import type { Audience, JobAct, JobCardProps, JobComparison, JobItem, JobRow, TextDraftInput } from '@/davinci/jobs/card'
 import { ONE_PERSON, textCopy, textSaid, type TextAsk } from '@/davinci/jobs/textMessage'
 import { dayToCome } from '@/davinci/jobs/when'
 import { audienceMeant } from '@/davinci/campaignTurn'
@@ -100,8 +101,15 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
         const gone = pool.filter((thing) => thing.status === 'Sent' && hasFigures(thing)).sort((a, b) => byDay(b, a))
         return gone.slice(named.back ?? 0, (named.back ?? 0) + 1)
       }
-      case 'shown': return []
+      case 'before': case 'shown': return []
     }
+  }
+  /** Every one a name fits. Of "welcome and win-back", those of each, and none when one of the two is not there. */
+  function everyOne(named: CampaignNamed, pool: Thing[]): Thing[] {
+    const found = meant(named, pool)
+    if (found.length || named.by !== 'name') return found
+    const parts = nameParts(named.name).map((name) => meant({ by: 'name', name }, pool))
+    return parts.length > 1 && parts.every((part) => part.length) ? parts.flat() : []
   }
   const viewing = (kind: CampaignKind): boolean => may(kind === 'journey' ? 'marketing.journeys.view' : 'marketing.campaigns.view')
   /** Text campaigns where texts are in the plan, as their page has it. */
@@ -220,19 +228,38 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     if (![...kinds].some(mayPause) && pool.length) return say(refused(kinds))
     if (!pool.length) return say(NONE(kind))
     const running = pool.filter(runs).sort(byDay)
-    if (ask.all && kind === null) {
+    if (ask.all && kind === null && !ask.whole) {
       const [journeys, campaigns] = [running.filter((thing) => thing.kind === 'journey'), running.filter((thing) => thing.kind !== 'journey')]
       if (journeys.length && campaigns.length) {
-        return say(`That is ${plural(journeys.length, 'journey')} that ${journeys.length === 1 ? 'is' : 'are'} running and ${plural(campaigns.length, 'campaign')} still to go out. Which should I pause?`, {
+        return waitFor('which', 'Pause everything', say(`That is ${plural(journeys.length, 'journey')} that ${journeys.length === 1 ? 'is' : 'are'} running and ${plural(campaigns.length, 'campaign')} still to go out. Which should I pause: the journeys, the campaigns or both?`, {
           quickReplies: [chip('All journeys', 'Pause all journeys', 'git-branch'), chip('All campaigns', 'Pause all campaigns', 'megaphone')],
-        })
+        }))
       }
     }
     const nothing = kind === 'journey' ? 'No journey is running, so there is nothing to pause.' : kind === null ? 'Nothing is running or scheduled, so there is nothing to pause.' : `No ${kind === 'campaign' ? 'campaign' : NOUN[kind]} is scheduled, so there is nothing to pause.`
-    if (ask.all) return running.length ? pauseCard(running, ask) : say(nothing)
+    if (ask.all && !ask.which.length) {
+      if (!running.length) return say(nothing)
+      // "All but the welcome journey": what stays on is found first, and named.
+      const kept = (ask.except ?? []).map((named) => ({ named, found: everyOne(named, pool) }))
+      const unknown = kept.find(({ found }) => !found.length)?.named
+      if (unknown) return say(`I can’t find ${unknown.by === 'name' ? quoted(unknown.name) : 'the one that stays on'}, so I have not picked any. Say the name of the one to keep, or of those to pause.`)
+      const stays = kept.flatMap(({ found }) => found)
+      const list = running.filter((thing) => !stays.includes(thing) && thing.kind !== ask.exceptKind)
+      if (!list.length) return say(`Nothing else is ${kind === 'journey' ? 'running' : 'scheduled'} beside ${listed(stays.map(({ name }) => quoted(name)))}.`)
+      return pauseCard(list, { ...ask, stays: [...stays.filter(runs), ...running.filter((thing) => thing.kind === ask.exceptKind)] })
+    }
+    // "Both spring campaigns", "all the campaigns on March 20": each one that fits.
+    if (ask.all) {
+      const fitting = [...new Set(ask.which.flatMap((named) => everyOne(named, pool)))]
+      const live = fitting.filter(runs)
+      if (live.length) return pauseCard(live, ask)
+      if (fitting.length) return show(fitting.slice(0, SHOWN).map(whyNot).join(' '), lookCard(fitting[0]!), { about: aboutOf(fitting[0]!) })
+    }
     // Said beside it, and no name: "my newsletter to new subscribers".
     const beside = ask.unclear ? `I can’t work out ${quoted(ask.unclear)}: I pause a whole campaign or journey, for everybody in it. ` : ''
     if (!ask.which.length) return running.length ? whichOf(running, `${beside}Which ${kind === null || kind === 'campaign' ? 'campaign' : NOUN[kind]} should I pause?`, 'pause-campaign', kind, kind === 'journey' ? 'Running journeys' : 'Scheduled') : say(nothing)
+
+    if (ask.which.some((named) => named.by === 'shown')) return running.length ? whichOf(running, `I’m not sure which ${ask.which.some((named) => named.by === 'shown' && named.several) ? 'ones' : 'one'} you mean. Which should I pause?`, 'pause-campaign', kind, kind === 'journey' ? 'Running journeys' : 'Running or scheduled') : say(nothing)
 
     const chosen: Thing[] = []
     for (const named of ask.which) {
@@ -268,7 +295,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     }
   }
 
-  function pauseCard(list: Thing[], ask: { later?: string; unclear?: string }, left: Thing[] = []): DvIntentResult {
+  function pauseCard(list: Thing[], ask: { later?: string; unclear?: string; stays?: Thing[] }, left: Thing[] = []): DvIntentResult {
     const allowed = list.filter((thing) => mayPause(thing.kind))
     if (!allowed.length) return say(refused(new Set(list.map(({ kind }) => kind))))
     if (allowed.length > PAUSED_AT_ONCE) return say(`That is ${allowed.length}. I pause up to ${PAUSED_AT_ONCE} at a time, so that you can check each one. Tell me which.`)
@@ -276,13 +303,14 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const several = allowed.length > 1
     const noun = several ? (allowed.every(({ kind }) => kind === 'journey') ? 'journeys' : allowed.every(({ kind }) => kind !== 'journey') ? 'campaigns' : 'of them') : first!.kind === 'journey' ? 'journey' : 'campaign'
     // Said beside it and not understood: a pause is of the whole thing, for everybody.
-    if (ask.unclear) return say(`I can’t work out ${quoted(ask.unclear)}. I can pause the whole ${noun}, for everybody in it.`, { quickReplies: [chip(`Pause ${several ? `${allowed.length} ${noun}` : first!.name}`, several ? `Pause all ${noun}` : campaignSaid('pause-campaign', first!.kind, first!.name), 'circle-pause')] })
+    if (ask.unclear) return say(`I can’t work out ${quoted(ask.unclear)}. I can pause ${several ? `all ${allowed.length} ${noun}` : `the whole ${noun}`}, for everybody in ${several ? 'them' : 'it'}.`, { quickReplies: [chip(`Pause ${several ? `${allowed.length} ${noun}` : first!.name}`, several ? `Pause all ${noun}` : campaignSaid('pause-campaign', first!.kind, first!.name), 'circle-pause')] })
     closeOlder((act) => act.kind === 'pause-campaigns' && act.of.some(({ kind, id }) => allowed.some((thing) => thing.kind === kind && thing.id === id)))
     const button: JobCardProps['button'] = {
       label: several ? `Pause ${allowed.length} ${noun}` : `Pause ${noun}`, does: 'confirm',
       act: { kind: 'pause-campaigns', of: allowed.map(({ kind, id, name, status }) => ({ kind, id, name, was: { status, sentDate: kind === 'journey' ? null : (kind === 'text' ? sms.getSmsCampaign(id)?.sentDate : store.getCampaign(id)?.sentDate) ?? null } })) },
     }
     const notes = [
+      ...(ask.stays?.length ? [`${listed(ask.stays.map(({ name }) => quoted(name)))} ${ask.stays.length === 1 ? 'stays' : 'stay'} on.`] : []),
       ...left.map(whyNot),
       ...(ask.later ? [`I can’t wait ${/^(?:until|till|til|for|from)\b/i.test(ask.later) ? 'or switch it on again by myself' : 'with it'} (${quoted(ask.later)}): it is paused when you press the button, and stays so until you switch it on again.`] : []),
       ...(list.length > allowed.length ? [refused(new Set(list.filter((thing) => !allowed.includes(thing)).map(({ kind }) => kind)))] : []),
@@ -292,7 +320,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
       const items: JobItem[] = allowed.map((thing) => ({ id: `${thing.kind}:${thing.id}`, title: thing.name, subtitle: [kindLine(thing), thing.day ? when(thing) : '', inside(thing) ? `${count(inside(thing))} still in it` : ''].filter(Boolean).join(' · '), statuses: [{ status: thing.status, type: 'campaign' }], act: pageOf(thing) }))
       const what = allowed.every(({ kind }) => kind === 'journey') ? 'Once paused, nobody new starts them, and everyone in them waits where they are.' : allowed.every(({ kind }) => kind !== 'journey') ? 'They become drafts, and don’t go out until somebody schedules them again.' : 'Journeys stop where they are, and campaigns become drafts.'
       return show([`I can pause ${several ? `these ${allowed.length}` : 'it'}.`, what, ...notes, check].join(' '), { title: `${allowed.length} to pause`, items, button, state: 'open' }, {
-        speech: [`I can pause ${allowed.length <= SHOWN ? listed(allowed.map(({ name }) => name)) : `these ${allowed.length}`}.`, ...notes, check].join(' '),
+        speech: [`I can pause ${allowed.length <= SHOWN ? listed(allowed.map(({ name }) => name)) : `these ${allowed.length}`}.`, what, ...notes, check].join(' '),
         about: `Pause ${allowed.length} ${noun}`,
       })
     }
@@ -301,13 +329,14 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const what = thing.kind === 'journey'
       ? `Once it is paused, nobody new starts ${quoted(thing.name)}${stay ? `, and the ${plural(stay, 'person', 'people')} who ${stay === 1 ? 'has' : 'have'} not finished it ${stay === 1 ? 'waits' : 'wait'} where they are` : ''}.`
       : `${quoted(thing.name)} won’t go out${thing.day ? ` on ${day(thing.day)}` : ''}. It becomes a draft and keeps what is in it.`
-    const card: JobCardProps = {
-      title: thing.name, subtitle: kindLine(thing), statuses: [{ status: thing.status, type: 'campaign' }],
-      rows: [...rowsOf(thing).filter(({ label }) => label !== 'Revenue'), ...(stay ? [{ label: 'Still in it', value: count(stay) }] : [])],
-      button, state: 'open',
-    }
+    const card: JobCardProps = { title: thing.name, subtitle: kindLine(thing), statuses: [{ status: thing.status, type: 'campaign' }], rows: pauseRows(thing), button, state: 'open' }
     return show([what, ...notes, check].join(' '), card, { about: campaignSaid('pause-campaign', thing.kind, thing.name) })
   }
+
+  /** What a card says of one that is paused: how it goes on, and who is in it. */
+  const pauseRows = (thing: Thing): JobRow[] => [...rowsOf(thing).filter(({ label }) => label !== 'Revenue'), ...(inside(thing) ? [{ label: 'Still in it', value: count(inside(thing)) }] : [])]
+  const thingNow = ({ kind, id }: Pick<Thing, 'kind' | 'id'>): Thing | undefined => things(kind).find((thing) => thing.id === id)
+  const stampOf = ({ kind, id }: Pick<Thing, 'kind' | 'id'>): string | null => (kind === 'journey' ? store.journeyStamp(id) : kind === 'text' ? sms.smsStamp(id) : store.campaignStamp(id))
 
   function confirmPause(card: JobCardProps, of: Extract<JobAct, { kind: 'pause-campaigns' }>['of']): DaVinciToastInput | null {
     // The card can be older than the role.
@@ -315,57 +344,79 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     // Where each stands by now: one that has gone out meanwhile is not stopped.
     store.catchUp()
     sms.catchUp()
-    const now = new Map(things(null).map((thing) => [`${thing.kind}:${thing.id}`, thing]))
-    const done = of.filter(({ kind, id, name }) => {
-      const thing = now.get(`${kind}:${id}`)
-      if (!thing || thing.name !== name || !runs(thing)) return false
-      if (kind === 'journey') store.setJourneyStatus(id, 'Paused')
-      else if (kind === 'text') sms.pauseSmsCampaign(id)
-      else store.pauseCampaign(id)
-      return true
-    })
-    const left = of.filter((entry) => !done.includes(entry))
-    const stays = left.map(({ kind, id, name }) => { const thing = now.get(`${kind}:${id}`); return thing ? whyNot(thing) : `${quoted(name)} is not there any more.` }).join(' ')
+    const done: typeof of = []
+    const why: string[] = []
+    for (const entry of of) {
+      const thing = thingNow(entry)
+      const { kind, id, name } = entry
+      if (!thing) why.push(`${quoted(name)} is not there any more.`)
+      else if (thing.name !== name) why.push(`${quoted(name)} is called ${quoted(thing.name)} now. Ask again, and the card is up to date.`)
+      else if (!runs(thing)) why.push(whyNot(thing))
+      else {
+        // As it stands on the press, not when the card was made: another day may have been set since.
+        done.push({ kind, id, name, was: { status: thing.status, sentDate: (kind === 'journey' ? null : kind === 'text' ? sms.getSmsCampaign(id)?.sentDate : store.getCampaign(id)?.sentDate) ?? null } })
+        if (kind === 'journey') store.setJourneyStatus(id, 'Paused')
+        else if (kind === 'text') sms.pauseSmsCampaign(id)
+        else store.pauseCampaign(id)
+      }
+    }
     if (!done.length) {
       card.state = 'closed'
-      return { tone: 'warning', title: 'Nothing was paused', sub: stays }
+      return { tone: 'warning', title: 'Nothing was paused', sub: why.join(' ') }
     }
     showStatus(card)
     card.state = 'done'
-    // Only what was paused is taken back.
-    if (left.length && card.button) card.button = { ...card.button, act: { kind: 'pause-campaigns', of: done } }
+    // Only what was paused is taken back, and only while nobody has worked on it.
+    if (card.button) card.button = { ...card.button, act: { kind: 'pause-campaigns', of: done } }
     const [one] = done
-    card.result = [done.length > 1 ? `${done.length} are paused.` : one!.kind === 'journey' ? 'The journey is paused.' : 'It is a draft again and won’t go out.', stays].filter(Boolean).join(' ')
-    card.undo = { kind: 'pause-campaigns', day: isoDate(new Date()) }
+    card.result = [done.length > 1 ? `${done.length} are paused.` : one!.kind === 'journey' ? 'The journey is paused.' : 'It is a draft again and won’t go out.', ...why].join(' ')
+    card.undo = { kind: 'pause-campaigns', day: isoDate(new Date()), stamps: done.map((entry) => stampOf(entry) ?? '') }
+    // Of several kinds there is no one page: each row opens its own.
+    if (done.length > 1 && new Set(done.map(({ kind }) => kind)).size > 1) return null
     card.link = done.length > 1 ? { label: one!.kind === 'journey' ? 'Open journeys' : 'Open campaigns', act: { kind: 'open-page', routeName: one!.kind === 'journey' ? 'Journeys' : one!.kind === 'text' ? 'SmsCampaigns' : 'EmailCampaigns' } }
-      : { label: one!.kind === 'journey' ? 'Open journey' : 'Open draft', act: pageOf(things(one!.kind).find(({ id }) => id === one!.id)!) }
+      : { label: one!.kind === 'journey' ? 'Open journey' : 'Open draft', act: pageOf(thingNow(one!)!) }
     return null
   }
 
-  /** The status of each on the card, as it is now. */
+  /** How each on the card stands now. */
   function showStatus(card: JobCardProps): void {
-    const now = new Map(things(null).map((thing) => [`${thing.kind}:${thing.id}`, thing.status]))
-    card.items?.forEach((item) => { item.statuses = [{ status: now.get(item.id) ?? 'Draft', type: 'campaign' }] })
+    const now = new Map(things(null).map((thing) => [`${thing.kind}:${thing.id}`, thing]))
+    card.items?.forEach((item) => { item.statuses = now.has(item.id) ? [{ status: now.get(item.id)!.status, type: 'campaign' }] : [] })
     const act = card.button?.act
-    const one = act?.kind === 'pause-campaigns' && !card.items ? act.of[0] : undefined
-    if (one) card.statuses = [{ status: now.get(`${one.kind}:${one.id}`) ?? 'Draft', type: 'campaign' }]
+    const one = act?.kind === 'pause-campaigns' && !card.items ? now.get(`${act.of[0]!.kind}:${act.of[0]!.id}`) : undefined
+    if (one) Object.assign(card, { statuses: [{ status: one.status, type: 'campaign' }], rows: pauseRows(one) })
   }
 
+  /** Why one stays as it is when a pause is taken back, as a sentence. */
+  function staysAs({ kind, id, name }: Pick<Thing, 'kind' | 'id' | 'name'>, isTouched: boolean): string {
+    const thing = thingNow({ kind, id })
+    if (!thing) return `${quoted(name)} is not there any more.`
+    if (runs(thing)) return `${quoted(thing.name)} is ${kind === 'journey' ? 'running' : 'scheduled'} already.`
+    if (thing.status === 'Sent' || thing.status === 'Sending') return `${quoted(thing.name)} has gone out.`
+    return `${quoted(thing.name)} stays ${kind === 'journey' ? 'paused' : 'a draft'}: ${isTouched ? 'somebody has worked on it since' : 'its time to go out has passed'}.`
+  }
   function undoPause(card: JobCardProps, of: Extract<JobAct, { kind: 'pause-campaigns' }>['of']): DaVinciToastInput | null {
     if (!of.every(({ kind }) => mayPause(kind))) return { tone: 'warning', title: 'Your role can’t switch this on again', sub: 'It stays paused.' }
+    const stamps = card.undo?.kind === 'pause-campaigns' ? card.undo.stamps : []
     delete card.undo
-    const stay = of.filter(({ kind, id, name, was }) => {
-      const thing = things(kind).find((entry) => entry.id === id)
-      if (!thing || thing.name !== name) return true
-      if (kind === 'journey') return thing.status !== 'Paused' || !!store.setJourneyStatus(id, 'Active')
-      return !(kind === 'text' ? sms.resumeSmsCampaign(id, { status: was.status as 'Scheduled', sentDate: was.sentDate }) : store.resumeCampaign(id, was))
+    const back: typeof of = []
+    const stay: string[] = []
+    of.forEach((entry, i) => {
+      const { kind, id, was } = entry
+      const isTouched = stampOf(entry) !== stamps[i]
+      const isBack = !isTouched && (kind === 'journey' ? thingNow(entry)?.status === 'Paused' && !store.setJourneyStatus(id, 'Active')
+        : kind === 'text' ? sms.resumeSmsCampaign(id, { status: was.status as 'Scheduled', sentDate: was.sentDate }) : store.resumeCampaign(id, was))
+      if (isBack) back.push(entry)
+      else stay.push(staysAs(entry, isTouched))
     })
     showStatus(card)
-    if (stay.length === of.length) return { tone: 'warning', title: of.length === 1 ? `${quoted(of[0]!.name)} stays as it is` : 'These stay as they are', sub: 'Something has changed since, or its time to go out has passed. Open it to see.' }
+    if (!back.length) {
+      card.result = stay.join(' ')
+      return { tone: 'warning', title: 'Nothing was taken back', sub: stay.join(' ') }
+    }
     card.state = 'undone'
     delete card.link
-    const back = of.filter((entry) => !stay.includes(entry))
-    card.result = [back.length > 1 ? `Taken back: ${back.length} are on again.` : back[0]!.kind === 'journey' ? 'Taken back: the journey is running again.' : 'Taken back: it is scheduled again.', stay.length ? `${listed(stay.map(({ name }) => quoted(name)))} ${stay.length === 1 ? 'stays' : 'stay'} paused.` : ''].filter(Boolean).join(' ')
+    card.result = [back.length > 1 ? `Taken back: ${back.length} are on again.` : back[0]!.kind === 'journey' ? 'Taken back: the journey is running again.' : 'Taken back: it is scheduled again.', ...stay].join(' ')
     return null
   }
 
@@ -400,7 +451,8 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
   function look(ask: OneCampaignAsk): DvIntentResult {
     const pool = seen(ask.kind)
     if (!pool.length) return say(NONE(ask.kind))
-    const named = ask.which[0]!
+    const [named] = ask.which
+    if (!named || named.by === 'shown') return whichOf([...pool].sort((a, b) => Number(runs(b)) - Number(runs(a)) || byDay(b, a)), `Which ${ask.kind === 'journey' ? 'journey' : ask.kind === 'text' ? 'text campaign' : 'campaign'} do you mean?`, 'find-campaign', ask.kind, 'Which one?')
     const all = meant(named, pool)
     if (!all.length) return say(named.by === 'name' ? `I can’t find ${ask.kind === 'journey' ? 'a journey' : 'a campaign'} called ${quoted(named.name)} in this account.` : named.by === 'day' ? `Nothing goes out on ${weekday(named.day)}.` : `No ${ask.kind === 'campaign' || !ask.kind ? 'campaign' : NOUN[ask.kind]} is scheduled.`)
     if (all.length > 1) return whichOf([...all].sort((a, b) => byDay(b, a)), `${all.length} ${kindsSaid(ask.kind)} have ${named.by === 'name' ? quoted(named.name) : 'that'} in their name. Which one do you mean?`, 'find-campaign', ask.kind, 'Which one?')
@@ -430,6 +482,8 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
 
   function compare(ask: CompareAsk): DvIntentResult {
     const { kind } = ask
+    if (ask.mixed) return say('I can set an email beside an email, a text beside a text and a journey beside a journey: a text has no opens and a journey no single send, so their figures don’t compare.')
+    if (ask.which.some((named) => named.by === 'shown')) return say('I’m not sure which ones you mean. Give me two names, or say “my last two campaigns”.')
     // Those that are sent first: the figures of one still going out change by the hour.
     const pool = seen(kind).filter(hasFigures).sort((a, b) => Number(b.status === 'Sent') - Number(a.status === 'Sent') || byDay(b, a))
     const all: NonNullable<JobCardProps['button']> = { label: kind === 'journey' ? 'Open journey reports' : kind === 'text' ? 'Open SMS campaigns' : 'Open campaign reports', does: 'open', act: { kind: 'open-page', routeName: kind === 'journey' ? 'JourneyReports' : kind === 'text' ? 'SmsCampaigns' : 'CampaignReports' } }
@@ -438,7 +492,10 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const notes: string[] = []
     const picked: Thing[] = []
     for (const named of ask.which) {
-      const found = meant(named, pool)
+      // "The Halloween campaign with the one before": the one that went out before it.
+      const sent = pool.filter((thing) => thing.day).sort((x, y) => byDay(y, x))
+      const found = named.by === 'before' ? sent.slice(sent.indexOf(picked[0]!) + 1, sent.indexOf(picked[0]!) + 2) : meant(named, pool)
+      if (named.by === 'before' && !found.length) return otherOf(picked[0]!, pool, `Nothing went out before ${quoted(picked[0]!.name)}.`)
       if (!found.length) {
         const waiting = named.by === 'name' ? meant(named, seen(kind)) : []
         const why = waiting[0] ? `${quoted(waiting[0].name)} has not gone out yet, so it has no figures.` : `I can’t find a ${kind === 'journey' ? 'journey' : kind === 'text' ? 'text campaign' : 'campaign'}${named.by === 'name' ? ` called ${quoted(named.name)}` : ' that far back'}.`
@@ -455,7 +512,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
       b = pool.find((thing) => thing !== a)!
       notes.push(`Those are the same one, so the ${kind === 'journey' ? 'next journey' : 'one before'} stands beside it.`)
     }
-    if (ask.more) notes.push(ask.more === 'all' ? 'These are the last two.' : `I compare two at a time: these are the last two.`)
+    if (ask.more) notes.push(ask.more === 'all' ? 'These are the last two.' : `I compare two at a time: these are the ${ask.which[0]?.by === 'last' ? 'last' : 'first'} two.`)
     const { rows, words } = kind === 'journey' ? journeyFigures(a!, b!) : kind === 'text' ? textFigures(a!, b!) : emailFigures(a!, b!)
     const columns = [a!, b!].map((thing) => ({ title: thing.name, subtitle: thing.kind === 'journey' ? thing.status : when(thing), act: pageOf(thing) }))
     return show([...notes, words].join(' '), { title: 'Side by side', compare: { columns, rows }, button: all, state: 'open' }, { about: compareSaid(kind, [a!.name, b!.name]) })
@@ -464,6 +521,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
   function otherOf(thing: Thing, pool: Thing[], why = ''): DvIntentResult {
     const others = pool.filter((entry) => entry !== thing).slice(0, 3)
     return waitFor('other', `Compare the ${thing.kind === 'journey' ? 'journey' : thing.kind === 'text' ? 'text campaign' : 'campaign'} ${quoted(thing.name)}`, say(`${why ? `${why} ` : ''}Which one should I put beside ${quoted(thing.name)}?`, {
+      speech: `${why ? `${why} ` : ''}Which one should I put beside ${quoted(thing.name)}? ${listed(others.map(({ name }) => name), 'or')}?`,
       quickReplies: others.map((other) => chip(other.name, compareSaid(thing.kind, [thing.name, other.name]), 'columns-2')),
     }), others.map(({ name }) => name))
   }
@@ -499,7 +557,9 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const more = (i: number, values: string[]) => `${values[i]} against ${values[1 - i]}`
     const [rates, sums] = [opens.map(formatRate), money.map(dollars)]
     const uneven = Math.max(...sent) > 5 * Math.min(...sent) ? ` They went to very different numbers of contacts, ${count(sent[0]!)} and ${count(sent[1]!)}: the rates and the revenue per email, ${each[0]} and ${each[1]}, say more than the totals.` : ''
-    if (opens[0] === opens[1] && money[0] === money[1]) return `They did the same: ${rates[0]} opened each, and each brought in ${sums[0]}.`
+    if (rates[0] === rates[1] && sums[0] === sums[1]) return `They did the same: ${rates[0]} opened each, and each brought in ${sums[0]}.`
+    if (rates[0] === rates[1]) return `Both were opened by ${rates[0]}. ${name(m)} brought in more, ${more(m, sums)}.${uneven}`
+    if (sums[0] === sums[1]) return `${name(o)} was opened more, ${more(o, rates)}. Each brought in ${sums[0]}.${uneven}`
     return o === m
       ? `${name(o)} did better: ${more(o, rates)} opened it, and it brought in ${more(m, sums)}.${uneven}`
       : `${name(o)} was opened more, ${more(o, rates)}. ${name(m)} brought in more, ${more(m, sums)}.${uneven}`
@@ -547,29 +607,36 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
   /** Whether there is an audience a request read as "maybe" can be for. */
   const isAudience = (said: string): boolean => !!audienceMeant(said, audiences.value)
 
-  function draftText(ask: TextAsk, seenPeople: string | null): DvIntentResult {
+  function draftText(ask: TextAsk, shown: Audience | null): DvIntentResult {
     if (!usePlgStore().entitlements.sms) return show('Text messages are not part of this account’s plan, so I can’t draft one here.', { title: 'Text messages', subtitle: 'Reach customers by text', button: { label: 'See plans', does: 'open', act: { kind: 'open-page', routeName: 'Billing' } }, state: 'open' })
     if (!may('marketing.campaigns.create')) return say('Your role can’t create campaigns. Someone who does can write it in SMS Campaigns.')
     const all = audiences.value
     const offered = all.filter(({ count: size }) => size > 0).slice(0, SHOWN)
-    const askWho = (lead: string) => waitFor('audience', textSaid({ ...ask, audience: null }), say(`${lead} Who should get it?`.trim(), { quickReplies: offered.map(({ name, count: size }) => chip(`${name} · ${count(size)}`, textSaid(ask, name), 'users')) }))
+    const askWho = (lead: string, some = offered) => waitFor('audience', textSaid({ ...ask, audience: null }), say(`${lead} Who should get it?`.trim(), {
+      speech: `${lead} Who should get it? ${listed(some.map(({ name }) => name), 'or')}?`.trim(),
+      quickReplies: some.map(({ name, count: size }) => chip(`${name} · ${count(size)}`, textSaid(ask, name), 'users')),
+    }), some.map(({ name }) => name))
     if (!all.some(({ count: size }) => size > 0)) return say('There is nobody in this account who can get a text yet: a contact needs a phone number, and has to agree to texts.')
     const said = ask.audience
     if (!said) return askWho(ask.sends ? 'I write it as a draft, and you send it from its own page.' : '')
     const isThem = /^(?:them|these|those|(?:these|those|this|that) .+)$/i.test(said)
-    const wanted = isThem ? seenPeople : said
-    if (!wanted) return askWho('I’m not sure who you mean.')
+    if (isThem && !shown) return askWho('I’m not sure who you mean.')
+    const wanted = isThem ? shown!.name : said
     const agreed = all.find(({ name }) => name === (accounts.signedUp ? 'All contacts' : 'SMS Opted-In'))
-    const everyone = EVERYONE.test(wanted.trim()) || AGREED.test(wanted)
+    const everyone = !isThem && (EVERYONE.test(wanted.trim()) || AGREED.test(wanted))
     const exact = all.find(({ name }) => plainly(name) === plainly(wanted))
     let audience = exact ?? (everyone ? agreed : undefined)
     if (!audience) {
       // Looked up as for a tag or a file: "my VIPs in Texas" are not all of the VIPs.
-      const found: Found = ONE_PERSON.test(wanted) ? { several: [] } : lookUp(wanted)
+      const found: Found = isThem ? { who: shown! } : ONE_PERSON.test(wanted) ? { several: [] } : lookUp(wanted)
       if ('none' in found) return askWho(found.none)
+      const several = 'several' in found ? found.several : found.who.of === 'any' ? found.who.all : []
+      const some = all.filter(({ name }) => several.some((who) => who.name === name))
+      if (some.length > 1) return askWho('who' in found ? 'A text goes to one list or segment at a time.' : `${some.length} fit that name.`, some)
       if ('several' in found || found.who.of === 'person') return askWho('I can draft a text for a list or a segment, and not for one person.')
       const { who } = found
       if (who.of === 'tag') return askWho(`A text goes to a list or a segment, and not to a tag such as ${quoted(who.tag)}.`)
+      if (who.of === 'both' || who.of === 'but' || who.of === 'any') return askWho(`A text goes to a list or a segment, and there is none for ${quoted(who.name)} yet.`)
       if (who.of === 'rules') return say(`A text goes to a list or a segment, and there is none for ${quoted(wanted)} yet. Create the segment and save it first, then ask me again.`, { quickReplies: [chip('Create the segment', `Create a segment of ${wanted}`, 'users')] })
       audience = who.of === 'segment' || who.of === 'list' ? all.find(({ name }) => name === who.name) : who.of === 'all' || who.of === 'buyers' || who.of === 'Subscribed' ? agreed : undefined
     }
@@ -593,7 +660,9 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     closeOlder((act) => act.kind === 'new-text')
     const whole = smsText(copy.message, accounts.signedUp ? accounts.activeAccount.name : undefined)
     const size = smsSize(whole)
+    const kept = isSame ? undefined : savedText(audience.name)
     const notes = [
+      ...(kept ? [`${quoted(kept.name)} stays in SMS Campaigns as you saved it: this is another one.`] : []),
       ...(ask.unclear ? [`Not in it: ${quoted(ask.unclear)}.`] : []),
       ...(everyone && !exact ? [`A text goes only to people who agreed to get texts, so it is for ${quoted(audience.name)}.`] : []),
       ...(!accounts.signedUp && !everyone && !AGREED.test(audience.name) && !/^SMS /.test(audience.name) ? ['Of these, only the ones who agreed to texts get it.'] : []),
@@ -614,7 +683,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
       button: { label: 'Save as draft', does: 'confirm', act: { kind: 'new-text', input } },
       state: 'open',
     }, {
-      speech: [lead, `It says: ${copy.message.replace(/:?\s*\{\{link\}\}/, ', with a link')}`, ...notes, check, close].join(' '),
+      speech: [lead, `It says: ${copy.message.replace(/:?\s*\{\{link\}\}/, ', with a link').replace(/(?<![.!?])$/, '.')}`, ...notes, check, close].join(' '),
       about: textSaid(ask, audience.name),
       quickReplies: ask.message ? undefined : [chip('Say something else', 'Change the words of the text', 'pencil')],
     })
@@ -628,10 +697,10 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
   }
 
   /** The draft a card of this conversation has saved, while it is still one. */
-  function savedText(to: string, message: string): Thing | undefined {
+  function savedText(to: string, message?: string): Thing | undefined {
     const cards = useCopilotStore().messages.flatMap(({ componentData }) => (componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : [])))
     const ids = cards.flatMap((card) => (card.type === 'job' && card.props.state === 'done' && card.props.undo?.kind === 'new-text' ? [card.props.undo.id] : []))
-    const campaign = ids.map((id) => sms.getSmsCampaign(id)).find((entry) => entry?.status === 'Draft' && entry.audience === to && entry.message === message)
+    const campaign = ids.map((id) => sms.getSmsCampaign(id)).find((entry) => entry?.status === 'Draft' && entry.audience === to && (message === undefined || entry.message === message))
     return campaign && things('text').find(({ id }) => id === campaign.id)
   }
 
@@ -654,8 +723,14 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     card.result = 'Saved as a draft. Nothing was sent.'
     card.link = { label: 'Open draft', act: { kind: 'open-page', routeName: 'CreateSmsCampaign', query: { id: String(id) } } }
     card.undo = { kind: 'new-text', day: isoDate(new Date()), id }
+    // "Say something else" was for the words before they were saved.
+    const props = partOf(card)
+    if (props) delete props.quickReplies
     return null
   }
+  /** The part of the conversation a card is in. */
+  const partOf = (card: JobCardProps): IntentCardsProps | undefined => useCopilotStore().messages.flatMap(({ componentData }) => componentData ?? [])
+    .map((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps) : undefined)).find((props) => props?.cards?.some((entry) => entry.type === 'job' && toRaw(entry.props) === toRaw(card)))
   function undoText(card: JobCardProps, { input }: Extract<JobAct, { kind: 'new-text' }>): DaVinciToastInput | null {
     if (!may('marketing.campaigns.create')) return { tone: 'warning', title: 'Your role can’t remove campaigns', sub: 'It stays as it is.' }
     const made = card.undo?.kind === 'new-text' ? sms.getSmsCampaign(card.undo.id) : undefined
@@ -669,6 +744,15 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const own = made.status === 'Draft' && (Object.keys(input) as (keyof TextDraftInput)[]).every((key) => (made[key] ?? null) === (input[key] ?? null))
     if (!own) return { tone: 'warning', title: 'The draft has changed since', sub: 'It stays. You can delete it in SMS Campaigns.' }
     sms.deleteSmsCampaigns([made.id])
+    // A later card that opens it ("send it") has nothing to open any more.
+    for (const entry of useCopilotStore().messages.flatMap(({ componentData }) => componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : []))) {
+      const opens = entry.type === 'job' ? entry.props.button?.act : undefined
+      if (entry.type === 'job' && opens?.kind === 'open-page' && opens.routeName === 'CreateSmsCampaign' && opens.query?.id === String(made.id)) {
+        delete entry.props.button
+        delete entry.props.statuses
+        Object.assign(entry.props, { state: 'undone', result: 'The draft was removed.' })
+      }
+    }
     delete card.link
     delete card.statuses
     card.state = 'undone'

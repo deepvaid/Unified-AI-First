@@ -17,6 +17,7 @@ import { moneyAsked } from './moneyAsked.ts'
 import { STORE_MAKER_PLACE, matchPlaces, placesAsked } from './places.ts'
 import { jobAsked, maybeJobAsked, type JobAsk } from './jobs/ask.ts'
 import { sendAsked, type OneCampaignAsk } from './jobs/campaigns.ts'
+import { marketingAsked } from './jobs/marketing.ts'
 import { isGoods } from './jobs/goods.ts'
 import { NAMES_DATES, namesPeriod, withoutDates } from './revenuePeriod.ts'
 import { RANKS, beyondTotal } from './figureScope.ts'
@@ -77,7 +78,7 @@ const JOURNEY_GOAL = /\b(?:win[- ]?back|lapsed|stopped buying|re-?engage|dormant
 const REVIEW_VERB = /\b(?:review|analy[sz]e|check|audit|improve|optimi[sz]e|edit|fix|pause|delete|understand|explain|summari[sz]e|performance)\b/
 
 /** Something is done to a journey or its people that is there, whatever goal its name has: "stop the abandoned cart", "export my lapsed buyers". */
-const NOT_TO_MAKE = /^(?:please )?(?:stop|halt|suspend|disable|deactivate|resume|restart|re-?activate|activate|export|download|tag|untag|label|remove|compare)\b|\b(?:turn|switch) (?:\S+ ){1,6}(?:off|on)\b|\bon hold\b/
+const NOT_TO_MAKE = /^(?:please )?(?:stop|halt|suspend|disable|deactivate|end|kill|resume|restart|re-?activate|activate|export|download|tag|untag|label|remove|compare|make sure|(?:turn|switch|shut) (?:off|on|down))\b|\b(?:turn|switch) (?:\S+ ){1,6}(?:off|on)\b|\bon hold\b|\b(?:paused|stopped|(?:switched|turned) off)$|\bnot that one\b|\bthe same for\b/
 const REVIEW_QUESTION = /\b(?:was|were|did|how (?:good|well|is|are|many|big)|how's|performance|results|report|doing|any good)\b/
 const CAMPAIGN_A = /\b(?:run|send|create|launch|draft|set ?up|start|schedule|build|make|want|need|plan)\b[^.]*\b(?:campaign|promo|promotion|blast|newsletter)\b/
 const CAMPAIGN_B = /send .*(?:email|campaign)|email .*(?:blast|campaign)/
@@ -97,7 +98,8 @@ const isProductAsk = (t: string): boolean => !NOT_A_PRODUCT.test(t.replace(NAMED
 /** A product to ADD, not a text about one: "Add a product called Trail Lamp", and not "Write a product description for…". */
 export const asksForNewProduct = (text: string): boolean => {
   const t = prepare(text)
-  return classifyIntent(text) === 'product' && !/\bdescriptions?\b/.test(t)
+  // "Draft a text message for my VIPs about the new helmets" is a job of its own.
+  return classifyIntent(text) === 'product' && !/\bdescriptions?\b/.test(t) && !marketingAsked(text, new Date())?.sure
 }
 // "Draft an email announcing our new product" is email copy, not a product description.
 const NOT_PRODUCT_COPY = /\b(?:email|newsletter|campaign|sms|blog|post|announcement)\b/
