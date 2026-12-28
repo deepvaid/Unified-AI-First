@@ -9,7 +9,6 @@ import type { JobAct, JobCardProps, JobComparison, JobItem, JobRow, TextDraftInp
 import { ONE_PERSON, textCopy, textSaid, type TextAsk } from '@/davinci/jobs/textMessage'
 import { dayToCome } from '@/davinci/jobs/when'
 import { audienceMeant } from '@/davinci/campaignTurn'
-import { answerSegmentRequest } from '@/davinci/segmentRequest'
 import { clickRate, deliveryRate, delivered, formatRate, openRate, smsRates } from '@/marketing/campaignRates'
 import { isEditable, isWaiting } from '@/marketing/campaignRules'
 import { smsSize, smsText } from '@/marketing/smsLength'
