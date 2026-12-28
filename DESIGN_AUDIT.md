@@ -6217,6 +6217,9 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
   application, a payment (`TradeInvoices?invoice=`) and an invitation. The address of a person never goes into the address of a page: the invitation is
   handed over in the store (`useRbac().inviteDraft`) and taken once.
 - **A form opens after the address is tidied**, not before: a drawer closes when the address changes.
+- **Whoever is named is meant**, never the one on the card or the page; two customers of one name are asked about, also when it could be done for one of
+  them only. An answer to "whose?" keeps what was not understood in the request.
+- **A list of days** counts every charge in them, not only the next one; "failed", "paused" and "cancelled" go by the day it happened.
 - **"Until March", "the next two deliveries"** are not what the button does. Da Vinci says so and offers what it can do.
 - **The advisor is told** how many subscriptions there are and how they stand, how many applications wait, and which company owes what. Without the last, it
   said that a company with two unpaid invoices owed nothing.
