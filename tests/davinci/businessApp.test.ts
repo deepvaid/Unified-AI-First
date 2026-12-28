@@ -169,6 +169,8 @@ test('a list counts every charge in those days, and what happened in them', asyn
   assert.equal(await all('Show subscriptions on Daybloom'), on('daybloom-demo'))
   assert.equal(await all('Any subscriptions for Jacob?'), 1)
   assert.equal(await all('Show subscriptions for the starter kit'), 1)
+  // What is still to come this month, and not what has been.
+  assert.match((await app.say('Which subscriptions renew this month?')).text, new RegExp(`(?:between|on) ${now.getDate()} `))
   assert.match((await app.say('Show subscriptions for juice')).text, /can’t find “juice”/)
   // A charge whose day has passed is due today.
   app.subscriptions.put({ ...app.held('Jacob Turner'), nextChargeOn: isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 3)) })
@@ -219,6 +221,18 @@ test('an invitation: roles in words, two of them, and one the plan does not have
   assert.match((await app.say('Invite ann@example.com as an owner')).text, /one owner/)
   await app.goTo('2000295')
   assert.match((await app.say('Invite ann@example.com as a marketing manager')).text, /part of Marketing Cloud, which this account does not have/)
+})
+
+test('two requests in another language: the first is prepared, and the second offered next', async () => {
+  const app = await open()
+  const away = globalThis.fetch
+  globalThis.fetch = (async () => new Response(JSON.stringify({ reply: 'Klar.', speech: 'Klar.', request: "Pause Olivia's subscription and move Jacob's next delivery to January 20" }), { status: 200, headers: { 'content-type': 'application/json' } })) as never
+  try {
+    const { text, card, chips } = await app.say('Kannst du Olivias Abo pausieren und Jacobs nächste Lieferung auf den 20. Januar legen')
+    assert.match(text, /^Olivia Bennett’s subscription will be paused[^]*Next: “Move Jacob's next delivery to January 20”/)
+    assert.equal(card.button!.label, 'Pause subscription')
+    assert.ok(chips.some(({ value }) => value === "Move Jacob's next delivery to January 20"))
+  } finally { globalThis.fetch = away }
 })
 
 test('of two cards, the later one can be taken back first, and then the earlier', async () => {

@@ -168,7 +168,7 @@ export function useDaVinciBusiness({ records, may, say, show, waitFor, closeOlde
     const did = status === 'Payment failed' ? (due ? 'had a failed payment' : one ? 'has a failed payment' : 'have a failed payment') : status === 'Cancelled' && due ? 'cancelled' : status && status !== 'Active' && due ? (status === 'Paused' ? 'paused' : 'put on hold') : ''
     const was = did.startsWith('ha') ? did : did ? `${one ? 'was' : 'were'} ${did}` : ''
     const renews = status && status !== 'Active' ? was || `${isAre(one ? 1 : n)} ${status.toLowerCase()}` : due ? `${status ? `${isAre(one ? 1 : n)} active and ` : ''}renew${one ? 's' : ''}` : status ? `${isAre(one ? 1 : n)} active` : ''
-    return [`${n ? count(n, 'subscription') : 'No subscription'}${of ? ` ${whose}` : ''}`, renews, due ? span(due) : ''].filter(Boolean).join(' ')
+    return [`${n ? count(n, 'subscription') : 'No subscription'}${of ? ` ${whose}` : ''}`, renews, due ? span(status && status !== 'Active' ? due : { ...due, from: due.from < today() && due.to >= today() ? today() : due.from }) : ''].filter(Boolean).join(' ')
   }
   /** "On Daybloom", "for Jacob", "for Unwind": a store, a customer or a product, and the words for it. */
   function ofWhat(of: string): { all: SubscriptionContract[]; whose: string } | null {
