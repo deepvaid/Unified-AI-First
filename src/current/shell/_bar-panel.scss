@@ -1,0 +1,19 @@
+// The panel a button of the bar opens: the account list, Help and the menu under the name.
+// `@use` it inside a component's `<style scoped lang="scss">`.
+
+.cur-panel {
+  width: var(--mp-component-menu-formWidth);
+  max-width: 100%;
+  max-height: calc(100vh - var(--mp-space-80));
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-menu-radius);
+  background: var(--surface-primary);
+  color: var(--on-surface);
+  box-shadow: var(--elevation-overlay);
+}
+
+/* Dark: --surface-primary is the surface this floats over, so the panel is lifted. */
+.v-theme--maropostDark .cur-panel {
+  background: var(--surface-overlay);
+}

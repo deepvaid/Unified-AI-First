@@ -1,7 +1,7 @@
 # Settings
 
 - **Live path:** `/accounts/2002172/settings`
-- **Reached from:** the gear icon in the top bar (also user menu › Account & Billing is a different page)
+- **Reached from:** the gear icon in the top bar; in the replica, All Settings in the user menu since 28 Dec 2026 (also user menu › Account & Billing is a different page)
 - **Captured:** 2026-12-15 · window 1728×887 · screenshots: settings.jpg, settings--2.jpg
 - **Older record:** none
 - **Generation:** new layout (rounded outlined cards, pill-style search and tabs, Inter-like type).

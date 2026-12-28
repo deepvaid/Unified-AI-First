@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-account-menu',
+    date: '2026-12-28',
+    title: 'The current app has the new account menu',
+    body: 'At /current, the top bar now names the account you are in, and pressing it lists the others. Help has its own “?” menu. Settings moved from the gear to All Settings in the menu under your picture.',
+    area: 'Platform',
+  },
+  {
     id: 'davinci-products-and-stock',
     date: '2026-12-26',
     title: 'Da Vinci changes prices, moves stock and prepares draft orders',

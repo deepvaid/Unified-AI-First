@@ -79,12 +79,18 @@
       "davinci-menu": [
         "button[aria-label='DaVinci']"
       ],
+      "account-menu": [
+        "button[aria-label^='Switch account']"
+      ],
+      "help": [
+        "button[aria-label='Help']"
+      ],
       "user-menu": [
         "button[aria-label='Open user menu']"
       ],
       "account-switcher": [
         "button[aria-label='Open user menu']",
-        "button:has-text('MRC QA 2026-Aug 001')"
+        "[aria-label='User menu'] button:has-text('Switch')"
       ],
       "collapsed": [
         "button[aria-label='Collapse sidebar']"

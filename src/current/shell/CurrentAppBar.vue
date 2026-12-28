@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The live app's top bar (docs/current-app/specs/shell.md › Top bar), as a composition of MpHeader:
-// Find or Ask, Quick create, the notification centre, Settings, the DaVinci pill and the user menu.
+// Find or Ask, Quick create, the notification centre, the DaVinci pill and the user menu. The account
+// button and Help are the new account menu's, and live's Settings gear is a row of the user menu.
 // Its parts wear the same classes as this app's AppBar (styles/_appbar-parts.scss), so the shell
 // skins dress both alike. Every link stays inside /current.
 import { computed, defineAsyncComponent, mergeProps, nextTick, ref, watch } from 'vue'
@@ -14,6 +15,8 @@ import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
 import PlgTrialChip from '@/components/plg/PlgTrialChip.vue'
 import { useTrialAccount } from '../kit/trialAccount'
+import CurrentAccountMenu from './CurrentAccountMenu.vue'
+import CurrentHelpMenu from './CurrentHelpMenu.vue'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
 import { cur } from '../paths'
@@ -73,7 +76,10 @@ const assistantHover = ref(false)
 const dockOpen = defineModel<boolean>('dockOpen', { required: true })
 // The menu, where it is a drawer (a phone, an upright tablet).
 const mobileNav = useMobileNav()
-const { smAndDown } = useDisplay()
+const { smAndDown, width } = useDisplay()
+// The account button is for a computer, as in the target app: from an iPad on its side down, the account
+// card in the user menu is where you switch.
+const roomForAccount = computed(() => width.value > 1180)
 // Vuetify reserves the visible panel plus the right gutter on desktop only.
 const dockWidth = Number.parseInt(mp_layout_copilotWidth, 10) + Number.parseInt(mp_space_12, 10)
 const dockPanel = ref<HTMLElement | null>(null)
@@ -132,6 +138,7 @@ function askDaVinci() {
     <template #actions>
       <PlgTrialChip v-if="trialAccount" />
       <div class="appbar-utilities">
+        <CurrentAccountMenu v-if="roomForAccount" :account-id="accountId" />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
             <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
@@ -166,15 +173,9 @@ function askDaVinci() {
           </v-card>
         </v-menu>
 
-        <CurrentNotifications class="appbar-action-btn" :account-id="accountId" />
+        <CurrentHelpMenu class="appbar-action-btn" />
 
-        <v-tooltip text="Settings" location="bottom">
-          <template #activator="{ props: tipProps }">
-            <v-btn v-bind="tipProps" icon variant="text" class="appbar-action-btn" aria-label="Settings" :to="a('/settings')">
-              <v-icon>settings</v-icon>
-            </v-btn>
-          </template>
-        </v-tooltip>
+        <CurrentNotifications class="appbar-action-btn" :account-id="accountId" />
       </div>
 
       <v-menu v-model="assistantOpen" class="assistant-menu" location="bottom end" offset="8">
@@ -268,6 +269,23 @@ function askDaVinci() {
   transition: transform var(--mp-motion-duration-slow) var(--mp-motion-easing-standard);
 }
 
+/* A full bar takes its room from the search first, then from the account's name. (Shrinking is shared by weight:
+   with a small one the name loses its last pixel, and shows an ellipsis, while the search still has room.) */
+@media (min-width: $mp-layout-tableColumnsLg + 1px) {
+  .current-bar .appbar-search-group {
+    flex-shrink: 99999;
+  }
+
+  .current-bar .appbar-utilities {
+    min-width: 0;
+  }
+
+  .current-bar .appbar-utilities :deep(.appbar-action-btn),
+  .current-bar .appbar-create-btn {
+    flex-shrink: 0;
+  }
+}
+
 /* The shared bar hides this entry point on small screens. Keep just the orb here. */
 @media (max-width: $mp-layout-tableColumnsLg) {
   .assistant-pill {
@@ -296,10 +314,6 @@ function askDaVinci() {
 
   .appbar-search-group :deep(.v-field) {
     padding-inline: var(--mp-space-4);
-  }
-
-  .current-bar :deep(.cur-avatar) {
-    flex-shrink: 0;
   }
 }
 
