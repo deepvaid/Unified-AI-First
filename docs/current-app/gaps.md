@@ -135,15 +135,16 @@ For LiquidSky, the "Missing components" list is the one to read.
   (`kit/serviceLinks.ts`, through `src/composables/useServiceLinks.ts`); an order opens Sales Orders,
   since the replica's order page holds other orders. The live captures stay in `specs/` as the record
   of live. `current:check` lets `src/current/` import these views and no other sandbox page.
-- **Merchandising (Unified) opens the product, not the upsell page** (17 Dec 2026): the menu item goes
-  to the store selection at `/merchandise/:accountId/stores`, as on a live account with Merchandising
-  Cloud (2000290). The store selection is the Figma's ("Merchandising" file, grid and list), not
-  live's list; a store's menu is a rail beside the page (`shell/MerchShell.vue`). Only what the live
-  menu has is built: Overview, Default Merchandising (pinning and merchandising rules) and Data
-  Preview. Live's "Go to legacy MHC" link (Findify's dashboard, outside the app) is left out, and the
-  legacy "Merchandising" menu item is not in the replica's menu. The live store is empty, so the
-  product card, a condition's form and the rules' rows are the design system's
-  (`specs/merchandising-unified.md` › Not seen, Deviations).
+- **Merchandising (Unified) opens the product, not the upsell page** (17 Dec 2026): the menu item,
+  called "Merchandising" since 28 Dec 2026, goes to the store selection at
+  `/merchandise/:accountId/stores`, as on a live account with Merchandising Cloud (2000290). The store
+  selection is the Figma's ("Merchandising" file, grid and list), not live's list; a store's menu is a
+  rail beside the page (`shell/MerchShell.vue`). Only what the live menu has is built: Overview,
+  Default Merchandising (pinning and merchandising rules) and Data Preview. Live's "Go to legacy MHC"
+  link (Findify's dashboard, outside the app) is left out, and the legacy menu item, which live also
+  calls "Merchandising", is not in the replica's menu. The live store is empty, so the product card, a
+  condition's form and the rules' rows are the design system's (`specs/merchandising-unified.md` › Not
+  seen, Deviations).
 - **Merchandising (Unified) is the new UI's first wave** (product owner's review, 17 Dec 2026). The
   store's rail is Overview, Search (Default Merchandising, Search Preview, Synonyms), Smart Collections
   (Collections, Default Merchandising, Collection Campaigns), Recommendations (Recommendation Engines)

@@ -248,7 +248,7 @@
 
 .appbar-create-row:hover,
 .appbar-create-row:focus-visible {
-  background: var(--surface-interactive);
+  background: var(--surface-interactive-hover);
 }
 
 .appbar-create-row:focus-visible {
@@ -298,6 +298,12 @@
   font-size: var(--mp-fontSize-11);
   font-weight: var(--mp-fontWeight-semibold);
   line-height: 1;
+}
+
+/* Its own fill is the row's when pointed at. */
+.appbar-create-row:hover .appbar-create-kbd,
+.appbar-create-row:focus-visible .appbar-create-kbd {
+  background: var(--surface-primary);
 }
 
 /* ── Hamburger + mobile search trigger — each hidden above its own breakpoint ── */

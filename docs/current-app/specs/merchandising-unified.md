@@ -115,6 +115,7 @@ Title "Data Preview". A search "Search" on the left, a sort icon button on the r
 
 ## Deviations
 
+- **The menu item is "Merchandising"** (28 Dec 2026), the name the release takes. Live's legacy item of that name is left out.
 - **Store selection is the Figma's, not live's list:** "Welcome to Merchandising Cloud", "Select store to login (n)", a grid / list switch and a search. The list's "Merchandise", "Sync health" and "Last activity" columns are the Figma's. Live's three tiles and its Revenue / Orders / Last Synced columns are left out. The stores are the replica's web stores (`kit/stores.ts`); all are connected, so the Figma's "Setup required" row and its "Set up" link are not drawn (live has no setup page to open).
 - **The store menu is a rail beside the page** (`shell/MerchShell.vue`, the target app's way, as the web-store admin is drawn): "Switch to main" goes back to the store selection; the store switcher lists the other stores. Live's two groups with one item each are the rail's group headings.
 - "Go to legacy MHC" is left out: it leaves the app for Findify's dashboard, and the replica links only inside `/current`.

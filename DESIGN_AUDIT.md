@@ -6121,7 +6121,7 @@ this release, so `/current`, which the developers build from, has them.
 - [x] Rows keep live's names, and nothing leads outside `/current` but the help links (`docs/current-app/specs/shell.md` ›
   Deviations).
 
-Left as live has them: the side menu's order and its groups without headings, and "Merchandising (Unified)".
+Left as live has them: the side menu's order and its groups without headings.
 
 ### The profile menu's rows, from the proposal — 2026-12-28
 
@@ -6141,3 +6141,20 @@ Open: the Connections page's address (the proposal forwards it to Integrations; 
   `text-button` keep theirs). Sizes, weights and line heights are as before.
 - [x] Figures of one width (`tabular-nums`) are for a table's end-aligned columns, not every cell: in Inter they also widen the
   hyphen ("Long - Tail E - Bike"). A figure in another column takes `.num` or `.mp-money`.
+
+## Five flaws the UAT comparison found in the prototype — 2026-12-28
+
+Measured against UAT, these were ours to correct before a developer copies `/current`. The menu rows and the side menu are
+shared with the future app, so it has the same fixes.
+
+- [x] **Menu rows had no hover in light:** `.um-item` and `.appbar-create-row` were filled with `--surface-interactive`, the
+  resting colour, which is the menu's own white. They take `--surface-interactive-hover` now, so in dark the fill is a step
+  lighter than it was, as strong as in light. A key box in the row changes with it, so that it still shows. The demo controls'
+  headings in the user menu are not rows to press and take no fill.
+- [x] **The open row of the side menu was painted twice**, the row and the square box around it (`AppSidebar`): the row alone is.
+  Its arrow has no fill of its own either, and opened from the keyboard the row no longer keeps a ripple that never ended.
+- [x] **The side menu's focus ring was cut off at the sides:** Vuetify clips a list in a drawer, and `.sidebar-scroll` clips already.
+  A row the menu scrolls to stops short of the edge, so the ring is whole there too.
+- [x] **Notification rows ran 12px past their panel** at `/current`, which also scrolled sideways: the list has the inset that
+  `MpNotificationsMenu` has.
+- [x] **"Merchandising (Unified)" is "Merchandising"** in the menu at `/current`, the name the release takes.

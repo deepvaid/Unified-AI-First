@@ -49,7 +49,7 @@
 
 .um-item:hover,
 .um-item:focus-visible {
-  background: var(--surface-interactive);
+  background: var(--surface-interactive-hover);
 }
 
 .um-item:focus-visible {
@@ -128,6 +128,12 @@
   color: var(--on-surface-muted);
   font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-11);
+}
+
+/* Its own fill is the row's when pointed at. */
+.um-item:hover .um-kbd,
+.um-item:focus-visible .um-kbd {
+  background: var(--surface-primary);
 }
 
 .um-item--danger .um-item__title,
