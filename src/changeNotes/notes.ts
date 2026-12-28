@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-updated-lists-table',
+    date: '2026-12-28',
+    title: 'Name and Contacts on the current app’s Recent Updated Lists',
+    body: 'At /current, the card on the Marketing dashboard is a table with Name and Contacts headers, as in the real app. Contacts is how many each list gained between the two dates.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-campaign-cards',
     date: '2026-12-28',
     title: 'Bigger cards on the current app’s Create New Campaign',

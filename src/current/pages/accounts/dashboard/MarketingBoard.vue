@@ -7,7 +7,6 @@
 // the starting order a row never leaves a hole: a widget live draws at two thirds with nothing
 // beside it takes the full row, and two such widgets in a row share it.
 import { computed, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
@@ -16,8 +15,8 @@ import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChart
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
 import DashboardGaugeWidget from '@/components/dashboards/widgets/DashboardGaugeWidget.vue'
 import DashboardTableWidget from '@/components/dashboards/widgets/DashboardTableWidget.vue'
+import type { DashboardTableData } from '@/stores/dashboards/types'
 import { isoDate } from '../../../kit/seed'
-import { cur } from '../../../paths'
 import { listRows } from '../lists/data'
 import ContactSearch from './ContactSearch.vue'
 import DashCard from './DashCard.vue'
@@ -30,7 +29,7 @@ import RangeSelect from './RangeSelect.vue'
 import RfmInsights from './RfmInsights.vue'
 import {
   MARKETING_WIDGETS as TITLES, MARKETING_WIDGET_KEYS, RANGES, TODAY, campaignRevenue, contactLifecycle, dateAgo, daysAgoOf, deliverability, domainDonut, domains, emailUsage,
-  emailVolume, ispReport, lifetimeTotals, monD, opensSource, performance, recentCampaigns, smsVolume,
+  emailVolume, ispReport, lifetimeTotals, opensSource, performance, recentCampaigns, smsVolume,
   subscriberSummary, type MarketingWidget, type Range,
 } from './data'
 
@@ -96,16 +95,23 @@ function onDrop(event: DragEvent) {
   if (dragged) event.preventDefault()
 }
 
-const accountId = String(useRoute().params.accountId)
 const listsFrom = ref(isoDate(dateAgo(30)))
 const listsTo = ref(isoDate(TODAY))
-/** The account's lists that changed between the two dates, newest first. */
-const updatedLists = computed(() => {
+/** The lists that changed between the two dates and the contacts each gained in them, most first, as production. */
+const updatedLists = computed<DashboardTableData>(() => {
   const newest = daysAgoOf(new Date(`${listsFrom.value}T00:00:00`))
   const oldest = daysAgoOf(new Date(`${listsTo.value}T00:00:00`))
-  return listRows
-    .filter((list) => list.updatedDaysAgo <= newest && list.updatedDaysAgo >= oldest)
-    .sort((a, b) => a.updatedDaysAgo - b.updatedDaysAgo)
+  const days = newest - oldest + 1
+  return {
+    kind: 'table',
+    columns: [{ key: 'name', label: 'Name' }, { key: 'contacts', label: 'Contacts', align: 'end' }],
+    rows: listRows
+      .filter((list) => list.updatedDaysAgo <= newest && list.updatedDaysAgo >= oldest)
+      // Sample figure: a list grows evenly over a year.
+      .map((list) => ({ name: list.name, added: Math.max(1, Math.round(list.emailSubscribers * Math.min(1, days / 365))) }))
+      .sort((a, b) => b.added - a.added)
+      .map((list) => ({ name: list.name, contacts: `+${list.added.toLocaleString('en-US')}` })),
+  }
 })
 const usagePeriod = ref<string | null>('month')
 const USAGE_PERIODS = [{ value: 'month', label: 'Month to date' }, { value: 'annual', label: 'Contract Annual Usage' }]
@@ -174,21 +180,7 @@ const campaignTable = computed(() => ({
               <DateRangeField v-model:from="listsFrom" v-model:to="listsTo" ariaLabel="Recent Updated Lists dates" />
             </div>
             <DashScroll>
-              <div v-if="updatedLists.length" role="list" aria-label="Recently updated lists">
-                <MpListRow
-                  v-for="list in updatedLists"
-                  :key="list.id"
-                  role="listitem"
-                  variant="divided"
-                  :title="list.name"
-                  :subtitle="`Updated ${monD(dateAgo(list.updatedDaysAgo))}`"
-                  :to="cur(`/accounts/${accountId}/lists`)"
-                >
-                  <template #trailing>
-                    <span class="d-inline-flex align-center ga-1 text-body-2"><v-icon icon="mail" size="14" aria-hidden="true" />{{ list.emailSubscribers.toLocaleString('en-US') }}</span>
-                  </template>
-                </MpListRow>
-              </div>
+              <DashboardTableWidget v-if="updatedLists.rows.length" :data="updatedLists" class="dash-lists" />
               <MpEmptyState v-else title="No data is available" :heading-level="3" />
             </DashScroll>
           </DashCard>
@@ -431,6 +423,28 @@ const campaignTable = computed(() => ({
   font-size: var(--mp-fontSize-20);
   font-weight: var(--mp-fontWeight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+/* DashScroll does the scrolling: with no scroll box of the table's own in between, the headers stay
+   pinned at its top, solid so the rows pass behind them. */
+.dash-lists {
+  flex: none;
+  height: auto;
+}
+
+.dash-lists,
+.dash-lists :deep(.v-table),
+.dash-lists :deep(.v-table__wrapper) {
+  overflow: visible;
+}
+
+.dash-lists :deep(th) {
+  background: var(--surface-primary) !important;
+}
+
+/* Two columns never scroll sideways, and that shade's cover would show over DashScroll's. */
+.dash-lists :deep(.v-table__wrapper) {
+  background-image: none;
 }
 
 .dash-usage-period {
