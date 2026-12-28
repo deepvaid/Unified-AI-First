@@ -106,7 +106,7 @@ function named(words: string, back: (part: string) => string, now: Date, kind: K
     const day = wholeDay(said, now)
     if (day) return { by: 'day', day }
   }
-  if (/^(?:very )?(?:last|latest|newest|most recent|previous)$/i.test(said)) return { by: 'last' }
+  if (/^(?:very )?(?:last|latest|newest|most recent|previous)(?: one)?(?: of (?:the|my|our|all)(?: my| our)?)?$/i.test(said)) return { by: 'last' }
   if (/^(?:second|2nd)[- ]?(?:to[- ])?(?:last|latest)$/i.test(said)) return { by: 'last', back: 1 }
   const quoted = /^NAME[A-Z]NAME$/.test(said)
   return { by: 'name', name: quoted ? back(said).slice(1, -1) : back(said), ...(quoted ? { exact: true as const } : {}) }
@@ -188,7 +188,8 @@ export const nameParts = (name: string): string[] => name.split(/\s*,\s*(?:and\s
 
 // ── Pausing, and putting on again ────────────────────────────────────────────
 
-const PAUSES = /^(?:pause|stop|halt|suspend|freeze|disable|deactivate|end|kill|switch off|turn off|shut (?:off|down)|hold(?: off(?: on)?)?)\s+(.+)$/i
+/** "End of January" and "no end date" are about a date, and "end the call" about the talk. */
+const PAUSES = /^(?:pause|stop|halt|suspend|freeze|disable|deactivate|end(?! (?:of|dates?|(?:(?:the|this|our) )?(?:call|session|meeting))\b)|kill|switch off|turn off|shut (?:off|down)|hold(?: off(?: on)?)?)\s+(.+)$/i
 const PAUSES_AROUND = /^(?:(?:put|place)\s+(.+?)\s+on (?:hold|pause|ice)|(?:turn|switch|shut)\s+(.+?)\s+off|take\s+(.+?)\s+(?:off (?:the )?air|offline|down))\b\s*(.*)$/i
 /** "I want the welcome journey paused", "make sure the spring campaign doesn't go out". */
 const WANTS_PAUSED = /^(?:(?:i|we)(?: want| need| would like|'d like)|get|have)\s+(.+?)\s+(?:paused|stopped|(?:put )?on hold|(?:switched|turned) off)$|^(?:make sure|ensure|see to it)(?: that)?\s+(.+?)\s+(?:doesn't|does not|don't|do not|won't|will not|never|isn't|is not)\s+(?:go(?:es)? out|going out|get sent|be sent|sent|send|run|start)$/i
@@ -293,6 +294,9 @@ function compareAsked(t: string, now: Date): CampaignRead | null {
   const sides = (() => {
     const object = /^compare\s+(.+)$/i.exec(still)?.[1]
     if (object) {
+      // "Compare with the last one": the one on screen with it.
+      const [, other] = new RegExp(`^${BETWEEN}\\s+(.+)$`, 'i').exec(object) ?? []
+      if (other) return ['it', other]
       const two = new RegExp(`^(.+?)\\s+${BETWEEN}\\s+(.+)$`, 'i').exec(object)
       if (two) return [two[1]!, two[2]!]
       const parts = nameParts(object)

@@ -161,6 +161,9 @@ test('a short message after a card is about what is on it', () => {
     ['for Friday at 9am', text, 'Draft a text message for “VIP Members” for Friday at 9am'],
     ['send it', text, 'Send a text message for “VIP Members”'],
     ['make it Platinum', 'Tag “VIP Members” as “Gold”', 'Tag “VIP Members” as “Platinum”'],
+    ['compare with the last one', campaign, 'Compare the campaign “Halloween Night Ride” with the last one'],
+    ['make it my repeat buyers instead', 'Tag “VIP Members” as “Gold”', 'Tag “my repeat buyers” as “Gold”'],
+    ['the same for my repeat buyers', 'Tag “VIP Members” as “Gold”', 'Tag “my repeat buyers” as “Gold”'],
   ] as const) assert.equal(followOn(said, about, () => false), meant, said)
   // Its own request, or about something else.
   for (const said of ['How’s revenue this week?', 'what about the revenue?', 'no thanks', 'no', 'refund order 128874', 'pause the birthday journey', 'thanks']) {

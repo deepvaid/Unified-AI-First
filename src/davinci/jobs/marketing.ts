@@ -135,7 +135,7 @@ function ofTheOne(text: string, about: string, now: Date): string | null {
   if (/^(?:how(?:'s| is| did) (?:it|that|this)(?: (?:do|doing|perform|performing|going|go))?|is (?:it|that) (?:still )?(?:running|active|on|paused|scheduled))$/i.test(t)) return campaignSaid('find-campaign', kind, name)
   // "Send it", "launch this journey": it is opened, and sent on its own page.
   if (/^(?:send|launch|publish|schedule|start|run|resend)(?: out)? (?:it|this|that)(?: (?:journey|campaign|one))?(?: out)?(?: (?:right )?(?:now|today|again))*$/i.test(t)) return `Send the ${campaignSaid('resume-campaign', kind, name).replace(/^Resume the /, '')}`
-  const other = /^compare (?:it|this|that)(?: one)? (?:with|to|and|against) (.+)$/i.exec(t)?.[1]
+  const other = /^compare (?:(?:it|this|that)(?: one)? (?:with|to|and|against)|(?:with|to|against)) (.+)$/i.exec(t)?.[1]
   if (other) return `Compare the ${kind === 'journey' ? 'journey' : kind === 'text' ? 'text campaign' : 'campaign'} “${name}” with ${other}`
   const another = anotherOne(t)
   if (another) {

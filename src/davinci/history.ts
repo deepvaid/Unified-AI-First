@@ -118,7 +118,7 @@ function persistable(message: ChatMessage): ChatMessage {
         continue
       }
       const { quickReplies, ...rest } = props
-      // "olivia.murphy2@aol.com" under "Which one is it?" sends a whole request, which can be sent at any time.
+      // An address under "Which one is it?" sends a whole request, which can be sent at any time.
       const whole = (quickReplies ?? []).filter(({ value }) => !!jobAsked(value, new Date()))
       if (rest.cards?.length || whole.length) kept.push({ ...component, props: { ...rest, ...(whole.length ? { quickReplies: whole, bound: false } : {}) } as never })
       continue
