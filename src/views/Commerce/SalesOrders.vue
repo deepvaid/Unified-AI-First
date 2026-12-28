@@ -501,7 +501,7 @@ function exportOrders() {
           <div class="d-flex flex-column align-start ga-1">
             <router-link
               :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.id) } }"
-              class="mp-link font-weight-bold"
+              class="mp-link font-weight-bold num"
               @click.stop
             >{{ item.orderNumber }}</router-link>
             <v-chip v-if="!posMode && ORDER_KIND_CHIPS[orderKind(item.tags)]" size="x-small" variant="tonal" label prepend-icon="repeat">{{ ORDER_KIND_CHIPS[orderKind(item.tags)] }}</v-chip>

@@ -313,6 +313,25 @@ a {
   color: rgb(var(--v-theme-on-background));
 }
 
+/* Vuetify's text utilities and its badge each name Roboto, which the app never loads. They take the font around
+   them instead, without the letter spacing meant for Roboto (a label in capitals keeps its own). `html` lifts the
+   rule over the time picker's stylesheet, which brings its own copy of the utilities (Storybook loads them all). */
+html {
+  @each $name in h1, h2, h3, h4, h5, h6, subtitle-1, subtitle-2, body-1, body-2, button, caption, overline {
+    .text-#{$name} {
+      font-family: inherit;
+
+      @if $name != button and $name != overline {
+        letter-spacing: var(--mp-letterSpacing-normal) !important;
+      }
+    }
+  }
+
+  .v-badge__badge {
+    font-family: inherit;
+  }
+}
+
 
 .v-btn {
   transition:
@@ -641,8 +660,12 @@ tr:focus-within .action-btns {
 
 .v-table .v-table__wrapper > table > tbody > tr > td {
   border-bottom-color: var(--mp-border-table-row);
-  /* Tabular figures so numeric columns align (affects digits only — no-op on text). */
-  font-variant-numeric: tabular-nums;
+
+  /* Figures of one width, so numeric columns line up. Number columns only: Inter also draws a hyphen as wide as a
+     figure then, which pulls "E-Bike" and "in-store" apart. A figure in another column takes `.num` or `.mp-money`. */
+  &:is(.v-data-table-column--align-end, .text-end, .text-right) {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Row geometry (P4-4). Height is a token decision now, not a side effect of

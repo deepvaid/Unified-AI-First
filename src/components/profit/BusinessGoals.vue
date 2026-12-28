@@ -90,10 +90,13 @@ function save() {
             <h3 class="text-body-2 font-weight-medium">{{ card.label }}</h3>
             <MpStatusChip :status="card.status" />
           </div>
-          <div class="d-flex align-baseline flex-wrap gap-2 mt-1">
+          <div class="d-flex align-baseline flex-wrap ga-1 mt-1">
             <strong class="text-h5 font-weight-bold">{{ money(card.actual) }}</strong>
-            <span class="text-body-2 text-medium-emphasis">of {{ money(card.target) }}</span>
-            <strong class="ms-auto text-body-2 font-weight-bold">{{ card.percent.toFixed(1) }}%</strong>
+            <!-- Where the line is too long, the target and the percentage go down together. -->
+            <span class="d-flex align-baseline flex-grow-1 justify-space-between ga-1 text-body-2">
+              <span class="text-medium-emphasis">of {{ money(card.target) }}</span>
+              <strong class="font-weight-bold">{{ card.percent.toFixed(1) }}%</strong>
+            </span>
           </div>
           <div class="position-relative my-3">
             <v-progress-linear :aria-label="card.label + ' goal'" :model-value="Math.max(0, Math.min(100, card.percent))" :color="card.color" rounded />

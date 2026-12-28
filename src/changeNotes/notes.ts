@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'inter-everywhere',
+    date: '2026-12-28',
+    title: 'One font everywhere: Inter',
+    body: 'Small captions, some headings, the cards in Settings and the number on the bell were drawn in Roboto, or in Arial on a computer without it. They are now in Inter like the rest, here and at /current. The stores keep their own fonts.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-profile-menu-rows',
     date: '2026-12-28',
     title: 'The current app’s profile menu follows the account menu proposal',

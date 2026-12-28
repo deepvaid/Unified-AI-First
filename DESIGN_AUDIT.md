@@ -6132,3 +6132,12 @@ Left as live has them: the side menu's order and its groups without headings, an
 - [x] **Renamed pages:** Users & permissions → Users & roles, Process Queue → Background jobs, API Keys → API keys.
 
 Open: the Connections page's address (the proposal forwards it to Integrations; its Infusionsoft setup has no home yet), and what a member sees.
+
+## Inter everywhere — 2026-12-28
+
+- [x] Vuetify's text utilities (`text-body-2`, `text-caption`, `text-h6` and the rest) and its badge name Roboto, which the app
+  never loads, so that text fell to Arial or Helvetica where Roboto is not installed. One rule in `src/styles/global.scss`
+  makes them take the font around them, and drops the letter spacing they add for Roboto (`text-overline` and
+  `text-button` keep theirs). Sizes, weights and line heights are as before.
+- [x] Figures of one width (`tabular-nums`) are for a table's end-aligned columns, not every cell: in Inter they also widen the
+  hyphen ("Long - Tail E - Bike"). A figure in another column takes `.num` or `.mp-money`.
