@@ -2,7 +2,7 @@
 // rows from these, or from `src/business/` (the demo business), never from what the live account
 // shows. Pure TS: no Vue.
 
-/** Who is signed in, in the top bar and the dashboard greeting. */
+/** Who is signed in, in the top bar. */
 export const SAMPLE_USER = { name: 'Alex Morgan', firstName: 'Alex', email: 'alex.morgan@example.com', initials: 'AM' } as const
 
 const FIRST = ['Olivia', 'Liam', 'Ava', 'Noah', 'Mia', 'Ethan', 'Sofia', 'Lucas', 'Chloe', 'Mason', 'Zoe', 'Leo', 'Isla', 'Owen', 'Ruby', 'Jack', 'Nora', 'Eli', 'Maya', 'Finn']

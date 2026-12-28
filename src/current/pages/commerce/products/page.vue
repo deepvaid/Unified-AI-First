@@ -58,7 +58,6 @@ const productPath = (row: ProductRow) => c(`/products/${row.id}`)
 <template>
   <CurPage title="Products" eyebrow="Products">
     <template #actions>
-      <MpFilterButton :count="filterCount" @click="drawerOpen = true" />
       <v-btn variant="outlined">Export</v-btn>
       <MpSplitButton label="Import" :items="[{ key: 'ftp', title: 'Import FTP' }, { key: 'upload', title: 'Upload File' }]" />
       <v-btn icon="list" variant="outlined" aria-label="Import Logs" :to="c('/products/import')" />
@@ -78,6 +77,7 @@ const productPath = (row: ProductRow) => c(`/products/${row.id}`)
     </template>
 
     <CurTable :headers="headers" :items="rows" title="All products" :meta="recordsLabel" empty-text="No records found" @click:row="(_: unknown, { item }: { item: ProductRow }) => router.push(productPath(item))">
+      <template #actions><MpFilterButton :count="filterCount" @click="drawerOpen = true" /></template>
       <template v-if="gift" #filters>
         <div class="d-flex align-center flex-wrap ga-2">
           <span class="text-body-2 text-medium-emphasis">Filter by:</span>

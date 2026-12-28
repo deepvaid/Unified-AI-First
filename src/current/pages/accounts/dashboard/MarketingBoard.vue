@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Dashboard › Marketing (docs/current-app/specs/dashboard-marketing.md), in the target look: the
-// frame with the greeting under the title and Add Widget, then live's sixteen widgets in live order
+// frame with Add Widget, then live's sixteen widgets in live order
 // on a three-column grid, each with "Remove Widget" in its kebab. Add Widget is live's: a menu of the
 // widgets that are not on the dashboard, by name; choosing one puts it first on the dashboard. As
 // live, a widget can be dragged to a new place, the others making room as it passes over them. In
@@ -34,7 +34,6 @@ import {
   subscriberSummary, type MarketingWidget, type Range,
 } from './data'
 
-defineProps<{ greeting: string }>()
 /** The widgets on the dashboard, first to last. */
 const widgets = defineModel<MarketingWidget[]>('widgets', { required: true })
 
@@ -156,7 +155,7 @@ const campaignTable = computed(() => ({
 </script>
 
 <template>
-  <DashboardFrame :subtitle="greeting">
+  <DashboardFrame>
     <template #actions>
       <MpSplitButton label="Add Widget" icon="plus" :items="addable" @select="add" />
     </template>

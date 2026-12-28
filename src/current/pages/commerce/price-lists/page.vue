@@ -32,11 +32,12 @@ const headers = [
 <template>
   <CurPage title="Price Lists" eyebrow="Price Lists">
     <template #actions>
-      <MpFilterButton :count="applied" @click="drawerOpen = true" />
       <v-btn color="primary" variant="flat" :to="cur(`/commerce/${accountId}/price-lists/new`)">New Price List</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="priceListRows" title="All price lists" meta="0 records" empty-text="No records found" />
+    <CurTable :headers="headers" :items="priceListRows" title="All price lists" meta="0 records" empty-text="No records found">
+      <template #actions><MpFilterButton :count="applied" @click="drawerOpen = true" /></template>
+    </CurTable>
 
     <PriceListFiltersDrawer v-model="drawerOpen" @apply="(count) => (applied = count)" />
   </CurPage>

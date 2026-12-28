@@ -104,7 +104,7 @@ src/current/pages/<live path without the account id>/
 | Filled button (black or blue) | `<v-btn color="primary" variant="flat">` — one per screen, the main action |
 | Outlined button | `<v-btn variant="outlined">`; `prepend-icon` only if live shows an icon |
 | Text button, link button | `<v-btn variant="text">` / `<router-link class="mp-link">` |
-| Filter button | `MpFilterButton` (`:count` = applied filters) |
+| Filter button | `MpFilterButton` (`:count` = applied filters) in the table's own `#actions`, never in the page head, wherever live has it; Export, Import and New stay in the head |
 | Button with a menu of actions | `MpSplitButton`, or a `v-menu` + `MpMenuItem`s when it is a plain icon button |
 | Icon-only button | `<v-btn icon="<lucide>" variant="text|outlined" :aria-label="…">` |
 | Table | `CurTable` |
@@ -113,7 +113,7 @@ src/current/pages/<live path without the account id>/
 | Link in a cell | `<router-link class="mp-link" :to="cur(…)">` |
 | Yellow / blue / red notice | `MpAlert tone="warning|info|error"`; static furniture `live="off"` |
 | Page-wide strip | `MpBanner` |
-| Select filter with no label | `<v-select :items aria-label="…" hide-details>` (comment why: no label, no message line) |
+| Select that filters a table | `CurFilterSelect` in the table's `#actions`: the round pill, naming what is chosen (`all-label="All statuses"` where live says "All"). A select with a box is for forms |
 | Tabs | `MpFilterTabs` in `#tabs`; counts only if live shows them |
 | Modal | `MpDialog` (`size` sm 440 / md 640 / lg 880; `#footer`: secondary then primary) |
 | Confirm prompt | `MpConfirmDialog` (only where live has one) |

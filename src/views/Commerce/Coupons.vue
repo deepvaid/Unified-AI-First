@@ -197,7 +197,7 @@ const discountText = (p: Promotion) => (p.discountType === 'Percentage' ? `${p.v
 const headers = [
   { title: 'Name', key: 'title', sortable: true, minWidth: '160px' },
   { title: 'Code / Automatic', key: 'code', value: (p: Promotion) => (p.mechanism === 'Code' ? p.code : 'Automatic'), hideBelow: 'sm' as const },
-  { title: 'Discount Method', key: 'method', value: (p: Promotion) => `${p.method} discount`, hideBelow: 'lg' as const },
+  { title: 'Discount Method', key: 'method', value: (p: Promotion) => `${p.method} discount`, hideBelow: 'lg' as const, nowrap: true },
   { title: 'Discount Type', key: 'discount', value: discountText, sortRaw: (a: Promotion, b: Promotion) => a.value - b.value, hideBelow: 'sm' as const },
   { title: 'Sales Channels', key: 'salesChannels', sortable: false, hideBelow: 'lg' as const },
   { title: 'Usage', key: 'usage', hideBelow: 'md' as const },

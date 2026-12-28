@@ -65,4 +65,4 @@ As listed.
 ## Deviations
 - Compose page (`/sms_campaigns/new`) not built this round: the button and "Edit SMS Campaign" link to it with `cur()`.
 - Duplicate Campaign does nothing (sample data, nothing persists). Sample rows are 2 (Draft, Delivered), so the other status filters show an empty table.
-- The status select is drawn as the design system field, not live's small grey-shadow select.
+- The status select is the design system's round pill (`kit/CurFilterSelect.vue`), not live's small grey-shadow select.

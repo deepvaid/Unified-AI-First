@@ -63,7 +63,6 @@ const sortBy = ref([{ key: 'added', order: 'desc' as const }])
 <template>
   <CurPage title="Sales Orders" eyebrow="Sales Orders">
     <template #actions>
-      <MpFilterButton :count="chips.length" @click="drawerOpen = true" />
       <v-btn variant="outlined">Export</v-btn>
       <v-btn variant="outlined">Import</v-btn>
       <v-btn icon="list" variant="outlined" aria-label="Import Logs" :to="c('/orders/import')" />
@@ -85,6 +84,7 @@ const sortBy = ref([{ key: 'added', order: 'desc' as const }])
       :meta="recordsLabel"
       empty-text="No records found"
     >
+      <template #actions><MpFilterButton :count="chips.length" @click="drawerOpen = true" /></template>
       <template v-if="chips.length" #filters>
         <div class="d-flex align-center flex-wrap ga-2">
           <span class="text-body-2 text-medium-emphasis">Filter by:</span>

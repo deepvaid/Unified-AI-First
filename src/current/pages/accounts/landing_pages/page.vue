@@ -9,6 +9,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurFolders from '../../../kit/CurFolders.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
@@ -62,8 +63,7 @@ function remove() {
     <CurTable :headers="headers" :items="[...folders.visible.value]" title="All landing pages">
       <template #actions>
         <CurFolders :folders="folders" />
-        <!-- Live's editor type filter: no label, no message line. -->
-        <v-select v-model="editorType" :items="[...EDITOR_TYPES]" aria-label="Editor type" hide-details class="cur-type-select" />
+        <CurFilterSelect v-model="editorType" :items="EDITOR_TYPES" label="Editor type" all-label="All editor types" />
       </template>
       <template #item.name="{ item }">
         <div>
@@ -97,10 +97,3 @@ function remove() {
     />
   </CurPage>
 </template>
-
-<style scoped>
-.cur-type-select {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>

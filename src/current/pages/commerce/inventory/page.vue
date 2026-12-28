@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { cur } from '../../../paths'
@@ -48,8 +49,7 @@ function remove(row: InventoryRow) {
 
     <CurTable :headers="headers" :items="visible" title="Inventory Items" :meta="recordsLabel">
       <template #actions>
-        <!-- A filter of this table: no label, no message line, as live. -->
-        <v-select v-model="location" :items="LOCATION_ITEMS" aria-label="Location" hide-details class="cur-location-select" />
+        <CurFilterSelect v-model="location" :items="LOCATION_ITEMS" label="Location" all-label="All locations" />
       </template>
       <template #item.title="{ item }">
         <div class="d-flex align-center ga-3">
@@ -69,10 +69,3 @@ function remove(row: InventoryRow) {
     </CurTable>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-location-select {
-  width: var(--mp-component-toolbar-searchWidth);
-  flex: 0 0 auto;
-}
-</style>

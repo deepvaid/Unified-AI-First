@@ -106,7 +106,6 @@ async function toggleSwitcher() {
           <router-link v-for="row in YOUR_PAGES" :key="row.title" class="um-item" :to="row.to" @click="close">
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
             <span class="um-item__body um-item__title">{{ row.title }}</span>
-            <span v-if="row.aside" class="um-item__aside">{{ row.aside }}</span>
           </router-link>
           <div class="um-item cur-user-look">
             <v-icon class="um-item__icon" size="20">sun-moon</v-icon>

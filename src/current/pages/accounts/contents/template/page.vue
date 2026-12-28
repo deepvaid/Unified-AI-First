@@ -11,6 +11,7 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import CurFilterSelect from '../../../../kit/CurFilterSelect.vue'
 import CurFolders from '../../../../kit/CurFolders.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
@@ -58,8 +59,7 @@ const folders = useCurFolders('content_templates', () => byType.value)
       <CurTable :headers="MY_HEADERS" :items="[...folders.visible.value]" title="My templates">
         <template #actions>
           <CurFolders :folders="folders" />
-          <!-- Live's type filter: no label, no message line. -->
-          <v-select v-model="type" :items="TYPE_OPTIONS" aria-label="Editor type" hide-details class="cur-type-select" />
+          <CurFilterSelect v-model="type" :items="TYPE_OPTIONS" label="Editor type" all-label="All editor types" />
         </template>
         <template #item.name="{ item }">
           <div>
@@ -81,10 +81,3 @@ const folders = useCurFolders('content_templates', () => byType.value)
     </template>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-type-select {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>

@@ -3,7 +3,7 @@
     "slug": "text-campaigns",
     "path": "/current/accounts/2002172/sms_campaigns",
     "states": {
-      "status-select": [".cur-status-select"],
+      "status-select": [".cur-filter-select"],
       "row-menu-draft": ["tbody tr:nth-child(1) button[aria-label^='Campaign actions']"],
       "row-menu-delivered": ["tbody tr:nth-child(2) button[aria-label^='Campaign actions']"]
     }

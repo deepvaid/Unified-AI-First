@@ -22,10 +22,10 @@ const headers = [
 <template>
   <CurPage title="Storefront Campaigns">
     <template #actions>
-      <MpFilterButton label="Filters" />
       <v-btn color="primary" variant="flat" prepend-icon="plus" :to="at('campaigns/new')">New Campaign</v-btn>
     </template>
     <CurTable :headers="headers" :items="admin.campaigns" title="All campaigns" empty-icon="megaphone" empty-text="No campaigns yet" empty-description="Create your first storefront campaign to get started.">
+      <template #actions><MpFilterButton label="Filters" /></template>
       <template #item.name="{ item }"><span class="font-weight-medium">{{ item.name }}</span></template>
       <template #item.status="{ item }"><MpStatusChip :status="item.status" type="campaign" size="sm" /></template>
     </CurTable>

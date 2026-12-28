@@ -56,11 +56,11 @@ function remove(row: CategoryRow) {
 <template>
   <CurPage title="Product Categories" eyebrow="Settings · Product Categories" :back-to="settingsPath">
     <template #actions>
-      <MpFilterButton :count="filterCount" @click="filtersOpen = true" />
       <v-btn color="primary" variant="flat" @click="openNew">New Product Category</v-btn>
     </template>
 
     <CurTable :headers="headers" :items="rows" title="All product categories" :meta="recordsLabel" empty-text="No records found">
+      <template #actions><MpFilterButton :count="filterCount" @click="filtersOpen = true" /></template>
       <template #item.name="{ item }">
         <div class="d-flex align-center ga-1">
           <span>{{ item.name }}</span>
