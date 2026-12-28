@@ -154,6 +154,9 @@ export function useDaVinciContext() {
     const lines: string[] = []
 
     lines.push(`Current page: ${humanizeRouteName(route.name)}`)
+    // Its number alone: what a customer wrote is not told to the advisor.
+    const ticketId = route.name === 'TicketDetail' ? route.params.id : route.name === 'Tickets' ? route.query.selected : undefined
+    if (ticketId && /^\d+$/.test(String(ticketId))) lines.push(`Open on this page: support ticket #${String(ticketId)}`)
     lines.push(`Account: ${account.name}`)
     lines.push(`Subscribed clouds: ${account.subscriptions.join(', ')}`)
 

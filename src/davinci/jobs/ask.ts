@@ -11,6 +11,7 @@ import { sendAsked } from './campaigns.ts'
 import { goodsAnswered, goodsAsked, isGoods, numbersSaid, withoutUnsaid, type GoodsAsk } from './goods.ts'
 import { isMarketing, marketingAnswered, marketingAsked, withoutUnsaidWords, type MarketingAsk } from './marketing.ts'
 import { shipAsked, type ShipAsk } from './ship.ts'
+import { isTicketAsk, ticketAnswered, ticketAsked, withoutUnsaidTickets, type TicketAsk } from './tickets.ts'
 import { MONTHS, MONTH_NAME, SHORT_MONTH, WEEKDAYS, addDays, count, dayToCome } from './when.ts'
 import { plain } from './words.ts'
 
@@ -25,6 +26,8 @@ export type JobAsk =
   | GoodsAsk
   /** Journeys, campaigns, text messages, tags and exports of contacts. */
   | MarketingAsk
+  /** Support tickets: one summed up, some listed, given away or closed, and a reply drafted. */
+  | TicketAsk
   | { job: 'find-order'; order: OrderNamed; also?: string[] }
   | {
       job: 'refund-order' | 'cancel-order'
@@ -433,6 +436,9 @@ const OF_WHICH = /\b(?!(?:products?|items?|things?|anything|something|everything
 /** The job a request asks for, or null. */
 export function jobAsked(text: string, now: Date): JobAsk | null {
   const t = plain(text)
+  // First of all: a reply can be about a refund, a coupon or a parcel.
+  const ticket = ticketAsked(text)
+  if (ticket?.sure) return ticket.ask
   const coupon = couponAsked(t, now)
   if (coupon) return coupon
   const marketing = marketingAsked(text, now)
@@ -464,7 +470,7 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
  * The job a request may ask for, when the shop has a product or a campaign called that: "hide the Glide 350", "what does it
  * cost?", "pause the abandoned cart". Asked only where nothing else answers, and the caller looks whether there is one.
  */
-export const maybeJobAsked = (text: string): GoodsAsk | MarketingAsk | null => goodsAsked(text)?.ask ?? marketingAsked(text, new Date())?.ask ?? sendAsked(text, new Date())
+export const maybeJobAsked = (text: string): GoodsAsk | MarketingAsk | TicketAsk | null => goodsAsked(text)?.ask ?? marketingAsked(text, new Date())?.ask ?? sendAsked(text, new Date()) ?? ticketAsked(text)?.ask ?? null
 
 const NAMES_A_DATE = /\d{1,2}[./-]\d{1,2}|\b(?:until|till|through|ends?|expires?|expiring|days?|weeks?|weekends?|months?|year|today|tonight|tomorrow|christmas|easter|black friday|cyber|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|bis|hasta|jusqu|woche|semana|semaine|heute|hoy|demain|morgen)\b/i
 /**
@@ -477,6 +483,7 @@ export function withoutInvented(text: string, { said, talk, facts }: { said: str
   if (!ask) return text
   if (isGoods(ask)) return withoutUnsaid(text, talk)
   if (isMarketing(ask)) return withoutUnsaidWords(ask, text, said, talk)
+  if (isTicketAsk(ask)) return withoutUnsaidTickets(ask, text, said, `${talk}\n${facts}`)
   if (ask.job === 'new-coupon') {
     if (ask.off && !numbersSaid(said).has(ask.off.value)) return 'Create a coupon'
     const isDated = !!ask.ends || ask.starts !== isoDate(now)
@@ -635,6 +642,11 @@ export function answerJob(said: string, slot: string, answer: string, now: Date,
     // "Mark order 128874 as shipped", said to "Which product?": a job of its own.
     const other = jobAsked(answer, now)
     return other && !isGoods(other) ? null : goodsAnswered(said, slot, answer, of)
+  }
+  if (ask && isTicketAsk(ask)) {
+    // Words for a customer can be about anything. A job of another kind is no answer to the rest.
+    const other = slot === 'message' ? null : jobAsked(answer, now)
+    return other && !isTicketAsk(other) ? null : ticketAnswered(said, slot, answer, of)
   }
   if (ask && isMarketing(ask)) {
     // "20% off this weekend" is what a text says, and no price.

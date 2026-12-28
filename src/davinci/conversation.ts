@@ -10,14 +10,15 @@ export interface HistoryMessage {
 /** The parts of a job's card that its answer does not repeat (src/davinci/jobs/card.ts). */
 interface CardShown {
   compare?: { rows: Array<{ label: string; values: string[] }> }
-  button?: { act: { kind: string; input?: { message?: string } } }
+  button?: { act: { kind: string; input?: { message?: string }; text?: string } }
 }
 /** What stands on the card: the words of a text message, the figures of two campaigns. "Make it shorter" is about them. */
-function onTheCard(message: HistoryMessage & { componentData?: Array<{ type: string; props: unknown }> }): string {
+export function onTheCard(message: HistoryMessage & { componentData?: Array<{ type: string; props: unknown }> }): string {
   const cards = (message.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as { cards?: Array<{ type: string; props: CardShown }> }).cards ?? [] : []))
   const card = cards.find(({ type }) => type === 'job')?.props
   if (card?.compare) return ` (On the card: ${card.compare.rows.map(({ label, values }) => `${label} ${values.join(' and ')}`).join('; ')}.)`
   const act = card?.button?.act
+  if (act?.kind === 'ticket-reply' && act.text) return ` (The reply on the card: “${act.text.replace(/\s*\n+\s*/g, ' ')}”)`
   return act?.kind === 'new-text' && act.input?.message ? ` (The text on the card: “${act.input.message}”)` : ''
 }
 

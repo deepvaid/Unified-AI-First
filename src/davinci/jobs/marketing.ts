@@ -22,7 +22,7 @@ export { campaignSaid, compareSaid, peopleSaid, textSaid }
 // ── The answer to a question ─────────────────────────────────────────────────
 
 const NTH: Record<string, number> = { first: 1, '1st': 1, top: 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, last: -1 }
-const ALL_OF_THEM = /^(?:(?:all|both|every one|each)(?: of (?:them|these|those))?|everything|them all|the lot)$/i
+export const ALL_OF_THEM = /^(?:(?:all|both|every one|each)(?: of (?:them|these|those))?|everything|them all|the lot)$/i
 /** No name, and no answer to "Which one?": "I don't know", "none of those", "I'll do it later". */
 const NO_NAME = /^(?:i (?:don't|do not) know|not sure|no idea|none|neither|nothing|nobody|nope?|not (?:now|yet|any)|(?:maybe )?later|i'll|i will|let me|skip|leave it|never ?mind|forget|whatever|any|wait|hold on|hmm+|thanks?|help|hello|hi|ok(?:ay)?|sure|maybe|yes|yeah|yep)\b/i
 const ASKS = /\?\s*$|^(?:how|why|what|when|where|which|who|should|is|are|do|does|did|can|could)\b/i
@@ -39,7 +39,7 @@ function pickedName(t: string, of: readonly string[]): CampaignNamed | null {
 }
 
 /** One of those that were listed, by its place or by a word of it: "the second one", "the hotmail one", "the one at aol". */
-function oneOf(t: string, of: readonly string[]): string | null {
+export function oneOf(t: string, of: readonly string[]): string | null {
   const flat = (text: string) => text.toLowerCase().replace(/[-–—_/]+/g, ' ').replace(/\s+/g, ' ').trim()
   const nth = NTH[/^(?:the )?(\w+)(?: one)?$/i.exec(t)?.[1]?.toLowerCase() ?? '']
   if (nth && of.length) return (nth < 0 ? of[of.length - 1] : of[nth - 1]) ?? null
@@ -166,7 +166,7 @@ function ofTheTwo(text: string, about: string, now: Date): string | null {
 /** "The same for my lapsed customers", "now do my VIPs too": for other people. */
 const SAME_FOR = /^(?:(?:now|and|then|ok(?:ay)?|also)[ ,]+)*(?:do )?(?:the |it )?same (?:text |thing |message |tag )?(?:for|to|with) (.+?)(?: (?:too|as well|please))?$/i
 /** How to write it, and not what: "shorter", "in Spanish", "with emojis", "a better one". That is the advisor's to do. */
-const HOW_TO_SAY = /^(?:(?:please|can you|could you) )?(?:make it |write |say |change it (?:to |into )?|turn it into |put it |translate |use |with |rewrite )?(?:it |this |that |the (?:text|message) )?(?:(?:a |an |some |something |sound |be )?(?:bit |little |much |lot )?(?:more |less |better|nicer|shorter|longer|funnier|friendlier|warmer|simpler|softer|punchier|catchier|different(?:ly)?|formal|casual|another)|in (?:[a-z]+ )?(?:english|spanish|french|german|italian|portuguese|dutch|swedish|hindi|chinese|japanese|all caps|capitals|lower ?case)|(?:some )?emojis?|(?:their|the|a) (?:first |last )?names?|an? (?:e-?mail|newsletter|journey|coupon|campaign))\b/i
+export const HOW_TO_SAY = /^(?:(?:please|can you|could you) )?(?:make it |write |say |change it (?:to |into )?|turn it into |put it |translate |use |with |rewrite )?(?:it |this |that |the (?:text|message) )?(?:(?:a |an |some |something |sound |be )?(?:bit |little |much |lot )?(?:more |less |better|nicer|shorter|longer|funnier|friendlier|warmer|simpler|softer|punchier|catchier|different(?:ly)?|formal|casual|another)|in (?:[a-z]+ )?(?:english|spanish|french|german|italian|portuguese|dutch|swedish|hindi|chinese|japanese|all caps|capitals|lower ?case)|(?:some )?emojis?|(?:their|the|a) (?:first |last )?names?|an? (?:e-?mail|newsletter|journey|coupon|campaign))\b/i
 
 /** "Say “Doors open at 9”", "for everyone instead", "with 20% off", "for Friday at 9am": the text message on the card, changed. */
 function ofTheText(text: string, about: string): string | null {
@@ -263,6 +263,10 @@ const PROMISES_ABROAD: Array<[RegExp, RegExp]> = [
   [/(?<!\p{L})(?:últim[oa]s?|letzte\p{L}*|dernière?s?|ultim[oai]|termina\p{L}*|acaba\p{L}*|endet)(?!\p{L})/iu, /\blast\b|\bfinal\b|\bends?\b|\bending\b/i],
 ]
 
+/** Whether words for a customer promise something that nobody said. */
+export const promisesUnsaid = (message: string, said: string): boolean =>
+  [...message.matchAll(PROMISES)].some(([promise]) => !said.toLowerCase().includes(promise.toLowerCase())) || PROMISES_ABROAD.some(([promise, english]) => promise.test(message) && !promise.test(said) && !english.test(said))
+
 /**
  * A request the advisor wrote out, without a name, a tag or a discount nobody mentioned: it takes the first campaign it
  * was told of for one it does not know. What is left out is asked for.
@@ -273,7 +277,7 @@ export function withoutUnsaidWords(ask: MarketingAsk, text: string, said: string
     const numbers = numbersSaid(said)
     const invented = [...claims.matchAll(/\d+(?:[.,]\d+)?(?=\s?(?:%|percent|off))|(?<=[$€£]\s?)\d+(?:[.,]\d+)?/gi)].some(([number]) => !numbers.has(Number(number.replace(',', '.'))))
       // Words of its own for a text are welcome, a promise in them is not.
-      || (!!ask.message && ([...ask.message.matchAll(PROMISES)].some(([promise]) => !said.toLowerCase().includes(promise.toLowerCase())) || PROMISES_ABROAD.some(([promise, english]) => promise.test(ask.message!) && !promise.test(said) && !english.test(said))))
+      || (!!ask.message && promisesUnsaid(ask.message, said))
     return invented ? textSaid({ ...ask, message: null, about: null, ...(ask.message ? { other: true as const } : {}) }) : text
   }
   if (ask.job === 'tag-contacts') {

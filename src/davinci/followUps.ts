@@ -89,7 +89,7 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
 // ── What to ask Da Vinci, by page and by subject ─────────────────────────────
 
 /** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
-export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export'
+export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket'
 export type AskCan = ReadonlySet<AskNeed>
 
 /** The requests offered, each with what it needs. The test sends every one through the router. */
@@ -112,6 +112,11 @@ const ASKS = {
   pause: { text: 'Pause a journey', needs: 'running' },
   text: { text: 'Draft a text message for my VIPs', needs: 'texts' },
   exportLapsed: { text: 'Export my lapsed buyers', needs: 'export' },
+  waiting: { text: 'Which tickets are waiting for an answer?', needs: 'tickets' },
+  unassigned: { text: 'Show the unassigned tickets', needs: 'tickets' },
+  reply: { text: 'Draft a reply to a ticket', needs: 'answers' },
+  sumUp: { text: 'Summarize this ticket', needs: 'openTicket' },
+  replyHere: { text: 'Draft a reply to this ticket', needs: 'openTicket' },
   attention: { text: 'What needs my attention today?', needs: 'orders' },
   around: { text: 'Show me around', needs: null },
 } as const satisfies Record<string, { text: string; needs: AskNeed | null }>
@@ -120,10 +125,11 @@ type Ask = keyof typeof ASKS
 const offered = (asks: readonly Ask[], can: AskCan): string[] =>
   asks.filter((ask) => { const { needs } = ASKS[ask]; return !needs || can.has(needs) }).map((ask) => ASKS[ask].text)
 
-export type PageGroup = 'orders' | 'products' | 'contacts' | 'marketing' | 'dashboard' | 'other'
+export type PageGroup = 'orders' | 'products' | 'contacts' | 'marketing' | 'service' | 'dashboard' | 'other'
 
 /** What the page on screen is about, from its address. */
 export function pageGroupOf(path: string): PageGroup {
+  if (/^\/service\/[^/]+\/tickets(?:\/|$)/.test(path)) return 'service'
   const page = path.replace(/^\/(?:accounts|commerce)\/[^/]+\/?/, '')
   if (/^dashboards?(?:\/|$)/.test(page)) return 'dashboard'
   if (/^(?:orders|fulfillments|analytics\/(?:orders|dispatched_orders|refunds))(?:\/|$)/.test(page)) return 'orders'
@@ -138,6 +144,7 @@ const ON_PAGE: Record<Exclude<PageGroup, 'dashboard'>, readonly Ask[]> = {
   products: ['low', 'price', 'move', 'describe'],
   contacts: ['segment', 'exportLapsed', 'campaign', 'lapsed'],
   marketing: ['compare', 'campaign', 'text', 'cart', 'winBack'],
+  service: ['sumUp', 'replyHere', 'waiting', 'unassigned', 'reply'],
   other: ['revenue', 'attention', 'campaign', 'around'],
 }
 
@@ -161,6 +168,7 @@ const ABOUT: Array<[RegExp, readonly Ask[]]> = [
   [/\b(?:prices?|pricing|margins?)\b/i, ['price', 'low', 'revenue']],
   [/\b(?:products?|stock|inventory|catalog(?:ue)?|sell(?:ing|ers?)|collections?)\b/i, ['low', 'price', 'describe']],
   [/\b(?:ship\w*|attention|urgent|fulfill?\w*)\b/i, ['ship', 'latestOrder', 'revenue']],
+  [/\b(?:tickets?|support|complain\w*|agents?)\b/i, ['waiting', 'unassigned', 'reply']],
   [/\b(?:orders?|returns?|refunds?|deliver\w*)\b/i, ['refund', 'latestOrder', 'revenue']],
   [/\b(?:sales|revenue|profit|money|grow\w*|conversion|orders? value|discounts?)\b/i, ['revenue', 'winBack', 'campaign']],
   [/\b(?:journeys?|automations?)\b/i, ['pause', 'cart', 'winBack', 'campaign']],
