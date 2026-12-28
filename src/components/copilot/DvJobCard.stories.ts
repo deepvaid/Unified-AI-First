@@ -311,6 +311,65 @@ export const Contacts: Story = {
   ]),
 }
 
+const ticketPage = (id: string) => ({ kind: 'open-page' as const, routeName: 'TicketDetail' as const, params: { id } })
+/** Where a ticket stands: what the customer wrote last, what the team answered, the order, and the note the team left. */
+export const Ticket: Story = {
+  args: {
+    title: 'Where is my refund?',
+    subtitle: '#1523 · Rohan Bhatia · Email',
+    statuses: [{ status: 'Open', type: 'ticket' }],
+    bubbles: [
+      { author: 'Rohan Bhatia', time: '1 day ago', body: 'You refunded my order before it shipped, but I still don’t see the money on my card.' },
+      { author: 'Chris Parker', time: '23 hours ago', body: 'Hi Rohan — your order was refunded in full to the card you paid with. I’m asking our payment provider where the money is now.' },
+    ],
+    rows: [{ label: 'Order', value: '#127440 · Refunded' }, { label: 'With', value: 'Chris Parker' }, { label: 'Pinned note', value: 'Finance confirms the full refund went out. (Deepak)' }],
+    button: { label: 'Open ticket', does: 'open', act: ticketPage('1523') },
+    state: 'open',
+  },
+}
+
+const reply: JobCardProps = {
+  title: 'Reply to Rohan Bhatia',
+  subtitle: '#1523 · Where is my refund?',
+  isReply: true,
+  message: 'Hi Rohan,\n\nOrder #127440 was refunded in full on Dec 13: $1,040.00 went back the way you paid. If you don’t see it yet, your bank can tell you when it arrives.',
+  rows: [{ label: 'To', value: 'rohan.bhatia@example.com' }, { label: 'Order', value: '#127440 · Refunded' }],
+  button: { label: 'Put in reply box', does: 'confirm', act: { kind: 'ticket-reply', ticketId: 1523, number: '#1523', text: '', since: 0 } },
+  state: 'open',
+}
+/** The words go into the ticket’s reply box. A person reads them there and presses Send. */
+export const TicketReply: Story = {
+  render: stack({ DvJobCard }, [
+    { label: 'Before', args: reply },
+    { label: 'Done', args: { ...reply, state: 'done', result: 'It is in the ticket’s reply box. Nothing was sent.', link: { label: 'Open ticket', act: ticketPage('1523') }, undo: { kind: 'ticket-reply', day: '2026-12-28', before: null, made: '' } } },
+  ]),
+}
+
+const was = { assignee: 'Chris Parker', status: 'Open' as const, priority: 'Medium' as const }
+/** One ticket with what changes on it, and several, each opened by its row. */
+export const Tickets: Story = {
+  render: stack({ DvJobCard }, [
+    {
+      label: 'One',
+      args: {
+        title: 'Give me an offer', subtitle: '#1519 · Abhinav Marla', rows: [{ label: 'With', value: 'Priya Shah', was: 'Unassigned' }, { label: 'Priority', value: 'High', was: 'Low' }],
+        button: { label: 'Change ticket', does: 'confirm', act: { kind: 'change-tickets', to: { agent: 'Priya Shah', priority: 'High' }, of: [{ id: 1519, number: '#1519', was }] } }, state: 'open',
+      },
+    },
+    {
+      label: 'Several',
+      args: {
+        title: '2 tickets', rows: [{ label: 'Status', value: 'Closed' }],
+        items: [
+          { id: 'ticket:1523', title: 'Where is my refund?', subtitle: '#1523 · Rohan Bhatia · 23 hours ago · Chris Parker', statuses: [{ status: 'Open', type: 'ticket' }], act: ticketPage('1523') },
+          { id: 'ticket:1514', title: 'Ticket count is wrong on dashboard', subtitle: '#1514 · Abhinav Marla · 77 days ago · Sushant Rana', statuses: [{ status: 'High', type: 'priority' }, { status: 'Pending', type: 'ticket' }], act: ticketPage('1514') },
+        ],
+        button: { label: 'Close 2 tickets', does: 'confirm', act: { kind: 'change-tickets', to: { status: 'Closed' }, of: [{ id: 1523, number: '#1523', was }, { id: 1514, number: '#1514', was }] } }, state: 'open',
+      },
+    },
+  ]),
+}
+
 /** Before the press, after it, taken back, and in a conversation opened again. */
 export const States: Story = {
   render: stack({ DvJobCard }, [

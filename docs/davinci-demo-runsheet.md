@@ -32,7 +32,7 @@ Say these in order. Each one is answered from the account's own data.
 |---|---|
 | "How's revenue this week?" | Revenue, orders and average order value for the last 7 days against the 7 before, with the dashboard's own chart. The same numbers as the Overview dashboard. |
 | "What are my top selling products?" | The five best sellers of the last 30 days with their pictures, to the dollar as in the dashboard's "Sales by product name" widget. A row opens the product. |
-| "What needs my attention today?" | How many orders to ship and since when, returns, orders waiting for payment, tickets to answer and products running low. A row opens just those. |
+| "What needs my attention today?" | How many orders to ship and since when, returns, orders waiting for payment, tickets new or open and products running low. A row opens just those. |
 | "How did my last campaign perform?" | The last sent campaign by name, with its open rate, click rate and revenue. |
 | "Create a segment of customers who haven't purchased in 90 days" | The account already has it: "Lapsed 90 Days", 4,201 contacts. Try "60 days" to see a new one drafted with an estimate. |
 | "Draft a flash sale campaign for my VIP customers" | Straight to the readiness check for VIP Customer Circle. Say "yes, continue" for the draft, named "Flash Sale — Special offer". |
@@ -51,6 +51,10 @@ Say these in order. Each one is answered from the account's own data.
 | "Draft a text message for my VIPs about the winter sale" | The text as it arrives on a phone, for 312 contacts. **Save as draft** keeps it in SMS Campaigns. Nothing is sent. |
 | "Tag my VIPs as Holiday 2026" | 312 contacts and the new tag. **Tag 312 contacts** puts it on, **See them** lists them, **Undo** takes it off. |
 | "Export my lapsed buyers" | 4,201 contacts. **Download file** saves them as a CSV on your computer. |
+| "Summarize ticket 1523" | What Rohan wrote, what was answered, that the order was refunded in full, and the team's note. |
+| "Draft a reply to ticket 1523" | A reply from what the order says. **Put in reply box** puts it on the ticket, above the sign-off. Nothing is sent. |
+| "Assign ticket 1519 to Priya" | Who has it now and who gets it. **Assign ticket** does it, **Undo** gives it back. |
+| "Close the solved ones" | Nothing on a ticket says that it is solved, so it lists those that were answered and asks which. |
 | "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
@@ -130,6 +134,7 @@ whether or not the browser is holding sound back:
   the day, in that browser; the next day the sample orders start again. More than ten at once are marked in Sales Orders.
 - Prices, hidden products and draft orders of the demo shop also last for the day in that browser. Stock that is moved, and
   everything in a demo store (Vitaheal, Torqline and the others), stays until it is changed back or the store is restored.
+- A ticket that is assigned or closed stays so in that browser, and a reply stays in its reply box, until you press **Undo**.
 - A journey or a campaign that is paused stays paused in that browser, and a text stays in SMS Campaigns, until you press
   **Undo**. A tag put on many contacts lasts for the day.
 - One product at a time: "raise all prices by 10%" and "until Sunday" are not done, and Da Vinci says so.

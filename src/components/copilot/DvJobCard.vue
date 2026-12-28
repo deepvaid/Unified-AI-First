@@ -11,7 +11,7 @@ import type { JobAct, JobCardProps, JobItem } from '@/davinci/jobs/card'
  * DvJobCard — a job Da Vinci does in the account, before and after: what it found or what will change, and
  * the one button: an order with its products, several orders or products to pick from, a coupon, a refund with
  * the amount to give back, a new price, stock before and after, a draft order, two campaigns side by side, a text
- * message as a phone shows it. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
+ * message as a phone shows it, support tickets and the reply to one. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
  * the others open the page that finishes them, with the form filled in. Nothing happens before the press.
  */
 const props = defineProps<JobCardProps>()
@@ -78,7 +78,7 @@ function undoIt() {
       <span class="dv-job-card__total"><span class="d-sr-only">Total </span>{{ total }}</span>
     </template>
 
-    <template v-if="coupon || figure || statuses?.length || products?.length || message || compare || rows?.length || items?.length" #default>
+    <template v-if="coupon || figure || statuses?.length || products?.length || message || bubbles?.length || compare || rows?.length || items?.length" #default>
       <div v-if="coupon" class="dv-job-card__coupon">
         <div class="dv-job-card__offer">
           <div class="dv-job-card__off">
@@ -120,7 +120,9 @@ function undoIt() {
         <span v-if="!isUndone">{{ figure.note }}</span>
       </p>
 
-      <MpChatBubble v-if="message" class="dv-job-card__message"><span class="d-sr-only">The text message: </span>{{ message }}</MpChatBubble>
+      <MpChatBubble v-if="message" class="dv-job-card__message"><span class="d-sr-only">{{ isReply ? 'The reply: ' : 'The text message: ' }}</span>{{ message }}</MpChatBubble>
+      <!-- What the customer wrote last, and what the team answered. -->
+      <MpChatBubble v-for="(bubble, i) in bubbles" :key="`bubble-${i}`" :author="bubble.author" :time="bubble.time" class="dv-job-card__message">{{ bubble.body }}</MpChatBubble>
 
       <table v-if="compare" class="dv-job-card__compare">
         <thead>
@@ -140,7 +142,7 @@ function undoIt() {
         </tbody>
       </table>
 
-      <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
+      <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows" :class="{ 'dv-job-card__rows--inset': items?.length }">
         <div v-for="row in rows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>
@@ -316,6 +318,11 @@ function undoIt() {
   row-gap: var(--mp-space-4);
 }
 
+/* Above rows that run from edge to edge, these keep the card's inset. */
+.dv-job-card__rows--inset {
+  padding: 0 var(--mp-space-16) var(--mp-space-10);
+}
+
 .dv-job-card__rows dd {
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-regular);
@@ -339,6 +346,7 @@ function undoIt() {
 }
 
 .dv-job-card__figure + .dv-job-card__rows,
+.dv-job-card__message + .dv-job-card__message,
 .dv-job-card__message + .dv-job-card__rows {
   margin-top: var(--mp-space-10);
 }

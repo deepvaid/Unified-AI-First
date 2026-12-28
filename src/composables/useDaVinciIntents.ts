@@ -10,9 +10,10 @@ import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { advisorFollowUps } from '@/davinci/followUps'
-import { answerJob, jobAsked, maybeJobAsked, type JobId } from '@/davinci/jobs/ask'
+import { answerJob, jobAsked, maybeJobAsked, maybeJobsAsked, type JobId } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
 import { isGoods } from '@/davinci/jobs/goods'
+import { isTicketAsk } from '@/davinci/jobs/tickets'
 import { asksForTopSellers, onlyRepeats } from '@/davinci/shopQuestions'
 import { todayAnswer, type TodayRow } from '@/davinci/today'
 import { useCampaignsStore } from '@/stores/useCampaigns'
@@ -274,6 +275,10 @@ const PAGE_OF_JOB: Partial<Record<JobId, [route: string, place: string]>> = {
   'new-text': ['SmsCampaigns', 'marketing/campaigns/sms-campaigns'],
   'tag-contacts': ['AllContacts', 'cdp/all-contacts'],
   'export-contacts': ['AllContacts', 'cdp/all-contacts'],
+  'sum-up-ticket': ['Tickets', 'service/tickets'],
+  'list-tickets': ['Tickets', 'service/tickets'],
+  'change-tickets': ['Tickets', 'service/tickets'],
+  'reply-ticket': ['Tickets', 'service/tickets'],
 }
 
 /** What Da Vinci can't do in an account that does not have the page of the job. Without one, it is about orders. */
@@ -282,11 +287,13 @@ const CANNOT: Partial<Record<JobId, string>> = {
   'find-product': 'look up products', 'move-stock': 'move stock', 'change-stock': 'change stock', 'new-draft': 'make orders',
   'pause-campaign': 'pause campaigns or journeys', 'resume-campaign': 'work on campaigns or journeys', 'find-campaign': 'look up campaigns or journeys', 'compare-campaigns': 'compare campaigns',
   'new-text': 'write text messages', 'tag-contacts': 'tag contacts', 'export-contacts': 'export contacts',
+  'sum-up-ticket': 'sum up tickets', 'list-tickets': 'look up tickets', 'change-tickets': 'change tickets', 'reply-ticket': 'answer tickets',
 }
 /** The page a card's button works for: closed, or not in the plan by now, the button does nothing. */
 const PAGE_OF_ACT: Partial<Record<JobAct['kind'], string>> = {
   'new-coupon': 'Coupons', 'edit-product': 'Products', 'move-stock': 'Inventory', 'change-stock': 'Inventory', 'new-draft': 'DraftOrders', 'ship-orders': 'SalesOrders',
   'pause-campaigns': 'EmailCampaigns', 'new-text': 'SmsCampaigns', 'tag-contacts': 'AllContacts', 'export-contacts': 'AllContacts',
+  'change-tickets': 'Tickets', 'ticket-reply': 'Tickets',
 }
 
 export function useDaVinciIntents() {
@@ -1026,12 +1033,23 @@ export function useDaVinciIntents() {
    * has none. And a job for sure, with more in the product's name than a name: the advisor may have better words for it.
    */
   function forAdvisor(text: string, wasAsked = false): boolean {
-    const ask = jobAsked(text, new Date())
     // "In Spanish", "with emojis": the words are the advisor's to find. When it had none, the card says what is missing.
-    if (ask?.job === 'new-text' && ask.style && !ask.message) return !wasAsked
+    if (asksForStyle(text)) return !wasAsked
+    const ask = jobAsked(text, new Date())
     if (ask) return isGoods(ask) && !refusal(PAGE_OF_JOB[ask.job]?.[0] ?? 'Products') && jobs.isMisread(ask)
-    const maybe = maybeJobAsked(text)
-    return !!maybe && !jobs.fits(maybe)
+    const maybe = maybeJobsAsked(text)
+    return maybe.length > 0 && !maybe.some(jobs.fits)
+  }
+  /** "… in Spanish", "a sympathetic reply": words somebody has to find. */
+  function asksForStyle(text: string): boolean {
+    const ask = jobAsked(text, new Date())
+    // "Tell him he can have 5%": said about the customer, and to be written to them.
+    if (ask?.job === 'reply-ticket' && ask.isAbout) return true
+    return (ask?.job === 'new-text' || ask?.job === 'reply-ticket') && !!ask.style && !ask.message
+  }
+  function hasWords(text: string): boolean {
+    const ask = jobAsked(text, new Date())
+    return !!ask && 'message' in ask && !!ask.message && !(ask.job === 'reply-ticket' && ask.isAbout)
   }
   /** "Resume the spring collection campaign", and there is one called that. */
   function resumesOneHere(text: string): boolean {
@@ -1042,11 +1060,12 @@ export function useDaVinciIntents() {
   const isSurelyJob = (text: string): boolean => !!jobAsked(text, new Date())
 
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
-  function doJob(text: string, ask = jobAsked(text, new Date()) ?? maybeJobAsked(text)): DvIntentResult {
+  function doJob(text: string, ask = jobAsked(text, new Date()) ?? maybeJobsAsked(text).find(jobs.fits) ?? maybeJobAsked(text)): DvIntentResult {
     if (!ask) return buildFallback()
     if (ask.job === 'today') return todayResult()
     const [route, page] = PAGE_OF_JOB[ask.job] ?? ['SalesOrders', 'commerce/orders/sales-orders']
-    if (refusal(route)) {
+    // The ticket pages open in every plan that has not ended; whether tickets are in it, the menu knows.
+    if (refusal(route) || (isTicketAsk(ask) && placeRef(placeById(page)!).locked)) {
       const closed = placeAnswer([page])
       const here = (words: string) => words.replace('so I can’t open it for you', `so I can’t ${CANNOT[ask.job] ?? 'work on orders'} here`)
       return { ...closed, reply: here(closed.reply), speech: here(closed.speech ?? closed.reply) }
@@ -1496,6 +1515,8 @@ export function useDaVinciIntents() {
     doJob,
     answerAtCard: jobs.answerAtCard,
     forAdvisor,
+    asksForStyle,
+    hasWords,
     isSurelyJob,
     isProduct: jobs.isProduct,
     isWaiting: jobs.isWaiting,

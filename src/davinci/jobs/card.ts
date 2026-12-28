@@ -8,6 +8,8 @@ import type { ProductChange } from '../../commerce/productChange.ts'
 import type { DraftOrderInput, PromotionInput } from '../../stores/useCommerce.ts'
 import type { SmsCampaign } from '../../stores/useSms.ts'
 import type { SegmentBuilderModel } from '../../segments/model.ts'
+import type { TicketDraft } from '../../service/drafts.ts'
+import type { TicketPriority, TicketStatus } from '../../service/model.ts'
 import type { CampaignKind } from './campaigns.ts'
 
 /** Whom a card is about: looked up again when its button is pressed, and it is not pressed for another number of people. */
@@ -43,11 +45,15 @@ export type JobAct =
   /** `count`: how many it is put on, or taken off. */
   | { kind: 'tag-contacts'; who: Audience; tag: string; on: boolean; count: number; print: string }
   | { kind: 'export-contacts'; who: Audience; count: number; print: string }
+  /** `was`: how each stood. One that stands otherwise when the button is pressed is left alone. `agent`: a full name, or "" for nobody. */
+  | { kind: 'change-tickets'; to: { agent?: string; status?: TicketStatus; priority?: TicketPriority }; of: Array<{ id: number; number: string; was: { assignee: string; status: TicketStatus; priority: TicketPriority } }> }
+  /** Puts it in the ticket's reply box, where a person sends it. `since`: the last message it knew of. `isFromOrder`: what it says is the order's, and has to be so still. */
+  | { kind: 'ticket-reply'; ticketId: number; number: string; text: string; since: number; isFromOrder?: true }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
   /** The answer to the question above the card, as a request in full. */
   | { kind: 'answer'; request: string; productId?: number }
-  | { kind: 'open-page'; routeName: 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder' | 'Journeys' | 'JourneyBuilder' | 'JourneyReports' | 'EmailCampaigns' | 'CreateEmailCampaign' | 'CreateAbCampaign' | 'CampaignReport' | 'CampaignReports' | 'SmsCampaigns' | 'CreateSmsCampaign' | 'AllContacts' | 'Billing'; params?: Record<string, string>; query?: Record<string, string> }
+  | { kind: 'open-page'; routeName: 'Tickets' | 'TicketDetail' | 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder' | 'Journeys' | 'JourneyBuilder' | 'JourneyReports' | 'EmailCampaigns' | 'CreateEmailCampaign' | 'CreateAbCampaign' | 'CampaignReport' | 'CampaignReports' | 'SmsCampaigns' | 'CreateSmsCampaign' | 'AllContacts' | 'Billing'; params?: Record<string, string>; query?: Record<string, string> }
 
 export interface JobRow {
   label: string
@@ -59,7 +65,7 @@ export interface JobRow {
 export interface JobStatus {
   status: string
   /** MpStatusChip's own type. */
-  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'campaign' | 'general'
+  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'campaign' | 'ticket' | 'priority' | 'general'
   /** What the status is of, where the word alone does not say: "Payment". */
   label?: string
 }
@@ -103,6 +109,13 @@ export interface JobComparison {
   rows: Array<{ label: string; values: string[]; best?: number }>
 }
 
+/** What somebody wrote on a ticket. */
+export interface JobBubble {
+  author: string
+  time: string
+  body: string
+}
+
 /** One of several things found, each opened on its own. */
 export interface JobItem {
   id: string
@@ -126,12 +139,14 @@ export interface JobCardProps {
   total?: string
   /** The figure the job is about, and what it is: "$1,180", "to give back". `was`: the one it takes the place of. */
   figure?: { value: string; note: string; was?: string }
-  /** The first of the order's products, and how many more it has. */
+  /** The first of the order's products, or of the tickets that were found, and how many more there are. */
   products?: JobProduct[]
   more?: number
   coupon?: JobCoupon
-  /** A text message as a phone shows it. */
+  /** A text message as a phone shows it, or a reply to a customer (`isReply`). */
   message?: string
+  isReply?: true
+  bubbles?: JobBubble[]
   compare?: JobComparison
   rows?: JobRow[]
   items?: JobItem[]
@@ -159,6 +174,9 @@ export interface JobCardProps {
     | { kind: 'new-text'; day: string; id: number }
     /** `change`: what was really put on or taken off (src/segments/tagChanges.ts). */
     | { kind: 'tag-contacts'; day: string; change: string }
+    | { kind: 'change-tickets'; day: string }
+    /** `before`: what was in the reply box. `made`: what the box held with the reply in it: anything else has been worked on since. */
+    | { kind: 'ticket-reply'; day: string; before: TicketDraft | null; made: string }
 }
 
 /**
@@ -171,7 +189,7 @@ export function settleJob(card: JobCardProps, now = new Date()): void {
 }
 
 const LEAD = '(?:(?:yes|yeah|yep|yup|ok|okay|sure|please|and|so|then|now|just|no|nope|nah|sorry|actually|wait|oh|oops|um|uh|well|right|great|da vinci|(?:can|could|would|will) you|i want to|i would like to|i\'d like to|let\'s)[, ]+)*'
-const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card|price(?: change)?|stock(?: change| move)?|move|transfer|draft(?: order)?|text(?: message)?|sms|tags?|export|download|file|pause|change|request))'
+const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card|price(?: change)?|stock(?: change| move)?|move|transfer|draft(?: order)?|text(?: message)?|sms|tags?|reply|answer|tickets?|export|download|file|pause|change|request))'
 const IT = `(?: ${CARD})?`
 const END = '(?:[, ]+(?:please|now|then|again|thanks|thank you|for now|instead|(?:it\'s |that\'s )?(?:the )?wrong (?:one|order|orders|number)))*'
 const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${IT}|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead(?: and do it)?|for it)|proceed|(?:create|save|change) (?:it|the coupon|coupon|the price|the draft|it as a draft)|(?:press|click|tap|hit|push)(?: on)? (?:it|that|the (?:blue )?button|confirm|yes)|(?:(?:that|it|this)(?:'s| is| looks) |looks |sounds )(?:right|correct|good|fine|perfect))${END}$`)
@@ -181,14 +199,21 @@ const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|u
 const SAYS_ITS_VERB: Partial<Record<JobAct['kind'], RegExp>> = {
   'pause-campaigns': new RegExp(`^(?!.*\\b(?:everything|all)\\b(?! of (?:them|these|those)))${LEAD}(?:(?:pause|stop|halt|hold|disable)${IT}|(?:turn|switch) (?:it|that|them) off|put (?:it|that|them) on hold)${END}$`),
   'tag-contacts': new RegExp(`^${LEAD}(?:un-?)?tag${IT}${END}$`),
+  'ticket-reply': new RegExp(`^${LEAD}(?:put${IT} (?:in|into) (?:the |my )?(?:reply )?box|(?:use|insert|add)${IT}(?: to (?:the |my )?(?:ticket|reply))?)${END}$`),
   'export-contacts': new RegExp(`^${LEAD}(?:export|download)${IT}${END}$`),
+}
+
+/** "Close it" under a card that closes the ticket. Under one that assigns it, that is another change. */
+const ticketVerb = (to: object): RegExp | undefined => {
+  const keys = Object.keys(to)
+  return keys.length !== 1 ? undefined : 'agent' in to ? new RegExp(`^${LEAD}(?:re-?)?assign${IT}${END}$`) : 'status' in to && to.status === 'Closed' ? new RegExp(`^${LEAD}(?:close|resolve|solve)${IT}${END}$`) : undefined
 }
 
 /** The cards that wait for a press, by what they do. */
 export type JobKind = NonNullable<JobCardProps['undo']>['kind']
 /** The card a message names: "cancel the coupon" is never about the shipment beside it. */
 export const kindNamed = (text: string): JobKind | null =>
-  /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : /\bprice\b/i.test(text) ? 'edit-product'
+  /\b(?:reply|answer)\b/i.test(text) ? 'ticket-reply' : /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : /\bprice\b/i.test(text) ? 'edit-product'
     : /\b(?:text(?: message)?|sms)\b/i.test(text) ? 'new-text' : /\btags?\b/i.test(text) ? 'tag-contacts'
     : /\bdraft\b/i.test(text) ? 'new-draft' : /\btransfer\b|\b(?:the|that|this) move\b/i.test(text) ? 'move-stock' : /\bstock\b/i.test(text) ? 'change-stock' : null
 
@@ -208,7 +233,7 @@ export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'but
   if (kind && !isOfKind(card, kind)) return null
   if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
   if (card.state !== 'open' || card.button?.does !== 'confirm') return null
-  if (SAYS_ITS_VERB[card.button.act.kind]?.test(said)) return 'press'
+  if ((card.button.act.kind === 'change-tickets' ? ticketVerb(card.button.act.to) : SAYS_ITS_VERB[card.button.act.kind])?.test(said)) return 'press'
   if (DROPS.test(said)) return 'drop'
   if (PRESSES.test(said) || said === card.button.label.toLowerCase()) return 'press'
   // "Mark it as shipped" under the card that waits to do just that.

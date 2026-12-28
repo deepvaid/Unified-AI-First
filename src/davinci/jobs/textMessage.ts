@@ -57,7 +57,14 @@ const LANGUAGE = '(?:english|spanish|french|german|italian|portuguese|dutch|swed
 /** "In Spanish", "with some emojis", "in a friendly tone", "but funnier": how to write it. */
 const STYLE = new RegExp(`(?:^|[\\s,]+)(?:and |but )?((?:written )?in (?:simple |plain |mexican |british |american )?${LANGUAGE}|with(?:out)? (?:(?:some|a few|an?|lots of|more|no|any|two|a couple of) )?emojis?|in an? (?:[\\w-]+ ){1,3}(?:tone|voice|style|way)|(?:make it )?(?:much |a bit |a little )?(?:shorter|longer|nicer|funnier|friendlier|warmer|more (?:formal|casual|friendly|fun|playful|urgent|exciting|personal)))(?=[\\s,|]|$)`, 'i')
 /** "A funny text", "a Spanish one". */
-const STYLE_BESIDE = new RegExp(`^(?:(?:very|really|more|super) )?(?:funny|fun|playful|formal|casual|polite|cheeky|witty|catchy|exciting|urgent|warm|personal|cute|cool|clever|better|different|${LANGUAGE})$`, 'i')
+const STYLE_BESIDE = new RegExp(`^(?:(?:very|really|more|super) )?(?:funny|fun|playful|formal|casual|polite|cheeky|witty|catchy|exciting|urgent|warm|personal|cute|cool|clever|better|different|apologetic|sympathetic|empathetic|understanding|professional|${LANGUAGE})$`, 'i')
+/** How a text is to be written, apart from the rest of what is said. */
+export function styleIn(text: string): { style: string; rest: string } | null {
+  const how = STYLE.exec(text)
+  return how && { style: how[1]!.trim(), rest: `${text.slice(0, how.index)} ${text.slice(how.index + how[0].length)}` }
+}
+/** "Funny", "Spanish", before the word for the text. */
+export const styleOf = (words: string): string | undefined => (STYLE_BESIDE.test(words) ? words : undefined)
 const DURING = /\b(?:this (?:weekend|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|today(?: only)?|tonight(?: only)?|tomorrow(?: only)?|(?:until|till|through) (?:the end of )?[\w']+(?: \d{1,2}(?:st|nd|rd|th)?)?|for (?:the next )?(?:\d+|two|three|24|48) (?:hours|days))\b/i
 
 const OTHER_WORDS = / with other words$/
@@ -123,11 +130,8 @@ export function textAsked(text: string): TextRead | null {
     ask.at = at
     rest = rest.replace(new RegExp(`\\b(?:on|for|at|by)?\\s*${at.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), ' ').replace(/\s+/g, ' ').trim()
   }
-  const how = STYLE.exec(rest)
-  if (how) {
-    ask.style = how[1]!.trim()
-    rest = `${rest.slice(0, how.index)} ${rest.slice(how.index + how[0].length)}`
-  }
+  const how = styleIn(rest)
+  if (how) ({ style: ask.style, rest } = how)
   const plainBeside = beside.replace(/^(?:(?:quick|short|little|friendly|nice|simple)\s+)+/i, '')
   if (STYLE_BESIDE.test(plainBeside)) {
     ask.style ??= plainBeside

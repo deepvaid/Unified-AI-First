@@ -4,12 +4,14 @@ import { useDaVinciCampaigns } from '@/composables/useDaVinciCampaigns'
 import { useDaVinciContacts } from '@/composables/useDaVinciContacts'
 import { useDaVinciDrafts } from '@/composables/useDaVinciDrafts'
 import { useDaVinciGoods, type JobTools } from '@/composables/useDaVinciGoods'
+import { useDaVinciTickets } from '@/composables/useDaVinciTickets'
 import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import type { JobAsk, OrderNamed } from '@/davinci/jobs/ask'
 import { isGoods, type GoodsAsk } from '@/davinci/jobs/goods'
 import { isMarketing, type MarketingAsk } from '@/davinci/jobs/marketing'
 import { UNCLEAR } from '@/davinci/jobs/ship'
+import { isTicketAsk, type TicketAsk } from '@/davinci/jobs/tickets'
 import { isOfKind, kindNamed, saidToCard } from '@/davinci/jobs/card'
 import type { JobAct, JobCardProps, JobItem, JobPicture } from '@/davinci/jobs/card'
 import { carriersFor, fulfillmentNumber, suggestedTracking, type Parcel } from '@/commerce/fulfillment'
@@ -195,6 +197,8 @@ export function useDaVinciJobs() {
         button: { label: 'Open Sales Orders', does: 'open', act: { kind: 'open-page', routeName: 'SalesOrders' } }, state: 'open',
       })
     }
+    // "Show #1523": the cards write tickets so.
+    if (!order && named.by === 'number' && tickets.fits({ job: 'sum-up-ticket', which: { by: 'numbers', numbers: [named.number.replace(/\D/g, '')] } })) return tickets.prepare({ job: 'sum-up-ticket', which: { by: 'numbers', numbers: [named.number.replace(/\D/g, '')] } })
     if (!order) return say(notFound(named))
     if (orders.length > 1) {
       const people = new Set(orders.map(({ customer }) => customer.email))
@@ -362,6 +366,7 @@ export function useDaVinciJobs() {
   const drafts = useDaVinciDrafts(tools, goods)
   const people = useDaVinciContacts(tools)
   const campaigns = useDaVinciCampaigns(tools, people.lookUp)
+  const tickets = useDaVinciTickets(tools)
 
   /** "Yes", "cancel that", "undo it", said under a card: what to press, or that it is dropped. Null when it is about something else. */
   function answerAtCard(text: string): (() => DvIntentResult) | null {
@@ -665,6 +670,7 @@ export function useDaVinciJobs() {
   function prepareOne(ask: Exclude<JobAsk, { job: 'today' }>, said: string): DvIntentResult {
     if (isGoods(ask)) return prepareGoods(ask)
     if (isMarketing(ask)) return prepareMarketing(ask)
+    if (isTicketAsk(ask)) return tickets.prepare(ask)
     switch (ask.job) {
       case 'ship-orders': return may('commerce.orders.view') ? shipOrders(ask, said) : say('Your role can’t see orders.')
       case 'find-order': return may('commerce.orders.view') ? findOrder(ask.order) : say('Your role can’t see orders.')
@@ -686,7 +692,8 @@ export function useDaVinciJobs() {
     return campaigns.prepare(ask)
   }
   /** Whether a request read as "maybe" is about something here: a product, a journey, a campaign or a segment called that. */
-  function fits(ask: GoodsAsk | MarketingAsk): boolean {
+  function fits(ask: GoodsAsk | MarketingAsk | TicketAsk): boolean {
+    if (isTicketAsk(ask)) return tickets.fits(ask)
     if (!isMarketing(ask)) return goods.fits(ask)
     if (ask.job === 'new-text') return !!ask.audience && campaigns.isAudience(ask.audience)
     return ask.job === 'tag-contacts' || ask.job === 'export-contacts' ? people.fits(ask) : campaigns.fits(ask)
@@ -758,6 +765,8 @@ export function useDaVinciJobs() {
     if (card.state === 'open' && act?.kind === 'pause-campaigns') return campaigns.confirmPause(card, act.of)
     if (card.state === 'open' && act?.kind === 'new-text') return campaigns.confirmText(card, act)
     if (card.state === 'open' && (act?.kind === 'tag-contacts' || act?.kind === 'export-contacts')) return people.confirm(card, act)
+    if (card.state === 'open' && act?.kind === 'change-tickets') return tickets.confirmChange(card, act)
+    if (card.state === 'open' && act?.kind === 'ticket-reply') return tickets.confirmReply(card, act)
     if (card.state === 'open' && act && act.kind !== 'new-coupon') return goods.confirm(card, act)
     if (card.state !== 'open' || act?.kind !== 'new-coupon') return null
     // The card can be older than the role.
@@ -784,6 +793,8 @@ const { startDate, endDate } = act.input
     if (act?.kind === 'pause-campaigns') return campaigns.undoPause(card, act.of)
     if (act?.kind === 'new-text') return campaigns.undoText(card, act)
     if (act?.kind === 'tag-contacts') return people.undo(card, act)
+    if (act?.kind === 'change-tickets') return tickets.undoChange(card, act)
+    if (act?.kind === 'ticket-reply') return tickets.undoReply(card, act)
     if (act && card.undo.kind !== 'new-coupon') return goods.undo(card, act)
     if (card.undo.kind !== 'new-coupon') return null
     const { promotionId } = card.undo

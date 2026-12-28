@@ -11,6 +11,7 @@ import { classifyIntent, isQuestion, type DvIntentKind } from './promptRouting.t
 import { answerJob } from './jobs/ask.ts'
 import { saysAnother } from './jobs/goods.ts'
 import { marketingAsked } from './jobs/marketing.ts'
+import { ticketAsked } from './jobs/tickets.ts'
 import { segmentSpecFor } from './segmentRequest.ts'
 
 export interface PendingSlot {
@@ -127,7 +128,7 @@ export function slotVerdict(slot: PendingSlot, text: string): SlotVerdict {
   if (slot.intent === 'journey' && slot.slot === 'goal') return !isQuestion(t) && (detectJourneyGoal(t) || JOURNEY_WORD.test(t)) ? 'answer' : 'unrelated'
   if (slot.intent === 'segment') return answersSegment(t) ? 'answer' : 'unrelated'
   // What a text should say, which tag it is, "the journeys": those readers tell a request of its own apart themselves.
-  if (slot.intent === 'job') return (marketingAsked(slot.context.said ?? '', new Date()) || !OTHER_JOB.test(t)) && answerJob(slot.context.said ?? '', slot.slot, t, new Date(), slot.context.of?.split('|')) ? 'answer' : 'unrelated'
+  if (slot.intent === 'job') return (marketingAsked(slot.context.said ?? '', new Date()) || ticketAsked(slot.context.said ?? '') || !OTHER_JOB.test(t)) && answerJob(slot.context.said ?? '', slot.slot, t, new Date(), slot.context.of?.split('|')) ? 'answer' : 'unrelated'
   if (slot.intent === 'engine') return answersEngine(t) ? 'answer' : 'unrelated'
   return 'unrelated'
 }

@@ -65,6 +65,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     area: 'Platform',
   },
   {
+    id: 'davinci-service',
+    date: '2026-12-28',
+    title: 'Da Vinci sums up tickets, drafts replies and gives tickets to somebody',
+    body: 'Say “Summarize ticket 1523”, “Which tickets are waiting for an answer?”, “Draft a reply to this ticket”, “Assign ticket 1519 to Priya” or “Close ticket 1517”. A reply is written from what the order says, and goes into the ticket’s reply box: you read it there and press Send. Nothing changes until you press the button, and Undo takes it back.',
+    area: 'Platform',
+    to: { name: 'Tickets' },
+  },
+  {
     id: 'davinci-marketing',
     date: '2026-12-28',
     title: 'Da Vinci pauses journeys, compares campaigns, drafts texts and tags contacts',

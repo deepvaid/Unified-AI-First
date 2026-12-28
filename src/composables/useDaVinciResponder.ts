@@ -7,7 +7,7 @@ import { useDaVinciToasts } from '@/composables/useDaVinciToasts'
 import { INTENT_STEPS, useDaVinciIntents, type DvIntentResult } from '@/composables/useDaVinciIntents'
 import { useDaVinciSetupOnboarding, type SetupOnboardingResponse } from '@/composables/useDaVinciSetupOnboarding'
 import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
-import { makeId } from '@/davinci/conversation'
+import { makeId, onTheCard } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, inOwnDates, splitRequests } from '@/davinci/followOn'
 import { withoutInvented } from '@/davinci/jobs/ask'
@@ -391,12 +391,14 @@ export function useDaVinciResponder() {
       // skill: written out as something the rules still can't place, the advisor's own words stand.
       // An amount or a product in it that nobody named is asked for instead.
       const last = copilot.messages.slice(-6)
-      const talk = [...last.map((message) => message.text), text].join('\n')
+      const talk = [...last.map((message) => `${message.text}${message.role === 'assistant' ? onTheCard(message) : ''}`), text].join('\n')
       const said = [...last.filter(({ role }) => role === 'user').map((message) => message.text), text].join('\n')
       const own = advice.request ? intents.inOwnWords(withoutInvented(inOwnDates(advice.request, text), { said, talk, facts: contextBlock.value }, new Date()), text, talk) : null
       if (own && typeof own !== 'string') return fromIntentResult({ ...own, steps: replyPlan.steps })
       // Its words for a text held a promise nobody made: what was asked is drafted with the app's own, and the card says so.
-      const again = own && !(replyPlan.lane === 'job' && asksForWords(own)) ? planFor(named(own)) : null
+      // The same when it was asked for them ("in Spanish") and sent none.
+      const isWordless = !!own && replyPlan.lane === 'job' && (asksForWords(own) || (intents.asksForStyle(request) && !intents.hasWords(own)))
+      const again = own && !isWordless ? planFor(named(own)) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request, true)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn

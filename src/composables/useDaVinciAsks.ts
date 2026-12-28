@@ -10,6 +10,7 @@ import { hasResults } from '@/marketing/campaignRules'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { usePlgStore } from '@/stores/usePlg'
+import { useTicketsStore } from '@/stores/useTickets'
 import { useRbacStore } from '@/stores/useRbac'
 
 /**
@@ -25,6 +26,16 @@ export function useDaVinciAsks() {
   const rbac = useRbacStore()
   const campaigns = useCampaignsStore()
   const today = useDaVinciToday()
+
+  /** What can be asked about tickets: of the one that is open, or of the inbox. */
+  function tickets(permissions: ReadonlySet<string>): Record<'tickets' | 'answers' | 'openTicket' | 'answerHere', boolean> {
+    const store = useTicketsStore()
+    const seen = accounts.hasSubscription('service') && permissions.has('service.tickets.view') && store.visibleTickets.length > 0
+    const id = route.name === 'TicketDetail' ? route.params.id : route.name === 'Tickets' ? route.query.selected : undefined
+    const answers = seen && permissions.has('service.tickets.edit')
+    const ticket = id ? store.find(Number(id)) : undefined
+    return { tickets: seen, answers, openTicket: seen && !!ticket, answerHere: answers && ticket?.folder === 'inbox' }
+  }
 
   const can = computed<AskCan>(() => {
     const permissions = rbac.effectivePermissions(rbac.currentUserId)
@@ -49,6 +60,7 @@ export function useDaVinciAsks() {
       // My VIPs and my lapsed buyers are segments the demo company has.
       texts: !records.own.value && permissions.has('marketing.campaigns.create') && usePlgStore().entitlements.sms,
       export: !records.own.value && permissions.has('marketing.audience.view'),
+      ...tickets(permissions),
     }
     return new Set((Object.keys(has) as AskNeed[]).filter((need) => has[need]))
   })

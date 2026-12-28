@@ -24,7 +24,7 @@ const FIGURES: Array<[MoneyFigure, RegExp]> = [
 ]
 
 /** Said of one order or one person, or of how it is done, it is no total ("refund order 1042", "refund policy", "refund rate"). */
-const NO_TOTAL = /\b(?:order #?\d+|#\d+|rate|policy|reasons?|rules?|settings?|calculator|per order|report|average|typical|normal|waiting|pending|approv\w+|good|like (?:mine|ours|me|us))\b|\b(?:last|latest|biggest|largest) refund\b/
+const NO_TOTAL = /\b(?:order #?\d+|#\d+|rate|policy|reasons?|rules?|settings?|calculator|per order|report|average|typical|normal|tickets?|waiting|pending|approv\w+|good|like (?:mine|ours|me|us))\b|\b(?:last|latest|biggest|largest) refund\b/
 /** "What is contribution profit?": what the word means. "What is our…" and "what is profit this month" ask for the figure. */
 const MEANS = /^(?:and |so )?what(?:'s| is| are| does)(?: an?)? (?:contribution |gross |net |operating )?(?:profits?|revenue|sales|income|cogs|costs? of goods|refunds?|fees?|ad spend)(?: mean| exactly)?\??$/
 /** "Refund Olivia Murphy", "did Sarah pay": one person's, not the shop's. Read with its capitals. */

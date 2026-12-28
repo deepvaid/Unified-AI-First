@@ -22,7 +22,7 @@ test('revenue questions stay revenue, and other questions with a money word go w
   }
   for (const text of ['How much should I spend on ads?', 'Refund order 1042', "What's my refund policy?", 'How can I increase profit?', 'How much stock do we have?', 'How much did we ship?', 'Why did profit drop?',
     'How much did we refund Olivia Murphy?', 'How much was the last refund?', 'How many refunds are waiting for approval?', 'What is the profit on helmets?', 'How much did Sarah pay for shipping?',
-    'What is contribution profit?', "What's a good ad spend for a store like mine?"]) {
+    'What is the refund ticket about, and is the money back?', 'What is contribution profit?', "What's a good ad spend for a store like mine?"]) {
     assert.notEqual(classifyIntent(text), 'revenue', text)
   }
 })

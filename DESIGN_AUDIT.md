@@ -6177,6 +6177,33 @@ The third set of merchant jobs: journeys and campaigns, text messages, contacts.
 - **"In a while"** means lapsed (90 days) wherever a segment is described; the words were dropped, which left everyone who never bought.
 - **The greeting no longer waits for the opening sound** when the connection stalls: it goes on after one second.
 
+## Da Vinci: customer service — 2026-12-28
+
+The fourth set of merchant jobs: support tickets.
+
+- **One reader** (`src/davinci/jobs/tickets.ts`) for summing up, listing, changing and answering, in the shape of the other sets: `…Said`
+  writes a request out in full, an open question holds it, `ticketFollowOn` reads "to Sushant instead", "close the second one", "say it
+  ships on Monday". It is asked first, because a reply can be about a refund, a coupon or a parcel.
+- **Which ticket** is never guessed: "this ticket" is the one on the page, "it" the one we were talking about; several that fit are
+  listed, and a row under a question is its answer. "Them", after a list that was cut, is the ones that were listed, and the card says so.
+- **A reply is written from what the order says** (`src/service/answer.ts`): refunded, cancelled, sent, or not sent yet, and only what is
+  certain. "Shipped" is "was sent", never "is on its way"; a sale at the register was never sent; a refund recorded by hand may not have
+  been paid out; an order that was not charged has nothing to give back. The order is the one the customer names, before the linked one,
+  and a number that is not theirs is said to be so. Without one order it asks which; where the app knows nothing, it says so. After the
+  team has answered, it does not start again. An internal note is never in it. It goes into the ticket's reply box above
+  the sign-off (`src/service/drafts.ts`), under what somebody has written there, and a person sends it.
+- **A stranger's words do not go to the advisor.** What a customer wrote, a subject and a note are on the card (`bubbles`, `rows`), and not
+  in Da Vinci's message, which the advisor gets as history. It is told the number of the ticket that is open, and nothing else of it.
+- **"Solved" is no state here.** "Close the solved ones" lists those the team answered and the customer has not written back to, and asks.
+  Closing one that waits for an answer, or has an unsent reply, says so.
+- **Undo** gives each ticket back to whoever had it, and leaves alone what somebody changed since. On a reply it looks at the whole box (Cc,
+  attachments, a note behind it), and not only at the words. A forward in the box is never written into.
+- **"Waiting for an answer"** leaves out what the team has answered, and says how many are new or open, which is what the page and Today count.
+  Where the Tickets page has no filter for a list, the answer says so.
+- **Giving a ticket to somebody else** needs "Assign & escalate"; taking one needs only the right to edit. A plan without the Service Cloud is
+  told so: the pages themselves open in every plan that has not ended, so the menu's own rule is asked (`placeRef(…).locked`).
+- **"If he orders 200"** is no order number (`ORDER_NUMBER`), and a style that came back without words is said to be missing, for texts too.
+
 ## Inter everywhere — 2026-12-28
 
 - [x] Vuetify's text utilities (`text-body-2`, `text-caption`, `text-h6` and the rest) and its badge name Roboto, which the app
