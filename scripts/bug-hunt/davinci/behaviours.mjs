@@ -630,6 +630,88 @@ const CASES = {
     await page.locator('.copilot-drawer .dv-job-card__item').filter({ hasText: 'Exchange for a different size' }).last().click()
     await page.waitForURL(/tickets\/1512/, { timeout: 8000 })
   },
+  'accounts: a delivery is skipped on the button, its page says so, a refresh keeps it, and Undo puts it back': async (page, bad) => {
+    const look = () => store(page, 'subscriptions', (s) => { const c = s.contracts.find((x) => x.number === 'S-1001'); return { next: c.nextChargeOn, history: c.history.length } })
+    const chat = page.locator('.davinci-copilot')
+    await visit(page, pathFor.full())
+    const before = await look()
+    await ask(page, 'full', "Skip Emma's next delivery")
+    if ((await look()).next !== before.next) bad('it was skipped before anyone pressed the button')
+    await chat.getByRole('button', { name: 'Skip delivery' }).last().dblclick()
+    await settle(page, 900)
+    const after = await look()
+    if (after.history !== before.history + 1 || after.next <= before.next) bad(`a double-click leaves ${JSON.stringify(after)}`)
+    await chat.getByRole('button', { name: 'Open subscription' }).last().click()
+    await page.waitForURL(/subscribers\//)
+    await settle(page, 900)
+    if (!/Skipped the delivery/.test(await page.locator('main').innerText())) bad('its page does not say so')
+    await go(page, pathFor.full())
+    await page.reload()
+    await page.waitForSelector('.davinci-copilot .dv-job-card')
+    if ((await look()).next !== after.next) bad('a refresh takes it back')
+    await chat.getByRole('button', { name: 'Undo' }).last().click({ timeout: 8000 })
+    await settle(page)
+    if (JSON.stringify(await look()) !== JSON.stringify(before)) bad('Undo does not put it back')
+  },
+  'accounts: a cancellation, a payment and an invoice open at their form, and nothing is done': async (page, bad) => {
+    const look = () => store(page, 'subscriptions', (s, _m, stores) => JSON.stringify([s.contracts, stores.get('tradeAccounts')?.invoices]))
+    await drawer(page)
+    const before = await look()
+    for (const [said, button, words] of [["Cancel Emma's subscription", 'Review the cancellation', /Cancel this subscription\?/], ["Retry Noah's payment", 'Review the retry', /Retry/], ["Change Olivia Bennett's plan", 'Choose a plan', /plan/i], ['Mark INV-1002 as paid', 'Record the payment', /INV-1002/]]) {
+      // On a phone the drawer makes way for the page.
+      if (!(await page.locator('.copilot-drawer textarea').first().isVisible().catch(() => false))) await SURFACES.drawer.open(page)
+      await ask(page, 'drawer', said)
+      await page.locator('.copilot-drawer').getByRole('button', { name: button }).last().click()
+      await settle(page, 1400)
+      const open = page.getByRole('dialog').filter({ hasText: words })
+      if (!(await open.count())) bad(`“${said}”: ${button} opens no form`)
+      if (/[?&](?:start|invoice)=/.test(page.url())) bad(`${page.url()} would open it again after a refresh`)
+      await page.keyboard.press('Escape')
+      await settle(page)
+    }
+    if ((await look()) !== before) bad('something was done')
+  },
+  'accounts: the page shows what was just said, also when it is open on something else': async (page, bad) => {
+    await drawer(page)
+    const active = () => page.locator('main [role=tab][aria-selected=true], main [aria-pressed=true]').first().innerText().then((t) => t.replace(/\s+/g, ' '))
+    for (const [said, button, tab] of [
+      ['Any overdue invoices?', 'Open invoices', /^Overdue 1/], ['Who owes us money?', 'Open invoices', /^All/], ['Any overdue invoices?', 'Open invoices', /^Overdue 1/],
+      ['Show rejected applications', 'Open applications', /^Rejected/], ['Any applications waiting?', 'Open applications', /^Pending/],
+      ['Which renewals failed?', 'Open Subscribers', /^Failed renewals/], ['How many subscriptions do we have?', 'Open Subscribers', /^All/], ['Which subscriptions are paused?', 'Open Subscribers', /^Paused/],
+    ]) {
+      if (!(await page.locator('.copilot-drawer textarea').first().isVisible().catch(() => false))) await SURFACES.drawer.open(page)
+      await ask(page, 'drawer', said)
+      await page.locator('.copilot-drawer').getByRole('button', { name: button }).last().click()
+      await settle(page, 1300)
+      if (!tab.test(await active())) bad(`“${said}”: the page is on ${await active()}`)
+    }
+    // The tab changed by hand, and the same asked again.
+    await page.locator('main').getByRole('tab', { name: /^All/ }).first().click()
+    if (!(await page.locator('.copilot-drawer textarea').first().isVisible().catch(() => false))) await SURFACES.drawer.open(page)
+    await ask(page, 'drawer', 'Which subscriptions are paused?')
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Open Subscribers' }).last().click()
+    await settle(page, 1300)
+    if (!/^Paused/.test(await active())) bad(`asked again after the tab was changed: the page is on ${await active()}`)
+  },
+  'accounts: an invitation opens filled in, once, and its address is not in the page’s': async (page, bad) => {
+    const users = () => store(page, 'rbac', (s) => s.users.length)
+    await drawer(page)
+    const before = await users()
+    await ask(page, 'drawer', 'Invite tom@example.com as a stock counter')
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Open the invitation' }).last().click()
+    await page.waitForURL(/users-permissions/)
+    await settle(page, 1200)
+    const form = page.getByRole('dialog').filter({ hasText: 'Invite users' })
+    if (!(await form.count())) return bad('the invitation is not open')
+    if (!/tom@example\.com/.test(await form.last().innerText())) bad('it has no address in it')
+    if (!(await form.last().getByRole('checkbox', { name: /Stock Counter/ }).isChecked().catch(() => false))) bad('the role is not chosen')
+    if (/tom/i.test(page.url())) bad(`the address is in ${page.url()}`)
+    if ((await users()) !== before) bad('somebody was invited')
+    await page.reload()
+    await settle(page, 1500)
+    // A closed drawer stays on the page, off its right edge.
+    if (((await page.getByRole('dialog').filter({ hasText: 'Invite users' }).last().boundingBox())?.x ?? 1e4) < page.viewportSize().width) bad('a refresh opens it again')
+  },
   'marketing: a journey is paused on the button, its page says so, a refresh keeps it, and Undo starts it again': async (page, bad) => {
     const status = () => store(page, 'campaigns', (s) => s.journeys.find((j) => j.id === 1).status)
     const chat = page.locator('.davinci-copilot')

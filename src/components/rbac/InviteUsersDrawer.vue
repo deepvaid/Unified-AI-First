@@ -12,6 +12,8 @@ import { PERMISSION_INDEX, PRODUCT_META, PRODUCT_ORDER, type ProductKey } from '
 
 const open = defineModel<boolean>({ default: false })
 
+/** What it opens filled in with. */
+const props = defineProps<{ start?: { emails: string[]; roleIds: string[] } | null }>()
 const emit = defineEmits<{ invited: [emails: string[]] }>()
 
 const rbac = useRbacStore()
@@ -39,13 +41,13 @@ function requestCloseDrawer() {
 watch(open, (isOpen) => {
   if (isOpen) {
     step.value = 1
-    emails.value = []
-    roleIds.value = []
+    emails.value = [...(props.start?.emails ?? [])]
+    roleIds.value = [...(props.start?.roleIds ?? [])]
     scopeAll.value = true
     scopeLocationIds.value = []
     openSnapshot.value = snapshotState()
   }
-})
+}, { immediate: true })
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const invalidEmails = computed(() => emails.value.filter(e => !EMAIL_RE.test(e)))
@@ -129,6 +131,8 @@ function sendInvites() {
         required
         description="Every invitee receives the same roles. Roles are grouped by product and filtered to this account’s subscriptions."
       />
+      <!-- The list is long: what is chosen can be far below. -->
+      <p v-if="roleIds.length" class="text-body-2" aria-live="polite">Chosen: {{ roleIds.map((id) => rbac.roleById(id)?.name).filter(Boolean).join(', ') }}</p>
       <RolePicker v-model="roleIds" />
 
       <v-alert

@@ -62,12 +62,20 @@ function picture(contract: SubscriptionContract): string | undefined {
 // ── Tabs + search ────────────────────────────────────────────────────
 const TAB_LABELS: Partial<Record<StatusLabel, string>> = { 'Payment failed': 'Failed renewals' }
 const activeTab = ref('all')
-// A link can open the renewals on hold (?tab=on-hold), as Da Vinci's does, or the failed ones
-// (?tab=failed); switching tabs here leaves the address alone.
+// A link can open the renewals on hold (?tab=on-hold), as Da Vinci's does, or the failed ones (?tab=failed).
+// Switching tabs here says so in the address, so that the same link works again.
 watch(() => route.query.tab, (tab) => {
   if (tab === 'failed') activeTab.value = 'Payment failed'
   if (tab === 'on-hold') activeTab.value = 'On hold'
+  const status = STATUS_LABELS.find((label) => label.toLowerCase() === tab)
+  if (status) activeTab.value = status
+  if (tab === 'all') activeTab.value = 'all'
 }, { immediate: true })
+watch(activeTab, (status) => {
+  const { tab: _tab, ...query } = route.query
+  const tab = status === 'Payment failed' ? 'failed' : status === 'On hold' ? 'on-hold' : status.toLowerCase()
+  if (route.query.tab !== tab) void router.replace({ query: tab === 'all' ? query : { ...query, tab } })
+})
 const counts = computed(() => statusCounts(contracts.value))
 const tabs = computed(() => [
   { label: 'All', key: 'all', count: contracts.value.length },

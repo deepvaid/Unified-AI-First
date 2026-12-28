@@ -187,7 +187,9 @@ export function useDaVinciResponder() {
     const atCard = intents.answerAtCard(text)
     if (atCard) return { lane: 'card', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 400, atCard }
 
-    const { first, next } = splitRequests(named(followOn(text, about(), intents.isProduct)), routeContext.value)
+    const said = followOn(text, about(), intents.isProduct)
+    // "Pause it", "change the address" on the page of one subscription: that one, when nothing in the conversation is meant.
+    const { first, next } = splitRequests(named(said === text ? followOn(text, intents.pageAbout()) : said), routeContext.value)
     return { ...planFor(first), next }
   }
 
@@ -398,9 +400,12 @@ export function useDaVinciResponder() {
       // Its words for a text held a promise nobody made: what was asked is drafted with the app's own, and the card says so.
       // The same when it was asked for them ("in Spanish") and sent none.
       const isWordless = !!own && replyPlan.lane === 'job' && (asksForWords(own) || (intents.asksForStyle(request) && !intents.hasWords(own)))
-      const again = own && !isWordless ? planFor(named(own)) : null
+      // Two requests in another language come back as one sentence: the first is done, and the second offered next.
+      const parts = own && !isWordless ? splitRequests(named(own), routeContext.value) : null
+      const again = parts ? planFor(parts.first) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request, true)) {
-        const turn = await answerTo(again, again.request, again.request, opts)
+        const first = await answerTo(again, again.request, again.request, opts)
+        const turn = parts!.next && !replyPlan.next ? withNext(first, parts!.next) : first
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
       }
       // It can only be a job, and nobody had better words for it: what is not understood is said, by the app itself.

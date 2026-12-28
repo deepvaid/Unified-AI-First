@@ -9,7 +9,11 @@ import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { useRbacStore } from '@/stores/useRbac'
-import { parseLocalDateKey } from '@/utils/localDate'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { isUnpaid } from '@/b2b/invoices'
+import { formatMoney } from '@/maropay/money'
+import { STATUS_LABELS, statusCounts } from '@/subscriptions/contracts'
+import { localDateKey, parseLocalDateKey } from '@/utils/localDate'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
@@ -147,6 +151,24 @@ export function useDaVinciContext() {
     { line: /^(?:Last campaign|Campaign average|Scheduled campaigns|Sending domain)/, what: 'campaigns', shown: () => may('marketing.campaigns.view') },
     { line: /^Journeys/, what: 'journeys', shown: () => may('marketing.journeys.view') },
   ]
+  /** Subscriptions, applications and what companies owe, for whoever may see them. Without these the advisor guessed. */
+  function businessLines(): string[] {
+    const today = localDateKey(new Date())
+    const lines: string[] = []
+    if (shop() && may('commerce.orders.view') && records.subscriptions.value.length) {
+      const states = statusCounts(records.subscriptions.value)
+      lines.push(`Subscriptions: ${count(records.subscriptions.value.length)} (${STATUS_LABELS.filter((status) => states[status]).map((status) => `${count(states[status])} ${status.toLowerCase()}`).join(', ')}; listed in Subscribers)`)
+    }
+    if (!accountsStore.hasSubscription('commerce') || !may('commerce.wholesale.view')) return lines
+    const pending = records.tradeApplications.value.filter(({ status }) => status === 'Pending').length
+    if (pending) lines.push(`Applications for a business account that wait for an answer: ${count(pending)} (listed in Business Applications)`)
+    const unpaid = records.tradeInvoices.value.filter(isUnpaid)
+    if (records.tradeInvoices.value.length) {
+      const owed = unpaid.map((invoice) => `${useTradeAccountsStore().companyById(invoice.companyId)?.name ?? invoice.number} owes ${formatMoney(invoice.amount)}${invoice.due < today ? ', overdue' : ''}`)
+      lines.push(`Trade invoices that are not paid: ${unpaid.length ? `${count(unpaid.length)} (${owed.slice(0, 8).join('; ')}${owed.length > 8 ? '; and more' : ''})` : 'none'}. What a company has paid is in Invoices, and not in this block`)
+    }
+    return lines
+  }
   const mayTell = (line: string) => !HIDES.some((part) => part.line.test(line) && !part.shown())
 
   const contextBlock = computed(() => {
@@ -177,6 +199,7 @@ export function useDaVinciContext() {
     const tickets = due.rows.value.find(({ id }) => id === 'toAnswer')
     // Without either there is nothing to call done.
     if (!due.counts.value) lines.push('Waiting today: this account has no orders and no tickets that this person sees, so nothing was counted. Never say that everything is clear, done or up to date')
+    lines.push(...businessLines())
     if (tickets) lines.push(`Support tickets: ${count(tickets.count)} new or open (listed in Tickets), and ${count(due.unanswered.value)} of them wait for an answer`)
 
     // Guided-setup grounding — lets Gemini anchor open questions to where the

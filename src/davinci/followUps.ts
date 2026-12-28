@@ -89,7 +89,7 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
 // ── What to ask Da Vinci, by page and by subject ─────────────────────────────
 
 /** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
-export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket' | 'answerHere'
+export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket' | 'answerHere' | 'subscriptions' | 'subscribed' | 'openSubscription' | 'applications' | 'invoices' | 'invites'
 export type AskCan = ReadonlySet<AskNeed>
 
 /** The requests offered, each with what it needs. The test sends every one through the router. */
@@ -117,6 +117,15 @@ const ASKS = {
   reply: { text: 'Draft a reply to a ticket', needs: 'answers' },
   sumUp: { text: 'Summarize this ticket', needs: 'openTicket' },
   replyHere: { text: 'Draft a reply to this ticket', needs: 'answerHere' },
+  onHold: { text: 'Which renewals failed?', needs: 'subscriptions' },
+  renews: { text: 'Which subscriptions renew this week?', needs: 'subscriptions' },
+  skip: { text: 'Skip a delivery', needs: 'subscribed' },
+  skipHere: { text: 'Skip the next delivery', needs: 'openSubscription' },
+  pauseHere: { text: 'Pause this subscription', needs: 'openSubscription' },
+  applied: { text: 'Any applications waiting?', needs: 'applications' },
+  owed: { text: 'Who owes us money?', needs: 'invoices' },
+  overdue: { text: 'Which invoices are overdue?', needs: 'invoices' },
+  invite: { text: 'Invite a new user', needs: 'invites' },
   attention: { text: 'What needs my attention today?', needs: 'orders' },
   around: { text: 'Show me around', needs: null },
 } as const satisfies Record<string, { text: string; needs: AskNeed | null }>
@@ -125,13 +134,16 @@ type Ask = keyof typeof ASKS
 const offered = (asks: readonly Ask[], can: AskCan): string[] =>
   asks.filter((ask) => { const { needs } = ASKS[ask]; return !needs || can.has(needs) }).map((ask) => ASKS[ask].text)
 
-export type PageGroup = 'orders' | 'products' | 'contacts' | 'marketing' | 'service' | 'dashboard' | 'other'
+export type PageGroup = 'orders' | 'products' | 'contacts' | 'marketing' | 'service' | 'subscriptions' | 'b2b' | 'users' | 'dashboard' | 'other'
 
 /** What the page on screen is about, from its address. */
 export function pageGroupOf(path: string): PageGroup {
   if (/^\/service\/[^/]+\/tickets(?:\/|$)/.test(path)) return 'service'
   const page = path.replace(/^\/(?:accounts|commerce)\/[^/]+\/?/, '')
   if (/^dashboards?(?:\/|$)/.test(page)) return 'dashboard'
+  if (/^subscriptions(?:\/|$)/.test(page)) return 'subscriptions'
+  if (/^(?:wholesale_applications|companies|b2b)(?:\/|$)/.test(page)) return 'b2b'
+  if (/^settings\/(?:users-permissions|roles)/.test(page)) return 'users'
   if (/^(?:orders|fulfillments|analytics\/(?:orders|dispatched_orders|refunds))(?:\/|$)/.test(page)) return 'orders'
   if (/^(?:products|inventory|price-lists)(?:\/|$)/.test(page)) return 'products'
   if (/^(?:contacts|lists|segments|contact_fields|tags)(?:\/|$)/.test(page)) return 'contacts'
@@ -145,6 +157,9 @@ const ON_PAGE: Record<Exclude<PageGroup, 'dashboard'>, readonly Ask[]> = {
   contacts: ['segment', 'exportLapsed', 'campaign', 'lapsed'],
   marketing: ['compare', 'campaign', 'text', 'cart', 'winBack'],
   service: ['sumUp', 'replyHere', 'waiting', 'unassigned', 'reply'],
+  subscriptions: ['skipHere', 'pauseHere', 'onHold', 'renews', 'skip'],
+  b2b: ['applied', 'overdue', 'owed'],
+  users: ['invite', 'attention', 'around'],
   other: ['revenue', 'attention', 'campaign', 'around'],
 }
 
@@ -162,6 +177,8 @@ export function startSuggestions(page: PageGroup, can: AskCan, ctx: RouteContext
 
 /** What an advisor's answer was about, read off the question; the first that fits. */
 const ABOUT: Array<[RegExp, readonly Ask[]]> = [
+  [/\b(?:subscriptions?|renewals?)\b/i, ['onHold', 'renews', 'skip']],
+  [/\b(?:invoices?|owes?|owed|business accounts?|wholesale|b2b|trade)\b/i, ['owed', 'overdue', 'applied']],
   [/\b(?:campaigns?|e-?mails?|newsletters?|subject lines?|open rates?|click rates?|sms|unsubscrib\w*)\b/i, ['compare', 'campaign', 'segment', 'cart']],
   [/\b(?:repeat|loyal\w*|win back|churn\w*|lapsed|come back|retention|abandon\w*)\b/i, ['winBack', 'lapsed', 'campaign']],
   [/\b(?:customers?|contacts?|subscribers?|shoppers?|segments?|audiences?)\b/i, ['segment', 'lapsed', 'campaign']],

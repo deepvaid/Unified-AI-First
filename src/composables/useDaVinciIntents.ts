@@ -279,6 +279,15 @@ const PAGE_OF_JOB: Partial<Record<JobId, [route: string, place: string]>> = {
   'list-tickets': ['Tickets', 'service/tickets'],
   'change-tickets': ['Tickets', 'service/tickets'],
   'reply-ticket': ['Tickets', 'service/tickets'],
+  'find-subscription': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'list-subscriptions': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'change-subscription': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'open-subscription': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'list-applications': ['WholesaleApplications', 'commerce/b2b/business-applications'],
+  'find-application': ['WholesaleApplications', 'commerce/b2b/business-applications'],
+  'list-invoices': ['TradeInvoices', 'commerce/b2b/invoices'],
+  'find-invoice': ['TradeInvoices', 'commerce/b2b/invoices'],
+  'invite-user': ['SettingsUsersPermissions', 'settings/users'],
 }
 
 /** What Da Vinci can't do in an account that does not have the page of the job. Without one, it is about orders. */
@@ -288,12 +297,14 @@ const CANNOT: Partial<Record<JobId, string>> = {
   'pause-campaign': 'pause campaigns or journeys', 'resume-campaign': 'work on campaigns or journeys', 'find-campaign': 'look up campaigns or journeys', 'compare-campaigns': 'compare campaigns',
   'new-text': 'write text messages', 'tag-contacts': 'tag contacts', 'export-contacts': 'export contacts',
   'sum-up-ticket': 'sum up tickets', 'list-tickets': 'look up tickets', 'change-tickets': 'change tickets', 'reply-ticket': 'answer tickets',
+  'find-subscription': 'look up subscriptions', 'list-subscriptions': 'look up subscriptions', 'change-subscription': 'change subscriptions', 'open-subscription': 'work on subscriptions',
+  'list-applications': 'look up business applications', 'find-application': 'look up business applications', 'list-invoices': 'look up trade invoices', 'find-invoice': 'look up trade invoices', 'invite-user': 'invite users',
 }
 /** The page a card's button works for: closed, or not in the plan by now, the button does nothing. */
 const PAGE_OF_ACT: Partial<Record<JobAct['kind'], string>> = {
   'new-coupon': 'Coupons', 'edit-product': 'Products', 'move-stock': 'Inventory', 'change-stock': 'Inventory', 'new-draft': 'DraftOrders', 'ship-orders': 'SalesOrders',
   'pause-campaigns': 'EmailCampaigns', 'new-text': 'SmsCampaigns', 'tag-contacts': 'AllContacts', 'export-contacts': 'AllContacts',
-  'change-tickets': 'Tickets', 'ticket-reply': 'Tickets',
+  'change-tickets': 'Tickets', 'ticket-reply': 'Tickets', 'change-subscription': 'Subscribers',
 }
 
 export function useDaVinciIntents() {
@@ -1056,6 +1067,12 @@ export function useDaVinciIntents() {
     const ask = jobAsked(text, new Date())
     return ask?.job === 'resume-campaign' && ask.which.length > 0 && jobs.fits(ask)
   }
+  /** What the page on screen is about, as an answer about it would say it. */
+  function pageAbout(): string | null {
+    const { name, params } = router.currentRoute.value
+    const contract = name === 'SubscriptionDetail' ? records.subscriptions.value.find(({ id }) => id === params.subscriptionId) : undefined
+    return contract ? `Show subscription ${contract.number}` : null
+  }
   /** Whether it can only be a job, whatever the advisor makes of it. */
   const isSurelyJob = (text: string): boolean => !!jobAsked(text, new Date())
 
@@ -1316,13 +1333,19 @@ export function useDaVinciIntents() {
    * Where a card's button leads, when it leads to a page: the page and the line Da Vinci says on
    * arrival, or why this account cannot open it. `null` for a button that opens no page.
    */
-  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; prompt?: string } | { refused: DaVinciToastInput } | null {
+  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; /** True on arrival, and no more once the page has been used. */ onArrival?: true; prompt?: string } | { refused: DaVinciToastInput } | null {
     const accountId = currentAccountId()
     if (card.type === 'job') {
       const act = action.startsWith('job:') ? (JSON.parse(action.slice('job:'.length)) as JobAct) : null
-      if (act?.kind === 'open-page') return { to: jobs.open(act), line: 'Here it is.' }
+      if (act?.kind === 'open-page') return { to: jobs.open(act), ...(act.query?.start ? { line: 'Check it here, then confirm. Nothing has changed yet.', onArrival: true as const } : { line: 'Here it is.' }) }
+      if (act?.kind === 'open-invite') {
+        // Sent since the card was made: the form would send it again.
+        const known = act.emails.filter((email) => useRbacStore().users.some((user) => user.email.toLowerCase() === email))
+        if (known.length === act.emails.length) return { refused: { tone: 'warning', title: `${known.join(', ')} ${known.length === 1 ? 'is' : 'are'} in this account already`, sub: 'You see them in Settings › Users.' } }
+        return { to: jobs.open({ ...act, emails: act.emails.filter((email) => !known.includes(email)) }), line: 'Check it here, then send it. Nothing has been sent yet.', onArrival: true }
+      }
       if (act?.kind !== 'open-order') return null
-      return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
+      return { to: jobs.open(act), ...(act.start ? { line: 'Check it here, then confirm. Nothing has changed yet.', onArrival: true as const } : { line: 'Here is the order.' }) }
     }
     if (card.type === 'journey') {
       const refused = refusal('CreateJourney')
@@ -1516,6 +1539,7 @@ export function useDaVinciIntents() {
     answerAtCard: jobs.answerAtCard,
     forAdvisor,
     asksForStyle,
+    pageAbout,
     hasWords,
     isSurelyJob,
     isProduct: jobs.isProduct,

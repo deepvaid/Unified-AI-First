@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import SettingsAskAdmin from '@/components/settings/SettingsAskAdmin.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -134,6 +134,15 @@ function notify(text: string) {
 
 // Invite + access drawers
 const inviteDrawer = ref(false)
+// Da Vinci sends the merchant here with an invitation filled in. Once: a reload does not open it again.
+const inviteStart = ref<typeof rbac.inviteDraft>(null)
+watch(() => rbac.inviteDraft, (draft) => {
+  if (!draft || !accounts.canManage) return
+  inviteStart.value = draft
+  rbac.inviteDraft = null
+  inviteDrawer.value = true
+}, { immediate: true })
+watch(inviteDrawer, (open) => { if (!open) inviteStart.value = null })
 const accessDrawer = ref(false)
 const accessUserId = ref<string | null>(null)
 
@@ -519,7 +528,7 @@ function bulkDeactivate() {
       </v-btn>
     </MpFloatingBulkBar>
 
-    <InviteUsersDrawer v-model="inviteDrawer" @invited="onInvited" />
+    <InviteUsersDrawer v-model="inviteDrawer" :start="inviteStart" @invited="onInvited" />
 
     <UserAccessDrawer
       v-model="accessDrawer"

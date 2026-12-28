@@ -244,6 +244,7 @@ test('nothing said before is lost by what is said next', async () => {
   await app.say('Assign ticket 1520 to Tom')
   assert.match((await app.say('close it')).text, /^Ticket #1520 /)
   assert.match((await app.say('Assign 1519 to Priya and 1520 to Chris')).text, /Ticket #1519[^]*Next: “Assign 1520 to Chris”/)
+  for (const said of ['Close ticket 1517. Assign ticket 1519 to Priya.', 'Close ticket 1517 and assign ticket 1519 to Priya']) assert.match((await app.say(said)).text, /^Ticket #1517 .* will be closed[^]*Next: “Assign ticket 1519 to Priya”/i)
   assert.match((await app.say('Cancel order 128785 and close ticket 1524')).text, /Next: “Close ticket 1524”/)
   assert.match((await app.say('Reply to ticket 1523 saying the refund was sent, then close the ticket')).text, /Next: “Close ticket #1523”/)
   await app.say('Close Rohan’s ticket')

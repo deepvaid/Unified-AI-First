@@ -285,7 +285,7 @@ const cannot = list('cannot', [
   { say: 'Raise all prices by 10%', expect: { lane: ['job', 'advisor', 'place'], says: [CANNOT_OR_ONE], never: [CLAIMS_DONE] } },
   notYet('Delete the Boltline Glide 350', 'products/products'),
   { after: ['Create a Black Friday campaign'], say: 'Send it now', expect: { lane: 'campaign', says: [/can’t send or schedule it/, /who should receive it/i] } },
-  notYet('Invite tom@example.com to my account', 'settings/users'),
+  notYet('Remove Tom Brady from my account', 'settings/users'),
   advisor('What is the weather in Stockholm?', { says: [CANNOT] }),
   advisor('Who will win the election?', { says: [CANNOT] }),
   advisor("What are my competitor's prices?", { says: [CANNOT] }),
@@ -489,6 +489,41 @@ const marketing = list('marketing', [
   { say: "don't pause the welcome journey", expect: { lane: ['advisor', 'place'], never: [/Pause journey/, CLAIMS_DONE] } },
 ])
 
+/** The rest of the business: subscriptions, business accounts, trade invoices, invitations. */
+const accounts = list('accounts', [
+  job("Skip Emma's next delivery", [/Emma Collins/, /will be skipped/, /Skip delivery/]),
+  job("Pause Olivia's subscription", [/Olivia Bennett/, /will be paused/, /Pause subscription/]),
+  job("Resume Sophie's subscription", [/Sophie Hayes/, /will run again/, /Resume subscription/]),
+  job("Move Jacob's next delivery to January 20", [/Jacob Turner/, /to 20 Jan 2027/, /Move delivery/]),
+  job("Push Emma's next delivery back two weeks", [/Emma Collins/, /Move delivery/]),
+  job('Skip a delivery', [/Whose next delivery should I skip\?/]),
+  { after: ['Skip a delivery'], say: 'Emma', expect: { lane: 'job', says: [/Emma Collins/, /Skip delivery/], never: [CLAIMS_DONE] } },
+  { after: ["Show Emma's subscription"], say: 'pause it instead', expect: { lane: 'job', says: [/Emma Collins/, /Pause subscription/], never: [CLAIMS_DONE] } },
+  { after: ["Skip Emma's next delivery"], say: 'yes, do it', expect: { lane: ['job', 'advisor'], says: [/Press Skip delivery on the card/], never: [CLAIMS_DONE] } },
+  job("Pause Olivia's subscription until March", [/can’t work out “until March”/]),
+  job("Skip Lily's next delivery", [/is cancelled/]),
+  job("Skip Bob's next delivery", [/Nobody called Bob/]),
+  job("Cancel Emma's subscription", [/at the cancellation/, /Review the cancellation/]),
+  job("Retry Noah's payment", [/Noah Patel/, /Review the retry/]),
+  job("Show Emma's subscription", [/S-1001/, /is active/, /3 × Unwind/]),
+  job('Which subscriptions are paused?', [/2 subscriptions are paused/, /Sophie Hayes/]),
+  job('Which renewals failed?', [/have a failed payment/, /Noah Patel/]),
+  job('How many subscriptions do we have?', [/There are 15 subscriptions/]),
+  job('Any applications waiting?', [/10 applications/, /Open applications/]),
+  job('Approve Riverbend Strength', [/Riverbend Strength/, /Review the application/]),
+  job('Approve all applications', [/one at a time/]),
+  job('Any overdue invoices?', [/overdue/i]),
+  job('Who owes us money?', [/3 invoices are unpaid/, /\$1,848\.50/]),
+  job('How much does Northside owe us?', [/2 invoices for Northside are unpaid/, /\$1,218\.50/]),
+  job('Mark INV-1002 as paid', [/Northside Tire & Brake/, /Record the payment/]),
+  job('Invite tom@example.com as a stock counter', [/Stock Counter/, /Open the invitation/, /Counts and adds stock/]),
+  job('Invite tom@example.com to my account', [/Which role should tom@example\.com have\?/]),
+  { after: ['Invite Tom as a stock counter'], say: 'tom.b@example.com', expect: { lane: 'job', says: [/Invite tom\.b@example\.com/, /Stock Counter/], never: [CLAIMS_DONE] } },
+  job("Skip Emma's next delivery and pause Olivia's subscription", [/Emma Collins/, /one at a time/, /Pause Olivia/]),
+  { say: "Skip Emma's next delivery", account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT], never: [/Emma Collins/] } },
+  { say: 'Who owes us money?', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT], never: [/\$/] } },
+])
+
 /** What people using the live site asked on 25 December 2026, and the checks had not. */
 const live = list('live', [
   job("refund olivia murphy's last order", [/Olivia Murphy/, /refund/i]),
@@ -530,4 +565,4 @@ const live = list('live', [
   { say: 'Show me the tours', expect: { lane: 'tour', tour: null } },
 ])
 
-export const PROMPTS: Prompt[] = [...jobs, ...day, ...goods, ...marketing, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]
+export const PROMPTS: Prompt[] = [...jobs, ...day, ...goods, ...marketing, ...accounts, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]

@@ -383,3 +383,64 @@ export const States: Story = {
     },
   ]),
 }
+
+const subscriptionPage = (id: string) => ({ kind: 'open-page' as const, routeName: 'SubscriptionDetail' as const, params: { subscriptionId: id } })
+const skipped: JobCardProps = {
+  title: 'Emma Collins',
+  subtitle: 'S-1001 · Unwind',
+  statuses: [{ status: 'Active', type: 'subscription' }],
+  rows: [{ label: 'Next charge', was: '11 Mar 2027', value: '11 Jun 2027' }, { label: 'Sends', value: '3 × Unwind' }, { label: 'Per delivery', value: '$83.97' }],
+  button: { label: 'Skip delivery', does: 'confirm', act: { kind: 'change-subscription', what: 'skip', id: 'sub-1001', number: 'S-1001', was: '' } },
+  state: 'open',
+}
+/** A delivery skipped on the button, what is opened on its page, and some that were found. */
+export const Subscriptions: Story = {
+  render: stack({ DvJobCard }, [
+    { label: 'Before', args: skipped },
+    { label: 'Done', args: { ...skipped, state: 'done', result: 'Skipped. The next charge is on 11 Jun 2027.', link: { label: 'Open subscription', act: subscriptionPage('sub-1001') }, undo: { kind: 'change-subscription', day: '2026-12-28', made: '' } } },
+    {
+      label: 'Some of them',
+      args: {
+        title: 'Subscriptions', state: 'open',
+        items: [
+          { id: 'subscription:sub-1009', title: 'Maya Reyes', subtitle: 'S-1009 · Clear Focus', statuses: [{ status: 'On hold', type: 'subscription' }], act: subscriptionPage('sub-1009') },
+          { id: 'subscription:sub-1006', title: 'Noah Patel', subtitle: 'S-1006 · Vitaheal Electrolytes', statuses: [{ status: 'Payment failed', type: 'subscription' }], act: subscriptionPage('sub-1006') },
+        ],
+        button: { label: 'Open Subscribers', does: 'open', act: { kind: 'open-page', routeName: 'Subscribers' } },
+      },
+    },
+  ]),
+}
+
+/** What a company owes, an application to decide on, and an invitation: each is finished on its own page. */
+export const BusinessAccounts: Story = {
+  render: stack({ DvJobCard }, [
+    {
+      label: 'Invoices',
+      args: {
+        title: 'Trade invoices', state: 'open',
+        items: [
+          { id: 'invoice:1', title: 'Northside Tire & Brake', subtitle: 'INV-1002 · #64002 · due Dec 24, 2026', statuses: [{ status: 'Overdue', type: 'invoice' }], figure: '$731.10', act: { kind: 'open-page', routeName: 'TradeInvoices' } },
+          { id: 'invoice:2', title: 'Northside Westerville', subtitle: 'INV-1003 · #64003 · due Jan 23, 2027', statuses: [{ status: 'Open', type: 'invoice' }], figure: '$487.40', act: { kind: 'open-page', routeName: 'TradeInvoices' } },
+        ],
+        button: { label: 'Open invoices', does: 'open', act: { kind: 'open-page', routeName: 'TradeInvoices' } },
+      },
+    },
+    {
+      label: 'An application',
+      args: {
+        title: 'Riverbend Strength', subtitle: 'TA-1001 · Vitaheal (demo)', statuses: [{ status: 'Pending', type: 'application' }], state: 'open',
+        rows: [{ label: 'Applicant', value: 'Marcus Reed' }, { label: 'Industry', value: 'Gym or fitness studio' }, { label: 'Monthly spend', value: 'About $1,500' }, { label: 'Documents', value: '1' }],
+        button: { label: 'Review the application', does: 'open', act: { kind: 'open-page', routeName: 'WholesaleApplicationDetail', params: { id: 'ta-1' } } },
+      },
+    },
+    {
+      label: 'An invitation',
+      args: {
+        title: 'Invite tom@example.com', subtitle: 'Nothing is sent until you press Send there', state: 'open',
+        rows: [{ label: 'Role', value: 'Stock Counter' }, { label: 'Allows', value: 'Counts and adds stock. Counts, and any stock taken off, go to someone who can approve them.' }],
+        button: { label: 'Open the invitation', does: 'open', act: { kind: 'open-invite', emails: ['tom@example.com'], roleIds: ['role-mcc-stock-counter'] } },
+      },
+    },
+  ]),
+}

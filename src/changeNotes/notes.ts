@@ -72,6 +72,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     area: 'Platform',
   },
   {
+    id: 'davinci-business',
+    date: '2026-12-28',
+    title: 'Da Vinci looks after subscriptions, business accounts, invoices and invitations',
+    body: 'Say “Skip Emma’s next delivery”, “Which renewals failed?”, “Any applications waiting?”, “Who owes us money?” or “Invite tom@example.com as a stock counter”. A delivery is skipped or moved, and a subscription paused or resumed, when you press the button, and Undo puts it back. Cancelling, charging, approving, recording a payment and inviting open on their own page with the form ready.',
+    area: 'Platform',
+    to: { name: 'Subscribers' },
+  },
+  {
     id: 'davinci-service',
     date: '2026-12-28',
     title: 'Da Vinci sums up tickets, drafts replies and gives tickets to somebody',

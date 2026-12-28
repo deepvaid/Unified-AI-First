@@ -104,6 +104,8 @@ export function shownAsked(text: string): StoreRead | null {
   const where = w && !A_STORE.test(w) ? w.replace(/^(?:(?:in|at|on) )?(?:(?:the|my|our) )?/i, '').replace(/ (?:store|shop|channel|marketplace)$/i, '') : undefined
   const product = productSaid(quoted(phrase))
   const said = !!w || !!shows?.needsStore || !!hides?.draft || /\b(?:products?|items?)\b/i.test(phrase) || /\bpublished\b/i.test(t)
+  // "Remove Tom Brady from my account": somebody who signs in, and no product.
+  if (where && /^(?:my |our |the |this )?(?:account|team|users?|user list|workspace|staff)$/i.test(where)) return null
   return {
     ask: {
       job: 'set-shown', product, shown: !out,

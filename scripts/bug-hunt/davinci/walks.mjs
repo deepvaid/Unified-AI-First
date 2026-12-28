@@ -209,6 +209,26 @@ const FLOWS = {
     await w.press(w.button('Open ticket').last(), 'Open ticket')
     await w.at('/tickets/1517')
   } },
+  accounts: { async run(w) {
+    const look = () => store(w.page, 'subscriptions', (s) => Object.fromEntries(s.contracts.map((c) => [c.number, `${c.status} ${c.nextChargeOn}`])))
+    await visit(w.page, pathFor.page())
+    await w.openDrawer()
+    const before = await look()
+    await w.expect("Skip Emma's next delivery", 'job', 'Emma Collins', 'will be skipped')
+    if ((await look())['S-1001'] !== before['S-1001']) w.wrong('it is skipped before the button is pressed')
+    await w.press(w.button('Skip delivery').last(), 'Skip delivery')
+    await w.until(async () => (await look())['S-1001'] !== before['S-1001'], 'the delivery is not skipped')
+    await w.page.waitForTimeout(800) // the second click of a double-click is no Undo
+    await w.press(w.button('Undo').last(), 'Undo')
+    await w.until(async () => (await look())['S-1001'] === before['S-1001'], 'Undo does not put it back')
+    await w.expect('Who owes us money?', 'job', 'unpaid', 'Northside')
+    await w.expect('Any applications waiting?', 'job', 'Open applications')
+    await w.expect("Cancel Emma's subscription", 'job', 'at the cancellation')
+    await w.press(w.button('Review the cancellation').last(), 'Review the cancellation')
+    await w.at('/subscriptions/subscribers/')
+    await w.see('Cancel this subscription?', 'the cancellation is not open')
+    if ((await look())['S-1001'] !== before['S-1001']) w.wrong('it was cancelled')
+  } },
   create: { async run(w) {
     await visit(w.page, pathFor.page())
     await w.openDrawer()

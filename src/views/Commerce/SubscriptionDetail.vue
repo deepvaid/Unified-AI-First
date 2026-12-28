@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
@@ -404,6 +404,21 @@ function confirmCancel(): void {
   cancelDialog.value = false
   toast.success('Subscription cancelled. Nothing more will be charged.')
 }
+
+// Da Vinci sends the merchant here to finish something (`?start=cancel`): its form opens, and nothing happens until it is
+// confirmed here. Once, so a reload does not open it again.
+const STARTS: Record<string, [ContractAction, () => void]> = {
+  cancel: ['cancel', openCancel], charge: ['charge', () => { chargeDialog.value = true }], retry: ['retry', () => { chargeDialog.value = true }],
+  plan: ['changePlan', openPlan], quantity: ['quantity', openQty], product: ['swap', openSwap], address: ['address', openAddress],
+}
+watch(() => route.query.start, async (start) => {
+  const [action, open] = STARTS[String(start ?? '')] ?? []
+  if (!start) return
+  const { start: _start, ...query } = route.query
+  await router.replace({ query })
+  if (action && can(action)) open!()
+  else if (action) toast.warning(contract.value?.status === 'Cancelled' ? 'This subscription is cancelled already.' : 'That can’t be done with the subscription as it stands now.')
+}, { immediate: true })
 </script>
 
 <template>
