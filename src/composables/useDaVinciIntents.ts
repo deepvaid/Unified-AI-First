@@ -1031,6 +1031,11 @@ export function useDaVinciIntents() {
     const maybe = maybeJobAsked(text)
     return !!maybe && !jobs.fits(maybe)
   }
+  /** "Resume the spring collection campaign", and there is one called that. */
+  function resumesOneHere(text: string): boolean {
+    const ask = jobAsked(text, new Date())
+    return ask?.job === 'resume-campaign' && ask.which.length > 0 && jobs.fits(ask)
+  }
   /** Whether it can only be a job, whatever the advisor makes of it. */
   const isSurelyJob = (text: string): boolean => !!jobAsked(text, new Date())
 
@@ -1491,6 +1496,7 @@ export function useDaVinciIntents() {
     isSurelyJob,
     isProduct: jobs.isProduct,
     isWaiting: jobs.isWaiting,
+    resumesOneHere,
     withNames: jobs.withNames,
     inOwnWords: jobs.inOwnWords,
     placeAnswer,

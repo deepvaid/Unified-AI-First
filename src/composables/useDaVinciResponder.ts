@@ -132,7 +132,9 @@ export function useDaVinciResponder() {
     if (setupResponse) return { kind: 'setup', response: setupResponse }
 
     const engaged = onboarding.isEngagedFor(accountId)
-    const campaignResponse = engaged ? campaignOnboarding.handleText(text) : accountId && RESUMES_CAMPAIGN.test(text) && !isQuestion(text) ? campaignOnboarding.pickUp(accountId) : null
+    // "Resume the spring collection campaign" is about one that is there, and not about a brief that was left.
+    const campaignResponse = intents.resumesOneHere(text) ? null : engaged ? campaignOnboarding.handleText(text)
+      : accountId && RESUMES_CAMPAIGN.test(text) && !isQuestion(text) && (campaignOnboarding.hasBrief(accountId) || !intents.isSurelyJob(text)) ? campaignOnboarding.pickUp(accountId) : null
     if (campaignResponse) return { kind: 'campaign', response: campaignResponse }
 
     const notices = [setupOnboarding.consumePauseNotice(), campaignOnboarding.consumePauseNotice()].filter(

@@ -63,9 +63,10 @@ export function useAudienceMembers(records: Pick<ReturnType<typeof useAccountRec
         return (from ?? []).filter((id) => !left.has(id))
       }
       case 'rules': {
+        // A segment that was just drafted holds subscribed contacts, as many as its card says.
         const asSegment = { matchLogic: 'all' as const, nextGen: who.model }
         if (records.own.value) return who.estimate === undefined ? contacts.whoFitsHere(who.model) : contacts.idsHere(asSegment)
-        return who.estimate === undefined ? fitting(who.model, members(), today) : segmentMembers({ ...asSegment, count: Number.MAX_SAFE_INTEGER }, members(), today)
+        return who.estimate === undefined ? fitting(who.model, members(), today) : segmentMembers({ ...asSegment, count: who.estimate }, members(), today)
       }
       case 'segment': {
         const segment = contacts.segments.find(({ id }) => id === who.id)

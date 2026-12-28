@@ -72,7 +72,7 @@ function isCalled(said: string, name: string): boolean {
   return wanted.every((word) => own.includes(word)) || (joined.length > 4 && own.join('').includes(joined))
 }
 
-export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeOlder }: JobTools, lookUp: (said: string) => Found) {
+export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeOlder }: JobTools, lookUp: (said: string, kind?: 'list' | 'segment', toSend?: boolean) => Found) {
   const store = useCampaignsStore()
   const sms = useSmsStore()
   const accounts = useAccountsStore()
@@ -176,7 +176,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
       return [...gone, { label: 'Sent', value: count(campaign.sent) }, { label: 'Delivered', value: formatRate(delivery) }, { label: 'Clicked', value: formatRate(click) }]
     }
     const { metrics } = store.getCampaign(thing.id)!
-    return [...gone, { label: 'Sent', value: count(metrics.sent) }, { label: 'Opened', value: formatRate(openRate(metrics)) }, { label: 'Clicked', value: formatRate(clickRate(metrics)) }, { label: 'Revenue', value: dollars(metrics.revenue) }]
+    return [...gone, { label: 'Sent', value: count(metrics.sent) }, { label: 'Opened', value: formatRate(openRate(metrics)) }, { label: 'Clicked', value: formatRate(clickRate(metrics)) }, { label: 'Unsubscribed', value: count(metrics.unsubscribes) }, { label: 'Revenue', value: dollars(metrics.revenue) }]
   }
   /** Sent, or on its way, with figures to show. */
   function hasFigures({ kind, id, status }: Thing): boolean {
@@ -306,7 +306,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     if (ask.unclear) return say(`I can’t work out ${quoted(ask.unclear)}. I can pause ${several ? `all ${allowed.length} ${noun}` : `the whole ${noun}`}, for everybody in ${several ? 'them' : 'it'}.`, { quickReplies: [chip(`Pause ${several ? `${allowed.length} ${noun}` : first!.name}`, several ? `Pause all ${noun}` : campaignSaid('pause-campaign', first!.kind, first!.name), 'circle-pause')] })
     closeOlder((act) => act.kind === 'pause-campaigns' && act.of.some(({ kind, id }) => allowed.some((thing) => thing.kind === kind && thing.id === id)))
     const button: JobCardProps['button'] = {
-      label: several ? `Pause ${allowed.length} ${noun}` : `Pause ${noun}`, does: 'confirm',
+      label: several ? (noun === 'of them' ? `Pause all ${allowed.length}` : `Pause ${allowed.length} ${noun}`) : `Pause ${noun}`, does: 'confirm',
       act: { kind: 'pause-campaigns', of: allowed.map(({ kind, id, name, status }) => ({ kind, id, name, was: { status, sentDate: kind === 'journey' ? null : (kind === 'text' ? sms.getSmsCampaign(id)?.sentDate : store.getCampaign(id)?.sentDate) ?? null } })) },
     }
     const notes = [
@@ -426,8 +426,13 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const pool = seen(ask.kind)
     if (!pool.length) return say(NONE(ask.kind))
     const [named] = ask.which
-    const all = named ? meant(named, pool) : []
-    const off = all.filter((thing) => (ask.sends ? isWaitingToGo(thing) : thing.kind === 'journey' ? thing.status !== 'Active' : thing.status === 'Draft'))
+    const isOff = (thing: Thing) => (thing.kind === 'journey' ? thing.status !== 'Active' : thing.status === 'Draft')
+    if (!named || named.by === 'shown') {
+      const list = pool.filter(isOff).sort((a, b) => Number(b.status === 'Paused') - Number(a.status === 'Paused'))
+      return list.length ? whichOf(list, `Which ${ask.kind === 'journey' ? 'journey' : ask.kind ? 'campaign' : 'one'} do you mean?`, 'resume-campaign', ask.kind, 'Not running') : say(`Every ${ask.kind === 'journey' ? 'journey is running' : 'campaign is scheduled or has gone out'}, so there is nothing to put on again.`)
+    }
+    const all = meant(named, pool)
+    const off = all.filter(ask.sends ? isWaitingToGo : isOff)
     if (!all.length) {
       const paused = pool.filter((thing) => (thing.kind === 'journey' ? thing.status === 'Paused' : thing.status === 'Draft'))
       const none = `I can’t find ${ask.kind === 'journey' ? 'a journey' : 'one'} called ${quoted(named?.by === 'name' ? named.name : 'that')}.`
@@ -473,7 +478,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
         return `${name} ${thing.status === 'Sending' ? 'is going out now' : `went out on ${day(thing.day!)}`} to ${plural(campaign.sent, 'contact')}: ${formatRate(smsRates(campaign).click)} clicked.`
       }
       const { metrics } = store.getCampaign(thing.id)!
-      return `${name} ${thing.status === 'Sending' ? 'is going out now' : `went out on ${day(thing.day!)}`} to ${plural(metrics.sent, 'contact')}. ${formatRate(openRate(metrics))} opened it, ${formatRate(clickRate(metrics))} clicked, and it brought in ${dollars(metrics.revenue)}.`
+      return `${name} ${thing.status === 'Sending' ? 'is going out now' : `went out on ${day(thing.day!)}`} to ${plural(metrics.sent, 'contact')}. ${formatRate(openRate(metrics))} opened it, ${formatRate(clickRate(metrics))} clicked, ${count(metrics.unsubscribes)} unsubscribed, and it brought in ${dollars(metrics.revenue)}.`
     }
     return thing.status === 'Scheduled' || thing.status === 'Recurring' ? `${name} is ${thing.status.toLowerCase()}${thing.day ? ` for ${when(thing)}` : ''}.` : thing.status === 'Draft' ? `${name} is a draft and has not gone out.` : `${name} has gone out. Its figures show once they come in.`
   }
@@ -628,7 +633,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     let audience = exact ?? (everyone ? agreed : undefined)
     if (!audience) {
       // Looked up as for a tag or a file: "my VIPs in Texas" are not all of the VIPs.
-      const found: Found = isThem ? { who: shown! } : ONE_PERSON.test(wanted) ? { several: [] } : lookUp(wanted)
+      const found: Found = isThem ? { who: shown! } : ONE_PERSON.test(wanted) ? { several: [] } : lookUp(wanted, undefined, true)
       if ('none' in found) return askWho(found.none)
       const several = 'several' in found ? found.several : found.who.of === 'any' ? found.who.all : []
       const some = all.filter(({ name }) => several.some((who) => who.name === name))
@@ -663,7 +668,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const kept = isSame ? undefined : savedText(audience.name)
     const notes = [
       ...(kept ? [`${quoted(kept.name)} stays in SMS Campaigns as you saved it: this is another one.`] : []),
-      ...(ask.unclear ? [`Not in it: ${quoted(ask.unclear)}.`] : []),
+      ...(!ask.unclear ? [] : /^(?:an? )?(?:e-?mail|newsletter)$/i.test(ask.unclear) ? ['I do one at a time: ask me for the email next.'] : /^(?:two|three|four|five|\d+|a few|several|some|a couple(?: of)?|multiple)$/i.test(ask.unclear) ? ['I draft one text at a time.'] : [`Not in it: ${quoted(ask.unclear)}.`]),
       ...(everyone && !exact ? [`A text goes only to people who agreed to get texts, so it is for ${quoted(audience.name)}.`] : []),
       ...(!accounts.signedUp && !everyone && !AGREED.test(audience.name) && !/^SMS /.test(audience.name) ? ['Of these, only the ones who agreed to texts get it.'] : []),
       ...(ask.at && !sends ? [`I can’t tell when ${quoted(ask.at)} is: you set the time on its page.`] : []),

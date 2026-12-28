@@ -50,6 +50,8 @@ const HAS = new RegExp(`^${THOSE} ?(?:who|that) (?:already )?(?:has|have)(?: got
 const ANYBODY = new RegExp(`^${THOSE}$`, 'i')
 /** A word for people: each part of "my VIPs, lapsed customers and new signups" has one. */
 const GROUP = /\b(?:customers?|contacts?|subscribers?|buyers?|shoppers?|people|everyone|everybody|vips?|members?|leads?|sign-?ups?|clients?|segment|list)\b/i
+/** "Customers on my VIP list", "people in the Lapsed 90 Days segment". */
+const ON_LIST = new RegExp(`^${THOSE} ?(?:(?:who|that) (?:are |is )?)?(?:on|in|from|of) (?:my |the |our )?(.+?) (list|segment)$`, 'i')
 /** Fewer of a group: "VIPs who spent over $1,000", "lapsed customers in Texas". */
 const NARROWED = /^(.+?)\s+((?:who|that|whose|with|without|in|from|on|tagged|labell?ed|near|over|under)\b.+)$/i
 const LEFT_OUT = /^(.+?)[ ,]+(?:but not|except(?: for)?|excluding|apart from|other than|minus|but|without|not)\s+(.+)$/i
@@ -109,11 +111,18 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
       .map(({ id, firstName, lastName, email }) => ({ of: 'person', id, name: `${`${firstName} ${lastName}`.trim() || email}, ${email}` }))
   }
 
+  const nameOf = (who: Audience): string => (who.of === 'person' ? who.name.split(', ')[0]! : who.name)
+  const mailOf = (who: Audience): string | undefined => (who.of === 'person' ? who.name.split(', ')[1] : undefined)
+  const areNamed = (who: Audience): boolean => who.of === 'any' && who.all.every((each) => each.of === 'person')
+  /** "Olivia Murphy (olivia@example.com)", "The 2 contacts called Olivia Murphy", "The 312 contacts in “VIP Members”". */
+  const theseSaid = (who: Audience, n: number): string => (who.of === 'person' ? `${nameOf(who)}${mailOf(who) ? ` (${mailOf(who)})` : ''}` : areNamed(who) ? `The ${contactsIn(n)} called ${who.name}` : `The ${contactsIn(n)} in ${quoted(who.name)}`)
+
   /**
    * Whom a request names. Nothing beside the name is dropped: "VIPs who spent over $500" is not all of the VIPs, and what can't
-   * be looked up is said. `kind`: it was called a list, or a segment.
+   * be looked up is said. `kind`: it was called a list, or a segment. `toSend`: a send goes to a list or a segment there is, so
+   * one with the same rules will do.
    */
-  function lookUp(said: string, kind?: 'list' | 'segment'): Found {
+  function lookUp(said: string, kind?: 'list' | 'segment', toSend = false): Found {
     const text = said.trim().replace(/\s+/g, ' ')
     const whole = kind ? `${text} ${kind}` : text
     const all = audiences()
@@ -131,6 +140,8 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const tag = tagged ?? has ? tagCalled((tagged ?? has)!) : undefined
     if (tag) return { who: { of: 'tag', tag, name: `Tagged ${tag}` } }
     if (tagged) return { none: `No contact here has a tag called ${quoted(tagged)}.` }
+    const [, on, noun] = ON_LIST.exec(text) ?? []
+    if (on && noun) return lookUp(on, noun.toLowerCase() as 'list' | 'segment')
     const status = BY_STATUS.find(([pattern]) => pattern.test(whole))
     if (status) return { who: { of: status[1], name: status[2] } }
     if (BUYERS.test(whole)) return { who: { of: 'buyers', name: 'Everyone who has bought' }, note: 'Customers are the contacts who have ordered at least once.' }
@@ -146,6 +157,8 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
 
     // "My VIPs and repeat buyers": both groups. "Customers who ordered twice and spent over $500" is one.
     const parts = text.split(/\s*,\s*(?:(?:and|or|plus)\s+)?|\s+(?:and|or|plus|&)\s+(?:also\s+)?/i).filter(Boolean)
+    const called = parts.length > 1 ? parts.map((part) => peopleCalled(part).length) : []
+    if (called.length && called.every((n) => n > 0) && called.some((n) => n > 1)) return { none: `${called.find((n) => n > 1)} contacts are called ${parts[called.findIndex((n) => n > 1)]}: ask me for one person at a time.` }
     if (parts.length > 1 && parts.every((part) => GROUP.test(part) || peopleCalled(part).length === 1 || all.some(({ name }) => isName(name, part)))) return together(parts.map((part) => lookUp(part)), 'any', 'and')
     // "Everyone except my VIPs". "Customers without an email" is a description.
     const [, from, not] = LEFT_OUT.exec(text) ?? []
@@ -169,8 +182,11 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     if (named && !beside(named.name)) return { who: named.who }
     const asked = answerSegmentRequest(`Create a segment of ${text}`, contacts.segments, contacts.lists.find(({ id }) => id === 1)?.subscribers ?? records.contacts.value.length)
     if (asked.unused.length) return { none: `I can’t use ${asked.unused.map(quoted).join(' or ')} to pick contacts.` }
-    if (asked.existing) return { who: { of: 'segment', id: asked.existing.id, name: asked.existing.name } }
-    if (asked.spec) return { who: { of: 'rules', model: asked.spec.model, name: asked.spec.name } }
+    // "Lapsed customers" are the segment of that name. "Everyone who spent over $500" is everyone who did, as All Contacts counts them.
+    const isDescribed = /\d/.test(text) && /\b(?:who|that|with|without|whose)\b/i.test(text)
+    if (asked.existing && (toSend || !isDescribed || !asked.spec)) return { who: { of: 'segment', id: asked.existing.id, name: asked.existing.name } }
+    // Called what the merchant called it: “Customers who ordered yesterday”.
+    if (asked.spec) return { who: { of: 'rules', model: asked.spec.model, name: text.replace(/^(?:the|my|our|all(?: the| my| our)?) /i, '').replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()) } }
     const meant = audienceMeant(text, all)
     return meant ? { who: meant.who } : { none: `I can’t find a list, a segment or a person called ${quoted(whole)}.` }
   }
@@ -179,9 +195,9 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const missing = found.find((entry) => !('who' in entry))
     if (missing) return missing
     const each = found.map((entry) => (entry as { who: Audience }).who)
-    const names = each.map(({ name, of: kind }) => (kind === 'person' ? name.split(', ')[0]! : name))
+    const names = [...new Set(each.map(nameOf))]
     const last = names.pop()!
-    return { who: { of, all: each, name: `${names.join(', ')} ${word} ${last}` }, ...(of === 'any' && each.some((who) => who.of !== 'person') ? { note: 'That is everyone who is in at least one of them, counted once.' } : {}) }
+    return { who: { of, all: each, name: names.length ? `${names.join(', ')} ${word} ${last}` : last }, ...(of === 'any' && each.some((who) => who.of !== 'person') ? { note: 'That is everyone who is in at least one of them, counted once.' } : {}) }
   }
 
   /** Whether a request read as "maybe" names somebody here: "export Lapsed 90 Days". */
@@ -235,8 +251,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
 
   /** The segment just drafted held an estimate, and these are the ones who fit it. */
   const estimated = (shown: Audience | null, ids: number[]): string | undefined =>
-    shown?.of === 'rules' && shown.estimate !== undefined && ids.length !== shown.estimate ? `The segment was estimated at ${count(shown.estimate)}: ${contactsIn(ids.length)} fit it today.` : undefined
-  const nameOf = (who: Audience) => (who.of === 'person' ? who.name.split(', ')[0]! : who.name)
+    shown?.of === 'rules' && shown.estimate !== undefined && ids.length < shown.estimate ? `The segment was estimated at ${count(shown.estimate)}: ${contactsIn(ids.length)} fit it today.` : undefined
   /** Those who no longer want email are among them: said, unless they were asked for by that. */
   function unsubscribedIn(who: Audience, ids: number[]): number {
     if (who.of === 'Unsubscribed' || who.of === 'Bounced' || who.of === 'Spam') return 0
@@ -249,7 +264,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const file = `${fileOf(nameOf(who))}.csv`
     const away = unsubscribedIn(who, ids)
     const size = contactsIn(ids.length)
-    return show([who.of === 'person' ? `This is ${nameOf(who)} alone.` : `${quoted(nameOf(who))} has ${size}.`, ...(note ? [note] : []), 'Check it, then press Download file. It holds names, emails and phone numbers, so keep it safe.'].join(' '), {
+    return show([who.of === 'person' ? `This is ${theseSaid(who, 1)} alone.` : areNamed(who) ? `These are the ${size} called ${who.name}.` : `${quoted(who.name)} has ${size}.`, ...(note ? [note] : []), 'Check it, then press Download file. It holds names, emails and phone numbers, so keep it safe.'].join(' '), {
       title: 'Export contacts', subtitle: nameOf(who),
       figure: { value: count(ids.length), note: ids.length === 1 ? 'contact' : 'contacts' },
       rows: [
@@ -291,16 +306,17 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const have = records.contacts.value.filter(({ id, tags }) => wanted.has(id) && tags.includes(tag)).length
     const changes = ask.remove ? have : ids.length - have
     const one = ids.length === 1
-    if (!changes) return say(ask.remove ? `${one ? name : `Nobody in ${quoted(name)}`} ${one ? 'does not have' : 'has'} the tag ${quoted(tag)}.` : one ? `${name} has the tag ${quoted(tag)} already.` : `All ${count(ids.length)} contacts in ${quoted(name)} have the tag ${quoted(tag)} already.`)
+    const these = theseSaid(who, ids.length)
+    if (!changes) return say(ask.remove ? (one ? `${these} does not have the tag ${quoted(tag)}.` : `Nobody ${areNamed(who) ? 'called' : 'in'} ${areNamed(who) ? name : quoted(name)} has the tag ${quoted(tag)}.`) : `${these} ${one ? 'has' : 'have'} the tag ${quoted(tag)} already.`)
     closeOlder((act) => act.kind === 'tag-contacts' && act.tag === tag && act.who.name === who.name)
     const button: JobCardProps['button'] = { label: `${ask.remove ? 'Untag' : 'Tag'} ${contactsIn(changes)}`, does: 'confirm', act: { kind: 'tag-contacts', who, tag, on: !ask.remove, count: changes, print: printOf(ids) } }
-    const what = ask.remove ? `The tag ${quoted(tag)} comes off ${one ? name : `the ${contactsIn(changes)} in ${quoted(name)} who have it`}.`
-      : `${one ? name : `The ${contactsIn(ids.length)} in ${quoted(name)}`} ${one ? 'gets' : 'get'} the tag ${quoted(tag)}${known ? '' : ', a new one'}.${have ? ` ${count(have)} ${have === 1 ? 'has' : 'have'} it already.` : ''}`
+    const what = ask.remove ? `The tag ${quoted(tag)} comes off ${one ? these : `${theseSaid(who, changes).replace(/^The/, 'the')} who have it`}.`
+      : `${these} ${one ? 'gets' : 'get'} the tag ${quoted(tag)}${known ? '' : ', a new one'}.${have ? ` ${count(have)} ${have === 1 ? 'has' : 'have'} it already.` : ''}`
     return show([what, ...(note ? [note] : []), `Check it, then press ${button.label}.`].join(' '), {
       title: ask.remove ? 'Take a tag off' : 'Tag contacts', subtitle: name,
       rows: [
         { label: 'Tag', value: known ? tag : `${tag} (new)` },
-        { label: 'Contacts', value: count(ids.length) },
+        ...(mailOf(who) ? [{ label: 'Email', value: mailOf(who)! }] : [{ label: 'Contacts', value: count(ids.length) }]),
         ...(have && !ask.remove ? [{ label: 'Have it already', value: count(have) }] : []),
       ],
       button, state: 'open',

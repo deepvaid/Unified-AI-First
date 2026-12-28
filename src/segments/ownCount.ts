@@ -28,10 +28,10 @@ export interface OwnContact {
 }
 
 const DAY = 86_400_000
-const numberIn = (text: string) => Number(text.replace(/,/g, ''))
+export const numberIn = (text: string) => Number(text.replace(/,/g, ''))
 const daysAgo = (day: string, today: string) => Math.round((Date.parse(day) - Date.parse(today)) / -DAY)
 
-function amountFits(operator: string, amount: number, against: number): boolean {
+export function amountFits(operator: string, amount: number, against: number): boolean {
   switch (operator) {
     case 'Less Than': return amount < against
     case 'At Most': return amount <= against

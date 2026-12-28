@@ -3,7 +3,7 @@
 // most first, and there are never more than the segment says it holds. An account someone signed up for is counted contact
 // by contact instead (ownCount.ts). Pure — tests/segments/members.test.ts.
 
-import { contactsInOwnSegment, dayFits, fits, whoFits, type Meets, type OwnContact } from './ownCount.ts'
+import { amountFits, contactsInOwnSegment, dayFits, fits, numberIn, whoFits, type Meets, type OwnContact } from './ownCount.ts'
 import type { Segment, SegmentBuilderModel } from './model.ts'
 
 /** What the contacts page shows of a contact of the demo company. */
@@ -56,6 +56,8 @@ const shows: Meets = (c, contact, today) => {
     return c.frequency === 'Nothing' ? !isActive : isActive
   }
   if (c.category === 'Site Visits') return isActive
+  // What they spent in all is on record; it is not added up from orders that are spread over the years.
+  if (c.field === 'Lifetime Value') return amountFits(c.monetaryOperator, spent, numberIn(c.monetaryValue))
   if (c.field === 'Converted Campaigns' || c.field === 'Received Coupon') return contact.orders.length > 0
   if (c.field === 'Opted-in from forms') return has(contact, 'Referral')
   if (c.field === 'Lists') {

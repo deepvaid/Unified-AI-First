@@ -21,7 +21,8 @@ const one = (named: CampaignNamed): string => {
     case 'name': return `[${named.exact && /[—“]/.test(named.name) ? `“${named.name}”` : named.name}]`
     case 'day': return `[day ${named.day}]`
     case 'last': return `[last${named.back ? ` ${named.back + 1}` : ''}]`
-    case 'shown': return '[it]'
+    case 'before': return '[the one before]'
+    case 'shown': return named.several ? '[them]' : '[it]'
     case 'next': return '[next]'
   }
 }
@@ -37,10 +38,12 @@ function reading(ask: MarketingAsk): string {
       const tag = ask.tag ? `[${ask.tag}]` : '-'
       return ask.remove ? `untag ${who} ${tag}` : `tag ${who} as ${tag}`
     }
-    case 'compare-campaigns': return `compare ${ask.kind} ${ask.which.map(one).join(' ')}${ask.more ? ` more: ${ask.more}` : ''}`
+    case 'compare-campaigns': return `compare ${ask.kind} ${ask.which.map(one).join(' ')}${ask.more ? ` more: ${ask.more}` : ''}${ask.mixed ? ' mixed' : ''}`
     default: {
       const verb = { 'pause-campaign': 'pause', 'resume-campaign': 'resume', 'find-campaign': 'look' }[ask.job]
-      return `${verb} ${ask.kind ?? '?'} ${ask.all ? 'all' : ask.which.map(one).join(' ') || '[]'}${ask.later ? ` later: ${ask.later}` : ''}${ask.unclear ? ` unclear: ${ask.unclear}` : ''}`
+      const which = [...(ask.all ? ['all'] : []), ...ask.which.map(one)].join(' ') || '[]'
+      const but = ask.except ? ` except ${ask.except.map(one).join(' ')}` : ask.exceptKind ? ` except ${ask.exceptKind}s` : ''
+      return `${verb} ${ask.kind ?? '?'} ${which}${but}${ask.later ? ` later: ${ask.later}` : ''}${ask.unclear ? ` unclear: ${ask.unclear}` : ''}`
     }
   }
 }

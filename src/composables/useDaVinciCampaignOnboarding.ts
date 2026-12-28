@@ -608,6 +608,8 @@ export function useDaVinciCampaignOnboarding() {
    * "Continue campaign" with no brief open: after a refresh, or in a conversation reopened from the history.
    * The saved brief is taken up where it was; with none left, a new one begins.
    */
+  /** A brief was started here and left: "continue campaign" goes on with it. */
+  const hasBrief = (accountId: string): boolean => { const saved = onboarding.peek(accountId); return !!saved && isStartedCampaignStage(saved.stage) }
   function pickUp(accountId: string): CampaignOnboardingResponse {
     const saved = onboarding.peek(accountId)
     if (!saved || !isStartedCampaignStage(saved.stage)) return start(accountId, 'text')
@@ -675,6 +677,7 @@ export function useDaVinciCampaignOnboarding() {
     changeBrief,
     recheck,
     pickUp,
+    hasBrief,
     routeForAction,
     resume,
   }

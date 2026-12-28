@@ -678,7 +678,7 @@ const CASES = {
     await settle(page)
     if ((await look()).on !== size) bad(`${(await look()).on} contacts have it, not ${size}`)
     await chat.getByRole('button', { name: 'See them' }).last().click()
-    await page.waitForURL(/contacts\?search=/)
+    await page.waitForURL(/contacts\?tag=/)
     await settle(page, 900)
     if (!new RegExp(`\\b${size}\\b`).test(await page.locator('main').innerText())) bad(`“See them” does not list ${size}`) // a phone leaves the Tags column out
     await go(page, '/accounts/2000290/tags')

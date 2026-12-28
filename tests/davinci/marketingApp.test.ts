@@ -268,7 +268,7 @@ test('an export holds exactly the people on the card, and nothing leaves when th
     assert.match(head!, /Email/)
     // The number on the card is no longer true: asked again before anything leaves.
     const stale = await app.say('Export my lapsed buyers')
-    ;(stale.card.button!.act as { count: number }).count -= 1
+    ;(stale.card.button!.act as { print: string }).print = 'others'
     assert.match((await app.press(stale))!.sub!, /Nothing was downloaded/)
     assert.equal(files.length, 1)
   } finally {
@@ -287,6 +287,132 @@ test('“them” are the people of the card before, and a condition nobody can l
     assert.match(answer.text, /Texas/, said)
     assert.equal(answer.card, undefined, said)
   }
+})
+
+// ── What the review of 28 December 2026 found ───────────────────────────────
+
+test('all but one, both of a name, and the journeys of “everything”', async () => {
+  const app = await open()
+  const titles = async (said: string) => { const { card } = await app.say(said); return card.items?.map(({ title }) => title) ?? [card.title] }
+  const journeys = app.campaigns.journeys.filter(({ status }) => status === 'Active').map(({ name }) => name)
+  assert.deepEqual(await titles('Pause all but the welcome journey'), journeys.filter((name) => !/^Welcome/.test(name)))
+  assert.ok((await titles('Pause both spring campaigns')).every((name) => /^Spring/.test(name)))
+  assert.ok(!(await titles('Pause all campaigns but not the text')).includes('New Arrivals Drop'))
+  assert.match((await app.say('Pause all journeys except the unicorn one')).text, /can’t find “unicorn”, so I have not picked any/)
+  await app.say('Pause everything')
+  assert.deepEqual((await app.say('the journeys')).card.items!.map(({ title }) => title), journeys)
+  await app.say('Pause everything')
+  const both = await app.say('both')
+  await app.press(both)
+  assert.equal(both.card.link, undefined, 'there is no one page for journeys, emails and texts')
+  assert.ok(!app.campaigns.journeys.some(({ status }) => status === 'Active'))
+})
+
+test('Undo leaves alone what somebody has worked on since, and says how it stands', async () => {
+  const app = await open()
+  const text = await app.say('Pause the new arrivals text')
+  await app.press(text)
+  const draft = app.sms.smsCampaigns.find(({ name }) => name === 'New Arrivals Drop')!
+  app.sms.updateSmsCampaign(draft.id, { message: 'Our new boots are 90% off, ask Sam if' } as never)
+  assert.match((await app.press(text, 'undo'))!.sub!, /stays a draft: somebody has worked on it since/)
+  assert.equal(app.sms.getSmsCampaign(draft.id)!.status, 'Draft')
+  const all = await app.say('Pause all journeys')
+  await app.press(all)
+  app.campaigns.setJourneyStatus(WELCOME, 'Active')
+  await app.press(all, 'undo')
+  assert.match(all.card.result!, /Taken back: \d are on again\. “Welcome Series — 5-Step Onboarding” is running already\./)
+  // Called something else by now: it is paused under no name but its own.
+  const older = await app.say('Pause the birthday journey')
+  journey(app, 5).name = 'Birthday 2027'
+  assert.match((await app.press(older))!.sub!, /is called “Birthday 2027” now/)
+  assert.equal(journey(app, 5).status, 'Active')
+})
+
+test('a card is pressed for the people it was made for, and a tag moves nobody from one list to another', async () => {
+  const app = await open()
+  const list = async () => ((await app.say('Export the VIP Customer Circle list')).card.button!.act as { print: string }).print
+  const before = await list()
+  const older = await app.say('Tag everyone tagged Loyal as Friends')
+  // As many as before, and others.
+  const [a, b] = [withTag(app, 'Loyal')[0]!, app.contacts.contacts.find(({ tags }) => !tags.includes('Loyal'))!.id]
+  app.contacts.updateContact(a, { tags: [] })
+  app.contacts.updateContact(b, { tags: ['Loyal'] })
+  assert.match((await app.press(older))!.title, /have changed since/)
+  assert.equal(withTag(app, 'Friends').length, 0)
+  await app.press(await app.say('Remove the VIP tag from everyone'))
+  assert.equal(await list(), before, 'the same 312 are on it')
+})
+
+test('changes of one tag are taken back in their order, and the Tags page follows the contacts', async () => {
+  const app = await open()
+  const gold = () => [withTag(app, 'Gold').length, app.cdp.tags.find(({ name }) => name === 'Gold')?.count]
+  const on = await app.say('Tag my VIPs as Gold')
+  await app.press(on)
+  const off = await app.say('Remove the tag Gold from High Value Customers')
+  await app.press(off)
+  assert.match((await app.press(on, 'undo'))!.sub!, /Take back the later change first/)
+  await app.press(off, 'undo')
+  await app.press(on, 'undo')
+  assert.deepEqual(gold(), [0, undefined])
+  const [first, second] = [await app.say('Tag my VIPs as Gold'), await app.say('Tag my repeat buyers as Gold')]
+  await app.press(first)
+  assert.match((await app.press(second))!.title, /have changed since/, 'some of them got it from the first')
+  // Another name on the Tags page: the contacts follow, and the card has nothing to take back.
+  app.cdp.updateTag(app.cdp.tags.find(({ name }) => name === 'Gold')!.id, 'Best')
+  assert.equal(app.cdp.tags.find(({ name }) => name === 'Best')!.count, withTag(app, 'Best').length)
+  await app.press(first, 'undo')
+  assert.match(first.card.result!, /none of them has the tag “Gold” any more/)
+  // Spelled as it was said, before one that only sounds the same.
+  app.cdp.addTag('high_value')
+  assert.equal(row(await app.say('Tag my VIPs as High Value'), 'Tag'), 'High Value')
+})
+
+test('who is meant: by the whole name, by what they did, and never by half of what was said', async () => {
+  const app = await open()
+  const subtitle = async (said: string) => (await app.say(said)).card?.subtitle
+  assert.equal(await subtitle('Export Win-Back Segment'), 'Win-Back Segment')
+  assert.equal(await subtitle('Export the Master Subscriber List'), 'Master Subscriber List')
+  assert.equal(await subtitle('Export the Product Announcements list'), 'Product Announcements')
+  assert.equal(await subtitle('Export the newsletter list'), 'Newsletter Subscribers')
+  // Everyone who fits, as All Contacts counts them.
+  const over = app.contacts.contacts.filter(({ revenue, accountId }) => !accountId && Number(revenue) > 2000).length
+  assert.equal((await app.say('Export everyone who spent over $2,000')).card.figure!.value, over.toLocaleString('en-US'))
+  const [vips, repeat, either, rest] = [await app.say('Export my VIPs'), await app.say('Export my repeat buyers'), await app.say('Export my VIPs and repeat buyers'), await app.say('Export everyone except my VIPs')]
+    .map(({ card }) => Number(card.figure!.value.replace(/,/g, '')))
+  assert.ok(either! >= Math.max(vips!, repeat!) && either! <= vips! + repeat!)
+  assert.equal(rest, app.contacts.contacts.length - vips!)
+  assert.match((await app.say('Tag lapsed customers in Texas as Texan')).text, /can’t use “Texas”/)
+  // Those of a segment that was only drafted are in no list yet.
+  await app.say('Create a segment of customers who spent over $700')
+  assert.match((await app.say('Draft a text for them')).text, /there is none for/)
+})
+
+test('an answer is one of those that were listed, and a new request is no answer', async () => {
+  const app = await open()
+  const five = await app.say('Tag Olivia Murphy as Gold')
+  const mails = five.chips.map(({ label }) => label)
+  assert.match(five.speech!, new RegExp(mails[1]!.replace(/\./g, '\\.')), 'said aloud too')
+  assert.equal(row(await app.say('the second one'), 'Email'), mails[1])
+  await app.say('Tag Olivia Murphy as Gold')
+  assert.equal(row(await app.say(mails[2]!), 'Email'), mails[2])
+  await app.say('Tag Olivia Murphy as Gold')
+  assert.match((await app.say('all of them')).card.button!.label, /^Tag \d contacts$/)
+  const which = await app.say('Tag my VIPs')
+  assert.equal(row(await app.say('the first one'), 'Tag'), which.chips[0]!.label)
+  await app.say('Tag my VIPs')
+  assert.match((await app.say('Tag Olivia Murphy as VIP')).text, /Which one is it/)
+  await app.say('Draft a text for my VIPs')
+  await app.say('Change the words of the text')
+  assert.match((await app.say('Take 20% off this weekend')).card.message!, /: Take 20% off this weekend\. /)
+})
+
+test('a draft that was taken back is offered nowhere any more', async () => {
+  const app = await open()
+  const draft = await app.say('Draft a text message for my VIPs about the winter sale')
+  await app.press(draft)
+  const again = await app.say('send it')
+  await app.press(draft, 'undo')
+  assert.deepEqual([again.card.button, again.card.result], [undefined, 'The draft was removed.'])
 })
 
 // ── Who may, and where ───────────────────────────────────────────────────────

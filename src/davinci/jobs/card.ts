@@ -177,9 +177,9 @@ const END = '(?:[, ]+(?:please|now|then|again|thanks|thank you|for now|instead|(
 const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${IT}|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead(?: and do it)?|for it)|proceed|(?:create|save|change) (?:it|the coupon|coupon|the price|the draft|it as a draft)|(?:press|click|tap|hit|push)(?: on)? (?:it|that|the (?:blue )?button|confirm|yes)|(?:(?:that|it|this)(?:'s| is| looks) |looks |sounds )(?:right|correct|good|fine|perfect))${END}$`)
 const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})${END}$`)
 const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put|move|change|set) (?:it|that|them|those|the price|the stock) back|un-?hide it|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped|(?:resume|un-?pause|re-?start|re-?activate|activate|un-?tag)${IT}|(?:turn|switch|put|start) (?:it|that|them|those) (?:(?:back )?on|again|back on again))${END}$`)
-/** The verb of the card itself, said once more under it: "stop it" of a journey that waits to be paused is no "no". */
+/** The verb of the card itself, said once more under it: "stop it" of a journey that waits to be paused is no "no". "Pause everything" asks for more. */
 const SAYS_ITS_VERB: Partial<Record<JobAct['kind'], RegExp>> = {
-  'pause-campaigns': new RegExp(`^${LEAD}(?:(?:pause|stop|halt|hold|disable)${IT}|(?:turn|switch) (?:it|that|them) off|put (?:it|that|them) on hold)${END}$`),
+  'pause-campaigns': new RegExp(`^(?!.*\\b(?:everything|all)\\b(?! of (?:them|these|those)))${LEAD}(?:(?:pause|stop|halt|hold|disable)${IT}|(?:turn|switch) (?:it|that|them) off|put (?:it|that|them) on hold)${END}$`),
   'tag-contacts': new RegExp(`^${LEAD}(?:un-?)?tag${IT}${END}$`),
   'export-contacts': new RegExp(`^${LEAD}(?:export|download)${IT}${END}$`),
 }

@@ -150,13 +150,17 @@ function thingSaid(phrase: string, now: Date): Thing | null {
   if (OTHER.test(head) || OTHER.test(tail.split(' ').slice(0, 2).join(' '))) return null
   // "The email campaign for my VIPs": a name before it, or after it, or neither.
   const first = head ? named(head, back, now, kind) : null
-  const isSeveral = PLURAL.test(noun[0])
+  // "Pause two campaigns": how many, and not which.
+  const isSeveral = PLURAL.test(noun[0]) && !HOW_MANY_SAID.test(head.replace(DETERMINER, '').trim())
   const base = { kind, ...(all || (isSeveral && !first && !tail) ? { all: true as const } : {}) }
   if (!tail) return { ...base, which: first ? [first] : [] }
   if (!first && kind !== 'journey') {
     const day = wholeDay(tail.replace(GOES_OUT, ''), now)
     if (day) return { ...base, which: [{ by: 'day', day }] }
   }
+  // "The text campaign “Loyalty VIP Offer” for Friday": the name, and what stands after it.
+  const [, own, rest] = /^(NAME[A-Z]NAME)\s+(.+)$/.exec(tail) ?? []
+  if (own && rest && !first) return { ...base, which: [{ by: 'name', name: back(own).slice(1, -1), exact: true }], ...(LATER.test(rest) || wholeDay(rest.replace(GOES_OUT, ''), now) ? { later: back(rest) } : { unclear: back(rest) }) }
   tail = back(tail)
   if (LATER.test(tail)) return { ...base, which: first ? [first] : [], later: tail }
   if (first || all) return { ...base, which: first ? [first] : [], unclear: tail }
@@ -212,7 +216,7 @@ function stateAsked(asked: string, now: Date): CampaignRead | null {
   const resumes = back ? back[1] ?? back[2] : RESUMES.exec(t)?.[1]
   if (!resumes) return null
   const thing = thingsSaid(resumes.replace(/ again$/i, ''), now)
-  if (!thing || thing.all || !thing.which.length) return null
+  if (!thing || thing.all || (!thing.which.length && !thing.kind)) return null
   return { ask: { job: 'resume-campaign', ...thing }, sure: thing.kind !== null }
 }
 
@@ -306,7 +310,8 @@ function compareAsked(t: string, now: Date): CampaignRead | null {
   if (!nouns.length && NOT_THESE.test(still)) return null
   const kinds = new Set<string>()
   const both = sides.map((side): CampaignNamed | null => {
-    const [noun] = [...side.matchAll(NOUN)]
+    // The last word for one says what it is: "the SMS opt-in journey" is a journey.
+    const noun = [...side.matchAll(NOUN)].pop()
     if (noun) kinds.add(kindOf(noun)!)
     const name = (noun ? `${side.slice(0, noun.index)} ${side.slice(noun.index + noun[0].length)}` : side).replace(/\s+/g, ' ').trim()
     return THEM.test(side) ? { by: 'shown', several: true } : BEFORE.test(side) || BEFORE.test(name) ? { by: 'before' } : named(name, back, now, 'journey')
@@ -318,7 +323,7 @@ function compareAsked(t: string, now: Date): CampaignRead | null {
   // An email has opens, a text has none, and a journey is none of either.
   const mixed = kinds.size > 1 && (kinds.has('journey') || (kinds.has('email') && kinds.has('text')))
   if (both.some((entry) => !entry) || both.some((entry) => entry!.by === 'name' && entry!.name.split(' ').length > 12)) return null
-  const kind: CampaignKind = nouns.includes('journey') ? 'journey' : nouns.includes('text') ? 'text' : 'email'
+  const kind: CampaignKind = kinds.has('journey') ? 'journey' : kinds.has('text') ? 'text' : 'email'
   // A figure beside them ("compare revenue from Halloween and Veterans Day") is in the card anyway.
   const clean = both.map((entry): CampaignNamed => (entry!.by === 'name' && !entry!.exact ? { by: 'name', name: entry!.name.replace(/^(?:the )?(?:revenue|results|performance|figures|open rates?|numbers) (?:of|from|for) (?:the |my )?/i, '') } : entry!))
   return { ask: { job: 'compare-campaigns', kind, which: clean.slice(0, 2), ...(clean.length > 2 ? { more: clean.length } : {}), ...(mixed ? { mixed: true as const } : {}) }, sure: nouns.length > 0 }

@@ -31,22 +31,21 @@ const ASKS_ELSE = /^(?:please )?(?:create|make|build|add|draft|write|mark|refund
 
 /** One of those that were listed: "the second one", or its name. */
 function pickedName(t: string, of: readonly string[]): CampaignNamed | null {
-  const nth = NTH[/^(?:the )?(\w+)(?: one)?$/i.exec(t)?.[1]?.toLowerCase() ?? '']
-  if (nth && of.length) {
-    const name = nth < 0 ? of[of.length - 1] : of[nth - 1]
-    return name ? { by: 'name', name, exact: true } : null
-  }
+  const listed = oneOf(t, of)
+  if (listed) return { by: 'name', name: listed, exact: true }
+  if (of.length && NTH[/^(?:the )?(\w+)(?: one)?$/i.exec(t)?.[1]?.toLowerCase() ?? '']) return null
   const name = t.replace(/^(?:it's|its|i mean|i meant|the one (?:called|named|for|about)|with|to) /i, '').replace(/^(?:the|my|our) /i, '').replace(/ one$/i, '').replace(/[“”"]/g, '').trim()
   return name && !NO_NAME.test(name) ? { by: 'name', name, ...(of.includes(name) ? { exact: true as const } : {}) } : null
 }
 
 /** One of those that were listed, by its place or by a word of it: "the second one", "the hotmail one", "the one at aol". */
 function oneOf(t: string, of: readonly string[]): string | null {
+  const flat = (text: string) => text.toLowerCase().replace(/[-–—_/]+/g, ' ').replace(/\s+/g, ' ').trim()
   const nth = NTH[/^(?:the )?(\w+)(?: one)?$/i.exec(t)?.[1]?.toLowerCase() ?? '']
   if (nth && of.length) return (nth < 0 ? of[of.length - 1] : of[nth - 1]) ?? null
   const word = t.toLowerCase().replace(/^(?:it's |its |i mean |i meant )?(?:the )?(?:one )?(?:(?:at|with|from|called|named|on|in) )?(?:the )?/i, '').replace(/ (?:one|address|e-?mail)$/i, '').trim()
-  const fitting = word.length > 1 ? of.filter((name) => name.toLowerCase().includes(word)) : []
-  return fitting.length === 1 ? fitting[0]! : of.find((name) => name.toLowerCase() === word) ?? null
+  const fitting = word.length > 1 ? of.filter((name) => flat(name).includes(flat(word))) : []
+  return fitting.length === 1 ? fitting[0]! : of.find((name) => flat(name) === flat(word)) ?? null
 }
 
 /** Words that greet or invite: a sentence for customers, and no subject of one. */
@@ -215,7 +214,7 @@ function ofThePeople(text: string, about: string): string | null {
   const before = /^(?:Tag|Untag|Export|Remove the tag) “/.test(about) ? peopleAsked(about)?.ask : undefined
   if (before?.who?.by !== 'said') return null
   const t = request(text)
-  const other = SAME_FOR.exec(t)?.[1] ?? /^(?:(?:no|rather|actually)[ ,]+)*(?:make it |do |use |for |to )?((?:my|our|the|all|every)\b.+) instead$/i.exec(t)?.[1]
+  const other = SAME_FOR.exec(t)?.[1] ?? /^(?:(?:no|rather|actually)[ ,]+)*(?:make it |do |use |for |to )?((?:my|our|the|all|every)\b.+) instead$/i.exec(plain(text).replace(/[.!]+$/, ''))?.[1]
   if (other && A_GROUP.test(other)) return peopleSaid(before, other)
   const fewer = /^(?:(?:no|but|and|actually)[ ,]+)*(?:(?:only|just) (?:(?:the )?(?:ones|those|people|customers|contacts) )?((?:who|that|with|in|from|whose)\b .+)|((?:except|without|excluding|but not|not) .+))$/i.exec(t)
   const words = fewer?.[1] ?? fewer?.[2]
