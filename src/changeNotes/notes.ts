@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-add-widget-right',
+    date: '2026-12-28',
+    title: 'Add Widget is back on the right',
+    body: 'At /current, Add Widget on the Marketing dashboard is on the right of the switch between dashboards, as in the real app.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-updated-lists-table',
     date: '2026-12-28',
     title: 'Name and Contacts on the current app’s Recent Updated Lists',
