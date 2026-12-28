@@ -5970,7 +5970,8 @@ screens were looked at; the ones that already worked stayed as they are.
 ## One account menu and the "?" menu — 2026-12-25
 
 Jagdeep's proposal (Confluence, "One account menu for the whole Maropost app"), asked for by Akhilesh as an add-on to
-the design system roll-out under way. It is built in this app only; `/current` stays as the live app is.
+the design system roll-out under way. It is built in this app only; `/current` stays as the live app is (until
+2026-12-28: see the entry of that day).
 
 - [x] **New:** `MpHelpMenu`, `MpAccountDropdown` (with `account/AccountSwitchList`), `settings/SettingsAskAdmin`,
   `Settings › Background jobs`, and the message for a link to an account you are not a user of (`AccountNoAccess`).
@@ -6109,3 +6110,15 @@ The second set of merchant jobs: a price, a product's place in the store, stock,
 - **The product's page and its wizard take over a change made beside them** (price, status, hidden): Save wrote the old one back.
 - **A draft keeps the business it is for** (`DraftOrder.companyId`): the list shows and finds it, and its order goes to that shop.
 
+## `/current` gets the new account menu — 2026-12-28
+
+Leadership compared the app with the target and asked for the account button, Help and Settings under the profile in
+this release, so `/current`, which the developers build from, has them.
+
+- [x] `src/current/shell/`: `CurrentAccountMenu` (the account button), `CurrentHelpMenu` ("?") and `CurrentUserMenu` in the
+  target's shape. `CurrentAccountList` is the one list of accounts, and `accounts.ts` who is signed in.
+- [x] The Settings gear is out of the bar: All Settings in the user menu opens Settings.
+- [x] Rows keep live's names, and nothing leads outside `/current` but the help links (`docs/current-app/specs/shell.md` ›
+  Deviations).
+
+Left as live has them: the side menu's order and its groups without headings, and "Merchandising (Unified)".

@@ -79,3 +79,13 @@ none in the frame on these pages.
 - Sidebar group labels are sentence/title case while the collapsed flyout heading is painted uppercase.
 - Empty Find or Ask shows no panel when focused (only typing may open results).
 - Tab titles read "(36) Maropost - <page>", the count being the unread notifications.
+
+## Deviations
+The new account menu, ahead of live (product owner's ask, 28 Dec 2026, after leadership compared the app with
+the target: account button, Help and Settings under the profile). Its shape is the target app's
+(`MpAccountDropdown`, `MpHelpMenu`, `MpUserDropdown`); the parts are the replica's own, in `src/current/shell/`.
+- **Account button** (new, first of the bar's utilities): the name and number of the account you are in. It opens the accounts with a search by name or number. In windows wider than 1180; below that, Switch in the user menu. In a full bar the search gives way first, then the name.
+- **"?" Help** (new, between "+" and the bell): live's four help links moved here from the user menu (Support → Contact support, Maropost Galaxy → Help center, System Status, Roadmap), with Chat with us (a message only: live opens its chat bubble), Your support tickets (the same address as Contact support until support gives it its own) and Keyboard shortcuts. The target's What's new is left out: the replica has no such page.
+- **Settings gear:** gone from the bar. Settings is All Settings in the user menu, and opens the same page with the rail beside it.
+- **User menu:** one-line rows without live's second line, in the target's order: the account card with Switch, This account (Account & Billing, Users & Permissions, Connections, Process Queue, All Settings), You (Profile, Timezone, Theme), Sign Out. Rows keep live's names, because the pages do: the target calls them Users & roles, API keys, Background jobs, Profile & security and Preferences. Its Integrations is Apps in the side menu, and its Language and Find any page or setting are left out (no such page or search here).
+- **Account list:** live's "ALL ACCOUNTS" heading, initials tiles and "Loading..." line are gone, and its field reads "Search by name or number". The target's list ends in Start free trial and names your role in each account; both are left out, because live has neither.
