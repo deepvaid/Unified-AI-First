@@ -1,7 +1,7 @@
 # Connections
 
 - **Live path:** `/accounts/2002172/connections`
-- **Reached from:** avatar menu › ACCOUNT › "Connections" ("Manage connected services")
+- **Reached from:** avatar menu › ACCOUNT › "Connections" ("Manage connected services"); in the replica only by its address since 28 Dec 2026 (`shell.md` › Deviations)
 - **Captured:** 2026-12-16 · window 1728×887 · screenshots: connections--graphql.jpg, connections--infusionsoft.jpg, connections--infusionsoft-open.jpg, connections--rest-docs.jpg, connections--rest-nav.jpg
 - **Older record:** none
 - **Generation:** old layout (legacy page embedded in the new frame: cyan accents, uppercase tab strip, no page title, flat boxes). A blue API key example is printed in the REST API and GraphQL "Required Headers" cards: it was NOT kept in any screenshot (the shots start below it or crop it out), and is written below as `<key>`.

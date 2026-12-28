@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Users & permissions — live /accounts/:accountId/users-&-permissions (docs/current-app/specs/users-permissions.md).
+// Users & roles (live's "Users & permissions") — live /accounts/:accountId/users-&-permissions (docs/current-app/specs/users-permissions.md).
 // New layout: title with Invite at its right, one "Users" table card (no search, no filters, no
 // selection). The first row, the account Admin, has no row menu.
 import { ref } from 'vue'
@@ -26,7 +26,7 @@ function remove(row: UserRow) {
 </script>
 
 <template>
-  <CurPage title="Users & permissions">
+  <CurPage title="Users & roles">
     <template #actions>
       <v-btn color="primary" variant="flat" @click="inviteOpen = true">Invite</v-btn>
     </template>

@@ -52,7 +52,7 @@ function switchTo(id: string) {
         <v-icon class="um-item__icon" size="20">building-2</v-icon>
         <span class="um-item__body">
           <span class="um-item__title d-block">{{ entry.name }}</span>
-          <span class="um-item__sub d-block">Account #{{ entry.id }}</span>
+          <span class="um-item__sub d-block">{{ entry.id }} · {{ entry.role }}</span>
         </span>
         <v-icon v-if="entry.id === accountId" size="16" color="primary">check</v-icon>
       </button>

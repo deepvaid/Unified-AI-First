@@ -60,7 +60,7 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
 
 - **The top bar has the new account menu** (28 Dec 2026), which live does not have yet: the account button,
   the "?" Help menu, and Settings in the user menu in place of the gear. `specs/shell.md` › Deviations lists
-  what moved. The side menu is still live's.
+  what moved and which rows have new names. The side menu is still live's.
 
 ## Your files
 

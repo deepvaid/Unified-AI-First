@@ -8,7 +8,7 @@ import { computed, defineAsyncComponent, mergeProps, nextTick, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpHeader from '@/components/layout/MpHeader.vue'
-import MpSearchBar from '@/components/MpSearchBar.vue'
+import MpSearchBar, { type SearchBarItem } from '@/components/MpSearchBar.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useMobileNav } from '@/composables/useMobileNav'
@@ -19,6 +19,7 @@ import CurrentAccountMenu from './CurrentAccountMenu.vue'
 import CurrentHelpMenu from './CurrentHelpMenu.vue'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
+import { findPages, type FoundPage } from '../nav/findPages'
 import { cur } from '../paths'
 
 const props = defineProps<{ accountId: string }>()
@@ -26,10 +27,23 @@ const route = useRoute()
 const router = useRouter()
 const { account: trialAccount } = useTrialAccount()
 
-// Live, the field only takes focus: with nothing typed no panel opens. What typing shows was not
-// captured (docs/current-app/gaps.md), so the panel stays closed.
+// Live, the field only takes focus: with nothing typed no panel opens. Typing finds the pages of the menus
+// and of Settings; what else live finds was not captured (docs/current-app/gaps.md).
+const searchBar = ref<InstanceType<typeof MpSearchBar> | null>(null)
 const searchQuery = ref('')
-const searchOpen = computed({ get: () => false, set: () => {} })
+const found = computed(() => findPages(props.accountId, searchQuery.value))
+const searchAsked = ref(false)
+const searchOpen = computed({ get: () => searchAsked.value && found.value.length > 0, set: (open) => { searchAsked.value = open } })
+function openFound(item: SearchBarItem) {
+  searchOpen.value = false
+  phoneSearch.value = false
+  searchQuery.value = ''
+  void router.push((item as FoundPage).to)
+}
+/** "Find any page or setting" in the menu under the name: the field, or on a phone the button that opens it. */
+function find() {
+  if (!searchBar.value?.focusField()) void openPhoneSearch()
+}
 
 // A phone has no room for the field beside the menu button: a search button opens it in place of the bar,
 // and it goes when the focus leaves it.
@@ -46,8 +60,12 @@ async function closePhoneSearch() {
   searchGroup.value?.querySelector<HTMLElement>('.appbar-search-btn')?.focus()
 }
 function onSearchFocusout(event: FocusEvent) {
-  if (!searchGroup.value?.contains(event.relatedTarget as Node | null)) phoneSearch.value = false
+  // The results are outside the group: a press on one must find it still there.
+  if (!searchOpen.value && !searchGroup.value?.contains(event.relatedTarget as Node | null)) phoneSearch.value = false
 }
+watch(searchOpen, (open) => {
+  if (!open && !searchGroup.value?.contains(document.activeElement)) phoneSearch.value = false
+})
 
 const a = (path: string) => cur(`/accounts/${props.accountId}${path}`)
 const createItems = computed(() => [
@@ -118,12 +136,14 @@ function askDaVinci() {
           <v-icon size="20">menu</v-icon>
         </button>
         <MpSearchBar
+          ref="searchBar"
           v-model="searchQuery"
           v-model:open="searchOpen"
-          :items="[]"
+          :items="found"
           placeholder="Find or Ask"
           ariaLabel="Search"
           shortcut="K"
+          @select="openFound"
         />
         <button type="button" class="appbar-mobile-search-btn appbar-search-btn" aria-label="Search" @click="openPhoneSearch">
           <v-icon size="20">search</v-icon>
@@ -215,7 +235,7 @@ function askDaVinci() {
     </template>
 
     <template #end>
-      <CurrentUserMenu :account-id="accountId" />
+      <CurrentUserMenu :account-id="accountId" @find="find" />
     </template>
   </MpHeader>
 

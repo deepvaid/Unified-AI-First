@@ -26,7 +26,7 @@ export const SECTIONS: SettingsSection[] = [
     title: 'Connections',
     icon: 'link',
     cards: [
-      { label: 'API Keys', icon: 'key-round', scope: 'accounts', path: '/settings/api-keys' },
+      { label: 'API keys', icon: 'key-round', scope: 'accounts', path: '/settings/api-keys' },
       { label: 'JSON Web Token', icon: 'code', scope: 'accounts', path: '/settings/token' },
       { label: 'SFTP Access', icon: 'folder-key', scope: 'accounts', path: '/settings/sftp_access' },
       { label: 'SFTP Import and Export', icon: 'folder-sync', scope: 'commerce', path: '/settings/sftp' },

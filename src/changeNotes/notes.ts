@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-profile-menu-rows',
+    date: '2026-12-28',
+    title: 'The current app’s profile menu follows the account menu proposal',
+    body: 'At /current, the menu under your picture has the proposal’s rows and names: Users & roles, API keys, Integrations, Background jobs, Profile & security and Preferences. It shows your role in the account, Look has Auto, and Find any page or setting opens the search, which now finds pages as you type. API keys has its own page.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-account-menu',
     date: '2026-12-28',
     title: 'The current app has the new account menu',

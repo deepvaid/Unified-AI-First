@@ -45,7 +45,7 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **Ticket detail:** the account has no tickets, so no ticket page could be opened. The August record
   `docs/rebuild/service-tickets/AUDIT.md` (another account) is the only description.
 - **Find or Ask results:** with nothing typed the field opens no panel; typing was not allowed during
-  capture. The replica's field focuses and opens nothing.
+  capture. The replica's field focuses and opens nothing; typing finds pages and settings only.
 - **Dashboard › Add Widget:** read on account 2000290 (21 Dec 2026) and rebuilt: a menu of the
   widgets not on the dashboard; one click puts a widget first, and widgets drag to a new place. Not rebuilt: saving the layout
   past the visit.
@@ -82,7 +82,8 @@ For LiquidSky, the "Missing components" list is the one to read.
   builder (`docs/rebuild/journey-builder/AUDIT.md` §6) where it has them; fourteen steps have no record.
   Exit's confirm is a browser box from an embedded frame whose text could not be read.
 - **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
-  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
+  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet", except
+  API keys, which is the page the One account menu proposal draws (`specs/settings-api-keys.md`).
 
 ## Shell departures
 
