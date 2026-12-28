@@ -89,7 +89,7 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
 // ── What to ask Da Vinci, by page and by subject ─────────────────────────────
 
 /** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
-export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys'
+export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export'
 export type AskCan = ReadonlySet<AskNeed>
 
 /** The requests offered, each with what it needs. The test sends every one through the router. */
@@ -108,6 +108,10 @@ const ASKS = {
   campaign: { text: 'Run a campaign', needs: 'campaigns' },
   cart: { text: 'Create an abandoned cart journey', needs: 'journeys' },
   winBack: { text: 'Create a win-back journey', needs: 'journeys' },
+  compare: { text: 'Compare my last two campaigns', needs: 'results' },
+  pause: { text: 'Pause a journey', needs: 'running' },
+  text: { text: 'Draft a text message for my VIPs', needs: 'texts' },
+  exportLapsed: { text: 'Export my lapsed buyers', needs: 'export' },
   attention: { text: 'What needs my attention today?', needs: 'orders' },
   around: { text: 'Show me around', needs: null },
 } as const satisfies Record<string, { text: string; needs: AskNeed | null }>
@@ -132,8 +136,8 @@ export function pageGroupOf(path: string): PageGroup {
 const ON_PAGE: Record<Exclude<PageGroup, 'dashboard'>, readonly Ask[]> = {
   orders: ['latestOrder', 'refund', 'draft'],
   products: ['low', 'price', 'move', 'describe'],
-  contacts: ['segment', 'campaign', 'lapsed'],
-  marketing: ['campaign', 'cart', 'winBack'],
+  contacts: ['segment', 'exportLapsed', 'campaign', 'lapsed'],
+  marketing: ['compare', 'campaign', 'text', 'cart', 'winBack'],
   other: ['revenue', 'attention', 'campaign', 'around'],
 }
 
@@ -151,7 +155,7 @@ export function startSuggestions(page: PageGroup, can: AskCan, ctx: RouteContext
 
 /** What an advisor's answer was about, read off the question; the first that fits. */
 const ABOUT: Array<[RegExp, readonly Ask[]]> = [
-  [/\b(?:campaigns?|e-?mails?|newsletters?|subject lines?|open rates?|click rates?|sms|unsubscrib\w*)\b/i, ['campaign', 'segment', 'cart']],
+  [/\b(?:campaigns?|e-?mails?|newsletters?|subject lines?|open rates?|click rates?|sms|unsubscrib\w*)\b/i, ['compare', 'campaign', 'segment', 'cart']],
   [/\b(?:repeat|loyal\w*|win back|churn\w*|lapsed|come back|retention|abandon\w*)\b/i, ['winBack', 'lapsed', 'campaign']],
   [/\b(?:customers?|contacts?|subscribers?|shoppers?|segments?|audiences?)\b/i, ['segment', 'lapsed', 'campaign']],
   [/\b(?:prices?|pricing|margins?)\b/i, ['price', 'low', 'revenue']],
@@ -159,7 +163,7 @@ const ABOUT: Array<[RegExp, readonly Ask[]]> = [
   [/\b(?:ship\w*|attention|urgent|fulfill?\w*)\b/i, ['ship', 'latestOrder', 'revenue']],
   [/\b(?:orders?|returns?|refunds?|deliver\w*)\b/i, ['refund', 'latestOrder', 'revenue']],
   [/\b(?:sales|revenue|profit|money|grow\w*|conversion|orders? value|discounts?)\b/i, ['revenue', 'winBack', 'campaign']],
-  [/\b(?:journeys?|automations?)\b/i, ['cart', 'winBack', 'campaign']],
+  [/\b(?:journeys?|automations?)\b/i, ['pause', 'cart', 'winBack', 'campaign']],
 ]
 /** "What can you do?", which every kind of request answers. */
 const ASKS_WHAT_IT_DOES = /\bwhat (?:can|do|could) (?:you|da ?vinci)\b|\bhow (?:can|do) you help\b|\bwho are you\b|^help\W*$/i

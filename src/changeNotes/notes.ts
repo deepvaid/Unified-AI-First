@@ -51,6 +51,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     area: 'Platform',
   },
   {
+    id: 'davinci-marketing',
+    date: '2026-12-28',
+    title: 'Da Vinci pauses journeys, compares campaigns, drafts texts and tags contacts',
+    body: 'Say “Pause the welcome journey”, “Compare my last two campaigns”, “Draft a text message for my VIPs about the winter sale”, “Tag my VIPs as Holiday 2026” or “Export my lapsed buyers”. A card shows what will change and how many people it is about. Nothing happens until you press the button, and Undo takes it back. Sending stays with you, on the campaign’s own page. A tag put on in the demo company stays for the day.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'current-app-profile-menu-rows',
     date: '2026-12-28',
     title: 'The current app’s profile menu follows the account menu proposal',

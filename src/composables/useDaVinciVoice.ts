@@ -703,17 +703,21 @@ function buildVoiceChain(ctx: AudioContext, analyser: AnalyserNode): AudioNode {
 // ── Comm-link chime (session open/close earcons; pre-produced WAVs, played plain —
 // the voice chain would double-process them). Decoded AudioBuffers are reusable.
 const chimeBuffers = new Map<string, AudioBuffer>()
+/** The greeting comes after the chime: on a connection that stalls it waited for the chime's file, in silence. Past this it goes on without. */
+const CHIME_WAIT_MS = 1000
+async function loadChime(kind: 'open' | 'close', ctx: AudioContext): Promise<AudioBuffer | undefined> {
+  const resp = await fetch(`/davinci/chime-${kind}.wav`)
+  if (!resp.ok) return undefined
+  const buf = await ctx.decodeAudioData(await resp.arrayBuffer())
+  chimeBuffers.set(kind, buf)
+  return buf
+}
 async function playChime(kind: 'open' | 'close'): Promise<void> {
   if (!hasWindow || !(await tryUnlockAudio()) || !playCtx) return
   const ctx = playCtx
   try {
-    let buf = chimeBuffers.get(kind)
-    if (!buf) {
-      const resp = await fetch(`/davinci/chime-${kind}.wav`)
-      if (!resp.ok) return
-      buf = await ctx.decodeAudioData(await resp.arrayBuffer())
-      chimeBuffers.set(kind, buf)
-    }
+    const buf = chimeBuffers.get(kind) ?? (await Promise.race([loadChime(kind, ctx), new Promise<undefined>((r) => setTimeout(() => r(undefined), CHIME_WAIT_MS))]))
+    if (!buf) return
     const src = ctx.createBufferSource()
     src.buffer = buf
     const an = ctx.createAnalyser()

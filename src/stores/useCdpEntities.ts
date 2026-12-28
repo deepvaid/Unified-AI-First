@@ -335,35 +335,14 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   // ── Tags ─────────────────────────────────────────────────────────────────────
-  const tagRows = ref<CdpTag[]>([
-    { id: 1, name: 'VIP', count: 1250 },
-    { id: 2, name: 'Tradeshow_2026', count: 450 },
-    { id: 3, name: 'Abandoned_Cart', count: 3200 },
-    { id: 4, name: 'Holiday_Shopper', count: 15400 },
-    { id: 5, name: 'Webinar_Attendee', count: 850 },
-    { id: 6, name: 'Newsletter', count: 18432 },
-    { id: 7, name: 'Wholesale', count: 620 },
-    { id: 8, name: 'Trade_Account', count: 410 },
-    { id: 9, name: 'Loyalty_Member', count: 9840 },
-    { id: 10, name: 'Birthday_Club', count: 5210 },
-    { id: 11, name: 'Win_Back', count: 8912 },
-    { id: 12, name: 'High_Value', count: 1120 },
-    { id: 13, name: 'At_Risk', count: 2340 },
-    { id: 14, name: 'New_Subscriber', count: 4180 },
-    { id: 15, name: 'Repeat_Buyer', count: 7650 },
-    { id: 16, name: 'Store_Pickup', count: 3020 },
-    { id: 17, name: 'Online_Only', count: 11200 },
-    { id: 18, name: 'Referral_Source', count: 980 },
-    { id: 19, name: 'Survey_Respondent', count: 1740 },
-    { id: 20, name: 'Press_List', count: 130 },
-  ])
+  /** The tags the demo company's contacts come with. How many have each is counted. */
+  const tagRows = ref<CdpTag[]>(['VIP', 'Newsletter', 'E-Bike Owner', 'Commuter', 'Loyal', 'High Value', 'Sale Buyer', 'Referral', 'New', 'Re-engagement', 'Churned', 'Loyalty', 'Wholesale']
+    .map((name, i) => ({ id: i + 1, name, count: 0 })))
 
-  const tags = computed(() => (own.value
-    ? tagRows.value.map((tag) => ({ ...tag, count: mine.value.filter((c) => c.tags.includes(tag.name)).length }))
-    : tagRows.value))
-  /** In an account of someone's own the contacts carry the tag, so they follow a new name or a delete. */
-  function retagMine(from: string, to?: string): void {
-    if (!own.value) return
+  const tags = computed(() => tagRows.value.map((tag) => ({ ...tag, count: own.value ? mine.value.filter((c) => c.tags.includes(tag.name)).length : contacts.tagCounts.get(tag.name) ?? 0 })))
+  /** The contacts carry the tag, so they follow a new name or a delete. */
+  function retag(from: string, to?: string): void {
+    if (!own.value) return contacts.renameTag(from, to)
     for (const c of mine.value.filter((c) => c.tags.includes(from))) {
       contacts.updateContact(c.id, { tags: [...new Set(c.tags.flatMap((tag) => (tag !== from ? [tag] : to ? [to] : [])))] })
     }
@@ -380,13 +359,13 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     if (!tag) return
     const before = tag.name
     tag.name = name
-    retagMine(before, name)
+    retag(before, name)
   }
   function deleteTag(id: number): void {
     const ix = tagRows.value.findIndex(t => t.id === id)
     if (ix === -1) return
     const [gone] = tagRows.value.splice(ix, 1)
-    retagMine(gone!.name)
+    retag(gone!.name)
   }
 
   // ── Relational Tables ──────────────────────────────────────────────────────────
@@ -499,8 +478,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   const { nextId } = keepOwnRows('contact-setup', { lists: listRows, fields, defaultFields, tags: tagRows, tables, queries, secureLists }, () => ({ defaultFields: builtInFields() }))
-  // A tag typed on a contact, or brought by an import, is one of the account's tags too.
-  watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : []), (used) => {
+  // A tag typed on a contact, brought by an import, or put on many at once (here or in another tab), is one of the account's tags too.
+  watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : contacts.tagChanges.filter(({ account, tag }) => !account && contacts.tagCounts.has(tag)).map(({ tag }) => tag)), (used) => {
     for (const name of new Set(used)) if (!tagRows.value.some((tag) => tag.name === name)) addTag(name)
   }, { immediate: true })
 

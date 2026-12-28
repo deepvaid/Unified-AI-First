@@ -12,6 +12,7 @@ import { landingPrompts } from '@/davinci/followUps'
 import { followOn, inOwnDates, splitRequests } from '@/davinci/followOn'
 import { withoutInvented } from '@/davinci/jobs/ask'
 import { goodsAsked } from '@/davinci/jobs/goods'
+import { asksForWords } from '@/davinci/jobs/textMessage'
 import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
@@ -119,6 +120,7 @@ export function useDaVinciResponder() {
     // The widgets draw the demo company's figures: an account someone signed up for has none to draw yet.
     metrics: isNew.value ? [] : getAvailableMetrics(target.account.value),
     dashboardRange: target.dashboard.value?.filters.rangePreset,
+    isWaiting: intents.isWaiting,
   }))
 
   // ── 1. Guided flows ────────────────────────────────────────────────────────
@@ -131,7 +133,9 @@ export function useDaVinciResponder() {
     if (setupResponse) return { kind: 'setup', response: setupResponse }
 
     const engaged = onboarding.isEngagedFor(accountId)
-    const campaignResponse = engaged ? campaignOnboarding.handleText(text) : accountId && RESUMES_CAMPAIGN.test(text) && !isQuestion(text) ? campaignOnboarding.pickUp(accountId) : null
+    // "Resume the spring collection campaign" is about one that is there, and not about a brief that was left.
+    const campaignResponse = intents.resumesOneHere(text) ? null : engaged ? campaignOnboarding.handleText(text)
+      : accountId && RESUMES_CAMPAIGN.test(text) && !isQuestion(text) && (campaignOnboarding.hasBrief(accountId) || !intents.isSurelyJob(text)) ? campaignOnboarding.pickUp(accountId) : null
     if (campaignResponse) return { kind: 'campaign', response: campaignResponse }
 
     const notices = [setupOnboarding.consumePauseNotice(), campaignOnboarding.consumePauseNotice()].filter(
@@ -381,7 +385,7 @@ export function useDaVinciResponder() {
     if (replyPlan.lane === 'job' && !advisor) return fromIntentResult(intents.doJob(request))
     if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (advisor) {
-      const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal })
+      const advice = await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal, isJob: replyPlan.lane === 'job' })
       // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
       // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
       // skill: written out as something the rules still can't place, the advisor's own words stand.
@@ -391,8 +395,9 @@ export function useDaVinciResponder() {
       const said = [...last.filter(({ role }) => role === 'user').map((message) => message.text), text].join('\n')
       const own = advice.request ? intents.inOwnWords(withoutInvented(inOwnDates(advice.request, text), { said, talk, facts: contextBlock.value }, new Date()), text, talk) : null
       if (own && typeof own !== 'string') return fromIntentResult({ ...own, steps: replyPlan.steps })
-      const again = own ? planFor(named(own)) : null
-      if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request)) {
+      // Its words for a text held a promise nobody made: what was asked is drafted with the app's own, and the card says so.
+      const again = own && !(replyPlan.lane === 'job' && asksForWords(own)) ? planFor(named(own)) : null
+      if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request, true)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
       }

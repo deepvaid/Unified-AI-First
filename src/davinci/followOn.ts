@@ -7,6 +7,7 @@
 import { MONTH } from '../segments/describedDates.ts'
 import { jobAsked, withoutReason } from './jobs/ask.ts'
 import { goodsAsked, goodsFollowOn, isOneRequest, twoRequests } from './jobs/goods.ts'
+import { isMarketingAbout, marketingFollowOn, marketingParts } from './jobs/marketing.ts'
 import { shipAsked } from './jobs/ship.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
@@ -80,6 +81,8 @@ const AS_A_CHART = /^(?:(?:show|give|draw|put|make|can i (?:see|have)|i want)\b.
 const HER_LAST = /\b(?:her|his|their) (?:last|latest|newest|most recent) (?:one|order)\b/i
 export function followOn(text: string, about: string | null, isProduct?: (name: string) => boolean): string {
   if (!about || /^Coupon /.test(about)) return text
+  // "Pause it", "compare it with the last one", "make it say …": of the journey, the campaign or the text on the card.
+  if (isMarketingAbout(about)) return marketingFollowOn(text, about, new Date()) ?? text
   // "Hide it", "make it $45", "to Florida instead": of the product on the card.
   if (/“/.test(about) && goodsAsked(about)) return goodsFollowOn(text, about, isProduct) ?? text
   // "Refund it" after an order was looked up.
@@ -186,7 +189,7 @@ const TWO_FIGURES = new RegExp(`^(.*?\\b)(${FIGURE_NAME}) (?:and|&|plus) (?:the 
 /** Told together in one answer: what was sold, and in how many orders. */
 const TOGETHER = /^(?:revenue|sales|orders)$/i
 
-const NEXT_REQUEST = /\s*(?:,\s*)?\b(?:and|then|plus)\b(?: (?:also|then|please|can you|could you))*\s+(?=(?:show|create|make|build|draft|write|take|open|add|tell|give|send|run|set ?up|what|how|which|where|who|my|the)\b)/i
+const NEXT_REQUEST = /\s*(?:,\s*)?\b(?:and|then|plus)\b(?: (?:also|then|please|can you|could you))*\s+(?=(?:show|create|make|build|draft|write|take|open|add|tell|give|send|run|set ?up|pause|resume|compare|tag|untag|export|download|text (?:my|our|all|them)|what|how|which|where|who|my|the)\b)/i
 /** What the revenue card already shows. */
 const IN_REVENUE = /^(?:my |the )?(?:orders?|sales|revenue|average order value|aov|how many orders)\b/i
 
@@ -198,6 +201,8 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   // "Mark order 128874 as shipped and add tracking number 1Z…" is one request.
   const ship = shipAsked(text)
   if (ship && !ship.unclear && !ship.also) return { first: text, next: null }
+  const marketing = marketingParts(text, new Date(), (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
+  if (marketing) return marketing
   const jobs = twoRequests(text, (next) => !!jobAsked(next, new Date()))
   if (jobs) return jobs
   const whole = { first: text, next: null }

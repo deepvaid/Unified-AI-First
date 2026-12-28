@@ -47,7 +47,7 @@ test('revenue follow-ups need Commerce', () => {
   assert.deepEqual(revenueFollowUps(ctx({ metrics: SERVICE_ONLY_METRICS })), [])
 })
 
-const EVERYTHING = new Set<AskNeed>(['orders', 'refunds', 'shipping', 'drafts', 'products', 'catalog', 'stock', 'campaigns', 'segments', 'journeys'])
+const EVERYTHING = new Set<AskNeed>(['orders', 'refunds', 'shipping', 'drafts', 'products', 'catalog', 'stock', 'campaigns', 'segments', 'journeys', 'results', 'running', 'texts', 'export'])
 const PAGES: PageGroup[] = ['orders', 'products', 'contacts', 'marketing', 'dashboard', 'other']
 const TODAY = todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 })
 /** What answers each of them: its own skill, never the advisor's guess. */
@@ -56,6 +56,7 @@ const LANES: Record<string, string> = {
   'Draft a product description': 'product', 'Build a VIP customer segment': 'segment', 'Find customers who haven’t bought in 90 days': 'segment',
   'Run a campaign': 'campaign', 'Create an abandoned cart journey': 'journey', 'Create a win-back journey': 'journey', 'What needs my attention today?': 'today', 'Show me around': 'tour',
   'Change a price': 'set-price', 'Move some stock': 'move-stock', 'Make a draft order': 'new-draft',
+  'Compare my last two campaigns': 'compare-campaigns', 'Pause a journey': 'pause-campaign', 'Draft a text message for my VIPs': 'new-text', 'Export my lapsed buyers': 'export-contacts',
 }
 function answeredBy(text: string, onDashboard: boolean): string {
   const route = routePrompt(text, ctx({ onDashboard }))
@@ -115,7 +116,10 @@ test('after an advisor’s answer: what fits the question, never the question ag
   assert.deepEqual(after('What are my top selling products?'), ['Which products are running low?', 'Change a price', 'Draft a product description'])
   assert.deepEqual(after('Should I lower my prices?'), ['Change a price', 'Which products are running low?', 'How’s revenue this week?'])
   assert.deepEqual(after('What needs my attention today?'), ['Mark an order as shipped', 'Where is my latest order?', 'How’s revenue this week?'])
-  assert.deepEqual(after('How did my last campaign perform?'), ['Run a campaign', 'Build a VIP customer segment', 'Create an abandoned cart journey'])
+  assert.deepEqual(after('How did my last campaign perform?'), ['Compare my last two campaigns', 'Run a campaign', 'Build a VIP customer segment'])
+  assert.deepEqual(after('Which journeys do I have?'), ['Pause a journey', 'Create an abandoned cart journey', 'Create a win-back journey'])
+  // One campaign has nothing to stand beside; without running journeys there is none to pause.
+  assert.deepEqual(after('How did my last campaign perform?', new Set(['campaigns', 'segments', 'journeys'])), ['Run a campaign', 'Build a VIP customer segment', 'Create an abandoned cart journey'])
   assert.deepEqual(after('Tell me a joke'), ['How’s revenue this week?', 'What needs my attention today?', 'Show me around'])
   assert.deepEqual(after('Tell me a joke', new Set()), ['Show me around'])
   assert.deepEqual(after('What needs my attention?', new Set()), ['Show me around'])

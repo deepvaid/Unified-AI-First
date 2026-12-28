@@ -6,7 +6,10 @@ import { pageGroupOf, startSuggestions, type AskCan, type AskNeed } from '@/davi
 import type { RouteContext } from '@/davinci/promptRouting'
 import type { TodayRow } from '@/davinci/today'
 import { routeAccess } from '@/router/access'
+import { hasResults } from '@/marketing/campaignRules'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useCampaignsStore } from '@/stores/useCampaigns'
+import { usePlgStore } from '@/stores/usePlg'
 import { useRbacStore } from '@/stores/useRbac'
 
 /**
@@ -20,6 +23,7 @@ export function useDaVinciAsks() {
   const accountId = () => String(route.params.accountId ?? accounts.activeId)
   const records = useAccountRecords(accountId)
   const rbac = useRbacStore()
+  const campaigns = useCampaignsStore()
   const today = useDaVinciToday()
 
   const can = computed<AskCan>(() => {
@@ -40,6 +44,11 @@ export function useDaVinciAsks() {
       campaigns: opens('CreateCampaign'),
       segments: records.contacts.value.length > 0 && opens('Segments'),
       journeys: opens('CreateJourney'),
+      results: permissions.has('marketing.campaigns.view') && campaigns.campaigns.filter(hasResults).length > 1,
+      running: permissions.has('marketing.journeys.manage') && campaigns.journeys.some(({ status }) => status === 'Active'),
+      // My VIPs and my lapsed buyers are segments the demo company has.
+      texts: !records.own.value && permissions.has('marketing.campaigns.create') && usePlgStore().entitlements.sms,
+      export: !records.own.value && permissions.has('marketing.audience.view'),
     }
     return new Set((Object.keys(has) as AskNeed[]).filter((need) => has[need]))
   })
