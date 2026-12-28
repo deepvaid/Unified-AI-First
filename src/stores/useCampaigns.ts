@@ -282,14 +282,14 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       catchUp()
     },
   })
+  const sendTimes = ({ scheduleDate: date, scheduleTime: time, scheduleMethod, splitGroups }: CampaignDraftInput) =>
+    // Sent now, every split group goes out at once.
+    ({ date, time, groups: scheduleMethod === 'send_now' ? undefined : splitGroups })
   /** Brings the campaigns made here to where they stand now. The samples, which have no configuration, stay as written. */
   function catchUp(now: Date = new Date()): void {
     for (const campaign of campaigns.value) {
       if (!campaign.config) continue
-      const { scheduleDate: date, scheduleTime: time, scheduleMethod, splitGroups } = campaign.config
-      // Sent now, every split group goes out at once.
-      const groups = scheduleMethod === 'send_now' ? undefined : splitGroups
-      const step = sendProgress(campaign, { date, time, groups }, now)
+      const step = sendProgress(campaign, sendTimes(campaign.config), now)
       if (step) Object.assign(campaign, step)
     }
   }
@@ -344,6 +344,16 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   function pauseCampaign(id: number) {
     const campaign = getCampaign(id)
     if (campaign && isWaiting(campaign.status)) backToDraft(campaign)
+  }
+
+  /** Puts a campaign that was just paused back in line, for the time it had. False when it has changed since, or that time has passed. */
+  function resumeCampaign(id: number, was: Pick<Campaign, 'status' | 'sentDate'>): boolean {
+    const campaign = getCampaign(id)
+    if (!campaign || campaign.status !== 'Draft' || !isWaiting(was.status) || (was.sentDate && was.sentDate < localDateKey(new Date()))) return false
+    // Its time came while it was paused: put back in line, it would go out at once.
+    if (campaign.config && sendProgress({ status: was.status }, sendTimes(campaign.config), new Date())) return false
+    Object.assign(campaign, { status: was.status, sentDate: was.sentDate })
+    return true
   }
 
   /** The campaigns that send one of these contents. */
@@ -555,7 +565,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   }
 
   return {
-    campaigns, sampleCampaigns, createCampaign, updateCampaignDraft, pauseCampaign, campaignsWithContent, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
+    campaigns, sampleCampaigns, createCampaign, updateCampaignDraft, pauseCampaign, resumeCampaign, campaignsWithContent, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
     journeys, journeyFlows, getFlow, createJourney, setJourneyStatus,
     saveJourneyFlow, duplicateJourney, deleteJourney,
   }

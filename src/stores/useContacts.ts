@@ -15,6 +15,7 @@ import type { Segment } from '@/segments/model'
 import { canGetText, contactsInOwnSegment, type OwnContact } from '@/segments/ownCount'
 import { isSampleSegment, seedSegments } from '@/segments/seeds'
 import { noteDeleted, readLastDeleted, readSegments, writeSegments } from '@/segments/storage'
+import { isTagChanges, packIds, unpackIds, type TagChange } from '@/segments/tagChanges'
 
 // ── Seeded random for deterministic mock data ──────────────────────────────────
 function seededRandom(seed: number) {
@@ -295,6 +296,31 @@ export const useContactsStore = defineStore('contacts', () => {
     if (membersHere().some((c) => ids.includes(c.id))) keptMembers.value = { ...keptMembers.value, [accounts.activeId]: membersHere().filter((c) => !ids.includes(c.id)) }
   }
 
+  // Tags put on many contacts at once (`tagContacts`), or taken off. The demo company's contacts are made again on every load:
+  // what was changed today is put on them again.
+  const today = () => localDateKey(new Date())
+  const tagSlot = slotAt('mp.contacts.tag-changes.v1', browserStorage(), isTagChanges)
+  const keptToday = (saved: TagChange[] | null) => (saved ?? []).filter(({ day }) => day === today())
+  const tagChanges = ref<TagChange[]>(keptToday(tagSlot.load()))
+  function applyTags(changes: readonly TagChange[], forward = true): void {
+    const demo = changes.filter(({ account }) => !account)
+    if (!demo.length) return
+    const byId = new Map(contacts.value.map((contact) => [contact.id, contact]))
+    for (const { tag, on, who } of forward ? demo : [...demo].reverse()) {
+      for (const id of unpackIds(who)) setTag(byId.get(id), tag, on === forward)
+    }
+  }
+  function setTag(contact: Contact | undefined, tag: string, on: boolean): void {
+    if (!contact || contact.tags.includes(tag) === on) return
+    contact.tags = on ? [...contact.tags, tag] : contact.tags.filter((own) => own !== tag)
+  }
+  applyTags(tagChanges.value)
+  keepInBrowser(tagSlot, () => tagChanges.value, (saved) => {
+    applyTags(tagChanges.value, false)
+    tagChanges.value = keptToday(saved)
+    applyTags(tagChanges.value)
+  })
+
   /** The account's members as they were left: the samples, and those who joined at the till, newest first. */
   function showMembers(): void {
     const kept = new Map(membersHere().map((c) => [c.id, copyOf(c)]))
@@ -302,6 +328,7 @@ export const useContactsStore = defineStore('contacts', () => {
     const joined = [...kept.values()].filter((c) => !sampleMembers.some((sample) => sample.id === c.id)).sort((x, y) => y.id - x.id)
     const counted = (members: Contact[]) => members.map((c) => withStoreOrders(c, 1))
     contacts.value = [...counted(joined), ...contacts.value.filter((c) => !c.loyalty), ...counted(samples)]
+    applyTags(tagChanges.value)
   }
   if (membersHere().length) showMembers()
   // At once, before Maropay swaps the account's store orders: a contact they make then gets an id no member here has.
@@ -363,6 +390,8 @@ export const useContactsStore = defineStore('contacts', () => {
   const inSegment = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>) => contactsInOwnSegment(segment, ownPeople.value, localDateKey(new Date()))
   /** How many contacts of the account on screen a segment holds, counted one by one: for an account someone signed up for. */
   const sizeHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number => inSegment(segment).length
+  /** Which ones, by their number. */
+  const idsHere = (segment: Pick<Segment, 'matchLogic' | 'rules' | 'nextGen'>): number[] => (inSegment(segment) as Array<OwnContact & { id: number }>).map(({ id }) => id)
   /** How many of them would get a text sent to this segment or list, by its name, or to all contacts. */
   function textsHere(audience: string): number {
     const segment = segmentRows.value.find((s) => s.name === audience)
@@ -806,6 +835,41 @@ export const useContactsStore = defineStore('contacts', () => {
     keepOwn(contact)
   }
 
+  /** Puts a tag on these contacts, or takes it off. What it really changed, so that it can be taken back; null when nothing was. */
+  function tagContacts(ids: readonly number[], tag: string, on: boolean, isNew = false): TagChange | null {
+    const wanted = new Set(ids)
+    const changed = contacts.value.filter((contact) => wanted.has(contact.id) && contact.tags.includes(tag) !== on)
+    if (!changed.length) return null
+    for (const contact of changed) {
+      setTag(contact, tag, on)
+      keepOwn(contact)
+    }
+    const change: TagChange = {
+      id: `${Date.now().toString(36)}-${tagChanges.value.length}`, account: accounts.signedUp ? accounts.activeId : '', tag, on, day: today(),
+      who: packIds(changed.map(({ id }) => id)), count: changed.length, ...(isNew ? { isNew: true as const } : {}),
+    }
+    tagChanges.value = [...keptToday(tagChanges.value), change]
+    return change
+  }
+  /** Takes such a change back, from the contacts it changed and no other. False when it was taken back already, or its day is over. */
+  function takeBackTags(changeId: string): boolean {
+    const change = tagChanges.value.find(({ id, account }) => id === changeId && account === (accounts.signedUp ? accounts.activeId : ''))
+    if (!change) return false
+    const wanted = new Set(unpackIds(change.who))
+    for (const contact of contacts.value.filter(({ id }) => wanted.has(id))) {
+      setTag(contact, change.tag, !change.on)
+      keepOwn(contact)
+    }
+    tagChanges.value = tagChanges.value.filter(({ id }) => id !== changeId)
+    return true
+  }
+  /** What today's changes add to, or take from, the number of contacts each tag of the demo company has. */
+  const tagsAdded = computed(() => {
+    const added = new Map<string, number>()
+    for (const { account, tag, on, count } of tagChanges.value) if (!account) added.set(tag, (added.get(tag) ?? 0) + (on ? count : -count))
+    return added
+  })
+
   // ── Segment mutations ────────────────────────────────────────────────────────
   function addSegment(input: Omit<Segment, 'id' | 'lastCalc'>): Segment {
     const deleted = accounts.signedUp ? readLastDeleted(browserStorage(), accounts.activeId) : 0
@@ -843,6 +907,7 @@ export const useContactsStore = defineStore('contacts', () => {
     takeBackLoyalty,
     segments,
     sizeHere,
+    idsHere,
     textsHere,
     lists,
     getContactById,
@@ -855,6 +920,10 @@ export const useContactsStore = defineStore('contacts', () => {
     deleteContacts,
     forgetAccount,
     addContactTags,
+    tagContacts,
+    takeBackTags,
+    tagChanges,
+    tagsAdded,
     addSegment,
     updateSegment,
     deleteSegment,

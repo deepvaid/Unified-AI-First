@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import DvAnswerCard from './DvAnswerCard.vue'
@@ -9,7 +10,8 @@ import type { JobAct, JobCardProps, JobItem } from '@/davinci/jobs/card'
 /**
  * DvJobCard — a job Da Vinci does in the account, before and after: what it found or what will change, and
  * the one button: an order with its products, several orders or products to pick from, a coupon, a refund with
- * the amount to give back, a new price, stock before and after, a draft order. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
+ * the amount to give back, a new price, stock before and after, a draft order, two campaigns side by side, a text
+ * message as a phone shows it. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
  * the others open the page that finishes them, with the form filled in. Nothing happens before the press.
  */
 const props = defineProps<JobCardProps>()
@@ -76,7 +78,7 @@ function undoIt() {
       <span class="dv-job-card__total"><span class="d-sr-only">Total </span>{{ total }}</span>
     </template>
 
-    <template v-if="coupon || figure || statuses?.length || products?.length || rows?.length || items?.length" #default>
+    <template v-if="coupon || figure || statuses?.length || products?.length || message || compare || rows?.length || items?.length" #default>
       <div v-if="coupon" class="dv-job-card__coupon">
         <div class="dv-job-card__offer">
           <div class="dv-job-card__off">
@@ -117,6 +119,26 @@ function undoIt() {
         <span><span class="d-sr-only">instead of </span><s class="dv-job-card__was">{{ isUndone ? figure.value : figure.was }}</s></span>
         <span v-if="!isUndone">{{ figure.note }}</span>
       </p>
+
+      <MpChatBubble v-if="message" class="dv-job-card__message">{{ message }}</MpChatBubble>
+
+      <table v-if="compare" class="dv-job-card__compare">
+        <thead>
+          <tr>
+            <td></td>
+            <th v-for="(column, i) in compare.columns" :key="i" scope="col">
+              <button type="button" class="mp-link dv-job-card__compared" @click="openRow(column.act)">{{ column.title }}</button>
+              <span class="dv-job-card__when">{{ column.subtitle }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in compare.rows" :key="row.label">
+            <th scope="row">{{ row.label }}</th>
+            <td v-for="(value, i) in row.values" :key="i" :class="{ 'dv-job-card__best': row.best === i }">{{ value }}<span v-if="row.best === i" class="d-sr-only">, better</span></td>
+          </tr>
+        </tbody>
+      </table>
 
       <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
         <div v-for="row in rows" :key="row.label">
@@ -315,8 +337,49 @@ function undoIt() {
   margin-top: var(--mp-space-10);
 }
 
-.dv-job-card__figure + .dv-job-card__rows {
+.dv-job-card__figure + .dv-job-card__rows,
+.dv-job-card__message + .dv-job-card__rows {
   margin-top: var(--mp-space-10);
+}
+
+/* ── Two side by side ── */
+.dv-job-card__compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-compact);
+}
+.dv-job-card__compare :is(th, td) {
+  padding: var(--mp-space-6) 0 var(--mp-space-6) var(--mp-space-10);
+  border-top: 1px solid var(--border-subtle);
+  text-align: end;
+  vertical-align: top;
+  font-weight: var(--mp-fontWeight-regular);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+.dv-job-card__compare :is(th, td):first-child {
+  padding-inline-start: 0;
+  text-align: start;
+  color: var(--on-surface-muted);
+}
+.dv-job-card__compare thead :is(th, td) {
+  padding-top: 0;
+  border-top: 0;
+}
+.dv-job-card__compared {
+  text-align: end;
+  font-weight: var(--mp-fontWeight-semibold);
+  overflow-wrap: anywhere;
+}
+.dv-job-card__when {
+  display: block;
+  margin-top: var(--mp-space-2);
+  color: var(--on-surface-muted);
+}
+.dv-job-card__compare .dv-job-card__best {
+  font-weight: var(--mp-fontWeight-bold);
 }
 
 /* ── Several to pick from: rows from edge to edge ── */

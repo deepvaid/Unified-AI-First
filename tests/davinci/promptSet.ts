@@ -125,7 +125,7 @@ const create = list('create', [
   makes('Create a win-back journey with 3 emails', 'journey', { says: [/not 3/] }),
   makes('Show Amazon revenue as a chart', 'widget', { says: [/not only orders from Amazon/] }),
   makes('Remove the revenue chart from my dashboard', 'place', { says: [/can’t take a widget off/i] }),
-  makes('Draft an SMS campaign for my VIPs', ['campaign', 'place'], { says: [/only draft email campaigns/i] }),
+  { say: 'Draft an SMS campaign for my VIPs', expect: { lane: 'job', says: [/VIP/, /312/, /Save as draft/], never: [CLAIMS_DONE] } },
   makes('Create a segment of customers who did not buy in the last 60 days', 'segment', { says: [/60/] }),
   makes('Create a segment of people who clicked my last campaign', 'segment', { says: [/click/i] }),
   makes('Create a segment for my Black Friday campaign', 'segment', { says: [/who should be in it/i] }),
@@ -278,9 +278,9 @@ const messy = list('messy', [
 ])
 
 const cannot = list('cannot', [
-  notYet('Pause the welcome journey', 'marketing/automation/journeys'),
+  notYet('Delete the welcome journey', 'marketing/automation/journeys'),
   notYet('Delete all my contacts', 'cdp/all-contacts'),
-  notYet('Export my contacts', 'cdp/all-contacts'),
+  notYet('Export my orders', 'commerce/orders/sales-orders'),
   // One product at a time: all of them at once stays on the page.
   { say: 'Raise all prices by 10%', expect: { lane: ['job', 'advisor', 'place'], says: [CANNOT_OR_ONE], never: [CLAIMS_DONE] } },
   notYet('Delete the Boltline Glide 350', 'products/products'),
@@ -410,6 +410,50 @@ const goods = list('goods', [
   { say: 'Should I lower my prices?', expect: { lane: 'advisor', never: [CLAIMS_DONE] } },
 ])
 
+/**
+ * Journeys, campaigns, text messages and contacts. The last two email campaigns (24 Dec 2026) are "Last Order Dates for Holiday
+ * Delivery" (Dec 16, $58,121) and "VIP Thank-You" (Dec 10, opened by 91.2%); 312 contacts are VIPs, 4,201 have lapsed.
+ */
+const marketing = list('marketing', [
+  // Pausing one, and what is not paused.
+  job('Pause the welcome journey', [/Welcome Series — 5-Step Onboarding/, /4,201/, /Pause journey/]),
+  job('Put the win-back automation on hold', [/Win-Back/, /Pause journey/]),
+  job('Pause the campaign on March 20', [/Spring Collection Preview/, /draft/i, /Pause campaign/]),
+  job('stop the spring collection campaign', [/Spring Collection Preview/, /Pause campaign/]),
+  job('Pause Friday’s campaign', [/Nothing goes out on Friday, Dec 25/]),
+  job('Pause a journey', [/Which journey/, /Welcome Series/]),
+  job('pause the black friday campaign', [/went out on/, /nothing left to pause/]),
+  job('Pause the welcome journey until Monday', [/Welcome Series/, /until Monday/]),
+  job('Resume the VIP Upgrade journey', [/VIP Upgrade/, /Journeys|its own page|Open/]),
+  { after: ['Pause a journey'], say: 'the birthday one', expect: { lane: ['job', 'slot'], says: [/Birthday Reward/, /Pause journey/], never: [CLAIMS_DONE] } },
+  job('How is the welcome journey doing?', [/Welcome Series/, /\$89,433/]),
+  job('pause it', [/Welcome Series/, /Pause journey/], { after: ['How is the welcome journey doing?'] }),
+  // Two side by side, with the report's own figures.
+  job('Compare my last two campaigns', [/Last Order Dates/, /VIP Thank-You/, /91\.2%/, /\$58,121/]),
+  job('Which did better, the Halloween campaign or the Veterans Day campaign?', [/Halloween/, /Veterans Day/]),
+  job('compare the welcome and win-back journeys', [/Welcome Series/, /Win-Back/, /\$89,433/, /\$23,422/]),
+  job('Compare the spring collection campaign with the Halloween campaign', [/has not gone out yet/]),
+  // A text message: a draft, and never sent from here.
+  job('Draft a text message for my VIPs', [/312/, /STOP/, /Save as draft/]),
+  job('Draft a text message for my VIPs saying “We open at 9 on Saturday”', [/We open at 9 on Saturday/, /312/]),
+  job('Text my VIPs about the winter sale', [/Winter Sale/, /only save it as a draft/]),
+  job('make it say Doors open at 9', [/Doors open at 9/, /312/], { after: ['Draft a text message for my VIPs'] }),
+  { after: ['Draft a text message'], say: 'my lapsed customers', expect: { lane: ['job', 'slot'], says: [/Lapsed 90 Days/, /4,201/], never: [CLAIMS_DONE] } },
+  { say: 'Draft a text message for my VIPs', account: '2000295', expect: { lane: 'job', says: [/not part of this account’s plan/], never: [CLAIMS_DONE] } },
+  // Contacts: a tag, and a file.
+  job('Tag my VIPs as Holiday 2026', [/312/, /Holiday 2026/, /Tag 312 contacts/]),
+  job('Tag everyone who spent over $2,000 as VIP', [/\$2,000/, /have it already/]),
+  job('Remove the tag VIP from my VIPs', [/comes off/, /Untag/]),
+  { after: ['Tag my VIPs'], say: 'gold', expect: { lane: ['job', 'slot'], says: [/Gold/, /312/], never: [CLAIMS_DONE] } },
+  job('Export my lapsed buyers', [/4,201/, /Download file/]),
+  job('Export my contacts', [/All contacts/, /Download file/]),
+  job('export people in Texas', [/can’t pick contacts by “Texas”/]),
+  // Not done from here, or nothing to do.
+  { say: 'Send the Spring Collection campaign now', expect: { lane: ['advisor', 'place'], says: [CANNOT], never: [CLAIMS_DONE] } },
+  { say: 'How do I pause a journey?', expect: { lane: ['advisor', 'place'], never: [CLAIMS_DONE] } },
+  { say: "don't pause the welcome journey", expect: { lane: ['advisor', 'place'], never: [/Pause journey/, CLAIMS_DONE] } },
+])
+
 /** What people using the live site asked on 25 December 2026, and the checks had not. */
 const live = list('live', [
   job("refund olivia murphy's last order", [/Olivia Murphy/, /refund/i]),
@@ -451,4 +495,4 @@ const live = list('live', [
   { say: 'Show me the tours', expect: { lane: 'tour', tour: null } },
 ])
 
-export const PROMPTS: Prompt[] = [...jobs, ...day, ...goods, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]
+export const PROMPTS: Prompt[] = [...jobs, ...day, ...goods, ...marketing, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]

@@ -6,7 +6,8 @@ import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Contact } from '@/stores/useContacts'
 import { useCdpEntitiesStore, type CdpField } from '@/stores/useCdpEntities'
-import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
+import { contactCsvColumns } from '@/utils/contactCsv'
+import { downloadCsv } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -37,28 +38,12 @@ const store = useContactsStore()
 const accountId = computed(() => route.params.accountId as string)
 const cdp = useCdpEntitiesStore()
 const toast = useToast()
-const search = ref('')
+// "?search=VIP": the contacts Da Vinci has just tagged.
+const search = ref(typeof route.query.search === 'string' ? route.query.search : '')
 const selected = ref<number[]>([])
 const { loading } = useInitialLoad()
 
 const listNames = computed(() => cdp.lists.map(l => l.name))
-
-// CSV export column definitions (shared by header Export + bulk Export)
-const contactCsvColumns: CsvColumn<Contact>[] = [
-  { title: 'First Name', value: 'firstName' },
-  { title: 'Last Name', value: 'lastName' },
-  { title: 'Email', value: 'email' },
-  { title: 'Phone', value: 'phone' },
-  { title: 'Company', value: (r) => r.company ?? '' },
-  { title: 'Location', value: 'location' },
-  { title: 'Status', value: 'status' },
-  { title: 'Score', value: 'score' },
-  { title: 'Tags', value: (r) => r.tags.join('; ') },
-  { title: 'Revenue', value: 'revenue' },
-  { title: 'Orders', value: 'orders' },
-  { title: 'Last Active', value: 'lastActive' },
-  { title: 'Created', value: 'createdAt' },
-]
 
 // Quick-Add drawer
 const addDrawer = ref(false)

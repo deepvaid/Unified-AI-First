@@ -119,6 +119,7 @@ export function useDaVinciResponder() {
     // The widgets draw the demo company's figures: an account someone signed up for has none to draw yet.
     metrics: isNew.value ? [] : getAvailableMetrics(target.account.value),
     dashboardRange: target.dashboard.value?.filters.rangePreset,
+    isWaiting: intents.isWaiting,
   }))
 
   // ── 1. Guided flows ────────────────────────────────────────────────────────

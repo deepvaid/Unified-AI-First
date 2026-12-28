@@ -267,16 +267,26 @@ const PAGE_OF_JOB: Partial<Record<JobId, [route: string, place: string]>> = {
   'move-stock': ['Inventory', 'products/inventory'],
   'change-stock': ['Inventory', 'products/inventory'],
   'new-draft': ['DraftOrders', 'commerce/orders/draft-orders'],
+  'pause-campaign': ['EmailCampaigns', 'marketing/campaigns/email-campaigns'],
+  'resume-campaign': ['EmailCampaigns', 'marketing/campaigns/email-campaigns'],
+  'find-campaign': ['EmailCampaigns', 'marketing/campaigns/email-campaigns'],
+  'compare-campaigns': ['CampaignReports', 'analytics/campaign-reports'],
+  'new-text': ['SmsCampaigns', 'marketing/campaigns/sms-campaigns'],
+  'tag-contacts': ['AllContacts', 'cdp/all-contacts'],
+  'export-contacts': ['AllContacts', 'cdp/all-contacts'],
 }
 
 /** What Da Vinci can't do in an account that does not have the page of the job. Without one, it is about orders. */
 const CANNOT: Partial<Record<JobId, string>> = {
   'new-coupon': 'make coupons', 'low-stock': 'look at stock', 'set-price': 'change prices', 'set-shown': 'show or hide products',
   'find-product': 'look up products', 'move-stock': 'move stock', 'change-stock': 'change stock', 'new-draft': 'make orders',
+  'pause-campaign': 'pause campaigns or journeys', 'resume-campaign': 'work on campaigns or journeys', 'find-campaign': 'look up campaigns or journeys', 'compare-campaigns': 'compare campaigns',
+  'new-text': 'write text messages', 'tag-contacts': 'tag contacts', 'export-contacts': 'export contacts',
 }
 /** The page a card's button works for: closed, or not in the plan by now, the button does nothing. */
 const PAGE_OF_ACT: Partial<Record<JobAct['kind'], string>> = {
   'new-coupon': 'Coupons', 'edit-product': 'Products', 'move-stock': 'Inventory', 'change-stock': 'Inventory', 'new-draft': 'DraftOrders', 'ship-orders': 'SalesOrders',
+  'pause-campaigns': 'EmailCampaigns', 'new-text': 'SmsCampaigns', 'tag-contacts': 'AllContacts', 'export-contacts': 'AllContacts',
 }
 
 export function useDaVinciIntents() {
@@ -305,7 +315,7 @@ export function useDaVinciIntents() {
     if (refusal('CreateCampaign')) return placeAnswer(['marketing/campaigns/email-campaigns'])
     // The brief is an email's. A text message used to come back as an email campaign without a word.
     if (isTextCampaign(audienceHint)) {
-      return placeAnswer(['marketing/campaigns/sms-campaigns'], 'I can only draft email campaigns so far, so a text message starts on its own page.')
+      return placeAnswer(['marketing/campaigns/sms-campaigns'], 'I can draft emails and text messages, but no push or WhatsApp messages yet.')
     }
     const accountId = String(router.currentRoute.value.params.accountId ?? '2000290')
     const response = campaignOnboarding.requestCampaign(accountId, audienceHint)
@@ -1480,6 +1490,7 @@ export function useDaVinciIntents() {
     forAdvisor,
     isSurelyJob,
     isProduct: jobs.isProduct,
+    isWaiting: jobs.isWaiting,
     withNames: jobs.withNames,
     inOwnWords: jobs.inOwnWords,
     placeAnswer,

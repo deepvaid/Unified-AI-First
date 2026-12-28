@@ -47,6 +47,13 @@ const STATES = {
     await greeted(page, problems)
     if (!(await shown(page, /Listening/))) problems.push('does not show that it listens')
   },
+  // The connection stalls on the small sound that opens the conversation: the greeting used to wait for it, however long.
+  'the opening chime hangs': async (page, problems) => {
+    await page.route('**/davinci/chime-open.wav', async (route) => { await new Promise((r) => setTimeout(r, 12_000)); await route.continue().catch(() => {}) })
+    await visit(page, pathFor.voice())
+    if ((await until(page, heard, 4000)) === null) problems.push('the greeting waits for the chime')
+    if ((await until(page, listening, 8000)) === null) problems.push('does not listen after the greeting')
+  },
   'a spoken question': async (page, problems) => {
     await greeted(page, problems)
     page.behave({ seconds: 1 })

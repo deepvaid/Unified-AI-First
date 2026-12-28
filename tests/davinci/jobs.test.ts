@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { answerJob, dayToCome, jobAsked, orderNamed } from '../../src/davinci/jobs/ask.ts'
+import { answerJob, jobAsked, orderNamed } from '../../src/davinci/jobs/ask.ts'
+import { dayToCome } from '../../src/davinci/jobs/when.ts'
 import type { ShipAsk } from '../../src/davinci/jobs/ship.ts'
 
 const NOW = new Date(2026, 11, 24, 15) // a Thursday

@@ -17,8 +17,7 @@ import { useSmsStore, type SmsCampaign } from '@/stores/useSms'
 import { usePlgStore } from '@/stores/usePlg'
 import { useToast } from '@/composables/useToast'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useContactsStore } from '@/stores/useContacts'
-import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useTextAudiences } from '@/composables/useTextAudiences'
 import { isEditable, isWaiting, PAST_SEND, reachText, smsCampaignGaps } from '@/marketing/campaignRules'
 import { smsSize, smsText } from '@/marketing/smsLength'
 import { localDateKey } from '@/utils/localDate'
@@ -68,22 +67,16 @@ const previewText = computed(() => textOf(message.value.trim() || 'Your message 
 
 // ── Compliance ────────────────────────────────────────────────────────────────
 const optOutConfirmed = ref(false)
-const contacts = useContactsStore()
-const audiences = computed(() => signedUp
-  ? [...new Set(['All contacts', ...contacts.segments.map(s => s.name), ...contacts.lists.map(l => l.name)])]
-  : ['SMS Opted-In', 'SMS Marketing List', 'All contacts'])
+// Lists and segments with their sizes, the same for a draft Da Vinci made (src/composables/useTextAudiences.ts).
+const offered = useTextAudiences(() => accountId.value)
+const audiences = computed(() => offered.value.map(({ name }) => name))
 const audience = ref(audiences.value[0]!)
 const scheduleType = ref<'now' | 'scheduled'>('now')
 const scheduleDate = ref('')
 const scheduleTime = ref('09:00')
 
-const { contacts: accountContacts } = useAccountRecords(accountId)
 /** How many contacts the audience holds: in an account someone signed up for, those a text can be sent to. */
-const audienceSize = computed(() => signedUp
-  ? contacts.textsHere(audience.value)
-  : contacts.segments.find(s => s.name === audience.value)?.count
-    ?? contacts.lists.find(l => l.name === audience.value)?.subscribers
-    ?? accountContacts.value.length)
+const audienceSize = computed(() => offered.value.find(({ name }) => name === audience.value)?.count ?? 0)
 
 // ── Validity ──────────────────────────────────────────────────────────────────
 // One list of what is missing, for the steps and the final button (src/marketing/campaignRules.ts).
@@ -226,7 +219,7 @@ onMounted(() => {
   message.value = existing.message ?? existing.messagePreview
   fromNumber.value = existing.fromNumber ?? '+61481074914'
   // A list or segment that was deleted reads as not chosen.
-  audience.value = signedUp && !audiences.value.includes(existing.audience) ? '' : existing.audience
+  audience.value = audiences.value.includes(existing.audience) ? existing.audience : ''
   optOutConfirmed.value = existing.optOutConfirmed ?? false
   scheduleType.value = existing.scheduleType ?? 'now'
   scheduleDate.value = existing.scheduleDate ?? ''

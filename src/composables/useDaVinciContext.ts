@@ -14,7 +14,7 @@ import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { LOW_STOCK_THRESHOLD, lowOnStock } from '@/davinci/today'
 import { averageRate, clickRate, openRate } from '@/marketing/campaignRates'
-import { hasResults } from '@/marketing/campaignRules'
+import { hasResults, isWaiting } from '@/marketing/campaignRules'
 
 // Compact live-workspace context for the Gemini brain — the grounding block the
 // Amboras audit called out (docs/davinci-amboras-audit-2026-07.md, P0-3), extended
@@ -120,11 +120,15 @@ export function useDaVinciContext() {
       }
     }
 
+    const scheduled = campaigns.campaigns.filter(({ status }) => isWaiting(status)).sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))
+    if (scheduled.length) lines.push(`Scheduled campaigns: ${count(scheduled.length)} (${scheduled.slice(0, 4).map(({ name, sentDate }) => `"${name}"${sentDate ? ` on ${sentDate}` : ''}`).join(', ')})`)
+
     const activeJourneys = campaigns.journeys.filter((journey) => journey.status === 'Active')
+    const pausedJourneys = campaigns.journeys.filter((journey) => journey.status === 'Paused')
     lines.push(
       `Journeys: ${count(activeJourneys.length)} active of ${count(campaigns.journeys.length)}${
         activeJourneys.length ? ` (${activeJourneys.slice(0, 3).map((journey) => journey.name).join(', ')})` : ''
-      }`,
+      }${pausedJourneys.length ? `; paused: ${pausedJourneys.slice(0, 3).map((journey) => journey.name).join(', ')}` : ''}`,
     )
 
     lines.push(domain)
@@ -140,7 +144,7 @@ export function useDaVinciContext() {
     // The dashboards show these to whoever may open a dashboard.
     { line: /^(?:Revenue|Top sellers)/, what: 'store revenue', shown: () => shop() && (may('commerce.orders.view') || may('platform.dashboards.view')) },
     { line: /^Contacts/, what: 'contacts', shown: () => may('marketing.audience.view') },
-    { line: /^(?:Last campaign|Campaign average|Sending domain)/, what: 'campaigns', shown: () => may('marketing.campaigns.view') },
+    { line: /^(?:Last campaign|Campaign average|Scheduled campaigns|Sending domain)/, what: 'campaigns', shown: () => may('marketing.campaigns.view') },
     { line: /^Journeys/, what: 'journeys', shown: () => may('marketing.journeys.view') },
   ]
   const mayTell = (line: string) => !HIDES.some((part) => part.line.test(line) && !part.shown())

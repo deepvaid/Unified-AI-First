@@ -360,7 +360,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
 
   const tags = computed(() => (own.value
     ? tagRows.value.map((tag) => ({ ...tag, count: mine.value.filter((c) => c.tags.includes(tag.name)).length }))
-    : tagRows.value))
+    // What Da Vinci tagged today counts beside what the tag came with.
+    : contacts.tagsAdded.size ? tagRows.value.map((tag) => ({ ...tag, count: Math.max(0, tag.count + (contacts.tagsAdded.get(tag.name) ?? 0)) })) : tagRows.value))
   /** In an account of someone's own the contacts carry the tag, so they follow a new name or a delete. */
   function retagMine(from: string, to?: string): void {
     if (!own.value) return
@@ -499,6 +500,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   const { nextId } = keepOwnRows('contact-setup', { lists: listRows, fields, defaultFields, tags: tagRows, tables, queries, secureLists }, () => ({ defaultFields: builtInFields() }))
+  // A tag made today with the contacts it was put on is there again after a refresh, as they are.
+  if (!own.value) for (const { tag, account, isNew } of contacts.tagChanges) if (isNew && !account && !tagRows.value.some(({ name }) => name === tag)) addTag(tag)
   // A tag typed on a contact, or brought by an import, is one of the account's tags too.
   watch(() => (own.value ? mine.value.flatMap((c) => c.tags) : []), (used) => {
     for (const name of new Set(used)) if (!tagRows.value.some((tag) => tag.name === name)) addTag(name)
