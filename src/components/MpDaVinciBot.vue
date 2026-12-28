@@ -52,6 +52,7 @@ import type { CatalogGateAction } from '@/composables/catalogCopilotConfig'
 import { promptLengthBucket } from '@/composables/useCatalogCopilotAnalytics'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
+import { pressedWords } from '@/davinci/pressed'
 import { asksForNewProduct, isAside } from '@/davinci/promptRouting'
 import { draftFollowUps, revenueFollowUps, type Suggestion } from '@/davinci/followUps'
 import {
@@ -1365,9 +1366,9 @@ function onComposerKeydown(event: KeyboardEvent) {
       />
 
       <!-- Conversation -->
-      <template v-for="msg in messages" :key="msg.id">
+      <template v-for="(msg, i) in messages" :key="msg.id">
         <div v-if="msg.role === 'user'" class="dv-msg-user">
-          <div class="dv-msg-user__bubble">{{ msg.text }}</div>
+          <div class="dv-msg-user__bubble">{{ pressedWords(messages, i) }}</div>
         </div>
         <div v-else class="dv-msg-bot">
           <DvOrbitOrb class="dv-msg-bot__avatar" :size="20" />

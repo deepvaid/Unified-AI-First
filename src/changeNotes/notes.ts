@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-products-and-stock',
+    date: '2026-12-26',
+    title: 'Da Vinci changes prices, moves stock and prepares draft orders',
+    body: 'Say “Put the Glide 350 at $429”, “Hide it from the store”, “Move 10 to Texas”, “Take 3 off in Bondi, damaged” or “Make a draft order for Northside Tire with 4 cabin air filters”. A card shows what it is now and what it will be. Nothing changes until you press the button, and Undo takes it back. Someone who may only count stock sends what they take off for approval. In the demo shop, a changed price and a new draft order now stay after a refresh, until the next day.',
+    area: 'Commerce',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'davinci-mark-as-shipped',
     date: '2026-12-25',
     title: 'Da Vinci marks orders as shipped',

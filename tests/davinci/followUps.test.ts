@@ -47,7 +47,7 @@ test('revenue follow-ups need Commerce', () => {
   assert.deepEqual(revenueFollowUps(ctx({ metrics: SERVICE_ONLY_METRICS })), [])
 })
 
-const EVERYTHING = new Set<AskNeed>(['orders', 'refunds', 'shipping', 'products', 'catalog', 'campaigns', 'segments', 'journeys'])
+const EVERYTHING = new Set<AskNeed>(['orders', 'refunds', 'shipping', 'drafts', 'products', 'catalog', 'stock', 'campaigns', 'segments', 'journeys'])
 const PAGES: PageGroup[] = ['orders', 'products', 'contacts', 'marketing', 'dashboard', 'other']
 const TODAY = todayRows({ toSend: 168, returns: 8, paymentDue: 5, toAnswer: 9, low: 19 })
 /** What answers each of them: its own skill, never the advisor's guess. */
@@ -55,6 +55,7 @@ const LANES: Record<string, string> = {
   'How’s revenue this week?': 'revenue', 'Where is my latest order?': 'find-order', 'Refund an order': 'refund-order', 'Mark an order as shipped': 'ship-orders', 'Which products are running low?': 'low-stock',
   'Draft a product description': 'product', 'Build a VIP customer segment': 'segment', 'Find customers who haven’t bought in 90 days': 'segment',
   'Run a campaign': 'campaign', 'Create an abandoned cart journey': 'journey', 'Create a win-back journey': 'journey', 'What needs my attention today?': 'today', 'Show me around': 'tour',
+  'Change a price': 'set-price', 'Move some stock': 'move-stock', 'Make a draft order': 'new-draft',
 }
 function answeredBy(text: string, onDashboard: boolean): string {
   const route = routePrompt(text, ctx({ onDashboard }))
@@ -73,8 +74,8 @@ test('every page offers two to four suggestions, and each lands where it should'
 })
 
 test('suggestions fit the page, and do not repeat what Today lists above them', () => {
-  assert.deepEqual(startSuggestions('orders', EVERYTHING, ctx({ onDashboard: false }), TODAY), ['Where is my latest order?', 'Refund an order', 'How’s revenue this week?'])
-  assert.deepEqual(startSuggestions('products', EVERYTHING, ctx({ onDashboard: false }), TODAY), ['Draft a product description', 'How’s revenue this week?'])
+  assert.deepEqual(startSuggestions('orders', EVERYTHING, ctx({ onDashboard: false }), TODAY), ['Where is my latest order?', 'Refund an order', 'Make a draft order'])
+  assert.deepEqual(startSuggestions('products', EVERYTHING, ctx({ onDashboard: false }), TODAY), ['Change a price', 'Move some stock', 'Draft a product description'])
   assert.ok(startSuggestions('products', EVERYTHING, ctx({ onDashboard: false })).includes('Which products are running low?'))
   assert.ok(!startSuggestions('other', EVERYTHING, ctx({ onDashboard: false }), TODAY).includes('What needs my attention today?'))
   assert.deepEqual(startSuggestions('dashboard', EVERYTHING, ctx()), landingPrompts(ctx()))
@@ -111,7 +112,8 @@ test('an account without orders or products is offered what it has', () => {
 test('after an advisor’s answer: what fits the question, never the question again', () => {
   const after = (question: string, can: ReadonlySet<AskNeed> = EVERYTHING) => advisorFollowUps(question, can)
   assert.deepEqual(after('How do I get more repeat customers?'), ['Create a win-back journey', 'Find customers who haven’t bought in 90 days', 'Run a campaign'])
-  assert.deepEqual(after('What are my top selling products?'), ['Which products are running low?', 'Draft a product description', 'How’s revenue this week?'])
+  assert.deepEqual(after('What are my top selling products?'), ['Which products are running low?', 'Change a price', 'Draft a product description'])
+  assert.deepEqual(after('Should I lower my prices?'), ['Change a price', 'Which products are running low?', 'How’s revenue this week?'])
   assert.deepEqual(after('What needs my attention today?'), ['Mark an order as shipped', 'Where is my latest order?', 'How’s revenue this week?'])
   assert.deepEqual(after('How did my last campaign perform?'), ['Run a campaign', 'Build a VIP customer segment', 'Create an abandoned cart journey'])
   assert.deepEqual(after('Tell me a joke'), ['How’s revenue this week?', 'What needs my attention today?', 'Show me around'])

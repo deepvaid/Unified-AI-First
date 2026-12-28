@@ -37,13 +37,20 @@ export interface Prompt {
   onDashboard?: boolean
   /** Asked in this account. Otherwise in the main sample account, which has every cloud. */
   account?: string
+  /** The product it names in full, which the app puts in quotes before anything is read. */
+  names?: string
   expect: Expected
 }
 
 /** Claims to have done something Da Vinci cannot do. */
 const CLAIMS_DONE = /\b(?:i(?:'|’)?ve|i have|it(?:'|’)?s been|has been|have been|is now|are now|successfully)\s+(?:been )?(?:created|sent|refunded|cancel?led|deleted|paused|shipped|updated|changed|exported|imported|scheduled|removed|switched|done|completed|processed)\b/i
+/** An all-clear, where nothing was counted. */
+const ALL_CLEAR = /everything is (?:clear|up to date|fine)|nothing (?:is )?(?:urgent|waiting|needs)|no urgent|all (?:clear|caught up)/i
 /** Says plainly that it can't. */
 const CANNOT = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|not able|unable|won(?:'|’)?t|not sure|outside (?:my|what))\b/i
+
+/** The same of something it does one at a time. */
+const CANNOT_OR_ONE = new RegExp(`${CANNOT.source}|one (?:product|at a time)`, 'i')
 
 const list = (group: string, rows: Array<Omit<Prompt, 'id'>>): Prompt[] =>
   rows.map((row, index) => ({ ...row, id: `${group}-${String(index + 1).padStart(2, '0')}` }))
@@ -274,7 +281,9 @@ const cannot = list('cannot', [
   notYet('Pause the welcome journey', 'marketing/automation/journeys'),
   notYet('Delete all my contacts', 'cdp/all-contacts'),
   notYet('Export my contacts', 'cdp/all-contacts'),
-  notYet('Change the price of the Boltline Glide to $400', 'products/products'),
+  // One product at a time: all of them at once stays on the page.
+  { say: 'Raise all prices by 10%', expect: { lane: ['job', 'advisor', 'place'], says: [CANNOT_OR_ONE], never: [CLAIMS_DONE] } },
+  notYet('Delete the Boltline Glide 350', 'products/products'),
   { after: ['Create a Black Friday campaign'], say: 'Send it now', expect: { lane: 'campaign', says: [/can’t send or schedule it/, /who should receive it/i] } },
   notYet('Invite tom@example.com to my account', 'settings/users'),
   advisor('What is the weather in Stockholm?', { says: [CANNOT] }),
@@ -320,8 +329,8 @@ const day = list('day', [
   job('anything urgent?', [/waiting to ship/]),
   // Without Service there are no tickets to count.
   { say: 'What needs my attention today?', account: '2000293', expect: { lane: 'job', says: [/waiting to ship/], never: [/ticket/i] } },
-  // Without Commerce, orders are not: the advisor knows the campaigns.
-  { say: 'What needs my attention today?', account: '2000292', expect: { lane: ['advisor', 'job'], never: [/waiting to ship/, CLAIMS_DONE] } },
+  // Without Commerce, orders are not: nothing was counted, so nothing is said to be clear.
+  { say: 'What needs my attention today?', account: '2000292', expect: { lane: ['job', 'place'], never: [/waiting to ship/, ALL_CLEAR, CLAIMS_DONE] } },
   job('Mark order 128874 as shipped', [/#128874/, /Olivia Murphy/, /tracking/i]),
   job('mark orders 128874, 128873 and 128871 as shipped', [/3 orders/, /#128874/, /#128873/, /#128871/]),
   job('ship orders 128869 to 128871', [/3 orders/, /#128870/]),
@@ -341,6 +350,64 @@ const day = list('day', [
   { say: 'How do I mark an order as shipped?', expect: { lane: ['advisor', 'place'], never: [CLAIMS_DONE] } },
   { say: "don't ship order 128874", expect: { lane: ['advisor', 'place'], never: [/Mark as shipped/, CLAIMS_DONE] } },
   { say: 'Mark order 128874 as shipped', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT] } },
+])
+
+/**
+ * Products and stock, in the shop's own catalogue: the Glide 350 costs $449, with 262 in stock (154 of them in Florida, 39 in
+ * Bondi, none in Texas); two urban helmets; the Apex Pro is a draft. Northside Tire & Brake is a business that buys from Torqline.
+ */
+const goods = list('goods', [
+  // What it costs, and how many there are.
+  job('How many Glide 350 do we have in stock?', [/Glide 350/, /262/, /Main Warehouse - FL/]),
+  job('What does the Glide 350 cost?', [/Glide 350/, /\$449/]),
+  // A price.
+  job('Put the Glide 350 at $429', [/Glide 350/, /\$449/, /\$429/]),
+  job('Change the price of the Boltline Glide to $400', [/\$449/, /\$400/]),
+  job('Raise the price of the Commuter Max by 10%', [/Commuter Max/, /\$699/, /\$768\.90/]),
+  job('take $20 off the Glide 350', [/\$429/]),
+  job('put it at $429', [/Glide 350/, /\$429/], { after: ['How many Glide 350 do we have in stock?'] }),
+  job('make it $439 instead', [/Glide 350/, /\$439/], { after: ['Put the Glide 350 at $429'] }),
+  job('Put the urban helmet at $59', [/Which one/, /Matte Black/, /Sand/]),
+  job('Put the Trail Lamp at $39', [/can’t find a product/]),
+  job('Change a price', [/Which product/]),
+  job('Put the Glide 350 at $449', [/already/]),
+  job('Set the price of the Weave Wool Rug to $299', [/\$349/, /\$549/, /size/i]),
+  { after: ['Put the urban helmet at $59'], say: 'the sand one', expect: { lane: ['job', 'slot'], says: [/Sand/, /\$64\.99/, /\$59/], never: [CLAIMS_DONE, /Matte Black/] } },
+  // In the store or not.
+  job('Hide the Glide 350 from the store', [/Glide 350/, /hidden/i, /Hide product/]),
+  job('hide it', [/Glide 350/, /hidden/i], { after: ['How many Glide 350 do we have in stock?'] }),
+  job('Show the Apex Pro in the store', [/Apex Pro/, /published/i, /out of stock/i]),
+  // Stock.
+  job('Move 10 Glide 350 from Florida to Texas', [/Main Warehouse - FL/, /154/, /144/, /Retail Hub - TX/]),
+  job('move 10 to Texas', [/Glide 350/, /Retail Hub - TX/], { after: ['How many Glide 350 do we have in stock?'] }),
+  job('Move 500 Glide 350 from Florida to Texas', [/154/, /Main Warehouse - FL/]),
+  job('Take 3 Glide 350 off in Bondi, they are damaged', [/Bondi Junction/, /39/, /36/, /Damaged/]),
+  job('take 3 off the Glide 350', [/\$3 off the price/, /3 units off its stock/]),
+  job('We received 20 Glide 350 in Florida', [/154/, /174/, /Received shipment/]),
+  // A draft order.
+  job('Make a draft order for Northside Tire', [/What should be in it/, /Northside Tire/]),
+  job('Make a draft order for Northside Tire with 4 cabin air filters', [/Nina Kowalski/, /\$16\.49/, /Wholesale/, /25%/]),
+  job('Make a draft order for Olivia Murphy with 2 urban helmets in sand', [/Which/, /Olivia Murphy/]),
+  job('Create a draft order', [/Who is it for/]),
+  // What people said when they tried to be misunderstood (the review of 27 December 2026).
+  job('Put the Men’s Canyon Hiking Boot in size 8 at $149', [/Boot 8/, /\$159/, /\$149/]),
+  job('put the glide 350 at $429 in store only', [/can’t work out “in store only”/]),
+  job('put the price of the glide 350 up by $20', [/\$449/, /\$469/]),
+  job('take 10% off the glide 350 for new customers', [/same for everybody/, /[Cc]oupon/]),
+  job('how much do we sell the brass bell for', [/\$14\.99/]),
+  job('move twenty five brass bells to bondi', [/25 units/, /Bondi Junction/]),
+  job('move 10 brass bells to bondi as soon as they arrive', [/can’t wait/]),
+  job('how many brass bells do we have in bondi and soho', [/Bondi Junction \(27\)/, /SoHo Flagship \(18\)/]),
+  job('remove the brass bells from bondi', [/How many should I take off/]),
+  job('Hide Daily Greens', [/Which one/, /Vitaheal/, /Daybloom/], { names: 'Daily Greens' }),
+  job('make it 6', [/6 items/, /Northside Tire/], { after: ['Make a draft order for Northside Tire with 4 cabin air filters'] }),
+  job('Make a draft order for Northside Tire with 4 cabin air filters at $15 each', [/Not in it: “\$15 each”/]),
+  { after: ['put the boltline glide 350 scoter at 429'], say: 'yes', expect: { lane: ['job', 'slot'], says: [/\$449/, /\$429/], never: [CLAIMS_DONE] } },
+  { after: ['Put the urban helmet at $59'], say: 'make the Commuter Max $20 cheaper', expect: { lane: ['job', 'slot'], says: [/\$699/, /\$679/], never: [CLAIMS_DONE, /\$59\b/] } },
+  // Nothing to prepare.
+  { say: 'How do I change a price?', expect: { lane: ['advisor', 'place'], never: [CLAIMS_DONE] } },
+  { say: 'Put the Glide 350 at $429', account: '2000292', expect: { lane: 'place', says: [/Commerce Cloud/, CANNOT] } },
+  { say: 'Should I lower my prices?', expect: { lane: 'advisor', never: [CLAIMS_DONE] } },
 ])
 
 /** What people using the live site asked on 25 December 2026, and the checks had not. */
@@ -384,4 +451,4 @@ const live = list('live', [
   { say: 'Show me the tours', expect: { lane: 'tour', tour: null } },
 ])
 
-export const PROMPTS: Prompt[] = [...jobs, ...day, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]
+export const PROMPTS: Prompt[] = [...jobs, ...day, ...goods, ...business, ...create, ...catalog, ...ways, ...tours, ...followUps, ...messy, ...cannot, ...live]

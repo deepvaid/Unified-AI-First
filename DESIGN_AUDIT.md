@@ -6070,3 +6070,42 @@ The first set of merchant jobs after finding an order, a coupon and a refund.
   Fulfillment page. They are made again on every load, so before this a refresh undid it. Two tabs follow each other.
 - **The advisor is told only what the plan and the role may see** (`HIDES` in `useDaVinciContext.ts`).
 - Sample order #127957 waits for approval, so its fulfillment has not left any more: it was counted as to ship and could not be.
+
+## Da Vinci: products and stock — 2026-12-26
+
+The second set of merchant jobs: a price, a product's place in the store, stock, and draft orders.
+
+- **One reader per job** (`src/davinci/jobs/price.ts`, `inStore.ts`, `stock.ts`, `draftOrder.ts`), together in `goods.ts`. What stands
+  where a product is named has to fit the catalogue word for word (`products.ts`): "the red Glide 350" is not the Glide 350, and
+  is asked about. The same goes for places (`placesCalled`: by name, town, state or kind) and customers.
+- **A request can be written out in full and read the same way again** (`priceSaid`, `shownSaid`, `stockSaid`, `draftSaid`; a test
+  sends every sentence through it). Chips send that text, an open question holds it, and "make it $439", "from Bondi instead",
+  "add 2 bells" change it (`goodsFollowOn`).
+- **A request only the shop can tell** ("hide the Glide 350", "how much is it?") is asked last, where nothing else answers, and
+  goes to the advisor when no product is called that (`fits` in `useDaVinciGoods.ts`).
+- **The card holds from and to** (`ProductChange` in `src/commerce/productChange.ts`). Confirm is refused when the product or the
+  stock has changed since, and Undo when it is no longer as the card left it.
+- **Before the press it says what a slip would do:** half the price or less, a loss against the cost, a price on the other side of
+  today's ("lower it to $500"), another currency, what the marketplaces and the subscribers keep.
+- **Stock follows the Inventory page's rules:** who may approve changes it at once, anyone else sends what they take off for
+  approval, under their own name so that they can withdraw it. Movements say "Da Vinci for" the person.
+- **A draft order** goes to the business's own buyer, at the price its price list gives it, in its store; "the same as last time"
+  is its last order at today's prices. It is saved as a draft and reaches nobody.
+- **The demo company's products and drafts keep a change for the day** (`mp.commerce.sample-products.v1`, `sample-drafts.v1`), as
+  its shipments do: price, crossed-out price, status and hidden, whoever changed them. Before this a refresh undid it.
+- **A marketplace lists what the product costs now** (`priceOf` in `listingsFor`): it kept the price the catalogue started with.
+- **"What needs my attention today?" where nothing can be counted** says so: the next setup step in a new account, the email
+  campaigns for a person who sees neither orders nor tickets. The advisor is told never to call that clear.
+- **Nothing that was said is dropped.** A limit ("in store only", "max $480", "for new customers"), a second half ("5 to SoHo"), a
+  correction ("no, 12"), a time to come or a "not damaged" is acted on, offered next, or said back. A name with more than a name
+  in it goes to the advisor, and no button is offered that would lose the rest (`isMisread`).
+- **An open question takes "yes", "no", "both", "2" and more than it asked** ("in Bondi, they were stolen"). A new request that
+  names a product starts afresh: nothing of the unanswered one goes into it. Rows under "Which one is it?" are the answer (`JobAct`
+  of kind `answer`), and the person's bubble shows the words on what they pressed (`src/davinci/pressed.ts`).
+- **A button finds the same thing again.** A size's code in the product's own SKU is that size, not part of the name, and what
+  shares its name with another product is asked for by SKU (`saidAs`).
+- **Undo is exact.** A move keeps what both places had, a draft everything that is in it and when it was made. A stock change and its
+  Undo leave a count that waits as it was (`UNDONE` in `src/commerce/stocktake.ts`). Only the person who sent a request withdraws it.
+- **The product's page and its wizard take over a change made beside them** (price, status, hidden): Save wrote the old one back.
+- **A draft keeps the business it is for** (`DraftOrder.companyId`): the list shows and finds it, and its order goes to that shop.
+

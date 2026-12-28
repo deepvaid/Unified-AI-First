@@ -42,6 +42,10 @@ Say these in order. Each one is answered from the account's own data.
 | "Where is Olivia Murphy's last order?" | That order with its status, payment, tracking and total, and a button to its page. |
 | "Create a coupon, 20% off until Sunday" | A card with the discount, the code and the dates. Nothing is made until you press **Create coupon**; **Undo** takes it back. |
 | "Mark orders 128874, 128873 and 128871 as shipped" | A card with the three orders, their carrier and tracking numbers. Nothing changes until you press **Mark 3 as shipped**; **Undo** takes it back. The order's history says "by Da Vinci for" you. |
+| "How many Glide 350 do we have in stock?" | 262 units and where they are, with the price. Then say "put it at $439", "move 10 to Texas" or "hide it": they are about the scooter on screen. |
+| "Put the Glide 350 at $429" | The new price beside the old one, and where it is sold. Nothing changes until you press **Change price**; **Undo** takes it back. |
+| "Move 10 Glide 350 from Florida to Texas" | Both warehouses before and after. **Move 10 units** does it, and Inventory › Movements says "Da Vinci for" you. |
+| "Make a draft order for Northside Tire with 4 cabin air filters" | A draft for that business at its Wholesale price (25% less). **Save as draft** keeps it in Draft Orders. Nothing is sent. |
 | "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
@@ -119,5 +123,8 @@ whether or not the browser is holding sound back:
   and names what it left out.
 - Without a tracking number, "mark as shipped" uses a sample one and says so. Orders marked as shipped stay shipped for
   the day, in that browser; the next day the sample orders start again. More than ten at once are marked in Sales Orders.
+- Prices, hidden products and draft orders of the demo shop also last for the day in that browser. Stock that is moved, and
+  everything in a demo store (Vitaheal, Torqline and the others), stays until it is changed back or the store is restored.
+- One product at a time: "raise all prices by 10%" and "until Sunday" are not done, and Da Vinci says so.
 - After a rehearsal, press **Undo** on the card, so that the same orders can be marked again in the demo. It works for the rest
   of the day, also after a refresh.

@@ -4,16 +4,26 @@
 import { localDateKey } from '../../utils/localDate.ts'
 import { shipAsked } from './ship.ts'
 import type { Parcel } from '../../commerce/fulfillment.ts'
-import type { PromotionInput } from '../../stores/useCommerce.ts'
+import type { ProductChange } from '../../commerce/productChange.ts'
+import type { DraftOrderInput, PromotionInput } from '../../stores/useCommerce.ts'
 
 /** What the button does. Everything it needs is in it: the card is acted on as it was read, or not at all. */
 export type JobAct =
   | { kind: 'new-coupon'; input: PromotionInput }
   /** Marks each order shipped with the parcel the card shows. */
   | { kind: 'ship-orders'; orders: Array<{ orderId: number; number: string; parcel: Parcel }> }
+  /** A price, or a product's place in the store: from how it stands to how it should. Never from anything else. */
+  | { kind: 'edit-product'; what: 'price' | 'store'; productId: number; name: string; from: ProductChange; to: ProductChange }
+  /** `was`: what both places had. `isNew`: the item was never kept at `to`. */
+  | { kind: 'move-stock'; item: string; name: string; units: number; from: string; to: string; was: { from: number; to: number }; isNew?: true }
+  /** `units` is what the place has afterwards. `asks`: somebody else has to approve it. */
+  | { kind: 'change-stock'; item: string; name: string; at: string; was: number; units: number; reason: string; counted?: true; asks?: true }
+  | { kind: 'new-draft'; input: DraftOrderInput }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
-  | { kind: 'open-page'; routeName: 'Inventory' | 'ProductEdit' | 'SalesOrders'; params?: Record<string, string>; query?: Record<string, string> }
+  /** The answer to the question above the card, as a request in full. */
+  | { kind: 'answer'; request: string; productId?: number }
+  | { kind: 'open-page'; routeName: 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder'; params?: Record<string, string>; query?: Record<string, string> }
 
 export interface JobRow {
   label: string
@@ -25,7 +35,7 @@ export interface JobRow {
 export interface JobStatus {
   status: string
   /** MpStatusChip's own type. */
-  type: 'order' | 'payment' | 'fulfillment' | 'coupon'
+  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'general'
   /** What the status is of, where the word alone does not say: "Payment". */
   label?: string
 }
@@ -43,7 +53,8 @@ export interface JobProduct extends JobPicture {
   name: string
   /** "M · Sand", as the order's page says it. */
   variant?: string
-  qty: number
+  /** How many of it; none on a card about the product itself. */
+  qty?: number
 }
 
 /** A discount code, as the card draws one. */
@@ -82,8 +93,8 @@ export interface JobCardProps {
   statuses?: JobStatus[]
   /** What the order came to, beside its number. */
   total?: string
-  /** The figure the job is about, and what it is: "$1,180", "to give back". */
-  figure?: { value: string; note: string }
+  /** The figure the job is about, and what it is: "$1,180", "to give back". `was`: the one it takes the place of. */
+  figure?: { value: string; note: string; was?: string }
   /** The first of the order's products, and how many more it has. */
   products?: JobProduct[]
   more?: number
@@ -99,30 +110,47 @@ export interface JobCardProps {
   state: 'open' | 'done' | 'undone' | 'closed'
   /** What happened, once it is done or undone. */
   result?: string
+  /** Once it is done: the page that shows it. */
+  link?: { label: string; act: JobAct }
   /** What Undo takes back. */
-  undo?: { kind: 'new-coupon'; promotionId: number } | { kind: 'ship-orders'; day: string; orders: Array<{ orderId: number; number: string; tracking?: string }> }
+  undo?:
+    | { kind: 'new-coupon'; promotionId: number }
+    | { kind: 'ship-orders'; day: string; orders: Array<{ orderId: number; number: string; tracking?: string }> }
+    /** What is on the button is what is taken back. `request`: the one that was sent for approval. */
+    | { kind: 'edit-product' | 'move-stock' | 'change-stock'; day: string; request?: string }
+    /** `madeAt`: a number is given out again once its draft has become an order. */
+    | { kind: 'new-draft'; day: string; draftId: number; madeAt: string }
 }
 
 /**
- * A card of a conversation that is opened again: a change nobody confirmed is not confirmed from memory. Orders marked
- * as shipped today can still be taken back today: the store checks each of them again.
+ * A card of a conversation that is opened again: a change nobody confirmed is not confirmed from memory. What was done
+ * today can still be taken back today: whether it still stands is checked again.
  */
 export function settleJob(card: JobCardProps, now = new Date()): void {
   if (card.state === 'open' && card.button?.does === 'confirm') card.state = 'closed'
-  if (card.undo?.kind !== 'ship-orders' || card.undo.day !== localDateKey(now)) delete card.undo
+  if (!card.undo || !('day' in card.undo) || card.undo.day !== localDateKey(now)) delete card.undo
 }
 
 const LEAD = '(?:(?:yes|yeah|yep|yup|ok|okay|sure|please|and|so|then|now|just|no|nope|nah|sorry|actually|wait|oh|oops|um|uh|well|right|great|da vinci|(?:can|could|would|will) you|i want to|i would like to|i\'d like to|let\'s)[, ]+)*'
-const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card))'
+const CARD = '(?:it|that(?: one)?|this(?: one)?|them|these|those|all(?: of (?:it|them))?|everything|(?:the |that |this )?(?:shipping|shipment|coupon|card|price(?: change)?|stock(?: change| move)?|move|transfer|draft(?: order)?|change|request))'
 const IT = `(?: ${CARD})?`
 const END = '(?:[, ]+(?:please|now|then|again|thanks|thank you|for now|instead|(?:it\'s |that\'s )?(?:the )?wrong (?:one|order|orders|number)))*'
-const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${IT}|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead(?: and do it)?|for it)|proceed|create (?:it|the coupon|coupon)|(?:press|click|tap|hit|push)(?: on)? (?:it|that|the (?:blue )?button|confirm|yes)|(?:(?:that|it|this)(?:'s| is| looks) |looks |sounds )(?:right|correct|good|fine|perfect))${END}$`)
+const PRESSES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|ok|okay|sure|approved?${IT}|(?:i )?confirm(?:ed)?${IT}|do (?:it|that|so|them)|go (?:ahead(?: and do it)?|for it)|proceed|(?:create|save|change) (?:it|the coupon|coupon|the price|the draft|it as a draft)|(?:press|click|tap|hit|push)(?: on)? (?:it|that|the (?:blue )?button|confirm|yes)|(?:(?:that|it|this)(?:'s| is| looks) |looks |sounds )(?:right|correct|good|fine|perfect))${END}$`)
 const DROPS = new RegExp(`^${LEAD}(?:no|nope|nah|no thanks|never ?mind|not (?:now|yet)|don't(?: do${IT})?|leave (?:it|that|them)|(?:cancel|forget|drop|scrap|stop|discard|dismiss)${IT})${END}$`)
-const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put) (?:it|that|them|those) back|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)${END}$`)
+const TAKES_BACK = new RegExp(`^${LEAD}(?:(?:undo|revert|reverse|cancel|unship|un-?mark)${IT}|undo the change|(?:take|bring|put|move|change|set) (?:it|that|them|those|the price|the stock) back|un-?hide it|(?:mark|set) (?:it|that|them|those) as (?:not |un)shipped)${END}$`)
 
+/** The cards that wait for a press, by what they do. */
+export type JobKind = NonNullable<JobCardProps['undo']>['kind']
 /** The card a message names: "cancel the coupon" is never about the shipment beside it. */
-export const kindNamed = (text: string): 'new-coupon' | 'ship-orders' | null =>
-  /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : null
+export const kindNamed = (text: string): JobKind | null =>
+  /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : /\bprice\b/i.test(text) ? 'edit-product'
+    : /\bdraft\b/i.test(text) ? 'new-draft' : /\btransfer\b|\b(?:the|that|this) move\b/i.test(text) ? 'move-stock' : /\bstock\b/i.test(text) ? 'change-stock' : null
+
+/** Whether a card is of the kind that was named: "the stock change" is said of a move as well. */
+export const isOfKind = (card: Pick<JobCardProps, 'button' | 'undo'>, kind: JobKind): boolean => {
+  const own = (card.undo ?? card.button?.act)?.kind
+  return own === kind || (kind === 'change-stock' && own === 'move-stock')
+}
 
 /**
  * What a short message means to the card above it: "yes" and "do it" ask to press its button, "cancel that" drops it,
@@ -131,7 +159,7 @@ export const kindNamed = (text: string): 'new-coupon' | 'ship-orders' | null =>
 export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'button' | 'undo'>): 'press' | 'drop' | 'undo' | null {
   const said = text.toLowerCase().replace(/[’`]/g, "'").replace(/[.!?]+/g, ' ').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
   const kind = kindNamed(said)
-  if (kind && kind !== (card.undo ?? card.button?.act)?.kind) return null
+  if (kind && !isOfKind(card, kind)) return null
   if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
   if (card.state !== 'open' || card.button?.does !== 'confirm') return null
   if (DROPS.test(said)) return 'drop'

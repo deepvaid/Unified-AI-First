@@ -9,7 +9,7 @@ import type { JobAct, JobCardProps, JobItem } from '@/davinci/jobs/card'
 /**
  * DvJobCard — a job Da Vinci does in the account, before and after: what it found or what will change, and
  * the one button: an order with its products, several orders or products to pick from, a coupon, a refund with
- * the amount to give back. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
+ * the amount to give back, a new price, stock before and after, a draft order. "Confirm" jobs happen when it is pressed, and can be undone here where the app can undo;
  * the others open the page that finishes them, with the form filled in. Nothing happens before the press.
  */
 const props = defineProps<JobCardProps>()
@@ -24,6 +24,7 @@ const emit = defineEmits<{
 
 const CLOSED = 'This was not confirmed. Ask again for up-to-date details.'
 const outcome = computed(() => (props.state === 'closed' ? CLOSED : props.result))
+const isUndone = computed(() => props.state === 'undone')
 
 // Undo comes up where Confirm was, and a row can: the second click of a double-click took back what the first had
 // just done, or left for the order on that row.
@@ -51,8 +52,8 @@ function openRow(act: JobAct) {
   if (!isSecondClick()) emit('open', act)
 }
 
-/** The row is one button: it is named by what it opens, then what it says. */
-const itemName = (item: JobItem) => [`Open ${item.title}`, item.figure, ...item.statuses.map(({ status }) => status), item.subtitle].filter(Boolean).join(', ')
+/** The row is one button: it is named by what it does, then what it says. */
+const itemName = (item: JobItem) => [item.act.kind === 'answer' ? `Choose ${item.title}` : `Open ${item.title}`, item.figure, ...item.statuses.map(({ status }) => status), item.subtitle].filter(Boolean).join(', ')
 
 function undoIt() {
   if (isSecondClick()) return
@@ -64,7 +65,7 @@ function undoIt() {
 <template>
   <DvAnswerCard
     class="dv-job-card"
-    :class="{ 'dv-job-card--coupon': coupon, 'dv-job-card--undone': state === 'undone' }"
+    :class="{ 'dv-job-card--coupon': coupon, 'dv-job-card--undone': state === 'undone', 'dv-job-card--linked': state === 'done' && link }"
     :title="coupon ? undefined : title"
     :aria-label="title"
     :meta="coupon ? undefined : subtitle"
@@ -92,7 +93,8 @@ function undoIt() {
         {{ coupon.where }} · {{ coupon.uses }}
       </p>
 
-      <p v-if="figure" class="dv-job-card__figure"><span class="dv-job-card__big">{{ figure.value }}</span> {{ figure.note }}</p>
+
+      <p v-if="figure && !figure.was" class="dv-job-card__figure"><span class="dv-job-card__big">{{ figure.value }}</span> {{ figure.note }}</p>
 
       <div v-if="!coupon && statuses?.length" class="dv-job-card__statuses">
         <span v-for="entry in statuses" :key="entry.type" class="dv-job-card__status">
@@ -104,16 +106,23 @@ function undoIt() {
       <div v-if="products?.length" class="dv-job-card__products">
         <MpListRow v-for="(product, i) in products" :key="i" density="compact" :title="product.name" :subtitle="product.variant" class="dv-job-card__product">
           <template #lead><DvProductPicture :product-id="product.productId" :sku="product.sku" :variant-title="product.variantTitle" /></template>
-          <template #trailing><span class="dv-job-card__qty"><span class="d-sr-only">Quantity </span><span aria-hidden="true">× </span>{{ product.qty }}</span></template>
+          <template v-if="product.qty" #trailing><span class="dv-job-card__qty"><span class="d-sr-only">Quantity </span><span aria-hidden="true">× </span>{{ product.qty }}</span></template>
         </MpListRow>
         <div v-if="more" class="dv-job-card__more">and {{ more }} more</div>
       </div>
+
+      <!-- A new price stands under the product it is for. Taken back, the one before it counts again. -->
+      <p v-if="figure?.was" class="dv-job-card__figure dv-job-card__figure--new">
+        <span class="dv-job-card__big">{{ isUndone ? figure.was : figure.value }}</span>
+        <span><span class="d-sr-only">instead of </span><s class="dv-job-card__was">{{ isUndone ? figure.value : figure.was }}</s></span>
+        <span v-if="!isUndone">{{ figure.note }}</span>
+      </p>
 
       <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
         <div v-for="row in rows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>
-            <template v-if="row.was"><s class="dv-job-card__was">{{ row.was }}</s> {{ row.value }}</template>
+            <template v-if="row.was !== undefined"><span class="d-sr-only">from </span><s class="dv-job-card__was">{{ isUndone ? row.value : row.was }}</s> <v-icon size="12" class="dv-job-card__to">arrow-right</v-icon><span class="d-sr-only"> to </span> <span class="dv-job-card__new">{{ isUndone ? row.was : row.value }}</span></template>
             <template v-else>{{ row.value }}</template>
           </dd>
         </div>
@@ -142,9 +151,12 @@ function undoIt() {
       </MpListRow>
     </template>
 
-    <template v-if="(state === 'open' && button) || (state === 'done' && undo)" #actions>
+    <template v-if="(state === 'open' && button) || (state === 'done' && (undo || link))" #actions>
       <v-btn v-if="state === 'open' && button" color="primary" variant="flat" size="small" class="text-none" @keydown.enter="holdOnce" @click="press">{{ button.label }}</v-btn>
-      <v-btn v-else ref="undoButton" variant="text" size="small" prepend-icon="undo-2" class="text-none" @keydown.enter="holdOnce" @click="undoIt">Undo</v-btn>
+      <template v-else>
+        <v-btn v-if="link" variant="outlined" size="small" class="text-none" @keydown.enter="holdOnce" @click="openRow(link.act)">{{ link.label }}</v-btn>
+        <v-btn v-if="undo" ref="undoButton" variant="text" size="small" prepend-icon="undo-2" class="text-none" @keydown.enter="holdOnce" @click="undoIt">Undo</v-btn>
+      </template>
     </template>
   </DvAnswerCard>
 </template>
@@ -155,7 +167,7 @@ function undoIt() {
 }
 
 /* On the narrowest phones the picture gives way, so that an order's number stays whole. */
-@container (max-width: 280px) {
+@container (max-width: 260px) {
   .dv-job-card__item :deep(.mp-list-row__lead) {
     display: none;
   }
@@ -176,7 +188,12 @@ function undoIt() {
   white-space: nowrap;
 }
 
-/* The figure the job is about: an amount to give back, a discount. */
+/* Two buttons stand on a line of their own, under what happened. */
+.dv-job-card--linked :deep(.dv-answer__outcome) {
+  flex-basis: 100%;
+}
+
+/* The figure the job is about: an amount to give back, a discount, a new price. */
 .dv-job-card__big {
   font-size: var(--mp-fontSize-28);
   font-weight: var(--mp-fontWeight-bold);
@@ -230,8 +247,9 @@ function undoIt() {
   margin-top: var(--mp-space-12);
 }
 
-/* Taken back: what it was, crossed out. */
-.dv-job-card--undone .dv-job-card__big,
+/* Taken back: what it was, crossed out. A price before and after says so itself. */
+.dv-job-card--undone .dv-job-card__figure:not(.dv-job-card__figure--new) .dv-job-card__big,
+.dv-job-card--undone .dv-job-card__off .dv-job-card__big,
 .dv-job-card--undone .dv-job-card__code {
   color: var(--on-surface-muted);
   text-decoration: line-through;
@@ -280,8 +298,25 @@ function undoIt() {
   font-weight: var(--mp-fontWeight-regular);
 }
 
-.dv-job-card__was {
+.dv-job-card__was,
+.dv-job-card__to {
   color: var(--on-surface-muted);
+}
+
+.dv-job-card__new {
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.dv-job-card__figure--new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mp-space-2) var(--mp-space-8);
+  margin-top: var(--mp-space-10);
+}
+
+.dv-job-card__figure + .dv-job-card__rows {
+  margin-top: var(--mp-space-10);
 }
 
 /* ── Several to pick from: rows from edge to edge ── */

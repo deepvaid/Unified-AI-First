@@ -41,7 +41,7 @@ export const UNCLEAR = { part: 'part of an order', carriers: 'two carriers', tra
 const SENT = '(?:shipp?ed|sent|d[ei]spatched|full?fill?ed)'
 const SEND = '(?:ship|d[ei]spatch|full?fill?)'
 /** Before a request, and nothing of it. */
-const HELLO = /^(?:(?:please|pls|plz|kindly|hi|hiya|hello|hey(?: there)?|good (?:morning|afternoon|evening)|morning|ok(?:ay)?|right|alright|so|well|u+m+|u+h+|e+r+m*|yes|yeah|yep|sure|and|then|now|also|just|actually|no(?! (?:need|have)\b)|sorry|wait|but|quickly|go ahead(?: and)?|help me(?: to)?|let's|lets|da ?vinci|great|perfect|cool|nice|brilliant|awesome|thanks|i mean(?:t)?|(?:i'd|(?:i|we) (?:would|'d)) like (?:you )?to|(?:i |we )?(?:want|need|have) (?:you )?to|(?:will|would) (?:you|u))[ ,.!]+)*/i
+export const HELLO = /^(?:(?:please|pls|plz|kindly|hi|hiya|hello|hey(?: there)?|good (?:morning|afternoon|evening)|morning|ok(?:ay)?|right|alright|so|well|u+m+|u+h+|e+r+m*|yes|yeah|yep|sure|and|then|now|also|just|actually|no(?! (?:need|have)\b)|sorry|wait|but|quickly|go ahead(?: and)?|help me(?: to)?|let's|lets|da ?vinci|great|perfect|cool|nice|brilliant|awesome|thanks|i mean(?:t)?|(?:i'd|(?:i|we) (?:would|'d)) like (?:you )?to|(?:i |we )?(?:want|need|have) (?:you )?to|(?:will|would) (?:you|u))[ ,.!]+)*/i
 /** "Can you ship it?" asks for it, "Can we ship to Canada?" does not, and both start like this. */
 const CAN = /^(?:can|could) (you|u|we|i)(?: please| just| also)*[ ,]+/i
 

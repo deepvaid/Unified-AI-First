@@ -19,6 +19,7 @@ import DvWidgetDraftCard from '@/components/copilot/DvWidgetDraftCard.vue'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import { jobOutcome, type DvCardDescriptor, type DvIntentResult, type DvQuickReply } from '@/composables/useDaVinciIntents'
 import { geminiHistory, makeId, repliesLive } from '@/davinci/conversation'
+import { pressedWords } from '@/davinci/pressed'
 import { describeBrowser } from '@/davinci/browserName'
 import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor, tourGreetingFor } from '@/davinci/greeting'
 import { catalogLines } from '@/davinci/catalogLine'
@@ -1705,14 +1706,14 @@ onBeforeUnmount(() => {
       <div v-if="!welcomeVisible && !namePromptOpen && hasThread" class="dvx__thread-shell dv-glass-field">
         <section ref="threadEl" class="dvx__thread" :class="{ 'dvx__thread--more': moreBelow }" aria-live="polite" @scroll.passive="lookBelow">
         <div
-          v-for="msg in messages"
+          v-for="(msg, i) in messages"
           :key="msg.id"
           class="dvx__turn"
           :class="msg.role === 'user' ? 'dvx__turn--user' : 'dvx__turn--ai'"
         >
           <!-- The side and the bubble say who speaks; the words are for a screen reader. -->
           <span class="d-sr-only">{{ msg.role === 'user' ? 'You' : 'Da Vinci' }}</span>
-          <p v-if="msg.text" class="dvx__msg">{{ msg.text }}</p>
+          <p v-if="msg.text" class="dvx__msg">{{ msg.role === 'user' ? pressedWords(messages, i) : msg.text }}</p>
           <!-- Product drafts are worked on in the drawer, beside the product form: here they are a line. -->
           <p v-for="line in catalogLines(msg)" :key="line" class="dvx__msg">{{ line }}</p>
           <div v-if="draftSetFor(msg)" class="dvx__drafts">

@@ -168,6 +168,8 @@ export function useDaVinciContext() {
     }
 
     const tickets = due.rows.value.find(({ id }) => id === 'toAnswer')
+    // Without either there is nothing to call done.
+    if (!due.counts.value) lines.push('Waiting today: this account has no orders and no tickets that this person sees, so nothing was counted. Never say that everything is clear, done or up to date')
     if (tickets) lines.push(`Support tickets: ${count(tickets.count)} new or open, waiting for an answer (listed in Tickets)`)
 
     // Guided-setup grounding — lets Gemini anchor open questions to where the

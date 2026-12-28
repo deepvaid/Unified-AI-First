@@ -10,6 +10,8 @@ import { useDaVinciTarget } from '@/composables/useDaVinciTarget'
 import { makeId } from '@/davinci/conversation'
 import { landingPrompts } from '@/davinci/followUps'
 import { followOn, inOwnDates, splitRequests } from '@/davinci/followOn'
+import { withoutInvented } from '@/davinci/jobs/ask'
+import { goodsAsked } from '@/davinci/jobs/goods'
 import { asksForNewProduct, isQuestion, routePrompt, type DvIntentKind, type RouteContext, type RouteDecision } from '@/davinci/promptRouting'
 import { draftFromResolution, rationaleFor, resolveWidgetRequest, timeBasisLabel } from '@/davinci/widgetRequest'
 import { DASHBOARD_SOURCE_META, allMetrics, getAvailableMetrics, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
@@ -92,6 +94,9 @@ export function draftIntro(count: number, dashboardName: string): string {
 /** Answers a short message after them can change: "and last month?", "make it over $1,000", "make it shorter" (src/davinci/followOn.ts). */
 const CHANGEABLE = new Set<DvIntentKind>(['revenue', 'segment', 'product'])
 
+const CLAIMS_DONE = /\bI(?:[’']ve| have)\b[^.]*\b(?:updated|lowered|raised|changed|moved|prepared|created|made|drafted|noted|hidden|added|removed|set|refunded|cancell?ed|marked|taken)\b/i
+const NOT_CLEAR = 'I’m not sure what to do with that. Say it in other words, such as “Put the Glide 350 at $429” or “Move 10 to Texas”.'
+
 export function useDaVinciResponder() {
   const copilot = useCopilotStore()
   const router = useRouter()
@@ -163,6 +168,12 @@ export function useDaVinciResponder() {
   /** What the answer on screen is about, when a short message after it can only be about the same. */
   const about = (): string | null => [...copilot.messages].reverse().find((message) => message.role === 'assistant')?.about ?? null
 
+  /** With the products it names in full in quotes, when it is about them: any other request goes on as it was said. */
+  function named(text: string): string {
+    const quoted = intents.withNames(text)
+    return quoted !== text && goodsAsked(quoted) ? quoted : text
+  }
+
   function plan(text: string): DvReplyPlan {
     // A reply that answers an open clarification (engine page, journey goal, yes/no) is a
     // conversational turn, not tool work. Anything else releases the slot and routes fresh.
@@ -172,7 +183,7 @@ export function useDaVinciResponder() {
     const atCard = intents.answerAtCard(text)
     if (atCard) return { lane: 'card', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 400, atCard }
 
-    const { first, next } = splitRequests(followOn(text, about()), routeContext.value)
+    const { first, next } = splitRequests(named(followOn(text, about(), intents.isProduct)), routeContext.value)
     return { ...planFor(first), next }
   }
 
@@ -342,9 +353,9 @@ export function useDaVinciResponder() {
 
   /** The second request of a message is not dropped: it is named, and one press away. */
   function withNext(turn: DvAssistantTurn, next: string): DvAssistantTurn {
-    const line = `I take these one at a time. Next: “${next}”.`
+    const line = `I take these one at a time. Next: “${next.replace(/[“”]/g, '')}”.`
     const parts = turn.message.componentData ?? []
-    const chip = { label: next, value: next, icon: 'arrow-right' }
+    const chip = { label: next.replace(/[“”]/g, ''), value: next, icon: 'arrow-right' }
     const cards = parts.find((part) => part.type === 'intentCards')?.props as IntentCardsProps | undefined
     if (cards) cards.quickReplies = [chip, ...(cards.quickReplies ?? [])]
     else parts.push({ type: 'intentCards', props: { cards: [], quickReplies: [chip] } })
@@ -374,11 +385,21 @@ export function useDaVinciResponder() {
       // The advisor recognised one of Da Vinci's own skills in other words, a slip of the keyboard or another
       // language, and wrote the request out: it is answered as if it had been typed so. Once, and only by a
       // skill: written out as something the rules still can't place, the advisor's own words stand.
-      const again = advice.request ? planFor(inOwnDates(advice.request, text)) : null
+      // An amount or a product in it that nobody named is asked for instead.
+      const last = copilot.messages.slice(-6)
+      const talk = [...last.map((message) => message.text), text].join('\n')
+      const said = [...last.filter(({ role }) => role === 'user').map((message) => message.text), text].join('\n')
+      const own = advice.request ? intents.inOwnWords(withoutInvented(inOwnDates(advice.request, text), { said, talk, facts: contextBlock.value }, new Date()), text, talk) : null
+      if (own && typeof own !== 'string') return fromIntentResult({ ...own, steps: replyPlan.steps })
+      const again = own ? planFor(named(own)) : null
       if (again && again.lane !== 'gemini' && again.lane !== 'widget-hint' && !intents.forAdvisor(again.request)) {
         const turn = await answerTo(again, again.request, again.request, opts)
         return asksForNewProduct(again.request) ? { ...turn, newProduct: again.request } : turn
       }
+      // It can only be a job, and nobody had better words for it: what is not understood is said, by the app itself.
+      if (replyPlan.lane === 'job' && intents.isSurelyJob(request)) return fromIntentResult(intents.doJob(request))
+      // It wrote a request that nothing here can take on, and speaks as if it had been done.
+      if (advice.request && CLAIMS_DONE.test(advice.reply)) return fromIntentResult({ ...advice, reply: NOT_CLEAR, speech: NOT_CLEAR, cards: [] })
       return fromIntentResult(advice)
     }
     const intent = replyPlan.route?.lane === 'intent' ? replyPlan.route.intent : null

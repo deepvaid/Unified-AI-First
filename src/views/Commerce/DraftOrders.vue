@@ -5,6 +5,7 @@ import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useCommerceStore, type DraftOrder } from '@/stores/useCommerce'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { downloadCsv } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -63,8 +64,12 @@ function clearAllFilters() {
   statusFilter.value = []
 }
 
+/** The business a draft is for, beside the person who buys for it. */
+const trade = useTradeAccountsStore()
+const businessOf = (draft: DraftOrder): string | undefined => (draft.companyId ? trade.companyById(draft.companyId)?.name : undefined)
+
 /** The rows the search leaves: what is counted, exported and added by Select all. The email reads in the Contact column. */
-const shownDrafts = computed(() => matchingRows(filteredDrafts.value, [...headers, { key: 'email' }], search.value))
+const shownDrafts = computed(() => matchingRows(filteredDrafts.value, [...headers, { key: 'email' }, { key: 'business', value: (row: object) => businessOf(row as DraftOrder) }], search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownDrafts.value))
@@ -210,6 +215,7 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
           <!-- What has no room for its own column is said here. -->
           <template v-if="!isVisible('status')">
             <div class="text-body-2 text-break">{{ item.customer || 'Guest' }}</div>
+            <div v-if="businessOf(item)" class="text-caption text-medium-emphasis text-break">{{ businessOf(item) }}</div>
             <div v-if="item.email" class="text-caption text-medium-emphasis text-break">{{ item.email }}</div>
             <div class="text-body-2">${{ parseFloat(item.total || '0').toFixed(2) }}</div>
             <MpStatusChip :status="item.status" type="general" size="sm" class="mt-1" />
@@ -218,6 +224,7 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
         <template v-slot:item.customer="{ item }">
           <div class="py-1">
             <div class="text-body-2 font-weight-medium">{{ item.customer || 'Guest' }}</div>
+            <div v-if="businessOf(item)" class="text-caption text-medium-emphasis">{{ businessOf(item) }}</div>
             <div class="text-caption text-medium-emphasis">{{ item.email || '—' }}</div>
           </div>
         </template>

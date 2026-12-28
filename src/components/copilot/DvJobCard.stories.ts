@@ -20,7 +20,8 @@ A job Da Vinci does in the account ("Where is order 128785?", "Create a coupon, 
 - Refunds, cancellations and anything that reaches a customer **open the page** that finishes them, filled in.
 - Nothing happens before the press, and a card in a conversation that is opened again cannot be confirmed.
 
-The rules are in \`src/davinci/jobs/\`; looking up and doing is \`src/composables/useDaVinciJobs.ts\`.`,
+The rules are in \`src/davinci/jobs/\`; looking up and doing is \`src/composables/useDaVinciJobs.ts\`, with
+\`useDaVinciGoods.ts\` (prices, the store, stock) and \`useDaVinciDrafts.ts\` (draft orders).`,
       },
     },
   },
@@ -117,7 +118,7 @@ export const MarkSeveralAsShipped: Story = {
     { label: 'Before', args: shipThree },
     {
       label: 'Done',
-      args: { ...shipThree, state: 'done', items: shipThree.items!.map((item) => ({ ...item, statuses: [{ status: 'Shipped', type: 'fulfillment' as const }] })), result: '3 orders are marked as shipped.', undo: { kind: 'ship-orders', orders: [] } },
+      args: { ...shipThree, state: 'done', items: shipThree.items!.map((item) => ({ ...item, statuses: [{ status: 'Shipped', type: 'fulfillment' as const }] })), result: '3 orders are marked as shipped.', undo: { kind: 'ship-orders', day: '2026-12-24', orders: [] } },
     },
     { label: 'Taken back', args: { ...shipThree, state: 'undone', items: shipThree.items!.map((item) => ({ ...item, statuses: [] })), result: 'Taken back: 3 orders are waiting to ship again.' } },
   ]),
@@ -134,6 +135,103 @@ export const Products: Story = {
       { id: '2', title: 'Boltline Glide 350 Electric Scooter', subtitle: '', figure: '12 left', picture: { productId: 1003 }, statuses: [], act: { kind: 'open-page', routeName: 'ProductEdit', params: { productId: '1003' } } },
     ],
     button: { label: 'Open Inventory', does: 'open', act: { kind: 'open-page', routeName: 'Inventory' } },
+  },
+}
+
+/** Under "Which one is it?": a row pressed is the answer, and nothing is opened. */
+export const WhichOne: Story = {
+  args: {
+    title: 'Products',
+    state: 'open',
+    items: [
+      { id: '1010', title: 'Halocap Urban Helmet - Matte Black', subtitle: '', figure: '$64.99', picture: { productId: 1010 }, statuses: [], act: { kind: 'answer', request: 'Put “Halocap Urban Helmet - Matte Black” at $59', productId: 1010 } },
+      { id: '1011', title: 'Halocap Urban Helmet - Sand', subtitle: '', figure: '$64.99', picture: { productId: 1011 }, statuses: [], act: { kind: 'answer', request: 'Put “Halocap Urban Helmet - Sand” at $59', productId: 1011 } },
+    ],
+  },
+}
+
+const glide = { name: 'Boltline Glide 350 Electric Scooter', productId: 1003, variant: 'SKU-10003' }
+const openGlide = { label: 'Open product', act: { kind: 'open-page' as const, routeName: 'ProductEdit' as const, params: { productId: '1003' } } }
+const editGlide = { kind: 'edit-product' as const, productId: 1003, name: glide.name, from: {}, to: {} }
+const newPrice: JobCardProps = {
+  title: 'New price',
+  products: [glide],
+  figure: { value: '$429', was: '$449', note: '4% less' },
+  rows: [{ label: 'Sold on', value: 'Online Store, Amazon, eBay' }],
+  button: { label: 'Change price', does: 'confirm', act: { ...editGlide, what: 'price' } },
+  state: 'open',
+}
+
+/** One product: what it costs, how many are in stock and where. */
+export const FoundProduct: Story = {
+  args: {
+    title: glide.name,
+    subtitle: 'SKU-10003',
+    statuses: [{ status: 'In Stock', type: 'stock' }],
+    rows: [{ label: 'Price', value: '$449' }, { label: 'In stock', value: '262' }, { label: 'Main Warehouse - FL', value: '154' }, { label: 'Bondi Junction', value: '39' }, { label: 'SoHo Flagship', value: '31' }],
+    button: { label: 'Open product', does: 'open', act: openGlide.act },
+    state: 'open',
+  },
+}
+
+/** The new price beside the old one; for sizes with prices of their own, a line each. */
+export const NewPrice: Story = {
+  render: stack({ DvJobCard }, [
+    { label: 'Before', args: newPrice },
+    { label: 'Done', args: { ...newPrice, state: 'done', result: 'Boltline Glide 350 Electric Scooter now costs $429.', link: openGlide, undo: { kind: 'edit-product', day: '2026-12-26' } } },
+    { label: 'Taken back: the price before it counts again', args: { ...newPrice, state: 'undone', result: 'Taken back: Boltline Glide 350 Electric Scooter costs $449.' } },
+    {
+      label: 'Two sizes',
+      args: {
+        ...newPrice, title: 'New prices', figure: undefined, products: [{ name: 'Weave Wool Rug', productId: 5006, variant: '2 versions' }],
+        rows: [{ label: '5 × 8 ft', was: '$349', value: '$383.90' }, { label: '8 × 10 ft', was: '$549', value: '$603.90' }, { label: 'Sold on', value: 'Lumos Home (demo)' }],
+        button: { ...newPrice.button!, label: 'Change prices' },
+      },
+    },
+  ]),
+}
+
+/** Out of the store, or back in it. */
+export const HideFromTheStore: Story = {
+  args: {
+    title: 'Hide from the store',
+    products: [glide],
+    rows: [{ label: 'In the store', was: 'Shown', value: 'Hidden' }, { label: 'Sold on', value: 'Online Store, Amazon, eBay' }],
+    button: { label: 'Hide product', does: 'confirm', act: { ...editGlide, what: 'store' } },
+    state: 'open',
+  },
+}
+
+/** Stock before and after, at each place. Taking it off is a request for a person who may not approve it. */
+export const Stock: Story = {
+  render: stack({ DvJobCard }, [
+    {
+      label: 'From one place to another',
+      args: {
+        title: 'Move stock', products: [{ ...glide, qty: 10 }], rows: [{ label: 'Main Warehouse - FL', was: '154', value: '144' }, { label: 'Retail Hub - TX', was: '0', value: '10' }],
+        button: { label: 'Move 10 units', does: 'confirm', act: { kind: 'move-stock', item: '', name: glide.name, units: 10, from: '', to: '', was: { from: 154, to: 0 } } }, state: 'open',
+      },
+    },
+    {
+      label: 'Sent for approval',
+      args: {
+        title: 'Take stock off, after approval', products: [glide], rows: [{ label: 'Bondi Junction', was: '39', value: '36' }, { label: 'Reason', value: 'Damaged' }],
+        state: 'done', result: 'Sent for approval. Stock stays at 39 until then.', link: { label: 'Open request', act: { kind: 'open-page', routeName: 'Inventory' } }, undo: { kind: 'change-stock', day: '2026-12-26' },
+      },
+    },
+  ]),
+}
+
+/** Who it is for, what is in it at the price they pay, and how it goes out. Nothing is sent. */
+export const DraftOrder: Story = {
+  args: {
+    title: 'Draft order for Northside Tire & Brake',
+    subtitle: 'Nina Kowalski · nina.kowalski@example.com',
+    total: '$93.19',
+    products: [{ name: 'Cabin Air Filter', variant: '$16.49 each', qty: 4, productId: 4009 }, { name: 'Cartridge Oil Filter', variant: '$8.62 each', qty: 2, productId: 4007 }],
+    rows: [{ label: 'Prices', value: 'Wholesale, 25% less' }, { label: 'Shipping', value: 'Standard, $9.99' }, { label: 'Sold by', value: 'Torqline Auto Parts (demo)' }],
+    button: { label: 'Save as draft', does: 'confirm', act: { kind: 'new-draft', input: {} as never } },
+    state: 'open',
   },
 }
 

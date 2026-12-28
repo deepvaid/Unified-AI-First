@@ -60,6 +60,8 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
   wrong('orders this week: the card and what the advisor is told', number(kpis[1]?.value), number(week[2]))
   // "What needs my attention?": each count beside the list its row opens.
   const today = (await ask(page, 'drawer', 'What needs my attention today?')).answers.at(-1).componentData?.flatMap((c) => c.props.cards ?? []).find((c) => c.type === 'today')?.props.rows ?? []
+  // A product's price and stock: what the card says, beside the product's own rows on two pages.
+  const glide = (await ask(page, 'drawer', 'How many Glide 350 do we have in stock?')).answers.at(-1).componentData?.flatMap((c) => c.props.cards ?? []).find((c) => c.type === 'job')?.props.rows
   const texts = {}
   for (const [what, [where, onPage, inFacts]] of Object.entries(FIGURES)) {
     if (!(where in texts)) {
@@ -83,6 +85,19 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
     compared++
     // Tickets counts each of its statuses, Sales Orders the rows it lists.
     wrong(`today: ${label}`, count, placeId === 'service/tickets' ? at(/\| New \| ([\d,]+)/) + at(/\| Open \| ([\d,]+)/) : at(/([\d,]+) records?\b/i))
+  }
+  const rowOf = async (where) => {
+    await visit(page, `/commerce/${run.account}/${where}`)
+    await page.locator('main').getByPlaceholder(/search/i).first().fill('Glide 350')
+    await page.waitForTimeout(700)
+    return (await page.locator('main tbody tr', { hasText: 'Boltline Glide 350' }).first().innerText()).replace(/\s*\n\s*/g, ' | ')
+  }
+  if (glide) {
+    const told = Object.fromEntries(glide.map(({ label, value }) => [label, number(value)]))
+    compared += 3
+    wrong('Glide 350: in stock', told['In stock'], number(/SKU-10003\D+([\d,]+)/.exec(await rowOf('inventory'))?.[1]))
+    wrong('Glide 350: price', told.Price, number(/\$([\d,.]+)/.exec(await rowOf('products'))?.[1]))
+    wrong('Glide 350: its places together', Object.entries(told).reduce((sum, [label, count]) => (/^(?:Price|In stock)$/.test(label) ? sum : sum + count), 0), told['In stock'])
   }
   for (const line of page.heard) found.push({ run: run.name, what: 'console', page: line })
   await page.context().close()

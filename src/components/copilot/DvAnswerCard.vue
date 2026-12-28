@@ -29,7 +29,8 @@ withDefaults(defineProps<{
       <div class="dv-answer__words">
         <slot name="head">
           <div class="dv-answer__title">{{ title }}<slot name="title-append" /></div>
-          <div v-if="meta" class="dv-answer__meta">{{ meta }}</div>
+          <!-- An email that does not fit breaks before its @, not before its last letter. -->
+          <div v-if="meta" class="dv-answer__meta"><template v-for="(part, i) in meta.split('@')" :key="i"><template v-if="i"><wbr>@</template>{{ part }}</template></div>
         </slot>
       </div>
       <span v-if="$slots.trailing" class="dv-answer__trailing"><slot name="trailing" /></span>
@@ -91,6 +92,7 @@ withDefaults(defineProps<{
   margin-top: var(--mp-space-2);
   font-size: var(--mp-fontSize-13);
   line-height: var(--mp-lineHeight-snug);
+  overflow-wrap: break-word;
   color: var(--on-surface-muted);
 }
 

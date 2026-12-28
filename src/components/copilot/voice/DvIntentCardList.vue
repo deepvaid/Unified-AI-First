@@ -114,7 +114,7 @@ function onAction(card: DvCardDescriptor, action: string) {
         v-bind="card.props"
         @confirm="onAction(card, 'confirm')"
         @undo="onAction(card, 'undo')"
-        @open="onAction(card, `job:${JSON.stringify($event)}`)"
+        @open="onAction(card, $event.kind === 'answer' ? `ask:${$event.request}` : `job:${JSON.stringify($event)}`)"
       />
       <DvTodayCard v-else-if="card.type === 'today'" :rows="card.props.rows" @act="onAction(card, $event)" />
     </template>

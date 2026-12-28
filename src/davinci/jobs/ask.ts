@@ -7,7 +7,9 @@
 
 import { isoDate } from '../../segments/describedDates.ts'
 import { asksForToday } from '../shopQuestions.ts'
+import { goodsAnswered, goodsAsked, isGoods, numbersSaid, withoutUnsaid, type GoodsAsk } from './goods.ts'
 import { shipAsked, type ShipAsk } from './ship.ts'
+import { plain } from './words.ts'
 
 /** Which order, as it was named: its number, the latest one, or a customer's (`latest`: the newest of theirs). */
 export type OrderNamed = { by: 'number'; number: string } | { by: 'latest' } | { by: 'customer'; name: string; latest?: true }
@@ -16,6 +18,8 @@ export type JobAsk =
   /** What is waiting in the shop, counted by the app. */
   | { job: 'today' }
   | ShipAsk
+  /** A price, a product's place in the store, stock, a draft order. */
+  | GoodsAsk
   | { job: 'find-order'; order: OrderNamed; also?: string[] }
   | {
       job: 'refund-order' | 'cancel-order'
@@ -47,24 +51,6 @@ export type JobAsk =
 
 export type JobId = JobAsk['job']
 
-const COUNTS: Record<string, number> = {
-  a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
-}
-const COUNT_WORD = `(?:${Object.keys(COUNTS).join('|')}|hundred|thousand)`
-/** "Seventy five dollars", "one hundred and twenty dollars", "twenty percent": dictated amounts, as digits. */
-const IN_WORDS = new RegExp(`\\b(${COUNT_WORD}(?:(?: and |[- ])${COUNT_WORD})*)(?= ?(?:dollars?|bucks|usd|percent|per cent|%))`, 'gi')
-const inDigits = (words: string): string => {
-  let total = 0
-  let part = 0
-  for (const word of words.toLowerCase().split(/[- ]| and /).filter((word) => word && word !== 'and')) {
-    if (word === 'hundred') part = (part || 1) * 100
-    else if (word === 'thousand') { total += (part || 1) * 1000; part = 0 }
-    else part += COUNTS[word]!
-  }
-  return String(total + part)
-}
-const plain = (text: string): string => text.trim().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(IN_WORDS, inDigits)
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 // ── Which order ──────────────────────────────────────────────────────────────
@@ -507,6 +493,8 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
   if (undo) return undo
   const ship = shipAsked(t)
   if (ship) return ship
+  const goods = goodsAsked(text)
+  if (goods?.sure) return goods.ask
   if (asksForToday(t)) return { job: 'today' }
   const order = orderNamed(t)
   if (!order || (/\bhow (?:many|much)\b/i.test(t) && !(order.by === 'number' && /^how much (?:was|is|did)\b/i.test(t))) || (OTHER_THING.test(t) && !(order.by === 'number' && ASKS_ABOUT.test(t)))) return null
@@ -521,6 +509,37 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
   if (order.by === 'number') return /\b(?:should|how do|how can)\b/i.test(t) || (DOES_MORE.test(t) && !ASKS_ABOUT.test(t)) ? null : found()
   // "Orders from Amazon last month" is a figure: without a number an order is found by its customer, or as the last one.
   return FIND.test(t) || /^(?:the |all |my )?(?:last |latest )?orders? (?:from|by|of|for)\b|^(?:the |my |our )?(?:last|latest|newest|most recent) order\b/i.test(t) ? found() : null
+}
+
+/**
+ * The job a request may ask for, when the shop has a product called that: "hide the Glide 350", "what does it cost?".
+ * Asked only where nothing else answers, and the caller looks whether there is such a product.
+ */
+export const maybeJobAsked = (text: string): GoodsAsk | null => goodsAsked(text)?.ask ?? null
+
+const NAMES_A_DATE = /\d{1,2}[./-]\d{1,2}|\b(?:until|till|through|ends?|expires?|expiring|days?|weeks?|weekends?|months?|year|today|tonight|tomorrow|christmas|easter|black friday|cyber|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|bis|hasta|jusqu|woche|semana|semaine|heute|hoy|demain|morgen)\b/i
+/**
+ * A request the advisor wrote out, without what it took from nowhere: its instructions hold examples ("20% off until
+ * December 31", "order 128785"). An amount and a date have to be in the merchant's words (`said`), the number of an order in
+ * the conversation (`talk`) or in the facts the advisor was given. What is left out is asked for.
+ */
+export function withoutInvented(text: string, { said, talk, facts }: { said: string; talk: string; facts: string }, now: Date): string {
+  const ask = jobAsked(text, now) ?? maybeJobAsked(text)
+  if (!ask) return text
+  if (isGoods(ask)) return withoutUnsaid(text, talk)
+  if (ask.job === 'new-coupon') {
+    if (ask.off && !numbersSaid(said).has(ask.off.value)) return 'Create a coupon'
+    const isDated = !!ask.ends || ask.starts !== isoDate(now)
+    return isDated && !NAMES_A_DATE.test(said) ? text.replace(/,? (?:valid |active |running )?(?:until|till|through|ending|starting|from|on) .+$/i, '') : text
+  }
+  const known = `${talk}\n${facts}`.toUpperCase()
+  const orders = 'orders' in ask ? (ask.orders?.by === 'numbers' ? ask.orders.numbers : []) : 'order' in ask && ask.order?.by === 'number' ? [ask.order.number] : []
+  if (orders.some((number) => !known.includes(number.toUpperCase()))) {
+    return ask.job === 'refund-order' ? 'Refund an order' : ask.job === 'cancel-order' ? 'Cancel an order' : ask.job === 'ship-orders' ? `Mark an order as shipped${ask.carrier ? ` with ${ask.carrier}` : ''}` : ''
+  }
+  if (ask.job === 'refund-order' && ask.amount !== null && !numbersSaid(talk).has(ask.amount)) return text.replace(/[$€£] ?\d[\d.,]*(?: (?:on|of|for|from|to))? ?/, '')
+  if (ask.job === 'ship-orders' && ask.tracking && !known.includes(ask.tracking.toUpperCase())) return text.replace(/,? (?:and |with )?(?:the )?tracking(?: number)? \S+/i, '')
+  return text
 }
 
 const UNDO_LEAD = "(?:(?:please|pls|hi|hello|hey|ok|okay|and|then|now|also|just|actually|no|sorry|wait|i mean(?:t)?|but|so|kindly|let's|da ?vinci|can (?:you|u|we|i)|could (?:you|u|we|i)|would (?:you|u)|(?:i |we )?(?:want|need|would like|'d like|have) (?:you )?to|i'd like (?:you )?to)[,.!]? )*"
@@ -661,7 +680,12 @@ function answerShip(ask: ShipAsk, slot: string, t: string, of: readonly string[]
 }
 
 export function answerJob(said: string, slot: string, answer: string, now: Date, of: readonly string[] = []): JobAsk | null {
-  const ask = jobAsked(said, now)
+  const ask = jobAsked(said, now) ?? maybeJobAsked(said)
+  if (ask && isGoods(ask)) {
+    // "Mark order 128874 as shipped", said to "Which product?": a job of its own.
+    const other = jobAsked(answer, now)
+    return other && !isGoods(other) ? null : goodsAnswered(said, slot, answer, of)
+  }
   const t = plain(answer).replace(/[?!.]+$/, '').replace(/^please,? |,? (?:please|thanks|thank you)$/gi, '')
   if (!ask || ABOUT_ONE.test(t)) return null
   if (ask.job === 'new-coupon') return answerCoupon(ask, slot, t, now)
