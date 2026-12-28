@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-campaign-cards',
+    date: '2026-12-28',
+    title: 'Bigger cards on the current app’s Create New Campaign',
+    body: 'At /current, Email Campaign and A/B Email Campaign are large cards with the same drawings as the real app.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-widgets-as-uat',
     date: '2026-12-28',
     title: 'The current app’s dashboard cards show what the real app shows',
