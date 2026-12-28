@@ -105,6 +105,7 @@ export const SERVICE_SENTENCES: Record<string, Array<[said: string, read: string
     ['set the priority to low', 'maybe change [this] priority=Low'],
     ['Set priority to high on ticket 1519', 'change [#1519] priority=High'],
     ['Assign ticket 1519 to Priya and set the priority of ticket 1519 to high', 'change [#1519] agent=Priya priority=High'],
+    ['Assign ticket 1519 to Priya. Set the priority of ticket 1519 to high.', 'change [#1519] agent=Priya priority=High'],
     ['Set ticket 1519 priority to high', 'change [#1519] priority=High'],
     ['set status to pending for ticket 1519', 'change [#1519] status=Pending'],
     ['Set the status of my campaign to paused', ''],

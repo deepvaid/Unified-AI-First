@@ -217,7 +217,7 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   const tickets = ticketParts(text, (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
   if (tickets) return tickets
   // "Skip Emma's next delivery and pause Olivia's subscription."
-  if (businessAsked(text.split(/,|\band\b|\bthen\b/i)[0]!, new Date())?.sure || businessAsked(text, new Date())?.sure) {
+  if (businessAsked(text.split(/,|\.\s|\band\b|\bthen\b/i)[0]!, new Date())?.sure || businessAsked(text, new Date())?.sure) {
     const business = businessParts(text, new Date(), (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
     if (business) return business
   }

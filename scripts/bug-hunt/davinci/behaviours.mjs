@@ -658,6 +658,8 @@ const CASES = {
     await drawer(page)
     const before = await look()
     for (const [said, button, words] of [["Cancel Emma's subscription", 'Review the cancellation', /Cancel this subscription\?/], ["Retry Noah's payment", 'Review the retry', /Retry/], ["Change Olivia Bennett's plan", 'Choose a plan', /plan/i], ['Mark INV-1002 as paid', 'Record the payment', /INV-1002/]]) {
+      // On a phone the drawer makes way for the page.
+      if (!(await page.locator('.copilot-drawer textarea').first().isVisible().catch(() => false))) await SURFACES.drawer.open(page)
       await ask(page, 'drawer', said)
       await page.locator('.copilot-drawer').getByRole('button', { name: button }).last().click()
       await settle(page, 1400)
@@ -685,7 +687,8 @@ const CASES = {
     if ((await users()) !== before) bad('somebody was invited')
     await page.reload()
     await settle(page, 1500)
-    if (await page.getByRole('dialog').filter({ hasText: 'Invite users' }).count()) bad('a refresh opens it again')
+    // A closed drawer stays on the page, off its right edge.
+    if (((await page.getByRole('dialog').filter({ hasText: 'Invite users' }).last().boundingBox())?.x ?? 1e4) < page.viewportSize().width) bad('a refresh opens it again')
   },
   'marketing: a journey is paused on the button, its page says so, a refresh keeps it, and Undo starts it again': async (page, bad) => {
     const status = () => store(page, 'campaigns', (s) => s.journeys.find((j) => j.id === 1).status)

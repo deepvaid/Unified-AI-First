@@ -163,6 +163,7 @@ test('what is said next is about the subscription on the card, or on the page', 
   await app.say("Show Emma's subscription")
   assert.match((await app.say('cancel it')).text, /at the cancellation/)
   assert.match((await app.say("Skip Emma's next delivery and pause Olivia's subscription")).text, /^Emma[^]*Next: “Pause Olivia's subscription”/)
+  assert.match((await app.say("Skip Emma's next delivery. Pause Olivia's subscription.")).text, /^Emma[^]*Next: “Pause Olivia's subscription”/)
   app.copilot.messages.splice(0)
   await router.push({ name: 'SubscriptionDetail', params: { accountId: '2000290', subscriptionId: app.held('Olivia Bennett').id } })
   assert.match((await app.say('skip the next delivery')).text, /^Olivia Bennett/)

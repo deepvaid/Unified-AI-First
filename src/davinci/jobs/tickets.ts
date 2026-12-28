@@ -225,7 +225,8 @@ function clauseIn(c: string): Clause | null {
   return null
 }
 
-const CLAUSES = new RegExp(`(?:\\s*,\\s*(?:(?:and|then|also)\\s+)*|\\s+(?:and|then|&)\\s+(?:(?:then|also|please)\\s+)*)(?=(?:(?:re-?)?assign|unassign|give|hand|close|resolve|solve|re-?open|mark|set|change|put|make|flag|take|prioriti[sz]e|escalate|tell|ask|let|email|message|call|remind|notify)\\b|${STATE}$)`, 'i')
+/** What parts two changes: "and", a comma, or the end of a sentence, before a verb. */
+const CLAUSES = new RegExp(`(?:\\s*(?:,|\\.(?=\\s))\\s*(?:(?:and|then|also)\\s+)*|\\s+(?:and|then|&)\\s+(?:(?:then|also|please)\\s+)*)(?=(?:(?:re-?)?assign|unassign|give|hand|close|resolve|solve|re-?open|mark|set|change|put|make|flag|take|prioriti[sz]e|escalate|tell|ask|let|email|message|call|remind|notify)\\b|${STATE}$)`, 'i')
 /** "Assign 1519 to Priya and 1520 to Chris": the second without its verb. */
 const TWO_AGENTS = new RegExp(`^((?:re-?)?assign|give)\\s+(.+?)\\s+to\\s+(${WORD}(?: ${WORD})?|me)(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)((?:the |my )?(?:${EACH}|[^,]*\\b${NOUN})\\b.*?\\s+to\\s+.+)$`, 'iu')
 
@@ -578,8 +579,10 @@ export function ticketParts(text: string, isRequest: (text: string) => boolean):
   }
   if (read.next) {
     const whole = plain(withNumbers(text))
-    const at = whole.lastIndexOf(read.next.replace(/^(?:(?:re-?)?assign|give) (?=(?:the |my )?(?:#|\d|ticket).* to )/i, ''))
-    const first = (at > 0 ? whole.slice(0, at) : whole).replace(/(?:[\s,]+(?:and|then|also|&))*[\s,]*$/i, '')
+    // "Assign" can have been put before it: "assign 1519 to Priya and 1520 to Chris".
+    const own = whole.toLowerCase().lastIndexOf(read.next.toLowerCase())
+    const at = own > 0 ? own : whole.lastIndexOf(read.next.replace(/^(?:(?:re-?)?assign|give) (?=(?:the |my )?(?:#|\d|ticket).* to )/i, ''))
+    const first = (at > 0 ? whole.slice(0, at) : whole).replace(/(?:[\s,.]+(?:and|then|also|&))*[\s,.]*$/i, '')
     return { first, next: following(read.next) }
   }
   if (read.ask.job === 'reply-ticket' && read.ask.message) return { first: text, next: null }

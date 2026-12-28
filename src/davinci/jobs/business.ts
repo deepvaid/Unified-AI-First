@@ -164,7 +164,7 @@ export const businessFollowOn = (text: string, about: string, now: Date): string
 export function businessParts(text: string, now: Date, isRequest: (text: string) => boolean): { first: string; next: string | null } | null {
   const whole = businessAsked(text, now)
   if (whole?.sure && whole.ask.job !== 'change-subscription') return { first: text, next: null }
-  for (const at of text.matchAll(/(?:\s*[,;]\s*(?:(?:and|then|also)\s+)*|\s+(?:and|then)\s+(?:(?:then|also)\s+)*)/gi)) {
+  for (const at of text.matchAll(/(?:\s*(?:[,;]|\.(?=\s))\s*(?:(?:and|then|also)\s+)*|\s+(?:and|then)\s+(?:(?:then|also)\s+)*)/gi)) {
     const [first, next] = [text.slice(0, at.index).trim(), text.slice(at.index + at[0].length).trim().replace(/[.!]+$/, '')]
     if (first && next && businessAsked(first, now)?.sure && (businessAsked(next, now) || isRequest(next))) return { first, next: next[0]!.toUpperCase() + next.slice(1) }
   }

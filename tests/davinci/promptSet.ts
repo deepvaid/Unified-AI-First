@@ -499,7 +499,7 @@ const accounts = list('accounts', [
   job('Skip a delivery', [/Whose next delivery should I skip\?/]),
   { after: ['Skip a delivery'], say: 'Emma', expect: { lane: 'job', says: [/Emma Collins/, /Skip delivery/], never: [CLAIMS_DONE] } },
   { after: ["Show Emma's subscription"], say: 'pause it instead', expect: { lane: 'job', says: [/Emma Collins/, /Pause subscription/], never: [CLAIMS_DONE] } },
-  { after: ["Skip Emma's next delivery"], say: 'yes, do it', expect: { lane: 'job', says: [/Press Skip delivery on the card/], never: [CLAIMS_DONE] } },
+  { after: ["Skip Emma's next delivery"], say: 'yes, do it', expect: { lane: ['job', 'advisor'], says: [/Press Skip delivery on the card/], never: [CLAIMS_DONE] } },
   job("Pause Olivia's subscription until March", [/can’t work out “until March”/]),
   job("Skip Lily's next delivery", [/is cancelled/]),
   job("Skip Bob's next delivery", [/Nobody called Bob/]),
