@@ -360,8 +360,8 @@ export function useDaVinciJobs() {
   const tools: JobTools = { accountId, records, may, say, show, waitFor: (slot, said, asked, of = []) => holdFor(slot, said, asked, of.join('|')), closeOlder }
   const goods = useDaVinciGoods(tools)
   const drafts = useDaVinciDrafts(tools, goods)
-  const campaigns = useDaVinciCampaigns(tools)
   const people = useDaVinciContacts(tools)
+  const campaigns = useDaVinciCampaigns(tools, people.lookUp)
 
   /** "Yes", "cancel that", "undo it", said under a card: what to press, or that it is dropped. Null when it is about something else. */
   function answerAtCard(text: string): (() => DvIntentResult) | null {

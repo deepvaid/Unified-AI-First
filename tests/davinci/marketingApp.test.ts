@@ -183,7 +183,12 @@ test('a text for everyone goes to those who agreed to texts, and never to one pe
   const everyone = await app.say('Text all my customers about the winter sale')
   assert.match(everyone.text, /only to people who agreed to get texts, so it is for “SMS Opted-In”/)
   assert.match((await app.say('text the customer about order 128870')).text, /not for one person/)
-  assert.match((await app.say('draft a text for people in Texas')).text, /can’t find a list or a segment for “people in Texas”/)
+  // Fewer than a whole list, or by a tag: never the whole of something near it.
+  for (const [said, why] of [['draft a text for people in Texas', /can’t use “Texas” to pick contacts/], ['text my VIPs in Texas about the winter sale', /can’t use “Texas” to pick contacts/], ['text everyone tagged VIP about the winter sale', /not to a tag such as “VIP”/]] as const) {
+    const answer = await app.say(said)
+    assert.match(answer.text, why, said)
+    assert.equal(answer.card, undefined, said)
+  }
 })
 
 // ── Contacts ─────────────────────────────────────────────────────────────────
@@ -228,6 +233,20 @@ test('tomorrow the demo company’s contacts are as they came', async () => {
   const next = await open({ keep: true })
   assert.equal(withTag(next, 'Holiday 2026').length, 0)
   assert.ok(!next.cdp.tags.some(({ name }) => name === 'Holiday 2026'))
+})
+
+test('contacts can be picked by a tag, and a tag comes off everyone who has it', async () => {
+  const app = await open()
+  const vips = withTag(app, 'VIP').length
+  const file = await app.say('Export everyone tagged VIP')
+  assert.deepEqual([file.card.subtitle, file.card.figure!.value], ['Tagged VIP', vips.toLocaleString('en-US')])
+  assert.match((await app.say('export contacts with the tag Unicorn')).text, /No contact here has a tag called “Unicorn”/)
+  const off = await app.say('remove the VIP tag from everyone who has it')
+  assert.equal(off.card.button!.label, `Untag ${vips.toLocaleString('en-US')} contacts`)
+  await app.press(off)
+  assert.equal(withTag(app, 'VIP').length, 0)
+  await app.press(off, 'undo')
+  assert.equal(withTag(app, 'VIP').length, vips)
 })
 
 test('an export holds exactly the people on the card, and nothing leaves when they have changed', async () => {

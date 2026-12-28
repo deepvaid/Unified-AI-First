@@ -17,6 +17,8 @@ export type Audience = { name: string } & (
   | { of: 'all' | 'buyers' | 'Subscribed' | 'Unsubscribed' | 'Bounced' | 'Spam' }
   /** By what they did, as a segment drafted from the same words holds them. */
   | { of: 'rules'; model: SegmentBuilderModel; most: number }
+  /** Everyone who has it. */
+  | { of: 'tag'; tag: string }
   | { of: 'person'; id: number })
 
 export type TextDraftInput = Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks'>

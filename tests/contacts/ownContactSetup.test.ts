@@ -198,3 +198,11 @@ test('Do Not Email leaves a contact out of every segment; a text goes to those w
   contacts.updateContact(ann, { doNotEmail: false, doNotSms: true })
   assert.deepEqual(texts(), [1, 0, 1, 0])
 })
+
+test('the demo company’s Tags page lists the tags its contacts have, with as many as have each', () => {
+  memory.clear()
+  const { contacts, cdp } = load()
+  const real = new Map<string, number>()
+  for (const { tags } of contacts.contacts) for (const tag of tags) real.set(tag, (real.get(tag) ?? 0) + 1)
+  assert.deepEqual(Object.fromEntries(cdp.tags.map(({ name, count }) => [name, count])), Object.fromEntries(real))
+})

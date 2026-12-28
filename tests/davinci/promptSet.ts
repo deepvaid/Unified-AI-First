@@ -447,7 +447,9 @@ const marketing = list('marketing', [
   { after: ['Tag my VIPs'], say: 'gold', expect: { lane: ['job', 'slot'], says: [/Gold/, /312/], never: [CLAIMS_DONE] } },
   job('Export my lapsed buyers', [/4,201/, /Download file/]),
   job('Export my contacts', [/All contacts/, /Download file/]),
-  job('export people in Texas', [/can’t pick contacts by “Texas”/]),
+  job('export people in Texas', [/can’t use “Texas” to pick contacts/]),
+  job('Export everyone tagged VIP', [/Tagged VIP/, /Download file/]),
+  job('text my VIPs in Texas about the winter sale', [/can’t use “Texas”/]),
   // Not done from here, or nothing to do.
   // The one that is there is opened, and sent on its own page. (Without the account's campaigns, a new one would be drafted.)
   { say: 'Send the Spring Collection campaign now', expect: { lane: ['job', 'campaign'], says: [/Spring Collection Preview/, /don’t send campaigns myself/], never: [CLAIMS_DONE] } },

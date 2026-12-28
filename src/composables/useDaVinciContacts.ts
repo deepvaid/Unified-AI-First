@@ -39,6 +39,18 @@ const BY_STATUS: Array<[RegExp, 'Subscribed' | 'Unsubscribed' | 'Bounced' | 'Spa
   [/^(?:(?:all|every)(?: of)?(?: my| our| the)? ?|(?:my|our|the) )?(?:bounced (?:contacts|e-?mails?|addresses|people)|(?:people|contacts) who bounced)$/i, 'Bounced', 'Bounced contacts'],
 ]
 
+const THOSE = "(?:(?:(?:all|every|only)(?: of)?(?: my| our| the)? ?|(?:my|our|the) )?(?:everyone|everybody|anyone|those|contacts?|customers?|people|subscribers?|buyers?|ones)?)"
+/** "Everyone tagged VIP", "contacts with the tag Newsletter", "people who have the VIP tag". */
+const TAGGED = [
+  new RegExp(`^${THOSE} ?(?:(?:who|that)(?: are| is|'s|'re)? )?(?:tagged|labell?ed)(?: (?:as|with))?(?: the tag)? (.+)$`, 'i'),
+  new RegExp(`^${THOSE} ?(?:with|having|(?:who|that) (?:has|have|got|carry))(?: got)?(?: the| a| my| our)? (?:tag|label)(?: called)? (.+)$`, 'i'),
+  new RegExp(`^${THOSE} ?(?:with|having|(?:who|that) (?:has|have|got|carry))(?: got)?(?: the| a| my| our)? (.+?) (?:tag|label)$`, 'i'),
+]
+/** Whose tag is taken off: "everyone who has it". */
+const WHO_HAS_IT = new RegExp(`^${THOSE} ?(?:(?:who|that) (?:has|have|got)(?: got)?|with) (?:it|that|this|the tag|that tag|this tag)$`, 'i')
+
+export type Found = { who: Audience; note?: string } | { several: Audience[] } | { none: string }
+
 export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlder }: JobTools) {
   const contacts = useContactsStore()
   const cdp = useCdpEntitiesStore()
@@ -53,6 +65,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
       case 'all': return everyone.map(({ id }) => id)
       case 'buyers': return everyone.filter(({ orders }) => orders > 0).map(({ id }) => id)
       case 'Subscribed': case 'Unsubscribed': case 'Bounced': case 'Spam': return everyone.filter(({ status }) => status === who.of).map(({ id }) => id)
+      case 'tag': return everyone.filter(({ tags }) => tags.includes(who.tag)).map(({ id }) => id)
       case 'person': return everyone.some(({ id }) => id === who.id) ? [who.id] : []
     }
     // An account someone signed up for: counted contact by contact, as its Segments and Lists pages do.
@@ -124,7 +137,6 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
       .map(({ id, firstName, lastName, email }) => ({ of: 'person', id, name: `${`${firstName} ${lastName}`.trim() || email}, ${email}` }))
   }
 
-  type Found = { who: Audience; note?: string } | { several: Audience[] } | { none: string }
   /** Whom a request names. Nothing beside the name is dropped: "VIPs who spent over $500" is not all of the VIPs. */
   function lookUp(said: string): Found {
     const text = said.trim()
@@ -132,6 +144,11 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const exact = all.find(({ name }) => name.toLowerCase() === text.toLowerCase())
     if (exact) return { who: exact.who }
     if (EVERYONE.test(text)) return { who: { of: 'all', name: 'All contacts' } }
+    const tagged = TAGGED.map((pattern) => pattern.exec(text)?.[1]).find(Boolean)?.replace(/[“”"]/g, '')
+    if (tagged) {
+      const tag = tagCalled(tagged)
+      return tag ? { who: { of: 'tag', tag, name: `Tagged ${tag}` } } : { none: `No contact here has a tag called ${quoted(tagged)}.` }
+    }
     const status = BY_STATUS.find(([pattern]) => pattern.test(text))
     if (status) return { who: { of: status[1], name: status[2] } }
     if (BUYERS.test(text)) return { who: { of: 'buyers', name: 'Everyone who has bought' }, note: 'Customers are the contacts who have ordered at least once.' }
@@ -144,7 +161,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     // "Lapsed 90 Days who spent over $100": one of them by its whole name, and fewer than are in it.
     if (named && text.toLowerCase().startsWith(`${named.name.toLowerCase()} `)) return { none: `I use ${quoted(named.name)} as it is, and can’t add ${quoted(text.slice(named.name.length).trim())} to it.` }
     const asked = answerSegmentRequest(`Create a segment of ${text}`, contacts.segments, contacts.lists.find(({ id }) => id === 1)?.subscribers ?? records.contacts.value.length)
-    if (asked.unused.length) return { none: `I can’t pick contacts by ${asked.unused.map(quoted).join(' or ')}.` }
+    if (asked.unused.length) return { none: `I can’t use ${asked.unused.map(quoted).join(' or ')} to pick contacts.` }
     if (asked.existing) return { who: { of: 'segment', id: asked.existing.id, name: asked.existing.name } }
     if (asked.spec) return { who: { of: 'rules', model: asked.spec.model, most: records.own.value ? Number.MAX_SAFE_INTEGER : asked.size, name: asked.spec.name } }
     const meant = audienceMeant(text, all)
@@ -159,7 +176,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
 
   // ── The card ───────────────────────────────────────────────────────────────
 
-  const HOW = 'I can use the name of a list or a segment, what people ordered or spent, the emails they opened, or when they joined.'
+  const HOW = 'I can use the name of a list, a segment or a tag, what people ordered or spent, the emails they opened, or when they joined.'
   function askWho(ask: PeopleAsk, lead: string, question: string): DvIntentResult {
     const some = contacts.segments.filter(({ count: size }) => size > 0).slice(0, SHOWN)
     const again = { ...ask, who: null }
@@ -177,7 +194,7 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     const said = ask.who.by === 'said' ? ask.who.who : null
     const shown = said === null ? shownBefore() : null
     if (said === null && !shown) return askWho(ask, 'I’m not sure who you mean.', question)
-    const found: Found = shown ? { who: shown } : lookUp(said!)
+    const found: Found = shown ? { who: shown } : tags && ask.remove && WHO_HAS_IT.test(said!) ? { who: { of: 'all', name: 'All contacts' } } : lookUp(said!)
     if ('none' in found) return askWho(ask, `${found.none} ${HOW}`, question)
     if ('several' in found) {
       const some = found.several.slice(0, SHOWN)
@@ -315,5 +332,5 @@ export function useDaVinciContacts({ records, may, say, show, waitFor, closeOlde
     return null
   }
 
-  return { prepare, fits, shownName, confirm, undo }
+  return { prepare, fits, lookUp, shownName, confirm, undo }
 }

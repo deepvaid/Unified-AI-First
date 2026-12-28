@@ -1,5 +1,6 @@
 import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
+import type { Found } from '@/composables/useDaVinciContacts'
 import { listed, type JobTools } from '@/composables/useDaVinciGoods'
 import { activationBlocker } from '@/composables/useFlowTree'
 import { useTextAudiences } from '@/composables/useTextAudiences'
@@ -71,7 +72,7 @@ function isCalled(said: string, name: string): boolean {
   return wanted.every((word) => own.includes(word)) || (joined.length > 4 && own.join('').includes(joined))
 }
 
-export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeOlder }: JobTools) {
+export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeOlder }: JobTools, lookUp: (said: string) => Found) {
   const store = useCampaignsStore()
   const sms = useSmsStore()
   const accounts = useAccountsStore()
@@ -562,15 +563,18 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     const agreed = all.find(({ name }) => name === (accounts.signedUp ? 'All contacts' : 'SMS Opted-In'))
     const everyone = EVERYONE.test(wanted.trim()) || AGREED.test(wanted)
     const exact = all.find(({ name }) => plainly(name) === plainly(wanted))
-    let audience = exact ?? (everyone ? agreed : audienceMeant(wanted, all))
+    let audience = exact ?? (everyone ? agreed : undefined)
     if (!audience) {
-      const { existing, spec, unused } = answerSegmentRequest(`Create a segment of ${wanted}`, useContactsStore().segments, 0)
-      audience = existing ? all.find(({ name }) => name === existing.name) ?? null : null
-      if (!audience && spec && !unused.length) {
-        return say(`A text goes to a list or a segment, and there is none for ${quoted(wanted)} yet. Create the segment and save it first, then ask me again.`, { quickReplies: [chip('Create the segment', `Create a segment of ${wanted}`, 'users')] })
-      }
+      // Looked up as for a tag or a file: "my VIPs in Texas" are not all of the VIPs.
+      const found: Found = ONE_PERSON.test(wanted) ? { several: [] } : lookUp(wanted)
+      if ('none' in found) return askWho(found.none)
+      if ('several' in found || found.who.of === 'person') return askWho('I can draft a text for a list or a segment, and not for one person.')
+      const { who } = found
+      if (who.of === 'tag') return askWho(`A text goes to a list or a segment, and not to a tag such as ${quoted(who.tag)}.`)
+      if (who.of === 'rules') return say(`A text goes to a list or a segment, and there is none for ${quoted(wanted)} yet. Create the segment and save it first, then ask me again.`, { quickReplies: [chip('Create the segment', `Create a segment of ${wanted}`, 'users')] })
+      audience = who.of === 'segment' || who.of === 'list' ? all.find(({ name }) => name === who.name) : who.of === 'all' || who.of === 'buyers' || who.of === 'Subscribed' ? agreed : undefined
     }
-    if (!audience) return askWho(ONE_PERSON.test(wanted) ? 'I can draft a text for a list or a segment, and not for one person.' : `I can’t find a list or a segment for ${quoted(wanted)}.`)
+    if (!audience) return askWho(`I can’t find a list or a segment for ${quoted(wanted)}.`)
     if (!audience.count) return askWho(`Nobody in ${quoted(audience.name)} can get a text yet.`)
 
     // "Change the words": of the text on the card.

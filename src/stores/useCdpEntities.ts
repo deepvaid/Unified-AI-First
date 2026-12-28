@@ -335,27 +335,21 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   }
 
   // ── Tags ─────────────────────────────────────────────────────────────────────
+  /** The tags the demo company's contacts have, and how many have each (src/business/contacts.ts; a test counts them). */
   const tagRows = ref<CdpTag[]>([
-    { id: 1, name: 'VIP', count: 1250 },
-    { id: 2, name: 'Tradeshow_2026', count: 450 },
-    { id: 3, name: 'Abandoned_Cart', count: 3200 },
-    { id: 4, name: 'Holiday_Shopper', count: 15400 },
-    { id: 5, name: 'Webinar_Attendee', count: 850 },
-    { id: 6, name: 'Newsletter', count: 18432 },
-    { id: 7, name: 'Wholesale', count: 620 },
-    { id: 8, name: 'Trade_Account', count: 410 },
-    { id: 9, name: 'Loyalty_Member', count: 9840 },
-    { id: 10, name: 'Birthday_Club', count: 5210 },
-    { id: 11, name: 'Win_Back', count: 8912 },
-    { id: 12, name: 'High_Value', count: 1120 },
-    { id: 13, name: 'At_Risk', count: 2340 },
-    { id: 14, name: 'New_Subscriber', count: 4180 },
-    { id: 15, name: 'Repeat_Buyer', count: 7650 },
-    { id: 16, name: 'Store_Pickup', count: 3020 },
-    { id: 17, name: 'Online_Only', count: 11200 },
-    { id: 18, name: 'Referral_Source', count: 980 },
-    { id: 19, name: 'Survey_Respondent', count: 1740 },
-    { id: 20, name: 'Press_List', count: 130 },
+    { id: 1, name: 'VIP', count: 4493 },
+    { id: 2, name: 'Newsletter', count: 4483 },
+    { id: 3, name: 'E-Bike Owner', count: 4501 },
+    { id: 4, name: 'Commuter', count: 4477 },
+    { id: 5, name: 'Loyal', count: 4493 },
+    { id: 6, name: 'High Value', count: 4469 },
+    { id: 7, name: 'Sale Buyer', count: 4511 },
+    { id: 8, name: 'Referral', count: 4499 },
+    { id: 9, name: 'New', count: 4499 },
+    { id: 10, name: 'Re-engagement', count: 4510 },
+    { id: 11, name: 'Churned', count: 4512 },
+    { id: 12, name: 'Loyalty', count: 12 },
+    { id: 13, name: 'Wholesale', count: 7 },
   ])
 
   const tags = computed(() => (own.value
