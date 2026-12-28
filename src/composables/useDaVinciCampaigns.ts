@@ -488,17 +488,17 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
         { label: 'Revenue', values: both((m) => m.revenue, dollars), ...best(x.revenue, y.revenue) },
         { label: 'Per email', values: both(each, formatCurrencyCents), ...best(each(x), each(y)) },
       ],
-      words: verdict([a, b], [openRate(x), openRate(y)], [x.revenue, y.revenue], [x.sent, y.sent]),
+      words: verdict([a, b], [openRate(x), openRate(y)], [x.revenue, y.revenue], [x.sent, y.sent], both(each, formatCurrencyCents)),
     }
   }
 
   /** Which one did better, in opens and in money, and whether they can be set against each other at all. */
-  function verdict([a, b]: Thing[], opens: number[], money: number[], sent: number[]): string {
+  function verdict([a, b]: Thing[], opens: number[], money: number[], sent: number[], each: string[]): string {
     const name = (i: number) => quoted((i ? b! : a!).name)
     const [o, m] = [opens[0]! >= opens[1]! ? 0 : 1, money[0]! >= money[1]! ? 0 : 1]
     const more = (i: number, values: string[]) => `${values[i]} against ${values[1 - i]}`
     const [rates, sums] = [opens.map(formatRate), money.map(dollars)]
-    const uneven = Math.max(...sent) > 5 * Math.min(...sent) ? ` They went to very different numbers of contacts, ${count(sent[0]!)} and ${count(sent[1]!)}: the rates and the revenue per email say more than the totals.` : ''
+    const uneven = Math.max(...sent) > 5 * Math.min(...sent) ? ` They went to very different numbers of contacts, ${count(sent[0]!)} and ${count(sent[1]!)}: the rates and the revenue per email, ${each[0]} and ${each[1]}, say more than the totals.` : ''
     if (opens[0] === opens[1] && money[0] === money[1]) return `They did the same: ${rates[0]} opened each, and each brought in ${sums[0]}.`
     return o === m
       ? `${name(o)} did better: ${more(o, rates)} opened it, and it brought in ${more(m, sums)}.${uneven}`
@@ -532,7 +532,8 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
         { label: 'Revenue', values: [dollars(x!.revenue), dollars(y!.revenue)], ...best(x!.revenue, y!.revenue) },
         { label: 'Per person', values: [formatCurrencyCents(each(x!)), formatCurrencyCents(each(y!))], ...best(each(x!), each(y!)) },
       ],
-      words: `${quoted((i ? b : a).name)} has brought in more: ${dollars([x!, y!][i]!.revenue)} against ${dollars([x!, y!][1 - i]!.revenue)}.`,
+      words: x!.revenue === y!.revenue ? (x!.revenue ? `They have brought in the same, ${dollars(x!.revenue)} each.` : 'Neither has brought in any revenue so far.')
+        : `${quoted((i ? b : a).name)} has brought in more: ${dollars([x!, y!][i]!.revenue)} against ${dollars([x!, y!][1 - i]!.revenue)}.`,
     }
   }
 
@@ -576,6 +577,8 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     if (ask.other) return waitFor('message', textSaid({ audience: audience.name, message: null, about: null, at: ask.at }), say('What should it say? Give me the words, or tell me what it is about.'))
 
     const copy = textCopy(ask, audience.name)
+    // "Make it funnier", and nobody had other words for it.
+    const isSame = newestText()?.input.audience === audience.name && newestText()?.input.message === copy.message
     // "Send it", said of one that is saved: it is there, and is sent from its own page.
     const saved = ask.sends ? savedText(audience.name, copy.message) : undefined
     if (saved) return show('It is saved as a draft. Open it to send or schedule it: I don’t send messages myself.', { title: saved.name, subtitle: 'Text campaign', statuses: [{ status: 'Draft', type: 'campaign' }], rows: rowsOf(saved), button: pageButton(saved), state: 'open' }, { about: textSaid(ask, audience.name) })
@@ -596,7 +599,7 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
     ]
     const close = `${ask.sends || sends ? 'I only save it as a draft: you send or schedule it on its own page.' : 'Nothing is sent: you do that on its own page.'}`
     const check = 'Check it, then press Save as draft.'
-    const lead = `Here is a text for ${audience.name}, ${plural(audience.count, 'contact')}.`
+    const lead = isSame ? `This is the same text as before, for ${audience.name}. Give me the words you want, or tell me what it is about.` : `Here is a text for ${audience.name}, ${plural(audience.count, 'contact')}.`
     return show([lead, ...notes, check, close].join(' '), {
       title: input.name,
       message: whole,
@@ -612,6 +615,13 @@ export function useDaVinciCampaigns({ accountId, may, say, show, waitFor, closeO
       about: textSaid(ask, audience.name),
       quickReplies: ask.message ? undefined : [chip('Say something else', 'Change the words of the text', 'pencil')],
     })
+  }
+
+  /** The text on the last card, before it is saved. */
+  function newestText(): Extract<JobAct, { kind: 'new-text' }> | undefined {
+    const last = [...useCopilotStore().messages].reverse().find(({ role }) => role === 'assistant')
+    const cards = (last?.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : []))
+    return cards.flatMap((card) => (card.type === 'job' && card.props.state === 'open' && card.props.button?.act.kind === 'new-text' ? [card.props.button.act] : []))[0]
   }
 
   /** The draft a card of this conversation has saved, while it is still one. */

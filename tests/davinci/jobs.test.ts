@@ -44,7 +44,8 @@ test('finding, refunding and cancelling an order are told apart', () => {
   assert.deepEqual(asked('refund it'), { job: 'refund-order', order: null, amount: null })
   assert.deepEqual(asked('Refund half of order 128785'), { job: 'refund-order', order: { by: 'number', number: '128785' }, amount: null, part: 0.5 })
   assert.deepEqual(asked('refund the shipping on order 128785'), { job: 'refund-order', order: { by: 'number', number: '128785' }, amount: null, part: 'shipping' })
-  for (const text of ['Cancel it', 'cancel this campaign', 'Cancel the summer sale', 'How do I refund an order?', "How's revenue this week?", 'Cancel my campaign', 'How many orders did we get today?', 'What is our refund policy?', 'Create a segment of customers who placed an order']) assert.equal(asked(text), null, text)
+  for (const text of ['cancel this campaign', 'Cancel my campaign']) assert.equal(asked(text)?.job, 'pause-campaign', text)
+  for (const text of ['Cancel it', 'Cancel the summer sale', 'How do I refund an order?', "How's revenue this week?", 'How many orders did we get today?', 'What is our refund policy?', 'Create a segment of customers who placed an order']) assert.equal(asked(text), null, text)
 })
 
 /** A coupon with nothing said beside what is given. */

@@ -130,6 +130,15 @@ test('two campaigns side by side show their report’s own figures', async () =>
   assert.deepEqual(columns.map(({ act }) => act.kind === 'open-page' && act.params), [last!, before!].map(({ id }) => ({ id: String(id) })))
 })
 
+test('two that did the same are not told apart, and the last text has its own figures', async () => {
+  const app = await open()
+  const nothing = await app.say('Compare the referral journey with the SMS opt-in journey')
+  assert.match(nothing.text, /Neither has brought in any revenue/)
+  const last = app.sms.smsCampaigns.filter(({ status }) => status === 'Sent').sort((a, b) => b.sentDate!.localeCompare(a.sentDate!))[0]!
+  const text = await app.say('How many people got my last text campaign?')
+  assert.match(text.text, new RegExp(`“${last.name}” went out on .* to ${last.sent.toLocaleString('en-US')} contacts`))
+})
+
 // ── A text message ───────────────────────────────────────────────────────────
 
 test('a text is saved as a draft for the audience on the card, never sent, and Undo removes it', async () => {
@@ -149,6 +158,14 @@ test('a text is saved as a draft for the audience on the card, never sent, and U
   assert.equal(again.card.button!.does, 'open')
   await app.press(answer, 'undo')
   assert.equal(state(app), before)
+})
+
+test('asked for other words and given none, it says that the text is the same', async () => {
+  const app = await open()
+  await app.say('Draft a text message for my VIPs')
+  const again = await app.say('Draft a text message for my VIPs')
+  assert.match(again.text, /same text as before/)
+  assert.doesNotMatch((await app.say('Draft a text message for my VIPs about the winter sale')).text, /same text as before/)
 })
 
 test('a draft somebody has worked on since is not removed', async () => {

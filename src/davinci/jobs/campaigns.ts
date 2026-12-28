@@ -194,7 +194,7 @@ const SENDS = /^(?:send(?: out)?|launch|publish|schedule|start|run)\s+(.+)$/i
 export function sendAsked(text: string, now: Date): OneCampaignAsk | null {
   const t = request(text)
   const said = HOW_TO.test(plain(text)) ? undefined : SENDS.exec(t)?.[1]?.replace(/(?:\s+(?:right |straight )?(?:now|out|away|today|immediately|already|asap|please))+$/i, '')
-  if (!said || /^(?:an?|another|some|one|new|my first)\b|\bnew (?:\w+ )?(?:campaign|journey)/i.test(said)) return null
+  if (!said || /^(?:an?|another|some|one|new|my first|me|us|him|her|them)\b|\bnew (?:\w+ )?(?:campaign|journey)/i.test(said)) return null
   const thing = thingSaid(said, now)
   return thing && !thing.all && thing.which.length === 1 && thing.which[0]!.by === 'name' ? { job: 'resume-campaign', ...thing, sends: true } : null
 }
@@ -215,8 +215,8 @@ function lookAsked(t: string, now: Date): CampaignRead | null {
   const asked = ASKS_HOW.map((pattern) => pattern.exec(t)?.[1]).find(Boolean)
   const shown = asked ? undefined : SHOWS.exec(t)?.[1]
   const thing = asked ?? shown ? thingSaid((asked ?? shown)!, now) : null
-  // "How did my last campaign do?" is told by the advisor, who has its figures and something to say about them.
-  if (!thing?.kind || thing.all || thing.later || thing.unclear || thing.which.length !== 1 || thing.which[0]!.by === 'last') return null
+  // "How did my last campaign do?" is told by the advisor, who has its figures and something to say about them. It has none of a text's.
+  if (!thing?.kind || thing.all || thing.later || thing.unclear || thing.which.length !== 1 || (thing.which[0]!.by === 'last' && thing.kind !== 'text')) return null
   return { ask: { job: 'find-campaign', kind: thing.kind, which: thing.which }, sure: !!asked }
 }
 

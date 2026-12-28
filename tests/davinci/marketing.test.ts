@@ -67,7 +67,7 @@ test('a request that is another job stays that job', () => {
 test('“send the spring campaign” is about one that is there, and “send a campaign” about a new one', () => {
   assert.deepEqual(sendAsked('Send the Spring Collection campaign now', NOW), { job: 'resume-campaign', kind: 'campaign', which: [{ by: 'name', name: 'Spring Collection' }], sends: true })
   assert.deepEqual(sendAsked('launch the referral journey', NOW), { job: 'resume-campaign', kind: 'journey', which: [{ by: 'name', name: 'referral' }], sends: true })
-  for (const said of ['Send a campaign', 'run a Black Friday campaign', 'launch a new journey', 'send the new campaign', 'How do I send the spring campaign?', 'start']) assert.equal(sendAsked(said, NOW), null, said)
+  for (const said of ['Send a campaign', 'Send me some newsletter tips', 'run a Black Friday campaign', 'launch a new journey', 'send the new campaign', 'How do I send the spring campaign?', 'start']) assert.equal(sendAsked(said, NOW), null, said)
   // Only the account can say whether there is one: without that, a new one is made, as before.
   assert.equal(jobAsked('Send the Spring Collection campaign now', NOW), null)
   assert.equal(jobAsked('Send the email campaign “Spring Collection Preview — First Look”', NOW)?.job, 'resume-campaign')
@@ -196,6 +196,11 @@ test('the advisor names no campaign, tag or discount that nobody mentioned', () 
   assert.equal(clean('Pause the Halloween campaign', 'stop that thing going out'), 'Pause a campaign')
   assert.equal(clean('Draft a text message for my VIPs about 20% off', 'write my VIPs an sms'), 'Draft a text message for “my VIPs”')
   assert.equal(clean('Draft a text message for my VIPs about 20% off', 'sms an meine VIPs, 20% Rabatt'), 'Draft a text message for my VIPs about 20% off')
+  // New words for a text are its own to write; a promise in them is not.
+  const funny = 'Draft a text message for my VIPs saying “You get first pick. Go wild.”'
+  assert.equal(clean(funny, 'make it funnier'), funny)
+  for (const promise of ['Free shipping for you', 'Only 24 hours left', 'See you on Friday', 'Use code HAPPY']) assert.equal(clean(`Draft a text message for my VIPs saying “${promise}”`, 'make it funnier'), 'Draft a text message for “my VIPs” with other words', promise)
+  assert.equal(clean('Draft a text message for my VIPs saying “Free shipping for you”', 'say free shipping, but nicer'), 'Draft a text message for my VIPs saying “Free shipping for you”')
   assert.equal(clean('Tag my VIPs as Gold', 'put a label on my best people'), 'Tag “my VIPs”')
   assert.equal(clean('Tag my VIPs as Gold', 'etiqueta mis VIP como gold'), 'Tag my VIPs as Gold')
 })

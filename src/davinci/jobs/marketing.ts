@@ -181,6 +181,8 @@ const words = (text: string): string[] => plain(text).toLowerCase().normalize('N
 /** Whether at least one word of a name is in what was said: "Welcome Series" for "la serie welcome", never for "the summer one". */
 const isNamed = (name: string, said: string): boolean => { const own = new Set(words(said)); return words(name).some((word) => own.has(word) || [...own].some((other) => other.length > 4 && (word.startsWith(other.slice(0, 5)) || other.startsWith(word.slice(0, 5))) && word.length > 4)) }
 
+const PROMISES = /\b(?:free|gifts?|discounts?|sale|half price|cheapest|lowest|best prices?|guarantee\w*|last chance|limited|final|today|tonight|tomorrow|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day|ends?|expires?|only \d+|\d+ (?:hours?|days?)|vouchers?|coupons?|codes?)\b/gi
+
 /**
  * A request the advisor wrote out, without a name, a tag or a discount nobody mentioned: it takes the first campaign it
  * was told of for one it does not know. What is left out is asked for.
@@ -190,7 +192,9 @@ export function withoutUnsaidWords(ask: MarketingAsk, text: string, said: string
     const claims = `${ask.about ?? ''} ${ask.message ?? ''}`
     const numbers = numbersSaid(said)
     const invented = [...claims.matchAll(/\d+(?:[.,]\d+)?(?=\s?(?:%|percent|off))|(?<=[$€£]\s?)\d+(?:[.,]\d+)?/gi)].some(([number]) => !numbers.has(Number(number.replace(',', '.'))))
-    return invented ? textSaid({ ...ask, message: null, about: null }) : text
+      // Words of its own for a text are welcome, a promise in them is not.
+      || (!!ask.message && [...ask.message.matchAll(PROMISES)].some(([promise]) => !said.toLowerCase().includes(promise.toLowerCase())))
+    return invented ? textSaid({ ...ask, message: null, about: null, ...(ask.message ? { other: true as const } : {}) }) : text
   }
   if (ask.job === 'tag-contacts') {
     const tag = ask.tag && !isNamed(ask.tag, said) && !words(said).includes(ask.tag.toLowerCase()) ? null : ask.tag
