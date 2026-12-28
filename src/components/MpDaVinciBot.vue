@@ -267,6 +267,20 @@ function runPendingPrompt() {
 watch([surfaceVisible, () => copilot.pendingPrompt], runPendingPrompt)
 onMounted(runPendingPrompt)
 
+// Voice in → voice out (assistant convention): a mic-dictated query gets a
+// spoken reply even in text mode. Typed queries stay silent unless the
+// persisted "Read replies aloud" toggle is on. Voice mode always speaks.
+const lastInputWasVoice = ref(false)
+// Read-aloud can be on because of the menu toggle OR because the full-page voice onboarding switched it
+// on (copilot.readAloud) — the menu must show, and be able to turn off, either.
+const readAloudOn = computed(() => ttsEnabled.value || copilot.readAloud)
+const speakReplies = computed(() => isVoiceMode.value || readAloudOn.value || lastInputWasVoice.value)
+
+const isDictating = computed(
+  () => voice.state.value === 'listening' && voice.owner.value === voiceOwner.value,
+)
+
+// A line that waits for this to be opened. After what it reads: it can run at once.
 watch(
   [surfaceVisible, () => copilot.resumeMessage],
   ([visible, resumeMessage]) => {
@@ -284,19 +298,6 @@ watch(
     maybeSpeak(text)
   },
   { immediate: true },
-)
-
-// Voice in → voice out (assistant convention): a mic-dictated query gets a
-// spoken reply even in text mode. Typed queries stay silent unless the
-// persisted "Read replies aloud" toggle is on. Voice mode always speaks.
-const lastInputWasVoice = ref(false)
-// Read-aloud can be on because of the menu toggle OR because the full-page voice onboarding switched it
-// on (copilot.readAloud) — the menu must show, and be able to turn off, either.
-const readAloudOn = computed(() => ttsEnabled.value || copilot.readAloud)
-const speakReplies = computed(() => isVoiceMode.value || readAloudOn.value || lastInputWasVoice.value)
-
-const isDictating = computed(
-  () => voice.state.value === 'listening' && voice.owner.value === voiceOwner.value,
 )
 
 function stopVoiceActivity() {

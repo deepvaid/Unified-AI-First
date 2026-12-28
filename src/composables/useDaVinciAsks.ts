@@ -63,6 +63,7 @@ export function useDaVinciAsks() {
       ...tickets(permissions),
       subscriptions: shop && records.subscriptions.value.length > 0 && permissions.has('commerce.orders.view'),
       subscribed: shop && records.subscriptions.value.some(({ status }) => status === 'Active') && permissions.has('commerce.orders.edit'),
+      openSubscription: shop && permissions.has('commerce.orders.edit') && route.name === 'SubscriptionDetail' && records.subscriptions.value.some(({ id, status }) => id === route.params.subscriptionId && status === 'Active'),
       applications: opens('WholesaleApplications') && records.tradeApplications.value.length > 0 && permissions.has('commerce.wholesale.view'),
       invoices: opens('TradeInvoices') && records.tradeInvoices.value.length > 0 && permissions.has('commerce.wholesale.view'),
       invites: accounts.canManage && permissions.has('platform.users.create'),

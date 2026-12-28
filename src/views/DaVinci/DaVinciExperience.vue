@@ -1312,7 +1312,8 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
   // there leaves it. Da Vinci goes along, docked beside the page it opens, and says where they are.
   const destination = intents.cardDestination(payload.card, payload.action)
   if (destination && !('refused' in destination)) {
-    handOffTo(destination.to, destination.line, destination.prompt)
+    // Where the drawer would cover the page it stays closed, and opens when the page has been used: "nothing has changed yet" is untrue by then.
+    handOffTo(destination.to, destination.onArrival && copilot.overlays ? null : destination.line, destination.prompt)
     return
   }
   // A tour leaves this page too, as its own Start button does.
@@ -1333,7 +1334,7 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
 }
 
 /** Leaves for a page of the app with Da Vinci docked beside it: the queued line is said on arrival. */
-function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
+function handOffTo(to: RouteLocationRaw, line: string | null, prompt?: string) {
   // Da Vinci's own full page holds the same conversation: nothing goes along, and no drawer waits for the page after it.
   if (router.resolve(to).name === 'DaVinciCopilot') {
     endLive({ quietly: true })
@@ -1341,7 +1342,7 @@ function handOffTo(to: RouteLocationRaw, line: string, prompt?: string) {
     return
   }
   endLive({ quietly: true })
-  if (!prompt) copilot.queueResume(line)
+  if (!prompt && line) copilot.queueResume(line)
   copilot.openBeside()
   // Asked again there, once the page is on screen: its answer belongs to that page.
   void router.push(to).then(() => { if (prompt) copilot.openWithPrompt(prompt) })

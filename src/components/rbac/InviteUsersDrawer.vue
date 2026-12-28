@@ -131,6 +131,8 @@ function sendInvites() {
         required
         description="Every invitee receives the same roles. Roles are grouped by product and filtered to this account’s subscriptions."
       />
+      <!-- The list is long: what is chosen can be far below. -->
+      <p v-if="roleIds.length" class="text-body-2" aria-live="polite">Chosen: {{ roleIds.map((id) => rbac.roleById(id)?.name).filter(Boolean).join(', ') }}</p>
       <RolePicker v-model="roleIds" />
 
       <v-alert

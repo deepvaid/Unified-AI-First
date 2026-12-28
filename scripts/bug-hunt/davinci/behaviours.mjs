@@ -671,6 +671,28 @@ const CASES = {
     }
     if ((await look()) !== before) bad('something was done')
   },
+  'accounts: the page shows what was just said, also when it is open on something else': async (page, bad) => {
+    await drawer(page)
+    const active = () => page.locator('main [role=tab][aria-selected=true], main [aria-pressed=true]').first().innerText().then((t) => t.replace(/\s+/g, ' '))
+    for (const [said, button, tab] of [
+      ['Any overdue invoices?', 'Open invoices', /^Overdue 1/], ['Who owes us money?', 'Open invoices', /^All/], ['Any overdue invoices?', 'Open invoices', /^Overdue 1/],
+      ['Show rejected applications', 'Open applications', /^Rejected/], ['Any applications waiting?', 'Open applications', /^Pending/],
+      ['Which renewals failed?', 'Open Subscribers', /^Failed renewals/], ['How many subscriptions do we have?', 'Open Subscribers', /^All/], ['Which subscriptions are paused?', 'Open Subscribers', /^Paused/],
+    ]) {
+      if (!(await page.locator('.copilot-drawer textarea').first().isVisible().catch(() => false))) await SURFACES.drawer.open(page)
+      await ask(page, 'drawer', said)
+      await page.locator('.copilot-drawer').getByRole('button', { name: button }).last().click()
+      await settle(page, 1300)
+      if (!tab.test(await active())) bad(`“${said}”: the page is on ${await active()}`)
+    }
+    // The tab changed by hand, and the same asked again.
+    await page.locator('main').getByRole('tab', { name: /^All/ }).first().click()
+    if (!(await page.locator('.copilot-drawer textarea').first().isVisible().catch(() => false))) await SURFACES.drawer.open(page)
+    await ask(page, 'drawer', 'Which subscriptions are paused?')
+    await page.locator('.copilot-drawer').getByRole('button', { name: 'Open Subscribers' }).last().click()
+    await settle(page, 1300)
+    if (!/^Paused/.test(await active())) bad(`asked again after the tab was changed: the page is on ${await active()}`)
+  },
   'accounts: an invitation opens filled in, once, and its address is not in the page’s': async (page, bad) => {
     const users = () => store(page, 'rbac', (s) => s.users.length)
     await drawer(page)

@@ -89,7 +89,7 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
 // ── What to ask Da Vinci, by page and by subject ─────────────────────────────
 
 /** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
-export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket' | 'answerHere' | 'subscriptions' | 'subscribed' | 'applications' | 'invoices' | 'invites'
+export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket' | 'answerHere' | 'subscriptions' | 'subscribed' | 'openSubscription' | 'applications' | 'invoices' | 'invites'
 export type AskCan = ReadonlySet<AskNeed>
 
 /** The requests offered, each with what it needs. The test sends every one through the router. */
@@ -120,6 +120,8 @@ const ASKS = {
   onHold: { text: 'Which renewals failed?', needs: 'subscriptions' },
   renews: { text: 'Which subscriptions renew this week?', needs: 'subscriptions' },
   skip: { text: 'Skip a delivery', needs: 'subscribed' },
+  skipHere: { text: 'Skip the next delivery', needs: 'openSubscription' },
+  pauseHere: { text: 'Pause this subscription', needs: 'openSubscription' },
   applied: { text: 'Any applications waiting?', needs: 'applications' },
   owed: { text: 'Who owes us money?', needs: 'invoices' },
   overdue: { text: 'Which invoices are overdue?', needs: 'invoices' },
@@ -155,7 +157,7 @@ const ON_PAGE: Record<Exclude<PageGroup, 'dashboard'>, readonly Ask[]> = {
   contacts: ['segment', 'exportLapsed', 'campaign', 'lapsed'],
   marketing: ['compare', 'campaign', 'text', 'cart', 'winBack'],
   service: ['sumUp', 'replyHere', 'waiting', 'unassigned', 'reply'],
-  subscriptions: ['onHold', 'renews', 'skip'],
+  subscriptions: ['skipHere', 'pauseHere', 'onHold', 'renews', 'skip'],
   b2b: ['applied', 'overdue', 'owed'],
   users: ['invite', 'attention', 'around'],
   other: ['revenue', 'attention', 'campaign', 'around'],

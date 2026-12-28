@@ -187,7 +187,9 @@ export function useDaVinciResponder() {
     const atCard = intents.answerAtCard(text)
     if (atCard) return { lane: 'card', request: text, next: null, steps: [], status: 'Working on it…', paceMs: 400, atCard }
 
-    const { first, next } = splitRequests(named(followOn(text, about(), intents.isProduct)), routeContext.value)
+    const said = followOn(text, about(), intents.isProduct)
+    // "Pause it", "change the address" on the page of one subscription: that one, when nothing in the conversation is meant.
+    const { first, next } = splitRequests(named(said === text ? followOn(text, intents.pageAbout()) : said), routeContext.value)
     return { ...planFor(first), next }
   }
 

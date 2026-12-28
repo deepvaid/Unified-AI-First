@@ -110,9 +110,12 @@ test('an invitation is handed to the Users page, and its address is never in the
   assert.ok(to && 'to' in to)
   assert.doesNotMatch(JSON.stringify(to), /example\.com/)
   assert.deepEqual(useRbacStore().inviteDraft, { emails: ['tom@example.com'], roleIds: ['role-mcc-stock-counter'] })
+  // Sent since: the card does not send it again.
+  useRbacStore().inviteUsers({ emails: ['tom@example.com'], roleIds: ['role-mcc-stock-counter'] })
+  assert.ok('refused' in useDaVinciIntentsIn(app).cardDestination(held as never, `job:${JSON.stringify(held.props.button.act)}`)!)
   assert.match((await app.say('Invite tom@maropost.com as a stock counter')).text, /has an invitation already/)
-  assert.match((await app.say('Add tom@example.com as an admin')).text, /roles fit “admin”/)
-  assert.match((await app.say('Invite tom@example.com as a juggler')).text, /can’t find a role called “juggler”/)
+  assert.match((await app.say('Add sam@example.com as an admin')).text, /roles fit “admin”/)
+  assert.match((await app.say('Invite sam@example.com as a juggler')).text, /can’t find a role called “juggler”/)
   // A request of its own is no answer to the question before it.
   await app.say('Invite Tom as a stock counter')
   assert.equal((await app.say('tom.b@example.com')).card.title, 'Invite tom.b@example.com')
@@ -275,6 +278,10 @@ test('what is said next is about the subscription on the card, or on the page', 
   app.copilot.messages.splice(0)
   await router.push({ name: 'SubscriptionDetail', params: { accountId: '2000290', subscriptionId: app.held('Olivia Bennett').id } })
   assert.match((await app.say('skip the next delivery')).text, /^Olivia Bennett/)
+  for (const said of ['Pause it', 'Change the plan', 'Change the quantity', 'Change the address', 'Charge it now', 'Cancel it']) {
+    app.copilot.messages.splice(0)
+    assert.match((await app.say(said)).text, /Olivia Bennett’s subscription/, said)
+  }
 })
 
 test('the advisor puts in nobody and nothing that was not said', () => {

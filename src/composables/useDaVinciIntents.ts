@@ -1067,6 +1067,12 @@ export function useDaVinciIntents() {
     const ask = jobAsked(text, new Date())
     return ask?.job === 'resume-campaign' && ask.which.length > 0 && jobs.fits(ask)
   }
+  /** What the page on screen is about, as an answer about it would say it. */
+  function pageAbout(): string | null {
+    const { name, params } = router.currentRoute.value
+    const contract = name === 'SubscriptionDetail' ? records.subscriptions.value.find(({ id }) => id === params.subscriptionId) : undefined
+    return contract ? `Show subscription ${contract.number}` : null
+  }
   /** Whether it can only be a job, whatever the advisor makes of it. */
   const isSurelyJob = (text: string): boolean => !!jobAsked(text, new Date())
 
@@ -1327,14 +1333,19 @@ export function useDaVinciIntents() {
    * Where a card's button leads, when it leads to a page: the page and the line Da Vinci says on
    * arrival, or why this account cannot open it. `null` for a button that opens no page.
    */
-  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; prompt?: string } | { refused: DaVinciToastInput } | null {
+  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string; /** True on arrival, and no more once the page has been used. */ onArrival?: true; prompt?: string } | { refused: DaVinciToastInput } | null {
     const accountId = currentAccountId()
     if (card.type === 'job') {
       const act = action.startsWith('job:') ? (JSON.parse(action.slice('job:'.length)) as JobAct) : null
-      if (act?.kind === 'open-page') return { to: jobs.open(act), line: act.query?.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here it is.' }
-      if (act?.kind === 'open-invite') return { to: jobs.open(act), line: 'Check it here, then send it. Nothing has been sent yet.' }
+      if (act?.kind === 'open-page') return { to: jobs.open(act), ...(act.query?.start ? { line: 'Check it here, then confirm. Nothing has changed yet.', onArrival: true as const } : { line: 'Here it is.' }) }
+      if (act?.kind === 'open-invite') {
+        // Sent since the card was made: the form would send it again.
+        const known = act.emails.filter((email) => useRbacStore().users.some((user) => user.email.toLowerCase() === email))
+        if (known.length === act.emails.length) return { refused: { tone: 'warning', title: `${known.join(', ')} ${known.length === 1 ? 'is' : 'are'} in this account already`, sub: 'You see them in Settings › Users.' } }
+        return { to: jobs.open({ ...act, emails: act.emails.filter((email) => !known.includes(email)) }), line: 'Check it here, then send it. Nothing has been sent yet.', onArrival: true }
+      }
       if (act?.kind !== 'open-order') return null
-      return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
+      return { to: jobs.open(act), ...(act.start ? { line: 'Check it here, then confirm. Nothing has changed yet.', onArrival: true as const } : { line: 'Here is the order.' }) }
     }
     if (card.type === 'journey') {
       const refused = refusal('CreateJourney')
@@ -1528,6 +1539,7 @@ export function useDaVinciIntents() {
     answerAtCard: jobs.answerAtCard,
     forAdvisor,
     asksForStyle,
+    pageAbout,
     hasWords,
     isSurelyJob,
     isProduct: jobs.isProduct,

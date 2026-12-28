@@ -417,6 +417,7 @@ watch(() => route.query.start, async (start) => {
   const { start: _start, ...query } = route.query
   await router.replace({ query })
   if (action && can(action)) open!()
+  else if (action) toast.warning(contract.value?.status === 'Cancelled' ? 'This subscription is cancelled already.' : 'That can’t be done with the subscription as it stands now.')
 }, { immediate: true })
 </script>
 
