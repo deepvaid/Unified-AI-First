@@ -54,4 +54,4 @@ Menu list under the field, first row "All Locations" highlighted light blue, the
 - Sparklines: left out. They are decorative live, and the design system has no sparkline part for MpKpiCard's slot.
 - Card labels: written in sentence case ("Sales today") and painted uppercase by the design system's label style. The fourth card's caption has the same green trend mark as the others (live: grey).
 - Date popover: Vuetify's date picker (month and year menus with arrows), with future days disabled, then Cancel and Apply.
-- View transactions: an MpOptionCard that goes nowhere (live: a block that was not opened).
+- View transactions, Add register (added 28 Dec 2026, as UAT has it): MpOptionCards that go nowhere (live: not opened).

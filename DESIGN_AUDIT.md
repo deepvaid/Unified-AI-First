@@ -6185,3 +6185,12 @@ The third set of merchant jobs: journeys and campaigns, text messages, contacts.
   `text-button` keep theirs). Sizes, weights and line heights are as before.
 - [x] Figures of one width (`tabular-nums`) are for a table's end-aligned columns, not every cell: in Inter they also widen the
   hyphen ("Long - Tail E - Bike"). A figure in another column takes `.num` or `.mp-money`.
+
+## `/current` widgets tell what UAT's tell — 2026-12-28
+
+- [x] Product owner: "for now we will keep widget information same UAT in current". The dev team builds UAT to match `/current`, so
+  anything extra there is work nobody asked for. Taken out: Contact Search's contacts (Marketing) and their spend and orders
+  (Service), the foot of Average Contact Lifecycle and Total Campaign Revenue, the revenue's change, the Calendar's last and next
+  campaign. Put in, because UAT has them: Retail's Add register, Recent Sent Campaigns' last 10, 15 and 20, shares in Email
+  Address by Domain. Each was read on UAT first (Light theme, accounts 2000290 and 2000291).
+- [ ] The ⓘ icons still have no tooltip; UAT's have one each.

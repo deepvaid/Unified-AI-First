@@ -30,7 +30,7 @@ import RangeSelect from './RangeSelect.vue'
 import RfmInsights from './RfmInsights.vue'
 import {
   MARKETING_WIDGETS as TITLES, MARKETING_WIDGET_KEYS, RANGES, TODAY, campaignRevenue, contactLifecycle, dateAgo, daysAgoOf, deliverability, domainDonut, domains, emailUsage,
-  emailVolume, ispReport, lifecycleFacts, lifetimeTotals, monD, opensSource, performance, recentCampaigns, smsVolume,
+  emailVolume, ispReport, lifetimeTotals, monD, opensSource, performance, recentCampaigns, smsVolume,
   subscriberSummary, type MarketingWidget, type Range,
 } from './data'
 
@@ -122,18 +122,17 @@ const range = reactive<Record<'subscribers' | 'opens' | 'revenue' | 'rfm' | 'per
   emailVolume: 'Last 7 Days',
   smsVolume: 'Last 7 Days',
 })
-const DOMAINS = domains().filter((d) => d.label !== 'other').map((d) => d.label)
+const DOMAINS = domains().filter((d) => d.label !== 'Other').map((d) => d.label)
 const ispDomain = ref(DOMAINS[0]!)
 /** What live says when every widget is gone. */
 const NO_WIDGETS = 'Use "Add Widget" option to select widgets for your dashboard.'
-const CAMPAIGN_LIMITS = ['Last 5 Campaigns'] as const
+const CAMPAIGN_LIMITS = ['Last 5 Campaigns', 'Last 10 Campaigns', 'Last 15 Campaigns', 'Last 20 Campaigns'] as const
 const campaignLimit = ref<(typeof CAMPAIGN_LIMITS)[number]>('Last 5 Campaigns')
 
 const subscribers = computed(() => subscriberSummary(range.subscribers))
 const opens = computed(() => opensSource(range.opens, opensKind.value === 'clicks' ? 'clicks' : 'opens'))
 const lifetime = lifetimeTotals()
 const lifecycle = contactLifecycle()
-const lifecycleFooter = lifecycleFacts()
 const revenue = computed(() => campaignRevenue(range.revenue))
 const perf = computed(() => performance(range.performance))
 const sms = computed(() => smsVolume(range.smsVolume))
@@ -150,7 +149,7 @@ const campaignTable = computed(() => ({
     { key: 'revenue', label: 'Revenue' },
     { key: 'actions', label: 'Actions' },
   ],
-  rows: recentCampaigns().map((row) => ({ ...row, actions: '' })),
+  rows: recentCampaigns(Number(campaignLimit.value.match(/\d+/))).map((row) => ({ ...row, actions: '' })),
 }))
 </script>
 
@@ -258,7 +257,7 @@ const campaignTable = computed(() => ({
         </v-col>
 
         <v-col v-else-if="key === 'lifecycle'" cols="12" md="4">
-          <DashCard v-bind="card(key)" :footer-stats="lifecycleFooter">
+          <DashCard v-bind="card(key)">
             <div class="d-flex flex-column align-center justify-center flex-grow-1">
               <span class="mp-kpi-value--hero">{{ lifecycle }}</span>
               <span class="mp-meta-label text-medium-emphasis">Days</span>
@@ -283,18 +282,14 @@ const campaignTable = computed(() => ({
         </v-col>
 
         <v-col v-else-if="key === 'revenue'" cols="12">
-          <DashCard v-bind="card(key)" :footer-stats="revenue.footer">
+          <DashCard v-bind="card(key)">
             <template #controls>
               <RangeSelect v-model="range.revenue" :items="RANGES" ariaLabel="Total Campaign Revenue date range" />
             </template>
             <template #headline>
               <div>
                 <div class="text-body-2 text-medium-emphasis">Total Revenue</div>
-                <div class="d-flex align-center ga-2">
-                  <span class="mp-kpi-value">{{ revenue.total }}</span>
-                  <v-chip size="small" variant="tonal" :color="revenue.change.startsWith('-') ? 'error' : 'success'">{{ revenue.change }}</v-chip>
-                  <span class="text-body-2 text-medium-emphasis">{{ revenue.against }}</span>
-                </div>
+                <div class="mp-kpi-value">{{ revenue.total }}</div>
               </div>
             </template>
             <DashFill v-slot="{ height }">
