@@ -36,11 +36,11 @@ function apply() {
 <template>
   <CurPage title="Product Tax Category" eyebrow="Products · Product Tax Category">
     <template #actions>
-      <MpFilterButton :count="type ? 1 : 0" @click="openDrawer" />
       <v-btn variant="outlined">Export</v-btn>
     </template>
 
     <CurTable :headers="headers" :items="rows" title="All tax categories" :meta="recordsLabel" empty-text="No records found">
+      <template #actions><MpFilterButton :count="type ? 1 : 0" @click="openDrawer" /></template>
       <template #item.description="{ item }"><span class="clamp">{{ item.description }}</span></template>
     </CurTable>
 

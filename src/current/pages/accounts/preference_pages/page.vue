@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import NewPageDialog from './NewPageDialog.vue'
@@ -43,9 +44,8 @@ function remove(row: PageRow) {
 
     <CurTable :headers="headers" :items="visible" empty-text="No records found">
       <template #actions>
-        <!-- The table's filters in its head: no label, no message line, as live. -->
-        <v-select v-model="editorType" :items="EDITOR_TYPES" aria-label="Editor type" hide-details class="cur-filter" />
-        <v-select v-model="pageType" :items="PAGE_TYPES" aria-label="Page type" hide-details class="cur-filter" />
+        <CurFilterSelect v-model="editorType" :items="EDITOR_TYPES" label="Editor type" all-label="All editor types" />
+        <CurFilterSelect v-model="pageType" :items="PAGE_TYPES" label="Page type" all-label="All page types" />
       </template>
       <template #item.name="{ item }">
         <a class="mp-link" href="#" @click.prevent>{{ item.name }}</a>
@@ -62,10 +62,3 @@ function remove(row: PageRow) {
     <NewPageDialog v-model="newOpen" />
   </CurPage>
 </template>
-
-<style scoped>
-.cur-filter {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>

@@ -69,11 +69,11 @@ watch(searchOpen, (open) => {
 
 const a = (path: string) => cur(`/accounts/${props.accountId}${path}`)
 const createItems = computed(() => [
-  { key: 'dashboard', icon: 'layout-dashboard', title: 'Dashboard', sub: 'Name it and start adding widgets', kbd: 'D', to: a('/dashboard') },
-  { key: 'campaign', icon: 'mail', title: 'Email campaign', sub: 'One-off or A/B broadcast', kbd: 'E', to: a('/campaigns/new') },
-  { key: 'segment', icon: 'user-round', title: 'Segment', sub: 'Build from CDP traits', kbd: 'S', to: a('/segments/next-gen') },
-  { key: 'automation', icon: 'git-branch', title: 'Automation', sub: 'Multi-step journey', kbd: 'A', to: a('/journeys/new') },
-  { key: 'list', icon: 'list-checks', title: 'Contact list', sub: 'Upload or filter', kbd: 'L', to: a('/lists') },
+  { key: 'dashboard', icon: 'layout-dashboard', title: 'Dashboard', kbd: 'D', to: a('/dashboard') },
+  { key: 'campaign', icon: 'mail', title: 'Email campaign', kbd: 'E', to: a('/campaigns/new') },
+  { key: 'segment', icon: 'user-round', title: 'Segment', kbd: 'S', to: a('/segments/next-gen') },
+  { key: 'automation', icon: 'git-branch', title: 'Automation', kbd: 'A', to: a('/journeys/new') },
+  { key: 'list', icon: 'list-checks', title: 'Contact list', kbd: 'L', to: a('/lists') },
 ])
 const createOpen = ref(false)
 function create(to: string) {
@@ -183,10 +183,7 @@ function askDaVinci() {
             <div class="appbar-create-menu__list">
               <button v-for="item in createItems" :key="item.key" type="button" class="appbar-create-row" @click="create(item.to)">
                 <v-icon size="20" class="appbar-create-row__icon">{{ item.icon }}</v-icon>
-                <span class="appbar-create-row__body min-width-0">
-                  <strong>{{ item.title }}</strong>
-                  <small>{{ item.sub }}</small>
-                </span>
+                <span class="appbar-create-row__body min-width-0"><strong>{{ item.title }}</strong></span>
                 <kbd class="appbar-create-kbd">{{ item.kbd }}</kbd>
               </button>
             </div>
@@ -217,17 +214,11 @@ function askDaVinci() {
           <div class="um-section um-section--last">
             <button type="button" class="um-item" @click="dockOpen = true">
               <v-icon class="um-item__icon" size="20">bot-message-square</v-icon>
-              <div class="um-item__body">
-                <div class="um-item__title">Co-pilot</div>
-                <div class="um-item__sub">Chat with DaVinci in a side drawer</div>
-              </div>
+              <span class="um-item__body um-item__title">Co-pilot</span>
             </button>
             <button type="button" class="um-item" @click="askDaVinci">
               <v-icon class="um-item__icon" size="20">audio-lines</v-icon>
-              <div class="um-item__body">
-                <div class="um-item__title">Ask DaVinci</div>
-                <div class="um-item__sub">Chat with DaVinci in full screen</div>
-              </div>
+              <span class="um-item__body um-item__title">Ask DaVinci</span>
             </button>
           </div>
         </div>
@@ -270,6 +261,13 @@ function askDaVinci() {
 
 .min-width-0 {
   min-width: 0;
+}
+
+/* One-line rows are menu rows: denser than a page's. */
+.appbar-create-row,
+.assistant-menu-card .um-section > .um-item {
+  min-height: var(--mp-component-menu-itemHeight);
+  padding-block: var(--mp-component-menu-itemPaddingBlock);
 }
 
 .assistant-pill[aria-expanded="true"] {

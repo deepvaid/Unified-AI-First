@@ -9,8 +9,6 @@ export interface MenuPage {
   title: string
   icon: string
   to: string
-  /** What is on the page, at the row's end. */
-  aside?: string
 }
 
 /** "This account" in the menu under the name: the same pages in every product and for every role. */
@@ -26,7 +24,7 @@ export const accountPages = (accountId: string): MenuPage[] => [
 /** "You" in the same menu. */
 export const YOUR_PAGES: MenuPage[] = [
   { title: 'Profile & security', icon: 'user', to: cur('/profile') },
-  { title: 'Preferences', icon: 'sliders-horizontal', to: cur('/profile?tab=preferences'), aside: 'Timezone, alerts' },
+  { title: 'Preferences', icon: 'sliders-horizontal', to: cur('/profile?tab=preferences') },
 ]
 
 export type FoundPage = SearchBarItem & { to: string }

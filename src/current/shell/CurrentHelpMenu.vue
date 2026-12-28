@@ -13,16 +13,16 @@ const toast = useToast()
 const open = ref(false)
 
 const GET_HELP = [
-  { title: 'Help center', sub: 'Maropost Galaxy: guides and answers', icon: 'book-open', href: 'https://galaxy.maropost.com/s/' },
-  { title: 'Chat with us', sub: 'Talk to our support team now', icon: 'message-circle' },
-  { title: 'Contact support', sub: 'Raise a ticket', icon: 'ticket', href: 'https://portal.maropost.com/support' },
-  { title: 'Your support tickets', sub: 'See replies and status', icon: 'list', href: 'https://portal.maropost.com/support' },
+  { title: 'Help center', icon: 'book-open', href: 'https://galaxy.maropost.com/s/' },
+  { title: 'Chat with us', icon: 'message-circle' },
+  { title: 'Contact support', icon: 'ticket', href: 'https://portal.maropost.com/support' },
+  { title: 'Your support tickets', icon: 'list', href: 'https://portal.maropost.com/support' },
 ]
 const STAY_INFORMED = [
-  { title: 'System status', sub: 'Is everything working?', icon: 'activity', href: 'https://status.maropost.com' },
-  { title: 'Roadmap', sub: 'What we are building next', icon: 'map', href: 'https://www.maropost.com/coming-soon/' },
+  { title: 'System status', icon: 'activity', href: 'https://status.maropost.com' },
+  { title: 'Roadmap', icon: 'map', href: 'https://www.maropost.com/coming-soon/' },
 ]
-const SECTIONS: { title: string; rows: { title: string; sub: string; icon: string; href?: string }[] }[] = [
+const SECTIONS: { title: string; rows: { title: string; icon: string; href?: string }[] }[] = [
   { title: 'Get help', rows: GET_HELP },
   { title: 'Stay informed', rows: STAY_INFORMED },
 ]
@@ -70,10 +70,7 @@ function showShortcuts() {
             @click="row.href ? (open = false) : chat()"
           >
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
-            <span class="um-item__body">
-              <span class="um-item__title d-block">{{ row.title }}</span>
-              <span class="um-item__sub d-block">{{ row.sub }}</span>
-            </span>
+            <span class="um-item__body um-item__title">{{ row.title }}</span>
             <template v-if="row.href">
               <v-icon size="14" class="um-item__icon">arrow-up-right</v-icon>
               <span class="d-sr-only">opens in a new tab</span>
@@ -106,4 +103,10 @@ function showShortcuts() {
 <style scoped lang="scss">
 @use '../../styles/user-menu-rows';
 @use './bar-panel';
+
+/* One-line rows are menu rows: denser than a page's. */
+.um-section > .um-item {
+  min-height: var(--mp-component-menu-itemHeight);
+  padding-block: var(--mp-component-menu-itemPaddingBlock);
+}
 </style>

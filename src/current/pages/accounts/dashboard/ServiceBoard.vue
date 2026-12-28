@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// Dashboard › Service (docs/current-app/specs/dashboard-service.md), in the target look: the frame
-// with the greeting under the title, four ticket tiles, Tickets Summary (its three averages at its
-// foot), Tickets by Channel and by Priority, Ticket By Type and Contact Search. No Add Widget and no
-// kebabs on this dashboard, as live.
+// Dashboard › Service (docs/current-app/specs/dashboard-service.md), in the target look: four ticket
+// tiles, Tickets Summary (its three averages at its foot), Tickets by Channel and by Priority, Ticket
+// By Type and Contact Search. No Add Widget and no kebabs on this dashboard, as live.
 import { computed, reactive, ref } from 'vue'
 import DashboardBarListWidget from '@/components/dashboards/widgets/DashboardBarListWidget.vue'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
@@ -15,8 +14,6 @@ import RangeMenu from './RangeMenu.vue'
 import RangeSelect from './RangeSelect.vue'
 import { TICKET_RANGES, TICKET_TILES, ticketsByChannel, ticketsByPriority, ticketsByType, ticketsSummary, type TicketRange, type TileKey } from './data'
 
-defineProps<{ greeting: string }>()
-
 const tileRange = reactive<Record<TileKey, TicketRange>>({ new: '7 Days', open: '7 Days', pending: '7 Days', unresolved: '7 Days' })
 const summaryRange = ref<TicketRange>('Today')
 const channelRange = ref<TicketRange>('7 Days')
@@ -28,7 +25,7 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
 </script>
 
 <template>
-  <DashboardFrame :subtitle="greeting">
+  <DashboardFrame>
     <v-row>
       <v-col v-for="tile in TICKET_TILES" :key="tile.title" cols="12" sm="6" lg="3">
         <!-- The range sits beside the figure, so all four tiles line up whatever their title's length. -->

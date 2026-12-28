@@ -47,7 +47,7 @@ const statusFilter = ref<string[]>([])
 const channelFilter = ref<'All channels' | string>('All channels')
 
 const headers = [
-  { title: 'Title', key: 'title', sortable: true, minWidth: '240px' },
+  { title: 'Title', key: 'title', sortable: true, minWidth: '256px' },
   { title: 'Sales channel', key: 'salesChannel', sortable: true, hideBelow: 'lg' as const },
   { title: 'Audience', key: 'audienceValue', hideBelow: 'lg' as const },
   { title: 'Schedule', key: 'startDate', sortable: true, hideBelow: 'md' as const },

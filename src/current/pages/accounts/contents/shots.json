@@ -3,7 +3,7 @@
     "slug": "email-content",
     "path": "/current/accounts/2002172/contents",
     "states": {
-      "type-select": [".cur-type-select"],
+      "type-select": [".cur-filter-select"],
       "row-menu": ["button[aria-label^='Content actions']"],
       "folder-menu": ["button[aria-label^='Filter by folder']"]
     }

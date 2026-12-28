@@ -4,6 +4,7 @@
 // Custom Field opens its own page.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import CurFilterSelect from '../../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
 import { cur } from '../../../../paths'
@@ -36,8 +37,7 @@ const headers = [
 
     <CurTable :headers="headers" :items="shown" title="All custom fields" :meta="recordsLabel" empty-text="No records found">
       <template #actions>
-        <!-- A toolbar select: its name as placeholder and aria-label, no label headroom and no message line. -->
-        <v-select v-model="level" :items="LEVELS" placeholder="Select Level" aria-label="Select Level" hide-details class="cur-level" />
+        <CurFilterSelect v-model="level" :items="LEVELS" label="Level" />
       </template>
       <template v-if="level" #filters>
         <div class="d-flex align-center flex-wrap ga-2">
@@ -49,9 +49,3 @@ const headers = [
     </CurTable>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-level {
-  min-width: var(--mp-component-toolbar-searchMinWidth);
-}
-</style>

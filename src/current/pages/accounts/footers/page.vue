@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { liveDateTime } from '../../../kit/seed'
@@ -45,8 +46,7 @@ function remove(row: FooterRow) {
 
     <CurTable :headers="headers" :items="rows" title="Footers" :meta="recordsLabel" empty-text="No records found">
       <template #actions>
-        <!-- No label and no message line on live's select: aria-label, hide-details. -->
-        <v-select v-model="type" :items="TYPES" aria-label="Editor type" hide-details class="cur-type-select" />
+        <CurFilterSelect v-model="type" :items="TYPES" label="Editor type" all-label="All editor types" />
       </template>
       <template #item.name="{ item }">
         <span class="d-inline-flex align-center ga-2">
@@ -70,9 +70,3 @@ function remove(row: FooterRow) {
     </CurTable>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-type-select {
-  min-width: var(--mp-component-toolbar-searchMinWidth);
-}
-</style>

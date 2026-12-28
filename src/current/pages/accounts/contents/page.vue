@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurFolders from '../../../kit/CurFolders.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
@@ -57,8 +58,7 @@ function duplicate(row: ContentRow) {
     <CurTable v-model="selected" :headers="headers" :items="[...folders.visible.value]" show-select title="All email content">
       <template #actions>
         <CurFolders :folders="folders" />
-        <!-- Live's type filter: no label, no message line. -->
-        <v-select v-model="type" :items="TYPE_OPTIONS" aria-label="Editor type" hide-details class="cur-type-select" />
+        <CurFilterSelect v-model="type" :items="TYPE_OPTIONS" label="Editor type" all-label="All editor types" />
       </template>
       <template #item.name="{ item }">
         <div>
@@ -82,10 +82,3 @@ function duplicate(row: ContentRow) {
     </CurTable>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-type-select {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>

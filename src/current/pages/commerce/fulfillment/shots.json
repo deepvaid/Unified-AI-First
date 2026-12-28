@@ -5,7 +5,7 @@
     "states": {
       "2": ["th:has-text('Actions')"],
       "filter": ["button:has-text('Filter')"],
-      "locations": [".ff-location .v-field"],
+      "locations": [".cur-filter-select"],
       "row-menu": ["button[aria-label^='Fulfillment actions']"],
       "change-location": ["button[aria-label^='Fulfillment actions']", "[role='menuitem']:has-text('Change Location')"]
     }

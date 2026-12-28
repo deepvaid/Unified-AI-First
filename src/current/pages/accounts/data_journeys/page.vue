@@ -9,6 +9,7 @@ import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurFolders from '../../../kit/CurFolders.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
@@ -67,8 +68,7 @@ function remove(row: JourneyRow) {
     <CurTable v-model="selected" :headers="headers" :items="[...folders.visible.value]" show-select title="All data journeys" empty-text="No data available">
       <template #actions>
         <CurFolders :folders="folders" />
-        <!-- Live's status filter: no label, no message line. -->
-        <v-select v-model="status" :items="[...STATUS_OPTIONS]" aria-label="Journey status" hide-details class="cur-status-select" />
+        <CurFilterSelect v-model="status" :items="STATUS_OPTIONS" label="Status" all-label="All statuses" />
       </template>
       <template #item.name="{ item }">
         <div>
@@ -95,10 +95,3 @@ function remove(row: JourneyRow) {
     <DataJourneyDialog v-model="editOpen" title="Edit Data Journey" action-label="Save" :initial-name="editName" />
   </CurPage>
 </template>
-
-<style scoped>
-.cur-status-select {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>

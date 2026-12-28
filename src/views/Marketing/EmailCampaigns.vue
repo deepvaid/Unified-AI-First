@@ -289,7 +289,7 @@ const openCreator = () => {
         </template>
 
         <template v-slot:item.sentDate="{ item }">
-          <span class="text-caption text-medium-emphasis mp-money">{{ item.sentDate || '--' }}</span>
+          <span class="text-caption text-medium-emphasis">{{ item.sentDate || '—' }}</span>
         </template>
 
         <template v-slot:item.openRate="{ item }">
@@ -297,7 +297,7 @@ const openCreator = () => {
             <div class="mp-cell-figure text-body-2">{{ formatRate(openRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.opens.toLocaleString() }} opens</div>
           </div>
-          <span v-else class="text-medium-emphasis text-caption">--</span>
+          <span v-else class="text-medium-emphasis text-caption">—</span>
         </template>
 
         <template v-slot:item.clickRate="{ item }">
@@ -305,13 +305,13 @@ const openCreator = () => {
             <div class="mp-cell-figure text-body-2">{{ formatRate(clickRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.clicks.toLocaleString() }} clicks</div>
           </div>
-          <span v-else class="text-medium-emphasis text-caption">--</span>
+          <span v-else class="text-medium-emphasis text-caption">—</span>
         </template>
 
         <template v-slot:item.revenue="{ item }">
           <div class="text-right">
             <span v-if="item.metrics.revenue > 0" class="mp-cell-figure mp-money text-body-2">{{ formatCurrency(item.metrics.revenue) }}</span>
-            <span v-else class="text-medium-emphasis text-caption">--</span>
+            <span v-else class="text-medium-emphasis text-caption">—</span>
           </div>
         </template>
 

@@ -6130,6 +6130,14 @@ Left as live has them: the side menu's order and its groups without headings, an
 - [x] `src/current/nav/findPages.ts` is the menu's rows and what the top bar's search finds (side menu, user menu, Settings).
 - [x] **New page:** Settings › API keys at `/current`, as the proposal draws it (`docs/current-app/specs/settings-api-keys.md`).
 - [x] **Renamed pages:** Users & permissions → Users & roles, Process Queue → Background jobs, API Keys → API keys.
+- [x] **One line a row** in Quick create, Help, DaVinci and the user menu at `/current`: no second lines, `component.menu.itemHeight`,
+  the same groups. The future app's menus keep theirs.
+- [x] **Filter sits in the table card** on eleven `/current` lists that had it in the page head (Sales Orders, Returns, Fulfillments,
+  Products, Collections, Product Tax Category, Price Lists, Product Categories, Shipping Zones, Custom Shipping, Storefront
+  Campaigns), as in the Data Table pattern. Export, Import and New stay in the head.
+- [x] **A table's select is the round pill** on seventeen `/current` pages (`src/current/kit/CurFilterSelect.vue`): the toolbar's
+  one-choice quick filter, `MpFilterButton` with a chevron and a menu. A box with 10px corners is a form's field.
+- [x] **No greeting on the dashboards** at `/current`: Marketing and Service had "Good Afternoon, Alex!" under the title.
 
 Open: the Connections page's address (the proposal forwards it to Integrations; its Infusionsoft setup has no home yet), and what a member sees.
 
@@ -6195,3 +6203,12 @@ The fourth set of merchant jobs: support tickets.
 - **Giving a ticket to somebody else** needs "Assign & escalate"; taking one needs only the right to edit. A plan without the Service Cloud is
   told so: the pages themselves open in every plan that has not ended, so the menu's own rule is asked (`placeRef(…).locked`).
 - **"If he orders 200"** is no order number (`ORDER_NUMBER`), and a style that came back without words is said to be missing, for texts too.
+
+## Inter everywhere — 2026-12-28
+
+- [x] Vuetify's text utilities (`text-body-2`, `text-caption`, `text-h6` and the rest) and its badge name Roboto, which the app
+  never loads, so that text fell to Arial or Helvetica where Roboto is not installed. One rule in `src/styles/global.scss`
+  makes them take the font around them, and drops the letter spacing they add for Roboto (`text-overline` and
+  `text-button` keep theirs). Sizes, weights and line heights are as before.
+- [x] Figures of one width (`tabular-nums`) are for a table's end-aligned columns, not every cell: in Inter they also widen the
+  hyphen ("Long - Tail E - Bike"). A figure in another column takes `.num` or `.mp-money`.

@@ -8,6 +8,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { liveDateTime } from '../../../kit/seed'
@@ -87,9 +88,7 @@ function edit(row: CatalogRow) {
       </MpAlert>
       <CurTable :headers="catalogHeaders" :items="catalogRows" title="Product Catalog" :meta="recordsLabel" empty-text="No records found">
         <template #actions>
-          <!-- Live's caption under the select ("Select Source") sits beside it, so the select keeps the head row's 40px. -->
-          <span class="text-caption text-medium-emphasis" aria-hidden="true">Select Source</span>
-          <v-select v-model="source" :items="SOURCES" aria-label="Select Source" hide-details class="cur-head-select" />
+          <CurFilterSelect v-model="source" :items="SOURCES" label="Source" all-label="All sources" />
         </template>
         <template #item.image><v-icon icon="image" aria-hidden="true" /></template>
         <template #item.price="{ item }"><span class="text-no-wrap">{{ item.price }}</span></template>
@@ -112,8 +111,7 @@ function edit(row: CatalogRow) {
 
     <CurTable v-else :headers="templateHeaders" :items="NONE" title="Product Feed Templates" meta="0 records" empty-text="No records found">
       <template #actions>
-        <!-- The table's filter in its head: no label, no message line, as live. -->
-        <v-select v-model="templateFilter" :items="TEMPLATE_FILTERS" aria-label="Template filter" hide-details class="cur-head-select" />
+        <CurFilterSelect v-model="templateFilter" :items="TEMPLATE_FILTERS" label="Templates" />
       </template>
       <template #header.layout="{ column }">
         <span class="d-inline-flex align-center ga-1">{{ column.title }}<v-icon icon="info" size="small" aria-label="About block layout" /></span>
@@ -124,10 +122,3 @@ function edit(row: CatalogRow) {
     <NewFeedDrawer v-model="feedOpen" />
   </CurPage>
 </template>
-
-<style scoped>
-.cur-head-select {
-  flex: 0 0 var(--mp-component-toolbar-searchMinWidth);
-  width: var(--mp-component-toolbar-searchMinWidth);
-}
-</style>

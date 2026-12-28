@@ -61,6 +61,6 @@ Floating list under the select with the five options above; the selected one is 
 
 ## Deviations
 
-- Select Level label sits above the field (design system static label) instead of floating.
+- Select Level is the design system's round pill in the table's head (`kit/CurFilterSelect.vue`): it names the level, or "Level" with none chosen.
 - Availability shows "No records found" without the spinner.
 - Type-specific extra inputs not built (not captured). Save and Cancel return to the list.

@@ -55,7 +55,6 @@ const collectionPath = (row: CollectionRow) => c(`/products/collections/${row.id
 <template>
   <CurPage title="Collections" eyebrow="Products · Collections">
     <template #actions>
-      <MpFilterButton :count="filterCount" @click="drawerOpen = true" />
       <MpSplitButton
         label="New Collection"
         emphasis="prominent"
@@ -65,6 +64,7 @@ const collectionPath = (row: CollectionRow) => c(`/products/collections/${row.id
     </template>
 
     <CurTable :headers="headers" :items="rows" title="All collections" :meta="recordsLabel" empty-text="No records found" @click:row="(_: unknown, { item }: { item: CollectionRow }) => router.push(collectionPath(item))">
+      <template #actions><MpFilterButton :count="filterCount" @click="drawerOpen = true" /></template>
       <template #item.title="{ item }">
         <div>
           <router-link class="mp-link d-inline-flex align-center ga-1" :to="collectionPath(item)" @click.stop>

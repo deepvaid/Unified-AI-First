@@ -57,7 +57,6 @@ const dialogOpen = ref(false)
 <template>
   <ShippingFrame current="custom" title="Custom Shipping">
     <template #actions>
-      <MpFilterButton :count="filterCount" @click="filtersOpen = true" />
       <v-btn variant="outlined">Export</v-btn>
       <v-btn variant="outlined">Import</v-btn>
       <v-btn color="primary" variant="flat" @click="dialogOpen = true">New Custom Shipping</v-btn>
@@ -79,7 +78,9 @@ const dialogOpen = ref(false)
       :meta="recordsLabel"
       empty-text="Import Your Shipping Table"
       empty-description="To get started, first import your shipping table. Once imported, you can edit, update the shipping table. Please download the Table Example."
-    />
+    >
+      <template #actions><MpFilterButton :count="filterCount" @click="filtersOpen = true" /></template>
+    </CurTable>
 
     <ShippingFiltersDrawer v-model="filtersOpen" :fields="FIELDS" :applied="filters" @apply="(next) => (filters = next)" />
     <AddShippingConditionDialog v-model="dialogOpen" />

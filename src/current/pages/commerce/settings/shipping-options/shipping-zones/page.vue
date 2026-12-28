@@ -50,7 +50,6 @@ const filtersOpen = ref(false)
 <template>
   <ShippingFrame current="shipping-zones" title="Shipping Zones">
     <template #actions>
-      <MpFilterButton :count="filterCount" @click="filtersOpen = true" />
       <v-btn variant="outlined">Export</v-btn>
       <v-btn variant="outlined">Import</v-btn>
       <v-btn color="primary" variant="flat" :to="cur(`/commerce/${accountId}/settings/shipping-options/shipping-zones/new`)">New Shipping Zone</v-btn>
@@ -67,7 +66,9 @@ const filtersOpen = ref(false)
       empty-text="You have no Shipping zones created yet!"
       empty-description="Please create new shipping zones or import existing ones. This helps ensure accurate rates for different regions."
       empty-icon="truck"
-    />
+    >
+      <template #actions><MpFilterButton :count="filterCount" @click="filtersOpen = true" /></template>
+    </CurTable>
 
     <ShippingFiltersDrawer v-model="filtersOpen" :fields="FIELDS" :applied="filters" @apply="(next) => (filters = next)" />
   </ShippingFrame>

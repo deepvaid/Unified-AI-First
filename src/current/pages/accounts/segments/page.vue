@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import CurFilterSelect from '../../../kit/CurFilterSelect.vue'
 import CurFolders from '../../../kit/CurFolders.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
@@ -49,8 +50,7 @@ function remove(row: SegmentRow) {
     <CurTable :headers="headers" :items="[...folders.visible.value]" title="All segments">
       <template #actions>
         <CurFolders :folders="folders" />
-        <!-- Live's builder filter: no label, no message line. -->
-        <v-select v-model="builder" :items="[...BUILDER_OPTIONS]" aria-label="Builder" hide-details class="cur-builder-select" />
+        <CurFilterSelect v-model="builder" :items="BUILDER_OPTIONS" label="Builder" all-label="All builders" />
       </template>
       <template #item.name="{ item }">
         <div>
@@ -75,10 +75,3 @@ function remove(row: SegmentRow) {
     </CurTable>
   </CurPage>
 </template>
-
-<style scoped>
-.cur-builder-select {
-  width: var(--mp-component-toolbar-searchMinWidth);
-  flex: 0 0 auto;
-}
-</style>
