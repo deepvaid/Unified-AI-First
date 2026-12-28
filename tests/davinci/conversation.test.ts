@@ -32,6 +32,14 @@ test('empty messages are dropped and the window is the most recent turns', () =>
   assert.deepEqual(history.map((turn) => turn.text), ['turn 6', 'turn 7', 'turn 8', 'turn 9'])
 })
 
+test('the advisor is told what only the card says: the words of a text, the figures side by side', () => {
+  const card = (props: object) => ({ ...msg('a1', 'assistant', 'Here it is.'), componentData: [{ type: 'intentCards', props: { cards: [{ type: 'job', props }] } }] })
+  const told = (props: object) => geminiHistory([card(props)], null)[0]!.text
+  assert.equal(told({ title: 'Order #1' }), 'Here it is.')
+  assert.equal(told({ button: { act: { kind: 'new-text', input: { message: 'Our Winter Sale is on: {{link}}' } } } }), 'Here it is. (The text on the card: “Our Winter Sale is on: {{link}}”)')
+  assert.equal(told({ compare: { rows: [{ label: 'Opened', values: ['45.4%', '91.2%'] }, { label: 'Per email', values: ['$1.30', '$31.95'] }] } }), 'Here it is. (On the card: Opened 45.4% and 91.2%; Per email $1.30 and $31.95.)')
+})
+
 test('ids are unique even when created in the same millisecond', () => {
   const ids = new Set(Array.from({ length: 200 }, () => makeId('a')))
   assert.equal(ids.size, 200)
