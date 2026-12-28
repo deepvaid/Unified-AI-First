@@ -6159,6 +6159,10 @@ The third set of merchant jobs: journeys and campaigns, text messages, contacts.
 - **A text message** is drawn as it arrives (`MpChatBubble`), with its length and the opt-out line. It is read to its very end ("we are
   closed today"), claims nothing that was not said ("20% off helmets" is not "20% off"), and new words from the advisor carry no
   promise nobody made. Its audiences and counts are the SMS page's own (`useTextAudiences.ts`).
+- **How a text is written is not what it is about** (`TextAsk.style`): "in Spanish", "with emojis", "funny" go to the advisor, whose words are
+  checked for promises in the usual languages too (`PROMISES_ABROAD`). When it has none, the card says what is not in it.
+- **Finding who is in a group reads the contacts past Vue** (`everyone` in `useAudienceMembers.ts`): 54,000 of them through proxies held the
+  page for half a second.
 - **Tags put on many at once** are kept for the day (`src/segments/tagChanges.ts`, one bit per contact) and put on again after a reload,
   since the demo company's contacts are made anew on every load. Undo takes the tag off exactly those who got it, the later change
   first. The Tags page counts the contacts, and a new name or a delete there reaches them. All Contacts filters by a tag (`?tag=`).
