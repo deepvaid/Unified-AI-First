@@ -104,7 +104,7 @@ src/current/pages/<live path without the account id>/
 | Filled button (black or blue) | `<v-btn color="primary" variant="flat">` — one per screen, the main action |
 | Outlined button | `<v-btn variant="outlined">`; `prepend-icon` only if live shows an icon |
 | Text button, link button | `<v-btn variant="text">` / `<router-link class="mp-link">` |
-| Filter button | `MpFilterButton` (`:count` = applied filters) |
+| Filter button | `MpFilterButton` (`:count` = applied filters) in the table's own `#actions`, never in the page head, wherever live has it; Export, Import and New stay in the head |
 | Button with a menu of actions | `MpSplitButton`, or a `v-menu` + `MpMenuItem`s when it is a plain icon button |
 | Icon-only button | `<v-btn icon="<lucide>" variant="text|outlined" :aria-label="…">` |
 | Table | `CurTable` |

@@ -38,10 +38,6 @@ const dollars = (n: number) => money(n).replace('$ ', '$')
 
 <template>
   <CurPage title="Returns" eyebrow="Sales Orders · Returns">
-    <template #actions>
-      <MpFilterButton :count="status ? 1 : 0" @click="drawerOpen = true" />
-    </template>
-
     <template #tabs>
       <div class="d-flex align-center ga-2">
         <MpFilterTabs model-value="all" :tabs="[{ key: 'all', label: 'All' }]" aria-label="Return views" />
@@ -50,6 +46,7 @@ const dollars = (n: number) => money(n).replace('$ ', '$')
     </template>
 
     <CurTable :headers="headers" :items="rows" title="All returns" empty-text="No records found">
+      <template #actions><MpFilterButton :count="status ? 1 : 0" @click="drawerOpen = true" /></template>
       <template #item.order="{ item }">
         <router-link class="mp-link" :to="cur(`/commerce/${accountId}/orders/${item.orderId}`)">{{ item.orderNumber }}</router-link>
       </template>

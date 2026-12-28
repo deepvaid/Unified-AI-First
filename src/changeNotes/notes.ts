@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-filter-in-table',
+    date: '2026-12-28',
+    title: 'Filter is in the same place on every list of the current app',
+    body: 'At /current, Filter now sits in the table’s own toolbar on Sales Orders, Products and nine other commerce lists that had it beside the page title. Export, Import and New stay beside the title.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-one-line-menus',
     date: '2026-12-28',
     title: 'Shorter menus in the current app',

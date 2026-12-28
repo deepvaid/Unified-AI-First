@@ -6132,6 +6132,9 @@ Left as live has them: the side menu's order and its groups without headings, an
 - [x] **Renamed pages:** Users & permissions → Users & roles, Process Queue → Background jobs, API Keys → API keys.
 - [x] **One line a row** in Quick create, Help, DaVinci and the user menu at `/current`: no second lines, `component.menu.itemHeight`,
   the same groups. The future app's menus keep theirs.
+- [x] **Filter sits in the table card** on eleven `/current` lists that had it in the page head (Sales Orders, Returns, Fulfillments,
+  Products, Collections, Product Tax Category, Price Lists, Product Categories, Shipping Zones, Custom Shipping, Storefront
+  Campaigns), as in the Data Table pattern. Export, Import and New stay in the head.
 
 Open: the Connections page's address (the proposal forwards it to Integrations; its Infusionsoft setup has no home yet), and what a member sees.
 

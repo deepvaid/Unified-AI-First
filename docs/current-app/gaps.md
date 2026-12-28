@@ -120,6 +120,9 @@ For LiquidSky, the "Missing components" list is the one to read.
   first seven rows of All Contacts are full records with order histories (product owner's ask).
 - "DaVinci AI" was a label row on `2002172`. On `2000290` (18 Dec) it expands to Ask DaVinci
   and Chatbots. The commerce links remain separate on both accounts.
+- **Filter is in the table card's toolbar on every list** (product owner, 28 Dec 2026): it changes what the
+  table shows, so the design system puts it there. Live has it in the page head on eleven commerce lists.
+  Export, Import and New stay in the head, as in the target.
 - Table footers keep the design system's first-page and last-page buttons beside live's ‹ ›.
 - Trails (eyebrows) and table headers wear the design system's uppercase label style on the older
   pages too (live: sentence case there, uppercase on the newer pages).
