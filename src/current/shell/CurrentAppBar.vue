@@ -1,21 +1,25 @@
 <script setup lang="ts">
 // The live app's top bar (docs/current-app/specs/shell.md › Top bar), as a composition of MpHeader:
-// Find or Ask, Quick create, the notification centre, Settings, the DaVinci pill and the user menu.
+// Find or Ask, Quick create, the notification centre, the DaVinci pill and the user menu. The account
+// button and Help are the new account menu's, and live's Settings gear is a row of the user menu.
 // Its parts wear the same classes as this app's AppBar (styles/_appbar-parts.scss), so the shell
 // skins dress both alike. Every link stays inside /current.
 import { computed, defineAsyncComponent, mergeProps, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpHeader from '@/components/layout/MpHeader.vue'
-import MpSearchBar from '@/components/MpSearchBar.vue'
+import MpSearchBar, { type SearchBarItem } from '@/components/MpSearchBar.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
 import PlgTrialChip from '@/components/plg/PlgTrialChip.vue'
 import { useTrialAccount } from '../kit/trialAccount'
+import CurrentAccountMenu from './CurrentAccountMenu.vue'
+import CurrentHelpMenu from './CurrentHelpMenu.vue'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
+import { findPages, type FoundPage } from '../nav/findPages'
 import { cur } from '../paths'
 
 const props = defineProps<{ accountId: string }>()
@@ -23,10 +27,23 @@ const route = useRoute()
 const router = useRouter()
 const { account: trialAccount } = useTrialAccount()
 
-// Live, the field only takes focus: with nothing typed no panel opens. What typing shows was not
-// captured (docs/current-app/gaps.md), so the panel stays closed.
+// Live, the field only takes focus: with nothing typed no panel opens. Typing finds the pages of the menus
+// and of Settings; what else live finds was not captured (docs/current-app/gaps.md).
+const searchBar = ref<InstanceType<typeof MpSearchBar> | null>(null)
 const searchQuery = ref('')
-const searchOpen = computed({ get: () => false, set: () => {} })
+const found = computed(() => findPages(props.accountId, searchQuery.value))
+const searchAsked = ref(false)
+const searchOpen = computed({ get: () => searchAsked.value && found.value.length > 0, set: (open) => { searchAsked.value = open } })
+function openFound(item: SearchBarItem) {
+  searchOpen.value = false
+  phoneSearch.value = false
+  searchQuery.value = ''
+  void router.push((item as FoundPage).to)
+}
+/** "Find any page or setting" in the menu under the name: the field, or on a phone the button that opens it. */
+function find() {
+  if (!searchBar.value?.focusField()) void openPhoneSearch()
+}
 
 // A phone has no room for the field beside the menu button: a search button opens it in place of the bar,
 // and it goes when the focus leaves it.
@@ -43,8 +60,12 @@ async function closePhoneSearch() {
   searchGroup.value?.querySelector<HTMLElement>('.appbar-search-btn')?.focus()
 }
 function onSearchFocusout(event: FocusEvent) {
-  if (!searchGroup.value?.contains(event.relatedTarget as Node | null)) phoneSearch.value = false
+  // The results are outside the group: a press on one must find it still there.
+  if (!searchOpen.value && !searchGroup.value?.contains(event.relatedTarget as Node | null)) phoneSearch.value = false
 }
+watch(searchOpen, (open) => {
+  if (!open && !searchGroup.value?.contains(document.activeElement)) phoneSearch.value = false
+})
 
 const a = (path: string) => cur(`/accounts/${props.accountId}${path}`)
 const createItems = computed(() => [
@@ -73,7 +94,10 @@ const assistantHover = ref(false)
 const dockOpen = defineModel<boolean>('dockOpen', { required: true })
 // The menu, where it is a drawer (a phone, an upright tablet).
 const mobileNav = useMobileNav()
-const { smAndDown } = useDisplay()
+const { smAndDown, width } = useDisplay()
+// The account button is for a computer, as in the target app: from an iPad on its side down, the account
+// card in the user menu is where you switch.
+const roomForAccount = computed(() => width.value > 1180)
 // Vuetify reserves the visible panel plus the right gutter on desktop only.
 const dockWidth = Number.parseInt(mp_layout_copilotWidth, 10) + Number.parseInt(mp_space_12, 10)
 const dockPanel = ref<HTMLElement | null>(null)
@@ -112,12 +136,14 @@ function askDaVinci() {
           <v-icon size="20">menu</v-icon>
         </button>
         <MpSearchBar
+          ref="searchBar"
           v-model="searchQuery"
           v-model:open="searchOpen"
-          :items="[]"
+          :items="found"
           placeholder="Find or Ask"
           ariaLabel="Search"
           shortcut="K"
+          @select="openFound"
         />
         <button type="button" class="appbar-mobile-search-btn appbar-search-btn" aria-label="Search" @click="openPhoneSearch">
           <v-icon size="20">search</v-icon>
@@ -132,6 +158,7 @@ function askDaVinci() {
     <template #actions>
       <PlgTrialChip v-if="trialAccount" />
       <div class="appbar-utilities">
+        <CurrentAccountMenu v-if="roomForAccount" :account-id="accountId" />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
             <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
@@ -166,15 +193,9 @@ function askDaVinci() {
           </v-card>
         </v-menu>
 
-        <CurrentNotifications class="appbar-action-btn" :account-id="accountId" />
+        <CurrentHelpMenu class="appbar-action-btn" />
 
-        <v-tooltip text="Settings" location="bottom">
-          <template #activator="{ props: tipProps }">
-            <v-btn v-bind="tipProps" icon variant="text" class="appbar-action-btn" aria-label="Settings" :to="a('/settings')">
-              <v-icon>settings</v-icon>
-            </v-btn>
-          </template>
-        </v-tooltip>
+        <CurrentNotifications class="appbar-action-btn" :account-id="accountId" />
       </div>
 
       <v-menu v-model="assistantOpen" class="assistant-menu" location="bottom end" offset="8">
@@ -214,7 +235,7 @@ function askDaVinci() {
     </template>
 
     <template #end>
-      <CurrentUserMenu :account-id="accountId" />
+      <CurrentUserMenu :account-id="accountId" @find="find" />
     </template>
   </MpHeader>
 
@@ -268,6 +289,23 @@ function askDaVinci() {
   transition: transform var(--mp-motion-duration-slow) var(--mp-motion-easing-standard);
 }
 
+/* A full bar takes its room from the search first, then from the account's name. (Shrinking is shared by weight:
+   with a small one the name loses its last pixel, and shows an ellipsis, while the search still has room.) */
+@media (min-width: $mp-layout-tableColumnsLg + 1px) {
+  .current-bar .appbar-search-group {
+    flex-shrink: 99999;
+  }
+
+  .current-bar .appbar-utilities {
+    min-width: 0;
+  }
+
+  .current-bar .appbar-utilities :deep(.appbar-action-btn),
+  .current-bar .appbar-create-btn {
+    flex-shrink: 0;
+  }
+}
+
 /* The shared bar hides this entry point on small screens. Keep just the orb here. */
 @media (max-width: $mp-layout-tableColumnsLg) {
   .assistant-pill {
@@ -296,10 +334,6 @@ function askDaVinci() {
 
   .appbar-search-group :deep(.v-field) {
     padding-inline: var(--mp-space-4);
-  }
-
-  .current-bar :deep(.cur-avatar) {
-    flex-shrink: 0;
   }
 }
 

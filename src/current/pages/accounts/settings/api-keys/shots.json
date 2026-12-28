@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "settings-api-keys",
+    "path": "/current/accounts/2002172/settings/api-keys",
+    "states": {
+      "add": ["button:has-text('Add key')"],
+      "row-menu": ["button[aria-label^='Key actions']"]
+    }
+  }
+]

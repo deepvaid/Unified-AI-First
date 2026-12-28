@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Process Queue — live /accounts/:accountId/process-queue (docs/current-app/specs/process-queue.md).
+// Background jobs (live's "Process Queue") — live /accounts/:accountId/process-queue (docs/current-app/specs/process-queue.md).
 // The title with live's Back as its back link, its sentence, Refresh Page, and one table card. Empty on the account:
 // live's "No data available". Refresh Page reloads the list, which here is the same empty list.
 import { useRoute } from 'vue-router'
@@ -27,9 +27,9 @@ const items: Record<string, string>[] = []
 
 <template>
   <CurPage
-    title="Process Queue"
+    title="Background jobs"
     :back-to="backTo"
-    subtitle="The Process queue shows on-going processes, such as scheduled campaigns that have not been sent and imports or exports within the system. Processes will disappear once completed."
+    subtitle="Background jobs are on-going processes, such as scheduled campaigns that have not been sent and imports or exports within the system. They disappear once completed."
   >
     <template #actions>
       <v-btn variant="outlined">Refresh Page</v-btn>

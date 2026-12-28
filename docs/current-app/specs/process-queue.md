@@ -1,7 +1,7 @@
 # Process Queue
 
 - **Live path:** `/accounts/2002172/process-queue`
-- **Reached from:** avatar menu › ACCOUNT › "Process Queue" ("View background processes")
+- **Reached from:** avatar menu › ACCOUNT › "Process Queue" ("View background processes"); in the replica the row and the page are "Background jobs" since 28 Dec 2026 (`shell.md` › Deviations)
 - **Captured:** 2026-12-16 · window 1728×887 · screenshots: process-queue.jpg
 - **Older record:** none
 - **Generation:** other: in the new frame but the page itself is half old (text "Back" link, outlined uppercase button, header cells not uppercase)

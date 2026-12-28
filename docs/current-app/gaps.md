@@ -45,7 +45,7 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **Ticket detail:** the account has no tickets, so no ticket page could be opened. The August record
   `docs/rebuild/service-tickets/AUDIT.md` (another account) is the only description.
 - **Find or Ask results:** with nothing typed the field opens no panel; typing was not allowed during
-  capture. The replica's field focuses and opens nothing.
+  capture. The replica's field focuses and opens nothing; typing finds pages and settings only.
 - **Dashboard › Add Widget:** read on account 2000290 (21 Dec 2026) and rebuilt: a menu of the
   widgets not on the dashboard; one click puts a widget first, and widgets drag to a new place. Not rebuilt: saving the layout
   past the visit.
@@ -82,11 +82,15 @@ For LiquidSky, the "Missing components" list is the one to read.
   builder (`docs/rebuild/journey-builder/AUDIT.md` §6) where it has them; fourteen steps have no record.
   Exit's confirm is a browser box from an embedded frame whose text could not be read.
 - **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
-  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
+  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet", except
+  API keys, which is the page the One account menu proposal draws (`specs/settings-api-keys.md`).
 
 ## Shell departures
 
 - The logo goes to the dashboard (live: not a link).
+- **The top bar has the new account menu**, ahead of live (the product owner's ask, 28 Dec 2026): the account
+  button, the "?" Help menu, and Settings in the user menu in place of the gear. What moved and what was left
+  out is in `specs/shell.md` › Deviations.
 - **The Dashboard is drawn in the target look** (the product owner's ask, 16 Dec 2026): phase one of
   the live dashboard. The left menu's Dashboard opens the account's dashboards (Marketing, Service,
   Commerce, Retail, those it subscribes to, from `src/current/kit/subscriptions.ts`) instead of going
