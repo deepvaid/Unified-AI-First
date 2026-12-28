@@ -9,7 +9,7 @@ import { jobAsked, withoutReason } from './jobs/ask.ts'
 import { goodsAsked, goodsFollowOn, isOneRequest, twoRequests } from './jobs/goods.ts'
 import { isMarketingAbout, marketingFollowOn, marketingParts } from './jobs/marketing.ts'
 import { shipAsked } from './jobs/ship.ts'
-import { isTicketAbout, ticketFollowOn, ticketParts } from './jobs/tickets.ts'
+import { isTicketAbout, ticketAsked, ticketFollowOn, ticketParts } from './jobs/tickets.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
 import { beyondTotal } from './figureScope.ts'
@@ -204,6 +204,13 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   // "Mark order 128874 as shipped and add tracking number 1Z…" is one request.
   const ship = shipAsked(text)
   if (ship && !ship.unclear && !ship.also) return { first: text, next: null }
+  // "Cancel order 128785 and close ticket 1524": an order first, and then a ticket.
+  if (!ticketAsked(text) || !/\bticket/i.test(text.split(/,|\band\b|\bthen\b/i)[0]!)) {
+    for (const at of text.matchAll(/(?:\s*,\s*(?:(?:and|then|also)\s+)*|\s+(?:and|then)\s+(?:(?:then|also)\s+)*)/gi)) {
+      const [first, next] = [text.slice(0, at.index).trim(), text.slice(at.index + at[0].length).trim().replace(/[.!]+$/, '')]
+      if (first && !/["“”]/.test(first) && ticketAsked(next)?.sure && !ticketAsked(first) && jobAsked(first, new Date())) return { first, next: next[0]!.toUpperCase() + next.slice(1) }
+    }
+  }
   const tickets = ticketParts(text, (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
   if (tickets) return tickets
   const marketing = marketingParts(text, new Date(), (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')

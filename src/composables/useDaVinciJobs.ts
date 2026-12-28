@@ -197,6 +197,8 @@ export function useDaVinciJobs() {
         button: { label: 'Open Sales Orders', does: 'open', act: { kind: 'open-page', routeName: 'SalesOrders' } }, state: 'open',
       })
     }
+    // "Show #1523": the cards write tickets so.
+    if (!order && named.by === 'number' && tickets.fits({ job: 'sum-up-ticket', which: { by: 'numbers', numbers: [named.number.replace(/\D/g, '')] } })) return tickets.prepare({ job: 'sum-up-ticket', which: { by: 'numbers', numbers: [named.number.replace(/\D/g, '')] } })
     if (!order) return say(notFound(named))
     if (orders.length > 1) {
       const people = new Set(orders.map(({ customer }) => customer.email))

@@ -89,7 +89,7 @@ export function revenueFollowUps(ctx: RouteContext): Suggestion[] {
 // ── What to ask Da Vinci, by page and by subject ─────────────────────────────
 
 /** What a request needs of the account and of the person asking: a figure to report, an order to find, a page they may open. */
-export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket'
+export type AskNeed = 'orders' | 'refunds' | 'shipping' | 'drafts' | 'products' | 'catalog' | 'stock' | 'campaigns' | 'segments' | 'journeys' | 'results' | 'running' | 'texts' | 'export' | 'tickets' | 'answers' | 'openTicket' | 'answerHere'
 export type AskCan = ReadonlySet<AskNeed>
 
 /** The requests offered, each with what it needs. The test sends every one through the router. */
@@ -116,7 +116,7 @@ const ASKS = {
   unassigned: { text: 'Show the unassigned tickets', needs: 'tickets' },
   reply: { text: 'Draft a reply to a ticket', needs: 'answers' },
   sumUp: { text: 'Summarize this ticket', needs: 'openTicket' },
-  replyHere: { text: 'Draft a reply to this ticket', needs: 'openTicket' },
+  replyHere: { text: 'Draft a reply to this ticket', needs: 'answerHere' },
   attention: { text: 'What needs my attention today?', needs: 'orders' },
   around: { text: 'Show me around', needs: null },
 } as const satisfies Record<string, { text: string; needs: AskNeed | null }>

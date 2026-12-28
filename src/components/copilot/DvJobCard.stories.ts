@@ -334,7 +334,7 @@ const reply: JobCardProps = {
   isReply: true,
   message: 'Hi Rohan,\n\nOrder #127440 was refunded in full on Dec 13: $1,040.00 went back the way you paid. If you don’t see it yet, your bank can tell you when it arrives.',
   rows: [{ label: 'To', value: 'rohan.bhatia@example.com' }, { label: 'Order', value: '#127440 · Refunded' }],
-  button: { label: 'Put in reply box', does: 'confirm', act: { kind: 'ticket-reply', ticketId: 1523, number: '#1523', text: '' } },
+  button: { label: 'Put in reply box', does: 'confirm', act: { kind: 'ticket-reply', ticketId: 1523, number: '#1523', text: '', since: 0 } },
   state: 'open',
 }
 /** The words go into the ticket’s reply box. A person reads them there and presses Send. */

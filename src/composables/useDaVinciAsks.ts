@@ -28,12 +28,13 @@ export function useDaVinciAsks() {
   const today = useDaVinciToday()
 
   /** What can be asked about tickets: of the one that is open, or of the inbox. */
-  function tickets(permissions: ReadonlySet<string>): Record<'tickets' | 'answers' | 'openTicket', boolean> {
+  function tickets(permissions: ReadonlySet<string>): Record<'tickets' | 'answers' | 'openTicket' | 'answerHere', boolean> {
     const store = useTicketsStore()
     const seen = accounts.hasSubscription('service') && permissions.has('service.tickets.view') && store.visibleTickets.length > 0
     const id = route.name === 'TicketDetail' ? route.params.id : route.name === 'Tickets' ? route.query.selected : undefined
     const answers = seen && permissions.has('service.tickets.edit')
-    return { tickets: seen, answers, openTicket: answers && !!id && !!store.find(Number(id)) }
+    const ticket = id ? store.find(Number(id)) : undefined
+    return { tickets: seen, answers, openTicket: seen && !!ticket, answerHere: answers && ticket?.folder === 'inbox' }
   }
 
   const can = computed<AskCan>(() => {

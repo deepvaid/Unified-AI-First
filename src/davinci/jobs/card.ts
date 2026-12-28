@@ -47,8 +47,8 @@ export type JobAct =
   | { kind: 'export-contacts'; who: Audience; count: number; print: string }
   /** `was`: how each stood. One that stands otherwise when the button is pressed is left alone. `agent`: a full name, or "" for nobody. */
   | { kind: 'change-tickets'; to: { agent?: string; status?: TicketStatus; priority?: TicketPriority }; of: Array<{ id: number; number: string; was: { assignee: string; status: TicketStatus; priority: TicketPriority } }> }
-  /** Puts it in the ticket's reply box, where a person sends it. `isFromOrder`: what it says is the order's, and has to be so still. */
-  | { kind: 'ticket-reply'; ticketId: number; number: string; text: string; isFromOrder?: true }
+  /** Puts it in the ticket's reply box, where a person sends it. `since`: the last message it knew of. `isFromOrder`: what it says is the order's, and has to be so still. */
+  | { kind: 'ticket-reply'; ticketId: number; number: string; text: string; since: number; isFromOrder?: true }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
   /** The answer to the question above the card, as a request in full. */

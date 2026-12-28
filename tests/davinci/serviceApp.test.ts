@@ -24,7 +24,8 @@ test('a ticket is summed up from what it holds, and a stranger’s words stay on
   assert.doesNotMatch(text, /still don’t see the money|Finance confirms/)
   assert.deepEqual(card.bubbles!.map(({ author }) => author), ['Rohan Bhatia', 'Chris Parker'])
   assert.match(row({ card } as never, 'Pinned note')!.value, /Finance confirms/)
-  assert.equal(about, 'Summarize ticket #1523')
+  // With its order: "cancel the order" after it means that one.
+  assert.equal(about, 'Summarize ticket #1523 · order 127440')
   for (const { value } of chips) assert.ok(jobAsked(value, new Date()), value)
   assert.match((await app.say('Summarize ticket 1599')).text, /can’t find ticket #1599/)
   assert.equal(app.everything(), before)
@@ -50,10 +51,12 @@ test('a list counts what the page counts, and “them” is what was listed', as
   const app = await open()
   const waiting = app.tickets.visibleTickets.filter(({ status }) => status === 'New' || status === 'Open')
   const list = await app.say('Which tickets are waiting for an answer?')
-  assert.match(list.text, new RegExp(`There are ${waiting.length} tickets waiting for an answer`))
+  // As many as the page and Today count, and how many of them wait.
+  assert.match(list.text, new RegExp(`There are ${waiting.length} new or open tickets\\. Your team has answered 1, so ${waiting.length - 1} wait for an answer`))
+  assert.ok(!list.card.items!.some(({ title }) => title === 'Where is my refund?'))
   assert.deepEqual((list.card.button!.act as { query: unknown }).query, { status: ['New', 'Open'] })
   const them = await app.say('assign them to Priya')
-  assert.match(them.text, new RegExp(`the 4 I listed, and not the other ${waiting.length - 4}`))
+  assert.match(them.text, new RegExp(`the 4 I listed, and not the other ${waiting.length - 5}`))
   assert.equal((them.card.button!.act as { of: unknown[] }).of.length, 4)
   assert.match((await app.say('How many tickets are open?')).text, /There are 2 open tickets, and 8 new ones/)
   assert.match((await app.say('Show tickets from Nobody')).text, /There are no tickets/)
@@ -167,6 +170,127 @@ test('the advisor’s words hold no promise and no figure that nobody gave', asy
     advisor('Assign ticket 1599 to Priya')
     assert.doesNotMatch((await app.say('could somebody look after this')).text, /1599|Priya/)
   } finally { globalThis.fetch = away }
+})
+
+/** A ticket somebody wrote just now. `order`: linked to it, by its number. */
+function wrote(app: Awaited<ReturnType<typeof open>>, body: string, { customer = 'Zoe Jackson', email = 'zoe@example.com', phone = '', order }: { customer?: string; email?: string; phone?: string; order?: { id: number; orderNumber: string } } = {}): number {
+  const id = app.tickets.createTicket({ inboxId: 'support', customer, customerEmail: email, customerPhone: phone, type: '', channel: 'Email', status: 'New', priority: 'Low', assignee: '', tags: [], subject: 'Hello', description: body })
+  if (order) app.tickets.linkOrder(id, order)
+  return id
+}
+
+test('the order a customer names is the one that counts', async () => {
+  const app = await open()
+  const mine = app.commerce.orders.filter(({ status, pos }) => status === 'Processing' && !pos)
+  const zoe = mine.find((order) => app.commerce.ordersForCustomer(order.customer.email).length === 1)!
+  const other = mine.find(({ customer }) => customer.email !== zoe.customer.email)!
+  const from = { customer: zoe.customer.name, email: zoe.customer.email }
+  const strange = await app.say(`Draft a reply to ticket ${wrote(app, `Any news on order ${other.orderNumber}?`, from)}`)
+  assert.match(strange.card.message!, new RegExp(`can’t find order ${other.orderNumber}`))
+  assert.match(strange.text, /not one of theirs/)
+  assert.match((await app.say(`Draft a reply to ticket ${wrote(app, 'Where is my order?', from)}`)).card.message!, new RegExp(zoe.orderNumber))
+  // Linked to one, and written about another of theirs.
+  const [email] = [...new Map(mine.map(({ customer }) => [customer.email, 0])).keys()].filter((address) => app.commerce.ordersForCustomer(address).length > 1)
+  const [wanted, linked] = [app.commerce.ordersForCustomer(email!).find(({ status }) => status === 'Processing')!, app.commerce.ordersForCustomer(email!).find(({ status }) => status !== 'Processing')!]
+  const both = await app.say(`Draft a reply to ticket ${wrote(app, `Please cancel order ${wanted.orderNumber}.`, { customer: wanted.customer.name, email, order: linked })}`)
+  assert.match(both.card.message!, new RegExp(wanted.orderNumber))
+  assert.match(both.text, /linked to another order/)
+  assert.equal((await app.say('Show tickets about order 128785')).card.items!.length, 1)
+})
+
+test('a reply has somewhere to go, and is not used once somebody has written since', async () => {
+  const app = await open()
+  assert.match((await app.say(`Draft a reply to ticket ${wrote(app, 'Where is my refund?', { customer: 'Mia Long', email: '', phone: '+1 416 555 0100' })}`)).text, /left no email address.*\+1 416 555 0100/)
+  const draft = await app.say('Draft a reply to ticket 1524')
+  app.tickets.sendMessage(1524, { mode: 'Reply', to: 'rohan.bhatia@example.com', body: 'Hi Rohan, I have cancelled it.' })
+  assert.match((await app.press(draft))!.title, /written on the ticket since/)
+  assert.equal(app.tickets.drafts[1524], undefined)
+})
+
+test('the reply box: a forward is left alone, a half-written reply is told of, and Undo takes nothing of somebody else’s', async () => {
+  const app = await open()
+  const { newDraft, withMode } = await import('../../src/service/drafts.ts')
+  const box = (id: number, mode: 'Reply' | 'Forward', body: string, to?: string) => { const draft = newDraft(mode, { from: 'support@example.com', customerEmail: app.ticket(id).customerEmail, signature: '\n\nThe team' }); return { ...draft, body: `${body}${draft.body}`, ...(to ? { to } : {}) } }
+  // A forward to a colleague waits behind a note.
+  app.tickets.drafts[1523] = { ...withMode(box(1523, 'Forward', 'Finance: is this a fraud case?', 'finance@example.com') as never, 'Note', app.ticket(1523).customerEmail), body: 'Ask Priya' } as never
+  assert.match((await app.say('Draft a reply to ticket 1523')).text, /A forward is being written/)
+  // A reply that was started, behind a note.
+  app.tickets.drafts[1521] = { ...withMode(box(1521, 'Reply', 'Dear Rohan, half written') as never, 'Note', app.ticket(1521).customerEmail), body: 'A note' } as never
+  assert.match((await app.say('Reply to ticket 1521 saying we can cancel it')).text, /under what is already written/)
+  app.tickets.drafts[1519] = box(1519, 'Reply', '', 'boss@example.com') as never
+  const other = await app.say('Reply to ticket 1519 saying thank you')
+  assert.equal(row(other, 'To')!.value, 'boss@example.com')
+  assert.match(other.text, /changed who it goes to/)
+  assert.doesNotMatch(other.text, /under what is already written/)
+  // Something added after the press, beside the words.
+  const draft = await app.say('Draft a reply to ticket 1524')
+  await app.press(draft)
+  app.tickets.drafts[1524]!.cc = 'boss@example.com'
+  assert.match((await app.press(draft, 'undo'))!.title, /worked on since/)
+  assert.equal(app.tickets.drafts[1524]!.cc, 'boss@example.com')
+})
+
+test('nothing said before is lost by what is said next', async () => {
+  const app = await open()
+  await app.say('Assign ticket 1519 to Priya')
+  const both = await app.say('also close it')
+  assert.deepEqual((both.card.button!.act as { to: unknown }).to, { agent: 'Priya Shah', status: 'Closed' })
+  await app.say('Assign ticket 1522 to Priya')
+  const instead = await app.say('no, close it')
+  assert.deepEqual((instead.card.button!.act as { to: unknown }).to, { status: 'Closed' })
+  assert.match(instead.text, /takes the place of the card before it/)
+  await app.say('Assign ticket 1521 and set it to high priority')
+  assert.deepEqual(((await app.say('Priya')).card.button!.act as { to: unknown }).to, { agent: 'Priya Shah', priority: 'High' })
+  await app.say('Assign ticket 1520 to Tom')
+  assert.match((await app.say('close it')).text, /^Ticket #1520 /)
+  assert.match((await app.say('Assign 1519 to Priya and 1520 to Chris')).text, /Ticket #1519[^]*Next: “Assign 1520 to Chris”/)
+  assert.match((await app.say('Cancel order 128785 and close ticket 1524')).text, /Next: “Close ticket 1524”/)
+  assert.match((await app.say('Reply to ticket 1523 saying the refund was sent, then close the ticket')).text, /Next: “Close ticket #1523”/)
+  await app.say('Close Rohan’s ticket')
+  assert.match((await app.say('all of them')).text, /the 4 I listed, and not the other one/)
+  await app.say('Draft a reply to ticket 1522')
+  assert.match((await app.say('also say sorry')).card.message!, /Which order is it about\?[^]*Sorry\.$/)
+  await app.say('Summarize ticket 1524')
+  assert.match((await app.say('cancel the order')).text, /#128785/)
+  await app.say('Close ticket 1519')
+  assert.match((await app.say('no, 1520')).text, /^Ticket #1520 .* will be closed/)
+  await app.say('Which tickets are waiting for an answer?')
+  assert.deepEqual((await app.say('close the first two')).card.items!.length, 2)
+})
+
+test('whom it goes to and whose it is: a colleague is no customer, and two of one name are asked about', async () => {
+  const app = await open()
+  assert.match((await app.say('Reply to Priya saying I’ll take it from here')).text, /Priya Shah is an agent here/)
+  assert.match((await app.say('Which tickets does Rohan have?')).text, /5 tickets from Rohan/)
+  wrote(app, 'Hi', { customer: 'Chris Evans', email: 'chris.evans@example.com' })
+  for (const said of ['Reassign Chris’s tickets to Priya', 'Show Chris’s tickets']) assert.match((await app.say(said)).text, /Chris Evans, a customer, or Chris Parker, an agent/)
+  await at(1521)
+  await app.say('Summarize ticket 1514')
+  assert.equal(row(await app.say('reply that it is fixed'), 'To')!.value, 'abhinav.marla@example.com')
+  assert.match((await app.say('Reply to ticket 1523 with an internal note saying call the bank')).text, /no notes for your team/)
+})
+
+test('Undo says what it took back, and gives nothing to an agent who has left', async () => {
+  const app = await open()
+  const one = await app.say('Assign ticket 1519 to Priya')
+  await app.press(one)
+  app.tickets.updateTicket(1519, { status: 'Closed' })
+  await app.press(one, 'undo')
+  assert.equal(one.card.result, 'Taken back: ticket #1519 is with nobody again.')
+  assert.equal(app.ticket(1519).status, 'Closed')
+  const two = await app.say('Assign ticket 1523 to Priya')
+  await app.press(two)
+  app.settings.agents.find(({ name }) => name === 'Chris Parker')!.name = 'Christine Parker'
+  await app.press(two, 'undo')
+  assert.match(two.card.result!, /Chris Parker is not an agent any more/)
+  assert.equal(app.ticket(1523).assignee, '')
+})
+
+test('the button of a list shows the same tickets, or says that it can’t', async () => {
+  const app = await open()
+  assert.deepEqual(((await app.say('Show tickets about refunds')).card.button!.act as { query: unknown }).query, { q: 'refund' })
+  assert.match((await app.say('Which tickets are overdue?')).text, /The Tickets page has no filter for that/)
+  assert.doesNotMatch((await app.say('Show the unassigned tickets')).text, /no filter/)
 })
 
 test('who may, and where', async () => {

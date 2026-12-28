@@ -471,7 +471,10 @@ export function jobAsked(text: string, now: Date): JobAsk | null {
  * The job a request may ask for, when the shop has a product or a campaign called that: "hide the Glide 350", "what does it
  * cost?", "pause the abandoned cart". Asked only where nothing else answers, and the caller looks whether there is one.
  */
-export const maybeJobAsked = (text: string): GoodsAsk | MarketingAsk | TicketAsk | null => goodsAsked(text)?.ask ?? marketingAsked(text, new Date())?.ask ?? sendAsked(text, new Date()) ?? ticketAsked(text)?.ask ?? null
+export const maybeJobAsked = (text: string): GoodsAsk | MarketingAsk | TicketAsk | null => maybeJobsAsked(text)[0] ?? null
+/** Each thing it can be: "put it on hold" is said of a campaign and of a ticket. The first that is here is meant. */
+export const maybeJobsAsked = (text: string): Array<GoodsAsk | MarketingAsk | TicketAsk> =>
+  [goodsAsked(text)?.ask, marketingAsked(text, new Date())?.ask, sendAsked(text, new Date()), ticketAsked(text)?.ask].flatMap((ask) => ask ?? [])
 
 const NAMES_A_DATE = /\d{1,2}[./-]\d{1,2}|\b(?:until|till|through|ends?|expires?|expiring|days?|weeks?|weekends?|months?|year|today|tonight|tomorrow|christmas|easter|black friday|cyber|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|bis|hasta|jusqu|woche|semana|semaine|heute|hoy|demain|morgen)\b/i
 /**

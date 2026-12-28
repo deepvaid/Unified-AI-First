@@ -10,7 +10,7 @@ import { useDaVinciJobs } from '@/composables/useDaVinciJobs'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDaVinciToday } from '@/composables/useDaVinciToday'
 import { advisorFollowUps } from '@/davinci/followUps'
-import { answerJob, jobAsked, maybeJobAsked, type JobId } from '@/davinci/jobs/ask'
+import { answerJob, jobAsked, maybeJobAsked, maybeJobsAsked, type JobId } from '@/davinci/jobs/ask'
 import type { JobAct, JobCardProps } from '@/davinci/jobs/card'
 import { isGoods } from '@/davinci/jobs/goods'
 import { isTicketAsk } from '@/davinci/jobs/tickets'
@@ -1037,17 +1037,19 @@ export function useDaVinciIntents() {
     if (asksForStyle(text)) return !wasAsked
     const ask = jobAsked(text, new Date())
     if (ask) return isGoods(ask) && !refusal(PAGE_OF_JOB[ask.job]?.[0] ?? 'Products') && jobs.isMisread(ask)
-    const maybe = maybeJobAsked(text)
-    return !!maybe && !jobs.fits(maybe)
+    const maybe = maybeJobsAsked(text)
+    return maybe.length > 0 && !maybe.some(jobs.fits)
   }
   /** "… in Spanish", "a sympathetic reply": words somebody has to find. */
   function asksForStyle(text: string): boolean {
     const ask = jobAsked(text, new Date())
+    // "Tell him he can have 5%": said about the customer, and to be written to them.
+    if (ask?.job === 'reply-ticket' && ask.isAbout) return true
     return (ask?.job === 'new-text' || ask?.job === 'reply-ticket') && !!ask.style && !ask.message
   }
   function hasWords(text: string): boolean {
     const ask = jobAsked(text, new Date())
-    return !!ask && 'message' in ask && !!ask.message
+    return !!ask && 'message' in ask && !!ask.message && !(ask.job === 'reply-ticket' && ask.isAbout)
   }
   /** "Resume the spring collection campaign", and there is one called that. */
   function resumesOneHere(text: string): boolean {
@@ -1058,7 +1060,7 @@ export function useDaVinciIntents() {
   const isSurelyJob = (text: string): boolean => !!jobAsked(text, new Date())
 
   /** A job in the account: found, or prepared for the merchant to confirm (src/composables/useDaVinciJobs.ts). */
-  function doJob(text: string, ask = jobAsked(text, new Date()) ?? maybeJobAsked(text)): DvIntentResult {
+  function doJob(text: string, ask = jobAsked(text, new Date()) ?? maybeJobsAsked(text).find(jobs.fits) ?? maybeJobAsked(text)): DvIntentResult {
     if (!ask) return buildFallback()
     if (ask.job === 'today') return todayResult()
     const [route, page] = PAGE_OF_JOB[ask.job] ?? ['SalesOrders', 'commerce/orders/sales-orders']

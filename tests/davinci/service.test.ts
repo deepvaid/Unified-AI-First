@@ -10,7 +10,7 @@ const NOW = new Date(2026, 11, 28, 11)
 
 /** A request as the sentences write it. */
 function reading(ask: TicketAsk): string {
-  const filter = (f: TicketFilter) => [f.status?.join('|'), f.priority, f.agent === undefined ? '' : `agent:${f.agent || '-'}`, f.from && `from:${f.from}`, f.about && `about:${f.about}`, f.late && 'late', f.answered && 'solved', f.unread && 'unread', f.older && `older:${f.older}`].filter(Boolean).join(' ')
+  const filter = (f: TicketFilter) => [f.status?.join('|'), f.priority?.join('|'), f.agent === undefined ? '' : `agent:${f.agent || '-'}`, f.from && `from:${f.from}`, f.about && `about:${f.about}`, f.late && 'late', f.answered && 'solved', f.unread && 'unread', f.older && `older:${f.older}`].filter(Boolean).join(' ')
   const which = (named: TicketsNamed | null): string => {
     if (!named) return '-'
     if (named.by === 'numbers') return `[${named.numbers.map((n) => `#${n}`).join(' ')}]`
@@ -21,9 +21,9 @@ function reading(ask: TicketAsk): string {
   }
   if (ask.job === 'sum-up-ticket') return `sum ${which(ask.which)}`
   if (ask.job === 'list-tickets') return `list ${which(ask.which)}${ask.count ? ' count' : ''}`
-  if (ask.job === 'reply-ticket') return `reply ${which(ask.which)}${ask.message ? ` saying [${ask.message}]` : ''}${ask.style ? ` style: ${ask.style}` : ''}${ask.sends ? ' sends' : ''}${ask.unclear ? ` unclear: ${ask.unclear}` : ''}`
+  if (ask.job === 'reply-ticket') return `reply ${which(ask.which)}${ask.message ? ` saying [${ask.message}]` : ''}${ask.adds ? ` adding [${ask.adds}]` : ''}${ask.style ? ` style: ${ask.style}` : ''}${ask.isAbout ? ' about-them' : ''}${ask.isNote ? ' note' : ''}${ask.sends ? ' sends' : ''}${ask.unclear ? ` unclear: ${ask.unclear}` : ''}`
   const { agent, status, priority } = ask.to
-  return `change ${which(ask.which)}${agent === undefined ? '' : ` agent=${agent || '-'}`}${status ? ` status=${status}` : ''}${priority ? ` priority=${priority}` : ''}${ask.unclear ? ` unclear: ${ask.unclear}` : ''}`
+  return `change ${which(ask.which)}${agent === undefined ? (ask.needsAgent ? ' agent=?' : '') : ` agent=${agent || '-'}`}${status ? ` status=${status}` : ''}${priority ? ` priority=${priority}` : ''}${ask.unclear ? ` unclear: ${ask.unclear}` : ''}`
 }
 const read = (said: string): string => {
   const found = ticketAsked(said)

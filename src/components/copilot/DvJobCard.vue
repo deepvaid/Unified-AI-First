@@ -142,7 +142,7 @@ function undoIt() {
         </tbody>
       </table>
 
-      <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows">
+      <dl v-if="rows?.length" class="mp-label-value mp-label-value--inline dv-job-card__rows" :class="{ 'dv-job-card__rows--inset': items?.length }">
         <div v-for="row in rows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>
@@ -316,6 +316,11 @@ function undoIt() {
 
 .dv-job-card__rows {
   row-gap: var(--mp-space-4);
+}
+
+/* Above rows that run from edge to edge, these keep the card's inset. */
+.dv-job-card__rows--inset {
+  padding: 0 var(--mp-space-16) var(--mp-space-10);
 }
 
 .dv-job-card__rows dd {

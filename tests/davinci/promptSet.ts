@@ -455,7 +455,7 @@ const marketing = list('marketing', [
   job('What is ticket 1519 about?', [/Ticket #1519 from Abhinav Marla/, /larger order/]),
   job('Summarize Rohan’s ticket', [/5 tickets from Rohan/, /Where is my refund/]),
   { after: ['Summarize Rohan’s ticket'], say: 'the refund one', expect: { lane: ['job', 'slot'], says: [/Ticket #1523/], never: [CLAIMS_DONE] } },
-  job('Which tickets are waiting for an answer?', [/tickets waiting for an answer/]),
+  job('Which tickets are waiting for an answer?', [/There are \d+ new or open tickets/, /wait for an answer/]),
   job('How many unassigned tickets do we have?', [/with nobody on them/]),
   job('Assign ticket 1519 to Priya', [/Ticket #1519/, /Priya Shah/, /Assign ticket/]),
   job('Assign ticket 1519 to Tom', [/can’t find an agent called “Tom”/, /Who should get it/]),

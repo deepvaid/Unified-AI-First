@@ -1,17 +1,19 @@
+import { toRaw } from 'vue'
 import type { DvIntentResult } from '@/composables/useDaVinciIntents'
 import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { listed, type JobTools } from '@/composables/useDaVinciGoods'
 import type { JobAct, JobCardProps, JobItem, JobRow } from '@/davinci/jobs/card'
-import { changeSaid, listSaid, replySaid, sumSaid, type TicketAsk, type TicketChange, type TicketFilter, type TicketsNamed } from '@/davinci/jobs/tickets'
-import { amountRefunded, hasLeft, orderStatusOf } from '@/commerce/orderRules'
+import { aboutTicket, changeSaid, isTicketAbout, listSaid, replySaid, sumSaid, type TicketAsk, type TicketChange, type TicketFilter, type TicketsNamed } from '@/davinci/jobs/tickets'
+import { amountRefunded, hasLeft, orderStatusOf, refundedByHand } from '@/commerce/orderRules'
 import router from '@/router'
 import { isoDate } from '@/segments/describedDates'
 import { firstName, isAnswered, lastWords, replyFor, ticketStands, type OrderKnown } from '@/service/answer'
-import { draftText, hasDraftContent, newDraft, withInserted, withMode } from '@/service/drafts'
+import { draftText, hasDraftContent, newDraft, withInserted, withMode, type TicketDraft } from '@/service/drafts'
 import { inboxReplyState, type TicketStatus } from '@/service/model'
 import { money } from '@/service/orderSummary'
 import { replyDue, replyFrom, signOff, tagValues } from '@/service/replies'
-import { matchesSearch, UNASSIGNED } from '@/service/ticketFilters'
+import { filtersFromQuery } from '@/service/listQuery'
+import { matchesFilters, matchesSearch, UNASSIGNED } from '@/service/ticketFilters'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useCopilotStore, type IntentCardsProps } from '@/stores/useCopilot'
@@ -69,6 +71,8 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
       const act = card.props.button?.act
       return act?.kind === 'change-tickets' ? act.of.map(({ id }) => id) : act?.kind === 'ticket-reply' ? [act.ticketId] : act?.kind === 'open-page' && act.routeName === 'TicketDetail' ? [Number(act.params?.id)] : []
     })
+    // "Who should get it?" has no card: it says what it is about.
+    if (!ids.length && last?.about && isTicketAbout(last.about)) ids.push(...[...last.about.matchAll(/#(\d+)/g)].map(([, number]) => Number(number)))
     return [...new Set(ids)].flatMap((id) => store.find(id) ?? [])
   }
   /** How many more there were than the card listed. */
@@ -89,36 +93,52 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
   }
   /** "Refunds" finds a refund. */
   const isAbout = (ticket: Ticket, said: string) => {
+    // "About order 128785": the one it is linked to, or that the customer names.
+    const number = /^(?:order )?#?(\d{4,})$/i.exec(said)?.[1]
+    if (number && orderOf(ticket).order?.orderNumber.replace(/\D/g, '') === number) return true
     const word = said.toLowerCase().replace(/(?<=\w{3})s$/, '')
     return matchesSearch(ticket, word) || [ticket.type, ...ticket.tags].some((entry) => entry.toLowerCase().includes(word))
   }
   const isLate = (ticket: Ticket) => replyDue(ticket, settings.findInbox(ticket.inboxId)?.slaMinutes ?? null, Date.now())?.state === 'late'
 
-  /** "Chris's tickets": a customer's, or an agent's when no customer is called that. */
+  const isCustomer = (name: string) => store.visibleTickets.some((ticket) => isFrom(ticket, name))
+  /** "Chris's tickets": a customer's, or an agent's when no customer is called that. "Which does Rohan have?" the other way round. */
   function whose(filter: TicketFilter): TicketFilter {
-    if (!filter.from || filter.agent !== undefined || store.visibleTickets.some((ticket) => isFrom(ticket, filter.from!)) || !agentsNamed(filter.from).length) return filter
+    if (filter.agent && filter.agent !== 'me' && !agentsNamed(filter.agent).length && filter.from === undefined && isCustomer(filter.agent)) {
+      const { agent, ...rest } = filter
+      return { ...rest, from: agent }
+    }
+    if (!filter.from || filter.agent !== undefined || isCustomer(filter.from) || !agentsNamed(filter.from).length) return filter
     const { from, ...rest } = filter
     return { ...rest, agent: from }
+  }
+  /** A customer and an agent of one name: which of the two is not guessed. */
+  function twoCalled(filter: TicketFilter): string | null {
+    if (!filter.from || !isCustomer(filter.from)) return null
+    const agents = agentsNamed(filter.from)
+    const customers = [...new Set(store.visibleTickets.filter((ticket) => isFrom(ticket, filter.from!)).map(({ customer }) => customer))]
+    return agents.length && !customers.some((name) => name.toLowerCase() === filter.from!.toLowerCase()) ? `${filter.from} can be ${listed(customers, 'or')}, a customer, or ${listed(agents, 'or')}, an agent. Say “tickets from ${customers[0]}” or “tickets assigned to ${agents[0]}”.` : null
   }
   function fitting(filter: TicketFilter): Ticket[] {
     const agents = filter.agent ? agentsNamed(filter.agent) : []
     return store.visibleTickets.filter((ticket) =>
-      (!filter.status || filter.status.includes(ticket.status)) && (!filter.priority || ticket.priority === filter.priority)
+      (!filter.status || filter.status.includes(ticket.status)) && (!filter.priority || filter.priority.includes(ticket.priority))
       && (filter.agent === undefined || (filter.agent ? agents.includes(ticket.assignee) : !ticket.assignee))
       && (!filter.from || isFrom(ticket, filter.from)) && (!filter.about || isAbout(ticket, filter.about))
-      && (!filter.late || isLate(ticket)) && (!filter.answered || (isAnswered(ticket) && ticket.status !== 'Closed'))
+      && (!filter.late || isLate(ticket)) && (!filter.waits || !isAnswered(ticket)) && (!filter.answered || (isAnswered(ticket) && ticket.status !== 'Closed'))
       && (!filter.unread || ticket.unread) && (!filter.older || Date.now() - Date.parse(ticket.createdAt) > filter.older * DAY))
   }
 
   /** "3 open tickets from Rohan with nobody on them". */
   function described(filter: TicketFilter, n: number): string {
     const waits = filter.status?.length === 2 && filter.status.includes('New') && filter.status.includes('Open')
-    const kinds = [filter.unread ? 'unread' : '', waits ? '' : (filter.status ?? []).map(statusSaid).filter((status) => status !== 'on hold').join(' or '), filter.priority ? `${filter.priority.toLowerCase()} priority` : ''].filter(Boolean).join(', ')
+    const kinds = [filter.unread ? 'unread' : '', waits ? '' : (filter.status ?? []).map(statusSaid).filter((status) => status !== 'on hold').join(' or '), filter.priority ? `${filter.priority.join(' or ').toLowerCase()} priority` : ''].filter(Boolean).join(', ')
     return [`${n || 'no'} ${kinds ? `${kinds} ` : ''}${n === 1 ? 'ticket' : 'tickets'}`,
       filter.status?.includes('On Hold') ? 'on hold' : '', filter.from ? `from ${filter.from}` : '', filter.about ? `about ${quoted(filter.about)}` : '',
       filter.agent === undefined ? '' : filter.agent === 'me' ? 'with you' : filter.agent ? `with ${listed(agentsNamed(filter.agent), 'or') || filter.agent}` : `with nobody on ${n === 1 ? 'it' : 'them'}`,
       filter.older ? `older than ${count(filter.older, 'day')}` : '', waits ? 'waiting for an answer' : '', filter.late ? 'with an overdue first answer' : ''].filter(Boolean).join(' ')
   }
+  const listedOnly = (n: number, beyond: number) => `These are the ${n} I listed, and not the other ${beyond === 1 ? 'one' : beyond}.`
   const byNewest = (a: Ticket, b: Ticket) => b.createdAt.localeCompare(a.createdAt)
 
   /** The tickets a request names. `able`: those it can be done to, out of a group that was described. */
@@ -134,17 +154,21 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     if (which.by === 'shown') {
       const [page, card] = [onPage(), onCard()]
       const beyond = beyondCard()
-      if (which.several) return card.length ? { tickets: card, ...(beyond ? { note: `These are the ${card.length} I listed, and not the other ${beyond}.` } : {}) } : page ? { tickets: [page] } : { several: waiting(), lead: 'I’m not sure which ones you mean.' }
+      if (which.several) return card.length ? { tickets: card, ...(beyond ? { note: listedOnly(card.length, beyond) } : {}) } : page ? { tickets: [page] } : { several: waiting(), lead: 'I’m not sure which ones you mean.' }
       // "This ticket" is the one on the page; "it" is the one we were talking about.
       const one = which.page ? page ?? (card.length === 1 ? card[0] : undefined) : card.length === 1 ? card[0] : card.length ? undefined : page
       return one ? { tickets: [one] } : { several: card.length ? card : waiting(), lead: '' }
     }
+    const two = twoCalled(which.filter)
+    if (two) return { none: two }
     const filter = whose(which.filter)
     if (filter.agent && !agentsNamed(filter.agent).length) return { none: `I can’t find an agent called ${quoted(filter.agent)}. The agents here are ${listed(settings.agentNames)}.` }
     const all = fitting(filter)
     if (!all.length) return { none: `There are ${described(filter, 0)}.` }
     if (!which.one) return { tickets: all }
-    if (which.one !== true) return { tickets: [[...all].sort((a, b) => (which.one === 'latest' ? byNewest(a, b) : byNewest(b, a)))[0]!] }
+    // The oldest is the one that still waits, unless closed ones were asked for.
+    const live = filter.status ? all : all.filter((ticket) => ticket.status !== 'Closed' && able(ticket))
+    if (which.one !== true) return { tickets: [[...(live.length ? live : all)].sort((a, b) => (which.one === 'latest' ? byNewest(a, b) : byNewest(b, a)))[0]!] }
     // "Rohan's ticket": the one there is, or the one that is not closed.
     const open = all.filter((ticket) => ticket.status !== 'Closed' && able(ticket))
     const some = open.length ? open : all
@@ -156,7 +180,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     if (!accounts.hasSubscription('service') || !store.visibleTickets.length || ask.job === 'list-tickets') return false
     if (!ask.which) return true
     if (ask.which.by === 'shown') return !!onPage() || onCard().length > 0 || ask.job === 'reply-ticket'
-    return ask.which.by === 'numbers' ? ask.which.numbers.every((number) => !!store.find(Number(number))) : fitting(whose(ask.which.filter)).length > 0
+    return ask.which.by === 'numbers' ? ask.which.numbers.every((number) => !!store.find(Number(number))) : fitting(whose(ask.which.filter)).length > 0 || !!twoCalled(ask.which.filter)
   }
 
   // ── What a card says of one ────────────────────────────────────────────────
@@ -175,32 +199,45 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     if (!some.length) return say([lead, 'There is no ticket to choose from.'].filter(Boolean).join(' '))
     const more = tickets.length > SHOWN ? ` Here are ${SHOWN} of the ${tickets.length}.` : ''
     const reply = [lead, question].filter(Boolean).join(' ') + more
-    return waitFor('which', said, show(reply, { title: 'Tickets', items: some.map((ticket) => itemOf(ticket, { kind: 'answer', request: request(String(ticket.id)) })), state: 'open' }, {
+    return waitFor('which', said, show(reply, { title: 'Tickets', items: some.map((ticket) => itemOf(ticket, { kind: 'answer', request: request(String(ticket.id)) })), ...(tickets.length > SHOWN ? { more: tickets.length - SHOWN } : {}), state: 'open' }, {
       speech: `${reply} ${listed(some.map(({ subject, customer }) => `${cut(subject, 50)}, from ${customer}`), 'or')}.`,
     }), some.map(nameOf))
   }
 
   // ── The order ──────────────────────────────────────────────────────────────
 
-  const seesOrders = () => may('commerce.orders.view') && records.orders.value.length > 0
-  /** The order a ticket is about: the one linked to it, the one the customer names, or the only one they have. */
-  function orderOf(ticket: Ticket): { order?: Order; theirs: number } {
+  /** The role shows them, and the plan has them. */
+  const seesOrders = () => may('commerce.orders.view') && accounts.hasAnySubscription(['commerce', 'retail']) && records.orders.value.length > 0
+  /**
+   * The order a ticket is about: the one the customer names, the one linked to it, or the only one they have. `unknown`: they name
+   * one that is not theirs. `isOther`: they name another one than the ticket is linked to.
+   */
+  function orderOf(ticket: Ticket): { order?: Order; theirs: number; unknown?: string; isOther?: true } {
     if (!seesOrders()) return { theirs: 0 }
+    const mine = new Set(toRaw(records.orders.value).map(({ id }) => id))
     const linked = ticket.linkedOrderId ? commerce.getOrderById(ticket.linkedOrderId) : undefined
-    const theirs = commerce.ordersForCustomer(ticket.customerEmail).filter((order) => records.orders.value.some(({ id }) => id === order.id))
-    if (linked) return { order: linked, theirs: theirs.length }
-    const words = ticket.thread.filter(({ role }) => role === 'customer').map(({ body }) => body).join(' ')
-    const named = theirs.filter(({ orderNumber }) => words.includes(orderNumber.replace('#', '')))
-    return { order: named.length === 1 ? named[0] : theirs.length === 1 ? theirs[0] : undefined, theirs: theirs.length }
+    const theirs = commerce.ordersForCustomer(ticket.customerEmail).filter(({ id }) => mine.has(id))
+    const words = [ticket.subject, ...ticket.thread.filter(({ role }) => role === 'customer').map(({ body }) => body)].join(' ')
+    const numbers = [...new Set([...words.matchAll(/(?:#\s?|\border\s+(?:number\s+|no\.?\s*)?#?)((?:[a-z]{2,5}-)?\d{4,})\b|\b(pos-\d{3,}|\d{5,7})\b/gi)].map((match) => (match[1] ?? match[2])!.toUpperCase()))]
+    const bare = (number: string) => number.toUpperCase().replace('#', '')
+    const named = [...new Set([...(linked ? [linked] : []), ...theirs])].filter(({ orderNumber }) => numbers.includes(bare(orderNumber)))
+    if (named.length === 1) return { order: named[0], theirs: theirs.length, ...(linked && named[0] !== linked ? { isOther: true as const } : {}) }
+    if (named.length > 1) return { theirs: theirs.length }
+    // A number written as an order's, and none of theirs: they are not told about another one.
+    const strange = numbers.find((number) => new RegExp(`(?:#\\s?|\\border\\s+(?:number\\s+|no\\.?\\s*)?#?)${number}\\b`, 'i').test(words))
+    if (strange) return { theirs: theirs.length, unknown: `#${strange}` }
+    return { order: linked ?? (theirs.length === 1 ? theirs[0] : undefined), theirs: theirs.length }
   }
   function knownOf(order: Order): OrderKnown {
     const shown = commerce.shownFulfillmentOf(order)
     const back = amountRefunded(order)
-    const on = order.refunds?.[order.refunds.length - 1]?.at
+    const refunds = order.refunds ?? []
+    // Its day, when it went back in one go.
+    const on = refunds.length === 1 && Math.abs(Number(refunds[0]!.amount) - back) < 0.01 ? refunds[0]!.at : undefined
     const tracking = shown.tracking ?? (order.trackingNumber ? { number: order.trackingNumber, courier: order.courier } : null)
     return {
-      number: order.orderNumber, status: orderStatusOf(order), isPaid: order.paymentStatus === 'Paid', canCancel: commerce.cancelStateOf(order).allowed,
-      hasLeft: hasLeft(shown.status), isDelivered: /^delivered$/i.test(shown.status), isReturning: shown.status === 'Return Requested',
+      number: order.orderNumber, status: orderStatusOf(order), isCharged: /^(?:paid|partially refunded|refunded)$/i.test(order.paymentStatus), isByHand: refundedByHand(order), isRegister: !!order.pos,
+      canCancel: !order.pos && commerce.cancelStateOf(order).allowed, hasLeft: hasLeft(shown.status), isDelivered: /^delivered$/i.test(shown.status), isReturning: shown.status === 'Return Requested',
       ...(back > 0 ? { refunded: { amount: money(back, order.currency), all: order.paymentStatus === 'Refunded', ...(on ? { on: shortDate(new Date(on)) } : {}) } } : {}),
       ...(tracking ? { parcel: { courier: tracking.courier ?? undefined, tracking: tracking.number ?? undefined } } : {}),
     }
@@ -214,12 +251,12 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     if ('none' in found) return say(found.none)
     if ('several' in found) return whichOf(found.several, found.lead, 'Which ticket should I sum up?', sumSaid(null), sumSaid)
     const ticket = found.tickets[0]!
-    const { order, theirs } = orderOf(ticket)
+    const { order, theirs, unknown, isOther } = orderOf(ticket)
     const known = order ? knownOf(order) : null
     const { customer, team } = lastWords(ticket)
     const notes = ticket.thread.filter(({ role }) => role === 'note')
     const note = notes.find(({ pinned }) => pinned) ?? notes[notes.length - 1]
-    const stands = [ticketStands(ticket, known, { ago, isMine: ticket.assignee === settings.currentAgent.name, isLate: isLate(ticket) }), note ? 'Your team left a note.' : ''].filter(Boolean).join(' ')
+    const stands = [ticketStands(ticket, known, { ago, isMine: ticket.assignee === settings.currentAgent.name, isLate: isLate(ticket) }), unknown ? `They name order ${unknown}, which is not one of theirs.` : isOther ? 'It is linked to another order than the one they write about.' : '', note ? 'Your team left a note.' : ''].filter(Boolean).join(' ')
     const rows: JobRow[] = [
       ...(order ? [{ label: 'Order', value: `${order.orderNumber} · ${orderStatusOf(order)}${ticket.linkedOrderId === order.id ? '' : theirs === 1 ? ' (their only one)' : ''}` }] : theirs ? [{ label: 'Orders', value: `${theirs}, none linked` }] : []),
       { label: 'With', value: ticket.assignee || UNASSIGNED },
@@ -232,7 +269,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
       rows, button: { label: 'Open ticket', does: 'open', act: openTicket(ticket) }, state: 'open',
     }, {
       speech: customer ? `${stands} ${firstName(ticket.customer)} says: ${cut(customer.body, 200)}` : stands,
-      about: sumSaid(String(ticket.id)),
+      about: aboutTicket(sumSaid(String(ticket.id)), order?.orderNumber),
       quickReplies: open ? [
         ...(may('service.tickets.edit') ? [chip('Draft a reply', replySaid(String(ticket.id)), 'pencil')] : []),
         ...(order ? [orderButton(order)] : []),
@@ -244,29 +281,44 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
   // ── A list ─────────────────────────────────────────────────────────────────
 
   function list(ask: Extract<TicketAsk, { job: 'list-tickets' }>): DvIntentResult {
+    const two = twoCalled(ask.which.filter)
+    if (two) return say(two)
     const filter = whose(ask.which.filter)
     if (filter.agent && !agentsNamed(filter.agent).length) return say(`I can’t find an agent called ${quoted(filter.agent)}. The agents here are ${listed(settings.agentNames)}.`)
     // The one that waits longest first; of the others, the one that something happened to last.
     const waits = !!filter.late || !!filter.status?.includes('New')
     const all = fitting(filter).sort((a, b) => (waits ? a.createdAt.localeCompare(b.createdAt) : b.updatedAt.localeCompare(a.updatedAt)))
-    if (!all.length) return say(`There are ${described(filter, 0)}.`)
+    // What waits for an answer, beside all that is new or open: the page counts those, and so does "What needs my attention?".
+    const live = filter.waits ? fitting({ ...filter, waits: undefined }) : all
+    const answered = live.length - all.length
+    if (!all.length) return say(answered ? `Nothing waits for an answer: your team has answered ${answered === 1 ? 'the one ticket that is open' : `all ${answered} that are open`}.` : `There are ${described(filter, 0)}.`)
     const some = all.slice(0, SHOWN)
     // "Open" is a status here, and new ones wait as well.
     const fresh = filter.status?.length === 1 && filter.status[0] === 'Open' ? fitting({ ...filter, status: ['New'] }).length : 0
-    const reply = `There ${all.length === 1 ? 'is' : 'are'} ${described(filter, all.length)}${fresh ? `, and ${fresh} new ${fresh === 1 ? 'one' : 'ones'}` : ''}.${all.length > SHOWN ? ` Here are the ${waits ? 'ones that have waited longest' : 'latest'}.` : ''}`
-    const agents = filter.agent ? agentsNamed(filter.agent) : []
-    const query: Record<string, string | string[]> = {
-      ...(filter.status ? { status: filter.status } : {}), ...(filter.priority ? { priority: filter.priority } : {}), ...(filter.agent === '' ? { agent: UNASSIGNED } : agents.length === 1 ? { agent: agents[0]! } : {}),
-      ...(filter.unread ? { read: 'Unread' } : {}), ...(filter.from ?? filter.about ? { q: filter.from ?? filter.about! } : {}), ...(filter.older ? { to: isoDate(new Date(Date.now() - filter.older * DAY)) } : {}),
-    }
-    return show(reply, { title: 'Tickets', items: some.map((ticket) => itemOf(ticket)), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open tickets', does: 'open', act: { kind: 'open-page', routeName: 'Tickets', query: query as Record<string, string> } }, state: 'open' }, {
+    const counted = answered ? `There are ${count(live.length, 'new or open ticket')}. Your team has answered ${answered}, so ${all.length} ${all.length === 1 ? 'waits' : 'wait'} for an answer.`
+      : `There ${all.length === 1 ? 'is' : 'are'} ${described(filter, all.length)}${fresh ? `, and ${fresh} new ${fresh === 1 ? 'one' : 'ones'}` : ''}.`
+    const { query, isWhole } = pageFor(filter, live)
+    const reply = [counted, all.length > SHOWN ? `Here are the ${waits ? 'ones that have waited longest' : 'latest'}.` : '', isWhole ? '' : 'The Tickets page has no filter for that, so it shows more than these.'].filter(Boolean).join(' ')
+    return show(reply, { title: 'Tickets', items: some.map((ticket) => itemOf(ticket)), ...(all.length > SHOWN ? { more: all.length - SHOWN } : {}), button: { label: 'Open tickets', does: 'open', act: { kind: 'open-page', routeName: 'Tickets', query } }, state: 'open' }, {
       speech: `${reply} ${listed(some.map(({ subject, customer }) => `${cut(subject, 50)}, from ${customer}`))}.`, about: listSaid(some.map(({ id }) => String(id))),
     })
+  }
+  /** The Tickets page with the filters it has. `isWhole`: it lists the same ones. */
+  function pageFor(filter: TicketFilter, tickets: readonly Ticket[]): { query: Record<string, string>; isWhole: boolean } {
+    const agents = filter.agent ? agentsNamed(filter.agent) : []
+    const words = filter.about?.toLowerCase().replace(/(?<=\w{3})s$/, '')
+    const query: Record<string, string | string[]> = {
+      ...(filter.status ? { status: filter.status } : {}), ...(filter.priority ? { priority: filter.priority } : {}), ...(filter.agent === '' ? { agent: UNASSIGNED } : agents.length === 1 ? { agent: agents[0]! } : {}),
+      ...(filter.unread ? { read: 'Unread' } : {}), ...(filter.from ?? words ? { q: filter.from ?? words! } : {}), ...(filter.older ? { to: isoDate(new Date(Date.now() - (filter.older + 1) * DAY)) } : {}),
+    }
+    const asked = filtersFromQuery(query, { types: settings.typeNames, tags: settings.tagNames })
+    const shown = store.visibleTickets.filter((ticket) => matchesFilters(ticket, asked) && matchesSearch(ticket, String(query.q ?? '')))
+    return { query: query as Record<string, string>, isWhole: shown.length === tickets.length && shown.every(({ id }) => tickets.some((ticket) => ticket.id === id)) }
   }
 
   // ── Changing them ──────────────────────────────────────────────────────────
 
-  const isSo = (ticket: Ticket, to: TicketChange) => (to.agent === undefined || ticket.assignee === to.agent) && (!to.status || ticket.status === to.status) && (!to.priority || ticket.priority === to.priority)
+  const isSo = (ticket: Ticket, to: TicketChange) => Object.values(to).some((value) => value !== undefined) && (to.agent === undefined || ticket.assignee === to.agent) && (!to.status || ticket.status === to.status) && (!to.priority || ticket.priority === to.priority)
   const patchOf = (to: TicketChange): Partial<Pick<Ticket, 'assignee' | 'status' | 'priority'>> => ({ ...(to.agent === undefined ? {} : { assignee: to.agent }), ...(to.status ? { status: to.status } : {}), ...(to.priority ? { priority: to.priority } : {}) })
   /** "With Priya Shah", "closed", "high priority": what they are afterwards. */
   const becomes = (to: TicketChange): string => listed([...(to.agent === undefined ? [] : [to.agent ? `with ${to.agent}` : 'with nobody']), ...(to.status ? [statusSaid(to.status)] : []), ...(to.priority ? [`${to.priority.toLowerCase()} priority`] : [])])
@@ -281,15 +333,16 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     if (no) return say(no)
     const numbers = ask.which?.by === 'numbers' ? ask.which.numbers : []
     // Whom to: looked up among the agents, and asked when there is nobody called that.
-    let to = ask.to
+    let to: TicketChange = Object.fromEntries(Object.entries(ask.to).filter(([, value]) => value !== undefined))
     if (to.agent) {
       const agents = agentsNamed(to.agent)
       if (agents.length !== 1) return askAgent(ask, agents.length ? `${agents.length} agents are called ${to.agent}.` : `I can’t find an agent called ${quoted(to.agent)}.`, agents.length ? agents : settings.agentNames)
       to = { ...to, agent: agents[0]! }
     }
-    const said = changeSaid(to, [])
-    const request = (number: string) => changeSaid(to, [number])
-    const verb = to.agent !== undefined ? (to.agent ? 'give to somebody' : 'take off its agent') : to.status === 'Closed' ? 'close' : 'change'
+    const needsAgent = ask.needsAgent && to.agent === undefined ? { needsAgent: true as const } : {}
+    const said = changeSaid({ ...to, ...needsAgent }, [])
+    const request = (number: string) => changeSaid({ ...to, ...needsAgent }, [number])
+    const verb = needsAgent.needsAgent ? 'assign' : to.agent !== undefined ? (to.agent ? 'give to somebody' : 'take off its agent') : to.status === 'Closed' ? 'close' : 'change'
     const which = `Which ticket should I ${to.agent ? `give to ${firstName(to.agent)}` : verb}?`
 
     if (ask.unclear) {
@@ -297,15 +350,20 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
       const lead = `I can’t work out ${quoted(ask.unclear)}. A ticket is changed when you press the button, and not later.`
       return chosen && 'tickets' in chosen
         ? say(`${lead} Leave that out?`, { quickReplies: [chip(changeSaid(to, numbers), changeSaid(to, numbers), 'ticket')] })
-        : whichOf(resolveOpen(to), `I can’t work out ${quoted(ask.unclear)}.`, which, said, request)
+        : whichOf(ask.which?.by === 'filter' ? among(ask.which.filter, to) : resolveOpen(to), `I can’t work out ${quoted(ask.unclear)}.`, which, said, request)
     }
     if (ask.which?.by === 'filter' && ask.which.filter.answered) return askSolved(to, which, said, request)
     const found = resolve(ask.which, (ticket) => !isSo(ticket, to))
     if ('none' in found) return say(found.none)
     if ('several' in found) return whichOf(found.several.filter((ticket) => !isSo(ticket, to)), found.lead, which, said, request)
-    if (to.agent === undefined && !to.status && !to.priority) return askAgent({ ...ask, which: { by: 'numbers', numbers: found.tickets.map(({ id }) => String(id)) } }, '', settings.agentNames)
+    if (needsAgent.needsAgent) return askAgent({ ...ask, which: { by: 'numbers', numbers: found.tickets.map(({ id }) => String(id)) } }, '', settings.agentNames)
+    const waiting = ask.which?.by === 'filter' ? null : pendingChange(found.tickets)
+    if (waiting) to = { ...waiting, ...to }
     const isGroup = ask.which?.by === 'filter' && !ask.which.one
     const notes = found.note ? [found.note] : []
+    // "All of them", to a question that listed four of the five.
+    const [card, beyond] = [onCard(), beyondCard()]
+    if (!found.note && numbers.length > 1 && beyond && card.length === numbers.length && card.every(({ id }) => numbers.includes(String(id)))) notes.push(listedOnly(card.length, beyond))
     // "Assign Rohan's tickets to Chris": not the ones that were closed long ago, unless they were asked for.
     const asksClosed = isGroup && ask.which?.by === 'filter' && ask.which.filter.status?.includes('Closed')
     const inGroup = isGroup && !asksClosed && to.status !== 'Open' ? found.tickets.filter(({ status }) => status !== 'Closed') : found.tickets
@@ -323,16 +381,30 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     if (able.length > CHANGED_AT_ONCE) return say(`That is ${able.length} tickets. I change up to ${CHANGED_AT_ONCE} at a time, so that you can check each one. In Tickets you can tick as many as you like.`, { quickReplies: [chip('Go to Tickets', 'Take me to tickets', 'arrow-right')] })
     return changeCard(able, to, notes)
   }
+  /** Those a filter fits, for a question about which of them. */
+  function among(filter: TicketFilter, to: TicketChange): Ticket[] {
+    const some = fitting(whose(filter)).filter((ticket) => ticket.status !== 'Closed' && !isSo(ticket, to)).sort(byNewest)
+    return some.length ? some : resolveOpen(to)
+  }
+  /** The change on the card above, while nobody has pressed it: "also close it" adds to it, "no, close it" takes its place. */
+  function pendingChange(tickets: readonly Ticket[]): TicketChange | null {
+    const last = [...copilot.messages].reverse().find(({ role }) => role === 'assistant')
+    const card = (last?.componentData ?? []).flatMap((part) => (part.type === 'intentCards' ? (part.props as IntentCardsProps).cards ?? [] : [])).find((entry) => entry.type === 'job')
+    const act = card?.type === 'job' && card.props.state === 'open' ? card.props.button?.act : undefined
+    if (act?.kind !== 'change-tickets' || act.of.length !== tickets.length || !act.of.every(({ id }) => tickets.some((ticket) => ticket.id === id))) return null
+    const said = [...copilot.messages].reverse().find(({ role }) => role === 'user')?.text ?? ''
+    return /^\W*(?:no|nope|wait|actually|rather|not that)\b|\binstead\b/i.test(said) ? null : act.to
+  }
   const resolveOpen = (to: TicketChange) => store.visibleTickets.filter((ticket) => ticket.status !== 'Closed' && !isSo(ticket, to)).sort(byNewest)
 
   function askAgent(ask: Extract<TicketAsk, { job: 'change-tickets' }>, lead: string, names: string[]): DvIntentResult {
     const numbers = ask.which?.by === 'numbers' ? ask.which.numbers : (() => { const found = resolve(ask.which); return 'tickets' in found ? found.tickets.map(({ id }) => String(id)) : [] })()
-    const rest = { ...ask.to, agent: undefined }
     // The question holds the request without the name: whoever is said next is who gets it.
-    const said = `Assign ${numbers.length ? changeSaid({}, numbers).replace(/^Assign /, '') : 'a ticket'}${rest.status || rest.priority ? ` and ${changeSaid(rest, []).replace('a ticket', 'it').replace(/^./, (c) => c.toLowerCase())}` : ''}`
+    const said = changeSaid({ ...ask.to, agent: undefined, needsAgent: true }, numbers)
     const asked = `${lead ? `${lead} ` : ''}Who should get ${numbers.length > 1 ? 'them' : 'it'}?`
     return waitFor('agent', said, say(asked, {
       speech: `${asked} ${listed(names, 'or')}?`,
+      about: numbers.length ? said : undefined,
       quickReplies: names.slice(0, SHOWN).map((name) => chip(name, changeSaid({ ...ask.to, agent: name }, numbers), 'user')),
     }), names)
   }
@@ -352,7 +424,13 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     const several = tickets.length > 1
     const numbers = tickets.map(({ id }) => String(id))
     const ids = new Set(tickets.map(({ id }) => id))
-    closeOlder((act) => act.kind === 'change-tickets' && act.of.some(({ id }) => ids.has(id)))
+    // Another change for the same tickets waited for a press: it is shut, and that is said when this one leaves something of it out.
+    let isReplaced = false
+    closeOlder((act) => {
+      const is = act.kind === 'change-tickets' && act.of.some(({ id }) => ids.has(id))
+      if (is && Object.entries(act.to).some(([key, value]) => to[key as keyof TicketChange] !== value)) isReplaced = true
+      return is
+    })
     const only = Object.keys(to).length === 1
     const verb = only && to.agent ? 'Assign' : only && to.agent === '' ? 'Unassign' : only && to.status === 'Closed' ? 'Close' : only && to.status === 'Open' ? 'Reopen' : 'Change'
     const reopens = verb === 'Reopen' && tickets.some(({ status }) => status !== 'Closed')
@@ -365,6 +443,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     const notes = [
       ...(!unanswered.length ? [] : [several ? `${unanswered.length === tickets.length ? 'None of them has' : `${listed(unanswered.map(({ number }) => number))} ${unanswered.length === 1 ? 'has' : 'have'} not`} had an answer to what the customer wrote last.` : `${firstName(tickets[0]!.customer)} has had no answer to what they wrote last.`]),
       ...(unsent.length ? [`${listed(unsent.map(({ number }) => number))} ${unsent.length === 1 ? 'has' : 'have'} a reply that was not sent.`] : []),
+      ...(isReplaced ? ['This takes the place of the card before it.'] : []),
       ...more,
     ]
     const what = several ? `These ${tickets.length} tickets will be ${becomes(to)}.` : `Ticket ${tickets[0]!.number} from ${tickets[0]!.customer} will be ${becomes(to)}.`
@@ -376,7 +455,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
       })
     }
     const [ticket] = tickets
-    return show(reply, { title: ticket!.subject, subtitle: `${ticket!.number} · ${ticket!.customer}`, rows: rowsOf(to, ticket), button, state: 'open' }, { about })
+    return show(reply, { title: ticket!.subject, subtitle: `${ticket!.number} · ${ticket!.customer}`, rows: rowsOf(to, ticket), button, state: 'open' }, { about: aboutTicket(about, orderOf(ticket!).order?.orderNumber) })
   }
   /** What it is now, and what it will be. Of several, only the new. */
   const rowsOf = (to: TicketChange, ticket?: Ticket): JobRow[] => [
@@ -425,7 +504,9 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     const back = act.of.filter(({ id, number, was }) => {
       const ticket = store.find(id)
       if (!ticket || !isSo(ticket, act.to)) { left.push(`${number} was changed since, and stays as it is.`); return false }
-      store.updateTicket(id, { ...(act.to.agent === undefined ? {} : { assignee: was.assignee }), ...(act.to.status ? { status: was.status } : {}), ...(act.to.priority ? { priority: was.priority } : {}) }, by())
+      const isGone = act.to.agent !== undefined && !!was.assignee && !settings.agentNames.includes(was.assignee)
+      if (isGone) left.push(`${was.assignee} is not an agent any more, so nobody has ${number} now.`)
+      store.updateTicket(id, { ...(act.to.agent === undefined ? {} : { assignee: isGone ? '' : was.assignee }), ...(act.to.status ? { status: was.status } : {}), ...(act.to.priority ? { priority: was.priority } : {}) }, by())
       return true
     })
     showNow(card)
@@ -435,19 +516,33 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     }
     delete card.link
     card.state = 'undone'
-    card.result = [`Taken back: ${back.length > 1 ? `${back.length} tickets are` : `ticket ${back[0]!.number} is`} as ${back.length > 1 ? 'they were' : 'it was'}.`, ...left].join(' ')
+    const [one] = back
+    const before = one && { ...(act.to.agent === undefined ? {} : { agent: store.find(one.id)?.assignee ?? '' }), ...(act.to.status ? { status: one.was.status } : {}), ...(act.to.priority ? { priority: one.was.priority } : {}) }
+    const what = [act.to.agent === undefined ? '' : 'agent', act.to.status ? 'status' : '', act.to.priority ? 'priority' : ''].filter(Boolean)
+    // What was taken back, and not "as it was": something else can have been changed on it since.
+    card.result = [back.length > 1 ? `Taken back: ${back.length} tickets have their ${listed(what)} of before.` : `Taken back: ticket ${one!.number} is ${becomes(before!)} again.`, ...left].join(' ')
     return null
   }
 
   // ── A reply ────────────────────────────────────────────────────────────────
 
   function writeFor(ticket: Ticket, message: string | null) {
-    const { order, theirs } = orderOf(ticket)
-    return { ...replyFor(ticket, order ? knownOf(order) : null, message, seesOrders()), order, theirs }
+    const { order, theirs, unknown, isOther } = orderOf(ticket)
+    const known = order ? knownOf(order) : null
+    return { ...replyFor(ticket, known, { message, unknown, seesOrders: seesOrders() }), order, known, theirs, unknown, isOther }
   }
 
   function reply(ask: Extract<TicketAsk, { job: 'reply-ticket' }>): DvIntentResult {
     if (!may('service.tickets.edit')) return say('Your role can’t answer tickets.')
+    if (ask.isNote) {
+      const noted = resolve(ask.which)
+      const one = 'tickets' in noted && noted.tickets.length === 1 ? noted.tickets[0] : undefined
+      const reply = 'I write replies to customers, and no notes for your team. You add a note on the ticket itself.'
+      return one ? show(reply, { title: one.subject, subtitle: `${one.number} · ${one.customer}`, button: { label: 'Open ticket', does: 'open', act: openTicket(one) }, state: 'open' }, { about: sumSaid(String(one.id)) }) : say(reply)
+    }
+    // "Reply to Priya": an agent, whom no reply goes to.
+    const name = ask.which?.by === 'filter' ? ask.which.filter.from : undefined
+    if (name && !isCustomer(name) && agentsNamed(name).length) return say(`${listed(agentsNamed(name), 'or')} is an agent here, and a reply goes to a customer. Whose ticket should I answer?`)
     const found = resolve(ask.which)
     if ('none' in found) return say(found.none)
     if ('several' in found) return whichOf(found.several, found.lead, 'Which ticket should I answer?', replySaid(null, ask.message), (number) => replySaid(number, ask.message))
@@ -456,58 +551,87 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
     const id = String(ticket.id)
     if (ticket.folder !== 'inbox') return say(`Ticket ${ticket.number} is in ${ticket.folder === 'spam' ? 'Spam. An answer would tell the sender that somebody reads it, so I don’t write one' : 'the trash. Restore it first, and then ask me again'}.`)
     const box = store.drafts[ticket.id]
-    const written = !!box && hasDraftContent(box, ticket.customerEmail)
+    const written = writtenReply(ticket)
     // "Send it", of one that is in the box already.
-    if (ask.sends && !ask.message && written && box.mode === 'Reply') return show(`The reply to ${ticket.customer} is in the ticket’s reply box. I don’t send replies myself: open the ticket, read it and press Send.`, { title: ticket.subject, subtitle: `${ticket.number} · ${ticket.customer}`, isReply: true, message: draftText(box), button: { label: 'Open ticket', does: 'open', act: openTicket(ticket) }, state: 'open' }, { about: replySaid(id) })
-    if (written && box.mode === 'Forward') return show('A forward is being written on this ticket. Send or discard it first: a reply would take its place.', { title: ticket.subject, subtitle: `${ticket.number} · ${ticket.customer}`, button: { label: 'Open ticket', does: 'open', act: openTicket(ticket) }, state: 'open' }, { about: sumSaid(id) })
+    if (ask.sends && !ask.message && written && box?.mode === 'Reply') return show(`The reply to ${ticket.customer} is in the ticket’s reply box. I don’t send replies myself: open the ticket, read it and press Send.`, { title: ticket.subject, subtitle: `${ticket.number} · ${ticket.customer}`, isReply: true, message: draftText(box), button: { label: 'Open ticket', does: 'open', act: openTicket(ticket) }, state: 'open' }, { about: replySaid(id) })
+    if (!ticket.customerEmail.trim()) return show(`${ticket.customer} left no email address, so a reply has nowhere to go.${ticket.customerPhone ? ` Their phone number is ${ticket.customerPhone}.` : ''}`, { title: ticket.subject, subtitle: `${ticket.number} · ${ticket.customer}`, button: { label: 'Open ticket', does: 'open', act: openTicket(ticket) }, state: 'open' }, { about: sumSaid(id) })
+    if (forwards(ticket)) return show('A forward is being written on this ticket. Send or discard it first: a reply would take its place.', { title: ticket.subject, subtitle: `${ticket.number} · ${ticket.customer}`, button: { label: 'Open ticket', does: 'open', act: openTicket(ticket) }, state: 'open' }, { about: sumSaid(id) })
     if (ask.other) return waitFor('message', replySaid(id), say(`What should the reply to ${firstName(ticket.customer)} say?`))
 
     const draft = writeFor(ticket, ask.message)
+    if (ask.adds) draft.text += `\n\n${ask.adds.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())}${/[.!?]$/.test(ask.adds) ? '' : '.'}`
+    const boxed = boxWith(ticket, draft.text)
     const { canReply } = inboxReplyState(settings.emailsFor(ticket.inboxId))
     const lead = draft.from === 'words' ? `Here is your reply to ${ticket.customer}.`
       : draft.from === 'nothing' ? `Nothing in the app answers this one, so the reply to ${ticket.customer} only says that you are on it. Tell me what it should say, and I put that in.`
+        : draft.from === 'answered' ? `Your team has answered ${ticket.customer} already, so this only asks whether all is well. Tell me what it should say, and I put that in.`
         : `Here is a reply to ${ticket.customer}${draft.order ? `, from what order ${draft.order.orderNumber} says` : ''}.`
-    const isAsking = draft.from === 'order' && !draft.order && /^(?:refund|cancel|delivery|exchange|return)$/.test(draft.topic)
+    const isAsking = draft.from === 'order' && !draft.order && !draft.unknown && /^(?:refund|cancel|delivery|exchange|return)$/.test(draft.topic)
     const notes = [
       ...(isAsking ? [draft.theirs > 1 ? `No order is linked to the ticket, and they have ${draft.theirs}, so it asks which one.` : 'I can’t find an order for them, so it asks which one.'] : []),
+      ...(draft.unknown && !ask.message ? [`They name order ${draft.unknown}, which is not one of theirs.`] : []),
+      ...(draft.isOther && !ask.message ? ['The ticket is linked to another order than the one they write about.'] : []),
+      ...(draft.known?.refunded && draft.known.isByHand && !ask.message ? [`${draft.known.refunded.amount} is recorded as refunded, and somebody has to send it: the order was paid outside the store.`] : []),
       ...(ask.style && !ask.message ? [`Not in it: ${quoted(ask.style)}. Give me the words, and I put them in.`] : []),
       ...(ask.unclear ? [`Not in it: ${quoted(ask.unclear)}. Tell me what to say about it.`] : []),
-      ...(written && box.mode === 'Reply' ? ['It goes under what is already written there.'] : []),
+      ...(ask.isAbout ? [`It speaks about ${firstName(ticket.customer)}, and not to them. Say it the way they should read it.`] : []),
+      ...(written ? ['It goes under what is already written there.'] : []),
+      ...(isAnswered(ticket) && !ask.message ? [`${firstName(lastWords(ticket).team!.author)} answered ${ago(lastWords(ticket).team!.time)}, and ${firstName(ticket.customer)} has not written since.`] : []),
+      ...(boxed.to.trim().toLowerCase() !== ticket.customerEmail.toLowerCase() ? [`Somebody has changed who it goes to: ${boxed.to.trim() || 'nobody'}, and not ${ticket.customerEmail}.`] : []),
       ...(ticket.status === 'Closed' ? ['The ticket is closed.'] : []),
       ...(canReply ? [] : ['Nothing can be sent from this inbox yet: its email address is not verified.']),
     ]
-    const button: JobCardProps['button'] = { label: 'Put in reply box', does: 'confirm', act: { kind: 'ticket-reply', ticketId: ticket.id, number: ticket.number, text: draft.text, ...(draft.from === 'order' ? { isFromOrder: true as const } : {}) } }
+    const button: JobCardProps['button'] = { label: 'Put in reply box', does: 'confirm', act: { kind: 'ticket-reply', ticketId: ticket.id, number: ticket.number, text: draft.text, since: ticket.thread[ticket.thread.length - 1]?.id ?? 0, ...(draft.from === 'order' ? { isFromOrder: true as const } : {}) } }
     closeOlder((act) => act.kind === 'ticket-reply' && act.ticketId === ticket.id)
     const close = `Check it, then press ${button.label}. ${ask.sends ? 'You send it yourself, on the ticket.' : 'Nothing is sent: you do that on the ticket.'}`
     return show([lead, ...notes, close].join(' '), {
       title: `Reply to ${ticket.customer}`, subtitle: `${ticket.number} · ${cut(ticket.subject, 80)}`, isReply: true, message: draft.text,
-      rows: [{ label: 'To', value: ticket.customerEmail }, ...(draft.order ? [{ label: 'Order', value: `${draft.order.orderNumber} · ${orderStatusOf(draft.order)}` }] : [])],
+      rows: [{ label: 'To', value: boxed.to.trim() || 'Nobody yet' }, ...(draft.order ? [{ label: 'Order', value: `${draft.order.orderNumber} · ${orderStatusOf(draft.order)}` }] : [])],
       button, state: 'open',
     }, {
-      speech: [lead, `It says: ${draft.text.replace(/\n+/g, ' ')}`, ...notes, close].join(' '), about: replySaid(id, ask.message),
+      speech: [lead, `It says: ${draft.text.replace(/\n+/g, ' ')}`, ...notes, close].join(' '), about: aboutTicket(ask.adds && !ask.message ? `${replySaid(id)} adding “${ask.adds}”` : replySaid(id, ask.message), draft.order?.orderNumber),
       quickReplies: ask.message ? undefined : [chip('Say something else', 'Change the words of the reply', 'pencil')],
     })
   }
+
+  const boxOf = (ticket: Ticket) => { const box = store.drafts[ticket.id]; return box && hasDraftContent(box, ticket.customerEmail) ? box : undefined }
+  /** A forward to a colleague is open, or waits behind a note: a reply would take its words and its address along. */
+  function forwards(ticket: Ticket): boolean {
+    const box = boxOf(ticket)
+    if (!box) return false
+    return box.mode === 'Forward' || (box.mode === 'Note' && box.waiting?.mode === 'Forward' && (!!draftText({ body: box.waiting.body, signature: box.signature }) || !!box.to.trim()))
+  }
+  /** Whether a reply has been started, in the open box or behind a note. */
+  function writtenReply(ticket: Ticket): boolean {
+    const box = boxOf(ticket)
+    return !!box && !!draftText({ body: box.mode === 'Reply' ? box.body : box.waiting?.mode === 'Reply' ? box.waiting.body : '', signature: box.signature })
+  }
+  /** The reply box with the reply in it: under what is written there, above the sign-off. A note that is being written waits behind it. */
+  function boxWith(ticket: Ticket, text: string): TicketDraft {
+    const before = boxOf(ticket)
+    const signature = signOff(settings.findInbox(ticket.inboxId)?.signature ?? '', tagValues(ticket, settings.currentAgent))
+    return withInserted(before ? withMode(JSON.parse(JSON.stringify(before)) as TicketDraft, 'Reply', ticket.customerEmail) : newDraft('Reply', { from: replyFrom(settings.emailsFor(ticket.inboxId)), customerEmail: ticket.customerEmail, signature }), text)
+  }
+  /** Everything somebody can have worked on in the box. */
+  const stampOf = ({ mode, to, cc, bcc, body, attachments, waiting }: TicketDraft): string => JSON.stringify([mode, to, cc, bcc, body, attachments, waiting ?? null])
 
   function confirmReply(card: JobCardProps, act: Extract<JobAct, { kind: 'ticket-reply' }>): DaVinciToastInput | null {
     if (!may('service.tickets.edit')) return { tone: 'warning', title: 'Your role can’t answer tickets', sub: 'Nothing was written.' }
     const ticket = store.find(act.ticketId)
     const stop = (title: string, sub: string): DaVinciToastInput => { card.state = 'closed'; return { tone: 'warning', title, sub } }
     if (!ticket || ticket.folder !== 'inbox') return stop(`Ticket ${act.number} is not in the inbox any more`, 'Nothing was written.')
+    if ((ticket.thread[ticket.thread.length - 1]?.id ?? 0) !== act.since) return stop('Somebody has written on the ticket since', 'Nothing was written. Ask again, and the reply is up to date.')
     // The order can have been refunded or sent since the card was made.
-    if (act.isFromOrder && writeFor(ticket, null).text !== act.text) return stop('The order or the ticket has changed since', 'Nothing was written. Ask again, and the reply is up to date.')
-    const box = store.drafts[ticket.id]
-    if (box && hasDraftContent(box, ticket.customerEmail) && box.mode === 'Forward') return stop('A forward is being written on this ticket', 'Nothing was written.')
-    const signature = signOff(settings.findInbox(ticket.inboxId)?.signature ?? '', tagValues(ticket, settings.currentAgent))
-    const before = box && hasDraftContent(box, ticket.customerEmail) ? JSON.parse(JSON.stringify(box)) as typeof box : null
-    // A note that is being written waits behind the reply, as it does on the page.
-    const reply = before ? withMode(before, 'Reply', ticket.customerEmail) : newDraft('Reply', { from: replyFrom(settings.emailsFor(ticket.inboxId)), customerEmail: ticket.customerEmail, signature })
-    const made = withInserted(reply, act.text)
+    if (act.isFromOrder && !act.text.startsWith(writeFor(ticket, null).text)) return stop('The order or the ticket has changed since', 'Nothing was written. Ask again, and the reply is up to date.')
+    if (forwards(ticket)) return stop('A forward is being written on this ticket', 'Nothing was written.')
+    const box = boxOf(ticket)
+    const before = box ? JSON.parse(JSON.stringify(box)) as TicketDraft : null
+    const made = boxWith(ticket, act.text)
     store.drafts[ticket.id] = made
     card.state = 'done'
     card.result = 'It is in the ticket’s reply box. Nothing was sent.'
     card.link = { label: 'Open ticket', act: openTicket(ticket) }
-    card.undo = { kind: 'ticket-reply', day: isoDate(new Date()), before, made: made.body }
+    card.undo = { kind: 'ticket-reply', day: isoDate(new Date()), before, made: stampOf(made) }
     return null
   }
 
@@ -521,7 +645,7 @@ export function useDaVinciTickets({ records, may, say, show, waitFor, closeOlder
       card.result = 'It is not in the reply box any more: it was sent or discarded.'
       return null
     }
-    if (box.body !== kept?.made) return { tone: 'warning', title: 'The reply has been worked on since', sub: 'It stays in the reply box.' }
+    if (stampOf(box) !== kept?.made) return { tone: 'warning', title: 'The reply has been worked on since', sub: 'It stays in the reply box.' }
     if (kept.before) store.drafts[act.ticketId] = kept.before
     else delete store.drafts[act.ticketId]
     card.state = 'undone'
