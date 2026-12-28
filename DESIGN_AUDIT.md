@@ -6204,6 +6204,24 @@ The fourth set of merchant jobs: support tickets.
   told so: the pages themselves open in every plan that has not ended, so the menu's own rule is asked (`placeRef(…).locked`).
 - **"If he orders 200"** is no order number (`ORDER_NUMBER`), and a style that came back without words is said to be missing, for texts too.
 
+## Da Vinci: the rest of the business — 2026-12-28
+
+The fifth and last set of merchant jobs: subscriptions, business accounts, trade invoices and invitations.
+
+- **Two readers**: `src/davinci/jobs/subscriptions.ts` (whose, which ones, skip / move / pause / resume, and what its page finishes) and
+  `src/davinci/jobs/business.ts` (applications, invoices, an invitation, and the union the rest of the app uses). They are asked before orders and
+  coupons: "cancel Emma's subscription" is no order. The merchant's own ("cancel my subscription", "my Maropost invoice") is left to the advisor.
+- **On the button**: a delivery is skipped or moved, a subscription paused or resumed. The card carries the subscription as it stood; another one when
+  the button is pressed is left alone, and Undo puts that very one back, unless something else has happened to it since.
+- **On the page**: a cancellation, a charge or a retry, another plan, quantity, product or address (`SubscriptionDetail?start=`), a decision on an
+  application, a payment (`TradeInvoices?invoice=`) and an invitation. The address of a person never goes into the address of a page: the invitation is
+  handed over in the store (`useRbac().inviteDraft`) and taken once.
+- **A form opens after the address is tidied**, not before: a drawer closes when the address changes.
+- **"Until March", "the next two deliveries"** are not what the button does. Da Vinci says so and offers what it can do.
+- **The advisor is told** how many subscriptions there are and how they stand, how many applications wait, and which company owes what. Without the last, it
+  said that a company with two unpaid invoices owed nothing.
+- **Two sentences are two requests** ("Assign ticket 1519 to Priya. Set its priority to high."), and somebody who is removed "from my account" is no product.
+
 ## Inter everywhere — 2026-12-28
 
 - [x] Vuetify's text utilities (`text-body-2`, `text-caption`, `text-h6` and the rest) and its badge name Roboto, which the app

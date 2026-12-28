@@ -49,6 +49,7 @@ export const BUSINESS_SENTENCES: Record<string, Array<[said: string, reading: st
     ['Any overdue invoices?', 'invoices [Overdue]'], ['Which invoices are overdue?', 'invoices [Overdue]'], ['Show unpaid invoices', 'invoices [unpaid]'], ['Which invoices are open?', 'invoices [Open]'], ['How many invoices are overdue?', 'invoices [Overdue] count'],
     ['Who owes us money?', 'invoices [unpaid]'], ['How much are we owed?', 'invoices [unpaid]'], ['How much does Northside Tire owe us?', 'invoices [unpaid of Northside Tire]'], ['What does Northside owe?', 'invoices [unpaid of Northside]'],
     ["Show Northside's invoices", 'invoices [of Northside]'], ['Invoices for Saltwater Sweets', 'invoices [of Saltwater Sweets]'], ['Show invoice INV-1002', 'invoice [INV-1002]'], ['INV-1002', 'invoice [INV-1002]'], ['Is INV-1002 paid?', 'invoice [INV-1002]'],
+    ['what did Northside pay us', 'invoices [Paid of Northside]'], ['How much has Northside Tire paid?', 'invoices [Paid of Northside Tire]'],
     ['Mark INV-1002 as paid', 'invoice [INV-1002] pay'], ['Record a payment for INV-1002', 'invoice [INV-1002] pay'], ['Has Northside paid?', 'maybe invoices [unpaid of Northside]'],
   ],
   'inviting somebody': [

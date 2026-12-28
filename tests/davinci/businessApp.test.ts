@@ -133,6 +133,16 @@ test('applications and invoices are counted as their pages count them', async ()
   assert.equal((await app.say('INV-1001')).card.items!.length, 2, 'two stores have an INV-1001')
 })
 
+test('the advisor is told what is owed and what waits, and nothing a role or a plan leaves out', async () => {
+  const app = await open()
+  const told = () => app.context.contextBlock.value
+  assert.match(told(), /Trade invoices that are not paid: 3 \(.*Northside Tire & Brake owes \$731\.10, overdue/)
+  assert.match(told(), /Subscriptions: 15 \(8 active, 2 paused/)
+  assert.match(told(), /wait for an answer: 10/)
+  as(app, 'role-msc-agent')
+  assert.doesNotMatch(told(), /Trade invoices|Subscriptions:|business account/)
+})
+
 test('who may', async () => {
   const app = await open()
   as(app, 'role-analyst')

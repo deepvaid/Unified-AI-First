@@ -86,6 +86,8 @@ function invoiceIn(t: string): BusinessRead | null {
   if (/^(?:who|which (?:compan(?:y|ies)|customers?|business(?:es)?)) (?:still )?owes? (?:us|me)(?: (?:money|anything))?$|^(?:how much|what) (?:are we|am i|is) (?:still )?owed(?: to us)?$|^how much (?:money )?(?:do|does) (?:companies|customers|everyone|they) (?:still )?owe (?:us|me)$/i.test(t)) return list('unpaid')
   const owes = businessIn(/^(?:how much|what) (?:does|do) (.+?) (?:still )?owe(?: (?:us|me))?$/i.exec(t)?.[1])
   if (owes) return list('unpaid', owes)
+  const has = businessIn(/^(?:what|how much|which invoices) (?:did|does|has|have) (.+?) (?:pay|paid)(?: us)?$/i.exec(t)?.[1])
+  if (has) return list('Paid', has)
   const paid = businessIn(/^(?:has|have|did) (.+?) (?:paid|pay)(?: (?:us|yet|their invoices?|its invoices?))*$/i.exec(t)?.[1])
   if (paid && /^\p{Lu}/u.test(paid)) return list('unpaid', paid, false, false)
   const whose = businessIn(/^(?:show(?: me)?|list|see|view|find|open|any) (?:the )?(.+?)(?:'s|(?<=s)') (?:(?:trade|b2b) )?invoices$/i.exec(t)?.[1])

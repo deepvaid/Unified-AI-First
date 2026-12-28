@@ -55,6 +55,11 @@ Say these in order. Each one is answered from the account's own data.
 | "Draft a reply to ticket 1523" | A reply from what the order says. **Put in reply box** puts it on the ticket, above the sign-off. Nothing is sent. |
 | "Assign ticket 1519 to Priya" | Who has it now and who gets it. **Assign ticket** does it, **Undo** gives it back. |
 | "Close the solved ones" | Nothing on a ticket says that it is solved, so it lists those that were answered and asks which. |
+| "Skip Emma's next delivery" | A card with the charge that is skipped and the next one. Press **Skip delivery**; Undo puts it back. "Pause it instead" and "make it January 20" work too. |
+| "Which renewals failed?", then "Retry Noah's payment" | The failed renewals, then Noah's subscription with the retry open. Nothing is charged until you confirm it there. |
+| "Who owes us money?" | The unpaid trade invoices with the total, and how much of it is overdue. |
+| "Any applications waiting?", then "Approve Riverbend Strength" | The businesses that applied, longest wait first, then the application's own page, where you choose the customer group. |
+| "Invite tom@example.com as a stock counter" | What the role allows, and the invitation filled in on the Users page. You send it there. |
 | "Refund my last order" | The order with its refund amount. **Review the refund** opens the order's page with the form filled in: the reason and the confirmation stay with you. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
@@ -134,6 +139,7 @@ whether or not the browser is holding sound back:
   the day, in that browser; the next day the sample orders start again. More than ten at once are marked in Sales Orders.
 - Prices, hidden products and draft orders of the demo shop also last for the day in that browser. Stock that is moved, and
   everything in a demo store (Vitaheal, Torqline and the others), stays until it is changed back or the store is restored.
+- A delivery that is skipped or moved, and a subscription that is paused or resumed, stay so in that browser until you press **Undo**.
 - A ticket that is assigned or closed stays so in that browser, and a reply stays in its reply box, until you press **Undo**.
 - A journey or a campaign that is paused stays paused in that browser, and a text stays in SMS Campaigns, until you press
   **Undo**. A tag put on many contacts lasts for the day.
