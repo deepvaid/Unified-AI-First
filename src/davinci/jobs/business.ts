@@ -2,8 +2,8 @@
 // Da Vinci looks these up and opens the page that finishes them: approving, recording a payment and inviting are done there.
 // Only the words are read here; the rest is in src/composables/useDaVinciBusiness.ts. Pure — see tests/davinci/business.test.ts.
 
-import { NAME, isSubscriptionAbout, isSubscriptionAsk, subscriptionAnswered, subscriptionAsked, subscriptionFollowOn, type SubscriptionAsk } from './subscriptions.ts'
-import { isShort, request } from './words.ts'
+import { NAME, isSubscriptionAbout, isSubscriptionAsk, subscriptionAnswered, subscriptionAsked, subscriptionFollowOn, subscriptionSaid, type SubscriptionAsk } from './subscriptions.ts'
+import { isShort, plain, request } from './words.ts'
 
 export type ApplicationState = 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn'
 /** "Unpaid" is open and overdue together: what is owed. */
@@ -152,7 +152,7 @@ export function businessAnswered(ask: BusinessAsk, slot: string, answer: string,
     const emails = [...new Set([...t.matchAll(EMAIL)].map(([email]) => email.toLowerCase()))]
     return emails.length ? { ...ask, emails } : null
   }
-  if (slot !== 'role' || !isShort(t, 7) || EMAIL.test(t)) { EMAIL.lastIndex = 0; return null }
+  if (slot !== 'role' || !isShort(t, 7) || t.includes('@')) return null
   const role = t.replace(/^(?:(?:as|with|make (?:him|her|them)|the|an?) )+/i, '').replace(/ (?:role|access|rights)$/i, '').trim()
   return role ? { ...ask, role } : null
 }
@@ -169,4 +169,26 @@ export function businessParts(text: string, now: Date, isRequest: (text: string)
     if (first && next && businessAsked(first, now)?.sure && (businessAsked(next, now) || isRequest(next))) return { first, next: next[0]!.toUpperCase() + next.slice(1) }
   }
   return whole?.sure ? { first: text, next: null } : null
+}
+
+/** A request the advisor wrote out, without a person, an address, a number or a day that nobody mentioned. What is left out is asked for. */
+export function withoutUnsaidBusiness(ask: BusinessAsk, text: string, said: string, talk: string): string {
+  const known = plain(talk).toLowerCase()
+  const isKnown = (name: string) => name.toLowerCase().split(/\s+/).some((word) => word.length > 2 && known.includes(word))
+  if (ask.job === 'invite-user') {
+    const emails = ask.emails.filter((email) => known.includes(email))
+    // A role in another language was written in English: it is kept, since the card shows it before anything is sent.
+    return emails.length === ask.emails.length ? text : inviteSaid({ ...ask, emails })
+  }
+  if (ask.job === 'find-application') return /^TA-/.test(ask.which) ? (known.includes(ask.which.toLowerCase()) ? text : 'Which applications are waiting?') : isKnown(ask.which) ? text : 'Which applications are waiting?'
+  if (ask.job === 'find-invoice') return known.includes(ask.number.toLowerCase()) || known.includes(ask.number.replace(/\D/g, '')) ? text : 'Show unpaid invoices'
+  if (ask.job === 'list-invoices') return !ask.company || isKnown(ask.company) ? text : `Show ${ask.state?.toLowerCase() ?? 'unpaid'} invoices`
+  if (!('who' in ask)) return text
+  const who = ask.who?.by === 'number' ? (known.includes(ask.who.number.toLowerCase()) ? ask.who : null) : ask.who?.by === 'customer' ? (isKnown(ask.who.name) ? ask.who : null) : ask.who
+  // A day it moves to has to be in the merchant's own words.
+  const moves = ask.job === 'change-subscription' && ask.what === 'move'
+  const isDated = !moves || !(ask.to || ask.by !== undefined) || /\d|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:days?|weeks?|months?|tomorrow|end of|christmas|new year|lunes|martes|semanas?|d[ií]as?|mes|woche|wochen|tage?|monat|semaine|jours?|mois)\b/i.test(said)
+  if (who === ask.who && isDated) return text
+  const { to: _to, by: _by, ...rest } = ask as Extract<SubscriptionAsk, { job: 'change-subscription' }>
+  return subscriptionSaid({ ...(isDated ? ask : rest), who } as Exclude<SubscriptionAsk, { job: 'list-subscriptions' }>)
 }

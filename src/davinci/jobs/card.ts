@@ -49,11 +49,15 @@ export type JobAct =
   | { kind: 'change-tickets'; to: { agent?: string; status?: TicketStatus; priority?: TicketPriority }; of: Array<{ id: number; number: string; was: { assignee: string; status: TicketStatus; priority: TicketPriority } }> }
   /** Puts it in the ticket's reply box, where a person sends it. `since`: the last message it knew of. `isFromOrder`: what it says is the order's, and has to be so still. */
   | { kind: 'ticket-reply'; ticketId: number; number: string; text: string; since: number; isFromOrder?: true }
+  /** `was`: the subscription as it stood, whole: another one when the button is pressed is left alone, and Undo puts this one back. `to`: the day of a move. */
+  | { kind: 'change-subscription'; what: 'skip' | 'pause' | 'resume' | 'move'; id: string; number: string; was: string; to?: string }
+  /** Opens the invitation with these filled in. They are handed over in the app, and are never part of an address. */
+  | { kind: 'open-invite'; emails: string[]; roleId: string }
   /** The page finishes it, with the form filled in. */
   | { kind: 'open-order'; orderId: number; start?: 'refund' | 'cancel'; amount?: number }
   /** The answer to the question above the card, as a request in full. */
   | { kind: 'answer'; request: string; productId?: number }
-  | { kind: 'open-page'; routeName: 'Tickets' | 'TicketDetail' | 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder' | 'Journeys' | 'JourneyBuilder' | 'JourneyReports' | 'EmailCampaigns' | 'CreateEmailCampaign' | 'CreateAbCampaign' | 'CampaignReport' | 'CampaignReports' | 'SmsCampaigns' | 'CreateSmsCampaign' | 'AllContacts' | 'Billing'; params?: Record<string, string>; query?: Record<string, string> }
+  | { kind: 'open-page'; routeName: 'Subscribers' | 'SubscriptionDetail' | 'WholesaleApplications' | 'WholesaleApplicationDetail' | 'TradeInvoices' | 'SettingsUsersPermissions' | 'Tickets' | 'TicketDetail' | 'GetStarted' | 'Inventory' | 'Products' | 'ProductNew' | 'ProductEdit' | 'SalesOrders' | 'SalesChannelDetail' | 'CreateDraftOrder' | 'EditDraftOrder' | 'Journeys' | 'JourneyBuilder' | 'JourneyReports' | 'EmailCampaigns' | 'CreateEmailCampaign' | 'CreateAbCampaign' | 'CampaignReport' | 'CampaignReports' | 'SmsCampaigns' | 'CreateSmsCampaign' | 'AllContacts' | 'Billing'; params?: Record<string, string>; query?: Record<string, string> }
 
 export interface JobRow {
   label: string
@@ -65,7 +69,7 @@ export interface JobRow {
 export interface JobStatus {
   status: string
   /** MpStatusChip's own type. */
-  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'campaign' | 'ticket' | 'priority' | 'general'
+  type: 'order' | 'payment' | 'fulfillment' | 'coupon' | 'stock' | 'campaign' | 'ticket' | 'priority' | 'subscription' | 'application' | 'invoice' | 'general'
   /** What the status is of, where the word alone does not say: "Payment". */
   label?: string
 }
@@ -175,6 +179,8 @@ export interface JobCardProps {
     /** `change`: what was really put on or taken off (src/segments/tagChanges.ts). */
     | { kind: 'tag-contacts'; day: string; change: string }
     | { kind: 'change-tickets'; day: string }
+    /** `made`: the subscription as the button left it. */
+    | { kind: 'change-subscription'; day: string; made: string }
     /** `before`: what was in the reply box. `made`: what the box held with the reply in it: anything else has been worked on since. */
     | { kind: 'ticket-reply'; day: string; before: TicketDraft | null; made: string }
 }
@@ -202,6 +208,8 @@ const SAYS_ITS_VERB: Partial<Record<JobAct['kind'], RegExp>> = {
   'ticket-reply': new RegExp(`^${LEAD}(?:put${IT} (?:in|into) (?:the |my )?(?:reply )?box|(?:use|insert|add)${IT}(?: to (?:the |my )?(?:ticket|reply))?)${END}$`),
   'export-contacts': new RegExp(`^${LEAD}(?:export|download)${IT}${END}$`),
 }
+/** "Pause it" under a card that pauses. Under one that skips a delivery, that is another change. */
+const SUBSCRIPTION_VERB = { skip: 'skip|leave out', pause: 'pause|suspend', resume: 'resume|restart|un-?pause', move: 'move|reschedule' } as const
 
 /** "Close it" under a card that closes the ticket. Under one that assigns it, that is another change. */
 const ticketVerb = (to: object): RegExp | undefined => {
@@ -213,7 +221,7 @@ const ticketVerb = (to: object): RegExp | undefined => {
 export type JobKind = NonNullable<JobCardProps['undo']>['kind']
 /** The card a message names: "cancel the coupon" is never about the shipment beside it. */
 export const kindNamed = (text: string): JobKind | null =>
-  /\b(?:reply|answer)\b/i.test(text) ? 'ticket-reply' : /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : /\bprice\b/i.test(text) ? 'edit-product'
+  /\b(?:reply|answer)\b/i.test(text) ? 'ticket-reply' : /\bsubscription\b/i.test(text) ? 'change-subscription' : /\bcoupon\b/i.test(text) ? 'new-coupon' : /\b(?:shipping|shipment)\b/i.test(text) ? 'ship-orders' : /\bprice\b/i.test(text) ? 'edit-product'
     : /\b(?:text(?: message)?|sms)\b/i.test(text) ? 'new-text' : /\btags?\b/i.test(text) ? 'tag-contacts'
     : /\bdraft\b/i.test(text) ? 'new-draft' : /\btransfer\b|\b(?:the|that|this) move\b/i.test(text) ? 'move-stock' : /\bstock\b/i.test(text) ? 'change-stock' : null
 
@@ -233,7 +241,7 @@ export function saidToCard(text: string, card: Pick<JobCardProps, 'state' | 'but
   if (kind && !isOfKind(card, kind)) return null
   if (card.state === 'done' && card.undo) return TAKES_BACK.test(said) ? 'undo' : null
   if (card.state !== 'open' || card.button?.does !== 'confirm') return null
-  if ((card.button.act.kind === 'change-tickets' ? ticketVerb(card.button.act.to) : SAYS_ITS_VERB[card.button.act.kind])?.test(said)) return 'press'
+  if ((card.button.act.kind === 'change-tickets' ? ticketVerb(card.button.act.to) : card.button.act.kind === 'change-subscription' ? new RegExp(`^${LEAD}(?:${SUBSCRIPTION_VERB[card.button.act.what]})${IT}${END}$`) : SAYS_ITS_VERB[card.button.act.kind])?.test(said)) return 'press'
   if (DROPS.test(said)) return 'drop'
   if (PRESSES.test(said) || said === card.button.label.toLowerCase()) return 'press'
   // "Mark it as shipped" under the card that waits to do just that.

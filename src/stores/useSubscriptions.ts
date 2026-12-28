@@ -323,6 +323,9 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     return true
   }
 
+  /** Puts a subscription back in place as it is given: what a card showed, or what it was before. False when it is not there, or no other. */
+  const put = (contract: SubscriptionContract): boolean => change(contract.id, (current) => (JSON.stringify(current) === JSON.stringify(contract) ? current : contract))
+
   /** What the shopper may do with a subscription today, under its store's self-service settings. */
   function shopperActions(contract: SubscriptionContract) {
     return shopperActionsFor(contract, selfServiceFor(contract.channelId), today())
@@ -490,6 +493,6 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     plans, offeredFor, plansWithProduct, createPlan, updatePlan, putPlan, setPlanStatus, deletePlan, activeSubscribers, subscribersOn, attachDemo, reseedDemo, restoreDemoHistory,
     selfServiceFor, saveSelfService, promiseOn, shopperActions,
     contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo, onPlan,
-    skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, sendProblem, chargeNow,
+    put, skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, sendProblem, chargeNow,
   }
 })

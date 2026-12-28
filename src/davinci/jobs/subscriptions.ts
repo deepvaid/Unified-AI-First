@@ -127,7 +127,7 @@ function changeIn(t: string, now: Date): SubscriptionRead | null {
     if (isShown && !found.thing) return null
     if (what !== 'skip' && !isSubscription(found.thing) && !/deliver/.test(found.thing)) return null
     if (what === 'skip' && isShown && /^ones?$/.test(found.thing)) return null
-    const unclear = [several?.[1], found.rest, beside].map((words) => (words ?? '').trim()).filter(Boolean).join(' ').toLowerCase()
+    const unclear = [several?.[1], found.rest, beside].map((words) => (words ?? '').trim()).filter(Boolean).join(' ')
     return { ask: { job: 'change-subscription', what, who: found.who, ...(unclear ? { unclear } : {}) }, sure: true }
   }
   if (hold) return plainChange('pause', hold[1]!, hold[2])
@@ -148,7 +148,7 @@ function changeIn(t: string, now: Date): SubscriptionRead | null {
   const isForward = /^bring\b/i.test(t) || /\bforward\b/i.test(found.rest)
   const when = said ? whenIn(said.replace(/^forward (?=by\b)/i, ''), now) : null
   const by = when?.by !== undefined && isForward ? -Math.abs(when.by) : when?.by
-  return { ask: { job: 'change-subscription', what: 'move', who: found.who, ...(when?.to ? { to: when.to } : by !== undefined ? { by } : {}), ...(said && !when ? { unclear: said.replace(/^to /i, '').toLowerCase() } : {}) }, sure: true }
+  return { ask: { job: 'change-subscription', what: 'move', who: found.who, ...(when?.to ? { to: when.to } : by !== undefined ? { by } : {}), ...(said && !when ? { unclear: said.replace(/^to /i, '') } : {}) }, sure: true }
 }
 
 const OF = '(?:of|for|on|in|from)'

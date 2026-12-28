@@ -279,6 +279,15 @@ const PAGE_OF_JOB: Partial<Record<JobId, [route: string, place: string]>> = {
   'list-tickets': ['Tickets', 'service/tickets'],
   'change-tickets': ['Tickets', 'service/tickets'],
   'reply-ticket': ['Tickets', 'service/tickets'],
+  'find-subscription': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'list-subscriptions': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'change-subscription': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'open-subscription': ['Subscribers', 'commerce/subscriptions/subscribers'],
+  'list-applications': ['WholesaleApplications', 'commerce/b2b/business-applications'],
+  'find-application': ['WholesaleApplications', 'commerce/b2b/business-applications'],
+  'list-invoices': ['TradeInvoices', 'commerce/b2b/invoices'],
+  'find-invoice': ['TradeInvoices', 'commerce/b2b/invoices'],
+  'invite-user': ['SettingsUsersPermissions', 'settings/users'],
 }
 
 /** What Da Vinci can't do in an account that does not have the page of the job. Without one, it is about orders. */
@@ -288,12 +297,14 @@ const CANNOT: Partial<Record<JobId, string>> = {
   'pause-campaign': 'pause campaigns or journeys', 'resume-campaign': 'work on campaigns or journeys', 'find-campaign': 'look up campaigns or journeys', 'compare-campaigns': 'compare campaigns',
   'new-text': 'write text messages', 'tag-contacts': 'tag contacts', 'export-contacts': 'export contacts',
   'sum-up-ticket': 'sum up tickets', 'list-tickets': 'look up tickets', 'change-tickets': 'change tickets', 'reply-ticket': 'answer tickets',
+  'find-subscription': 'look up subscriptions', 'list-subscriptions': 'look up subscriptions', 'change-subscription': 'change subscriptions', 'open-subscription': 'work on subscriptions',
+  'list-applications': 'look up business applications', 'find-application': 'look up business applications', 'list-invoices': 'look up trade invoices', 'find-invoice': 'look up trade invoices', 'invite-user': 'invite users',
 }
 /** The page a card's button works for: closed, or not in the plan by now, the button does nothing. */
 const PAGE_OF_ACT: Partial<Record<JobAct['kind'], string>> = {
   'new-coupon': 'Coupons', 'edit-product': 'Products', 'move-stock': 'Inventory', 'change-stock': 'Inventory', 'new-draft': 'DraftOrders', 'ship-orders': 'SalesOrders',
   'pause-campaigns': 'EmailCampaigns', 'new-text': 'SmsCampaigns', 'tag-contacts': 'AllContacts', 'export-contacts': 'AllContacts',
-  'change-tickets': 'Tickets', 'ticket-reply': 'Tickets',
+  'change-tickets': 'Tickets', 'ticket-reply': 'Tickets', 'change-subscription': 'Subscribers',
 }
 
 export function useDaVinciIntents() {
@@ -1320,7 +1331,8 @@ export function useDaVinciIntents() {
     const accountId = currentAccountId()
     if (card.type === 'job') {
       const act = action.startsWith('job:') ? (JSON.parse(action.slice('job:'.length)) as JobAct) : null
-      if (act?.kind === 'open-page') return { to: jobs.open(act), line: 'Here it is.' }
+      if (act?.kind === 'open-page') return { to: jobs.open(act), line: act.query?.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here it is.' }
+      if (act?.kind === 'open-invite') return { to: jobs.open(act), line: 'Check it here, then send it. Nothing has been sent yet.' }
       if (act?.kind !== 'open-order') return null
       return { to: jobs.open(act), line: act.start ? 'Check it here, then confirm. Nothing has changed yet.' : 'Here is the order.' }
     }

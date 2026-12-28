@@ -206,6 +206,9 @@ export const useRbacStore = defineStore('rbac', () => {
 
   /* ── User actions ────────────────────────────────────────── */
 
+  /** An invitation somebody prepared elsewhere (Da Vinci's card): the Users page opens it filled in, once. */
+  const inviteDraft = ref<{ emails: string[]; roleIds: string[] } | null>(null)
+
   function inviteUsers(payload: { emails: string[]; roleIds: string[]; commerceScope?: CommerceScope }): UserAccount[] {
     const roleNames = payload.roleIds.map(id => roleById(id)?.name).filter(Boolean).join(', ')
     const created: UserAccount[] = []
@@ -374,7 +377,7 @@ export const useRbacStore = defineStore('rbac', () => {
     assignableRoles, sortedEvents,
     planTier, customRoles, customRoleLimit, canCreateCustomRole,
     validateAssignment, logEvent,
-    inviteUsers, resendInvite, revokeInvite, assignRoles, addRoleToUsers, setUserStatus, removeUser,
+    inviteDraft, inviteUsers, resendInvite, revokeInvite, assignRoles, addRoleToUsers, setUserStatus, removeUser,
     createRole, duplicateRole, updateRole, deleteRole,
   }
 })

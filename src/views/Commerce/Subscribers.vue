@@ -67,6 +67,8 @@ const activeTab = ref('all')
 watch(() => route.query.tab, (tab) => {
   if (tab === 'failed') activeTab.value = 'Payment failed'
   if (tab === 'on-hold') activeTab.value = 'On hold'
+  const status = STATUS_LABELS.find((label) => label.toLowerCase() === tab)
+  if (status) activeTab.value = status
 }, { immediate: true })
 const counts = computed(() => statusCounts(contracts.value))
 const tabs = computed(() => [

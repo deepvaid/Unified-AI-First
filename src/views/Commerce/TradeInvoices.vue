@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useAccountRecords } from '@/composables/useAccountRecords'
@@ -26,6 +26,13 @@ const channels = useSalesChannelsStore()
 const selected = ref<Invoice>()
 const active = ref('All')
 const search = ref('')
+// A link can open one status, a search or one invoice (?status=Overdue, ?q=Northside, ?invoice=<store>:<order>), as Da Vinci's does.
+watch(() => route.query, ({ status, q, invoice, ...query }) => {
+  if (status || q) { active.value = ['Open', 'Overdue', 'Paid'].find((key) => key === status) ?? 'All'; search.value = String(q ?? '') }
+  if (!invoice) return
+  selected.value = tradeInvoices.value.find((entry) => `${entry.channelId}:${entry.orderId}` === invoice)
+  void router.replace({ query })
+}, { immediate: true })
 const headers = [
   { title: 'Invoice', key: 'number' }, { title: 'Company', key: 'company' }, { title: 'Order', key: 'orderId', hideBelow: 'md' as const },
   { title: 'PO number', key: 'po', hideBelow: 'lg' as const }, { title: 'Issued', key: 'issued', hideBelow: 'lg' as const }, { title: 'Due', key: 'due', hideBelow: 'md' as const },

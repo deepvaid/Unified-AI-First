@@ -9,6 +9,7 @@ import { jobAsked, withoutReason } from './jobs/ask.ts'
 import { goodsAsked, goodsFollowOn, isOneRequest, twoRequests } from './jobs/goods.ts'
 import { isMarketingAbout, marketingFollowOn, marketingParts } from './jobs/marketing.ts'
 import { shipAsked } from './jobs/ship.ts'
+import { businessAsked, businessFollowOn, businessParts, isBusinessAbout } from './jobs/business.ts'
 import { isTicketAbout, ticketAsked, ticketFollowOn, ticketParts } from './jobs/tickets.ts'
 import { MONEY_WORDS, moneyAsked } from './moneyAsked.ts'
 import { classifyIntent, routePrompt, type RouteContext } from './promptRouting.ts'
@@ -86,6 +87,8 @@ export function followOn(text: string, about: string | null, isProduct?: (name: 
   if (isMarketingAbout(about)) return marketingFollowOn(text, about, new Date()) ?? text
   // "To Sushant instead", "close the second one", "say it ships on Monday": of the tickets on the card.
   if (isTicketAbout(about)) return ticketFollowOn(text, about) ?? text
+  // "Pause it instead", "make it January 20": of the subscription on the card.
+  if (isBusinessAbout(about)) return businessFollowOn(text, about, new Date()) ?? text
   // "Hide it", "make it $45", "to Florida instead": of the product on the card.
   if (/“/.test(about) && goodsAsked(about)) return goodsFollowOn(text, about, isProduct) ?? text
   // "Refund it" after an order was looked up.
@@ -213,6 +216,11 @@ export function splitRequests(text: string, ctx: RouteContext): { first: string;
   }
   const tickets = ticketParts(text, (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
   if (tickets) return tickets
+  // "Skip Emma's next delivery and pause Olivia's subscription."
+  if (businessAsked(text.split(/,|\band\b|\bthen\b/i)[0]!, new Date())?.sure || businessAsked(text, new Date())?.sure) {
+    const business = businessParts(text, new Date(), (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
+    if (business) return business
+  }
   const marketing = marketingParts(text, new Date(), (next) => !!jobAsked(next, new Date()) || classifyIntent(next) !== 'fallback')
   if (marketing) return marketing
   const jobs = twoRequests(text, (next) => !!jobAsked(next, new Date()))

@@ -71,6 +71,8 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
   // The tickets that wait, and those of one status, beside the page's own tabs.
   const answerTo = async (question) => (await ask(page, 'drawer', question)).answers.at(-1).text
   const tickets = { 'waiting for an answer': [await answerTo('Which tickets are waiting for an answer?'), ['New', 'Open']], pending: [await answerTo('Which tickets are pending?'), ['Pending']], closed: [await answerTo('Which tickets are closed?'), ['Closed']] }
+  // What waits and what is owed, beside the tabs of their pages.
+  const counts = { applications: await answerTo('Any applications waiting?'), overdue: await answerTo('Any overdue invoices?'), paused: await answerTo('Which subscriptions are paused?'), failed: await answerTo('Which renewals failed?'), all: await answerTo('How many subscriptions do we have?') }
   const texts = {}
   for (const [what, [where, onPage, inFacts]] of Object.entries(FIGURES)) {
     if (!(where in texts)) {
@@ -103,6 +105,15 @@ await pool(RUNS.slice(0, Number(arg('runs', RUNS.length))), 3, async (run) => {
       compared++
       wrong(`tickets ${what}`, number(/There (?:are|is) ([\d,]+)/.exec(answer)?.[1]), statuses.reduce((sum, status) => sum + number(new RegExp(`\\| ${status} \\| ([\\d,]+)`).exec(text)?.[1]), 0))
     }
+  }
+  for (const [what, path, tab] of [['applications', `/accounts/${run.account}/wholesale_applications`, 'Pending'], ['overdue', `/accounts/${run.account}/b2b/invoices`, 'Overdue'], ['paused', `/commerce/${run.account}/subscriptions/subscribers`, 'Paused'], ['failed', `/commerce/${run.account}/subscriptions/subscribers`, 'Failed renewals'], ['all', `/commerce/${run.account}/subscriptions/subscribers`, 'All']]) {
+    const told = /(\d+) (?:applications?|invoices?|subscriptions?)/.exec(counts[what])?.[1] ?? (/^(?:No|There are no|Nobody)\b/i.test(counts[what]) ? '0' : null)
+    if (told === null) continue // the page is not in this account's plan
+    await visit(page, path)
+    await page.waitForTimeout(400)
+    const text = (await page.locator('main').innerText()).replace(/\s*\n\s*/g, ' | ')
+    compared++
+    wrong(`${what}: ${counts[what].slice(0, 60)}`, number(told), number(new RegExp(`\\| ${tab} \\| ([\\d,]+)`).exec(` | ${text}`)?.[1] ?? '0'))
   }
   const rowOf = async (where) => {
     await visit(page, `/commerce/${run.account}/${where}`)
