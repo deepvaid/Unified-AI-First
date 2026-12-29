@@ -39,6 +39,7 @@ const arcColor = computed(() => (
         :color="arcColor"
         :flat="flat"
         :emboss="emboss"
+        :rest="data.rest"
       />
     </div>
     <div v-if="data.footerStats?.length" class="gauge-widget__footer">

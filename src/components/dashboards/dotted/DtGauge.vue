@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Goal gauge: round-capped progress arc over a soft track. The arc shades
 // from the base blue toward a lighter tint along the sweep.
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { hyperPitchStops, tintHex } from '@/plugins/chartPalette'
 import { mp_color_chart_light_series1 } from '@/design-tokens/generated/tokens'
 
@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
   flat?: boolean
   /** Embossed mode: lit crown + darkened base lip, matching the bar marks. */
   emboss?: boolean
+  /** What the rest of the ring stands for ("1,204,318", "Remaining"): pointing at it puts this in the centre. */
+  rest?: { value: string; caption: string }
 }>(), {
   sweep: 360,
   color: mp_color_chart_light_series1,
@@ -48,13 +50,21 @@ const rotation = computed(() => (
 ))
 // SVG gradient ids are global to the page — scope them per instance.
 const uid = useId()
-// A ratio ("8.6 / 10") at 28px nearly spans the ring's hole; past five characters the figure steps down.
-const longValue = computed(() => props.centerValue.length > 5)
+const overRest = ref(false)
+const centre = computed(() => (
+  overRest.value && props.rest ? props.rest : { value: props.centerValue, caption: props.centerCaption }
+))
+// A ratio ("8.6 / 10") at 28px nearly spans the ring's hole; past five characters the figure steps down,
+// and past eight ("1,204,318") again.
+const valueSize = computed(() => (centre.value.value.length > 8 ? 'longer' : centre.value.value.length > 5 ? 'long' : undefined))
+const ariaLabel = computed(() => (
+  [`${props.centerValue} ${props.centerCaption}`, props.rest && `${props.rest.value} ${props.rest.caption}`].filter(Boolean).join(', ')
+))
 </script>
 
 <template>
-  <div class="dt-gauge">
-    <svg viewBox="0 0 140 140" class="dt-gauge__svg" role="img" :aria-label="`${centerValue} ${centerCaption}`">
+  <div class="dt-gauge" :class="{ 'dt-gauge--parts': rest }">
+    <svg viewBox="0 0 140 140" class="dt-gauge__svg" role="img" :aria-label="ariaLabel">
       <defs v-if="!flat">
         <linearGradient
           :id="`${uid}-arc`"
@@ -70,13 +80,19 @@ const longValue = computed(() => props.centerValue.length > 5)
         </linearGradient>
       </defs>
       <g :transform="rotation" fill="none" stroke-width="15" stroke-linecap="round">
-        <circle cx="70" cy="70" r="52" class="dt-gauge__track" :stroke-dasharray="sweep < 360 ? trackDash : undefined" />
-        <circle cx="70" cy="70" r="52" :stroke="flat ? color : `url(#${uid}-arc)`" :stroke-dasharray="dash" />
+        <circle
+          cx="70" cy="70" r="52"
+          class="dt-gauge__track"
+          :stroke-dasharray="sweep < 360 ? trackDash : undefined"
+          @mouseenter="overRest = true"
+          @mouseleave="overRest = false"
+        />
+        <circle cx="70" cy="70" r="52" class="dt-gauge__arc" :stroke="flat ? color : `url(#${uid}-arc)`" :stroke-dasharray="dash" />
       </g>
     </svg>
     <div class="dt-gauge__center">
-      <span class="dt-gauge__value" :class="{ 'dt-gauge__value--long': longValue }">{{ centerValue }}</span>
-      <span class="dt-gauge__caption">{{ centerCaption }}</span>
+      <span class="dt-gauge__value" :class="valueSize && `dt-gauge__value--${valueSize}`">{{ centre.value }}</span>
+      <span class="dt-gauge__caption">{{ centre.caption }}</span>
     </div>
   </div>
 </template>
@@ -96,6 +112,19 @@ const longValue = computed(() => props.centerValue.length > 5)
 
 .dt-gauge__track {
   stroke: var(--surface-secondary);
+}
+
+/* Pointing at a part of the ring picks it out. The figures in the centre lie over the ring's box. */
+.dt-gauge--parts .dt-gauge__track:hover {
+  stroke: color-mix(in srgb, var(--surface-secondary) 90%, var(--text-primary));
+}
+
+.dt-gauge--parts .dt-gauge__arc:hover {
+  filter: brightness(0.9);
+}
+
+.dt-gauge--parts .dt-gauge__center {
+  pointer-events: none;
 }
 
 .dt-gauge__center {
@@ -118,6 +147,10 @@ const longValue = computed(() => props.centerValue.length > 5)
 
 .dt-gauge__value--long {
   font-size: var(--mp-fontSize-24);
+}
+
+.dt-gauge__value--longer {
+  font-size: var(--mp-fontSize-18);
 }
 
 .dt-gauge__caption {

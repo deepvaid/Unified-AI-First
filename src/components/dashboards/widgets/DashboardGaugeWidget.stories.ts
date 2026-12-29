@@ -37,7 +37,7 @@ const meta = {
     data: {
       control: 'object',
       description:
-        '`DashboardGaugeData` — `{ kind: \'gauge\', pct, centerValue, centerCaption, arc?, footerStats? }`. `arc` selects the full circle or `three-quarter` (a 270° arc opening at the bottom). `pct` drives the sweep; `centerValue` is rendered verbatim, so formatting stays with the caller.',
+        '`DashboardGaugeData` — `{ kind: \'gauge\', pct, centerValue, centerCaption, arc?, rest?, footerStats? }`. `arc` selects the full circle or `three-quarter` (a 270° arc opening at the bottom). `pct` drives the sweep; `centerValue` is rendered verbatim, so formatting stays with the caller. `rest` is what the rest of the ring stands for: pointing at it shows that in the centre.',
     },
   },
 } satisfies Meta<typeof DashboardGaugeWidget>

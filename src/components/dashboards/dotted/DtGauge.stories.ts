@@ -24,7 +24,7 @@ instance via \`useId()\`, so multiple gauges on one page never collide.
 - Comparing multiple series — use the donut/ring widgets instead.
 
 ### A11y
-- The SVG carries \`role="img"\` with an \`aria-label\` composed from \`centerValue\` + \`centerCaption\`.
+- The SVG carries \`role="img"\` with an \`aria-label\` composed from \`centerValue\` + \`centerCaption\`, and \`rest\` when given.
         `,
       },
     },
@@ -37,6 +37,7 @@ instance via \`useId()\`, so multiple gauges on one page never collide.
     color: { control: 'color', description: 'Arc colour (theme-driven for flat Polaris themes).' },
     flat: { control: 'boolean', description: 'Solid arc, no gradient shading.' },
     emboss: { control: 'boolean', description: 'Lit crown + darkened base lip, matching the embossed bar marks.' },
+    rest: { control: 'object', description: '`{ value, caption }`: what the rest of the ring stands for. Pointing at it shows this in the centre.' },
   },
 } satisfies Meta<typeof DtGauge>
 
@@ -60,6 +61,11 @@ export const Flat: Story = {
 /** Embossed mode: the vertical lit-crown ramp shared with the bar marks. */
 export const Embossed: Story = {
   args: { pct: 82, centerValue: '82%', centerCaption: 'to goal', emboss: true },
+}
+
+/** A share of a limit: point at the rest of the ring and the centre shows what is left. */
+export const WithRest: Story = {
+  args: { pct: 20, centerValue: '295,682', centerCaption: 'of 1,500,000 Emails', rest: { value: '1,204,318', caption: 'Remaining' } },
 }
 
 /** Edge values render without artefacts — 0% leaves the track only, 100% closes the arc. */
