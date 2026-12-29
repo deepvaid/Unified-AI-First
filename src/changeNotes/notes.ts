@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-fulfillment-row-menu',
+    date: '2026-12-29',
+    title: 'The menu on each fulfillment stays in view',
+    body: 'At /current, all of the Fulfillments columns fit beside the open side menu. In a narrower window the table scrolls sideways and each row’s menu stays at its right edge, as in the real app.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-email-usage-rest',
     date: '2026-12-29',
     title: 'Email Usage shows how many emails are left',

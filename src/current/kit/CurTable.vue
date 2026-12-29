@@ -13,7 +13,8 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
-  headers: { title: string; key: string; align?: 'start' | 'center' | 'end'; sortable?: boolean; width?: string | number }[]
+  /** `fixed: 'end'` on the last one (a row menu) keeps it in view while the others scroll sideways. */
+  headers: { title: string; key: string; align?: 'start' | 'center' | 'end'; sortable?: boolean; width?: string | number; fixed?: 'end' }[]
   items: T[]
   itemValue?: string
   /** The card's own title ("All products"). */
@@ -139,6 +140,16 @@ const shownItems = computed(() => {
 
 .cur-table--clickable :deep(tbody tr) {
   cursor: pointer;
+}
+
+/* A pinned column covers what scrolls under it. The theme's header and hover fills are see-through, so
+   here they lie on the card's own colour. */
+.cur-table :deep(.v-table__wrapper > table > * > tr > .v-data-table-column--fixed-end) {
+  background-color: rgb(var(--v-theme-surface));
+}
+
+.cur-table :deep(.v-table__wrapper > table > tbody > tr:hover > .v-data-table-column--fixed-end) {
+  background-image: linear-gradient(rgba(var(--v-theme-on-surface), 0.02), rgba(var(--v-theme-on-surface), 0.02));
 }
 
 .cur-table__title {
