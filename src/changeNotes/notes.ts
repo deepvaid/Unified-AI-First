@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-subscriber-summary-info',
+    date: '2026-12-29',
+    title: 'Every figure in Subscriber Summary says what it counts',
+    body: 'At /current, Unique Subscribers, Unique Unsubscribers and Net Growth/Attrition on the Marketing dashboard each have an info icon, and pointing at it explains the figure, as in the real app.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-fulfillment-row-menu',
     date: '2026-12-29',
     title: 'The menu on each fulfillment stays in view',
