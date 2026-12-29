@@ -42,7 +42,7 @@ const accountId = String(useRoute().params.accountId)
 /** The widgets on the dashboard, first to last. */
 const widgets = defineModel<MarketingWidget[]>('widgets', { required: true })
 
-/** Add Widget's list, as live: the widgets that are not on the dashboard, by name. With none left the button is off. */
+/** Add Widget's list, as live: the widgets that are not on the dashboard, by name. With none left the button is off, and pointing at it says why. */
 const addable = computed<SplitButtonItem[]>(() => MARKETING_WIDGET_KEYS
   .filter((key) => !widgets.value.includes(key))
   .map((key) => ({ key, title: TITLES[key], icon: 'plus' }))
@@ -167,7 +167,16 @@ const campaignTable = computed(() => ({
 <template>
   <DashboardFrame>
     <template #actions>
-      <MpSplitButton label="Add Widget" icon="plus" :items="addable" @select="add" />
+      <v-tooltip :disabled="addable.length > 0" location="bottom end">
+        <template #activator="{ props: tip }">
+          <!-- A disabled button swallows pointer events, so the tooltip hangs off a wrapper. -->
+          <span v-bind="tip" class="d-inline-flex">
+            <MpSplitButton label="Add Widget" icon="plus" :items="addable" @select="add" />
+          </span>
+        </template>
+        <div class="text-high-emphasis">Every widget is on your dashboard</div>
+        <div class="text-medium-emphasis">Remove one from its menu to add it here.</div>
+      </v-tooltip>
     </template>
 
     <MpEmptyState
