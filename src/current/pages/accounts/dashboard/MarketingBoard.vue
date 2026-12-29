@@ -141,6 +141,12 @@ const CAMPAIGN_LIMITS = ['Last 5 Campaigns', 'Last 10 Campaigns', 'Last 15 Campa
 const campaignLimit = ref<(typeof CAMPAIGN_LIMITS)[number]>('Last 5 Campaigns')
 
 const subscribers = computed(() => subscriberSummary(range.subscribers))
+/** Subscriber Summary's rows, each with what live's ⓘ says. */
+const SUBSCRIBER_ROWS = [
+  { key: 'joined', title: 'Unique Subscribers', tip: 'New Subscribers for the selected period.' },
+  { key: 'left', title: 'Unique Unsubscribers', tip: 'New Unsubscribers for the selected period.' },
+  { key: 'net', title: 'Net Growth/Attrition', tip: 'Growth/Attrition for selected period.' },
+] as const
 const opens = computed(() => opensSource(range.opens, opensKind.value === 'clicks' ? 'clicks' : 'opens'))
 const lifetime = lifetimeTotals()
 const lifecycle = contactLifecycle()
@@ -223,18 +229,21 @@ const campaignTable = computed(() => ({
             </template>
             <v-row>
               <v-col cols="12" sm="7">
-                <MpListRow variant="divided">
-                  <template #title>
-                    <span class="d-flex align-center ga-2">Unique Subscribers <v-icon size="16" class="text-medium-emphasis" aria-hidden="true">info</v-icon></span>
-                  </template>
-                  <template #trailing><span class="mp-section-title">{{ subscribers.joined }}</span></template>
-                </MpListRow>
-                <MpListRow variant="divided" title="Unique Unsubscribers">
-                  <template #trailing><span class="mp-section-title">{{ subscribers.left }}</span></template>
-                </MpListRow>
-                <MpListRow variant="divided" title="Net Growth/Attrition">
+                <MpListRow v-for="row in SUBSCRIBER_ROWS" :key="row.key" variant="divided">
+                  <!-- The body slot, not #title: a one-line title clips the button's focus ring. -->
+                  <span class="dash-figure-name">
+                    {{ row.title }}
+                    <v-tooltip location="top" max-width="360" :text="row.tip">
+                      <template #activator="{ props: tip }">
+                        <v-btn v-bind="tip" icon variant="text" size="small" density="comfortable" class="my-n1 text-medium-emphasis" :aria-label="`About ${row.title}`">
+                          <v-icon size="16">info</v-icon>
+                        </v-btn>
+                      </template>
+                    </v-tooltip>
+                  </span>
                   <template #trailing>
                     <v-chip
+                      v-if="row.key === 'net'"
                       size="small"
                       variant="tonal"
                       :color="subscribers.net < 0 ? 'error' : 'success'"
@@ -242,6 +251,7 @@ const campaignTable = computed(() => ({
                     >
                       {{ Math.abs(subscribers.net).toLocaleString('en-US') }}
                     </v-chip>
+                    <span v-else class="mp-section-title">{{ subscribers[row.key] }}</span>
                   </template>
                 </MpListRow>
               </v-col>
@@ -408,6 +418,13 @@ const campaignTable = computed(() => ({
 </template>
 
 <style scoped>
+.dash-figure-name {
+  display: flex;
+  align-items: center;
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
+}
+
 .dash-lifetime {
   display: flex;
   flex-direction: column;
