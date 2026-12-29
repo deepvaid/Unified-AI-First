@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-sent-campaign-actions',
+    date: '2026-12-29',
+    title: 'A menu on each campaign in the current app’s Recent Sent Campaigns',
+    body: 'At /current, each campaign on the Marketing dashboard has the real app’s menu: Duplicate Campaign, and Campaign Report, which opens that campaign’s report with the same figures. Account & Billing also has its Raise a Ticket button, which was blank.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-updated-lists-table',
     date: '2026-12-28',
     title: 'Name and Contacts on the current app’s Recent Updated Lists',

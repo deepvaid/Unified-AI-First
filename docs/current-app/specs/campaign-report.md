@@ -49,6 +49,7 @@ Nothing opened beyond switching tabs.
 - Cards use flat white tiles with a light shadow (not bordered).
 
 ## Deviations
+- A campaign opened from the Marketing dashboard's Recent Sent Campaigns (29 Dec 2026) has the figures of its row there: Opened and Clicked are the report's total opens and total clicks. Its Details have no type chip, because only a transactional campaign's ("Trans") was captured.
 - Clicks by Country: the world map, its 0–max colour scale and the + / − zoom are left out (the design system has no map); the Top Countries panel stays, its "No clicks yet" drawn as an empty state. A campaign with clicks lists countries with counts (live's list was not captured).
 - Coupon Bank Usage: the title and the outlined "Filter" select, which has no choices (they failed to load live). Live's red "Error: Request failed with status code 500" (in the card and as a toast) is a live data failure and is not drawn.
 - Donuts (Email Delivery, Opens by Device, Web Funnel, Sends by Domain): with no figures, as live, no ring: the centre figure, then the legend as a two-column label / value grid. With figures, the dashboard donut and its own legend list.

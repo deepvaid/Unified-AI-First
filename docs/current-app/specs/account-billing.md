@@ -66,7 +66,7 @@ Not seen.
 ## Deviations
 - Overview Usage meters: a label row over `v-progress-linear`, not `MpUsageMeter`, which rewrites the figures ("54K / 1M") and has no over-limit state for SMS. Live's figure formats are kept (separators on contacts, none on email, a bare red SMS figure with a full red bar).
 - Quick Actions' "Billing@maropost.com" / "Subscription@maropost.com" are written with example.com (the repo holds no other email domain).
-- The empty pill beside "View Support Tickets" is kept, drawn disabled and hidden from assistive tech (it has no name).
+- The empty pill beside "View Support Tickets" is drawn as UAT has it since (28 Dec 2026): "Raise a Ticket", the blue main button with a chat icon.
 - Half-ring gauges (Marketing Contacts, Email Usage) are `DashboardGaugeWidget`'s three-quarter arc; the centre reads the share over "Usage" (live: "Usage <1%" on one line).
 - Usage over time: `DashboardChartWidget` bars; no dashed limit line, the widget's own y axis, and "Over Limit" in the widget's second colour, not red. The legend is the widget's (top right, as live).
 - SMS Usage: the line widget adds a "Sent · Received" legend live does not show; the second line is the widget's dashed series.

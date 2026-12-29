@@ -7,8 +7,11 @@
 // the starting order a row never leaves a hole: a widget live draws at two thirds with nothing
 // beside it takes the full row, and two such widgets in a row share it.
 import { computed, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
@@ -17,6 +20,7 @@ import DashboardGaugeWidget from '@/components/dashboards/widgets/DashboardGauge
 import DashboardTableWidget from '@/components/dashboards/widgets/DashboardTableWidget.vue'
 import type { DashboardTableData } from '@/stores/dashboards/types'
 import { isoDate } from '../../../kit/seed'
+import { cur } from '../../../paths'
 import { listRows } from '../lists/data'
 import ContactSearch from './ContactSearch.vue'
 import DashCard from './DashCard.vue'
@@ -32,6 +36,8 @@ import {
   emailVolume, ispReport, lifetimeTotals, opensSource, performance, recentCampaigns, smsVolume,
   subscriberSummary, type MarketingWidget, type Range,
 } from './data'
+
+const accountId = String(useRoute().params.accountId)
 
 /** The widgets on the dashboard, first to last. */
 const widgets = defineModel<MarketingWidget[]>('widgets', { required: true })
@@ -153,9 +159,9 @@ const campaignTable = computed(() => ({
     { key: 'opened', label: 'Opened' },
     { key: 'clicked', label: 'Clicked' },
     { key: 'revenue', label: 'Revenue' },
-    { key: 'actions', label: 'Actions' },
+    { key: 'actions', label: 'Actions', align: 'end' as const },
   ],
-  rows: recentCampaigns(Number(campaignLimit.value.match(/\d+/))).map((row) => ({ ...row, actions: '' })),
+  rows: recentCampaigns(Number(campaignLimit.value.match(/\d+/))),
 }))
 </script>
 
@@ -344,7 +350,16 @@ const campaignTable = computed(() => ({
             <template #controls>
               <RangeSelect v-model="campaignLimit" :items="CAMPAIGN_LIMITS" icon="list" ariaLabel="Recent Sent Campaigns count" />
             </template>
-            <DashboardTableWidget :data="campaignTable" />
+            <DashboardTableWidget :data="campaignTable" class="dash-campaigns">
+              <template #cell-actions="{ row: campaign }">
+                <div class="dash-row-menu">
+                  <MpRowActionsMenu ariaLabel="Campaign actions" :itemLabel="String(campaign.name)">
+                    <MpMenuItem title="Duplicate Campaign" icon="copy" :to="cur(`/accounts/${accountId}/campaigns/new`)" />
+                    <MpMenuItem title="Campaign Report" icon="chart-column" :to="cur(`/accounts/${accountId}/campaigns/${campaign.reportId}`)" />
+                  </MpRowActionsMenu>
+                </div>
+              </template>
+            </DashboardTableWidget>
           </DashCard>
         </v-col>
 
@@ -457,5 +472,18 @@ const campaignTable = computed(() => ({
 
 .dash-sms-totals {
   grid-template-columns: repeat(2, max-content);
+}
+
+/* Nine columns do not fit a phone or a tablet: the table scrolls to the last one, each row's menu. */
+.dash-campaigns.dashboard-table-widget :deep(.v-table__wrapper) {
+  overflow-x: auto;
+}
+
+/* A campaign's menu does not make its row taller than its text does, and its focus ring is not cut. */
+.dash-row-menu {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: calc(var(--mp-space-4) * -1);
+  padding-inline-end: var(--mp-space-2);
 }
 </style>

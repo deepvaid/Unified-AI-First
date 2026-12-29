@@ -101,7 +101,10 @@ const campaignRows = computed(() => {
               :type="column.statusType ?? 'general'"
               size="sm"
             />
-            <span v-else class="text-body-2">{{ row[column.key] }}</span>
+            <!-- `cell-<column>` draws a cell the data cannot, such as a row's menu. -->
+            <slot v-else :name="`cell-${column.key}`" :row="row">
+              <span class="text-body-2">{{ row[column.key] }}</span>
+            </slot>
             <div v-if="statusUnder(column.key)" class="mt-1">
               <MpStatusChip :status="String(row[statusUnder(column.key)!.key] ?? '')" :type="statusUnder(column.key)!.statusType ?? 'general'" size="sm" />
             </div>
