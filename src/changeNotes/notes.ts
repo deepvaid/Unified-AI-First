@@ -26,7 +26,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'current-app-add-widget-off',
     date: '2026-12-29',
     title: 'Add Widget is grey when there is nothing to add',
-    body: 'At /current, Add Widget on the Marketing dashboard is off while every widget is on the dashboard, as in the real app. Remove a widget and it turns on again.',
+    body: 'At /current, Add Widget on the Marketing dashboard is off while every widget is on the dashboard, as in the real app, and pointing at it says why. Remove a widget and it turns on again.',
     area: 'Platform',
   },
   {
