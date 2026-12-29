@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// The accounts someone can switch to, with a search by name or number: what the account button in the bar
-// opens (CurrentAccountMenu), and what Switch opens in the menu under the name (CurrentUserMenu).
+// The accounts someone can switch to, with a search by name or number: what Switch opens in the menu under
+// the name (CurrentUserMenu).
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCurrentAccounts } from './accounts'
 import { cur } from '../paths'
 
 const props = defineProps<{ accountId: string }>()
-/** An account was chosen: whoever holds the list closes. */
+/** An account was chosen: the menu closes. */
 const emit = defineEmits<{ close: [] }>()
 
 const router = useRouter()

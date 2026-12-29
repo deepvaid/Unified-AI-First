@@ -58,8 +58,8 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   section's own page. A wizard is `MpWizardShell` + `MpWizardStepCard` with live's buttons in its foot
   (`accounts/campaigns/new/email/`); confirm a draft in its caption, since a toast covers the buttons.
 
-- **The top bar has the new account menu** (28 Dec 2026), which live does not have yet: the account button,
-  the "?" Help menu, and Settings in the user menu in place of the gear. `specs/shell.md` › Deviations lists
+- **The top bar has the new account menu** (28 Dec 2026), which live does not have yet: the "?" Help menu,
+  and Settings in the user menu in place of the gear. You switch account in the user menu only. `specs/shell.md` › Deviations lists
   what moved and which rows have new names. The side menu is still live's.
 
 ## Your files

@@ -6247,3 +6247,9 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 
 - [x] Product owner: "make email campaign screen card bigger with icons like UAT". The two types are square cards with live's own
   drawings (`CampaignArt.vue`) over the name, in place of small option cards. New Form and New Journey are not changed.
+
+## `/current` has one account switcher — 2026-12-30
+
+- [x] Product owner, agreed with the team: one account switcher is enough, the one in the account menu. The account button is out
+  of the `/current` bar (`CurrentAccountMenu.vue` deleted, with the rules that let a long account name give way); Switch in
+  `CurrentUserMenu` is the way at every width, as in UAT's Marobase look. The future app keeps `MpAccountDropdown` in its bar.

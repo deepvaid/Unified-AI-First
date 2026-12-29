@@ -82,9 +82,6 @@
       "davinci-menu": [
         "button[aria-label='DaVinci']"
       ],
-      "account-menu": [
-        "button[aria-label^='Switch account']"
-      ],
       "help": [
         "button[aria-label='Help']"
       ],
