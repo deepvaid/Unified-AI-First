@@ -25,8 +25,8 @@ const details = computed(() => detailsOf(campaign.value))
             <v-btn icon="pencil" variant="text" size="small" aria-label="Edit campaign" />
             <v-btn icon="trash-2" variant="text" size="small" aria-label="Delete campaign" />
           </div>
-          <div>
-            <MpStatusChip status="Trans" type="general" size="sm" variant="outlined" />
+          <div v-if="details.type">
+            <MpStatusChip :status="details.type" type="general" size="sm" variant="outlined" />
           </div>
           <dl class="mp-label-value cur-report-details__list">
             <div>

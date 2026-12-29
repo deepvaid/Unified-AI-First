@@ -92,8 +92,7 @@ const { account } = useTrialAccount()
               <p class="text-body-2 text-medium-emphasis">Have questions about our plans or need help? Our team is here to help.</p>
             </div>
             <div class="d-flex flex-wrap ga-2">
-              <!-- Live draws an empty pill here, with no text: kept, but off and hidden from assistive tech. -->
-              <v-btn variant="outlined" disabled aria-hidden="true" class="ab-blank-pill" />
+              <v-btn color="primary" variant="flat" prepend-icon="message-square">Raise a Ticket</v-btn>
               <v-btn variant="outlined">View Support Tickets</v-btn>
             </div>
           </div>
@@ -102,10 +101,3 @@ const { account } = useTrialAccount()
     </div>
   </BillingPage>
 </template>
-
-<style scoped>
-/* Live's empty pill is as wide as a labelled button. */
-.ab-blank-pill {
-  min-width: calc(var(--mp-space-64) * 2);
-}
-</style>

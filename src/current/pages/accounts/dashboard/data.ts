@@ -391,8 +391,13 @@ const CAMPAIGN_NAMES = [
   'Members Early Access', 'Black Friday Preview', 'Commuter Kit Bundle', 'Service Season Reminder', 'New E-Bike Arrivals',
 ]
 
+/** Report addresses start here, clear of the transactional campaigns' ids (campaigns/[campaignId]). */
+const FIRST_REPORT_ID = 5000
+
 export type SentCampaign = {
   id: number
+  /** Its id in the campaign report's address. */
+  reportId: number
   name: string
   status: string
   sentAt: string
@@ -403,8 +408,9 @@ export type SentCampaign = {
   revenue: string
 }
 
-export function recentCampaigns(limit = 5): SentCampaign[] {
-  const rows: SentCampaign[] = []
+/** The campaigns sent before today, newest first, in numbers: the rows below and each one's report read these. */
+export function sentCampaigns(limit: number) {
+  const rows: { daysAgo: number; reportId: number; name: string; at: Date; sent: number; delivered: number; opened: number; clicked: number; revenue: number }[] = []
   for (let d = 1; rows.length < limit; d++) {
     const day = emailDay(d)
     if (!day.audience) continue
@@ -412,19 +418,33 @@ export function recentCampaigns(limit = 5): SentCampaign[] {
     const at = dateAgo(d)
     at.setHours(10, 0)
     rows.push({
-      id: d,
+      daysAgo: d,
+      reportId: FIRST_REPORT_ID + d,
       name: CAMPAIGN_NAMES[rows.length % CAMPAIGN_NAMES.length]!,
-      status: 'Sent',
-      sentAt: liveDateTime(at),
-      sent: count(day.audience),
-      delivered: count(Math.round(day.delivered * part)),
-      opened: count(Math.round(day.opened * part)),
-      clicked: count(Math.round(day.clicked * part)),
-      revenue: cents(Math.round(day.revenue * 0.8 * 100) / 100),
+      at,
+      sent: day.audience,
+      delivered: Math.round(day.delivered * part),
+      opened: Math.round(day.opened * part),
+      clicked: Math.round(day.clicked * part),
+      revenue: Math.round(day.revenue * 0.8 * 100) / 100,
     })
   }
   return rows
 }
+
+export const recentCampaigns = (limit = 5): SentCampaign[] =>
+  sentCampaigns(limit).map((c) => ({
+    id: c.daysAgo,
+    reportId: c.reportId,
+    name: c.name,
+    status: 'Sent',
+    sentAt: liveDateTime(c.at),
+    sent: count(c.sent),
+    delivered: count(c.delivered),
+    opened: count(c.opened),
+    clicked: count(c.clicked),
+    revenue: cents(c.revenue),
+  }))
 
 /** The campaigns sent before today, by how many days ago they went out (their `id`). */
 let pastCampaigns: Map<number, SentCampaign> | null = null
