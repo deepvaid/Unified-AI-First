@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-email-usage-rest',
+    date: '2026-12-29',
+    title: 'Email Usage shows how many emails are left',
+    body: 'At /current, pointing at the grey part of the Email Usage ring on the Marketing dashboard picks it out and shows how many emails remain, as in the real app.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-add-widget-off',
     date: '2026-12-29',
     title: 'Add Widget is grey when there is nothing to add',

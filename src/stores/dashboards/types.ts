@@ -448,6 +448,8 @@ export interface DashboardGaugeData {
   centerCaption: string
   /** 'three-quarter' renders a 270° arc opening at the bottom (shadcn radial). */
   arc?: 'full' | 'three-quarter'
+  /** What the rest of the ring stands for; pointing at it shows this in the centre. */
+  rest?: { value: string; caption: string }
   footerStats?: DashboardStatPair[]
 }
 

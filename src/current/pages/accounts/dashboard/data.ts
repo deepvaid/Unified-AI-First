@@ -223,7 +223,7 @@ export function emailUsage(period: 'month' | 'annual') {
   const days = period === 'month' ? TODAY.getDate() : 365
   const used = emailTotal(Array.from({ length: days }, (_, d) => d), 'sent')
   const cap = period === 'month' ? 1_500_000 : 18_000_000
-  return { kind: 'gauge' as const, pct: (used / cap) * 100, centerValue: count(used), centerCaption: `of ${count(cap)} Emails` }
+  return { kind: 'gauge' as const, pct: (used / cap) * 100, centerValue: count(used), centerCaption: `of ${count(cap)} Emails`, rest: { value: count(cap - used), caption: 'Remaining' } }
 }
 
 export const deliverability = { kind: 'gauge' as const, pct: 90, centerValue: '9', centerCaption: '/ 10' }
