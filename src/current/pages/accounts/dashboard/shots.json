@@ -6,6 +6,9 @@
       "widget-menu": [
         "button[aria-label='Widget actions for Email Usage']"
       ],
+      "campaign-actions": [
+        "button[aria-label='Campaign actions for Holiday Gift Guide']"
+      ],
       "add-widget": [
         "button[aria-label='Widget actions for Email Usage']",
         "[role='menuitem']:has-text('Remove Widget')",
