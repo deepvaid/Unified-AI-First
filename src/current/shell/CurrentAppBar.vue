@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The live app's top bar (docs/current-app/specs/shell.md › Top bar), as a composition of MpHeader:
-// Find or Ask, Quick create, the notification centre, the DaVinci pill and the user menu. The account
-// button and Help are the new account menu's, and live's Settings gear is a row of the user menu.
+// Find or Ask, Quick create, the notification centre, the DaVinci pill and the user menu. Help is the new
+// account menu's, and live's Settings gear is a row of the user menu, where you also switch account.
 // Its parts wear the same classes as this app's AppBar (styles/_appbar-parts.scss), so the shell
 // skins dress both alike. Every link stays inside /current.
 import { computed, defineAsyncComponent, mergeProps, nextTick, ref, watch } from 'vue'
@@ -15,7 +15,6 @@ import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
 import PlgTrialChip from '@/components/plg/PlgTrialChip.vue'
 import { useTrialAccount } from '../kit/trialAccount'
-import CurrentAccountMenu from './CurrentAccountMenu.vue'
 import CurrentHelpMenu from './CurrentHelpMenu.vue'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
@@ -94,10 +93,7 @@ const assistantHover = ref(false)
 const dockOpen = defineModel<boolean>('dockOpen', { required: true })
 // The menu, where it is a drawer (a phone, an upright tablet).
 const mobileNav = useMobileNav()
-const { smAndDown, width } = useDisplay()
-// The account button is for a computer, as in the target app: from an iPad on its side down, the account
-// card in the user menu is where you switch.
-const roomForAccount = computed(() => width.value > 1180)
+const { smAndDown } = useDisplay()
 // Vuetify reserves the visible panel plus the right gutter on desktop only.
 const dockWidth = Number.parseInt(mp_layout_copilotWidth, 10) + Number.parseInt(mp_space_12, 10)
 const dockPanel = ref<HTMLElement | null>(null)
@@ -158,7 +154,6 @@ function askDaVinci() {
     <template #actions>
       <PlgTrialChip v-if="trialAccount" />
       <div class="appbar-utilities">
-        <CurrentAccountMenu v-if="roomForAccount" :account-id="accountId" />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
             <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
@@ -285,23 +280,6 @@ function askDaVinci() {
   --copilot-top: calc(var(--mp-layout-appbarHeight) + var(--mp-space-4));
   --copilot-w: min(var(--mp-layout-copilotWidth), 100vw - 2 * var(--mp-space-12));
   transition: transform var(--mp-motion-duration-slow) var(--mp-motion-easing-standard);
-}
-
-/* A full bar takes its room from the search first, then from the account's name. (Shrinking is shared by weight:
-   with a small one the name loses its last pixel, and shows an ellipsis, while the search still has room.) */
-@media (min-width: $mp-layout-tableColumnsLg + 1px) {
-  .current-bar .appbar-search-group {
-    flex-shrink: 99999;
-  }
-
-  .current-bar .appbar-utilities {
-    min-width: 0;
-  }
-
-  .current-bar .appbar-utilities :deep(.appbar-action-btn),
-  .current-bar .appbar-create-btn {
-    flex-shrink: 0;
-  }
 }
 
 /* The shared bar hides this entry point on small screens. Keep just the orb here. */

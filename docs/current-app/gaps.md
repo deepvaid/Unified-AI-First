@@ -88,9 +88,9 @@ For LiquidSky, the "Missing components" list is the one to read.
 ## Shell departures
 
 - The logo goes to the dashboard (live: not a link).
-- **The top bar has the new account menu**, ahead of live (the product owner's ask, 28 Dec 2026): the account
-  button, the "?" Help menu, and Settings in the user menu in place of the gear. What moved and what was left
-  out is in `specs/shell.md` › Deviations.
+- **The top bar has the new account menu**, ahead of live (the product owner's ask, 28 Dec 2026): the "?" Help
+  menu, and Settings in the user menu in place of the gear. What moved and what was left out is in
+  `specs/shell.md` › Deviations.
 - **The Dashboard is drawn in the target look** (the product owner's ask, 16 Dec 2026): phase one of
   the live dashboard. The left menu's Dashboard opens the account's dashboards (Marketing, Service,
   Commerce, Retail, those it subscribes to, from `src/current/kit/subscriptions.ts`) instead of going

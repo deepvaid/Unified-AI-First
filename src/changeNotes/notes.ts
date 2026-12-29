@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-one-account-switcher',
+    date: '2026-12-30',
+    title: 'One place to switch account in the current app',
+    body: 'At /current, you switch account in the menu under your initials, in every window size. The second switcher, in the top bar, is gone, as in the real app’s new look.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-subscriber-summary-info',
     date: '2026-12-29',
     title: 'Every figure in Subscriber Summary says what it counts',

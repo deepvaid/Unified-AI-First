@@ -83,8 +83,8 @@ none in the frame on these pages.
 ## Deviations
 The new account menu, ahead of live (product owner's ask, 28 Dec 2026, after leadership compared the app with
 the target: account button, Help and Settings under the profile). Its shape is the target app's
-(`MpAccountDropdown`, `MpHelpMenu`, `MpUserDropdown`); the parts are the replica's own, in `src/current/shell/`.
-- **Account button** (new, first of the bar's utilities): the name and number of the account you are in. It opens the accounts with a search by name or number. In windows wider than 1180; below that, Switch in the user menu. In a full bar the search gives way first, then the name.
+(`MpHelpMenu`, `MpUserDropdown`); the parts are the replica's own, in `src/current/shell/`.
+- **One account switcher:** Switch, on the account card in the user menu, at every width. The bar had the target's account button beside it from 28 to 30 Dec 2026; it came out at the product owner's word, agreed with the team: one switcher is enough. UAT's Marobase look has the one too.
 - **"?" Help** (new, between "+" and the bell): live's four help links moved here from the user menu (Support → Contact support, Maropost Galaxy → Help center, System Status, Roadmap), with Chat with us (a message only: live opens its chat bubble), Your support tickets (the same address as Contact support until support gives it its own) and Keyboard shortcuts. The target's What's new is left out: the replica has no such page.
 - **One line a row:** the rows of Quick create, Help, DaVinci and the user menu have a name and no second line or hint (product owner, 28 Dec 2026: they took too much space). The groups are as they were. The account card, the account list and Exit trial session keep theirs.
 - **Settings gear:** gone from the bar. Settings is All Settings in the user menu, and opens the same page with the rail beside it.

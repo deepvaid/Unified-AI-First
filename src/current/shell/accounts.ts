@@ -1,5 +1,5 @@
-// Who is signed in and the accounts they can switch to: read by the account button in the bar and by the
-// menu under the name, so the two say the same. Sample identity; the accounts are the live switcher's.
+// Who is signed in and the accounts they can switch to: read by the menu under the name and by the API keys
+// page, so the two say the same. Sample identity; the accounts are the live switcher's.
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { SAMPLE_USER } from '../kit/seed'
 import { useTrialAccount } from '../kit/trialAccount'
