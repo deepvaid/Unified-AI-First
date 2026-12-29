@@ -69,4 +69,5 @@ Right rail: card "Payment Status" (chip), "Fulfillment Status" (chip), "Total" (
 - Filters drawer: Cancel and Apply sit in the drawer's footer (live: right under the fields). The Payment Status, Fulfillment Status and Sales Channel lists were not opened live: they take Sales Orders' lists and this queue's own statuses (picked, packed, shipped).
 - Fulfillment Status chips use the design system's fulfillment colours (Picked amber, Packed blue; live grey).
 - Change Location: product thumbnails are a placeholder image mark; "Available Qty" is sample data; Save Changes moves the sample row to the chosen location.
+- Actions is pinned to the table's right edge (live since 29 Dec 2026, MCB-13116), and a customer's email breaks before its @ where the column is narrow, never inside a word. So all twelve columns fit beside the open side menu from a window of about 1,600px; in a narrower one the others scroll under Actions.
 - The detail page has its own spec: `fulfillment-detail.md`.

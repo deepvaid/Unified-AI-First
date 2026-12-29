@@ -47,7 +47,7 @@ const headers = [
   { title: 'Sales Channel', key: 'channel', sortable: false },
   { title: 'Total', key: 'total', sortable: false, align: 'end' as const },
   { title: 'Created At', key: 'createdAt' },
-  { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
+  { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const, fixed: 'end' as const },
 ]
 const sortBy = ref([{ key: 'createdAt', order: 'desc' as const }])
 
@@ -75,7 +75,8 @@ function moveTo(next: string) {
       <template #item.order="{ item }">
         <router-link class="mp-link" :to="c(`/orders/${item.order.row.id}`)">#{{ item.order.row.number }}</router-link>
       </template>
-      <template #item.customer="{ item }">{{ item.order.customer.email }}</template>
+      <!-- An email breaks before its @ when the column is narrow, so all twelve columns fit beside the side menu. -->
+      <template #item.customer="{ item }"><template v-for="(part, i) in item.order.customer.email.split('@')" :key="i"><template v-if="i"><wbr>@</template>{{ part }}</template></template>
       <template #item.status="{ item }"><MpStatusChip :status="item.status" type="fulfillment" size="sm" variant="outlined" /></template>
       <template #item.payment="{ item }"><MpStatusChip :status="item.order.row.payment" type="payment" size="sm" variant="outlined" /></template>
       <template #item.orderStatus="{ item }"><MpStatusChip :status="item.order.row.status" type="order" size="sm" variant="outlined" /></template>
