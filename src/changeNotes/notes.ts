@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-add-widget-off',
+    date: '2026-12-29',
+    title: 'Add Widget is grey when there is nothing to add',
+    body: 'At /current, Add Widget on the Marketing dashboard is off while every widget is on the dashboard, as in the real app. Remove a widget and it turns on again.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-sent-campaign-actions',
     date: '2026-12-29',
     title: 'A menu on each campaign in the current app’s Recent Sent Campaigns',

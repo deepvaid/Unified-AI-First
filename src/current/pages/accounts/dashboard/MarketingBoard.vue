@@ -42,15 +42,14 @@ const accountId = String(useRoute().params.accountId)
 /** The widgets on the dashboard, first to last. */
 const widgets = defineModel<MarketingWidget[]>('widgets', { required: true })
 
-/** Add Widget's list, as live: the widgets that are not on the dashboard, by name. */
-const addable = computed<SplitButtonItem[]>(() => {
-  const off = MARKETING_WIDGET_KEYS.filter((key) => !widgets.value.includes(key))
-  if (!off.length) return [{ key: '', title: 'Every widget is on your dashboard', subtitle: 'Remove one from its menu to add it here.', disabled: true }]
-  return off.map((key) => ({ key, title: TITLES[key], icon: 'plus' })).sort((a, b) => a.title.localeCompare(b.title))
-})
+/** Add Widget's list, as live: the widgets that are not on the dashboard, by name. With none left the button is off. */
+const addable = computed<SplitButtonItem[]>(() => MARKETING_WIDGET_KEYS
+  .filter((key) => !widgets.value.includes(key))
+  .map((key) => ({ key, title: TITLES[key], icon: 'plus' }))
+  .sort((a, b) => a.title.localeCompare(b.title)))
 /** As live, an added widget goes first. */
 function add(key: string) {
-  if (key in TITLES) widgets.value = [key as MarketingWidget, ...widgets.value]
+  widgets.value = [key as MarketingWidget, ...widgets.value]
 }
 function remove(key: MarketingWidget) {
   widgets.value = widgets.value.filter((widget) => widget !== key)
