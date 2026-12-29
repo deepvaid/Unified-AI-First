@@ -9,6 +9,7 @@ import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import CurrentAppBar from './CurrentAppBar.vue'
 import MerchShell from './MerchShell.vue'
+import PosShell from './PosShell.vue'
 import SettingsShell from './SettingsShell.vue'
 import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
@@ -101,6 +102,7 @@ onUnmounted(() => {
     <v-container fluid class="mp-main-shell">
       <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>
       <StoreShell v-else-if="shell === 'store'"><router-view /></StoreShell>
+      <PosShell v-else-if="shell === 'pos'"><router-view /></PosShell>
       <MerchShell v-else-if="shell === 'merch'"><router-view :key="pageKey" /></MerchShell>
       <!-- A Journey editor owns one working copy, even on a history change of just the id. -->
       <router-view v-else :key="route.path.includes('/journeys') ? route.fullPath : undefined" />

@@ -7,7 +7,6 @@ import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import CurPage from '../../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../../kit/CurTable.vue'
 import { cur } from '../../../../../../paths'
-import PosEditorShell from '../../PosEditorShell.vue'
 
 const route = useRoute()
 const posBase = `${String(route.params.accountId)}/pos/${String(route.params.posId)}`
@@ -25,25 +24,23 @@ const NONE: { id: number; name: string }[] = []
 </script>
 
 <template>
-  <PosEditorShell>
-    <CurPage title="Payments" eyebrow="Sales Channels · POS · Payments" :back-to="listPath">
-      <MpSectionHeader
-        title="Manual Payment Methods"
-        description="Payments made outside your online store. Orders paid manually must be approved before being fulfilled."
-        :heading-level="2"
-      >
-        <template #actions>
-          <v-btn color="primary" variant="flat" prepend-icon="plus" :to="newPath">Add Manual payment</v-btn>
-        </template>
-      </MpSectionHeader>
-      <CurTable
-        :headers="headers"
-        :items="NONE"
-        empty-text="No Manual Payments created yet!"
-        empty-description="There are no payment methods created yet. Once you add a payment method, it will appear here."
-        empty-icon="credit-card"
-        hide-default-footer
-      />
-    </CurPage>
-  </PosEditorShell>
+  <CurPage title="Payments" eyebrow="Sales Channels · POS · Payments" :back-to="listPath">
+    <MpSectionHeader
+      title="Manual Payment Methods"
+      description="Payments made outside your online store. Orders paid manually must be approved before being fulfilled."
+      :heading-level="2"
+    >
+      <template #actions>
+        <v-btn color="primary" variant="flat" prepend-icon="plus" :to="newPath">Add Manual payment</v-btn>
+      </template>
+    </MpSectionHeader>
+    <CurTable
+      :headers="headers"
+      :items="NONE"
+      empty-text="No Manual Payments created yet!"
+      empty-description="There are no payment methods created yet. Once you add a payment method, it will appear here."
+      empty-icon="credit-card"
+      hide-default-footer
+    />
+  </CurPage>
 </template>

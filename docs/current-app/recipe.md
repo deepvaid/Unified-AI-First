@@ -53,7 +53,8 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   look too (17 Dec 2026). `routes.ts` gives a screen its frame by address (`meta.currentShell`):
   `shell/SettingsShell.vue` puts live's settings menu beside every settings page (an item is a line
   in `accounts/settings/data.ts`; `nav/settingsRail.ts` maps addresses to items),
-  `shell/StoreShell.vue` a store's menu beside its pages, and the builder has the frame to itself.
+  `shell/StoreShell.vue` a store's menu beside its pages, `shell/PosShell.vue` a POS channel's beside
+  its own, and the builder has the frame to itself.
   Write such a page as any other: `CurPage` sees the rail and drops the eyebrow and back link from a
   section's own page. A wizard is `MpWizardShell` + `MpWizardStepCard` with live's buttons in its foot
   (`accounts/campaigns/new/email/`); confirm a draft in its caption, since a toast covers the buttons.

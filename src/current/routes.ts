@@ -16,12 +16,13 @@ import type { NavGroup } from '@/navigation/appMenu'
  * yet", and so does any other address under /current. Adding a screen never means editing this file.
  *
  * A screen is drawn inside one of the target app's shells by its address: a Settings page beside the
- * Settings rail, a web store's page beside that store's rail, its theme builder in the frame alone, a
- * store's Merchandising page beside that store's Merchandising rail.
+ * Settings rail, a web store's page beside that store's rail, a POS channel's beside that channel's,
+ * a store's theme builder in the frame alone, a store's Merchandising page beside that store's
+ * Merchandising rail.
  * Each route is named `cur:<path>`, which is how a rail knows the page it is on.
  */
 
-export type CurrentShell = 'settings' | 'store' | 'builder' | 'merch'
+export type CurrentShell = 'settings' | 'store' | 'pos' | 'builder' | 'merch'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -92,6 +93,7 @@ const STORE_SCREENS: [path: string, title: string][] = [
 const built = new Map(Object.entries(pages).map(([file, load]) => [routePathOf(file), load]))
 const known = menuScreens(buildCurrentMenu(':accountId').groups)
 const STORE_ROOT = 'commerce/:accountId/stores/:storeId'
+const POS_ROOT = 'commerce/:accountId/pos/:posId'
 const MERCH_ROOT = 'merchandise/:accountId/stores/:storeId'
 const storeScreens = STORE_SCREENS.map(([path, title]): [string, string] => [`${STORE_ROOT}/${path}`, title])
 for (const [path, title] of [...OTHER_SCREENS, ...SETTINGS_PATHS, ...storeScreens]) if (!known.has(path)) known.set(path, title)
@@ -101,6 +103,7 @@ function shellOf(path: string): CurrentShell | undefined {
   // A chatbot's builder has the frame to itself too.
   if (path === 'accounts/:accountId/chatbot/:id') return 'builder'
   if (path.startsWith(`${STORE_ROOT}/`)) return 'store'
+  if (path.startsWith(`${POS_ROOT}/`)) return 'pos'
   if (path.startsWith(`${MERCH_ROOT}/`)) return 'merch'
   return isSettingsPath(path) ? 'settings' : undefined
 }

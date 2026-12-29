@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-pos-channel-menu',
+    date: '2026-12-29',
+    title: 'A POS channel has the same menu as a web store',
+    body: 'At /current, open the POS sales channel: its menu now fills the side of the page, marks the page you are on and has a way back to Sales Channels, as a web store’s menu does.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-subscriber-summary-info',
     date: '2026-12-29',
     title: 'Every figure in Subscriber Summary says what it counts',

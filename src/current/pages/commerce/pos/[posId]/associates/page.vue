@@ -12,7 +12,6 @@ import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
 import { liveDateTime } from '../../../../../kit/seed'
 import { cur } from '../../../../../paths'
-import PosEditorShell from '../PosEditorShell.vue'
 import { associateRows, type AssociateRow } from './data'
 
 const route = useRoute()
@@ -39,36 +38,34 @@ const headers = [
 </script>
 
 <template>
-  <PosEditorShell>
-    <CurPage
-      title="Associates"
-      eyebrow="Sales Channels · POS · Associates"
-      subtitle="Control which associates are available in which sales channels"
-      :back-to="listPath"
-    >
-      <template #actions>
-        <v-btn color="primary" variant="flat" @click="openDrawer('new')">New Associate</v-btn>
-      </template>
+  <CurPage
+    title="Associates"
+    eyebrow="Sales Channels · POS · Associates"
+    subtitle="Control which associates are available in which sales channels"
+    :back-to="listPath"
+  >
+    <template #actions>
+      <v-btn color="primary" variant="flat" @click="openDrawer('new')">New Associate</v-btn>
+    </template>
 
-      <CurTable :headers="headers" :items="associateRows" title="All associates">
-        <template #item.name="{ item }">
-          <a v-if="item.name" class="mp-link" href="#" @click.prevent="openDrawer('edit', item)">{{ item.name }}</a>
-        </template>
-        <template #item.role><MpStatusChip status="Sales Associate" type="general" size="sm" variant="outlined" /></template>
-        <template #item.active="{ item }">
-          <MpStatusChip :status="item.active ? 'Active' : 'Inactive'" size="sm" variant="outlined" />
-        </template>
-        <template #item.created="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.created)) }}</span></template>
-        <template #item.updated="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.updated)) }}</span></template>
-        <template #item.actions="{ item }">
-          <div class="d-flex justify-end">
-            <MpRowActionsMenu ariaLabel="Associate actions" :itemLabel="item.name || 'associate'">
-              <MpMenuItem title="Edit" icon="pencil" @click="openDrawer('edit', item)" />
-            </MpRowActionsMenu>
-          </div>
-        </template>
-      </CurTable>
-    </CurPage>
-    <AssociateDrawer v-model="drawerOpen" :mode="drawer ?? 'new'" :name="picked?.name" :active="picked?.active" />
-  </PosEditorShell>
+    <CurTable :headers="headers" :items="associateRows" title="All associates">
+      <template #item.name="{ item }">
+        <a v-if="item.name" class="mp-link" href="#" @click.prevent="openDrawer('edit', item)">{{ item.name }}</a>
+      </template>
+      <template #item.role><MpStatusChip status="Sales Associate" type="general" size="sm" variant="outlined" /></template>
+      <template #item.active="{ item }">
+        <MpStatusChip :status="item.active ? 'Active' : 'Inactive'" size="sm" variant="outlined" />
+      </template>
+      <template #item.created="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.created)) }}</span></template>
+      <template #item.updated="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.updated)) }}</span></template>
+      <template #item.actions="{ item }">
+        <div class="d-flex justify-end">
+          <MpRowActionsMenu ariaLabel="Associate actions" :itemLabel="item.name || 'associate'">
+            <MpMenuItem title="Edit" icon="pencil" @click="openDrawer('edit', item)" />
+          </MpRowActionsMenu>
+        </div>
+      </template>
+    </CurTable>
+  </CurPage>
+  <AssociateDrawer v-model="drawerOpen" :mode="drawer ?? 'new'" :name="picked?.name" :active="picked?.active" />
 </template>

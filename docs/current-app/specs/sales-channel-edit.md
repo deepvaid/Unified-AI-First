@@ -45,7 +45,7 @@ See the tabs above; screenshots named per control.
 - Save greys out while a dropdown is open on General.
 
 ## Deviations
-- Left menu does not swap to the store menu (shell is shared); the in-content rail is `MpSectionRail`, light in both themes rather than live's dark panel, with the switcher as its identity menu.
+- Left menu does not swap to the store menu (shell is shared); live's dark panel is `MpSectionRail` in `shell/PosShell.vue`, as a web store's pages have it (`shell/StoreShell.vue`): it fills the page's height, marks the page you are on, has the switcher as its identity menu and "Switch to main" back to Sales Channels. A page beside it drops the trail and the back link.
 - Location options are shown without live's brief "Loading…"; Save does not grey while a list is open.
 - Associates: the name link and Edit open the "Edit Associate" drawer and New Associate opens the "Create Associate" drawer, over the list (`pos-associate-edit.md`, `pos-associate-new.md`). Pages 1-4 of 34 rows are sample data.
 - New Manual Payment Method: the (i) marks beside bank fields and the rich-text toolbar's exact tools follow the Retail Payments build (`MpRichTextArea`).
