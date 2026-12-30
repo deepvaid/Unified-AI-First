@@ -28,6 +28,9 @@ Top to bottom. Item text is sentence case, not painted uppercase. Each item = ou
 Commerce links. The shell keeps the originating account on these ID-less pages for the visit.
 The earlier account retains the menu above plus the owner's 17 Dec Chatbots mount.
 
+**30 Dec:** with access to a Neto store, live has "Neto" → `/neto/dashboard` (`neto.md`) between Service and DaVinci AI,
+with a divider on each side.
+
 Groups with a flyout show a small chevron (›) at the right on hover. No inline accordion exists in the expanded state: every group opens a flyout.
 
 ### How groups open (expanded)

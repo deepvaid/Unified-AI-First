@@ -33,8 +33,8 @@ const { account: trialAccount, setup } = provideTrialAccount(accountId)
 const menu = computed(() => {
   const live = buildCurrentMenu(accountId.value)
   if (!trialAccount.value) return live
-  // It has one dashboard: the row is a plain link to it.
-  const groups = live.groups.map((group) => (group.id === 'dashboard' ? { ...group, items: [] } : group))
+  // It has one dashboard: the row is a plain link to it. It has no Neto store.
+  const groups = live.groups.filter((group) => group.id !== 'neto').map((group) => (group.id === 'dashboard' ? { ...group, items: [] } : group))
   return { ...live, groups, progress: live.progress && setup.value ? { ...live.progress, ...setup.value } : undefined }
 })
 

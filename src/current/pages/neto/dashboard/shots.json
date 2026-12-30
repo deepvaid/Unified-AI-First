@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "neto",
+    "path": "/current/neto/dashboard",
+    "states": {
+      "list-view": [
+        "button[aria-label='List view']"
+      ]
+    }
+  }
+]

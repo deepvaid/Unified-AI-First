@@ -50,7 +50,7 @@ const FORBIDDEN_IMPORTS = [
 ]
 // The one file that reads the target's account, plan and setup stores, for an account someone signed up for.
 const TRIAL_ACCOUNT = 'src/current/kit/trialAccount.ts'
-const LIVE_ROOT = /(['"`])\/(accounts|commerce|service|merchandise|davinci|preview)\//g
+const LIVE_ROOT = /(['"`])\/(accounts|commerce|service|merchandise|neto|davinci|preview)\//g
 // Where the live addresses are written down: the prefix itself and the menu, which builds them.
 const ADDRESS_BOOK = new Set(['src/current/paths.ts', 'src/current/nav/currentMenu.ts'])
 const NAMED_ROUTE = /(?::to="\{\s*name\s*:|push\(\{\s*name\s*:)/
