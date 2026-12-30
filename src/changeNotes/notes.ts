@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-neto-stores',
+    date: '2026-12-30',
+    title: 'Neto has its store page in the current app',
+    body: 'At /current, the side menu has Neto, as in the real app. It opens a list of the Neto stores you can log in to, with the same grid, list and search as the Merchandising store page.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-retail-dashboard-wording',
     date: '2026-12-30',
     title: 'The Retail dashboard says which store and day it shows',

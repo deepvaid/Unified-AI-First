@@ -174,6 +174,8 @@ export function buildCurrentMenu(accountId: string): SidebarMenu {
       ],
     },
     { title: 'Service', icon: 'headset', dividerAfter: true, items: [{ title: 'Tickets', route: s('/tickets') }] },
+    // Live shows it to someone with access to a Neto store (read 30 Dec 2026): it opens the store selection.
+    { id: 'neto', title: 'Neto', icon: 'shopping-bag', singleRoute: cur('/neto/dashboard'), dividerAfter: true, items: [] },
     {
       title: 'DaVinci AI', icon: 'sparkles', badge: 'NEW',
       items: hasAssistantMenu ? [
