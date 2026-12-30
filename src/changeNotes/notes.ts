@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-retail-dashboard-wording',
+    date: '2026-12-30',
+    title: 'The Retail dashboard says which store and day it shows',
+    body: 'At /current, choosing a location on the Retail dashboard now names it on the cards and under the title, and an earlier day no longer says “today”, as in the real app.',
+    area: 'Platform',
+  },
+  {
     id: 'current-app-one-account-switcher',
     date: '2026-12-30',
     title: 'One place to switch account in the current app',

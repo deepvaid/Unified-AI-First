@@ -9,7 +9,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
 import DashCard from './DashCard.vue'
 import DashboardFrame from './DashboardFrame.vue'
-import { LOCATIONS, REGISTER_COUNT, TODAY, dMonYyyy, retailDay } from './data'
+import { LOCATIONS, TODAY, dMonYyyy, daysAgoOf, retailDay } from './data'
 
 const date = ref<Date>(TODAY)
 const draft = ref<Date>(TODAY)
@@ -23,20 +23,26 @@ function apply() {
 }
 
 const location = ref('all')
-const LOCATION_ITEMS = [{ title: 'All Locations', value: 'all' }, ...LOCATIONS.map((l) => ({ title: l.name, value: l.id }))]
-const locationTitle = computed(() => (location.value === 'all' ? 'All locations' : LOCATION_ITEMS.find((l) => l.value === location.value)?.title ?? ''))
+const LOCATION_ITEMS = [{ title: 'All locations', value: 'all' }, ...LOCATIONS.map((l) => ({ title: l.name, value: l.id }))]
+const locationTitle = computed(() => LOCATION_ITEMS.find((l) => l.value === location.value)?.title ?? '')
 
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
+// The cards say which location and day they count, in the live app's words: "Sales today" is "Sales" on an earlier day.
 const day = computed(() => retailDay(date.value, location.value))
+const isToday = computed(() => daysAgoOf(date.value) === 0)
+const allLocations = computed(() => location.value === 'all')
+const registersLine = computed(() => `${plural(day.value.registers, 'connected register')} ${allLocations.value ? 'across all locations' : `at ${locationTitle.value}`}.`)
 const cards = computed(() => [
-  { label: 'Sales today', period: 'All locations', icon: 'chart-column', color: 'success', value: day.value.sales, trend: `${day.value.salesCount} sales today` },
-  { label: 'Transactions', period: 'Completed today', icon: 'receipt', color: 'info', value: String(day.value.transactions), trend: `${day.value.returns} returns` },
+  { label: isToday.value ? 'Sales today' : 'Sales', period: locationTitle.value, icon: 'chart-column', color: 'success', value: day.value.sales, trend: `${plural(day.value.salesCount, 'sale')}${isToday.value ? ' today' : ''}` },
+  { label: 'Transactions', period: isToday.value ? 'Completed today' : 'Completed that day', icon: 'receipt', color: 'info', value: String(day.value.transactions), trend: plural(day.value.returns, 'return') },
   { label: 'Average basket', period: 'Per sale', icon: 'shopping-basket', color: 'warning', value: day.value.basket, trend: `${day.value.refundPerBasket} avg refund per basket` },
-  { label: 'Connected registers', period: 'Across all locations', icon: 'wifi', color: 'analytics', value: String(day.value.registers), trend: `${day.value.locations} linked locations` },
+  { label: 'Connected registers', period: allLocations.value ? 'Across all locations' : 'Assigned to this location', icon: 'wifi', color: 'analytics', value: String(day.value.registers), subStat: allLocations.value ? plural(day.value.locations, 'linked location') : '1 selected location' },
 ])
 </script>
 
 <template>
-  <DashboardFrame :subtitle="`${REGISTER_COUNT} connected registers across all locations.`">
+  <DashboardFrame :subtitle="registersLine">
     <template #filters>
       <v-menu v-model="dateOpen" :close-on-content-click="false" location="bottom start">
         <template #activator="{ props: activator }">
@@ -80,12 +86,13 @@ const cards = computed(() => [
           :color="card.color"
           :value="card.value"
           :trend="card.trend"
+          :sub-stat="card.subStat"
         />
       </v-col>
 
       <v-col cols="12">
         <DashCard title="Quick actions" subtitle="Jump to common tasks">
-          <v-row>
+          <v-row class="mt-0">
             <v-col cols="12" md="6">
               <MpOptionCard title="View transactions" description="Search and refund POS sales" icon="list" />
             </v-col>

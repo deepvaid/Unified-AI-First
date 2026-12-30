@@ -556,7 +556,6 @@ const LOCATION_NAMES: Record<string, string> = {
 }
 
 export const LOCATIONS = STORES.map((store) => ({ id: store.id, name: LOCATION_NAMES[store.id] ?? store.id })).sort((a, b) => a.name.localeCompare(b.name))
-export const REGISTER_COUNT = sum(STORES.map((store) => store.registers.length))
 
 /** The four Retail stat cards for one day and one location ('all' for every location). */
 export function retailDay(date: Date, locationId: string) {
