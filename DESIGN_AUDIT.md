@@ -6265,15 +6265,37 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
   listing uses the field too.
 - [x] `useOpenRecord` (`src/composables/`): a record shown in a drawer and named by `?open=`. `MpDrawerWrapper` closes itself on every change
   of address, so a page that puts the open record in the address has to open it after that change, not with it. `useNewForm`, beside it,
-  opens a page's form for `?new=1` (the search, a step on Home).
+  opens a page's form for `?new=1` (the search, a step on Home), and `useFindInList` shows one record in a list for `?find=`; both take their
+  word out of the address again. A second record chosen while one is open opens too: the drawer closing itself used to clear it.
 - [x] The portal's bar has a search and a bell. For them `MpSearchBar` takes `panelWidth` and an `#empty` slot, and points a screen reader at no
   row when there is none; `MpNotificationsMenu` takes `feed`. Without them each is as before. `NavGroup.exact` marks a menu row as the current
   page on its own page only: every page of the portal said "Home, current page" to a screen reader.
 - [x] `useQuickFilter` (`src/composables/`): what a list needs for the quick filter of `MpDataTableToolbar`. Maropost's lists of partners,
   submissions and accounts use it.
+- [x] Reviewed by four people, each finding checked by another, and fixed: the bell told an agency nothing about its profile, one opened
+  review marked another as read, Maropost's search showed partners' drafts, a second Enter in the search opened a form, sorting Maropost's
+  accounts doubled rows, and names with "&" were not found by "and". `tests/partners/bar.test.ts` now fails on each of them.
+- [x] `useKeepClickedField` (`src/composables/`), in the portal's frame and its public forms: Vuetify 3.12 gives the focus back to a list
+  (`v-select`, `v-autocomplete`, `v-combobox`) once its menu has closed, also when the person has clicked on another field by then. What they
+  typed next went to the list.
+- [ ] Known: the same in the rest of the app, wherever a list stands beside other fields. The composable in App.vue would cure it.
+- [x] A page's current row in the menu (`NavGroup.exact`) stays marked with a slash or a query in the address; `MpSearchBar` closes on Tab
+  when it found nothing; a page of the portal or `/current` that loads itself afresh draws nothing before that, and is dark from the start.
+- [x] The links to the portal's sides moved from the user menu to an icon of their own, and the partner is switched as an account is in the
+  app: `_account-pill.scss` and `account/SwitchList` came out of `MpAccountDropdown` and `AccountSwitchList`, which look as before.
 - [x] The partner portal waits for its first page before it is drawn (`src/main.ts`), as `/current` does: every address of it showed the
   merchant's menu for a moment. A first page that cannot load mounts the app too, so the message about it shows; `/current` was blank then.
 - [ ] Known: the letters in the app's own "+" menu (AppBar, CurrentAppBar) do nothing until the focus is inside the menu.
+- [x] Compared with other partner programmes, app stores and to-do lists, then clicked through as an agency, an app maker, Maropost and by
+  keyboard on a phone: what each found is fixed. The ones that cost work or money: Home's month of earnings opened once and never again; a
+  reply or a listing was lost by leaving the page; a plan could cost less than nothing; a live app could be saved without its description;
+  one kept record that no longer fits threw away all the others (`usableBook` in `src/partners/storage.ts` keeps them now).
+- [x] `PartnerSaveBar`: a long form's Save and Discard at the foot of the window. The portal's frame clips its corners with `overflow: clip`,
+  not `hidden`, as nothing sticks inside `hidden`. The app's own `.mp-content-frame` still hides.
+- [x] The tier sets what a partner earns (`src/partners/rates.ts`), and Maropost raises a partner that has what the next one takes.
+- [x] Today's portal or the future one is the tab's own choice (`settle()` in `PartnerLayout.vue`). Kept for the browser, a link to one of
+  them switched the other in the next tab, and Back from today's portal stayed in it. Each step in the history keeps the view it was seen in.
+- [x] "Skip to main content" (App.vue) lies over the bar, where it can be read, and leads past the portal's own menu and bar.
 - [x] Audit and redesign of the key pages (home, my apps, one app, referrals, app store, directory, overview, app pipeline): tasks in three
   groups, figures as one short card on a phone (`PartnerFigures`), what is next for every app, late items said in words and colour, apps told
   apart by their drawing, a live app opening on its stores and reviews.
