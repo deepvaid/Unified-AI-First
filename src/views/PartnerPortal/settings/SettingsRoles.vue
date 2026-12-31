@@ -2,7 +2,7 @@
 // What the partner's own people can do: a super admin does everything, and a role opens the parts it is given.
 import { computed, ref } from 'vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -74,7 +74,7 @@ function ask(role: PartnerRole) {
       </template>
     </MpListRow>
 
-    <MpDrawerWrapper v-model="drawer" :guarded="dirty" size="lg" :title="form.id ? `Edit ${form.name}` : 'Add a role'">
+    <PartnerFormDrawer v-model="drawer" :typed="dirty" size="lg" :title="form.id ? `Edit ${form.name}` : 'Add a role'">
       <v-text-field v-model="form.name" label="Name *" placeholder="Support" :error-messages="problems.name" />
       <v-text-field v-model="form.description" label="What is it for?" placeholder="Answers reviews and follows referrals" />
       <div>
@@ -94,11 +94,11 @@ function ask(role: PartnerRole) {
           </table>
         </div>
       </div>
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+      <template #footer="{ cancel }">
+        <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="save">Save role</v-btn>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
     <MpConfirmDialog v-model="asking" :title="`Delete the role ${leaving?.name}?`" message="Nobody has it at the moment." confirm-label="Delete" danger @confirm="leaving && office.deleteRole(leaving.id)" />
   </v-card>
 </template>

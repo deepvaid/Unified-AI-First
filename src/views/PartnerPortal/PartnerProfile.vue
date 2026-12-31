@@ -22,7 +22,7 @@ import { PRODUCT_IMAGE_TYPES, prepareProductImage } from '@/components/products/
 import { useCopyText } from '@/composables/useCopyText'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
-import { slugOf } from '@/partners/model'
+import { hasUnsentReply, slugOf } from '@/partners/model'
 import type { ProfileFields } from '@/partners/profile'
 import {
   COUNTRIES, INDUSTRIES, LANGUAGES, MAROPOST_PRODUCTS, PROFILE_SUMMARY_MAX, SERVICES, blankFields, canSubmitProfile, hasNewVersion, newProfile, inDirectory, profileGaps,
@@ -79,8 +79,9 @@ function save() {
   toast.success('Changes saved.')
 }
 const discard = () => { form.value = copyOf(profile.value.fields) }
-/** A reply to a review is being written. */
-const replying = ref(false)
+/** Replies to reviews that are being written, by review. */
+const replies = ref<Record<string, string>>({})
+const replying = computed(() => hasUnsentReply(profile.value.reviews, replies.value))
 const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => dirty.value || replying.value), { beforeUnload: true })
 
 const asking = ref(false)
@@ -213,7 +214,7 @@ const LISTS = [
 
     <div v-else class="pp-reviews">
       <MpWidgetCard title="Reviews">
-        <PartnerReviews :reviews="profile.reviews" :subject="portal.company.name" @reply="portal.replyOnProfile" @typing="replying = $event">
+        <PartnerReviews v-model:drafts="replies" :reviews="profile.reviews" :subject="portal.company.name" @reply="portal.replyOnProfile">
           <template v-if="!profile.reviews.length && inDirectory(profile)" #action>
             <v-btn variant="outlined" prepend-icon="copy" class="text-none" @click="copyPage">Copy the link to your page</v-btn>
           </template>

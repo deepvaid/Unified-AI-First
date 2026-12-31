@@ -43,6 +43,7 @@ export const pagesFor = (company: PartnerCompany, todayOnly = false): PartnerPag
 
 export const partnerMenu = (company: PartnerCompany, todayOnly = false): SidebarMenu => ({
   homeRoute: PORTAL_HOME,
+  namesFit: true,
   groups: pagesFor(company, todayOnly).map((page, index, pages) => ({
     title: page.title,
     icon: page.icon,
@@ -61,6 +62,7 @@ export const adminMenu = (waiting: Record<string, number>): SidebarMenu => {
   const page = (title: string, icon: string, path = '', count = 0) => ({ title, icon, singleRoute: `${ADMIN_HOME}${path}`, exact: !path, items: [], ...(count && { badge: String(count) }) })
   return {
     homeRoute: ADMIN_HOME,
+    namesFit: true,
     groups: [
       page('Overview', 'house'),
       page('Partners', 'users', '/partners', waiting.partners),

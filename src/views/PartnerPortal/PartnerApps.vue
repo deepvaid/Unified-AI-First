@@ -5,7 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -183,17 +183,17 @@ function deleteDraft() {
     </v-card>
     <p v-if="revenue.size" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'apps') }}</p>
 
-    <MpDrawerWrapper v-model="adding" :guarded="typed" title="Add app" subtitle="You can change all of this later">
+    <PartnerFormDrawer v-model="adding" :typed="typed" title="Add app" subtitle="You can change all of this later">
       <MpFormGrid>
         <v-text-field ref="nameField" v-model="form.name" label="Name *" placeholder="Slotwise Delivery" :error-messages="nameProblem" @keydown.enter="add" />
         <v-select :model-value="form.category || null" label="Category" placeholder="Choose" :items="APP_CATEGORIES" @update:model-value="(category: string) => { form.category = category }" />
         <v-text-field v-model="form.summary" label="One-line summary" placeholder="Let shoppers pick a delivery day and time" :maxlength="SUMMARY_MAX" :counter="SUMMARY_MAX" />
       </MpFormGrid>
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="adding = false">Cancel</v-btn>
+      <template #footer="{ cancel }">
+        <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="add">Add app</v-btn>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
 
     <MpConfirmDialog
       v-model="confirmDelete"

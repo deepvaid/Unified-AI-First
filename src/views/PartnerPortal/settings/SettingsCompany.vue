@@ -2,7 +2,7 @@
 // The company's details, and whether Maropost can pay it: the tax number and the bank account sit with the address, as
 // a payout needs all of them.
 import { computed, ref } from 'vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
@@ -67,7 +67,7 @@ function save() {
       <p class="text-caption text-medium-emphasis mt-4 mb-0">Maropost sets the partner type{{ portal.todayOnly ? '' : ' and the tier' }}. Ask the partner team to change {{ portal.todayOnly ? 'it' : 'them' }}.</p>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :guarded="dirty" title="Company details">
+    <PartnerFormDrawer v-model="drawer" :typed="dirty" title="Company details">
       <MpFormGrid>
         <v-text-field v-model="form.legalName" label="Legal name *" placeholder="Harbour Studio Ltd" :error-messages="problems.legalName" />
         <v-text-field v-model="form.website" label="Website *" placeholder="harbourstudio.com" :error-messages="problems.website" />
@@ -80,11 +80,11 @@ function save() {
         <v-text-field v-model="form.taxNumber" label="Tax number" placeholder="84127 0193 RT0001" />
         <v-text-field v-model="form.bankEnding" label="Bank account, last four digits" placeholder="4417" maxlength="4" inputmode="numeric" hint="This is a sample: never type a full account number here" persistent-hint :error-messages="problems.bankEnding" />
       </MpFormGrid>
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+      <template #footer="{ cancel }">
+        <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="save">Save</v-btn>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
   </div>
 </template>
 

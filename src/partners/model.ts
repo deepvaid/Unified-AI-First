@@ -60,6 +60,10 @@ export interface PartnerReview {
   reply?: { text: string; date: string }
 }
 
+/** A reply is being written that differs from the one that is there. `drafts` are by review. */
+export const hasUnsentReply = (reviews: readonly PartnerReview[], drafts: Readonly<Record<string, string>>): boolean =>
+  reviews.some(({ id, reply }) => id in drafts && drafts[id]!.trim() !== (reply?.text ?? ''))
+
 /** The average to one decimal and how many reviews it is from; null when there are none. */
 export function ratingOf(reviews: readonly PartnerReview[]): { average: number; count: number } | null {
   if (!reviews.length) return null

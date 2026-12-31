@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -192,16 +193,16 @@ const canInviteAgain = (account: SandboxAccount) => account.transfer.status === 
       </template>
     </MpDrawerWrapper>
 
-    <MpDrawerWrapper v-model="creating" :guarded="dirty" title="Create a sandbox account" subtitle="Everything in it works, but nothing is sold for real">
+    <PartnerFormDrawer v-model="creating" :typed="dirty" title="Create a sandbox account" subtitle="Everything in it works, but nothing is sold for real">
       <v-text-field v-model="form.name" label="Name *" placeholder="Harbour Lane Books" hint="The merchant sees this name when you hand it over" persistent-hint :error-messages="problems.name" @keydown.enter="create" />
       <v-select :model-value="form.country || null" :items="COUNTRIES" label="Country *" placeholder="Choose" :error-messages="problems.country" @update:model-value="form.country = $event ?? ''" />
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="creating = false">Cancel</v-btn>
+      <template #footer="{ cancel }">
+        <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="create">Create account</v-btn>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
 
-    <MpDialog v-model="handOpen" size="sm" :title="`Hand over ${handed?.name}`" subtitle="It stays yours until the merchant has paid">
+    <MpDialog v-model="handOpen" :persistent="!!email.trim()" size="sm" :title="`Hand over ${handed?.name}`" subtitle="It stays yours until the merchant has paid">
       <v-text-field v-model="email" type="email" label="Merchant’s email *" placeholder="maya@harbourlanebooks.com" autofocus :error-messages="emailTried && !isEmail(email) ? 'Enter a full email address.' : ''" @keydown.enter="handOver" />
       <template #footer>
         <v-btn variant="text" class="text-none" @click="handing = null">Cancel</v-btn>

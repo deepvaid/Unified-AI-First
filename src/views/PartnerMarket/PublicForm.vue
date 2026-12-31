@@ -2,14 +2,16 @@
 // The frame of a form anybody can fill in: Maropost's name, one card, and what happens next once it is sent.
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import { useKeepClickedField } from '@/composables/useKeepClickedField'
+import { setPageTitle } from '@/composables/usePageTitle'
 
-defineProps<{
+const props = defineProps<{
   title: string
   subtitle: string
   /** Set once the form is sent: the card says so in place of the fields. */
   done?: { title: string; text: string } | null
 }>()
 
+setPageTitle(props.title)
 useKeepClickedField()
 </script>
 
