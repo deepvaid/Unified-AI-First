@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-portal',
+    date: '2026-12-31',
+    title: 'The partner portal, from every side',
+    body: 'At /partners, app partners, agencies and Trusted Advisors run their apps, themes, referrals, sandbox accounts, team and payouts, with a help chat that knows their own records. Merchants get an app store (/apps) and an agency directory (/agencies) that understands a sentence. Maropost reviews and follows it all at /partner-admin. What one side does, the others see. The menu under your initials moves between them, and can show only what today’s portal has.',
+    area: 'Platform',
+    to: { name: 'PartnerHome' },
+  },
+  {
     id: 'current-app-neto-stores',
     date: '2026-12-30',
     title: 'Neto has its store page in the current app',

@@ -1,0 +1,132 @@
+# Partner portal
+
+Where companies that build on Maropost, or bring it customers, do their work with Maropost; where merchants find
+their apps and agencies; and where Maropost reviews and follows all of it. It has its own addresses, menus and top
+bars, outside any merchant account.
+
+Source: Jira MEI-581; MEI-513 with MEI-514 and MEI-518 for the agency profile; and today's portal, looked through
+page by page.
+
+**One link holds both.** `/partners` is the future portal. It includes everything today's portal does for a partner,
+drawn in this design system, and what MEI-581 adds. **Show: Today's pages** in the menu under your initials (or
+`/partners?view=today`) leaves out what is new, so the two can be compared, or built one after the other.
+
+## What is built
+
+### The partner's side
+
+| Page | Address | Today's portal | What it does |
+|---|---|---|---|
+| Home | `/partners` | Redrawn | What to do next, what was earned, the tier, latest activity; first steps for someone new |
+| My apps, App | `/partners/apps` | New | Every app with its ID, status and what is next; listing with a live preview, keys and store data, review progress, stores and reviews |
+| Themes, Theme | `/partners/themes` | Redrawn | Send in a ZIP file, follow the review, put it in the theme store, send a new version |
+| Agency profile | `/partners/profile` | New | Write, preview, send for approval, answer reviews; what a project costs and the stores built |
+| Referrals | `/partners/referrals` | Redrawn | Refer a customer, share a link, a link for each campaign, how far each customer got and what it earns |
+| Earnings | `/partners/earnings` | New | App revenue and commission by month, statements and payouts |
+| Sandbox accounts | `/partners/accounts` | Redrawn | Create accounts to build in, hand a finished one over to its merchant |
+| Team | `/partners/team` | Redrawn | Invite people, choose what each can do |
+| Settings | `/partners/settings` | Redrawn | Company details and what a payout needs, documents, roles, the agreement |
+| Developer docs | `/partners/docs` | Redrawn | Guides and APIs, what a theme file holds |
+| Help | in the top bar | New | A chat that answers from the partner's own records, and hands over to a person |
+
+### Public
+
+| Page | Address | Today's portal | What it does |
+|---|---|---|---|
+| App store, App | `/apps` | New | Live apps by category, search, sort; an app's listing, plans, store data and reviews; install |
+| Your apps | `/your-apps` | New | What the store has, and what its apps add to the Maropost bill |
+| Agency directory, Agency | `/agencies` | New | A search that understands a sentence, filters, tiers, prices, work and reviews |
+| Get started | `/get-started?ref=` | Redrawn | The form behind a partner's referral link |
+| Become a partner | `/become-a-partner` | Redrawn | The application |
+
+### Maropost's side
+
+| Page | Address | Today's portal | What it does |
+|---|---|---|---|
+| Overview | `/partner-admin` | New | What waits and for how long, the app funnel and the customer funnel, the month's money |
+| Partners | `/partner-admin/partners` | Redrawn | Every partner, its tier set by hand, and who applied |
+| Apps, App review | `/partner-admin/apps` | New | The pipeline from sent to live, the review agent's checks, approve or ask for changes |
+| Themes | `/partner-admin/themes` | Redrawn | Try, approve, ask for changes, refuse |
+| Agency profiles | `/partner-admin/profiles` | New | Read, with what changed; approve, ask, refuse, take out of the directory |
+| Submissions | `/partner-admin/submissions` | Redrawn | How many go on at each stage; move one on, set what it pays |
+| App billing | `/partner-admin/billing` | New | What stores paid, Maropost's share, what each partner is paid |
+| Sandbox accounts | `/partner-admin/accounts` | Redrawn | Every account and whether it is on its way to a merchant |
+
+Not drawn: signing in, the programme's landing page, notifications, and Maropost's pages for users, reports, email texts and
+agreement texts. Four forms are drawn from today's lists and rules only (send in a theme, invite someone, create an account,
+edit company details), and need a check against the real fields.
+
+## Today's words and these
+
+| Today's portal | Here |
+|---|---|
+| Provisioning | Setting up |
+| Transfer: Not Initiated, Pending, Signup Completed, Payment Pending | Hand-over: Not started, Invitation sent, Signed up, Waiting for payment |
+| Theme version: Deprecated | Replaced |
+| Partner application: Pending | Waiting |
+| Referral: Pending, Converted | Submitted, In talks, Won, Live, Not won |
+| Partner super admin | Super admin |
+| My Referrals and Refer a Customer (two pages) | Referrals, with a button |
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | One set of records for all sides (`usePartnerNetwork`). | What a partner sends arrives at Maropost, what Maropost approves is in the store, a merchant's review reaches the partner. |
+| 2 | The menu follows what a company does: app partner, agency, Trusted Advisor, or more than one. | An app partner sees app revenue, an agency or advisor its commission. |
+| 3 | Four tiers, Select, Plus, Premier and Platinum, set by Maropost by hand. The tier is in the top bar, written "Tier: Select". | MEI-581. "Select partner" beside a name read like a button. |
+| 4 | An app starts with a name. A list says what is left before it can be sent, and each line opens its field. | Partners enter an app early, and it is tracked from there. |
+| 5 | An app goes Draft, Submitted, In review, Changes requested, Approved, Live. The partner decides when an approved app goes live. | MEI-581's funnel, plus the partner's own launch day. |
+| 6 | A review agent settles what a rule can settle and leaves edits to store data and personal data to a person, who ticks each. Maropost can let it approve what leaves nothing to a person. | MEI-581 asks for an agent with little human work, not for none. |
+| 7 | What Maropost has is locked. It can be taken back until a person starts testing. | Nobody reviews something that changes under them. |
+| 8 | A plan that stores pay for keeps its price and cannot be removed. | Past statements must not change. |
+| 9 | A changed profile or theme waits; the approved one stays where it is. | Merchants never see what nobody approved. |
+| 10 | A partner sees a referral's stage and its day, never the deal's notes or price. | The price is between Maropost and the customer. |
+| 11 | A store reviews an app it installed and an agency it worked with, once each. Partners can reply. Three stars or fewer without a reply is on Home. | An unhappy customer is worth an answer. |
+| 12 | Stores pay for apps on their Maropost bill; Maropost keeps a share and pays the partner. | MEI-581. |
+| 13 | Nothing is sent to Maropost before the agreement is signed. A newer version waiting stops nothing. | As today. |
+| 14 | An account handed over stays the partner's until the merchant has paid. | As today. |
+| 15 | An agency can show what a project costs and up to three stores it built. | The directories that help people choose show a price and past work. |
+| 16 | The directory's search reads a sentence. A country, a language and at least one service have to fit, and each agency says what it meets. | People describe a job; they do not know our filters. |
+| 17 | Something that waits for Maropost seven days is late, in words and colour. | A queue without a clock is not worked. Seven is our number. |
+| 18 | Every figure is worked out from the same apps and referrals (`earnings.ts`). | No two pages can disagree. |
+| 19 | The help chat uses rules over the partner's own records, not a model. | It never says more than the pages do. A model can take its place behind the same questions. |
+| 20 | Partners, apps and customers are made up. The reviewing stores are this prototype's demo stores. | No real company gets invented reviews or revenue. |
+
+## Open questions
+
+- **Rates.** Maropost's share of app sales and the commission are sample rates (`SAMPLE_RATES`), and every page that
+  shows a figure made with them says so.
+- **Tiers.** What each tier gives a partner, and what it takes to reach the next.
+- **How long a review may take.** Seven days is a guess.
+- **Accounts handed to a merchant.** Should one count as a referral by itself?
+- **What a payout needs.** Legal name, address, tax number and a bank account are assumed.
+
+## Showing it
+
+The menu under your initials, top right, moves between the sides and switches between sample partners:
+
+- **Quillmark Labs** (app partner and agency, Premier): every page, with an app in every state but Submitted.
+- **Fennimoor Studio** (agency, Plus): a profile sent back with changes, a new agreement to sign, a tax number missing.
+- **Pennant & Rye Advisory** (Trusted Advisor, Select): referrals and commission only.
+- **Dovetide Apps** (app partner, Select): has just joined. Five first steps, and an agreement to sign.
+
+Three stories that cross the sides:
+
+1. **An app.** As Dovetide: sign the agreement, add an app, fill it in, send it. At Maropost: start testing, tick, approve. As
+   Dovetide: go live. In the app store: install it. As Dovetide: see the store and the money.
+2. **A customer.** Copy a campaign link on Referrals, open it, fill in the form. At Maropost: move it to won with what it pays. On
+   Referrals: the campaign has a customer, and it earns.
+3. **A partner.** Apply on Become a partner. At Maropost: approve. See their portal, from the first step.
+
+What is changed is kept in this browser (`mp.partner-portal.v1`), and other tabs follow. **Start again with the sample data**
+in the same menu puts it back.
+
+Limits: nothing leaves the browser. Emails are not sent, files are not kept (only their name and size), keys open nothing, and
+nobody pays.
+
+## Where things are
+
+Rules: `src/partners/`. Stores: `src/stores/usePartner*.ts`. Pages: `src/views/PartnerPortal/`, `PartnerMarket/` and
+`PartnerAdmin/`. Parts: `src/components/partners/` (Storybook › Product › Partners). Tests: `tests/partners/`
+(`npm run test:partners`).

@@ -6253,3 +6253,18 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 - [x] Product owner, agreed with the team: one account switcher is enough, the one in the account menu. The account button is out
   of the `/current` bar (`CurrentAccountMenu.vue` deleted, with the rules that let a long account name give way); Switch in
   `CurrentUserMenu` is the way at every width, as in UAT's Marobase look. The future app keeps `MpAccountDropdown` in its bar.
+
+## The partner portal, every side — 2026-12-31
+
+- [x] New at `/partners` (the partner), `/apps` and `/agencies` (merchants) and `/partner-admin` (Maropost), over one set of records
+  (`src/stores/usePartnerNetwork.ts`), so what one side does the others show. Decisions, what is new and what today's portal has already,
+  and open questions: `docs/partner-portal/decisions.md`.
+- [x] `MpStatusChip` has a `partner` type: reviews of apps, themes and profiles, referrals, sandbox accounts and handing one over, team,
+  agreement and applications.
+- [x] `ProductMediaField` says "There is room for 4 pictures" when too many are dropped, in place of "A product has up to 4": an app's
+  listing uses the field too.
+- [x] `useOpenRecord` (`src/composables/`): a record shown in a drawer and named by `?open=`. `MpDrawerWrapper` closes itself on every change
+  of address, so a page that puts the open record in the address has to open it after that change, not with it.
+- [x] Audit and redesign of the key pages (home, my apps, one app, referrals, app store, directory, overview, app pipeline): tasks in three
+  groups, figures as one short card on a phone (`PartnerFigures`), what is next for every app, late items said in words and colour, apps told
+  apart by their drawing, a live app opening on its stores and reviews.
