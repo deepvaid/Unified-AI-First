@@ -130,7 +130,7 @@ function send() {
       </div>
     </div>
 
-    <MpDialog v-model="open" :title="asked === 'changes' ? `Ask ${company.name} for changes` : `Refuse this profile?`" :subtitle="asked === 'changes' ? 'They change it and send it again' : 'The agency reads your reason'" size="sm">
+    <MpDialog v-model="open" :persistent="!!note.trim()" :title="asked === 'changes' ? `Ask ${company.name} for changes` : `Refuse this profile?`" :subtitle="asked === 'changes' ? 'They change it and send it again' : 'The agency reads your reason'" size="sm">
       <v-textarea v-model="note" :label="asked === 'changes' ? 'What should change? *' : 'Why? *'" rows="4" auto-grow :placeholder="asked === 'changes' ? 'Say how many people work on a project' : 'The company does not build Maropost stores'" />
       <template #footer>
         <v-btn variant="text" class="text-none" @click="writing = null">Cancel</v-btn>

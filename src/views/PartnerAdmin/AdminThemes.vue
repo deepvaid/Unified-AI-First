@@ -14,7 +14,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
 import { themeSteps } from '@/partners/steps'
-import type { ThemeStatus } from '@/partners/themes'
+import type { PartnerTheme } from '@/partners/themes'
 import { newest } from '@/partners/themes'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -24,15 +24,16 @@ const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
 
-const GROUPS: { key: string; label: string; holds: (status: ThemeStatus) => boolean }[] = [
+/** One with a newer version on its way is in the store too. */
+const GROUPS: { key: string; label: string; holds: (theme: PartnerTheme) => boolean }[] = [
   { key: 'all', label: 'All', holds: () => true },
-  { key: 'waiting', label: 'Waiting for us', holds: (status) => status === 'Submitted' || status === 'In review' },
-  { key: 'partner', label: 'With the partner', holds: (status) => ['Changes requested', 'Approved', 'Unpublished', 'Rejected'].includes(status) },
-  { key: 'store', label: 'In the theme store', holds: (status) => status === 'Published' },
+  { key: 'waiting', label: 'Waiting for us', holds: ({ status }) => status === 'Submitted' || status === 'In review' },
+  { key: 'partner', label: 'With the partner', holds: ({ status }) => ['Changes requested', 'Approved', 'Unpublished', 'Rejected'].includes(status) },
+  { key: 'store', label: 'In the theme store', holds: ({ live }) => !!live },
 ]
 const tab = ref('all')
-const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: admin.themeQueue.filter(({ theme }) => holds(theme.status)).length })))
-const rows = computed(() => admin.themeQueue.filter(({ theme }) => GROUPS.find((group) => group.key === tab.value)!.holds(theme.status))
+const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: admin.themeQueue.filter(({ theme }) => holds(theme)).length })))
+const rows = computed(() => admin.themeQueue.filter(({ theme }) => GROUPS.find((group) => group.key === tab.value)!.holds(theme))
   .map(({ theme, company }) => ({ id: theme.id, theme, name: theme.name, partner: company.name, version: newest(theme).version, status: theme.status, sent: newest(theme).sent })))
 type Row = (typeof rows.value)[number]
 const HEADERS = [
@@ -95,7 +96,7 @@ function sendBack() {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :title="one ? `${one.theme.name} ${newest(one.theme).version}` : ''" :subtitle="one ? `By ${one.company.name} · ${one.theme.industry}` : ''">
+    <MpDrawerWrapper v-model="drawer" :guarded="!!note.trim()" :title="one ? `${one.theme.name} ${newest(one.theme).version}` : ''" :subtitle="one ? `By ${one.company.name} · ${one.theme.industry}` : ''">
       <template v-if="one">
         <img :src="pictureSrc(one.theme.picture, one.theme.look.hue)" :alt="`${one.theme.name}, the home page`" class="theme-picture">
         <dl class="mp-label-value">

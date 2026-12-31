@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The customers agencies and Trusted Advisors sent us, each moved on from its drawer. How many go on at each stage is
 // on the Overview. What a customer pays is set when it is won; the partner's commission is worked out from it.
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -83,6 +83,7 @@ const { record: opened, shown: one, drawer, open } = useOpenRecord((id) => netwo
 /** Winning a customer asks what it pays first. */
 const winning = ref(false)
 const monthly = ref<number | null>(null)
+const price = ref<{ $el: HTMLElement; focus: () => void } | null>(null)
 watch(() => [opened.value?.referral.id, opened.value?.referral.stage], () => {
   winning.value = false
   monthly.value = null
@@ -90,10 +91,14 @@ watch(() => [opened.value?.referral.id, opened.value?.referral.stage], () => {
 const next = computed(() => (opened.value ? NEXT_STAGES[opened.value.referral.stage] : []))
 const forward = computed(() => next.value.find((stage) => stage !== 'Not won'))
 const FORWARD: Partial<Record<ReferralStage, string>> = { 'In talks': 'Start talks', Won: 'Mark as won', Live: 'Mark as live' }
-function move(stage: ReferralStage) {
+async function move(stage: ReferralStage) {
   if (!opened.value) return
   if (stage === 'Won' && !winning.value) {
     winning.value = true
+    await nextTick()
+    // It is the last thing in the panel, below the fold of a short window.
+    price.value?.$el.scrollIntoView({ block: 'center' })
+    price.value?.focus()
     return
   }
   const { company, referral } = opened.value
@@ -151,7 +156,7 @@ function move(stage: ReferralStage) {
           <div v-if="isCustomer(one.referral)"><dt>Pays</dt><dd>{{ formatCurrency(one.referral.monthly) }} a month</dd></div>
           <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral, termsOf(one.company), network.today())) }} a month. {{ one.company.tier }}: {{ commissionText(termsOf(one.company)) }}</dd></div>
         </dl>
-        <v-text-field v-if="winning" v-model.number="monthly" type="number" min="1" prefix="$" label="What does the customer pay a month? *" hint="The partner’s commission is worked out from it" persistent-hint autofocus @keydown.enter="Number(monthly) > 0 && move('Won')" />
+        <v-text-field v-if="winning" ref="price" v-model.number="monthly" type="number" min="1" prefix="$" label="What does the customer pay a month? *" hint="The partner’s commission is worked out from it" persistent-hint @keydown.enter="Number(monthly) > 0 && move('Won')" />
       </template>
       <template v-if="next.length" #footer>
         <v-btn v-if="winning" variant="text" class="text-none" @click="winning = false">Back</v-btn>

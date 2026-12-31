@@ -73,7 +73,7 @@ function refuse() {
     </v-data-table>
   </v-card>
 
-  <MpDrawerWrapper v-model="drawer" :title="one?.business ?? ''" :subtitle="one ? `Applied ${calendarDay(one.applied)}` : ''">
+  <MpDrawerWrapper v-model="drawer" :guarded="!!note.trim()" :title="one?.business ?? ''" :subtitle="one ? `Applied ${calendarDay(one.applied)}` : ''">
     <template v-if="one">
       <dl class="mp-label-value mp-label-value--inline">
         <div><dt>Wants to be</dt><dd>{{ wants(one) }}</dd></div>

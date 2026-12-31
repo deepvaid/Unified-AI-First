@@ -85,6 +85,7 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
   for (const theme of themes) {
     const to = { name: 'PartnerTheme', params: { themeId: theme.id } }
     if (theme.status === 'Changes requested') tasks.push({ id: `theme-changes-${theme.id}`, rank: 0, look: theme.look, icon: 'palette', title: `Your theme ${theme.name} needs changes`, detail: `Maropost tried version ${newest(theme).version}`, to })
+    if (theme.status === 'Rejected') tasks.push({ id: `theme-refused-${theme.id}`, rank: 0, look: theme.look, icon: 'palette', title: `Your theme ${theme.name} was not accepted`, detail: theme.note, to })
     if (theme.status === 'Approved') tasks.push({ id: `theme-live-${theme.id}`, rank: 1, look: theme.look, icon: 'rocket', title: `Your theme ${theme.name} is approved`, detail: 'Put it in the theme store when you are ready', to })
   }
 

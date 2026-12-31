@@ -136,6 +136,7 @@ test('the directory understands a sentence, and says what of it an agency meets'
   assert.deepEqual(who('Ashgrove'), ['Larkfield Digital'], 'and so does a store it built')
   assert.deepEqual(needsIn('help us sell more').length, 0, '"us" is not a country')
   assert.deepEqual(needsIn('agencies in the US').map((need) => need.value), ['United States'])
+  for (const words of ['a store in the US', 'a store in the usa', 'a store in america']) assert.deepEqual(who(words), ['Larkfield Digital', 'Quillmark Labs'], `${words}: "us" is in "business" too, the country has to fit`)
   assert.deepEqual(who('zzz'), [])
   // Filters beside the search count the same agencies.
   assert.equal(filterChoices(agencies, { ...everyAgency(), text }, 'services').every((choice) => choice.count === 1), true)
@@ -278,6 +279,15 @@ test('a new version waits from the day it was sent, whatever Maropost does with 
   const { profile } = seedRecord('hearthside', TODAY)
   const sent = sentOn(profile!)
   assert.equal(sentOn(setHidden(profile!, true, DAY)), sent)
+})
+
+test('a refused theme reads why on Home, and one with a newer version waiting is still in the store', () => {
+  const own = seedRecord('quillmark', TODAY)
+  const quayside = own.themes.find((one) => one.name === 'Quayside')!
+  assert.deepEqual([quayside.status, quayside.live], ['In review', '1.2.0'])
+  const refused = { ...quayside, status: 'Rejected' as const, note: 'The menu does not open with the keyboard.' }
+  const task = partnerTasks({ ...own, themes: [refused] }).find((one) => one.id === `theme-refused-${quayside.id}`)
+  assert.deepEqual([task?.title, task?.detail], ['Your theme Quayside was not accepted', 'The menu does not open with the keyboard.'])
 })
 
 test('a refused agency reads why on Home', () => {

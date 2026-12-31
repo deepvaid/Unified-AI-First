@@ -86,7 +86,7 @@ const SAID: Record<string, RegExp> = {
   Wholesale: /\bwholesale\b/i,
   'United Kingdom': /\b(united kingdom|uk|britain|england|scotland|wales)\b/i,
   // "us" is a word of its own, so only capitals count.
-  'United States': /\b([Uu]nited [Ss]tates|USA|US|America)\b/,
+  'United States': /\b([Uu]nited [Ss]tates|USA?|usa|[Aa]merica)\b/,
 }
 const NEED_FILTERS = [['services', SERVICES], ['industries', INDUSTRIES], ['countries', COUNTRIES], ['languages', LANGUAGES]] as const
 
@@ -103,13 +103,13 @@ const has = (agency: ListedAgency, need: Need): boolean => agency.fields[need.fi
 
 /** Fits a sentence: works in the country and the language it names, and does something it asks for. */
 function answers(agency: ListedAgency, text: string): boolean {
-  if (speaksOf(agency, text)) return true
   const needs = needsIn(text)
-  if (!needs.length) return false
   const asked = (filter: Need['filter']) => needs.filter((need) => need.filter === filter)
+  // Before anything else: "US" is in "business" too.
+  if (![...asked('countries'), ...asked('languages')].every((need) => has(agency, need))) return false
+  if (speaksOf(agency, text)) return true
   const services = asked('services')
-  return [...asked('countries'), ...asked('languages')].every((need) => has(agency, need))
-    && (services.length ? services.some((need) => has(agency, need)) : needs.some((need) => has(agency, need)))
+  return (services.length ? services : needs).some((need) => has(agency, need))
 }
 
 /** What of a sentence an agency meets, to say why it is in the list. */

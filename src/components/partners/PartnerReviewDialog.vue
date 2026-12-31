@@ -22,6 +22,8 @@ const over = ref(0)
 const text = ref('')
 const tried = ref(false)
 const problems = computed(() => (tried.value ? reviewProblems(rating.value, text.value) : {}))
+/** A click beside it does not cost what was written. */
+const typed = computed(() => rating.value !== (props.own?.rating ?? 0) || text.value !== (props.own?.text ?? ''))
 const name = useId()
 
 watch(model, (open) => {
@@ -40,7 +42,7 @@ function send() {
 </script>
 
 <template>
-  <MpDialog v-model="model" :title="own ? 'Change your review' : `Review ${subject}`" :subtitle="`It shows as ${VISITOR.store}`" size="sm">
+  <MpDialog v-model="model" :persistent="typed" :title="own ? 'Change your review' : `Review ${subject}`" :subtitle="`It shows as ${VISITOR.store}`" size="sm">
     <MpFormField label="Stars" required :error="problems.rating">
       <template #default="{ labelId }">
         <div class="star-input" role="radiogroup" :aria-labelledby="labelId" @mouseleave="over = 0">
