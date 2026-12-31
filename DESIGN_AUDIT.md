@@ -6264,7 +6264,16 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 - [x] `ProductMediaField` says "There is room for 4 pictures" when too many are dropped, in place of "A product has up to 4": an app's
   listing uses the field too.
 - [x] `useOpenRecord` (`src/composables/`): a record shown in a drawer and named by `?open=`. `MpDrawerWrapper` closes itself on every change
-  of address, so a page that puts the open record in the address has to open it after that change, not with it.
+  of address, so a page that puts the open record in the address has to open it after that change, not with it. `useNewForm`, beside it,
+  opens a page's form for `?new=1` (the search, a step on Home).
+- [x] The portal's bar has a search and a bell. For them `MpSearchBar` takes `panelWidth` and an `#empty` slot, and points a screen reader at no
+  row when there is none; `MpNotificationsMenu` takes `feed`. Without them each is as before. `NavGroup.exact` marks a menu row as the current
+  page on its own page only: every page of the portal said "Home, current page" to a screen reader.
+- [x] `useQuickFilter` (`src/composables/`): what a list needs for the quick filter of `MpDataTableToolbar`. Maropost's lists of partners,
+  submissions and accounts use it.
+- [x] The partner portal waits for its first page before it is drawn (`src/main.ts`), as `/current` does: every address of it showed the
+  merchant's menu for a moment. A first page that cannot load mounts the app too, so the message about it shows; `/current` was blank then.
+- [ ] Known: the letters in the app's own "+" menu (AppBar, CurrentAppBar) do nothing until the focus is inside the menu.
 - [x] Audit and redesign of the key pages (home, my apps, one app, referrals, app store, directory, overview, app pipeline): tasks in three
   groups, figures as one short card on a phone (`PartnerFigures`), what is next for every app, late items said in words and colour, apps told
   apart by their drawing, a live app opening on its stores and reviews.

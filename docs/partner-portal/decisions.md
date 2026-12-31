@@ -27,6 +27,8 @@ drawn in this design system, and what MEI-581 adds. **Show: Today's pages** in t
 | Team | `/partners/team` | Redrawn | Invite people, choose what each can do |
 | Settings | `/partners/settings` | Redrawn | Company details and what a payout needs, documents, roles, the agreement |
 | Developer docs | `/partners/docs` | Redrawn | Guides and APIs, what a theme file holds |
+| Search | in the top bar | New | Pages, apps, themes, referrals and accounts by name or number; and something to start, such as an app or a referral |
+| Notifications | in the top bar | Redrawn | What Maropost, a store or a merchant did. The last week's are new until they are read |
 | Help | in the top bar | New | A chat that answers from the partner's own records, and hands over to a person |
 
 ### Public
@@ -52,7 +54,7 @@ drawn in this design system, and what MEI-581 adds. **Show: Today's pages** in t
 | App billing | `/partner-admin/billing` | New | What stores paid, Maropost's share, what each partner is paid |
 | Sandbox accounts | `/partner-admin/accounts` | Redrawn | Every account and whether it is on its way to a merchant |
 
-Not drawn: signing in, the programme's landing page, notifications, and Maropost's pages for users, reports, email texts and
+Not drawn: signing in, the programme's landing page, and Maropost's pages for users, reports, email texts and
 agreement texts. Four forms are drawn from today's lists and rules only (send in a theme, invite someone, create an account,
 edit company details), and need a check against the real fields.
 
@@ -91,7 +93,8 @@ edit company details), and need a check against the real fields.
 | 17 | Something that waits for Maropost seven days is late, in words and colour. | A queue without a clock is not worked. Seven is our number. |
 | 18 | Every figure is worked out from the same apps and referrals (`earnings.ts`). | No two pages can disagree. |
 | 19 | The help chat uses rules over the partner's own records, not a model. | It never says more than the pages do. A model can take its place behind the same questions. |
-| 20 | Partners, apps and customers are made up. The reviewing stores are this prototype's demo stores. | No real company gets invented reviews or revenue. |
+| 20 | The portal has the app's parts, colours and list pages, but a simpler frame of its own: the menu open with names, the company and its tier first, Settings on one page. | It has ten pages and people come now and then. The app's icon menu, account button, "+" menu, Da Vinci panel and Settings rail were tried here and made it heavier. Search and notifications stayed, as they help by themselves. |
+| 21 | Partners, apps and customers are made up. The reviewing stores are this prototype's demo stores. | No real company gets invented reviews or revenue. |
 
 ## Open questions
 
