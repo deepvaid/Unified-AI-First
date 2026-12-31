@@ -1,0 +1,184 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import PartnerRating from './PartnerRating.vue'
+import type { PartnerReview } from '@/partners/model'
+import { ratingOf, ratingSplit } from '@/partners/model'
+import { needsReply } from '@/partners/tasks'
+import { calendarDay } from '@/utils/displayDate'
+
+// The reviews customers left on an app or an agency: the average with how many gave each number of
+// stars, then each review with the partner's reply, which can be written, changed and removed. The
+// ones that wait for an answer come first. `readonly` shows them as a customer sees them.
+
+const props = defineProps<{
+  reviews: PartnerReview[]
+  /** What is reviewed: "Slotwise Delivery". */
+  subject: string
+  /** Shows the reviews without a way to answer: how a customer sees them. */
+  readonly?: boolean
+}>()
+const emit = defineEmits<{ reply: [id: string, text: string] }>()
+defineSlots<{
+  /** Beside the average, or under the empty message: Write a review. */
+  action?(): unknown
+}>()
+
+const rating = computed(() => ratingOf(props.reviews))
+const split = computed(() => ratingSplit(props.reviews))
+const ordered = computed(() => [...props.reviews].sort((a, b) =>
+  (props.readonly ? 0 : Number(needsReply(b)) - Number(needsReply(a))) || b.date.localeCompare(a.date)))
+
+/** The review whose reply is being written, and its text. */
+const writing = ref<string | null>(null)
+const text = ref('')
+const root = ref<HTMLElement | null>(null)
+
+async function write(review: PartnerReview) {
+  writing.value = review.id
+  text.value = review.reply?.text ?? ''
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('textarea')?.focus()
+}
+/** The field goes: the keyboard is back on the button that opened it. */
+async function close(id: string) {
+  writing.value = null
+  await nextTick()
+  root.value?.querySelector<HTMLElement>(`[data-reply="${id}"]`)?.focus()
+}
+function send(id: string) {
+  emit('reply', id, text.value)
+  void close(id)
+}
+</script>
+
+<template>
+  <div v-if="!rating" class="partner-reviews__none">
+    <MpEmptyState icon="star" title="No reviews yet" :description="`Reviews of ${subject} show here once a customer writes one.`" />
+    <slot name="action" />
+  </div>
+  <div v-else ref="root" class="partner-reviews">
+    <div class="partner-reviews__summary">
+      <div>
+        <div class="mp-kpi-value">{{ rating.average.toFixed(1) }}</div>
+        <PartnerRating :average="rating.average" size="md" />
+        <div class="text-caption text-medium-emphasis mt-1">From {{ rating.count }} {{ rating.count === 1 ? 'review' : 'reviews' }}</div>
+      </div>
+      <ul class="partner-reviews__split" aria-label="Reviews by number of stars">
+        <li v-for="row in split" :key="row.stars">
+          <span class="partner-reviews__stars">{{ row.stars }} {{ row.stars === 1 ? 'star' : 'stars' }}</span>
+          <v-progress-linear :model-value="(row.count / rating.count) * 100" color="primary" height="6" rounded aria-hidden="true" />
+          <span class="partner-reviews__count">{{ row.count }}</span>
+        </li>
+      </ul>
+      <div v-if="$slots.action" class="partner-reviews__action"><slot name="action" /></div>
+    </div>
+
+    <article v-for="review in ordered" :key="review.id" class="partner-reviews__one" :aria-label="`Review by ${review.store}`">
+      <header class="partner-reviews__head">
+        <span class="font-weight-medium">{{ review.store }}</span>
+        <PartnerRating :average="review.rating" />
+        <span class="text-caption text-medium-emphasis">{{ calendarDay(review.date) }}</span>
+      </header>
+      <p class="mb-0">{{ review.text }}</p>
+
+      <div v-if="writing === review.id" class="partner-reviews__form">
+        <v-textarea v-model="text" :label="`Your reply to ${review.store}`" rows="3" auto-grow hint="Everyone who sees the review sees your reply." persistent-hint />
+        <div class="d-flex justify-end gap-2">
+          <v-btn variant="text" class="text-none" @click="close(review.id)">Cancel</v-btn>
+          <v-btn color="primary" variant="flat" class="text-none" :disabled="!text.trim() && !review.reply" @click="send(review.id)">
+            {{ review.reply ? (text.trim() ? 'Save reply' : 'Remove reply') : 'Post reply' }}
+          </v-btn>
+        </div>
+      </div>
+      <template v-else>
+        <div v-if="review.reply" class="partner-reviews__reply">
+          <div class="text-caption text-medium-emphasis">Reply, {{ calendarDay(review.reply.date) }}</div>
+          <p class="mb-0">{{ review.reply.text }}</p>
+        </div>
+        <v-btn v-if="!readonly" :data-reply="review.id" size="small" :variant="review.reply ? 'text' : 'outlined'" class="text-none align-self-start" @click="write(review)">
+          {{ review.reply ? 'Change reply' : 'Reply' }}
+        </v-btn>
+      </template>
+    </article>
+  </div>
+</template>
+
+<style scoped>
+.partner-reviews {
+  font-size: var(--mp-fontSize-14);
+}
+
+.partner-reviews__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.partner-reviews__action {
+  margin-inline-start: auto;
+}
+
+.partner-reviews__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-16) var(--mp-space-40);
+  padding-bottom: var(--mp-space-20);
+}
+
+.partner-reviews__split {
+  display: grid;
+  flex: 1 1 220px;
+  max-width: 360px;
+  gap: var(--mp-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partner-reviews__split li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: var(--mp-space-10);
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-13);
+}
+
+.partner-reviews__count {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.partner-reviews__one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-10);
+  padding-block: var(--mp-space-16);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.partner-reviews__one:last-child {
+  padding-bottom: 0;
+}
+
+.partner-reviews__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-4) var(--mp-space-12);
+}
+
+.partner-reviews__reply {
+  padding: var(--mp-space-10) var(--mp-space-14);
+  border-radius: var(--mp-radius-12);
+  background: var(--surface-secondary);
+  color: var(--on-surface);
+}
+
+.partner-reviews__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-12);
+}
+</style>

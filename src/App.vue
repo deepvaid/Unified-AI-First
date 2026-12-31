@@ -199,7 +199,7 @@ const isFlush = computed(() => !!route.meta?.flush)
 // stays closed there. The Trial Lab renders its own shell for a brand-new user, so the
 // drawer stays closed there too. A store's storefront is what its shoppers see, so the
 // merchant's assistant never opens over it. The replica of the current live app (/current)
-// shows only what the live app has.
+// shows only what the live app has. A partner in the partner portal has no store for it to help with.
 const copilotAvailable = computed(
   () =>
     route.name !== 'DaVinciExperience'
@@ -207,7 +207,8 @@ const copilotAvailable = computed(
     && route.name !== 'DaVinciStore'
     && !route.meta?.trialLab
     && !route.meta?.shopper
-    && !route.meta?.currentApp,
+    && !route.meta?.currentApp
+    && !route.meta?.partnerPortal,
 )
 const copilotVisible = computed({
   get: () => copilot.isOpen && copilotAvailable.value,
@@ -370,8 +371,8 @@ watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR
     <MpToastStack />
 
     <!-- The guided tour's card (a `?tour=` link): on every page, the storefront included, but not
-         in the replica of the current live app, which has no tours. -->
-    <DemoTourHost v-if="!route.meta?.currentApp" />
+         in the replica of the current live app or the partner portal, which have no tours. -->
+    <DemoTourHost v-if="!route.meta?.currentApp && !route.meta?.partnerPortal" />
   </v-app>
 </template>
 

@@ -5,7 +5,7 @@ type Tone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral'
 
 const props = withDefaults(defineProps<{
   status: string
-  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'invoice' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'general'
+  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'invoice' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'partner' | 'general'
   size?: 'sm' | 'md' | 'lg'
   variant?: 'flat' | 'tonal' | 'outlined'
   showIcon?: boolean
@@ -107,6 +107,16 @@ const toneMap: Record<string, Record<string, Tone>> = {
   report: {
     // A saved report's Status column shows its schedule mode, not an execution state.
     scheduled: 'warning', recurring: 'brand',
+  },
+  // The partner portal (src/partners/): an app's and an agency profile's review, and how far a referral has got.
+  partner: {
+    draft: 'neutral', submitted: 'brand', 'in review': 'warning', 'changes requested': 'danger', approved: 'success', live: 'success',
+    'pending approval': 'warning', published: 'success', unpublished: 'neutral', rejected: 'danger',
+    'in talks': 'warning', won: 'success', 'not won': 'neutral',
+    // Sandbox accounts and handing one over, the team, the agreement, applications.
+    'setting up': 'brand', active: 'success', failed: 'danger',
+    'not started': 'neutral', 'invitation sent': 'warning', 'signed up': 'brand', 'waiting for payment': 'warning', 'payment failed': 'danger', completed: 'success', expired: 'danger', cancelled: 'neutral',
+    invited: 'warning', signed: 'success', 'to sign': 'warning', waiting: 'warning', 'not accepted': 'neutral', replaced: 'neutral',
   },
   general: {
     'in progress': 'brand', 'in review': 'warning', 'awaiting approval': 'warning', cancelled: 'neutral',

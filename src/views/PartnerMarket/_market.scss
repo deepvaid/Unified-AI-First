@@ -1,0 +1,57 @@
+// Layout the app store and the agency directory share. Each page's scoped style block uses this file; it is not a
+// global stylesheet and is not in app-styles.ts.
+
+.pm-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-24);
+}
+
+/* The way back to the list, above a page. */
+.pm-back {
+  min-height: var(--mp-space-32);
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--mp-space-4);
+  font-size: var(--mp-fontSize-14);
+}
+
+/* The page's title, what it is, and the search. */
+.pm-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-8);
+  max-width: 720px;
+}
+
+.pm-head__line {
+  margin: 0;
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-16);
+}
+
+.pm-search {
+  margin-top: var(--mp-space-12);
+}
+
+/* What was found, and how it is ordered. */
+.pm-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-8) var(--mp-space-16);
+  font-size: var(--mp-fontSize-14);
+}
+
+.pm-sort {
+  width: 170px;
+  flex: none;
+}
+
+.pm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--mp-space-20);
+}
