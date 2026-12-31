@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // The themes this partner makes for Maropost stores: each with its picture, its newest version and where that stands.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerThemeForm from '@/components/partners/PartnerThemeForm.vue'
+import { useNewForm } from '@/composables/useOpenRecord'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
 import type { PartnerTheme, ThemeForm } from '@/partners/themes'
@@ -17,18 +18,23 @@ const toast = useToast()
 const portal = usePartnerPortal()
 
 const sending = ref(false)
+useNewForm(() => { sending.value = !portal.locked })
 function send(form: ThemeForm) {
   const id = portal.addTheme(form)
   toast.success(`${form.name.trim()} was sent for review.`)
   void router.push({ name: 'PartnerTheme', params: { themeId: id } })
 }
+const summary = computed(() => {
+  const live = portal.themes.filter((theme) => theme.live).length
+  return portal.themes.length ? `${portal.themes.length} ${portal.themes.length === 1 ? 'theme' : 'themes'} · ${live} in the theme store` : 'The store designs you make for Maropost merchants'
+})
 const inStore = (theme: PartnerTheme) =>
   theme.live ? `${theme.stores.toLocaleString('en-US')} ${theme.stores === 1 ? 'store uses' : 'stores use'} it${theme.live === newest(theme).version ? '' : `, on version ${theme.live}`}` : 'Not in the theme store'
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Themes" subtitle="The store designs you make for Maropost merchants">
+    <MpPageHeader title="Themes" :subtitle="summary">
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="upload" class="text-none" :disabled="portal.locked" @click="sending = true">Send in a theme</v-btn>
       </template>

@@ -1,6 +1,6 @@
 // What the browser keeps of the partner portal, for all its sides: which partner is open, the record of each
-// partner somebody changed, the tiers Maropost set, the apps the visiting store has and whether the review
-// agent may approve. What nobody touched is not kept, so the sample data stays dated from today.
+// partner somebody changed, the tiers Maropost set, the apps the visiting store has, what was read in the bell and
+// whether the review agent may approve an app. What nobody touched is not kept, so the sample data stays dated from today.
 // Pure, see model.ts.
 
 import { TRANSFER_MEANING } from './accounts.ts'
@@ -29,6 +29,8 @@ export interface PortalBook {
   todayOnly: boolean
   /** Who asked to become a partner; null while they are the ones it started with. */
   applications: PartnerApplication[] | null
+  /** By partner, the notifications somebody read. */
+  read?: Record<string, string[]>
 }
 
 export const newBook = (): PortalBook => ({ companyId: PARTNER_COMPANIES[0]!.id, changed: {}, tiers: {}, installs: null, agentApproves: false, todayOnly: false, applications: null })
@@ -114,3 +116,4 @@ export const isPortalBook = (value: unknown): value is PortalBook =>
   && isObject(value.tiers) && Object.values(value.tiers).every((tier) => (PARTNER_TIERS as readonly unknown[]).includes(tier))
   && (value.installs === null || (isObject(value.installs) && Object.values(value.installs).every((one) => isObject(one) && isText(one.planId) && isText(one.since))))
   && typeof value.agentApproves === 'boolean' && typeof value.todayOnly === 'boolean'
+  && (value.read === undefined || (isObject(value.read) && Object.values(value.read).every(isTexts)))

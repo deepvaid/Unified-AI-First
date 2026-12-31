@@ -1,6 +1,7 @@
 // What happened lately at one partner, newest first, put together from the dates its records already hold: nothing
-// is logged twice. Pure, see model.ts.
+// is logged twice. What somebody else did is also in the bell. Pure, see model.ts.
 
+import { daysBetween } from './maropost.ts'
 import type { PartnerLook } from './model.ts'
 import type { CompanyRecord } from './seedKit.ts'
 import { LINK } from './referrals.ts'
@@ -20,6 +21,8 @@ export interface Activity {
   to: PortalPlace
   /** The mark of the app or theme it is about. */
   look?: PartnerLook
+  /** The partner did it itself. */
+  own?: boolean
 }
 
 const stars = (rating: number): string => `${rating} ${rating === 1 ? 'star' : 'stars'}`
@@ -28,6 +31,9 @@ const APP_NEWS: Record<string, string> = { Draft: 'was added', Submitted: 'was s
 const THEME_NEWS: Record<string, string> = {
   Submitted: 'was sent for review', 'In review': 'is being tested', 'Changes requested': 'needs changes', Approved: 'is approved', Published: 'is in the theme store', Unpublished: 'is out of the theme store', Rejected: 'was not accepted',
 }
+/** What a partner does with its own app, theme or profile; the rest is Maropost's doing. */
+const OWN_STEPS = ['Draft', 'Submitted', 'Live', 'Published', 'Unpublished', 'Pending approval']
+const OWN_TRANSFERS = ['Invitation sent', 'Cancelled']
 const REFERRAL_NEWS: Record<string, string> = { 'In talks': 'is talking to our sales team', Won: 'signed with Maropost', Live: 'is live', 'Not won': 'did not go ahead' }
 const TRANSFER_NEWS: Record<string, string> = {
   'Invitation sent': 'was offered to its merchant', 'Signed up': 'has a merchant who signed up', 'Waiting for payment': 'waits for its merchant to pay', 'Payment failed': 'has a payment that failed', Completed: 'belongs to its merchant now',
@@ -38,11 +44,11 @@ export function activityOf(record: CompanyRecord): Activity[] {
   const news: Activity[] = []
   for (const app of record.apps) {
     const to = { name: 'PartnerApp', params: { appId: app.id } }
-    app.events.forEach((event) => news.push({ id: `app-${app.id}-${event.status}-${event.date}`, icon: 'blocks', text: `${app.name} ${APP_NEWS[event.status]}`, date: event.date, look: app.look, to: { ...to, query: { tab: 'review' } } }))
+    app.events.forEach((event, index) => news.push({ id: `app-${app.id}-${app.events.length - index}`, icon: 'blocks', text: `${app.name} ${APP_NEWS[event.status]}`, date: event.date, look: app.look, to: { ...to, query: { tab: 'review' } }, own: OWN_STEPS.includes(event.status) }))
     app.reviews.forEach((review) => news.push({ id: review.id, icon: 'star', text: `${review.store} gave ${app.name} ${stars(review.rating)}`, date: review.date, look: app.look, to: { ...to, query: { tab: 'reviews' } } }))
   }
   record.profile?.reviews.forEach((review) => news.push({ id: review.id, icon: 'star', text: `${review.store} gave your agency ${stars(review.rating)}`, date: review.date, to: { name: 'PartnerProfile', query: { tab: 'reviews' } } }))
-  record.profile?.events.forEach((event) => news.push({ id: `profile-${event.status}-${event.date}`, icon: 'store', text: `Agency profile: ${(event.note ?? event.status).toLowerCase()}`, date: event.date, to: { name: 'PartnerProfile' } }))
+  record.profile?.events.forEach((event, index, all) => news.push({ id: `profile-${all.length - index}`, icon: 'store', text: `Agency profile: ${(event.note ?? event.status).toLowerCase()}`, date: event.date, to: { name: 'PartnerProfile' }, own: OWN_STEPS.includes(event.status) }))
   for (const referral of record.referrals) {
     const to = { name: 'PartnerReferrals', query: { open: referral.id } }
     Object.entries(referral.dates).forEach(([stage, date]) => news.push({
@@ -51,18 +57,27 @@ export function activityOf(record: CompanyRecord): Activity[] {
       text: stage === 'Submitted' ? (referral.via ? `${referral.company} came through ${referral.via === LINK ? 'your referral link' : `your ${referral.via} link`}` : `You referred ${referral.company}`) : `${referral.company} ${REFERRAL_NEWS[stage]}`,
       date,
       to,
+      own: stage === 'Submitted' && !referral.via,
     }))
   }
   for (const theme of record.themes) {
-    theme.events.forEach((event) => news.push({ id: `theme-${theme.id}-${event.status}-${event.date}`, icon: 'palette', text: `${theme.name} ${THEME_NEWS[event.status]}`, date: event.date, look: theme.look, to: { name: 'PartnerTheme', params: { themeId: theme.id } } }))
+    theme.events.forEach((event, index) => news.push({ id: `theme-${theme.id}-${theme.events.length - index}`, icon: 'palette', text: `${theme.name} ${THEME_NEWS[event.status]}`, date: event.date, look: theme.look, to: { name: 'PartnerTheme', params: { themeId: theme.id } }, own: OWN_STEPS.includes(event.status) }))
   }
   for (const account of record.accounts) {
     const to = { name: 'PartnerAccounts', query: { open: account.id } }
-    news.push({ id: `account-${account.id}`, icon: 'flask-conical', text: `Account ${account.name} was created`, date: account.created, to })
+    news.push({ id: `account-${account.id}`, icon: 'flask-conical', text: `Account ${account.name} was created`, date: account.created, to, own: true })
     const { status, on } = account.transfer
-    if (on) news.push({ id: `account-${account.id}-${status}`, icon: 'flask-conical', text: `Account ${account.name} ${TRANSFER_NEWS[status]}`, date: on, to })
+    if (on) news.push({ id: `account-${account.id}-${status}`, icon: 'flask-conical', text: `Account ${account.name} ${TRANSFER_NEWS[status]}`, date: on, to, own: OWN_TRANSFERS.includes(status) })
   }
-  record.team.forEach((member) => news.push({ id: `team-${member.id}`, icon: 'users', text: member.status === 'Invited' ? `${member.name} was invited to your team` : `${member.name} joined your team`, date: member.since, to: { name: 'PartnerTeam' } }))
-  record.agreement.filter((one) => one.signedOn).forEach((one) => news.push({ id: `agreement-${one.version}`, icon: 'file-signature', text: `${one.signedBy} signed the partner agreement`, date: one.signedOn, to: { name: 'PartnerSettings', query: { tab: 'agreement' } } }))
+  record.team.forEach((member) => news.push({ id: `team-${member.id}`, icon: 'users', text: member.status === 'Invited' ? `${member.name} was invited to your team` : `${member.name} joined your team`, date: member.since, to: { name: 'PartnerTeam' }, own: member.status === 'Invited' }))
+  record.agreement.forEach((one) => news.push(one.signedOn
+    ? { id: `agreement-${one.version}-signed`, icon: 'file-signature', text: `${one.signedBy} signed the partner agreement`, date: one.signedOn, to: { name: 'PartnerSettings', query: { tab: 'agreement' } }, own: true }
+    : { id: `agreement-${one.version}`, icon: 'file-signature', text: `Version ${one.version} of the partner agreement waits for your signature`, date: one.issued, to: { name: 'PartnerSettings', query: { tab: 'agreement' } } }))
   return news.sort((a, b) => b.date.localeCompare(a.date))
 }
+
+/** What the bell tells: what somebody else did in the last 60 days. The last week's is new until it is read. */
+export const newsOf = (activity: readonly Activity[], read: readonly string[], today: string): (Activity & { read: boolean })[] =>
+  activity
+    .filter((one) => !one.own && daysBetween(one.date, today) <= 60)
+    .map((one) => ({ ...one, read: daysBetween(one.date, today) > 7 || read.includes(one.id) }))

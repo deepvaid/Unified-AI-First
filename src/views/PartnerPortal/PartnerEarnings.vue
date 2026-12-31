@@ -70,6 +70,13 @@ function download(statement: Statement) {
     { title: 'You earned', value: (line) => line.earned.toFixed(2) },
   ])
 }
+const exportAll = () => downloadCsv('maropost-partner-earnings', months.value, [
+  { title: 'Month', value: (one) => one.month.label },
+  ...(hasApps.value ? [{ title: 'Stores paid', value: (one: Statement) => one.sales.toFixed(2) }, { title: 'Maropost share', value: (one: Statement) => one.maropostShare.toFixed(2) }, { title: 'App revenue', value: (one: Statement) => one.apps.toFixed(2) }] : []),
+  ...(refers.value ? [{ title: 'Commission', value: (one: Statement) => one.commission.toFixed(2) }] : []),
+  { title: 'You earned', value: (one) => one.total.toFixed(2) },
+  { title: 'Paid out', value: 'paidOn' },
+])
 /** This month's part from each side, and what comes next. */
 const figures = computed(() => [
   ...(hasApps.value ? [{ label: 'App revenue', icon: 'blocks', period: now.value.month.label, value: formatCurrency(now.value.apps), subStat: `Stores paid ${formatCurrency(now.value.sales)}` }] : []),
@@ -81,7 +88,9 @@ const figures = computed(() => [
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Earnings" :subtitle="hasApps && refers ? 'What your apps and referrals bring in, and when it is paid out' : hasApps ? 'What your apps bring in, and when it is paid out' : 'What your referrals bring in, and when it is paid out'" />
+    <MpPageHeader title="Earnings" :subtitle="hasApps && refers ? 'What your apps and referrals bring in, and when it is paid out' : hasApps ? 'What your apps bring in, and when it is paid out' : 'What your referrals bring in, and when it is paid out'">
+      <template v-if="months.length" #actions><v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportAll">Export</v-btn></template>
+    </MpPageHeader>
 
     <v-card v-if="!months.length" flat border rounded="lg">
       <MpEmptyState icon="wallet" title="Nothing earned yet" :description="hasApps ? 'Your first live app with a paid plan starts your earnings.' : 'Your first referral that becomes a customer starts your earnings.'" />

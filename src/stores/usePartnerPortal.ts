@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { AccountForm, SandboxAccount } from '@/partners/accounts'
 import { accountReady, cancelTransfer, newAccount, retryAccount, sendAgain, startTransfer } from '@/partners/accounts'
 import type { PortalPlace } from '@/partners/activity'
-import { activityOf } from '@/partners/activity'
+import { activityOf, newsOf } from '@/partners/activity'
 import type { AppListing, PartnerApp } from '@/partners/apps'
 import { accessLocked, appNameProblem, listingLocked, newApp, nextAppId, publishApp, submitApp, withdrawApp } from '@/partners/apps'
 import { earnedThisYear, nextPayout, statementsFor } from '@/partners/earnings'
@@ -46,6 +46,13 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const tasks = computed(() => partnerTasks(record.value).filter(inView))
   const steps = computed(() => firstSteps(company.value, record.value).filter(inView))
   const activity = computed(() => activityOf(record.value).filter(inView))
+  /** The bell: what somebody else did. */
+  const news = computed(() => newsOf(activity.value, network.book.read?.[company.value.id] ?? [], today()))
+  /** One of them was read, or all. */
+  function readNews(id?: string) {
+    const read = [...new Set([...(network.book.read?.[company.value.id] ?? []), ...(id ? [id] : news.value.map((one) => one.id))])]
+    network.book = { ...network.book, read: { ...network.book.read, [company.value.id]: read } }
+  }
 
   function openCompany(id: string) {
     network.book = { ...network.book, companyId: id }
@@ -129,7 +136,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, statements, payout, thisYear, tasks, steps, activity, todayOnly, setTodayOnly, locked,
+    companies, company, apps, profile, referrals, statements, payout, thisYear, tasks, steps, activity, news, readNews, todayOnly, setTodayOnly, locked,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
     openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, replaceSandboxKey, replyOnApp,

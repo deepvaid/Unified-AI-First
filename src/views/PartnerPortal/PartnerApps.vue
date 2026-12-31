@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // My apps: every app the partner makes, whatever its state, with its ID. An app can be added with just
 // a name and filled in later (MEI-581).
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -14,6 +14,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
+import { useNewForm } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { AppStatus, PartnerApp } from '@/partners/apps'
@@ -25,7 +26,6 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { matchingRows } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
-const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const portal = usePartnerPortal()
@@ -54,6 +54,13 @@ const rows = computed(() => portal.apps.filter((app) => inGroup(app, tab.value))
 })))
 type Row = (typeof rows.value)[number]
 
+const summary = computed(() => {
+  if (!portal.apps.length) return 'Everything you build for Maropost stores, from first idea to live'
+  const stores = portal.apps.reduce((total, app) => total + storesAt(app), 0)
+  const month = portal.statements[portal.statements.length - 1]!
+  return [`${portal.apps.length} ${portal.apps.length === 1 ? 'app' : 'apps'}`, stores && `${stores.toLocaleString('en-US')} stores use them`, month.apps && `${formatCurrency(month.apps)} in ${month.month.label}`].filter(Boolean).join(' · ')
+})
+
 const HEADERS = [
   { title: 'App', key: 'name', minWidth: '200px' },
   { title: 'Status', key: 'status', hideBelow: 'sm' as const },
@@ -80,12 +87,7 @@ function openAdd() {
   tried.value = false
   adding.value = true
 }
-// Home's button opens the form here. The address goes back to the list's own, so a reload does not open it again.
-watch(() => route.query.new, (asked) => {
-  if (!asked) return
-  openAdd()
-  void router.replace({ query: {} })
-}, { immediate: true })
+useNewForm(openAdd)
 function add() {
   tried.value = true
   if (nameProblem.value) return
@@ -107,7 +109,7 @@ function deleteDraft() {
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="My apps" subtitle="Everything you build for Maropost stores, from first idea to live">
+    <MpPageHeader title="My apps" :subtitle="summary">
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="openAdd">Add app</v-btn>
       </template>

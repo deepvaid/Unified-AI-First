@@ -47,6 +47,7 @@ export const partnerMenu = (company: PartnerCompany, todayOnly = false): Sidebar
     title: page.title,
     icon: page.icon,
     singleRoute: page.path,
+    exact: page.path === PORTAL_HOME,
     // The work, then the partner's own company.
     dividerAfter: pages[index + 1]?.path === '/partners/accounts',
     items: [],
@@ -57,7 +58,7 @@ export const ADMIN_HOME = '/partner-admin'
 
 /** The menu of Maropost's side, with how much waits at each page. */
 export const adminMenu = (waiting: Record<string, number>): SidebarMenu => {
-  const page = (title: string, icon: string, path = '', count = 0) => ({ title, icon, singleRoute: `${ADMIN_HOME}${path}`, items: [], ...(count && { badge: String(count) }) })
+  const page = (title: string, icon: string, path = '', count = 0) => ({ title, icon, singleRoute: `${ADMIN_HOME}${path}`, exact: !path, items: [], ...(count && { badge: String(count) }) })
   return {
     homeRoute: ADMIN_HOME,
     groups: [

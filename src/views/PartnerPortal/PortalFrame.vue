@@ -7,13 +7,17 @@ import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import MpHeader from '@/components/layout/MpHeader.vue'
 import PartnerUserMenu from './PartnerUserMenu.vue'
+import PortalSearch from './PortalSearch.vue'
 import { useMobileNav } from '@/composables/useMobileNav'
 import type { SidebarMenu } from '@/navigation/appMenu'
+import type { SearchIndex } from '@/partners/search'
 
 defineProps<{
   menu: SidebarMenu
   /** Where you are, under your name in the user menu. */
   place: string
+  /** What the search finds. Absent: there is no search, as in today's portal. */
+  index?: SearchIndex
 }>()
 defineSlots<{
   /** The page. */
@@ -55,7 +59,10 @@ watch(width, (now, before) => {
       </button>
       <div class="portal-start"><slot name="start" /></div>
     </template>
-    <template #actions><slot name="actions" /></template>
+    <template #actions>
+      <PortalSearch v-if="index" :index="index" />
+      <slot name="actions" />
+    </template>
     <template #end><PartnerUserMenu :place="place" /></template>
   </MpHeader>
 

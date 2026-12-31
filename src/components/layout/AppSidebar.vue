@@ -390,7 +390,7 @@ const activeNavGroupTitle = computed(() => {
 
   for (const group of navGroups.value) {
     for (const navRoute of collectGroupRoutes(group)) {
-      if (!routeMatches(navRoute)) continue
+      if (group.exact ? route.path !== navRoute : !routeMatches(navRoute)) continue
       if (navRoute.length > bestRouteLength) {
         bestRouteLength = navRoute.length
         bestTitle = keyOf(group)
@@ -731,6 +731,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             <v-list-item
               v-bind="tipProps"
               :to="group.singleRoute"
+              :exact="group.exact"
               @click="group.singleRoute && goTo(group.singleRoute)"
               :prepend-icon="group.icon"
               :title="!effectiveRail ? group.title : ''"

@@ -12,6 +12,7 @@ import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerFunnel from '@/components/partners/PartnerFunnel.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import { useOpenRecord } from '@/composables/useOpenRecord'
+import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { RATES_NOTE, commissionOf } from '@/partners/earnings'
@@ -66,7 +67,8 @@ const HEADERS = [
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
-const shown = computed(() => matchingRows(rows.value, [...HEADERS, { key: 'website' }], search.value))
+const { chosen: senders, kept, toolbar, clear } = useQuickFilter('Sent by', rows, (row) => [row.partner])
+const shown = computed(() => matchingRows(kept.value, [...HEADERS, { key: 'website' }], search.value))
 
 /* ── One submission: `?open=` ── */
 const { record: opened, shown: one, drawer, open } = useOpenRecord((id) => network.referrals.find(({ referral }) => referral.id === id))
@@ -95,7 +97,7 @@ function move(stage: ReferralStage) {
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Customer submissions" subtitle="The customers our partners sent us, and how many go on at each stage">
+    <MpPageHeader title="Customer submissions" :subtitle="`${all.length} customers sent · ${all.filter(isCustomer).length} signed with us`">
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter submissions by stage" /></template>
     </MpPageHeader>
 
@@ -104,7 +106,7 @@ function move(stage: ReferralStage) {
     </MpWidgetCard>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
-      <MpDataTableToolbar v-model:search="search" search-placeholder="Search submissions" :total-count="shown.length" />
+      <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="senders" v-bind="toolbar" search-placeholder="Search submissions" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
       <v-data-table
         :key="tab"
         :headers="visibleHeaders"

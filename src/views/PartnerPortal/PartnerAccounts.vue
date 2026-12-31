@@ -11,7 +11,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
-import { useOpenRecord } from '@/composables/useOpenRecord'
+import { useNewForm, useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { AccountForm, SandboxAccount } from '@/partners/accounts'
@@ -38,6 +38,12 @@ const search = ref('')
 const rows = computed(() => portal.accounts.map((account) => ({ ...account, account, handOver: account.transfer.status })))
 type Row = (typeof rows.value)[number]
 const shown = computed(() => matchingRows(rows.value, [...HEADERS, { key: 'country' }], search.value))
+
+const summary = computed(() => {
+  const all = portal.accounts
+  const moving = all.filter(transferring).length
+  return all.length ? [`${all.length} ${all.length === 1 ? 'account' : 'accounts'}`, moving && `${moving} on ${moving === 1 ? 'its' : 'their'} way to a merchant`].filter(Boolean).join(' · ') : 'Maropost accounts to build and test in. Hand a finished one over to its merchant'
+})
 
 // An account that was just asked for is ready a moment later.
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -72,6 +78,8 @@ function create() {
   toast.info(`${form.value.name.trim()} is being set up.`)
 }
 
+useNewForm(() => { if (!portal.locked) openForm() })
+
 /* ── Hand one over ── */
 const handing = ref<SandboxAccount | null>(null)
 const handOpen = computed({ get: () => !!handing.value, set: (on) => { if (!on) handing.value = null } })
@@ -104,7 +112,7 @@ const canInviteAgain = (account: SandboxAccount) => account.transfer.status === 
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Sandbox accounts" subtitle="Maropost accounts to build and test in. Hand a finished one over to its merchant">
+    <MpPageHeader title="Sandbox accounts" :subtitle="summary">
       <template #actions>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" :disabled="portal.locked" @click="openForm">Create account</v-btn>
       </template>

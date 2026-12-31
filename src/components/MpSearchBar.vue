@@ -29,10 +29,13 @@ const props = withDefaults(defineProps<{
   ariaLabel: string
   /** The letter that, with ⌘ on a Mac and Ctrl elsewhere, goes to the field from anywhere on the page. The field shows it. */
   shortcut?: string
+  /** How wide the panel is, in px. Narrower for a small field. */
+  panelWidth?: number
 }>(), {
   tabs: () => [],
   placeholder: 'Search',
   shortcut: '',
+  panelWidth: 640,
 })
 
 const query = defineModel<string>({ default: '' })
@@ -149,7 +152,7 @@ function onSearchKeydown(event: KeyboardEvent) {
           aria-haspopup="listbox"
           aria-controls="cmd-palette-list"
           :aria-expanded="open"
-          :aria-activedescendant="open ? `palette-opt-${activeIndex}` : undefined"
+          :aria-activedescendant="open && items.length ? `palette-opt-${activeIndex}` : undefined"
           @click:control="open = true"
           @update:model-value="onType"
           @keydown="onSearchKeydown"
@@ -159,7 +162,7 @@ function onSearchKeydown(event: KeyboardEvent) {
           </template>
         </v-text-field>
       </template>
-      <v-card width="640" max-width="calc(100vw - 32px)" rounded="lg" flat border class="cmd-palette">
+      <v-card :width="panelWidth" max-width="calc(100vw - 32px)" rounded="lg" flat border class="cmd-palette">
         <div v-if="tabs.length > 1" class="cmd-palette__tabs" role="group" aria-label="Filter results by type">
           <button
             v-for="entry in tabs"
@@ -205,6 +208,7 @@ function onSearchKeydown(event: KeyboardEvent) {
             </li>
           </template>
         </ul>
+        <p v-if="!items.length && $slots.empty" class="cmd-palette__empty" role="status"><slot name="empty" /></p>
         <div class="cmd-palette__footer">
           <span class="cmd-hint"><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
           <span class="cmd-hint"><kbd>↵</kbd> Open</span>
@@ -465,6 +469,14 @@ function onSearchKeydown(event: KeyboardEvent) {
   font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-11);
   line-height: 1;
+}
+
+/* Said in place of the list when nothing fits. */
+.cmd-palette__empty {
+  margin: 0;
+  padding: var(--mp-space-16) var(--mp-space-20);
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-14);
 }
 
 .cmd-palette__footer {

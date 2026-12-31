@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Every partner, with its tier, which Maropost sets by hand here (MEI-581), and what it brings in.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -10,6 +10,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import AdminApplications from './AdminApplications.vue'
+import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { earnedThisYear } from '@/partners/earnings'
@@ -66,8 +67,11 @@ const HEADERS = [
   { title: '', key: 'actions', sortable: false, align: 'end' as const, width: '56px' },
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
+/** The search in the top bar opens the list at one partner: `?find=`. */
 const search = ref('')
-const shown = computed(() => matchingRows(rows.value, [...HEADERS, { key: 'types' }], search.value))
+watch(() => route.query.find, (name) => { if (name) search.value = String(name) }, { immediate: true })
+const { chosen: tiers, kept, toolbar, clear } = useQuickFilter('Tier', rows, (row) => [row.company.tier], PARTNER_TIERS)
+const shown = computed(() => matchingRows(kept.value, [...HEADERS, { key: 'types' }], search.value))
 
 function setTier(company: PartnerCompany, tier: PartnerTier) {
   const before = company.tier
@@ -84,14 +88,14 @@ function openAs(id: string) {
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Partners" subtitle="Who builds for Maropost stores and who sends us customers">
+    <MpPageHeader title="Partners" :subtitle="`${network.companies.length} partners · ${admin.waiting.partners ? `${admin.waiting.partners} applied and wait for an answer` : 'nobody waits for an answer'}`">
       <template #actions><v-btn variant="outlined" append-icon="external-link" class="text-none" :to="{ name: 'PartnerApply' }">See the application form</v-btn></template>
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter partners by type" /></template>
     </MpPageHeader>
 
     <AdminApplications v-if="tab === 'applied'" />
     <v-card v-else flat border rounded="lg" class="overflow-hidden">
-      <MpDataTableToolbar v-model:search="search" search-placeholder="Search partners" :total-count="shown.length" />
+      <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="tiers" v-bind="toolbar" search-placeholder="Search partners" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
       <v-data-table :key="tab" :headers="visibleHeaders" :items="shown" item-value="id" no-filter density="comfortable" :items-per-page="25" :hide-default-footer="shown.length <= 25">
         <template #item.name="{ item }">
           <div class="d-flex align-center gap-3">
@@ -116,7 +120,7 @@ function openAs(id: string) {
             <MpMenuItem v-if="canOpen(item.id)" title="See their portal" icon="eye" @click="openAs(item.id)" />
           </MpRowActionsMenu>
         </template>
-        <template #no-data><MpEmptyState icon="search" title="No partners here" description="Try another tab or search." /></template>
+        <template #no-data><MpEmptyState icon="search" title="No partners here" description="Try another tab, filter or search." /></template>
       </v-data-table>
     </v-card>
   </div>

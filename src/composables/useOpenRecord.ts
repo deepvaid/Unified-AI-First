@@ -34,3 +34,19 @@ export function useOpenRecord<T>(find: (id: string) => T | undefined) {
   })
   return { record, shown, drawer, open }
 }
+
+/**
+ * The form a page opens when its address asks for it (`?new=1`: the "+" menu, the search, a step on Home). The address
+ * becomes the page's own again first: a drawer closes itself on that change, and a reload should not open the form twice.
+ */
+export function useNewForm(start: () => void) {
+  const route = useRoute()
+  const router = useRouter()
+  watch(() => route.query.new, async (asked) => {
+    if (!asked) return
+    const { new: _new, ...query } = route.query
+    await router.replace({ query })
+    await nextTick()
+    start()
+  }, { immediate: true })
+}

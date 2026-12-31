@@ -9,6 +9,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useNewForm } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { MemberForm, TeamMember } from '@/partners/office'
@@ -48,6 +49,7 @@ function openForm(member: TeamMember | null) {
   tried.value = false
   drawer.value = true
 }
+useNewForm(() => openForm(null))
 function save() {
   tried.value = true
   if (Object.keys(problems.value).length) return

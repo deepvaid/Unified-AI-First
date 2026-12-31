@@ -167,3 +167,27 @@ export const NoResults: Story = {
   parameters: overlayDocs('300px'),
   play: async ({ canvasElement }) => focusField(canvasElement),
 }
+
+/** A small field with a narrower panel, and words of its own for when nothing fits: the partner portal's. */
+export const SmallField: Story = {
+  render: () => ({
+    components: { MpSearchBar },
+    setup() {
+      const query = ref('zzz')
+      const open = ref(false)
+      const items = computed<SearchBarItem[]>(() => PAGES
+        .filter((page) => page.title.toLowerCase().includes(query.value.trim().toLowerCase()))
+        .map((page) => ({ id: page.title, kind: 'nav', sectionLabel: 'Pages', icon: page.icon, title: page.title, subtitle: page.subtitle })))
+      return { query, open, items }
+    },
+    template: `
+      <div class="d-flex" style="max-width: var(--mp-layout-sectionRailWidth);">
+        <MpSearchBar v-model="query" v-model:open="open" :items="items" placeholder="Search" ariaLabel="Search this portal" :panel-width="440">
+          <template #empty>Nothing here is called “{{ query }}”.</template>
+        </MpSearchBar>
+      </div>
+    `,
+  }),
+  parameters: overlayDocs('240px'),
+  play: async ({ canvasElement }) => focusField(canvasElement),
+}

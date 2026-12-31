@@ -6,7 +6,9 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { transferring } from '@/partners/accounts'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { calendarDay } from '@/utils/displayDate'
 import { matchingRows } from '@/utils/matchingCount'
@@ -24,14 +26,15 @@ const HEADERS = [
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
-const shown = computed(() => matchingRows(rows.value, HEADERS, search.value))
+const { chosen: states, kept, toolbar, clear } = useQuickFilter('Hand-over', rows, (row) => [row.handOver])
+const shown = computed(() => matchingRows(kept.value, HEADERS, search.value))
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Sandbox accounts" subtitle="What partners build in, and which accounts are on their way to a merchant" />
+    <MpPageHeader title="Sandbox accounts" :subtitle="`${rows.length} accounts · ${rows.filter(transferring).length} on their way to a merchant`" />
     <v-card flat border rounded="lg" class="overflow-hidden">
-      <MpDataTableToolbar v-model:search="search" search-placeholder="Search accounts" :total-count="shown.length" />
+      <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="states" v-bind="toolbar" search-placeholder="Search accounts" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
       <v-data-table :headers="visibleHeaders" :items="shown" item-value="id" no-filter density="comfortable" :items-per-page="25" :hide-default-footer="shown.length <= 25">
         <template #item.name="{ item }"><span class="font-weight-medium">{{ item.name }}</span></template>
         <template #item.status="{ item }"><MpStatusChip :status="item.status" type="partner" size="sm" /></template>
@@ -40,7 +43,7 @@ const shown = computed(() => matchingRows(rows.value, HEADERS, search.value))
           <div v-if="item.transfer.to" class="text-caption text-medium-emphasis">{{ item.transfer.to }}</div>
         </template>
         <template #item.created="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ calendarDay(item.created) }}</span></template>
-        <template #no-data><MpEmptyState icon="flask-conical" title="No accounts match" description="Try another search." /></template>
+        <template #no-data><MpEmptyState icon="flask-conical" title="No accounts match" description="Try another filter or search." /></template>
       </v-data-table>
     </v-card>
   </div>

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // Referrals: the customers the partner sent to Maropost, how far each one has got and what it earns.
 // The stage and its day are shown, never the deal's notes or price.
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -15,7 +14,7 @@ import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerFunnel from '@/components/partners/PartnerFunnel.vue'
 import PartnerReferralLinks from '@/components/partners/PartnerReferralLinks.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
-import { useOpenRecord } from '@/composables/useOpenRecord'
+import { useNewForm, useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { RATES_NOTE, SAMPLE_RATES, commissionOf } from '@/partners/earnings'
@@ -26,11 +25,10 @@ import { LINK, blankReferral, isCustomer, isOpen, referralProblems, stageDate } 
 import { referralSteps } from '@/partners/steps'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
+import { downloadCsv } from '@/utils/exportCsv'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { matchingRows } from '@/utils/matchingCount'
 
-const route = useRoute()
-const router = useRouter()
 const toast = useToast()
 const portal = usePartnerPortal()
 
@@ -71,6 +69,17 @@ const visibleHeaders = computed(() => fitting.value.filter((header) => !portal.t
 const search = ref('')
 const shown = computed(() => matchingRows(rows.value, [...HEADERS, { key: 'website' }], search.value))
 
+const summary = computed(() => {
+  if (!portal.referrals.length) return 'The customers you sent to Maropost, and how far each one has got'
+  const customers = portal.referrals.filter(isCustomer).length
+  const monthly = portal.referrals.reduce((total, referral) => total + commissionOf(referral), 0)
+  return [`${portal.referrals.length} sent`, `${customers} ${customers === 1 ? 'became a customer' : 'became customers'}`, !portal.todayOnly && monthly && `${formatCurrency(monthly)} a month in commission`].filter(Boolean).join(' · ')
+})
+const exportRows = () => downloadCsv('maropost-referrals', shown.value, [
+  { title: 'Customer', value: 'company' }, { title: 'Website', value: 'website' }, { title: 'Interested in', value: 'products' }, { title: 'Came from', value: 'via' }, { title: 'Stage', value: 'stage' }, { title: 'Since', value: 'since' },
+  ...(portal.todayOnly ? [] : [{ title: 'Commission a month', value: (row: Row) => row.commission.toFixed(2) }]),
+])
+
 /* ── One referral: `?open=` ── */
 const { shown: shownOne, drawer, open } = useOpenRecord((id) => portal.referrals.find((referral) => referral.id === id))
 const steps = computed(() => (shownOne.value ? referralSteps(shownOne.value, calendarDay) : []))
@@ -85,12 +94,7 @@ function openForm() {
   tried.value = false
   adding.value = true
 }
-// Home's button opens the form here. The address goes back to the list's own, so a reload does not open it again.
-watch(() => route.query.new, (asked) => {
-  if (!asked) return
-  openForm()
-  void router.replace({ query: {} })
-}, { immediate: true })
+useNewForm(() => { if (!portal.locked) openForm() })
 function send() {
   tried.value = true
   if (Object.keys(problems.value).length) return
@@ -103,8 +107,9 @@ function send() {
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Referrals" subtitle="The customers you sent to Maropost, and how far each one has got">
+    <MpPageHeader title="Referrals" :subtitle="summary">
       <template #actions>
+        <v-btn v-if="portal.referrals.length" variant="outlined" prepend-icon="download" class="text-none" @click="exportRows">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="user-plus" class="text-none" :disabled="portal.locked" @click="openForm">Refer a customer</v-btn>
       </template>
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter referrals by how far they are" /></template>
