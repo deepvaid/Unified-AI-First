@@ -18,12 +18,18 @@ export interface CompanyDetails {
   taxNumber: string
   /** The last four digits of the bank account Maropost pays into, '' while there is none. */
   bankEnding: string
+  /** The day a payout stopped having what it needs, when it once had it. */
+  missingSince?: string
 }
 
-const PAYOUT_PARTS: [keyof CompanyDetails, string][] = [['legalName', 'legal name'], ['address', 'address'], ['city', 'city'], ['country', 'country'], ['taxNumber', 'tax number'], ['bankEnding', 'bank account']]
+const PAYOUT_PARTS: [Exclude<keyof CompanyDetails, 'missingSince'>, string][] = [['legalName', 'legal name'], ['address', 'address'], ['city', 'city'], ['country', 'country'], ['taxNumber', 'tax number'], ['bankEnding', 'bank account']]
 
 /** What is missing before Maropost can pay, by name. */
 export const payoutGaps = (details: CompanyDetails): string[] => PAYOUT_PARTS.filter(([key]) => !details[key].trim()).map(([, label]) => label)
+
+/** Saves them, with the day something went missing: what was paid before it was paid. */
+export const saveDetails = (before: CompanyDetails, next: CompanyDetails, today: string): CompanyDetails =>
+  ({ ...next, missingSince: !payoutGaps(next).length ? undefined : payoutGaps(before).length ? before.missingSince : today })
 
 export function detailsProblems(details: CompanyDetails): Partial<Record<keyof CompanyDetails, string>> {
   return {

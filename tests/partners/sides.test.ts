@@ -178,6 +178,8 @@ test('a person starts testing, ticks what the agent left, and only then approves
 
 test('the agent approves by itself only what leaves nothing to a person', () => {
   const plain = app('Till Talk Surveys')
+  const returned = { ...plain, requests: [{ id: 'r1', text: 'Say what it costs', done: true }] }
+  assert.equal(approvedByAgent(returned, DAY), returned, 'what a person asked for, a person reads')
   assert.deepEqual(personChecks(plain), [])
   assert.equal(approvedByAgent(plain, DAY).status, 'Approved')
   const edits = app('Cartwheel Upsells')
@@ -306,7 +308,7 @@ test('a submission moves one step at a time, and a customer needs what it pays',
   assert.equal(moveReferral(talks, 'Won', DAY), talks)
   const won = moveReferral(talks, 'Won', DAY, 500)
   const premier = termsOf({ types: ['agency'], tier: 'Premier' })
-  assert.equal(commissionOf(won, premier), 100)
+  assert.equal(commissionOf(won, premier, DAY), 100)
   assert.equal(statementsFor({ apps: [], referrals: [won] }, TODAY, () => premier).at(-1)!.commission, 100)
   const live = moveReferral(won, 'Live', DAY)
   assert.equal(live.monthly, 500)

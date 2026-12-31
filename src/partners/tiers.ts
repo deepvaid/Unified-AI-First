@@ -5,7 +5,7 @@
 
 import type { PortalPlace } from './activity.ts'
 import type { PartnerCompany, PartnerTier, PartnerType } from './model.ts'
-import { PARTNER_TIERS, PARTNER_TYPE_LABELS, ratingOf } from './model.ts'
+import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, ratingOf } from './model.ts'
 import { storesAt } from './apps.ts'
 import { inDirectory } from './profile.ts'
 import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, commissionText, percent } from './rates.ts'
@@ -186,9 +186,9 @@ export const TIER_MARKS: Record<Exclude<PartnerTier, 'Select'>, Record<PartnerTy
 }
 /** What each tier takes, in a line for each kind of partner. */
 function takes(type: PartnerType, title: string): TierBenefit {
-  const words = ({ customers, installs, appRating, agencyRating }: Partial<TierFigures>): string => {
+  const words = ({ customers, installs, appRating, agencyRating, waiting }: Partial<TierFigures>): string => {
     const stars = appRating ?? agencyRating
-    return `${number((customers ?? installs)!)} or more${stars ? `, rated ${number(stars)} or better` : ''}`
+    return `${number((customers ?? installs)!)} or more${stars ? `, rated ${number(stars)} or better` : ''}${waiting === 0 ? ', every low review answered' : ''}`
   }
   return { title, detail: type === 'app' ? 'Of all your live apps together' : 'Customers you brought that are with Maropost now', values: ['Any number', words(TIER_MARKS.Plus[type]), words(TIER_MARKS.Premier[type]), words(TIER_MARKS.Platinum[type])], types: [type], ...(type === 'advisor' && { unless: 'agency' as const }) }
 }
@@ -203,11 +203,11 @@ export interface TierPath {
   act?: { label: string; to: PortalPlace }
 }
 const missingOf = (path: TierPath): TierMark[] => path.marks.filter((mark) => !mark.met)
-/** How far a partner is from a tier, for each of its kinds. Meeting every mark of one is enough, so the nearest comes first. */
+/** How far a partner is from a tier, for each of its kinds. Meeting every mark of one is enough, so the nearest comes first. An agency that is an advisor too earns as an agency, and climbs as one. */
 export function pathsTo(tier: PartnerTier, company: PartnerCompany, record: CompanyRecord): TierPath[] {
   if (tier === 'Select') return []
   const have = figuresOf(record)
-  return company.types.map((type) => {
+  return company.types.filter((type) => type !== 'advisor' || !isAgency(company)).map((type) => {
     const asked = (Object.entries(TIER_MARKS[tier][type]) as [keyof TierFigures, number][]).map(([key, needs]) => ({ key, ...MARKS[key](have[key], needs) }))
     const missing = asked.find((mark) => !mark.met)
     return {

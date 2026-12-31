@@ -9,6 +9,7 @@ import { ACCESS_AREAS, APP_STATUSES } from './apps.ts'
 import type { ProfileStatus } from './profile.ts'
 import type { PartnerTier } from './model.ts'
 import { PARTNER_TIERS } from './model.ts'
+import type { TierChange } from './rates.ts'
 import type { CompanyRecord } from './seedKit.ts'
 import { PARTNER_COMPANIES } from './seeds.ts'
 import { THEME_STATUSES } from './themes.ts'
@@ -24,8 +25,10 @@ export interface PortalBook {
   tiers: Record<string, PartnerTier>
   /** What happened at a company while the portal was used, by the ids of its activity, oldest first. */
   order?: Record<string, string[]>
-  /** Since which month (yyyy-mm) a company has its tier, and the one before: past months keep the rates they had. */
-  tierSince?: Record<string, { month: string; before: PartnerTier }>
+  /** By partner, when Maropost set another tier. */
+  tierChanges?: Record<string, TierChange[]>
+  /** By partner, the month (yyyy-mm) its record was changed last. */
+  changedIn?: Record<string, string>
   /** The visiting store's apps; null while they are the ones it started with. */
   installs: Installs | null
   agentApproves: boolean
@@ -97,7 +100,7 @@ const isOffice = (value: Loose): boolean =>
   isListOf(value.themes, isTheme)
   && isListOf(value.accounts, (one) => areTexts(one, ['id', 'name', 'country', 'status', 'created']) && isObject(one.transfer) && areTexts(one.transfer, ['to', 'on']) && (one.transfer.status as string) in TRANSFER_MEANING)
   && isListOf(value.campaigns, (one) => areTexts(one, ['name', 'created']))
-  && isObject(value.details) && areTexts(value.details, ['legalName', 'website', 'email', 'phone', 'address', 'city', 'country', 'taxNumber', 'bankEnding'])
+  && isObject(value.details) && areTexts(value.details, ['legalName', 'website', 'email', 'phone', 'address', 'city', 'country', 'taxNumber', 'bankEnding']) && (value.details.missingSince === undefined || isText(value.details.missingSince))
   && isListOf(value.team, (one) => areTexts(one, ['id', 'name', 'email', 'status', 'since', 'seen']) && isTexts(one.roles) && typeof one.admin === 'boolean')
   && isListOf(value.roles, (one) => areTexts(one, ['id', 'name', 'description']) && isTexts(one.can))
   && isListOf(value.documents, (one) => areTexts(one, ['id', 'name', 'added', 'by']) && typeof one.size === 'number')
@@ -121,7 +124,8 @@ export const isPortalBook = (value: unknown): value is PortalBook =>
   && [...PARTNER_COMPANIES, ...((value.applications ?? []) as PartnerApplication[]).filter((one) => one.status === 'Approved')].some((one) => one.id === value.companyId)
   && isObject(value.changed) && Object.values(value.changed).every(isRecord)
   && isObject(value.tiers) && Object.values(value.tiers).every(isTier)
-  && (value.tierSince === undefined || (isObject(value.tierSince) && Object.values(value.tierSince).every((one) => isObject(one) && isText(one.month) && isTier(one.before))))
+  && (value.tierChanges === undefined || (isObject(value.tierChanges) && Object.values(value.tierChanges).every((list) => isListOf(list, (one) => isText(one.month) && isTier(one.before)))))
+  && (value.changedIn === undefined || (isObject(value.changedIn) && Object.values(value.changedIn).every(isText)))
   && (value.installs === null || (isObject(value.installs) && Object.values(value.installs).every((one) => isObject(one) && isText(one.planId) && isText(one.since))))
   && typeof value.agentApproves === 'boolean'
   && (value.read === undefined || (isObject(value.read) && Object.values(value.read).every(isTexts)))

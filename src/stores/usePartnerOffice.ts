@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import type { CompanyDetails, MemberForm, PartnerRole, TeamMember } from '@/partners/office'
-import { agreementSigned, agreementToSign, isLastAdmin, payoutGaps, signAgreement } from '@/partners/office'
+import { agreementSigned, agreementToSign, isLastAdmin, payoutGaps, signAgreement, saveDetails as withDetails } from '@/partners/office'
 import type { CompanyRecord } from '@/partners/seedKit'
 import { usePartnerNetwork } from './usePartnerNetwork'
 import { usePartnerPortal } from './usePartnerPortal'
@@ -17,7 +17,7 @@ export const usePartnerOffice = defineStore('partnerOffice', () => {
 
   const details = computed(() => record.value.details)
   const missing = computed(() => payoutGaps(details.value))
-  const saveDetails = (next: CompanyDetails) => change({ details: next })
+  const saveDetails = (next: CompanyDetails) => change({ details: withDetails(details.value, next, today()) })
 
   const team = computed(() => record.value.team)
   const changeMember = (id: string, to: (member: TeamMember) => TeamMember) => change({ team: team.value.map((one) => (one.id === id ? to(one) : one)) })

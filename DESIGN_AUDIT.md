@@ -6293,6 +6293,9 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 - [x] `PartnerSaveBar`: a long form's Save and Discard at the foot of the window. The portal's frame clips its corners with `overflow: clip`,
   not `hidden`, as nothing sticks inside `hidden`. The app's own `.mp-content-frame` still hides.
 - [x] The tier sets what a partner earns (`src/partners/rates.ts`), and Maropost raises a partner that has what the next one takes.
+- [x] Read by three reviewers before the merge, with the clock set to January too. Fixed: a second change of tier rewrote past months, a sale
+  moved with the month when a kept app was read later, a payout on hold did not say so on every page, a partner opened in one tab switched
+  the other and lost what was typed there, and an applicant could get the ID of a partner that was there.
 - [x] Today's portal or the future one is the tab's own choice (`settle()` in `PartnerLayout.vue`). Kept for the browser, a link to one of
   them switched the other in the next tab, and Back from today's portal stayed in it. Each step in the history keeps the view it was seen in.
 - [x] "Skip to main content" (App.vue) lies over the bar, where it can be read, and leads past the portal's own menu and bar.

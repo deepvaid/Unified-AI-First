@@ -257,6 +257,11 @@ export function priceFrom(plans: readonly AppPlan[]): string {
 export const storesAt = (app: PartnerApp, ago = 0): number =>
   Object.values(app.stores).reduce((total, months) => total + (months[months.length - 1 - ago] ?? 0), 0)
 
+/** An app somebody changed `months` months ago, as it is now: the stores that had it still have it, and the oldest months are gone. */
+export const appLater = (app: PartnerApp, months: number): PartnerApp => (months > 0
+  ? { ...app, stores: Object.fromEntries(Object.entries(app.stores).map(([plan, counts]) => [plan, [...counts, ...Array<number>(months).fill(counts[counts.length - 1] ?? 0)].slice(-counts.length)])) }
+  : app)
+
 /** What stores paid for the app in the month `ago` months back, before Maropost's share. */
 export const appSalesAt = (app: PartnerApp, ago = 0): number =>
   app.plans.reduce((total, plan) => {

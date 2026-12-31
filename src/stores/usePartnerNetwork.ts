@@ -6,7 +6,9 @@ import type { PartnerApplication } from '@/partners/applications'
 import { applicantCompany, applicantRecord } from '@/partners/applications'
 import type { PartnerApp } from '@/partners/apps'
 import type { Terms } from '@/partners/rates'
-import { termsOf } from '@/partners/rates'
+import { termsOf, tierInMonth } from '@/partners/rates'
+import { appLater } from '@/partners/apps'
+import { monthsAfter } from '@/partners/earnings'
 import type { AgencyEntry } from '@/partners/directory'
 import type { MadeApp } from '@/partners/maropost'
 import type { PartnerCompany } from '@/partners/model'
@@ -43,16 +45,18 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   /** Who asked to become a partner, newest first. */
   const applications = computed(() => book.value.applications ?? firstApplications)
   const joined = computed(() => applications.value.filter((one) => one.status === 'Approved'))
-  const recordOf = (id: string): CompanyRecord => book.value.changed[id] ?? seeds.get(id) ?? applicantRecord(joined.value.find((one) => one.id === id)!)
+  /** The records somebody changed, as they are this month. One from before a partner's earlier customers were counted has them from its sample. */
+  const changed = computed(() => new Map(Object.entries(book.value.changed).map(([id, record]): [string, CompanyRecord] => {
+    const months = monthsAfter(book.value.changedIn?.[id] ?? today(), today())
+    return [id, { ...record, apps: record.apps.map((app) => appLater(app, months)), earlier: record.earlier ?? seeds.get(id)?.earlier }]
+  })))
+  const recordOf = (id: string): CompanyRecord => changed.value.get(id) ?? seeds.get(id) ?? applicantRecord(joined.value.find((one) => one.id === id)!)
 
   const companies = computed<PartnerCompany[]>(() => [...ALL_PARTNERS, ...joined.value.map(applicantCompany)].map((company) => ({ ...company, tier: book.value.tiers[company.id] ?? company.tier })))
   const companyById = (id: string) => companies.value.find((company) => company.id === id)
+  const tierIn = (id: string, month: string) => tierInMonth(companyById(id)!.tier, book.value.tierChanges?.[id], month)
   /** What a partner earns in a month: a new tier counts from the month it was set. */
-  const termsIn = (id: string) => (month: string): Terms => {
-    const { types, tier } = companyById(id)!
-    const since = book.value.tierSince?.[id]
-    return termsOf({ types, tier: since && month < since.month ? since.before : tier })
-  }
+  const termsIn = (id: string) => (month: string): Terms => termsOf({ types: companyById(id)!.types, tier: tierIn(id, month) })
   const apps = computed<MadeApp[]>(() => companies.value.flatMap((company) => recordOf(company.id).apps.map((app) => ({ app, company }))))
   const themes = computed<{ theme: PartnerTheme; company: PartnerCompany }[]>(() => companies.value.flatMap((company) => recordOf(company.id).themes.map((theme) => ({ theme, company }))))
   const agencies = computed<AgencyEntry[]>(() => companies.value.flatMap((company) => {
@@ -69,10 +73,12 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
     const before = recordOf(companyId)
     const after = { ...before, ...patch }
     const known = new Set(activityOf(before).map((one) => one.id))
-    const happened = activityOf(after).filter((one) => !known.has(one.id)).map((one) => one.id)
+    // Oldest first: one change can be two steps, such as sent and approved at once.
+    const happened = activityOf(after).filter((one) => !known.has(one.id)).map((one) => one.id).reverse()
     book.value = {
       ...book.value,
       changed: { ...book.value.changed, [companyId]: after },
+      changedIn: { ...book.value.changedIn, [companyId]: today().slice(0, 7) },
       ...(happened.length && { order: { ...book.value.order, [companyId]: [...(book.value.order?.[companyId] ?? []), ...happened] } }),
     }
   }
@@ -100,5 +106,5 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
     if (made) change(made.company.id, { themes: recordOf(made.company.id).themes.map((theme) => (theme.id === id ? to(theme) : theme)) })
   }
 
-  return { book, now, today, companies, companyById, termsIn, applications, setApplications, apps, themes, agencies, referrals, accounts, recordOf, activityAt, change, changeApp, changeTheme, changeProfile, restore }
+  return { book, now, today, companies, companyById, tierIn, termsIn, applications, setApplications, apps, themes, agencies, referrals, accounts, recordOf, activityAt, change, changeApp, changeTheme, changeProfile, restore }
 })

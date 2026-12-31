@@ -39,7 +39,7 @@ const toneMap: Record<string, Record<string, Tone>> = {
   },
   // Maropay payouts. "Sent to bank" is the confirmed event — never "received".
   payout: {
-    upcoming: 'brand', 'in transit': 'warning', 'sent to bank': 'success', failed: 'danger',
+    upcoming: 'brand', 'on hold': 'warning', 'in transit': 'warning', 'sent to bank': 'success', failed: 'danger',
   },
   dispute: {
     'needs response': 'danger', 'under review': 'warning', won: 'success', lost: 'danger', accepted: 'neutral',
@@ -178,7 +178,7 @@ const iconMap: Record<string, Record<string, string>> = {
     'partially refunded': 'corner-down-left', disputed: 'shield-alert', cancelled: 'circle-x',
   },
   payout: {
-    upcoming: 'calendar-clock', 'in transit': 'clock', 'sent to bank': 'check-circle', failed: 'alert-circle',
+    upcoming: 'calendar-clock', 'on hold': 'circle-pause', 'in transit': 'clock', 'sent to bank': 'check-circle', failed: 'alert-circle',
   },
   dispute: {
     'needs response': 'alert-circle', 'under review': 'clock', won: 'check-circle', lost: 'x-circle', accepted: 'corner-down-left',

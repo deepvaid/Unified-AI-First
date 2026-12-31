@@ -70,9 +70,9 @@ export const canApprove = (app: PartnerApp): boolean => app.status === 'In revie
 export const approveApp = (app: PartnerApp, today: string): PartnerApp =>
   canApprove(app) ? { ...moved(app, 'Approved', today, 'Tested in a sandbox store. Ready for the app store.'), requests: [] } : app
 
-/** The agent approves an app by itself when it left nothing to a person, and only where Maropost lets it. */
+/** The agent approves an app by itself when it left nothing to a person, and only where Maropost lets it. What a person asked for, a person reads. */
 export const approvedByAgent = (app: PartnerApp, today: string): PartnerApp =>
-  app.status === 'Submitted' && !personChecks(app).length
+  app.status === 'Submitted' && !personChecks(app).length && !app.requests.length
     ? { ...moved(app, 'Approved', today, 'Approved by the review agent: it only views store data and uses no personal data.'), requests: [] }
     : app
 

@@ -149,7 +149,7 @@ function move(stage: ReferralStage) {
           <div><dt>Came from</dt><dd>{{ !one.referral.via ? 'The partner' : one.referral.via === LINK ? LINK : `Campaign ${one.referral.via}` }}</dd></div>
           <div v-if="one.referral.note"><dt>{{ one.referral.via ? 'What it said' : 'Partner’s note' }}</dt><dd>{{ one.referral.note }}</dd></div>
           <div v-if="isCustomer(one.referral)"><dt>Pays</dt><dd>{{ formatCurrency(one.referral.monthly) }} a month</dd></div>
-          <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral, termsOf(one.company))) }} a month. {{ one.company.tier }}: {{ commissionText(termsOf(one.company)) }}</dd></div>
+          <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral, termsOf(one.company), network.today())) }} a month. {{ one.company.tier }}: {{ commissionText(termsOf(one.company)) }}</dd></div>
         </dl>
         <v-text-field v-if="winning" v-model.number="monthly" type="number" min="1" prefix="$" label="What does the customer pay a month? *" hint="The partner’s commission is worked out from it" persistent-hint autofocus @keydown.enter="Number(monthly) > 0 && move('Won')" />
       </template>

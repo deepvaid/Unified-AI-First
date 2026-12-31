@@ -24,6 +24,7 @@ import { MAROPOST_PRODUCTS } from '@/partners/profile'
 import type { Referral, ReferralForm } from '@/partners/referrals'
 import { LINK, blankReferral, isCustomer, isOpen, referralProblems, stageDate } from '@/partners/referrals'
 import { referralSteps } from '@/partners/steps'
+import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
 import { downloadCsv } from '@/utils/exportCsv'
@@ -32,6 +33,7 @@ import { matchingRows } from '@/utils/matchingCount'
 
 const toast = useToast()
 const portal = usePartnerPortal()
+const { today } = usePartnerNetwork()
 
 const GROUPS: { key: string; label: string; holds: (referral: Referral) => boolean }[] = [
   { key: 'all', label: 'All', holds: () => true },
@@ -52,7 +54,7 @@ const rows = computed(() => portal.referrals.filter(GROUPS.find((group) => group
   via: referral.via || 'You',
   stage: referral.stage,
   since: stageDate(referral),
-  commission: commissionOf(referral, portal.terms),
+  commission: commissionOf(referral, portal.terms, today()),
 })))
 type Row = (typeof rows.value)[number]
 
@@ -177,7 +179,7 @@ function send() {
           <div><dt>Interested in</dt><dd>{{ shownOne.products.join(', ') || 'Not said yet' }}</dd></div>
           <div v-if="shownOne.via"><dt>Came from</dt><dd>{{ shownOne.via === LINK ? 'Your referral link' : `Your ${shownOne.via} link` }}</dd></div>
           <div><dt>Contact</dt><dd>{{ shownOne.contact }}<br>{{ shownOne.email }}</dd></div>
-          <div v-if="commissionOf(shownOne, portal.terms) && !portal.todayOnly"><dt>Your commission</dt><dd>{{ formatCurrency(commissionOf(shownOne, portal.terms)) }} a month</dd></div>
+          <div v-if="commissionOf(shownOne, portal.terms, today()) && !portal.todayOnly"><dt>Your commission</dt><dd>{{ formatCurrency(commissionOf(shownOne, portal.terms, today())) }} a month</dd></div>
           <div v-if="shownOne.note"><dt>{{ shownOne.via ? 'What they said' : 'Your note' }}</dt><dd>{{ shownOne.note }}</dd></div>
         </dl>
       </template>

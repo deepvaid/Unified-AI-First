@@ -18,7 +18,9 @@ const network = usePartnerNetwork()
 
 /** What is late first, then what has waited longest. */
 const queues = computed(() => [...admin.queues].sort((a, b) => Number(b.waits[0]?.late ?? false) - Number(a.waits[0]?.late ?? false) || (b.waits[0]?.days ?? -1) - (a.waits[0]?.days ?? -1)))
-function longest({ waits: [first] }: (typeof admin.queues)[number]): string {
+/** The latest by its own clock, or the one that has waited longest while none is late. */
+function longest({ waits }: (typeof admin.queues)[number]): string {
+  const first = waits[0]?.late ? waits[0] : [...waits].sort((a, b) => b.days - a.days)[0]
   if (!first) return 'Nothing at the moment'
   if (!first.days) return `New today: ${first.name}`
   return `${first.late ? 'Late' : 'Longest'}: ${first.name}, ${daysText(first.days)}`

@@ -2,7 +2,7 @@
 // (maropost.com/legal/maropost-partner-agreement, parts B.3 and D.3), set on this portal's four tiers. The agreement has no
 // share of app sales: that scale is a PROPOSAL, and every page that shows a figure made with it says so. Pure, see model.ts.
 
-import type { PartnerCompany } from './model.ts'
+import type { PartnerCompany, PartnerTier } from './model.ts'
 import { PARTNER_TIERS, isAgency, refersCustomers, sellsApps } from './model.ts'
 
 /** An agency's commission on what each customer it brought pays a month, lowest tier first, and for how many months: null is as long as the customer stays. */
@@ -27,6 +27,15 @@ export function termsOf({ types, tier }: Pick<PartnerCompany, 'types' | 'tier'>)
   const { rate, months } = types.includes('agency') ? AGENCY_COMMISSION[at]! : ADVISOR_COMMISSION
   return { commission: rate, months, share: APP_SHARE[at]! }
 }
+
+/** A partner's tier was `before` until `month` (yyyy-mm). */
+export interface TierChange {
+  month: string
+  before: PartnerTier
+}
+/** The tier a partner had in a month: `changes` are oldest first, one for a month. What was paid keeps the rates it had. */
+export const tierInMonth = (now: PartnerTier, changes: readonly TierChange[] | undefined, month: string): PartnerTier =>
+  changes?.find((one) => month < one.month)?.before ?? now
 
 export const percent = (part: number): string => `${Math.round(part * 100)}%`
 /** "20% as long as they stay", "5% for 12 months". */

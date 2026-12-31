@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import type { Figure } from '@/components/partners/PartnerFigures.vue'
+import { sumOf } from '@/partners/earnings'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -9,7 +10,9 @@ export function usePayoutFigure() {
   const portal = usePartnerPortal()
   return computed((): Figure => {
     const { payout, payoutHeld: held } = portal
-    const figure = { label: 'Next payout', icon: 'landmark', value: formatCurrency(payout?.total ?? 0) }
+    // Months on hold go out together, once nothing is missing.
+    const total = held ? sumOf(portal.statements.filter((one) => one.status === 'On hold'), 'total') : payout?.total ?? 0
+    const figure = { label: 'Next payout', icon: 'landmark', value: formatCurrency(total) }
     if (!payout) return { ...figure, subStat: 'Nothing to pay out yet' }
     return held
       ? { ...figure, period: 'On hold', subStat: `${held.title} first`, to: held.to }

@@ -107,11 +107,11 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
   /** A tier decides what the partner earns, from this month on. */
   function setTier(companyId: string, tier: PartnerTier) {
     const month = today().slice(0, 7)
-    const since = network.book.tierSince?.[companyId]
+    const changes = network.book.tierChanges?.[companyId] ?? []
     network.book = {
       ...network.book,
       tiers: { ...network.book.tiers, [companyId]: tier },
-      tierSince: { ...network.book.tierSince, [companyId]: since?.month === month ? since : { month, before: network.companyById(companyId)!.tier } },
+      tierChanges: { ...network.book.tierChanges, [companyId]: changes.some((one) => one.month === month) ? changes : [...changes, { month, before: network.companyById(companyId)!.tier }] },
     }
   }
 

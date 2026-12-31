@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import type { PartnerApp } from '../../src/partners/apps.ts'
 import {
   APP_CATEGORIES, LISTING_PARTS, accessLocked, agentChecks, appNameProblem, appSalesAt, appSlug, canSubmit, listingGaps, listingLocked, liveKey, maskedKey,
-  newApp, nextAppId, priceFrom, publishApp, sandboxKey, storesAt, submitApp, withdrawApp,
+  appLater, newApp, nextAppId, priceFrom, publishApp, sandboxKey, storesAt, submitApp, withdrawApp,
 } from '../../src/partners/apps.ts'
 import { APP_DRAWINGS, pictureSrc } from '../../src/partners/appArt.ts'
-import { earnedThisYear, monthsTo, nextPayout, payoutDay, statementsFor } from '../../src/partners/earnings.ts'
+import { commissionOf, earnedThisYear, monthsAfter, monthsTo, nextPayout, payoutDay, statementsFor } from '../../src/partners/earnings.ts'
+import { saveDetails } from '../../src/partners/office.ts'
 import { termsOf } from '../../src/partners/rates.ts'
 import { ratingOf, ratingSplit, refersCustomers, sellsApps, siteHost, typesText, withReply } from '../../src/partners/model.ts'
 import { INDUSTRIES, LANGUAGES, COUNTRIES, MAROPOST_PRODUCTS, SERVICES, canSubmitProfile, hasNewVersion, newProfile, profileGaps, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
@@ -147,7 +148,8 @@ test('a referred customer earns from the month it was won, and one that is not w
   assert.equal(florist.dates.Won!.slice(0, 7), '2026-12')
   assert.equal(november!.commission, 0)
   assert.equal(december!.commission, cents(749 * PREMIER.commission))
-  assert.equal(statementsFor({ apps: [], referrals: referrals.filter((one) => one.stage === 'Not won') }, TODAY, () => PREMIER).every((one) => one.total === 0), true)
+  const lost = { ...florist, stage: 'Not won' as const, dates: { ...florist.dates, 'Not won': DAY } }
+  assert.equal(statementsFor({ apps: [], referrals: [lost] }, TODAY, () => PREMIER).every((one) => one.total === 0), true)
 })
 
 test('at the first tier each customer earns for 12 months, later as long as it stays', () => {
@@ -158,6 +160,29 @@ test('at the first tier each customer earns for 12 months, later as long as it s
   assert.equal(paying('Plus')(new Date(2027, 1, 20)).at(-1), '2027-02')
   assert.equal(paying('Select', { customers: 3, monthly: 900 })(TODAY)[0], '2026-02', 'customers from before the portal are past their 12 months')
   assert.equal(paying('Plus', { customers: 3, monthly: 900 })(TODAY)[0], '2026-01')
+  const select = termsOf({ types: ['agency'], tier: 'Select' })
+  assert.deepEqual([commissionOf(won, select, '2027-01-31'), commissionOf(won, select, '2027-02-01')], [cents(749 * 0.05), 0], 'and every page stops counting it')
+})
+
+test('when a month turns, a kept app’s sales stay in the month they were made', () => {
+  const live = app('Slotwise Delivery')
+  const sales = (one: PartnerApp) => statementsFor({ apps: [one], referrals: [] }, new Date(2027, 1, 3), () => PREMIER).map((month) => [month.month.key, month.sales])
+  const december = statementsFor({ apps: [live], referrals: [] }, TODAY, () => PREMIER).at(-1)!
+  assert.deepEqual(sales(appLater(live, 2)).slice(-3), [['2026-12', december.sales], ['2027-01', december.sales], ['2027-02', december.sales]])
+  assert.equal(appLater(live, 0), live)
+  assert.equal(monthsAfter('2026-12-31', '2027-02'), 2)
+})
+
+test('a payout with something missing is on hold, from the day it went missing', () => {
+  const { details } = seeds()
+  const statuses = (missing: typeof details, today: Date) => statementsFor({ ...seeds(), details: missing }, today, () => PREMIER).slice(-3).map((one) => one.status)
+  assert.deepEqual(statuses(details, TODAY), ['Sent to bank', 'Sent to bank', 'Upcoming'])
+  const lost = saveDetails(details, { ...details, taxNumber: '' }, DAY)
+  assert.deepEqual(statuses(lost, TODAY), ['Sent to bank', 'Sent to bank', 'On hold'])
+  assert.deepEqual(statuses(lost, new Date(2027, 0, 20)), ['Sent to bank', 'On hold', 'On hold'], 'no page says it went to the bank')
+  assert.deepEqual(statuses({ ...details, taxNumber: '' }, TODAY), ['On hold', 'On hold', 'On hold'], 'never there, never paid')
+  assert.equal(saveDetails(lost, { ...lost, city: '' }, '2027-01-02').missingSince, DAY, 'the first day counts')
+  assert.equal(saveDetails(lost, details, '2027-01-02').missingSince, undefined)
 })
 
 test('a month is paid on the 15th of the next one', () => {

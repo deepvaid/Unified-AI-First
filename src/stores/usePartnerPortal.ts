@@ -26,6 +26,7 @@ import { readStored, writeStored } from '@/utils/browserStorage'
 import { usePartnerNetwork } from './usePartnerNetwork'
 
 const VIEW_KEY = 'mp.partner-portal.view'
+const COMPANY_KEY = 'mp.partner-portal.company'
 
 /** The partner's own side (/partners): the open company, and its apps, profile, referrals and earnings (rules: src/partners/). */
 export const usePartnerPortal = defineStore('partnerPortal', () => {
@@ -34,7 +35,9 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
 
   /** The ones to sign in as: the sample partners, and whoever Maropost approved since. */
   const companies = computed(() => [...PARTNER_COMPANIES, ...network.applications.filter((one) => one.status === 'Approved')].map((one) => network.companyById(one.id)!))
-  const company = computed(() => companies.value.find((one) => one.id === network.book.companyId) ?? companies.value[0]!)
+  /** The open one is this tab's own: another tab that switches must not throw away what is being typed here. A new tab starts with the last one opened. */
+  const companyId = ref(readStored(COMPANY_KEY, 'sessionStorage') ?? network.book.companyId)
+  const company = computed(() => companies.value.find((one) => one.id === companyId.value) ?? companies.value[0]!)
   const record = computed(() => network.recordOf(company.value.id))
   const apps = computed(() => record.value.apps)
   const profile = computed(() => record.value.profile)
@@ -71,6 +74,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   }
 
   function openCompany(id: string) {
+    companyId.value = id
+    writeStored(COMPANY_KEY, id, 'sessionStorage')
     network.book = { ...network.book, companyId: id }
   }
   const change = (patch: Partial<CompanyRecord>) => network.change(company.value.id, patch)

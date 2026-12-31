@@ -5,7 +5,7 @@ import { findAgencies, noChoice } from '../../src/partners/directory.ts'
 import { daysBetween } from '../../src/partners/maropost.ts'
 import type { PartnerCompany, PartnerTier } from '../../src/partners/model.ts'
 import { PARTNER_TIERS } from '../../src/partners/model.ts'
-import { ratesNote, termsOf } from '../../src/partners/rates.ts'
+import { ratesNote, termsOf, tierInMonth } from '../../src/partners/rates.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
 import { TIER_BENEFITS, TIER_MARKS, benefitsAt, benefitsFor, changesAt, pathsTo, readyFor, reviewDays, standing, tierAbove, tierTable } from '../../src/partners/tiers.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
@@ -35,7 +35,8 @@ test('a partner reads only what concerns its kind', () => {
 })
 
 test('the benefits say what the portal does', () => {
-  assert.deepEqual(rows.find((row) => row.title === 'App and theme review')!.values, PARTNER_TIERS.map((tier) => `${reviewDays(tier)} days`), 'the same clock Maropost’s side is late by')
+  assert.deepEqual(PARTNER_TIERS.map(reviewDays), [7, 5, 4, 3])
+  assert.deepEqual(rows.find((row) => row.title === 'App and theme review')!.values, ['7 days', '5 days', '4 days', '3 days'], 'the same clock Maropost’s side is late by')
   const listed = findAgencies(ALL_PARTNERS.flatMap((one) => { const { profile } = record(one.id); return profile ? [{ company: one, profile }] : [] }), { text: '', chosen: noChoice(), sort: 'recommended' })
   const ranks = listed.map((one) => PARTNER_TIERS.indexOf(one.company.tier))
   assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a), 'a higher tier stands above a lower one in the directory')
@@ -113,7 +114,7 @@ test('an agency’s commission is the one in the partner agreement: 1 to 5 activ
   assert.deepEqual([TIER_MARKS.Plus.agency.customers, TIER_MARKS.Premier.agency.customers], [6, 21])
   const row = (id: string) => tierTable(company(id)).flatMap((group) => group.rows).filter((one) => /^(Commission|Active)/.test(one.title)).map((one) => one.values)
   assert.deepEqual(row('fennimoor'), [
-    ['Any number', '6 or more', '21 or more', '25 or more, rated 4.5 or better'],
+    ['Any number', '6 or more', '21 or more', '25 or more, rated 4.5 or better, every low review answered'],
     ['5% for 12 months', '10% as long as they stay', '20% as long as they stay', '20% as long as they stay'],
   ])
 })
@@ -122,6 +123,7 @@ test('a Trusted Advisor earns the same at every tier, and an agency that is one 
   for (const tier of PARTNER_TIERS) assert.deepEqual([termsOf({ types: ['advisor'], tier }).commission, termsOf({ types: ['advisor'], tier }).months], [0.1, 12])
   assert.equal(termsOf({ types: ['agency', 'advisor'], tier: 'Plus' }).months, null)
   assert.equal(benefitsFor(company('paper-lantern')).flatMap((group) => group.rows).filter((row) => row.title.startsWith('Commission')).length, 1)
+  assert.deepEqual(pathsTo('Plus', company('paper-lantern'), record('paper-lantern')).map((path) => path.type), ['agency'], 'and climbs as one')
 })
 
 test('Maropost keeps less of app sales at each tier, and a partner reads its own rates', () => {
@@ -130,4 +132,10 @@ test('Maropost keeps less of app sales at each tier, and a partner reads its own
   assert.equal(ratesNote(company('quillmark')), 'At Premier you earn 20% of what your customers pay each month, as long as they stay. You keep 85% of what stores pay for your apps: a proposal, not decided yet.')
   assert.equal(ratesNote(company('quillmark'), 'apps'), 'You keep 85% of what stores pay for your apps: a proposal, not decided yet.')
   assert.equal(ratesNote(company('pennant-rye')), 'As a Trusted Advisor you earn 10% of what your customers pay each month, for the first 12 months of each.')
+})
+
+test('what was paid keeps the tier it was earned at, however often the tier changes', () => {
+  const changes = [{ month: '2026-12', before: 'Plus' as const }, { month: '2027-01', before: 'Premier' as const }]
+  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-01', '2027-02'].map((month) => tierInMonth('Platinum', changes, month)), ['Plus', 'Plus', 'Premier', 'Platinum', 'Platinum'])
+  assert.equal(tierInMonth('Select', undefined, '2026-01'), 'Select')
 })

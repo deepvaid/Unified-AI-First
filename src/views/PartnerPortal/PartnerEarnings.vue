@@ -18,6 +18,7 @@ import type { Statement, StatementLine } from '@/partners/earnings'
 import { EARLIER } from '@/partners/earnings'
 import { ratesNote } from '@/partners/rates'
 import { refersCustomers, sellsApps } from '@/partners/model'
+import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { usePayoutFigure } from './usePayoutFigure'
 import { calendarDay } from '@/utils/displayDate'
@@ -25,6 +26,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 
 const portal = usePartnerPortal()
+const network = usePartnerNetwork()
 
 const hasApps = computed(() => sellsApps(portal.company))
 const refers = computed(() => refersCustomers(portal.company))
@@ -57,7 +59,9 @@ const parts = computed(() => [
 const whereFrom = (line: StatementLine): RouteLocationRaw | null =>
   line.kind === 'app' ? { name: 'PartnerApp', params: { appId: line.id } } : line.id === EARLIER ? null : { name: 'PartnerReferrals', query: { open: line.id } }
 
-const payoutLine = (one: Statement) => ({ Upcoming: portal.payoutHeld ? `On hold. ${portal.payoutHeld.title} first` : `To be paid out on ${calendarDay(one.paidOn)}`, 'In transit': `On its way since ${calendarDay(one.paidOn)}`, 'Sent to bank': `Sent to your bank on ${calendarDay(one.paidOn)}` })[one.status]
+/** How a month was worked out: at the tier the partner had then. */
+const noteOf = (one: Statement) => ratesNote({ ...portal.company, tier: network.tierIn(portal.company.id, one.month.key) })
+const payoutLine = (one: Statement) => ({ Upcoming: `To be paid out on ${calendarDay(one.paidOn)}`, 'On hold': portal.payoutHeld ? `On hold. ${portal.payoutHeld.title} first` : 'On hold', 'In transit': `On its way since ${calendarDay(one.paidOn)}`, 'Sent to bank': `Sent to your bank on ${calendarDay(one.paidOn)}` })[one.status]
 
 function download(statement: Statement) {
   downloadCsv(`maropost-partner-statement-${statement.month.key}`, statement.lines, [
@@ -148,7 +152,7 @@ const figures = computed(() => [
           <span>You earned</span>
           <span class="pp-number">{{ formatCurrencyCents(shown.total) }}</span>
         </div>
-        <p class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company) }}</p>
+        <p class="text-caption text-medium-emphasis mb-0">{{ noteOf(shown) }}</p>
       </template>
       <template #footer>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="shown && download(shown)">Download CSV</v-btn>

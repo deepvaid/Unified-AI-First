@@ -179,7 +179,7 @@ function confirm() {
     portal.sendApp(id, word.value)
     word.value = ''
     tab.value = 'review'
-    toast.success(`${name} is with Maropost.`)
+    toast.success(app.value?.status === 'Approved' ? `${name} is approved.` : `${name} is with Maropost.`)
   }
   if (asking.value === 'live') {
     portal.goLive(id)

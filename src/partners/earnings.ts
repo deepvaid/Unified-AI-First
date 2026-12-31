@@ -6,6 +6,8 @@
 import { localDateKey, parseLocalDateKey } from '../utils/localDate.ts'
 import type { PartnerApp } from './apps.ts'
 import { appSalesAt, storesAt } from './apps.ts'
+import type { CompanyDetails } from './office.ts'
+import { payoutGaps } from './office.ts'
 import type { Terms } from './rates.ts'
 import type { Earlier, Referral } from './referrals.ts'
 import { isCustomer } from './referrals.ts'
@@ -55,7 +57,7 @@ export interface StatementLine {
   earned: number
 }
 
-export type PayoutStatus = 'Upcoming' | 'In transit' | 'Sent to bank'
+export type PayoutStatus = 'Upcoming' | 'On hold' | 'In transit' | 'Sent to bank'
 
 export interface Statement {
   month: Month
@@ -78,7 +80,9 @@ export function payoutDay(month: Month): string {
   return localDateKey(new Date(first.getFullYear(), first.getMonth() + 1, PAYOUT_DAY))
 }
 
-function payoutStatus(paidOn: string, today: Date): PayoutStatus {
+/** On hold from the day something it needs is missing; from the start when it was never there. */
+function payoutStatus(paidOn: string, today: Date, details?: CompanyDetails): PayoutStatus {
+  if (details && payoutGaps(details).length && paidOn >= (details.missingSince ?? '')) return 'On hold'
   const day = localDateKey(today)
   if (day < paidOn) return 'Upcoming'
   const arrives = parseLocalDateKey(paidOn)
@@ -86,16 +90,18 @@ function payoutStatus(paidOn: string, today: Date): PayoutStatus {
   return day < localDateKey(arrives) ? 'In transit' : 'Sent to bank'
 }
 
-/** What a referred customer earns the partner a month; 0 until it is won. */
-export const commissionOf = (referral: Referral, { commission }: Pick<Terms, 'commission'>): number => (isCustomer(referral) ? cents(referral.monthly * commission) : 0)
-
 const monthNumber = (key: string): number => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7))
+/** How many months one day or month is after another, both as text that starts with yyyy-mm. */
+export const monthsAfter = (from: string, to: string): number => monthNumber(to) - monthNumber(from)
 /** A referred customer earns from the month it was won, for as long as the terms say. */
-function earnsIn(referral: Referral, month: Month, { months }: Terms): boolean {
+function earnsIn(referral: Referral, month: string, { months }: Pick<Terms, 'months'>): boolean {
   if (!isCustomer(referral) || !referral.dates.Won) return false
-  const age = monthNumber(month.key) - monthNumber(referral.dates.Won)
+  const age = monthsAfter(referral.dates.Won, month)
   return age >= 0 && (months === null || age < months)
 }
+/** What a referred customer earns the partner in a month, given as yyyy-mm or a day in it. */
+export const commissionOf = (referral: Referral, terms: Pick<Terms, 'commission' | 'months'>, month: string): number =>
+  (earnsIn(referral, month, terms) ? cents(referral.monthly * terms.commission) : 0)
 
 /** What a partner earns from. */
 export interface Earner {
@@ -103,9 +109,11 @@ export interface Earner {
   referrals: readonly Referral[]
   /** The customers it brought before this portal, all together. */
   earlier?: Earlier
+  /** What a payout needs. */
+  details?: CompanyDetails
 }
 
-export function statementFor(month: Month, { apps, referrals, earlier }: Earner, today: Date, terms: Terms): Statement {
+export function statementFor(month: Month, { apps, referrals, earlier, details }: Earner, today: Date, terms: Terms): Statement {
   const appLines = apps.flatMap((app): StatementLine[] => {
     const sales = appSalesAt(app, month.ago)
     const stores = storesAt(app, month.ago)
@@ -119,13 +127,13 @@ export function statementFor(month: Month, { apps, referrals, earlier }: Earner,
       earned: cents(sales * (1 - terms.share)),
     }]
   })
-  const referralLines = referrals.filter((referral) => earnsIn(referral, month, terms)).map((referral): StatementLine => ({
+  const referralLines = referrals.filter((referral) => earnsIn(referral, month.key, terms)).map((referral): StatementLine => ({
     id: referral.id,
     kind: 'referral',
     name: referral.company,
     detail: referral.products.join(', '),
     sales: null,
-    earned: commissionOf(referral, terms),
+    earned: commissionOf(referral, terms, month.key),
   }))
   // Longer with Maropost than any limit in months.
   if (earlier && terms.months === null) {
@@ -145,7 +153,7 @@ export function statementFor(month: Month, { apps, referrals, earlier }: Earner,
     commission,
     total: cents(appPart + commission),
     paidOn,
-    status: payoutStatus(paidOn, today),
+    status: payoutStatus(paidOn, today, details),
   }
 }
 

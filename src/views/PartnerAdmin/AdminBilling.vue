@@ -23,12 +23,14 @@ const network = usePartnerNetwork()
 
 const months = monthsTo(network.now).reverse()
 const month = ref(months[0]!.key)
-/** What keeps a partner's coming payout back. The months before are sent. */
-const held = (id: string): string => (month.value === months[0]!.key ? payoutGaps(network.recordOf(id).details).join(', ') : '')
-const rows = computed(() => admin.accounts.map(({ company, statements }) => ({ id: company.id, company, held: held(company.id), ...statements.find((one) => one.month.key === month.value)! }))
+const rows = computed(() => admin.accounts.map(({ company, statements }) => {
+  const statement = statements.find((one) => one.month.key === month.value)!
+  return { id: company.id, company, held: statement.status === 'On hold' ? payoutGaps(network.recordOf(company.id).details).join(', ') : '', ...statement }
+})
   .filter((row) => row.total > 0).sort((a, b) => b.total - a.total))
 const sum = (part: Parameters<typeof sumOf>[1]) => sumOf(rows.value, part)
-const first = computed(() => rows.value[0])
+/** Whose payout tells when the month's go out: one that is not on hold. */
+const first = computed(() => rows.value.find((row) => !row.held) ?? rows.value[0])
 
 const HEADERS = [
   { title: 'Partner', key: 'partner', sortable: false, minWidth: '200px' },

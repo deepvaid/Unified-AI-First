@@ -20,6 +20,7 @@ import type { CompanyRecord } from './seedKit.ts'
 import type { PartnerTask } from './tasks.ts'
 import type { PartnerTheme } from './themes.ts'
 import { canSendVersion, newest } from './themes.ts'
+import { localDateKey } from '../utils/localDate.ts'
 
 export interface HelpContext {
   company: PartnerCompany
@@ -91,8 +92,8 @@ const aboutTheme = (theme: PartnerTheme): HelpAnswer => ({
   text: `${theme.name} ${newest(theme).version} ${THEME_SAYS[theme.status]}.${theme.note && canSendVersion(theme) ? `\n${theme.note}` : ''}`,
   links: [place(`Open ${theme.name}`, 'PartnerTheme', { params: { themeId: theme.id } })],
 })
-const aboutReferral = (referral: Referral, { company, day, money }: HelpContext): HelpAnswer => {
-  const earns = commissionOf(referral, termsOf(company))
+const aboutReferral = (referral: Referral, { company, now, day, money }: HelpContext): HelpAnswer => {
+  const earns = commissionOf(referral, termsOf(company), localDateKey(now))
   return {
     text: `${referral.company}: ${referral.stage.toLowerCase()} since ${day(stageDate(referral))}. ${STAGE_MEANING[referral.stage]}${earns ? ` It earns you ${money(earns)} a month.` : ''}`,
     links: [place(`Open ${referral.company}`, 'PartnerReferrals', { query: { open: referral.id } })],
