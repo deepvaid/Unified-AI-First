@@ -18,6 +18,8 @@ declare module 'vue-router' {
     fullPage?: boolean
     /** The replica of the current live app (src/current/): its own shell, no sandbox gate, tour or Da Vinci drawer. */
     currentApp?: boolean
+    /** The partner portal and its public and Maropost sides (src/partners/): frames of their own, no merchant account, tour or Da Vinci drawer. */
+    partnerPortal?: boolean
     /** A shopper-facing page (a store's storefront): no admin surface, the Da Vinci drawer included, shows on it. */
     shopper?: boolean
     /** Builder/wizard chrome: real AppBar + rail-collapsed sidebar + rounded content frame. */
@@ -590,6 +592,65 @@ const routes: RouteRecordRaw[] = [
       { path: 'builder', name: 'TemplateBuilder', component: () => import('@/views/Templates/TemplateBuilderPage.vue'), meta: { templateFill: true } },
       { path: 'states', name: 'TemplateStates', component: () => import('@/views/Templates/TemplateStatesPage.vue') },
       { path: 'loader', name: 'TemplateLoader', component: () => import('@/views/Templates/TemplateLoaderPage.vue') },
+    ],
+  },
+
+  // The partner portal: where app partners, agencies and Trusted Advisors work with Maropost. No :accountId,
+  // a partner has no store of its own here. Pages and rules: src/partners/.
+  {
+    path: '/partners',
+    component: () => import('@/views/PartnerPortal/PartnerLayout.vue'),
+    meta: { fullPage: true, partnerPortal: true },
+    children: [
+      { path: '', name: 'PartnerHome', component: () => import('@/views/PartnerPortal/PartnerHome.vue') },
+      { path: 'apps', name: 'PartnerApps', component: () => import('@/views/PartnerPortal/PartnerApps.vue') },
+      { path: 'apps/:appId', name: 'PartnerApp', component: () => import('@/views/PartnerPortal/PartnerApp.vue') },
+      { path: 'profile', name: 'PartnerProfile', component: () => import('@/views/PartnerPortal/PartnerProfile.vue') },
+      { path: 'referrals', name: 'PartnerReferrals', component: () => import('@/views/PartnerPortal/PartnerReferrals.vue') },
+      { path: 'tier', name: 'PartnerTier', component: () => import('@/views/PartnerPortal/PartnerTier.vue') },
+      { path: 'earnings', name: 'PartnerEarnings', component: () => import('@/views/PartnerPortal/PartnerEarnings.vue') },
+      { path: 'themes', name: 'PartnerThemes', component: () => import('@/views/PartnerPortal/PartnerThemes.vue') },
+      { path: 'themes/:themeId', name: 'PartnerTheme', component: () => import('@/views/PartnerPortal/PartnerTheme.vue') },
+      { path: 'accounts', name: 'PartnerAccounts', component: () => import('@/views/PartnerPortal/PartnerAccounts.vue') },
+      { path: 'team', name: 'PartnerTeam', component: () => import('@/views/PartnerPortal/PartnerTeam.vue') },
+      { path: 'settings', name: 'PartnerSettings', component: () => import('@/views/PartnerPortal/PartnerSettings.vue') },
+      { path: 'docs', name: 'PartnerDocs', component: () => import('@/views/PartnerPortal/PartnerDocs.vue') },
+      { path: ':rest(.*)*', redirect: '/partners' },
+    ],
+  },
+  // Maropost's side of it: what waits, partners and who applied, apps, themes, agency profiles, submissions and billing.
+  {
+    path: '/partner-admin',
+    component: () => import('@/views/PartnerAdmin/AdminLayout.vue'),
+    meta: { fullPage: true, partnerPortal: true },
+    children: [
+      { path: '', name: 'PartnerAdminHome', component: () => import('@/views/PartnerAdmin/AdminHome.vue') },
+      { path: 'apps', name: 'PartnerAdminApps', component: () => import('@/views/PartnerAdmin/AdminApps.vue') },
+      { path: 'themes', name: 'PartnerAdminThemes', component: () => import('@/views/PartnerAdmin/AdminThemes.vue') },
+      { path: 'accounts', name: 'PartnerAdminAccounts', component: () => import('@/views/PartnerAdmin/AdminAccounts.vue') },
+      { path: 'apps/:appId', name: 'PartnerAdminApp', component: () => import('@/views/PartnerAdmin/AdminAppReview.vue') },
+      { path: 'profiles', name: 'PartnerAdminProfiles', component: () => import('@/views/PartnerAdmin/AdminProfiles.vue') },
+      { path: 'profiles/:companyId', name: 'PartnerAdminProfile', component: () => import('@/views/PartnerAdmin/AdminProfileReview.vue') },
+      { path: 'submissions', name: 'PartnerAdminSubmissions', component: () => import('@/views/PartnerAdmin/AdminSubmissions.vue') },
+      { path: 'partners', name: 'PartnerAdminPartners', component: () => import('@/views/PartnerAdmin/AdminPartners.vue') },
+      { path: 'billing', name: 'PartnerAdminBilling', component: () => import('@/views/PartnerAdmin/AdminBilling.vue') },
+      { path: ':rest(.*)*', redirect: '/partner-admin' },
+    ],
+  },
+  // What anybody can fill in: the form behind a partner's referral link, and asking to become a partner.
+  { path: '/get-started', name: 'PartnerLead', component: () => import('@/views/PartnerMarket/GetStarted.vue'), meta: { fullPage: true, partnerPortal: true } },
+  { path: '/become-a-partner', name: 'PartnerApply', component: () => import('@/views/PartnerMarket/BecomePartner.vue'), meta: { fullPage: true, partnerPortal: true } },
+  // Its public side: the app store and the agency directory, each app and agency at an address with its name.
+  {
+    path: '/apps',
+    component: () => import('@/views/PartnerMarket/MarketLayout.vue'),
+    meta: { fullPage: true, partnerPortal: true },
+    children: [
+      { path: '', name: 'PartnerAppStore', component: () => import('@/views/PartnerMarket/AppStore.vue') },
+      { path: ':slug', name: 'PartnerAppPage', component: () => import('@/views/PartnerMarket/AppPage.vue') },
+      { path: '/your-apps', name: 'PartnerYourApps', component: () => import('@/views/PartnerMarket/YourApps.vue') },
+      { path: '/agencies', name: 'PartnerDirectory', component: () => import('@/views/PartnerMarket/AgencyDirectory.vue') },
+      { path: '/agencies/:slug', name: 'PartnerAgency', component: () => import('@/views/PartnerMarket/AgencyPage.vue') },
     ],
   },
 

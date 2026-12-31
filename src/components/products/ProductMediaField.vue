@@ -4,7 +4,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import { useToast } from '@/composables/useToast'
 import { MAX_PRODUCT_IMAGES, PRODUCT_IMAGE_TYPES, prepareProductImage } from './productMedia'
 
-// A product's pictures on the product forms: add by picking or dropping files,
+// A product's pictures on the product forms, and an app's on its listing (the partner portal): add by picking or dropping files,
 // remove one at a time. The first picture is the one lists and cards show.
 // Files never leave the browser: each is shrunk and kept as a data URL.
 
@@ -28,7 +28,7 @@ async function addFiles(files: File[]): Promise<void> {
   const pictures = files.filter((file) => PRODUCT_IMAGE_TYPES.includes(file.type))
   const notes: string[] = []
   if (pictures.length < files.length) notes.push('Only PNG, JPG and WEBP pictures can be added.')
-  if (pictures.length > room) notes.push(`A product has up to ${props.max} pictures, so ${pictures.length - room} were left out.`)
+  if (pictures.length > room) notes.push(`There is room for ${props.max} pictures, so ${pictures.length - room} were left out.`)
 
   busy.value = true
   const added: string[] = []

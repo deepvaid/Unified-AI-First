@@ -14,6 +14,8 @@ export interface NavGroup {
   title: string
   icon: string
   singleRoute?: string
+  /** Lit on its own page only: its address also starts those of pages that are not in the menu. */
+  exact?: boolean
   badge?: string
   requires?: SubscriptionKey | SubscriptionKey[]
   /** Shown with the upgrade crown whatever the account holds: the menu says so itself. */

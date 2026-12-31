@@ -387,10 +387,11 @@ function collectGroupRoutes(group: NavGroup): string[] {
 const activeNavGroupTitle = computed(() => {
   let bestTitle: string | null = null
   let bestRouteLength = -1
+  const here = route.path.replace(/(.)\/$/, '$1')
 
   for (const group of navGroups.value) {
     for (const navRoute of collectGroupRoutes(group)) {
-      if (!routeMatches(navRoute)) continue
+      if (group.exact ? here !== navRoute : !routeMatches(navRoute)) continue
       if (navRoute.length > bestRouteLength) {
         bestRouteLength = navRoute.length
         bestTitle = keyOf(group)
@@ -726,10 +727,11 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           location="end"
           :open-delay="350"
           :text="group.title"
+          :disabled="!effectiveRail"
         >
           <template #activator="{ props: tipProps }">
             <v-list-item
-              v-bind="tipProps"
+              v-bind="{ ...tipProps, ...(group.exact && { 'aria-current': isModuleActive(group) ? 'page' : undefined }) }"
               :to="group.singleRoute"
               @click="group.singleRoute && goTo(group.singleRoute)"
               :prepend-icon="group.icon"

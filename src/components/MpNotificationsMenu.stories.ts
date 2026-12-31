@@ -1,4 +1,4 @@
-import { onUnmounted } from 'vue'
+import { onUnmounted, ref } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpNotificationsMenu from './MpNotificationsMenu.vue'
 import { useNotifications, type AppNotification } from '@/stores/useNotifications'
@@ -24,9 +24,10 @@ report/export rows — with "See all" (→ the /notifications page) and "Mark al
 header, and an \`MpEmptyState\` when the feed is empty. The row itself is the shared
 \`notifications/NotificationRow\`, used by the panel and the page.
 
-It is **store-driven and has no props** — it reads \`useNotifications\` (items, unread count)
-and calls \`markRead\`/\`markAllRead\` on it, exactly like the app bar reads the accounts and
-theme stores. Attrs fall through to the bell button, so the app bar passes
+It is **store-driven** — it reads \`useNotifications\` (items, unread count) and calls
+\`markRead\`/\`markAllRead\` on it, exactly like the app bar reads the accounts and theme stores.
+Another app with a feed of its own (the partner portal) passes it as \`feed\` and keeps what was
+read itself, on \`read\` and \`readAll\`; there is no See all then. Attrs fall through to the bell button, so the app bar passes
 \`class="appbar-action-btn"\` for its 40px utility-button treatment.
 
 **Use when:** the global app bar needs its notification bell. This is a singleton surface —
@@ -64,7 +65,7 @@ see the ActivityFeed story on MpListRow) or a transient confirmation (that's \`u
   pre-existing app-bar gap, carried over); the download action is a prototype stub (toast).
 
 ### Controls
-The component has no props — state comes from \`useNotifications\`. Each story seeds the store
+State comes from \`useNotifications\` unless \`feed\` is given. Each story seeds the store
 in \`setup()\` and puts back what was there when it unmounts. The unread, all-read and empty
 states are separate stories, not one grid, because the bell reads one store: two bells on a
 canvas always show the same feed.
@@ -128,3 +129,25 @@ export const AllRead: Story = seededStory(
 
 /** Empty feed — the panel composes MpEmptyState. */
 export const Empty: Story = seededStory([], true)
+
+/** Another app's own feed, as the partner portal gives it: it keeps what was read, and there is no See all. */
+export const OwnFeed: Story = {
+  render: () => ({
+    components: { MpNotificationsMenu },
+    setup() {
+      const feed = ref<AppNotification[]>([
+        { id: 'a', title: 'Fitline Sizes needs changes', time: 'Dec 30, 2026', read: false },
+        { id: 'b', title: 'Packline Labels is approved', time: 'Dec 29, 2026', read: false },
+        { id: 'c', title: 'Lumos Home gave Slotwise Delivery 5 stars', time: 'Dec 14, 2026', read: true },
+      ])
+      const read = (id?: string) => { feed.value = feed.value.map((one) => (!id || one.id === id ? { ...one, read: true } : one)) }
+      return { feed, read }
+    },
+    template: '<div class="d-flex justify-end"><MpNotificationsMenu :feed="feed" @read="read($event)" @read-all="read()" /></div>',
+  }),
+  parameters: overlayDocs('480px'),
+  play: async ({ canvasElement }) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    canvasElement.querySelector<HTMLElement>('[aria-label^="Notifications"]')?.click()
+  },
+}

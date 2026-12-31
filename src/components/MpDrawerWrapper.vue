@@ -19,9 +19,12 @@ const props = withDefaults(defineProps<{
    *  so hosts can confirm before discarding unsaved work. With no `@close` listener there
    *  is nobody to confirm, so it closes directly. */
   guarded?: boolean
+  /** For a drawer whose own controls change the address, such as filters: a change of route closes any other. */
+  staysOnRoute?: boolean
 }>(), {
   size: 'md',
   guarded: false,
+  staysOnRoute: false,
 })
 
 const emit = defineEmits<{ close: [] }>()
@@ -45,6 +48,14 @@ function onDrawerModel(open: boolean) {
   }
   panel.value?.focus()
   requestClose()
+}
+
+/** The focus can fall to the page behind: at a click beside a guarded form, or with a button that goes away once it is
+ *  pressed. Back in the panel, Escape still works. After the event, as until then nothing has the focus. */
+function keepFocus() {
+  setTimeout(() => {
+    if (model.value && document.activeElement === document.body) panel.value?.focus()
+  })
 }
 
 // VNavigationDrawer feeds `width` into its own layout arithmetic, so it has to be
@@ -98,6 +109,7 @@ const { atTop, atBottom } = useScrollEdges(body)
       touchless
       scrim
       :persistent="guarded && !hasCloseListener"
+      :disable-route-watcher="staysOnRoute"
       class="mp-drawer-wrapper mp-float-drawer"
       role="dialog"
       aria-modal="true"
@@ -105,6 +117,7 @@ const { atTop, atBottom } = useScrollEdges(body)
       :aria-describedby="bodyId"
       @keydown.esc.capture="rememberPickerEscape"
       @keydown="onDrawerKeydown"
+      @focusout="keepFocus"
       @update:model-value="onDrawerModel"
     >
       <div ref="panel" tabindex="-1" class="mp-drawer-wrapper__panel d-flex flex-column h-100">
@@ -263,6 +276,7 @@ const { atTop, atBottom } = useScrollEdges(body)
 
 .mp-drawer-wrapper__footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--mp-component-dialog-footerGap);

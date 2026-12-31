@@ -23,14 +23,16 @@ export type MissingFile = 'gone' | 'offline' | 'part'
 /**
  * Loads the wanted page afresh when a file of it is gone, and says `onMissing` where that cannot help. The page on
  * screen is never thrown away for a part of it: what was typed there went with it, and so did a conversation.
+ * Gives back whether that fresh load is on its way: there is no use in drawing anything before it.
  */
-export function recoverFromStaleChunks(router: Router, onMissing: (what: MissingFile) => void): void {
+export function recoverFromStaleChunks(router: Router, onMissing: (what: MissingFile) => void): () => boolean {
   /** The page being opened, else the one on screen. */
   let wanted = ''
   let opening = false
   /** A file was missing while a page was being opened: dealt with once the router is done with it. */
   let missing = false
   let handled = false
+  let loading = false
 
   const address = () => window.location.pathname + window.location.search + window.location.hash
 
@@ -46,6 +48,7 @@ export function recoverFromStaleChunks(router: Router, onMissing: (what: Missing
       onMissing('gone')
       return
     }
+    loading = true
     const page = wanted
     // Assigning the address one is at would only scroll when it has a hash.
     const load = () => (page === address() ? window.location.reload() : window.location.assign(page))
@@ -91,4 +94,6 @@ export function recoverFromStaleChunks(router: Router, onMissing: (what: Missing
     wanted = router.currentRoute.value.fullPath
     opening = false
   })
+
+  return () => loading
 }

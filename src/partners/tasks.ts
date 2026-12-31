@@ -1,0 +1,124 @@
+// What the portal's Home asks a partner to do: the first steps of a new one, and what waits for an answer, worked
+// out from its records. Pure, see model.ts.
+
+import { payoutGaps, agreementSigned, agreementToSign } from './office.ts'
+import type { PortalPlace } from './activity.ts'
+import type { PartnerApp } from './apps.ts'
+import { listingGaps } from './apps.ts'
+import type { PartnerCompany, PartnerLook, PartnerReview } from './model.ts'
+import { isAgency, refersCustomers, sellsApps } from './model.ts'
+import { hasNewVersion, profileGaps } from './profile.ts'
+import type { CompanyRecord } from './seedKit.ts'
+import { newest } from './themes.ts'
+
+export interface PartnerTask {
+  id: string
+  icon: string
+  title: string
+  detail: string
+  /** The page it is done on. */
+  to: PortalPlace
+  /** The mark of the app or theme it is about. */
+  look?: PartnerLook
+}
+
+/** How soon a task wants doing. */
+export type TaskGroup = 'now' | 'ready' | 'later'
+export const TASK_GROUPS: { id: TaskGroup; label: string }[] = [{ id: 'now', label: 'Needs you now' }, { id: 'ready', label: 'Ready to go live' }, { id: 'later', label: 'When you have time' }]
+export type RankedTask = PartnerTask & { group: TaskGroup }
+
+const things = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
+/** "a", "a and b", "a, b and c". */
+const listed = (words: readonly string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
+
+/** A review waits for an answer when it has none and gave three stars or fewer. */
+export const needsReply = (review: PartnerReview): boolean => !review.reply && review.rating <= 3
+
+export interface FirstStep extends PartnerTask {
+  done: boolean
+  /** What its button says while it is the next one. */
+  button: string
+}
+
+/** What a partner sets up once, in order. */
+export function firstSteps(company: PartnerCompany, record: CompanyRecord): FirstStep[] {
+  const steps: (FirstStep | false)[] = [
+    { id: 'agreement', icon: 'file-signature', title: 'Sign the partner agreement', detail: 'Before you send anything to Maropost', to: { name: 'PartnerSettings', query: { tab: 'agreement' } }, button: 'Read and sign', done: agreementSigned(record.agreement) },
+    { id: 'details', icon: 'building-2', title: 'Complete your company details', detail: 'So Maropost can pay you', to: { name: 'PartnerSettings' }, button: 'Add details', done: !payoutGaps(record.details).length },
+    { id: 'team', icon: 'user-plus', title: 'Invite someone from your team', detail: 'You choose what each person can do', to: { name: 'PartnerTeam' }, button: 'Invite', done: record.team.length > 1 },
+    (sellsApps(company) || isAgency(company)) && { id: 'account', icon: 'flask-conical', title: 'Create a sandbox account', detail: 'A Maropost account to build and test in', to: { name: 'PartnerAccounts' }, button: 'Create', done: record.accounts.length > 0 },
+    sellsApps(company) && { id: 'app', icon: 'blocks', title: 'Add your first app', detail: 'A name is enough to start', to: { name: 'PartnerApps', query: { new: '1' } }, button: 'Add app', done: record.apps.length > 0 },
+    refersCustomers(company) && { id: 'referral', icon: 'handshake', title: 'Refer your first customer', detail: 'Share your link, or tell us who to talk to', to: { name: 'PartnerReferrals' }, button: 'Refer', done: record.referrals.length > 0 },
+  ]
+  return steps.filter((step): step is FirstStep => !!step)
+}
+
+/** Most urgent first: what Maropost waits for, what can go live, unhappy customers, then unfinished drafts. */
+export function partnerTasks(record: CompanyRecord): RankedTask[] {
+  const { apps, profile, themes, accounts, agreement, details } = record
+  const tasks: (PartnerTask & { rank: number })[] = []
+
+  const newer = agreementToSign(agreement)
+  if (newer && agreementSigned(agreement)) {
+    tasks.push({ id: 'agreement', rank: 0, icon: 'file-signature', title: 'Read and sign the new agreement', detail: `Version ${newer.version} replaces the one you signed`, to: { name: 'PartnerSettings', query: { tab: 'agreement' } } })
+  }
+  const gaps = payoutGaps(details)
+  if (gaps.length && agreementSigned(agreement)) {
+    tasks.push({ id: 'payouts', rank: 0, icon: 'landmark', title: `Add your ${listed(gaps)}`, detail: 'Maropost cannot pay you without it', to: { name: 'PartnerSettings' } })
+  }
+
+  for (const app of apps) {
+    const to = (tab: string): PortalPlace => ({ name: 'PartnerApp', params: { appId: app.id }, query: { tab } })
+    const waiting = app.requests.filter((request) => !request.done).length
+    if (app.status === 'Changes requested') {
+      tasks.push({ id: `changes-${app.id}`, rank: 0, look: app.look, icon: 'message-square-warning', title: `${app.name} needs changes`, detail: waiting ? `Maropost asked for ${things(waiting, 'change')}` : 'Your changes are ready to send back', to: to('review') })
+    }
+    if (app.status === 'Approved') tasks.push({ id: `live-${app.id}`, rank: 1, look: app.look, icon: 'rocket', title: `${app.name} is approved`, detail: 'Put it in the app store when you are ready', to: to('review') })
+    const unanswered = app.reviews.filter(needsReply).length
+    if (unanswered) tasks.push({ id: `reviews-${app.id}`, rank: 2, look: app.look, icon: 'star', title: `Answer ${things(unanswered, 'review')} of ${app.name}`, detail: 'Three stars or fewer, with no reply', to: to('reviews') })
+    if (app.status === 'Draft') {
+      const left = listingGaps(app).length
+      tasks.push({ id: `draft-${app.id}`, rank: 3, look: app.look, icon: 'pencil', title: `Finish ${app.name}`, detail: left ? `${things(left, 'thing')} left before you can send it for review` : agreementSigned(agreement) ? 'Ready to send for review' : 'Sign the partner agreement, then you can send it', to: to('listing') })
+    }
+  }
+
+  for (const theme of themes) {
+    const to = { name: 'PartnerTheme', params: { themeId: theme.id } }
+    if (theme.status === 'Changes requested') tasks.push({ id: `theme-changes-${theme.id}`, rank: 0, look: theme.look, icon: 'palette', title: `Your theme ${theme.name} needs changes`, detail: `Maropost tried version ${newest(theme).version}`, to })
+    if (theme.status === 'Rejected') tasks.push({ id: `theme-refused-${theme.id}`, rank: 0, look: theme.look, icon: 'palette', title: `Your theme ${theme.name} was not accepted`, detail: theme.note, to })
+    if (theme.status === 'Approved') tasks.push({ id: `theme-live-${theme.id}`, rank: 1, look: theme.look, icon: 'rocket', title: `Your theme ${theme.name} is approved`, detail: 'Put it in the theme store when you are ready', to })
+  }
+
+  if (profile) {
+    const to = (tab?: string): PortalPlace => ({ name: 'PartnerProfile', ...(tab && { query: { tab } }) })
+    const left = profileGaps(profile.fields).length
+    const unanswered = profile.reviews.filter(needsReply).length
+    if (profile.status === 'Changes requested' || profile.status === 'Rejected') tasks.push({ id: 'profile-changes', rank: 0, icon: 'message-square-warning', title: profile.status === 'Rejected' ? 'Your agency profile was not accepted' : 'Your agency profile needs changes', detail: profile.note, to: to() })
+    else if (profile.status === 'Draft' && hasNewVersion(profile)) {
+      tasks.push({ id: 'profile-draft', rank: 3, icon: 'pencil', title: profile.listed ? 'Send your profile changes' : 'Finish your agency profile', detail: left ? `${things(left, 'thing')} left before you can send it for approval` : 'Ready to send for approval', to: to() })
+    }
+    if (unanswered) tasks.push({ id: 'profile-reviews', rank: 2, icon: 'star', title: `Answer ${things(unanswered, 'review')} of your agency`, detail: 'Three stars or fewer, with no reply', to: to('reviews') })
+  }
+
+  for (const account of accounts) {
+    const to = { name: 'PartnerAccounts', query: { open: account.id } }
+    if (account.status === 'Failed') tasks.push({ id: `account-${account.id}`, rank: 2, icon: 'flask-conical', title: `The account ${account.name} was not created`, detail: 'Try again. If it fails twice, ask us', to })
+    if (account.transfer.status === 'Expired') tasks.push({ id: `transfer-${account.id}`, rank: 2, icon: 'flask-conical', title: `Invite the merchant of ${account.name} again`, detail: 'The invitation expired before they finished', to })
+  }
+  return tasks.sort((a, b) => a.rank - b.rank).map(({ rank, ...task }) => ({ ...task, group: rank === 0 ? 'now' : rank === 1 ? 'ready' : 'later' }))
+}
+
+/** What happens next with an app, whoever has it: one line for the list of apps. */
+export function appNext(app: PartnerApp): string {
+  const asked = app.requests.filter((request) => !request.done).length
+  const unanswered = app.reviews.filter(needsReply).length
+  const gaps = app.status === 'Draft' ? listingGaps(app).length : 0
+  switch (app.status) {
+    case 'Draft': return gaps ? `${things(gaps, 'thing')} left to fill in` : 'Ready to send for review'
+    case 'Submitted': return 'A person tests it next'
+    case 'In review': return 'A person is testing it'
+    case 'Changes requested': return asked ? `${things(asked, 'change')} to make` : 'Ready to send back'
+    case 'Approved': return 'Put it live when you like'
+    case 'Live': return unanswered ? `${things(unanswered, 'review')} to answer` : 'Nothing to do'
+  }
+}

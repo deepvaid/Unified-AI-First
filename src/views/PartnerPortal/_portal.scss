@@ -1,0 +1,110 @@
+// Layout the partner portal's pages share. Each page's scoped style block uses this file; it is not a
+// global stylesheet and is not in app-styles.ts.
+
+/* Two cards of equal weight, side by side while both fit. */
+.pp-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--mp-component-card-gap);
+}
+
+/* A name in a table that opens its drawer: looks like the link it is to the eye, and is a button. */
+.pp-open {
+  min-height: var(--mp-space-24);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--mp-fontWeight-medium);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The line between two rows runs straight: a row's own round corners would bend it down at both ends. */
+:deep(.mp-list-row--divided + .mp-list-row--divided) {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* Waits longer than it should. */
+.is-late {
+  color: var(--warn-ink);
+  font-weight: var(--mp-fontWeight-medium);
+}
+
+/* The page's work beside a narrow column, side by side while both fit. */
+.pp-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mp-component-card-gap);
+}
+
+.pp-split__main,
+.pp-split__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-component-card-gap);
+  min-width: 0;
+}
+
+.pp-split__main {
+  flex: 999 1 480px;
+}
+
+/* A form and what it still needs: where they do not fit side by side, what it needs comes first. */
+@media (max-width: 900px) {
+  .pp-split--form > .pp-split__side {
+    display: contents;
+  }
+
+  .pp-split--form > .pp-split__side > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .pp-split--form :deep(.partner-progress) {
+    order: -1;
+  }
+}
+
+.pp-split__side {
+  flex: 1 1 var(--mp-layout-detailSidebarWidth);
+}
+
+.pp-number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lines with something at their end: a date, an amount. */
+.pp-history {
+  font-size: var(--mp-fontSize-14);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-history li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mp-space-16);
+  padding-block: var(--mp-space-8);
+}
+
+/* The words wrap; a date or a chip keeps its width. */
+.pp-history li > :first-child {
+  min-width: 0;
+}
+
+.pp-history li > :last-child:not(:first-child) {
+  flex: none;
+}
+
+.pp-history li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pp-history li:last-child {
+  padding-bottom: 0;
+}

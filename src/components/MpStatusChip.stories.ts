@@ -52,7 +52,7 @@ The \`MpStatusChip\` displays the current state of an entity. It automatically a
     status: { control: 'text', description: 'Status text, rendered verbatim. Matched case-insensitively against the tone map for the given type.' },
     type: {
       control: 'select',
-      options: ['order', 'fulfillment', 'payment', 'payout', 'dispute', 'method', 'readiness', 'campaign', 'contact', 'ticket', 'coupon', 'subscription', 'application', 'priority', 'connection', 'stock', 'report', 'general'],
+      options: ['order', 'fulfillment', 'payment', 'payout', 'dispute', 'method', 'readiness', 'campaign', 'contact', 'ticket', 'coupon', 'subscription', 'application', 'priority', 'connection', 'stock', 'report', 'partner', 'general'],
       description: 'Business domain used to resolve the status → color mapping. Unknown statuses fall back to the general map, then neutral.',
     },
     size: { control: 'select', options: ['sm', 'md', 'lg'], description: 'Chip size on the shared sm|md|lg ramp (P2-1). Heights come from component.chip.height.* — 20 / 24 / 32. Use "sm" inside data tables.' },
@@ -224,6 +224,12 @@ export const FullMatrix: Story = {
         ],
         stock: ['In stock', 'Low stock', 'Out of stock', 'Backordered', 'Discontinued'],
         report: ['Scheduled', 'Recurring'],
+        partner: [
+          'Draft', 'Submitted', 'In review', 'Changes requested', 'Approved', 'Live',
+          'Pending approval', 'Published', 'Unpublished', 'Rejected', 'In talks', 'Won', 'Not won',
+          'Setting up', 'Active', 'Failed', 'Not started', 'Invitation sent', 'Signed up', 'Waiting for payment', 'Payment failed', 'Completed', 'Expired', 'Cancelled',
+          'Invited', 'To sign', 'Signed', 'Waiting', 'Not accepted', 'Replaced',
+        ],
         general: [
           'Active', 'Inactive', 'Pending', 'Error', 'Published', 'Draft', 'Archived',
           'Enabled', 'Disabled', 'Failed', 'Success', 'Required', 'Optional',

@@ -24,4 +24,10 @@ export const detailSamples = {
   StoreBlogEdit: { params: { channelId: atlas, entryId: 'blog-trail-guide' }, expected: 'Summit Pass' },
   EditPromotion: { params: { promoId: '1' }, expected: 'WELCOME20' },
   PriceListEdit: { params: { priceListId: '2' }, expected: 'Trade pricing — wholesale list' },
+  PartnerApp: { params: { appId: '1042' }, expected: 'Slotwise Delivery' },
+  PartnerTheme: { params: { themeId: '503' }, expected: 'Fernbank' },
+  PartnerAdminApp: { params: { appId: '1045' }, expected: 'Tallyback Returns' },
+  PartnerAdminProfile: { params: { companyId: 'hearthside' }, expected: 'Hearthside Digital' },
+  PartnerAppPage: { params: { slug: 'slotwise-delivery' }, expected: 'Slotwise Delivery' },
+  PartnerAgency: { params: { slug: 'larkfield-digital' }, expected: 'Larkfield Digital' },
 }

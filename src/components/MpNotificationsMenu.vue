@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, mergeProps, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { storeToRefs } from 'pinia'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import NotificationRow from '@/components/notifications/NotificationRow.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
@@ -12,8 +11,20 @@ import { useToast } from '@/composables/useToast'
 // `appbar-action-btn` class) are forwarded to the bell button explicitly.
 defineOptions({ inheritAttrs: false })
 
+const props = defineProps<{
+  /** Another app's own feed (the partner portal's). It keeps what was read itself, and has no page of its own. Absent: this app's. */
+  feed?: AppNotification[]
+}>()
+const emit = defineEmits<{
+  /** A row of `feed` was opened: its id. */
+  read: [id: string]
+  /** Mark all read was pressed on `feed`. */
+  readAll: []
+}>()
+
 const store = useNotifications()
-const { items, unreadCount } = storeToRefs(store)
+const items = computed(() => props.feed ?? store.items)
+const unreadCount = computed(() => items.value.filter((n) => !n.read).length)
 const accounts = useAccountsStore()
 const router = useRouter()
 const toast = useToast()
@@ -32,8 +43,14 @@ function seeAll() {
 
 // A row that links somewhere navigates by itself — the panel gets out of the way.
 function select(n: AppNotification) {
-  store.markRead(n.id)
+  if (props.feed) emit('read', n.id)
+  else store.markRead(n.id)
   if (n.to) open.value = false
+}
+
+function readAll() {
+  if (props.feed) emit('readAll')
+  else store.markAllRead()
 }
 
 // Prototype stub — the mock feed has no real files behind its report rows.
@@ -74,11 +91,11 @@ function download(n: AppNotification) {
       </v-tooltip>
     </template>
 
-    <v-card role="dialog" aria-label="Notifications" width="360" class="mp-notifications__panel">
+    <v-card role="dialog" aria-label="Notifications" class="mp-notifications__panel">
       <header class="mp-notifications__header">
         <span class="mp-notifications__heading" role="heading" aria-level="2">Notifications</span>
         <div class="mp-notifications__header-actions">
-          <v-btn variant="text" size="small" class="text-none" @click="seeAll">
+          <v-btn v-if="!feed" variant="text" size="small" class="text-none" @click="seeAll">
             See all
           </v-btn>
           <v-btn
@@ -86,7 +103,7 @@ function download(n: AppNotification) {
             size="small"
             class="text-none"
             :disabled="unreadCount === 0"
-            @click="store.markAllRead()"
+            @click="readAll"
           >
             Mark all read
           </v-btn>
@@ -132,6 +149,7 @@ function download(n: AppNotification) {
 .mp-notifications__panel {
   display: flex;
   flex-direction: column;
+  width: min(360px, calc(100vw - var(--mp-space-24)));
 }
 
 .mp-notifications__header {

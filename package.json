@@ -38,6 +38,7 @@
     "test:profit": "node --experimental-strip-types --test 'tests/profit/*.test.ts'",
     "test:store-maker": "node --experimental-strip-types --test 'tests/store-maker/*.test.ts'",
     "test:bookings": "node --experimental-strip-types --test 'tests/bookings/*.test.ts'",
+    "test:partners": "node --experimental-strip-types --test 'tests/partners/*.test.ts'",
     "test:tour": "node --experimental-strip-types --test 'tests/tour/*.test.ts'",
     "contrast:check": "node scripts/check-contrast.mjs",
     "canvas:check": "node scripts/check-canvas-colours.mjs",
