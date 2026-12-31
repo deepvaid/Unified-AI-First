@@ -183,7 +183,7 @@ export const SmallField: Story = {
     template: `
       <div class="d-flex" style="max-width: var(--mp-layout-sectionRailWidth);">
         <MpSearchBar v-model="query" v-model:open="open" :items="items" placeholder="Search" ariaLabel="Search this portal" :panel-width="440">
-          <template #empty>Nothing here is called “{{ query }}”.</template>
+          <template #empty>No matches for “{{ query }}”.</template>
         </MpSearchBar>
       </div>
     `,

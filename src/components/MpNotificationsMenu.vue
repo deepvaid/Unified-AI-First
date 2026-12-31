@@ -91,7 +91,7 @@ function download(n: AppNotification) {
       </v-tooltip>
     </template>
 
-    <v-card role="dialog" aria-label="Notifications" width="360" class="mp-notifications__panel">
+    <v-card role="dialog" aria-label="Notifications" class="mp-notifications__panel">
       <header class="mp-notifications__header">
         <span class="mp-notifications__heading" role="heading" aria-level="2">Notifications</span>
         <div class="mp-notifications__header-actions">
@@ -149,6 +149,7 @@ function download(n: AppNotification) {
 .mp-notifications__panel {
   display: flex;
   flex-direction: column;
+  width: min(360px, calc(100vw - var(--mp-space-24)));
 }
 
 .mp-notifications__header {

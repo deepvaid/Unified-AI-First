@@ -296,8 +296,9 @@ watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR
 <template>
   <v-app>
     <!-- Rendered on fullPage routes too: #main-content always exists, and builders
-         are exactly where keyboard users need a consistent first tab stop. -->
-    <a href="#main-content" class="skip-link">Skip to main content</a>
+         are exactly where keyboard users need a consistent first tab stop. The partner
+         portal draws its menu and bar inside #main-content: there it leads past them. -->
+    <a :href="route.meta?.partnerPortal ? '#portal-page' : '#main-content'" class="skip-link">Skip to main content</a>
 
     <AppSidebar
       v-if="!isFullPage"
@@ -381,12 +382,8 @@ watch(() => width.value < (rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR
   position: absolute;
   left: 16px;
   top: -48px;
-  /* WP-F3 z-index hygiene: an app-level floating element that only needs to
-     clear ordinary page content, sitting under the sidebar flyout tier
-     (--mp-zIndex-navSidebarFlyout/TogglePill, 1005/1010) as it did at the
-     old literal (1000) — --mp-zIndex-bulkActionBar is the nearest documented
-     token below that tier. */
-  z-index: var(--mp-zIndex-bulkActionBar);
+  /* Over the app bar and the side menu, where it comes into view with the focus. */
+  z-index: var(--mp-zIndex-dropdown);
   padding: 10px 14px;
   border-radius: 999px;
   background: rgb(var(--v-theme-primary));

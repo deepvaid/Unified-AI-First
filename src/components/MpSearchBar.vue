@@ -127,6 +127,8 @@ function onSearchKeydown(event: KeyboardEvent) {
       break
     }
     case 'Escape': open.value = false; break
+    // With no row and no tabs in it, the panel has nothing to go to: it would stay open over what comes next.
+    case 'Tab': if (!props.items.length && props.tabs.length < 2) open.value = false; break
   }
 }
 </script>

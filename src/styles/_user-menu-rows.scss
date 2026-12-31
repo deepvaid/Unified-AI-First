@@ -75,7 +75,8 @@
 }
 
 /* Muted text falls under 4.5:1 on the selected fill in dark. */
-.um-item--active .um-item__sub {
+.um-item--active .um-item__sub,
+.um-item--active .um-item__aside {
   color: var(--text-secondary);
 }
 
