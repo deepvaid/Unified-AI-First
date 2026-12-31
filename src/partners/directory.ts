@@ -1,0 +1,140 @@
+// The agency directory: which agencies a search and its filters show, in which order, and what each filter can
+// still find. Only the version Maropost approved is used. Pure, see model.ts.
+
+import type { PartnerCompany } from './model.ts'
+import { PARTNER_TIERS, ratingOf, slugOf } from './model.ts'
+import type { AgencyProfile, ProfileFields } from './profile.ts'
+import { COUNTRIES, INDUSTRIES, LANGUAGES, SERVICES, inDirectory } from './profile.ts'
+
+export interface AgencyEntry {
+  company: PartnerCompany
+  profile: AgencyProfile
+}
+
+/** An agency as the directory shows it. */
+export interface ListedAgency extends AgencyEntry {
+  fields: ProfileFields
+}
+
+export const DIRECTORY_FILTERS = [
+  { id: 'services', label: 'Service' },
+  { id: 'products', label: 'Maropost product' },
+  { id: 'industries', label: 'Industry' },
+  { id: 'countries', label: 'Country' },
+  { id: 'languages', label: 'Language' },
+  { id: 'tiers', label: 'Partner tier' },
+] as const
+export type DirectoryFilter = (typeof DIRECTORY_FILTERS)[number]['id']
+
+export type AgencySort = 'recommended' | 'rating' | 'price' | 'name'
+export const AGENCY_SORTS: { value: AgencySort; title: string }[] = [
+  { value: 'recommended', title: 'Highest tier' },
+  { value: 'rating', title: 'Best rated' },
+  { value: 'price', title: 'Lowest price' },
+  { value: 'name', title: 'Name' },
+]
+
+export interface AgencyQuery {
+  text: string
+  chosen: Record<DirectoryFilter, string[]>
+  sort: AgencySort
+}
+
+export const noChoice = (): Record<DirectoryFilter, string[]> => ({ services: [], products: [], industries: [], countries: [], languages: [], tiers: [] })
+
+export const listedAgencies = (all: readonly AgencyEntry[]): ListedAgency[] =>
+  all.filter(({ profile }) => inDirectory(profile)).map((entry) => ({ ...entry, fields: entry.profile.listed! }))
+
+const valuesOf = (agency: ListedAgency, filter: DirectoryFilter): string[] => (filter === 'tiers' ? [agency.company.tier] : agency.fields[filter])
+
+/** Any of the values chosen in one filter, and something in every filter used. */
+const fits = (agency: ListedAgency, chosen: AgencyQuery['chosen'], except?: DirectoryFilter): boolean =>
+  DIRECTORY_FILTERS.every(({ id }) => id === except || !chosen[id].length || chosen[id].some((value) => valuesOf(agency, id).includes(value)))
+
+/** Every word is somewhere in the agency's name or profile. */
+function speaksOf({ company, fields }: ListedAgency, text: string): boolean {
+  const said = [company.name, fields.summary, fields.description, ...fields.services, ...fields.industries, ...fields.countries, ...fields.work.map((one) => one.store)].join(' ').toLowerCase()
+  return text.toLowerCase().split(/\s+/).filter(Boolean).every((word) => said.includes(word))
+}
+
+/** What people write for a service, an industry or a country, beside its own name. */
+const SAID: Record<string, RegExp> = {
+  'Store set-up': /\b(set[ -]?up|(new|first|online) (store|shop)|launch|open (a|an|our|my) )/i,
+  'Theme design': /\b(re-?design\w*|design\w*|themes?|new look)\b/i,
+  'Moving from another platform': /\b(mov(e|es|ing)|migrat\w+|switch(ing)?|shopify|magento|woo ?commerce|big ?commerce)\b/i,
+  'Custom integrations': /\b(integrat\w+|connect\w*|erp|apis?|custom apps?)\b/i,
+  'Email and SMS marketing': /\b(e-?mails?|sms|texts|newsletters?|marketing)\b/i,
+  'Search and merchandising': /\b(search|merchandis\w+)\b/i,
+  'B2B stores': /\b(b2b|wholesale|trade)\b/i,
+  Training: /\b(train\w*|teach\w*|lessons?)\b/i,
+  'Ongoing support': /\b(support|maintenance|maintain|look after)\b/i,
+  Automotive: /\b(cars?|auto parts?|automotive)\b/i,
+  Electronics: /\b(electronics?|gadgets?)\b/i,
+  'Fashion and apparel': /\b(fashion|clothes|clothing|apparel|shoes?)\b/i,
+  'Food and drink': /\b(food|drinks?|wines?|coffee|bakery)\b/i,
+  'Health and beauty': /\b(health|beauty|cosmetics|supplements?|wellness)\b/i,
+  'Home and garden': /\b(home goods|homeware|furniture|garden|interiors?)\b/i,
+  'Sports and outdoor': /\b(sports?|outdoors?|bikes?|surf)\b/i,
+  Wholesale: /\bwholesale\b/i,
+  'United Kingdom': /\b(united kingdom|uk|britain|england|scotland|wales)\b/i,
+  // "us" is a word of its own, so only capitals count.
+  'United States': /\b([Uu]nited [Ss]tates|USA|US|America)\b/,
+}
+const NEED_FILTERS = [['services', SERVICES], ['industries', INDUSTRIES], ['countries', COUNTRIES], ['languages', LANGUAGES]] as const
+
+export interface Need {
+  filter: (typeof NEED_FILTERS)[number][0]
+  value: string
+}
+
+/** What a sentence asks for: "a redesign for a fashion shop in Canada" is a service, an industry and a country. */
+export const needsIn = (text: string): Need[] =>
+  NEED_FILTERS.flatMap(([filter, values]) => values.filter((value) => (SAID[value] ?? new RegExp(`\\b${value}\\b`, 'i')).test(text)).map((value) => ({ filter, value })))
+
+const has = (agency: ListedAgency, need: Need): boolean => agency.fields[need.filter].includes(need.value)
+
+/** Fits a sentence: works in the country and the language it names, and does something it asks for. */
+function answers(agency: ListedAgency, text: string): boolean {
+  if (speaksOf(agency, text)) return true
+  const needs = needsIn(text)
+  if (!needs.length) return false
+  const asked = (filter: Need['filter']) => needs.filter((need) => need.filter === filter)
+  const services = asked('services')
+  return [...asked('countries'), ...asked('languages')].every((need) => has(agency, need))
+    && (services.length ? services.some((need) => has(agency, need)) : needs.some((need) => has(agency, need)))
+}
+
+/** What of a sentence an agency meets, to say why it is in the list. */
+export const fitsNeeds = (agency: ListedAgency, text: string): string[] => needsIn(text).filter((need) => has(agency, need)).map((need) => need.value)
+
+const average = (agency: ListedAgency): number => ratingOf(agency.profile.reviews)?.average ?? 0
+const tierRank = (agency: ListedAgency): number => PARTNER_TIERS.indexOf(agency.company.tier)
+
+const ORDER: Record<AgencySort, (a: ListedAgency, b: ListedAgency) => number> = {
+  recommended: (a, b) => tierRank(b) - tierRank(a) || average(b) - average(a),
+  price: (a, b) => (a.fields.projectsFrom || Infinity) - (b.fields.projectsFrom || Infinity),
+  rating: (a, b) => average(b) - average(a) || b.profile.reviews.length - a.profile.reviews.length,
+  name: () => 0,
+}
+
+export function findAgencies(all: readonly AgencyEntry[], query: AgencyQuery): ListedAgency[] {
+  return listedAgencies(all)
+    .filter((agency) => fits(agency, query.chosen) && answers(agency, query.text))
+    // Whoever meets more of what was asked comes first, unless another order is chosen.
+    .sort((a, b) => (query.sort === 'recommended' ? fitsNeeds(b, query.text).length - fitsNeeds(a, query.text).length : 0) || ORDER[query.sort](a, b) || a.company.name.localeCompare(b.company.name))
+}
+
+/**
+ * The values a filter offers, with how many agencies each would show beside what the other filters ask for. A
+ * value nobody has is left out, unless it is chosen: it must be possible to take it back.
+ */
+export function filterChoices(all: readonly AgencyEntry[], query: AgencyQuery, filter: DirectoryFilter): { value: string; count: number }[] {
+  const open = listedAgencies(all).filter((agency) => fits(agency, query.chosen, filter) && answers(agency, query.text))
+  const counts = new Map<string, number>(query.chosen[filter].map((value) => [value, 0]))
+  for (const agency of open) for (const value of valuesOf(agency, filter)) counts.set(value, (counts.get(value) ?? 0) + 1)
+  const order = filter === 'tiers' ? [...PARTNER_TIERS].reverse() : null
+  return [...counts].map(([value, count]) => ({ value, count }))
+    .sort((a, b) => (order ? order.indexOf(a.value as (typeof PARTNER_TIERS)[number]) - order.indexOf(b.value as (typeof PARTNER_TIERS)[number]) : a.value.localeCompare(b.value)))
+}
+
+export const agencyAt = (all: readonly AgencyEntry[], slug: string): ListedAgency | undefined => listedAgencies(all).find(({ company }) => slugOf(company.name) === slug)

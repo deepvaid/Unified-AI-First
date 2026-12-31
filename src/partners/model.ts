@@ -1,0 +1,92 @@
+// The partner portal (/partners): the companies that build on Maropost or bring it customers.
+// These modules are pure and import each other by relative `.ts` path, so node:test can load them
+// (tests/partners/). `src/stores/usePartnerPortal.ts` runs them and keeps what changes in the browser.
+
+import type { TagColor } from '../service/model.ts'
+
+/** What a company does with Maropost. It can be more than one. */
+export type PartnerType = 'app' | 'agency' | 'advisor'
+
+export const PARTNER_TYPE_LABELS: Record<PartnerType, string> = {
+  app: 'App partner',
+  agency: 'Agency partner',
+  advisor: 'Trusted Advisor',
+}
+
+/** Lowest first. Maropost's partner team sets a company's tier by hand (MEI-581). */
+export const PARTNER_TIERS = ['Select', 'Plus', 'Premier', 'Platinum'] as const
+export type PartnerTier = (typeof PARTNER_TIERS)[number]
+
+/** The square tile that stands in for a logo or an app icon: a colour with a glyph or initials. */
+export interface PartnerLook {
+  hue: TagColor
+  icon?: string
+  initials?: string
+}
+
+export interface PartnerCompany {
+  id: string
+  name: string
+  types: PartnerType[]
+  tier: PartnerTier
+  /** The year it joined. */
+  since: number
+  look: PartnerLook
+}
+
+export const sellsApps = (company: PartnerCompany): boolean => company.types.includes('app')
+export const isAgency = (company: PartnerCompany): boolean => company.types.includes('agency')
+/** Agencies and Trusted Advisors send customers to Maropost, and earn a commission on them. */
+export const refersCustomers = (company: PartnerCompany): boolean => isAgency(company) || company.types.includes('advisor')
+
+/** A name as it stands in an address: "Cobble & Quay" is `cobble-quay`. */
+export const slugOf = (name: string): string => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+/** "App partner and Agency partner". */
+export const typesText = (company: PartnerCompany): string => company.types.map((type) => PARTNER_TYPE_LABELS[type]).join(' and ')
+
+/** A review a customer left, on an app or on an agency. */
+export interface PartnerReview {
+  id: string
+  /** The store that wrote it. */
+  store: string
+  rating: number
+  /** The day it was written, as yyyy-mm-dd. */
+  date: string
+  text: string
+  reply?: { text: string; date: string }
+}
+
+/** The average to one decimal and how many reviews it is from; null when there are none. */
+export function ratingOf(reviews: readonly PartnerReview[]): { average: number; count: number } | null {
+  if (!reviews.length) return null
+  const sum = reviews.reduce((total, review) => total + review.rating, 0)
+  return { average: Math.round((sum / reviews.length) * 10) / 10, count: reviews.length }
+}
+
+/** How many reviews gave each number of stars, five first. */
+export const ratingSplit = (reviews: readonly PartnerReview[]): { stars: number; count: number }[] =>
+  [5, 4, 3, 2, 1].map((stars) => ({ stars, count: reviews.filter((review) => review.rating === stars).length }))
+
+/** The reviews with a reply added to one of them, or taken away when `text` is blank. */
+export const withReply = (reviews: readonly PartnerReview[], id: string, text: string, date: string): PartnerReview[] =>
+  reviews.map((review) => {
+    if (review.id !== id) return review
+    const { reply: _reply, ...rest } = review
+    return text.trim() ? { ...rest, reply: { text: text.trim(), date } } : rest
+  })
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const isEmail = (value: string): boolean => EMAIL.test(value.trim())
+
+/** The host of a website as someone types it ("https://www.shop.com/about" and "shop.com" are one site), or ''. */
+export function siteHost(value: string): string {
+  const typed = value.trim().toLowerCase()
+  if (!typed) return ''
+  try {
+    const { hostname } = new URL(/^[a-z]+:\/\//.test(typed) ? typed : `https://${typed}`)
+    return /\.[a-z]{2,}$/.test(hostname) ? hostname.replace(/^www\./, '') : ''
+  } catch {
+    return ''
+  }
+}
