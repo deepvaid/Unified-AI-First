@@ -34,7 +34,7 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Overview" :subtitle="total ? `${total} things wait for the partner team` : 'Nothing waits for the partner team'" />
+    <MpPageHeader title="Overview" :subtitle="total ? `${total} ${total === 1 ? 'thing waits' : 'things wait'} for the partner team` : 'Nothing waits for the partner team'" />
 
     <div class="pp-split">
       <div class="pp-split__main">

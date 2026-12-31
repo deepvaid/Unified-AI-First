@@ -60,8 +60,10 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
       Sign the partner agreement first. Until then you can look around and prepare, but nothing can be sent to Maropost.
       <template #actions><v-btn variant="outlined" size="small" class="text-none" :to="{ name: 'PartnerSettings', query: { tab: 'agreement' } }">Read and sign</v-btn></template>
     </MpAlert>
-    <router-view :key="`${portal.company.id}-${pageKey}`" />
+    <!-- Before the page: Vuetify puts an earlier drawer in front, and Help is asked for over a page's own. -->
     <PartnerHelp :key="portal.company.id" v-model="helping" />
+    <!-- Not before `view` is out of the address (settle), or that change closes what `open` or `new` has opened. -->
+    <router-view v-if="!('view' in route.query)" :key="`${portal.company.id}-${pageKey}`" />
   </PortalFrame>
 </template>
 

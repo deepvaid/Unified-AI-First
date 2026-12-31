@@ -24,6 +24,8 @@ export function useDirtyLeaveGuard(
     confirmLabel?: string
     /** Also register window beforeunload when dirty (code editors, etc.). */
     beforeUnload?: boolean
+    /** Asks at any change of address, also a tab or a filter of the same page: a form in a drawer closes with each. */
+    anyChange?: boolean
   },
 ) {
   const confirmLeave = ref(false)
@@ -55,7 +57,7 @@ export function useDirtyLeaveGuard(
     return false
   }
   onBeforeRouteLeave(guard)
-  onBeforeRouteUpdate((to, from) => !opensAnotherRecord(to, from) || guard(to))
+  onBeforeRouteUpdate((to, from) => (!options?.anyChange && !opensAnotherRecord(to, from)) || guard(to))
   // Once: a page that stays on screen (it only changed its own address) asks again the next time.
   onUnmounted(router.afterEach(() => { allowLeave.value = false }))
 

@@ -6296,6 +6296,10 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 - [x] Read by three reviewers before the merge, with the clock set to January too. Fixed: a second change of tier rewrote past months, a sale
   moved with the month when a kept app was read later, a payout on hold did not say so on every page, a partner opened in one tab switched
   the other and lost what was typed there, and an applicant could get the ID of a partner that was there.
+- [x] After the merge: what is typed in a drawer's form was lost without a question from the menu, the top bar, Back or another partner
+  (`PartnerFormDrawer`, `anyChange` in `useDirtyLeaveGuard`), a half-written reply by another tab of the page, Help opened behind an open
+  drawer, and the save bar lay over the field that Tab had reached.
+- [ ] Not looked at: the merchant app's own drawers, whose menu stays in reach beside them too.
 - [x] Today's portal or the future one is the tab's own choice (`settle()` in `PartnerLayout.vue`). Kept for the browser, a link to one of
   them switched the other in the next tab, and Back from today's portal stayed in it. Each step in the history keeps the view it was seen in.
 - [x] "Skip to main content" (App.vue) lies over the bar, where it can be read, and leads past the portal's own menu and bar.

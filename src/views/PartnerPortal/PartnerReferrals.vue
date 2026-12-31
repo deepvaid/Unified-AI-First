@@ -2,8 +2,10 @@
 // Referrals: the customers the partner sent to Maropost, how far each one has got and what it earns.
 // The stage and its day are shown, never the deal's notes or price.
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -32,6 +34,7 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { matchingRows } from '@/utils/matchingCount'
 
 const toast = useToast()
+const router = useRouter()
 const portal = usePartnerPortal()
 const { today } = usePartnerNetwork()
 
@@ -110,7 +113,7 @@ function send() {
   const referral = portal.refer(form.value)
   adding.value = false
   tab.value = 'all'
-  toast.success(`${referral.company} sent to Maropost.`, { action: { label: 'See it', onClick: () => open(referral.id) } })
+  toast.success(`${referral.company} sent to Maropost.`, { action: { label: 'See it', onClick: () => void router.push({ name: 'PartnerReferrals', query: { open: referral.id } }) } })
 }
 </script>
 
@@ -185,7 +188,7 @@ function send() {
       </template>
     </MpDrawerWrapper>
 
-    <MpDrawerWrapper v-model="adding" :guarded="JSON.stringify(form) !== JSON.stringify(blankReferral())" title="Refer a customer" subtitle="Maropost’s sales team contacts them, and you follow it here">
+    <PartnerFormDrawer v-model="adding" :typed="JSON.stringify(form) !== JSON.stringify(blankReferral())" title="Refer a customer" subtitle="Maropost’s sales team contacts them, and you follow it here">
       <MpFormGrid>
         <MpFormSection title="The company" />
         <v-text-field v-model="form.company" label="Company *" placeholder="Harbour Lane Books" :error-messages="problems.company" />
@@ -196,11 +199,11 @@ function send() {
         <v-text-field v-model="form.email" label="Email *" type="email" placeholder="maya@harbourlanebooks.com" :error-messages="problems.email" />
         <v-textarea v-model="form.note" label="What should we know?" rows="3" placeholder="They want to move before spring" />
       </MpFormGrid>
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="adding = false">Cancel</v-btn>
+      <template #footer="{ cancel }">
+        <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="send">Send referral</v-btn>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
   </div>
 </template>
 

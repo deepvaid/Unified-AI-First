@@ -19,11 +19,9 @@ const props = defineProps<{
   /** Shows the reviews without a way to answer: how a customer sees them. */
   readonly?: boolean
 }>()
-const emit = defineEmits<{
-  reply: [id: string, text: string]
-  /** A reply is being written that is not sent yet: the page asks before it is left. */
-  typing: [on: boolean]
-}>()
+const emit = defineEmits<{ reply: [id: string, text: string] }>()
+/** The replies being written, by review. The page keeps them, so another of its tabs does not cost one, and it can ask before it is left. */
+const drafts = defineModel<Record<string, string>>('drafts', { default: () => ({}) })
 defineSlots<{
   /** Beside the average, or under the empty message: Write a review. */
   action?(): unknown
@@ -39,27 +37,24 @@ const order = ref(inOrder())
 watch(() => props.reviews.map((review) => review.id).join(), () => { order.value = inOrder() })
 const ordered = computed(() => order.value.flatMap((id) => props.reviews.find((review) => review.id === id) ?? []))
 
-/** The review whose reply is being written, and its text. */
-const writing = ref<string | null>(null)
-const text = ref('')
 const root = ref<HTMLElement | null>(null)
-watch(() => writing.value !== null && text.value.trim() !== (props.reviews.find((review) => review.id === writing.value)?.reply?.text ?? ''), (on) => emit('typing', on))
-
-async function write(review: PartnerReview) {
-  writing.value = review.id
-  text.value = review.reply?.text ?? ''
+const draft = (id: string, text: string) => { drafts.value = { ...drafts.value, [id]: text } }
+async function write({ id, reply }: PartnerReview) {
+  draft(id, reply?.text ?? '')
   await nextTick()
-  root.value?.querySelector<HTMLElement>('textarea')?.focus()
+  root.value?.querySelector<HTMLElement>(`[data-draft="${id}"] textarea`)?.focus()
 }
 /** The field goes: the keyboard is back on the button that opened it. */
 async function close(id: string) {
-  writing.value = null
+  const { [id]: _done, ...others } = drafts.value
+  drafts.value = others
   await nextTick()
   root.value?.querySelector<HTMLElement>(`[data-reply="${id}"]`)?.focus({ preventScroll: true })
 }
 function send(id: string) {
-  emit('reply', id, text.value)
-  toast.success(text.value.trim() ? 'Reply posted.' : 'Reply removed.')
+  const text = drafts.value[id]!
+  emit('reply', id, text)
+  toast.success(text.trim() ? 'Reply posted.' : 'Reply removed.')
   void close(id)
 }
 </script>
@@ -94,12 +89,12 @@ function send(id: string) {
       </header>
       <p class="mb-0">{{ review.text }}</p>
 
-      <div v-if="writing === review.id" class="partner-reviews__form">
-        <v-textarea v-model="text" :label="`Your reply to ${review.store}`" rows="3" auto-grow hint="Everyone who sees the review sees your reply." persistent-hint />
+      <div v-if="review.id in drafts" :data-draft="review.id" class="partner-reviews__form">
+        <v-textarea :model-value="drafts[review.id]" :label="`Your reply to ${review.store}`" rows="3" auto-grow hint="Everyone who sees the review sees your reply." persistent-hint @update:model-value="draft(review.id, $event)" />
         <div class="d-flex justify-end gap-2">
           <v-btn variant="text" class="text-none" @click="close(review.id)">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" class="text-none" :disabled="!text.trim() && !review.reply" @click="send(review.id)">
-            {{ review.reply ? (text.trim() ? 'Save reply' : 'Remove reply') : 'Post reply' }}
+          <v-btn color="primary" variant="flat" class="text-none" :disabled="!drafts[review.id]!.trim() && !review.reply" @click="send(review.id)">
+            {{ review.reply ? (drafts[review.id]!.trim() ? 'Save reply' : 'Remove reply') : 'Post reply' }}
           </v-btn>
         </div>
       </div>

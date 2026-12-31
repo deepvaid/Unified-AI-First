@@ -34,6 +34,8 @@ export interface SidebarMenu {
   homeRoute: string
   /** The progress pill pinned above the menu ("Get Started 7/16"); none when absent. */
   progress?: { label: string; done: number; total: number; route: string }
+  /** Every name fits the open menu, so no label repeats one at each click. */
+  namesFit?: boolean
 }
 
 export function buildNavGroups(accountId: string, pendingApplications: number): NavGroup[] {

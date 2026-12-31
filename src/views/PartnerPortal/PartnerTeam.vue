@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -112,7 +112,7 @@ function remove() {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :guarded="dirty" :title="editing ? `What ${editing.name} can do` : 'Invite someone'" :subtitle="editing ? editing.email : 'They get an email with a link to sign in'">
+    <PartnerFormDrawer v-model="drawer" :typed="dirty" :title="editing ? `What ${editing.name} can do` : 'Invite someone'" :subtitle="editing ? editing.email : 'They get an email with a link to sign in'">
       <template v-if="!editing">
         <v-text-field v-model="form.name" label="Name *" placeholder="Maya Osei" :error-messages="problems.name" />
         <v-text-field v-model="form.email" type="email" label="Work email *" placeholder="maya@studio.com" :error-messages="problems.email" />
@@ -126,11 +126,11 @@ function remove() {
           </div>
         </template>
       </MpFormField>
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+      <template #footer="{ cancel }">
+        <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="save">{{ editing ? 'Save' : 'Send invitation' }}</v-btn>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
 
     <MpConfirmDialog
       v-model="asking"

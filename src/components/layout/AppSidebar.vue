@@ -727,7 +727,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           location="end"
           :open-delay="350"
           :text="group.title"
-          :disabled="!effectiveRail"
+          :disabled="menu?.namesFit && !effectiveRail"
         >
           <template #activator="{ props: tipProps }">
             <v-list-item

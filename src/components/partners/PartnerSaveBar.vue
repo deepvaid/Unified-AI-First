@@ -33,6 +33,11 @@ defineEmits<{ save: []; discard: [] }>()
   box-shadow: var(--elevation-overlay);
 }
 
+/* A field reached with Tab stops above the bar, not behind it. */
+:global(html:has(.partner-save)) {
+  scroll-padding-bottom: calc(var(--mp-space-80) + var(--mp-space-24));
+}
+
 .partner-save__note {
   flex: 1 1 200px;
   font-size: var(--mp-fontSize-14);

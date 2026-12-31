@@ -35,7 +35,7 @@ import {
 } from '@/partners/apps'
 import { ratesNote } from '@/partners/rates'
 import { checkState } from '@/partners/maropost'
-import { ratingOf } from '@/partners/model'
+import { hasUnsentReply, ratingOf } from '@/partners/model'
 import { appSteps } from '@/partners/steps'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
@@ -126,8 +126,9 @@ function save(): boolean {
 function discard() {
   if (app.value) form.value = listingOf(app.value)
 }
-/** A reply to a review is being written. */
-const replying = ref(false)
+/** Replies to reviews that are being written, by review. */
+const replies = ref<Record<string, string>>({})
+const replying = computed(() => hasUnsentReply(app.value?.reviews ?? [], replies.value))
 /** What the partner adds for the reviewer when it sends its changes. */
 const word = ref('')
 const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel, allowNextLeave } = useDirtyLeaveGuard(computed(() => dirty.value || replying.value || !!word.value.trim()), { beforeUnload: true })
@@ -411,7 +412,7 @@ const figures = computed(() => (app.value
       <div class="pp-split">
         <div class="pp-split__main">
           <MpWidgetCard title="Reviews">
-            <PartnerReviews :reviews="app.reviews" :subject="app.name" @reply="(id, text) => portal.replyOnApp(app!.id, id, text)" @typing="replying = $event" />
+            <PartnerReviews v-model:drafts="replies" :reviews="app.reviews" :subject="app.name" @reply="(id, text) => portal.replyOnApp(app!.id, id, text)" />
           </MpWidgetCard>
         </div>
         <div class="pp-split__side">
