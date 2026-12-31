@@ -86,7 +86,10 @@ function sendBack() {
             <button type="button" class="mp-link pp-open" @click.stop="open(item.id)">{{ item.name }}</button>
           </div>
         </template>
-        <template #item.status="{ item }"><MpStatusChip :status="item.status" type="partner" size="sm" /></template>
+        <template #item.status="{ item }">
+          <MpStatusChip :status="item.status" type="partner" size="sm" />
+          <div v-if="admin.lateText('themes', item.id)" class="is-late text-caption">{{ admin.lateText('themes', item.id) }}</div>
+        </template>
         <template #item.sent="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ calendarDay(item.sent) }}</span></template>
         <template #no-data><MpEmptyState icon="palette" title="No themes here" description="No theme is at this stage." /></template>
       </v-data-table>
@@ -102,7 +105,7 @@ function sendBack() {
           <div v-if="one.theme.note"><dt>{{ one.theme.status === 'Rejected' ? 'Why we said no' : 'What we asked for' }}</dt><dd>{{ one.theme.note }}</dd></div>
         </dl>
         <v-divider />
-        <PartnerSteps :steps="themeSteps(one.theme, calendarDay)" />
+        <PartnerSteps :steps="themeSteps(one.theme, calendarDay, 'maropost')" />
         <v-textarea v-if="answer" v-model="note" :label="answer === 'Rejected' ? 'Why? *' : 'What should change? *'" rows="3" auto-grow autofocus placeholder="The menu cannot be opened with the keyboard" hint="The partner reads this" persistent-hint />
       </template>
       <template v-if="opened && (opened.theme.status === 'Submitted' || opened.theme.status === 'In review')" #footer>

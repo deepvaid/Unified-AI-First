@@ -3,6 +3,7 @@
 // header of its own over plain pages, no admin menu. The visitor is the prototype's own shop (partners/visitor.ts).
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import PartnerUserMenu from '@/views/PartnerPortal/PartnerUserMenu.vue'
+import PlacesMenu from '@/views/PartnerPortal/PlacesMenu.vue'
 import { VISITOR } from '@/partners/visitor'
 import { pageKey } from '@/router/pageKey'
 import { usePartnerMarket } from '@/stores/usePartnerMarket'
@@ -14,23 +15,24 @@ const market = usePartnerMarket()
   <div class="pm-site">
     <header class="pm-bar">
       <div class="pm-bar__in">
-        <RouterLink :to="{ name: 'PartnerAppStore' }" class="pm-bar__logo" aria-label="Maropost app store"><span class="pm-bar__word" aria-hidden="true" v-html="maropostLogo" /><span class="pm-bar__m" aria-hidden="true">M</span></RouterLink>
+        <RouterLink :to="{ name: 'PartnerAppStore' }" class="pm-bar__logo" aria-label="Maropost app store"><span aria-hidden="true" v-html="maropostLogo" /></RouterLink>
         <nav class="pm-bar__nav" aria-label="Main navigation">
           <RouterLink :to="{ name: 'PartnerAppStore' }" class="pm-bar__link" :class="{ 'is-here': $route.path.startsWith('/apps') }">Apps</RouterLink>
           <RouterLink :to="{ name: 'PartnerDirectory' }" class="pm-bar__link" :class="{ 'is-here': $route.path.startsWith('/agencies') }">Agencies</RouterLink>
           <RouterLink :to="{ name: 'PartnerYourApps' }" class="pm-bar__link" :class="{ 'is-here': $route.name === 'PartnerYourApps' }">Your apps<span v-if="market.installed.length" class="pm-bar__count">{{ market.installed.length }}</span></RouterLink>
         </nav>
         <span class="pm-bar__store">{{ VISITOR.store }}</span>
+        <PlacesMenu />
         <PartnerUserMenu :place="VISITOR.store" />
       </div>
     </header>
 
-    <div class="pm-main"><router-view :key="pageKey" /></div>
+    <div id="portal-page" tabindex="-1" class="pm-main"><router-view :key="pageKey" /></div>
 
     <footer class="pm-foot">
       <div class="pm-foot__in">
         <span>Do you build for Maropost stores, or look after them?</span>
-        <RouterLink :to="{ name: 'PartnerHome' }" class="mp-link">Go to the partner portal</RouterLink>
+        <RouterLink :to="{ name: 'PartnerApply' }" class="mp-link">Become a partner</RouterLink>
       </div>
     </footer>
   </div>
@@ -81,18 +83,6 @@ const market = usePartnerMarket()
   display: block;
   width: auto;
   height: var(--mp-space-20);
-}
-
-/* The name does not fit on a phone: its first letter, as in the closed side menu. */
-.pm-bar__m {
-  display: none;
-  place-items: center;
-  width: var(--mp-space-32);
-  height: var(--mp-space-32);
-  border-radius: var(--mp-radius-8);
-  background: var(--ink-panel-bg);
-  color: var(--ink-panel-fg);
-  font-weight: var(--mp-fontWeight-bold);
 }
 
 .pm-bar__nav {
@@ -148,6 +138,8 @@ const market = usePartnerMarket()
 .pm-main {
   flex: 1 1 auto;
   padding-block: var(--mp-space-40) var(--mp-space-64);
+  /* Skipped to, it stops under the bar. */
+  scroll-margin-top: var(--mp-space-64);
 }
 
 .pm-foot {
@@ -163,8 +155,15 @@ const market = usePartnerMarket()
   padding-block: var(--mp-space-20);
 }
 
-/* On a phone: the logo gives way, and the links take the width. */
-@media (max-width: 600px) {
+/* No room for the store's name beside the links: it is in the menu under your initials too. */
+@media (max-width: 760px) {
+  .pm-bar__store {
+    display: none;
+  }
+}
+
+/* On a phone the links take the width: the logo goes where Apps goes. */
+@media (max-width: 640px) {
   .pm-bar__in,
   .pm-main,
   .pm-foot__in {
@@ -175,13 +174,9 @@ const market = usePartnerMarket()
     gap: var(--mp-space-8);
   }
 
-  .pm-bar__word,
-  .pm-bar__store {
+  .pm-bar__logo,
+  .pm-bar__count {
     display: none;
-  }
-
-  .pm-bar__m {
-    display: grid;
   }
 
   .pm-bar__nav {
@@ -189,7 +184,9 @@ const market = usePartnerMarket()
   }
 
   .pm-bar__link {
-    padding-inline: var(--mp-space-8);
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: var(--mp-space-4);
   }
 
   .pm-main {

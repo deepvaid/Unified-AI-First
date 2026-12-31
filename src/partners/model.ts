@@ -34,6 +34,9 @@ export interface PartnerCompany {
   look: PartnerLook
 }
 
+/** The note on a step the partner took back: its own doing, whatever status that leaves. Both sides read it. */
+export const TAKEN_BACK = 'Taken back by the partner'
+
 export const sellsApps = (company: PartnerCompany): boolean => company.types.includes('app')
 export const isAgency = (company: PartnerCompany): boolean => company.types.includes('agency')
 /** Agencies and Trusted Advisors send customers to Maropost, and earn a commission on them. */

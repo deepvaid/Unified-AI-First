@@ -8,14 +8,16 @@ import { appAt, everyApp, findApps, inAppStore, othersLike, storeCategories } fr
 import type { AgencyQuery } from '../../src/partners/directory.ts'
 import { agencyAt, filterChoices, findAgencies, fitsNeeds, listedAgencies, needsIn, noChoice } from '../../src/partners/directory.ts'
 import { commissionOf, statementsFor, sumOf } from '../../src/partners/earnings.ts'
+import { termsOf } from '../../src/partners/rates.ts'
 import {
-  approveApp, approveProfile, approvedByAgent, askForChanges, askProfileChanges, canApprove, changedParts, checkState, daysBetween, daysToWin, moveReferral, personChecks,
-  pipeline, profileChanges, profileQueue, referralFunnel, rejectProfile, reviewFigures, setHidden, setSeen, startTesting, suggestedRequests,
+  approveApp, approveProfile, approvedByAgent, askForChanges, askProfileChanges, canApprove, changedParts, checkState, daysBetween, daysText, daysToWin, moveReferral, personChecks,
+  pipeline, profileChanges, profileQueue, referralFunnel, rejectProfile, reviewFigures, sentOn, setHidden, setSeen, startTesting, suggestedRequests, waitsOf,
 } from '../../src/partners/maropost.ts'
 import { slugOf } from '../../src/partners/model.ts'
-import { inDirectory, profileState, saveProfile, submitProfile } from '../../src/partners/profile.ts'
+import { inDirectory, lastAnswer, profileState, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
 import { VISITOR, monthlyCharge, planOf, reviewProblems, startingInstalls, visitorReview, withStore, withVisitorReview } from '../../src/partners/visitor.ts'
+import { partnerTasks } from '../../src/partners/tasks.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
 
 const TODAY = new Date(2026, 11, 31, 10)
@@ -75,7 +77,7 @@ test('installing and removing an app moves the store count and the bill', () => 
   assert.equal(storesAt(withStore(with1, 'growth', -1)), storesAt(before))
   const fresh = withStore(app('Packline Labels'), 'standard', 1)
   assert.equal(storesAt(fresh), 1, 'an app nobody had')
-  const now = (one: PartnerApp) => statementsFor([one], [], TODAY).at(-1)!
+  const now = (one: PartnerApp) => statementsFor({ apps: [one], referrals: [] }, TODAY, () => termsOf({ types: ['app'], tier: 'Select' })).at(-1)!
   assert.equal(now(with1).sales - now(before).sales, 49)
 })
 
@@ -261,6 +263,38 @@ test('a profile taken out of the directory comes back as it was, and edits do no
   assert.equal(profileQueue(agencies)[0]!.profile.status, 'Pending approval')
 })
 
+/* ── Maropost: what waits ── */
+
+test('what waits is worked through by how late it is, each by its own clock', () => {
+  const since = (days: number) => localDateKey(new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - days))
+  const waits = waitsOf([{ id: 'a', name: 'On time', since: since(6) }, { id: 'b', name: 'Late', since: since(5), most: 3 }, { id: 'c', name: 'Just late', since: since(7) }, { id: 'd', name: 'New', since: DAY }], DAY)
+  assert.deepEqual(waits.map((one) => [one.name, one.days, one.late]), [['Late', 5, true], ['Just late', 7, true], ['On time', 6, false], ['New', 0, false]])
+  assert.deepEqual([daysText(0), daysText(1), daysText(9)], ['today', '1 day', '9 days'])
+})
+
+test('a new version waits from the day it was sent, whatever Maropost does with the page meanwhile', () => {
+  const { profile } = seedRecord('hearthside', TODAY)
+  const sent = sentOn(profile!)
+  assert.equal(sentOn(setHidden(profile!, true, DAY)), sent)
+})
+
+test('a refused agency reads why on Home', () => {
+  const own = seedRecord('fennimoor', TODAY)
+  const refused = rejectProfile({ ...own.profile!, status: 'Pending approval' }, 'We look for agencies that have built a store.', DAY)
+  const task = partnerTasks({ ...own, profile: refused }).find((one) => one.id === 'profile-changes')
+  assert.deepEqual([task?.title, task?.detail, task?.group], ['Your agency profile was not accepted', 'We look for agencies that have built a store.', 'now'])
+})
+
+test('a refusal stands until the next answer, also after a change and a take-back', () => {
+  const own = seedRecord('fennimoor', TODAY).profile!
+  const refused = rejectProfile({ ...own, status: 'Pending approval' }, 'We look for agencies that have built a store.', DAY)
+  const changed = saveProfile(refused, { ...refused.fields, phone: '+44 117 555 0101' })
+  assert.deepEqual([changed.status, lastAnswer(changed)], ['Draft', 'Rejected'])
+  const back = withdrawProfile(submitProfile(changed, DAY), DAY)
+  assert.deepEqual([back.status, lastAnswer(back)], ['Draft', 'Rejected'], 'nobody asked for changes')
+  assert.equal(withdrawProfile(submitProfile({ ...own, status: 'Changes requested' }, DAY), DAY).status, 'Changes requested')
+})
+
 /* ── Maropost: submissions ── */
 
 test('a submission moves one step at a time, and a customer needs what it pays', () => {
@@ -271,8 +305,9 @@ test('a submission moves one step at a time, and a customer needs what it pays',
   assert.equal(talks.dates['In talks'], DAY)
   assert.equal(moveReferral(talks, 'Won', DAY), talks)
   const won = moveReferral(talks, 'Won', DAY, 500)
-  assert.equal(commissionOf(won), 100)
-  assert.equal(statementsFor([], [won], TODAY).at(-1)!.commission, 100)
+  const premier = termsOf({ types: ['agency'], tier: 'Premier' })
+  assert.equal(commissionOf(won, premier), 100)
+  assert.equal(statementsFor({ apps: [], referrals: [won] }, TODAY, () => premier).at(-1)!.commission, 100)
   const live = moveReferral(won, 'Live', DAY)
   assert.equal(live.monthly, 500)
   assert.equal(moveReferral(live, 'Not won', DAY), live)
@@ -290,7 +325,7 @@ test('the funnel counts who got at least that far', () => {
 })
 
 test('what Maropost owes its partners is the sum of their statements', () => {
-  const month = everyone.map(({ record }) => statementsFor(record.apps, record.referrals, TODAY).at(-1)!)
+  const month = everyone.map(({ company, record }) => statementsFor(record, TODAY, () => termsOf(company)).at(-1)!)
   assert.ok(Math.abs(sumOf(month, 'sales') - sumOf(month, 'maropostShare') - sumOf(month, 'apps')) < 0.011)
   assert.ok(Math.abs(sumOf(month, 'apps') + sumOf(month, 'commission') - sumOf(month, 'total')) < 0.011)
 })

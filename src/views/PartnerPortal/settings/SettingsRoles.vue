@@ -6,6 +6,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useToast } from '@/composables/useToast'
 import type { PartnerRole, RoleAction } from '@/partners/office'
 import { ACTION_LABELS, ROLE_ACTIONS, areasFor, roleOpens, roleProblems, setPermission } from '@/partners/office'
@@ -16,7 +17,7 @@ const toast = useToast()
 const portal = usePartnerPortal()
 const office = usePartnerOffice()
 
-const areas = computed(() => areasFor(portal.company))
+const areas = computed(() => areasFor(portal.company, portal.todayOnly))
 const admins = computed(() => office.team.filter((one) => one.admin).length)
 const people = (count: number) => (count ? `${count} ${count === 1 ? 'person' : 'people'}` : 'Nobody yet')
 
@@ -24,6 +25,7 @@ const drawer = ref(false)
 const form = ref<PartnerRole>({ id: '', name: '', description: '', can: [] })
 const tried = ref(false)
 const problems = computed(() => (tried.value ? roleProblems(form.value, office.roles) : {}))
+const { dirty } = useDrawerGuard(drawer, () => form.value)
 function openForm(role?: PartnerRole) {
   form.value = role ? { ...role, can: [...role.can] } : { id: '', name: '', description: '', can: ['dashboard.view'] }
   tried.value = false
@@ -33,6 +35,7 @@ const set = (area: string, action: RoleAction, on: boolean) => { form.value.can 
 function save() {
   tried.value = true
   if (Object.keys(problems.value).length) return
+  tried.value = false
   office.saveRole({ ...form.value, name: form.value.name.trim(), description: form.value.description.trim() })
   toast.success(`The role ${form.value.name.trim()} is saved.`)
   drawer.value = false
@@ -59,7 +62,7 @@ function ask(role: PartnerRole) {
       <template #lead><v-icon size="20" class="text-medium-emphasis">shield-check</v-icon></template>
       <template #trailing><span class="text-body-2 text-medium-emphasis">{{ people(admins) }}</span></template>
     </MpListRow>
-    <MpListRow v-for="role in office.roles" :key="role.id" variant="divided" :title="role.name" :subtitle="roleOpens(role, portal.company).join(', ')">
+    <MpListRow v-for="role in office.roles" :key="role.id" variant="divided" :title="role.name" :subtitle="roleOpens(role, portal.company, portal.todayOnly).join(', ')">
       <template #lead><v-icon size="20" class="text-medium-emphasis">key-round</v-icon></template>
       <template #trailing>
         <span class="text-body-2 text-medium-emphasis">{{ people(office.peopleWith(role.id)) }}</span>
@@ -71,7 +74,7 @@ function ask(role: PartnerRole) {
       </template>
     </MpListRow>
 
-    <MpDrawerWrapper v-model="drawer" size="lg" :title="form.id ? `Edit ${form.name}` : 'Add a role'">
+    <MpDrawerWrapper v-model="drawer" :guarded="dirty" size="lg" :title="form.id ? `Edit ${form.name}` : 'Add a role'">
       <v-text-field v-model="form.name" label="Name *" placeholder="Support" :error-messages="problems.name" />
       <v-text-field v-model="form.description" label="What is it for?" placeholder="Answers reviews and follows referrals" />
       <div>
@@ -119,13 +122,14 @@ function ask(role: PartnerRole) {
 
 .role-table th,
 .role-table td {
-  padding-block: var(--mp-space-4);
+  padding: var(--mp-space-4) var(--mp-space-6);
   border-bottom: 1px solid var(--border-subtle);
   font-weight: var(--mp-fontWeight-regular);
   text-align: center;
 }
 
 .role-table th:first-child {
+  padding-inline-start: 0;
   text-align: start;
 }
 

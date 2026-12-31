@@ -9,12 +9,13 @@ import {
   newApp, nextAppId, priceFrom, publishApp, sandboxKey, storesAt, submitApp, withdrawApp,
 } from '../../src/partners/apps.ts'
 import { APP_DRAWINGS, pictureSrc } from '../../src/partners/appArt.ts'
-import { SAMPLE_RATES, earnedThisYear, monthsTo, nextPayout, payoutDay, statementsFor } from '../../src/partners/earnings.ts'
+import { earnedThisYear, monthsTo, nextPayout, payoutDay, statementsFor } from '../../src/partners/earnings.ts'
+import { termsOf } from '../../src/partners/rates.ts'
 import { ratingOf, ratingSplit, refersCustomers, sellsApps, siteHost, typesText, withReply } from '../../src/partners/model.ts'
 import { INDUSTRIES, LANGUAGES, COUNTRIES, MAROPOST_PRODUCTS, SERVICES, canSubmitProfile, hasNewVersion, newProfile, profileGaps, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
 import { blankReferral, isCustomer, newReferral, nextReferralId, referralProblems, sameCustomer, stageDate } from '../../src/partners/referrals.ts'
 import { ALL_PARTNERS, PARTNER_COMPANIES, seedRecord } from '../../src/partners/seeds.ts'
-import { isPortalBook, newBook } from '../../src/partners/storage.ts'
+import { isPortalBook, newBook, usableBook } from '../../src/partners/storage.ts'
 import { appNext, firstSteps, partnerTasks } from '../../src/partners/tasks.ts'
 import { startingInstalls } from '../../src/partners/visitor.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
@@ -29,9 +30,26 @@ test('a new app needs only a name and a category, and says what is left', () => 
   assert.equal(draft.name, 'Till Roll')
   assert.equal(draft.status, 'Draft')
   const gaps = listingGaps(draft)
-  assert.equal(gaps.length, LISTING_PARTS - 1, 'everything but the name is missing')
+  assert.equal(gaps.length, LISTING_PARTS - 2, 'everything but the name and the category is missing')
+  assert.equal(listingGaps({ ...draft, category: '' }).some((gap) => gap.id === 'category'), true, 'a category is never chosen for you')
   assert.equal(canSubmit(draft), false)
   assert.equal(submitApp(draft, DAY), draft, 'an unfinished app is not sent')
+})
+
+test('a price plan needs a name and a price of 0 or more', () => {
+  const live = app('Slotwise Delivery')
+  const plans = (plan: Partial<PartnerApp['plans'][number]>) => listingGaps({ ...live, plans: [...live.plans, { id: 'new', name: 'Extra', price: 5, includes: '', ...plan }] }).map((gap) => gap.label)
+  assert.deepEqual(plans({}), [])
+  assert.deepEqual(plans({ name: ' ' }), ['Give every price plan a name'])
+  assert.equal(plans({ price: -5 }).length, 1)
+})
+
+test('changes go back with the partner’s own word on them, which both sides read', () => {
+  const asked = app('Fitline Sizes')
+  const done = { ...asked, requests: asked.requests.map((request) => ({ ...request, done: true })) }
+  assert.equal(submitApp(done, DAY).events[0]!.note, 'Sent back with the changes')
+  assert.equal(submitApp(done, DAY, ' Escape closes it now. ').events[0]!.note, 'Sent back with the changes: Escape closes it now.')
+  assert.deepEqual(submitApp(done, DAY).requests.map((request) => request.done), asked.requests.map(() => true), 'what was asked for stays until it is approved')
 })
 
 test('two apps of a company never share a name, and no two apps share a number', () => {
@@ -101,9 +119,13 @@ test('the price line says what a store pays at least', () => {
   assert.equal(priceFrom(app('Packline Labels').plans), '$29 a month')
 })
 
-test('earnings add up: a month is its lines, app sales less the share, and a commission on referrals', () => {
-  const { apps, referrals } = seeds()
-  const statements = statementsFor(apps, referrals, TODAY)
+/** What a Premier app partner and agency earns. */
+const PREMIER = termsOf({ types: ['app', 'agency'], tier: 'Premier' })
+const cents = (amount: number) => Math.round(amount * 100) / 100
+
+test('earnings add up: a month is its lines, app sales less the share, and a commission on customers', () => {
+  const work = seeds()
+  const statements = statementsFor(work, TODAY, () => PREMIER)
   assert.equal(statements.length, 12)
   for (const one of statements) {
     const lines = one.lines.reduce((total, line) => total + line.earned, 0)
@@ -112,33 +134,42 @@ test('earnings add up: a month is its lines, app sales less the share, and a com
   }
   const now = statements.at(-1)!
   assert.equal(now.sales, 118 * 19 + 41 * 49 + 96 * 9)
-  assert.equal(now.apps, now.sales * (1 - SAMPLE_RATES.maropostShare))
-  const customers = referrals.filter(isCustomer)
-  assert.equal(now.commission, Math.round(customers.reduce((total, one) => total + one.monthly, 0) * SAMPLE_RATES.commission * 100) / 100)
-  assert.equal(earnedThisYear(statements, TODAY), Math.round(statements.reduce((total, one) => total + one.total, 0) * 100) / 100)
+  assert.ok(Math.abs(now.apps - now.sales * (1 - PREMIER.share)) < 0.02)
+  const monthly = work.referrals.filter(isCustomer).reduce((total, one) => total + one.monthly, 0) + work.earlier!.monthly
+  assert.ok(Math.abs(now.commission - monthly * PREMIER.commission) < 0.02)
+  assert.equal(earnedThisYear(statements, TODAY), cents(statements.reduce((total, one) => total + one.total, 0)))
 })
 
 test('a referred customer earns from the month it was won, and one that is not won never does', () => {
   const { referrals } = seeds()
   const florist = referrals.find((one) => one.company === 'Juniper Row Florist')!
-  const [november, december] = statementsFor([], [florist], TODAY).slice(-2)
+  const [november, december] = statementsFor({ apps: [], referrals: [florist] }, TODAY, () => PREMIER).slice(-2)
   assert.equal(florist.dates.Won!.slice(0, 7), '2026-12')
   assert.equal(november!.commission, 0)
-  assert.equal(december!.commission, 749 * SAMPLE_RATES.commission)
-  assert.equal(statementsFor([], referrals.filter((one) => one.stage === 'Not won'), TODAY).every((one) => one.total === 0), true)
+  assert.equal(december!.commission, cents(749 * PREMIER.commission))
+  assert.equal(statementsFor({ apps: [], referrals: referrals.filter((one) => one.stage === 'Not won') }, TODAY, () => PREMIER).every((one) => one.total === 0), true)
+})
+
+test('at the first tier each customer earns for 12 months, later as long as it stays', () => {
+  const won = { ...seeds().referrals.find((one) => one.company === 'Juniper Row Florist')!, dates: { Submitted: '2025-12-01', Won: '2026-02-10' } }
+  const paying = (tier: 'Select' | 'Plus', earlier?: { customers: number; monthly: number }) => (today: Date) =>
+    statementsFor({ apps: [], referrals: [won], earlier }, today, () => termsOf({ types: ['agency'], tier })).filter((one) => one.commission > 0).map((one) => one.month.key)
+  assert.deepEqual([paying('Select')(new Date(2027, 0, 20)).at(-1), paying('Select')(new Date(2027, 1, 20)).at(-1)], ['2027-01', '2027-01'], 'its 12th month is the last')
+  assert.equal(paying('Plus')(new Date(2027, 1, 20)).at(-1), '2027-02')
+  assert.equal(paying('Select', { customers: 3, monthly: 900 })(TODAY)[0], '2026-02', 'customers from before the portal are past their 12 months')
+  assert.equal(paying('Plus', { customers: 3, monthly: 900 })(TODAY)[0], '2026-01')
 })
 
 test('a month is paid on the 15th of the next one', () => {
   const [october, november, december] = monthsTo(TODAY, 3)
   assert.deepEqual([october!.key, november!.key, december!.key], ['2026-10', '2026-11', '2026-12'])
   assert.equal(payoutDay(december!), '2027-01-15')
-  const { apps, referrals } = seeds()
-  const statusOn = (day: Date) => statementsFor(apps, referrals, day).slice(-2).map((one) => one.status)
+  const statusOn = (day: Date) => statementsFor(seeds(), day, () => PREMIER).slice(-2).map((one) => one.status)
   assert.deepEqual(statusOn(TODAY), ['Sent to bank', 'Upcoming'])
   assert.deepEqual(statusOn(new Date(2026, 11, 14)), ['Upcoming', 'Upcoming'])
   assert.deepEqual(statusOn(new Date(2026, 11, 16)), ['In transit', 'Upcoming'])
-  assert.equal(nextPayout(statementsFor(apps, referrals, TODAY))!.month.key, '2026-12')
-  assert.equal(nextPayout(statementsFor([], [], TODAY)), undefined)
+  assert.equal(nextPayout(statementsFor(seeds(), TODAY, () => PREMIER))!.month.key, '2026-12')
+  assert.equal(nextPayout(statementsFor({ apps: [], referrals: [] }, TODAY, () => PREMIER)), undefined)
 })
 
 test('the last day of a long month does not skip a short one', () => {
@@ -200,7 +231,9 @@ test('Home asks for the urgent things first, and for nothing when there is nothi
   assert.deepEqual(partnerTasks(record).map((task) => task.group), ['now', 'now', 'ready', 'later', 'later', 'later', 'later'])
   const done = { ...record, apps: [], themes: [], accounts: [], profile: null }
   assert.deepEqual(partnerTasks(done), [])
-  assert.deepEqual(partnerTasks(seedRecord('fennimoor', TODAY)).map((task) => task.id), ['agreement', 'payouts', 'profile-changes'])
+  assert.deepEqual(partnerTasks(seedRecord('fennimoor', TODAY)).map((task) => task.id), ['agreement', 'profile-changes'])
+  const untaxed = seedRecord('fennimoor', TODAY)
+  assert.equal(partnerTasks({ ...untaxed, details: { ...untaxed.details, taxNumber: '' } })[1]!.title, 'Add your tax number')
   // Someone who has not signed is asked to in the first steps, not twice.
   assert.deepEqual(partnerTasks(seedRecord('dovetide', TODAY)), [])
 })
@@ -280,4 +313,14 @@ test('the browser keeps what was changed, and a hand-edited value is refused', (
   assert.equal(PARTNER_COMPANIES.length, 4)
   kept.changed.quillmark.apps[0].status = 'Sold'
   assert.equal(isPortalBook(kept), false)
+})
+
+test('a kept record that does not fit costs only itself, never the rest of the work', () => {
+  const broken = { ...seeds(), apps: seeds().apps.map((one, at) => (at ? one : { ...one, plans: [{ id: 'p', name: 'Standard', price: '' }] })) }
+  const book = { ...newBook(), tiers: { fennimoor: 'Premier' }, changed: { quillmark: broken, fennimoor: seedRecord('fennimoor', TODAY) } }
+  assert.equal(isPortalBook(book), false)
+  const opened = usableBook(JSON.parse(JSON.stringify(book)))!
+  assert.deepEqual([Object.keys(opened.changed), opened.tiers.fennimoor], [['fennimoor'], 'Premier'])
+  assert.equal(usableBook(newBook())!.companyId, newBook().companyId)
+  for (const value of [null, 3, 'text', {}, { changed: 4 }]) assert.equal(usableBook(value), null)
 })

@@ -36,17 +36,19 @@ export const needsReply = (review: PartnerReview): boolean => !review.reply && r
 
 export interface FirstStep extends PartnerTask {
   done: boolean
+  /** What its button says while it is the next one. */
+  button: string
 }
 
 /** What a partner sets up once, in order. */
 export function firstSteps(company: PartnerCompany, record: CompanyRecord): FirstStep[] {
   const steps: (FirstStep | false)[] = [
-    { id: 'agreement', icon: 'file-signature', title: 'Sign the partner agreement', detail: 'Before you send anything to Maropost', to: { name: 'PartnerSettings', query: { tab: 'agreement' } }, done: agreementSigned(record.agreement) },
-    { id: 'details', icon: 'building-2', title: 'Complete your company details', detail: 'So Maropost can pay you', to: { name: 'PartnerSettings' }, done: !payoutGaps(record.details).length },
-    { id: 'team', icon: 'user-plus', title: 'Invite someone from your team', detail: 'You choose what each person can do', to: { name: 'PartnerTeam' }, done: record.team.length > 1 },
-    (sellsApps(company) || isAgency(company)) && { id: 'account', icon: 'flask-conical', title: 'Create a sandbox account', detail: 'A Maropost account to build and test in', to: { name: 'PartnerAccounts' }, done: record.accounts.length > 0 },
-    sellsApps(company) && { id: 'app', icon: 'blocks', title: 'Add your first app', detail: 'A name is enough to start', to: { name: 'PartnerApps', query: { new: '1' } }, done: record.apps.length > 0 },
-    refersCustomers(company) && { id: 'referral', icon: 'handshake', title: 'Refer your first customer', detail: 'Share your link, or tell us who to talk to', to: { name: 'PartnerReferrals' }, done: record.referrals.length > 0 },
+    { id: 'agreement', icon: 'file-signature', title: 'Sign the partner agreement', detail: 'Before you send anything to Maropost', to: { name: 'PartnerSettings', query: { tab: 'agreement' } }, button: 'Read and sign', done: agreementSigned(record.agreement) },
+    { id: 'details', icon: 'building-2', title: 'Complete your company details', detail: 'So Maropost can pay you', to: { name: 'PartnerSettings' }, button: 'Add details', done: !payoutGaps(record.details).length },
+    { id: 'team', icon: 'user-plus', title: 'Invite someone from your team', detail: 'You choose what each person can do', to: { name: 'PartnerTeam' }, button: 'Invite', done: record.team.length > 1 },
+    (sellsApps(company) || isAgency(company)) && { id: 'account', icon: 'flask-conical', title: 'Create a sandbox account', detail: 'A Maropost account to build and test in', to: { name: 'PartnerAccounts' }, button: 'Create', done: record.accounts.length > 0 },
+    sellsApps(company) && { id: 'app', icon: 'blocks', title: 'Add your first app', detail: 'A name is enough to start', to: { name: 'PartnerApps', query: { new: '1' } }, button: 'Add app', done: record.apps.length > 0 },
+    refersCustomers(company) && { id: 'referral', icon: 'handshake', title: 'Refer your first customer', detail: 'Share your link, or tell us who to talk to', to: { name: 'PartnerReferrals' }, button: 'Refer', done: record.referrals.length > 0 },
   ]
   return steps.filter((step): step is FirstStep => !!step)
 }
@@ -76,7 +78,7 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
     if (unanswered) tasks.push({ id: `reviews-${app.id}`, rank: 2, look: app.look, icon: 'star', title: `Answer ${things(unanswered, 'review')} of ${app.name}`, detail: 'Three stars or fewer, with no reply', to: to('reviews') })
     if (app.status === 'Draft') {
       const left = listingGaps(app).length
-      tasks.push({ id: `draft-${app.id}`, rank: 3, look: app.look, icon: 'pencil', title: `Finish ${app.name}`, detail: left ? `${things(left, 'thing')} left before you can send it for review` : 'Ready to send for review', to: to('listing') })
+      tasks.push({ id: `draft-${app.id}`, rank: 3, look: app.look, icon: 'pencil', title: `Finish ${app.name}`, detail: left ? `${things(left, 'thing')} left before you can send it for review` : agreementSigned(agreement) ? 'Ready to send for review' : 'Sign the partner agreement, then you can send it', to: to('listing') })
     }
   }
 
@@ -90,7 +92,7 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
     const to = (tab?: string): PortalPlace => ({ name: 'PartnerProfile', ...(tab && { query: { tab } }) })
     const left = profileGaps(profile.fields).length
     const unanswered = profile.reviews.filter(needsReply).length
-    if (profile.status === 'Changes requested') tasks.push({ id: 'profile-changes', rank: 0, icon: 'message-square-warning', title: 'Your agency profile needs changes', detail: profile.note, to: to() })
+    if (profile.status === 'Changes requested' || profile.status === 'Rejected') tasks.push({ id: 'profile-changes', rank: 0, icon: 'message-square-warning', title: profile.status === 'Rejected' ? 'Your agency profile was not accepted' : 'Your agency profile needs changes', detail: profile.note, to: to() })
     else if (profile.status === 'Draft' && hasNewVersion(profile)) {
       tasks.push({ id: 'profile-draft', rank: 3, icon: 'pencil', title: profile.listed ? 'Send your profile changes' : 'Finish your agency profile', detail: left ? `${things(left, 'thing')} left before you can send it for approval` : 'Ready to send for approval', to: to() })
     }

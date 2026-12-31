@@ -6,6 +6,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useFindInList } from '@/composables/useOpenRecord'
 import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { transferring } from '@/partners/accounts'
@@ -14,8 +15,10 @@ import { calendarDay } from '@/utils/displayDate'
 import { matchingRows } from '@/utils/matchingCount'
 
 const network = usePartnerNetwork()
-const rows = computed(() => network.companies.flatMap((company) => network.recordOf(company.id).accounts.map((account) => ({ ...account, partner: company.name, handOver: account.transfer.status })))
+// Two partners can number their accounts alike.
+const rows = computed(() => network.accounts.map(({ account, company }) => ({ ...account, id: `${company.id}-${account.id}`, partner: company.name, handOver: account.transfer.status }))
   .sort((a, b) => b.created.localeCompare(a.created)))
+const onTheWay = computed(() => rows.value.filter(transferring).length)
 const HEADERS = [
   { title: 'Account', key: 'name', minWidth: '200px' },
   { title: 'Partner', key: 'partner', hideBelow: 'sm' as const },
@@ -27,12 +30,16 @@ const HEADERS = [
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
 const { chosen: states, kept, toolbar, clear } = useQuickFilter('Hand-over', rows, (row) => [row.handOver])
+useFindInList((name) => {
+  clear()
+  search.value = name
+})
 const shown = computed(() => matchingRows(kept.value, HEADERS, search.value))
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Sandbox accounts" :subtitle="`${rows.length} accounts · ${rows.filter(transferring).length} on their way to a merchant`" />
+    <MpPageHeader title="Sandbox accounts" :subtitle="`${rows.length} accounts · ${onTheWay} on ${onTheWay === 1 ? 'its' : 'their'} way to a merchant`" />
     <v-card flat border rounded="lg" class="overflow-hidden">
       <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="states" v-bind="toolbar" search-placeholder="Search accounts" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
       <v-data-table :headers="visibleHeaders" :items="shown" item-value="id" no-filter density="comfortable" :items-per-page="25" :hide-default-footer="shown.length <= 25">

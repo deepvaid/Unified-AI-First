@@ -607,6 +607,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'apps/:appId', name: 'PartnerApp', component: () => import('@/views/PartnerPortal/PartnerApp.vue') },
       { path: 'profile', name: 'PartnerProfile', component: () => import('@/views/PartnerPortal/PartnerProfile.vue') },
       { path: 'referrals', name: 'PartnerReferrals', component: () => import('@/views/PartnerPortal/PartnerReferrals.vue') },
+      { path: 'tier', name: 'PartnerTier', component: () => import('@/views/PartnerPortal/PartnerTier.vue') },
       { path: 'earnings', name: 'PartnerEarnings', component: () => import('@/views/PartnerPortal/PartnerEarnings.vue') },
       { path: 'themes', name: 'PartnerThemes', component: () => import('@/views/PartnerPortal/PartnerThemes.vue') },
       { path: 'themes/:themeId', name: 'PartnerTheme', component: () => import('@/views/PartnerPortal/PartnerTheme.vue') },

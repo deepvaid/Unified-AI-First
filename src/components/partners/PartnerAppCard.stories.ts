@@ -17,8 +17,8 @@ const meta = {
         component: `
 ## Overview
 An app as a store finds it in the app store: its main picture, mark, name, who makes it, one line and the price.
-On the listing form it follows what is being typed, and names what is missing. The sample apps' pictures are
-drawn in the app's own colour (\`src/partners/appArt.ts\`).
+As a link on a phone it leaves the picture out: a list of apps is its words there. On the listing form it follows what
+is being typed, and names what is missing. The sample apps' pictures are drawn in the app's own colour (\`src/partners/appArt.ts\`).
 `,
       },
     },

@@ -21,6 +21,7 @@ import PartnerAppCard from '@/components/partners/PartnerAppCard.vue'
 import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerFormProgress from '@/components/partners/PartnerFormProgress.vue'
 import PartnerReviews from '@/components/partners/PartnerReviews.vue'
+import PartnerSaveBar from '@/components/partners/PartnerSaveBar.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -32,7 +33,7 @@ import {
   ACCESS_AREAS, APP_CATEGORIES, DESCRIPTION_MIN, FEATURES_MAX, FEATURES_MIN, LISTING_PARTS, SUMMARY_MAX, accessLocked, agentChecks, appSalesAt, appSlug,
   canSubmit, listingGaps, listingLocked, listingOf, liveKey, maskedKey, sandboxKey, storesAt,
 } from '@/partners/apps'
-import { RATES_NOTE } from '@/partners/earnings'
+import { ratesNote } from '@/partners/rates'
 import { checkState } from '@/partners/maropost'
 import { ratingOf } from '@/partners/model'
 import { appSteps } from '@/partners/steps'
@@ -52,7 +53,7 @@ const tabs = computed(() => [
   ...(app.value?.status === 'Live' ? [{ key: 'reviews', label: 'Stores and reviews' }] : []),
   { key: 'listing', label: 'Listing' },
   { key: 'keys', label: 'Keys and access' },
-  { key: 'review', label: 'Review', count: app.value?.requests.filter((request) => !request.done).length },
+  { key: 'review', label: 'Approval', count: app.value?.requests.filter((request) => !request.done).length },
 ])
 /** An app opens on what matters for it now: a draft on its listing, one on its way on its review, a live one on its stores. */
 const firstTab = computed(() => (app.value?.status === 'Live' ? 'reviews' : app.value?.status === 'Draft' ? 'listing' : 'review'))
@@ -100,6 +101,7 @@ const storesOn = (planId: string) => {
   const months = app.value?.stores[planId] ?? []
   return months[months.length - 1] ?? 0
 }
+const storesText = (count: number) => `${count.toLocaleString('en-US')} ${count === 1 ? 'store pays' : 'stores pay'}`
 function addPlan() {
   form.value?.plans.push({ id: `plan-${Date.now()}`, name: form.value.plans.length ? '' : 'Standard', price: 0, includes: '' })
 }
@@ -110,6 +112,12 @@ function save(): boolean {
     void goTo('name')
     return false
   }
+  // Stores read this listing, or will as soon as it goes live.
+  if (gaps.value.length && (app.value.status === 'Live' || app.value.status === 'Approved')) {
+    void goTo(gaps.value[0]!.id)
+    toast.warning(`${gaps.value[0]!.label}. Stores read this listing.`)
+    return false
+  }
   portal.saveListing(app.value.id, typed.value)
   form.value = listingOf(app.value)
   toast.success('Changes saved.')
@@ -118,7 +126,11 @@ function save(): boolean {
 function discard() {
   if (app.value) form.value = listingOf(app.value)
 }
-const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel, allowNextLeave } = useDirtyLeaveGuard(dirty)
+/** A reply to a review is being written. */
+const replying = ref(false)
+/** What the partner adds for the reviewer when it sends its changes. */
+const word = ref('')
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel, allowNextLeave } = useDirtyLeaveGuard(computed(() => dirty.value || replying.value || !!word.value.trim()), { beforeUnload: true })
 
 const root = ref<HTMLElement | null>(null)
 /** Opens the field a gap belongs to. */
@@ -138,7 +150,7 @@ const copy = (text: string, what: string) => copyText(text, `${what} copied.`)
 const LEVELS: { value: AccessLevel; label: string }[] = [{ value: 'none', label: 'None' }, { value: 'view', label: 'View' }, { value: 'edit', label: 'Edit' }]
 const levelLabel = (level: AccessLevel) => ({ none: 'No access', view: 'Can view', edit: 'Can view and edit' })[level]
 
-/* ── Review ── */
+/* ── Approval ── */
 const steps = computed(() => (app.value ? appSteps(app.value, calendarDay) : []))
 const checks = computed(() => {
   const one = app.value
@@ -164,7 +176,8 @@ function confirm() {
   if (!id) return
   const name = app.value!.name
   if (asking.value === 'send') {
-    portal.sendApp(id)
+    portal.sendApp(id, word.value)
+    word.value = ''
     tab.value = 'review'
     toast.success(`${name} is with Maropost.`)
   }
@@ -198,7 +211,7 @@ const figures = computed(() => (app.value
   ? [
       { label: 'Stores', icon: 'store', value: storesAt(app.value).toLocaleString('en-US'), subStat: `${(storesAt(app.value) - storesAt(app.value, 1)).toLocaleString('en-US')} more than last month` },
       { label: 'Your revenue this month', icon: 'wallet', value: formatCurrency(earned.value), subStat: `Of ${formatCurrency(appSalesAt(app.value))} stores paid` },
-      { label: 'Rating', icon: 'star', value: rating.value ? rating.value.average.toFixed(1) : '—', subStat: rating.value ? `From ${rating.value.count} reviews` : 'No reviews yet' },
+      { label: 'Rating', icon: 'star', value: rating.value ? rating.value.average.toFixed(1) : '—', subStat: rating.value ? `From ${rating.value.count} ${rating.value.count === 1 ? 'review' : 'reviews'}` : 'No reviews yet' },
     ]
   : []))
 </script>
@@ -209,16 +222,12 @@ const figures = computed(() => (app.value
   </v-card>
 
   <div v-else ref="root" class="d-flex flex-column gap-5">
-    <MpPageHeader :title="app.name" :subtitle="`App ID ${app.id} · ${app.category}`" :back-to="{ name: 'PartnerApps' }">
+    <MpPageHeader :title="app.name" :subtitle="[`App ID ${app.id}`, app.category].filter(Boolean).join(' · ')" :back-to="{ name: 'PartnerApps' }">
       <template #title-append><MpStatusChip :status="app.status" type="partner" /></template>
       <template #actions>
-        <template v-if="dirty">
-          <v-btn variant="text" class="text-none" @click="discard">Discard</v-btn>
-          <v-btn color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
-        </template>
-        <v-btn v-else-if="inProgress" color="primary" variant="flat" prepend-icon="send" class="text-none" :disabled="!canSubmit(app) || portal.locked" @click="asking = 'send'">Send for review</v-btn>
+        <v-btn v-if="inProgress" color="primary" variant="flat" prepend-icon="send" class="text-none" :disabled="dirty || !canSubmit(app) || portal.locked" @click="asking = 'send'">Send for review</v-btn>
         <v-btn v-else-if="app.status === 'Submitted'" variant="outlined" prepend-icon="undo-2" class="text-none" @click="takeBack">Take back</v-btn>
-        <v-btn v-else-if="app.status === 'Approved'" color="primary" variant="flat" prepend-icon="rocket" class="text-none" @click="asking = 'live'">Go live</v-btn>
+        <v-btn v-else-if="app.status === 'Approved'" color="primary" variant="flat" prepend-icon="rocket" class="text-none" :disabled="dirty" @click="asking = 'live'">Go live</v-btn>
         <v-btn v-else-if="app.status === 'Live'" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }">See it in the app store</v-btn>
         <MpRowActionsMenu v-if="app.status === 'Draft'" ariaLabel="App actions" :itemLabel="app.name">
           <MpMenuItem title="Delete draft" icon="trash-2" danger @click="asking = 'delete'" />
@@ -228,7 +237,7 @@ const figures = computed(() => (app.value
     </MpPageHeader>
 
     <!-- Listing -->
-    <div v-if="tab === 'listing'" class="pp-split">
+    <div v-if="tab === 'listing'" class="pp-split pp-split--form">
       <div class="pp-split__main">
         <MpAlert v-if="locked" live="off">
           {{ app.status === 'Submitted' ? 'Maropost has this listing. Take it back to change it.' : 'A person at Maropost is testing this app. You can change the listing when they are done.' }}
@@ -238,7 +247,7 @@ const figures = computed(() => (app.value
             <MpFormGrid :cols="2">
               <MpFormSection title="What it is" :heading-level="2" />
               <v-text-field v-model="form.name" data-field="name" label="Name *" :error-messages="dirty ? nameProblem : ''" />
-              <v-select v-model="form.category" label="Category" :items="APP_CATEGORIES" />
+              <v-select :model-value="form.category || null" data-field="category" label="Category *" placeholder="Choose" :items="APP_CATEGORIES" @update:model-value="(category: string) => { if (form) form.category = category }" />
               <v-text-field v-model="form.summary" data-field="summary" class="mp-form-grid__full" label="One-line summary *" placeholder="Let shoppers pick a delivery day and time" :maxlength="SUMMARY_MAX" :counter="SUMMARY_MAX" />
               <v-textarea v-model="form.description" data-field="description" class="mp-form-grid__full" label="Description *" rows="5" auto-grow :hint="`What it does and for whom, in at least ${DESCRIPTION_MIN} characters`" persistent-hint />
               <MpFormField class="mp-form-grid__full" data-field="features" label="What it does" required :hint="`${FEATURES_MIN} to ${FEATURES_MAX} short lines`">
@@ -260,14 +269,15 @@ const figures = computed(() => (app.value
                 <div v-for="(plan, index) in form.plans" :key="plan.id" class="pp-plan">
                   <v-text-field v-model="plan.name" label="Plan" placeholder="Standard" />
                   <v-text-field
-                    v-model.number="plan.price"
+                    :model-value="plan.price"
                     label="Price a month"
                     type="number"
                     min="0"
                     prefix="$"
                     :disabled="locked || !!storesOn(plan.id)"
-                    :hint="storesOn(plan.id) ? `${storesOn(plan.id)} stores pay this` : '0 is free'"
+                    :hint="storesOn(plan.id) ? `${storesText(storesOn(plan.id))} this price` : '0 is free'"
                     persistent-hint
+                    @update:model-value="(price: string) => { plan.price = Math.max(0, Number(price) || 0) }"
                   />
                   <v-text-field v-model="plan.includes" label="What is included" placeholder="Any number of orders" />
                   <v-btn icon="x" variant="text" class="mp-btn--icon pp-plan__remove" :disabled="locked || !!storesOn(plan.id)" :aria-label="`Remove plan ${plan.name || index + 1}`" @click="form.plans.splice(index, 1)" />
@@ -284,7 +294,7 @@ const figures = computed(() => (app.value
         </v-form>
       </div>
       <div class="pp-split__side">
-        <PartnerFormProgress v-if="inProgress" :total="LISTING_PARTS" :gaps="gaps" :ready-text="app.requests.some((request) => !request.done) ? 'Tick off the requested changes under Review, then send it back.' : 'You can send it for review.'" @go="goTo" />
+        <PartnerFormProgress v-if="inProgress" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.locked ? 'Sign the partner agreement, then you can send it.' : dirty ? 'Save it, then send it for review.' : app.requests.some((request) => !request.done) ? 'Tick off the requested changes under Approval, then send it back.' : 'You can send it for review.'" @go="goTo" />
         <div>
           <h2 class="mp-section-title mb-3">In the app store</h2>
           <PartnerAppCard :name="form.name" :maker="portal.company.name" :look="app.look" :summary="form.summary" :pictures="form.pictures" :plans="form.plans" :reviews="app.reviews" />
@@ -338,25 +348,33 @@ const figures = computed(() => (app.value
       </v-card>
     </div>
 
-    <!-- Review -->
+    <!-- Approval -->
     <div v-else-if="tab === 'review'" class="pp-split">
       <div class="pp-split__main">
         <MpAlert v-if="app.status === 'Approved'" tone="success" live="off" title="Approved">Put it in the app store when you are ready.</MpAlert>
-        <v-card v-if="app.requests.length && inProgress" flat border rounded="lg" class="mp-card-inset">
-          <h2 class="mp-section-title">Changes Maropost asked for</h2>
-          <p class="text-body-2 text-medium-emphasis mt-1 mb-2">Tick each one when it is done, then send the app back.</p>
-          <v-checkbox
-            v-for="request in app.requests"
-            :key="request.id"
-            :model-value="request.done"
-            :label="request.text"
-            hide-details
-            class="pp-request ms-n2"
-            @update:model-value="(done) => portal.setRequestDone(app!.id, request.id, !!done)"
-          />
+        <v-card v-if="app.requests.length" flat border rounded="lg" class="mp-card-inset">
+          <h2 class="mp-section-title">{{ inProgress ? 'Changes Maropost asked for' : 'What you changed' }}</h2>
+          <template v-if="inProgress">
+            <p class="text-body-2 text-medium-emphasis mt-1 mb-2">Tick each one when it is done, then send the app back.</p>
+            <div class="pp-requests">
+              <v-checkbox
+                v-for="request in app.requests"
+                :key="request.id"
+                :model-value="request.done"
+                :label="request.text"
+                hide-details
+                class="pp-request ms-n2"
+                @update:model-value="(done) => portal.setRequestDone(app!.id, request.id, !!done)"
+              />
+            </div>
+            <v-textarea v-model="word" class="mt-4" label="Note to the reviewer" rows="2" auto-grow placeholder="The window closes with the Escape key now" hint="It goes with the app when you send it" persistent-hint />
+          </template>
+          <ul v-else class="pp-history mt-2">
+            <li v-for="request in app.requests" :key="request.id"><span>{{ request.text }}</span><v-icon size="18" class="text-success" aria-label="Done">check</v-icon></li>
+          </ul>
         </v-card>
-        <PartnerFormProgress v-if="app.status === 'Draft'" :total="LISTING_PARTS" :gaps="gaps" ready-text="You can send it for review." @go="goTo" />
-        <v-card v-if="checks.length" flat border rounded="lg" class="mp-card-inset">
+        <PartnerFormProgress v-if="app.status === 'Draft'" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.locked ? 'Sign the partner agreement, then you can send it.' : dirty ? 'Save it, then send it for review.' : 'You can send it for review.'" @go="goTo" />
+        <v-card v-if="checks.length && app.status !== 'Changes requested'" flat border rounded="lg" class="mp-card-inset">
           <h2 class="mp-section-title">What the review agent checked</h2>
           <ul class="pp-checks">
             <li v-for="check in checks" :key="check.id">
@@ -393,7 +411,7 @@ const figures = computed(() => (app.value
       <div class="pp-split">
         <div class="pp-split__main">
           <MpWidgetCard title="Reviews">
-            <PartnerReviews :reviews="app.reviews" :subject="app.name" @reply="(id, text) => portal.replyOnApp(app!.id, id, text)" />
+            <PartnerReviews :reviews="app.reviews" :subject="app.name" @reply="(id, text) => portal.replyOnApp(app!.id, id, text)" @typing="replying = $event" />
           </MpWidgetCard>
         </div>
         <div class="pp-split__side">
@@ -403,15 +421,17 @@ const figures = computed(() => (app.value
           <MpWidgetCard title="By plan" subtitle="This month">
             <ul class="pp-history">
               <li v-for="plan in app.plans" :key="plan.id">
-                <span>{{ plan.name }}<span class="text-caption text-medium-emphasis d-block">{{ storesOn(plan.id).toLocaleString('en-US') }} stores at {{ formatCurrency(plan.price) }}</span></span>
+                <span>{{ plan.name }}<span class="text-caption text-medium-emphasis d-block">{{ storesOn(plan.id).toLocaleString('en-US') }} {{ storesOn(plan.id) === 1 ? 'store' : 'stores' }} at {{ formatCurrency(plan.price) }}</span></span>
                 <span class="pp-number">{{ formatCurrency(plan.price * storesOn(plan.id)) }}</span>
               </li>
             </ul>
-            <template #footer><p class="text-caption text-medium-emphasis mb-0">{{ RATES_NOTE }}</p></template>
+            <template #footer><p class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'apps') }}</p></template>
           </MpWidgetCard>
         </div>
       </div>
     </template>
+
+    <PartnerSaveBar v-if="dirty" :note="app.status === 'Live' ? 'Stores see this as soon as you save' : 'Changes not saved'" @save="save" @discard="discard" />
 
     <MpConfirmDialog v-model="askOpen" :title="ask.title" :message="ask.message" :confirm-label="ask.confirm" :danger="ask.danger" @confirm="confirm" />
     <MpConfirmDialog v-model="confirmLeave" :title="leaveTitle" :message="leaveMessage" :confirm-label="leaveConfirmLabel" cancel-label="Keep editing" danger @confirm="discardAndLeave" />
@@ -473,6 +493,11 @@ const figures = computed(() => (app.value
 .pp-key__value {
   font-size: var(--mp-fontSize-13);
   overflow-wrap: anywhere;
+}
+
+.pp-requests {
+  display: grid;
+  gap: var(--mp-space-12);
 }
 
 .pp-request :deep(.v-label) {

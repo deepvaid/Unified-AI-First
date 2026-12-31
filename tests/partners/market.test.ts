@@ -1,0 +1,62 @@
+// What a merchant is helped with in the app store and the agency directory (src/partners/): the nearest apps when a
+// search finds none, the order of the filters, the way back to a search, and the first email to an agency.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { AppQuery } from '../../src/partners/appStore.ts'
+import { bareAddress, closestApps, everyApp, findApps } from '../../src/partners/appStore.ts'
+import { DIRECTORY_FILTERS, TIER_NOTE, agencySorts } from '../../src/partners/directory.ts'
+import { PARTNER_TIERS } from '../../src/partners/model.ts'
+import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
+import { mailToAgency, searchBehind } from '../../src/partners/visitor.ts'
+
+const TODAY = new Date(2026, 11, 31, 10)
+const made = ALL_PARTNERS.flatMap((company) => seedRecord(company.id, TODAY).apps.map((app) => ({ app, company })))
+const closest = (text: string, more: Partial<AppQuery> = {}) => closestApps(made, { ...everyApp(), text, ...more }).map(({ app }) => app.name)
+
+test('a search in the shop owner’s own words shows the apps that come closest', () => {
+  for (const text of ['delivery date', 'pick a delivery date', 'Let customers choose a delivery date!']) assert.equal(closest(text)[0], 'Slotwise Delivery', text)
+  assert.deepEqual(closest('live chat'), ['Askwell Chat'], '"live" is not the end of "delivery"')
+  assert.equal(closest('i need an app to win back customers who left')[0], 'Winback Letters')
+  assert.ok(closest('customers order stock at the store').length <= 3)
+  assert.ok(!closest('print shipping labels for a day').includes('Packline Labels'), 'approved is not live yet')
+})
+
+test('nothing comes closest when no word fits, or when an app has them all', () => {
+  assert.deepEqual(closest('quickbooks'), [])
+  assert.deepEqual(closest('to my for'), [], 'little words say nothing')
+  assert.deepEqual(closest(''), [])
+  assert.deepEqual(closest('gift message'), [])
+  assert.deepEqual(findApps(made, { ...everyApp(), text: 'gift message', category: 'Marketing' }), [])
+  assert.deepEqual(closest('gift message', { category: 'Marketing' }), [], 'it is the category that hides the app')
+})
+
+test('the closest apps keep to the filters, and to the chosen order when they are as close', () => {
+  assert.deepEqual(closest('delivery date', { free: true }), ['Parcelwatch Tracking'])
+  assert.deepEqual(closest('delivery date', { category: 'Marketing' }), [])
+  assert.deepEqual(closest('stock levels').slice(0, 2), ['Bundlewright', 'Stocktide Forecast'], 'most used first')
+})
+
+test('what a shop owner knows is asked first, and a search changes the name of the first order', () => {
+  assert.deepEqual(DIRECTORY_FILTERS.slice(0, 2).map((one) => one.label), ['Service', 'Country'])
+  assert.equal(DIRECTORY_FILTERS.at(-1)!.id, 'tiers')
+  assert.deepEqual(agencySorts('').map((one) => one.title), ['Highest tier', 'Best rated', 'Lowest price', 'Name'])
+  assert.deepEqual(agencySorts('  '), agencySorts(''))
+  assert.deepEqual(agencySorts('a redesign').map((one) => one.title), ['Best match', 'Best rated', 'Lowest price', 'Name'])
+  const places = [...PARTNER_TIERS].reverse().map((tier) => TIER_NOTE.indexOf(tier))
+  assert.ok(places.every((place, index) => place > (places[index - 1] ?? 0)), 'the highest tier is named first')
+})
+
+test('a page leads back to the search it was opened from, and to nothing else', () => {
+  assert.equal(searchBehind('/agencies?countries=Canada', '/agencies'), '/agencies?countries=Canada')
+  assert.equal(searchBehind('/apps?q=delivery', '/apps'), '/apps?q=delivery')
+  for (const back of ['/agencies', '/agencies/larkfield-digital?x=1', '/apps?q=delivery', null, undefined]) assert.equal(searchBehind(back, '/agencies'), undefined, String(back))
+})
+
+test('an email to an agency says who writes and where it was found', () => {
+  const link = new URL(mailToAgency('Pine & Paddle', 'hello@pine.example'))
+  assert.equal(link.protocol + link.pathname, 'mailto:hello@pine.example')
+  assert.equal(link.searchParams.get('subject'), 'Scooter Village is looking for an agency')
+  assert.equal(link.searchParams.get('body'), 'Hello Pine & Paddle, we found you in the Maropost agency directory. We need help with ')
+  assert.ok(!link.search.includes('+'), 'a mail program shows a plus as a plus')
+  assert.equal(bareAddress('https://www.quillmark.example/slotwise/set-up'), 'quillmark.example/slotwise/set-up')
+})

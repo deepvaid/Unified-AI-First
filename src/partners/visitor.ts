@@ -9,6 +9,13 @@ import type { PartnerReview } from './model.ts'
 /** The prototype's own shop. */
 export const VISITOR = { store: 'Scooter Village', agencies: ['quillmark'] } as const
 
+/** The list as the visitor left it: the address behind a page (`history.state.back`), when it is that list with something asked. */
+export const searchBehind = (back: unknown, list: string): string | undefined => (typeof back === 'string' && back.startsWith(`${list}?`) ? back : undefined)
+
+/** An email to an agency that says who writes and where it was found. */
+export const mailToAgency = (agency: string, email: string): string =>
+  `mailto:${email}?subject=${encodeURIComponent(`${VISITOR.store} is looking for an agency`)}&body=${encodeURIComponent(`Hello ${agency}, we found you in the Maropost agency directory. We need help with `)}`
+
 export interface Install {
   planId: string
   /** The day it was installed, as yyyy-mm-dd. */
@@ -47,6 +54,8 @@ export function reviewProblems(rating: number, text: string): { rating?: string;
   }
 }
 
-/** The reviews with the visitor's own added, or changed. A changed one loses its reply, which answered other words. */
-export const withVisitorReview = (reviews: readonly PartnerReview[], rating: number, text: string, date: string): PartnerReview[] =>
-  [{ id: 'review-visitor', store: VISITOR.store, rating, date, text: text.trim() }, ...reviews.filter((review) => review.store !== VISITOR.store)]
+/** The reviews with the visitor's own added, or changed. A changed one is a new one: it loses its reply, which answered other words, and the partner hears of it. */
+export function withVisitorReview(reviews: readonly PartnerReview[], rating: number, text: string, date: string): PartnerReview[] {
+  const times = Number(visitorReview(reviews)?.id.split('-').pop()) || 0
+  return [{ id: `visitor-${times + 1}`, store: VISITOR.store, rating, date, text: text.trim() }, ...reviews.filter((review) => review.store !== VISITOR.store)]
+}

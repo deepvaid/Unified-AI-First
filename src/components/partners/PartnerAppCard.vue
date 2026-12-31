@@ -63,6 +63,13 @@ const rating = computed(() => ratingOf(props.reviews))
   object-fit: cover;
 }
 
+/* On a phone a list of apps is its words. The partner's own preview, which is no link, keeps its picture. */
+@media (max-width: 600px) {
+  .partner-app-card.v-card--link .partner-app-card__picture {
+    display: none;
+  }
+}
+
 .partner-app-card__picture--none {
   display: grid;
   place-items: center;

@@ -16,15 +16,17 @@ import PartnerAgencyPage from '@/components/partners/PartnerAgencyPage.vue'
 import PartnerFormProgress from '@/components/partners/PartnerFormProgress.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import PartnerReviews from '@/components/partners/PartnerReviews.vue'
+import PartnerSaveBar from '@/components/partners/PartnerSaveBar.vue'
 import PartnerWorkField from '@/components/partners/PartnerWorkField.vue'
 import { PRODUCT_IMAGE_TYPES, prepareProductImage } from '@/components/products/productMedia'
+import { useCopyText } from '@/composables/useCopyText'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { slugOf } from '@/partners/model'
 import type { ProfileFields } from '@/partners/profile'
 import {
   COUNTRIES, INDUSTRIES, LANGUAGES, MAROPOST_PRODUCTS, PROFILE_SUMMARY_MAX, SERVICES, blankFields, canSubmitProfile, hasNewVersion, newProfile, inDirectory, profileGaps,
-  profileLocked, profileState,
+  lastAnswer, profileLocked, profileState,
 } from '@/partners/profile'
 import { needsReply } from '@/partners/tasks'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -65,13 +67,21 @@ const locked = computed(() => profileLocked(profile.value))
 const gaps = computed(() => profileGaps(form.value))
 const PARTS = profileGaps(blankFields()).length
 const waiting = computed(() => hasNewVersion(profile.value) || dirty.value)
+const answer = computed(() => lastAnswer(profile.value))
+const readyText = computed(() => {
+  if (portal.locked) return 'Sign the partner agreement, then you can send it.'
+  if (dirty.value) return 'Save it, then send it for approval.'
+  return profile.value.status === 'Rejected' ? 'Change it, save it, then send it again.' : 'You can send it for approval.'
+})
 
 function save() {
   portal.saveFields(copyOf(form.value))
   toast.success('Changes saved.')
 }
 const discard = () => { form.value = copyOf(profile.value.fields) }
-const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty)
+/** A reply to a review is being written. */
+const replying = ref(false)
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => dirty.value || replying.value), { beforeUnload: true })
 
 const asking = ref(false)
 function send() {
@@ -90,6 +100,10 @@ async function goTo(id: string) {
   field?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   field?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
 }
+
+/** To send to a customer, who can write a review there. */
+const copyText = useCopyText()
+const copyPage = () => copyText(new URL(router.resolve({ name: 'PartnerAgency', params: { slug: slugOf(portal.company.name) } }).href, window.location.origin).href, 'Link copied. Send it to a customer.')
 
 /* ── Logo ── */
 const picker = ref<HTMLInputElement | null>(null)
@@ -123,20 +137,16 @@ const LISTS = [
     <MpPageHeader title="Agency profile" :subtitle="state.line">
       <template #title-append><MpStatusChip :status="state.status" type="partner" /></template>
       <template #actions>
-        <template v-if="dirty">
-          <v-btn variant="text" class="text-none" @click="discard">Discard</v-btn>
-          <v-btn color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
-        </template>
-        <v-btn v-else-if="locked" variant="outlined" prepend-icon="undo-2" class="text-none" @click="takeBack">Take back</v-btn>
-        <v-btn v-else-if="hasNewVersion(profile)" color="primary" variant="flat" prepend-icon="send" class="text-none" :disabled="!canSubmitProfile(profile) || portal.locked" @click="asking = true">Send for approval</v-btn>
+        <v-btn v-if="locked" variant="outlined" prepend-icon="undo-2" class="text-none" @click="takeBack">Take back</v-btn>
+        <v-btn v-else-if="(hasNewVersion(profile) || dirty) && profile.status !== 'Rejected'" color="primary" variant="flat" prepend-icon="send" class="text-none" :disabled="dirty || !canSubmitProfile(profile) || portal.locked" @click="asking = true">Send for approval</v-btn>
         <v-btn v-else-if="inDirectory(profile)" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAgency', params: { slug: slugOf(portal.company.name) } }">See it in the directory</v-btn>
       </template>
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Parts of the profile" /></template>
     </MpPageHeader>
 
-    <div v-if="tab === 'profile'" class="pp-split">
+    <div v-if="tab === 'profile'" class="pp-split pp-split--form">
       <div class="pp-split__main">
-        <MpAlert v-if="profile.status === 'Changes requested' && profile.note" tone="warning" live="off" title="Maropost asked for changes">{{ profile.note }}</MpAlert>
+        <MpAlert v-if="answer && !locked" tone="warning" live="off" :title="answer === 'Rejected' ? 'Maropost did not accept it' : 'Maropost asked for changes'">{{ profile.note }}</MpAlert>
         <MpAlert v-if="locked" live="off">Maropost has this profile. Take it back to change it.</MpAlert>
         <v-form :disabled="locked" @submit.prevent>
           <v-card flat border rounded="lg" class="mp-card-inset">
@@ -183,7 +193,7 @@ const LISTS = [
         </v-form>
       </div>
       <div class="pp-split__side">
-        <PartnerFormProgress v-if="waiting && !locked" :total="PARTS" :gaps="gaps" :ready-text="dirty ? 'Save it, then send it for approval.' : 'You can send it for approval.'" @go="goTo" />
+        <PartnerFormProgress v-if="waiting && !locked" :total="PARTS" :gaps="gaps" :ready-text="readyText" @go="goTo" />
         <v-card v-if="profile.events.length" flat border rounded="lg" class="mp-card-inset">
           <h2 class="mp-section-title mb-2">History</h2>
           <ul class="pp-history">
@@ -203,9 +213,15 @@ const LISTS = [
 
     <div v-else class="pp-reviews">
       <MpWidgetCard title="Reviews">
-        <PartnerReviews :reviews="profile.reviews" :subject="portal.company.name" @reply="portal.replyOnProfile" />
+        <PartnerReviews :reviews="profile.reviews" :subject="portal.company.name" @reply="portal.replyOnProfile" @typing="replying = $event">
+          <template v-if="!profile.reviews.length && inDirectory(profile)" #action>
+            <v-btn variant="outlined" prepend-icon="copy" class="text-none" @click="copyPage">Copy the link to your page</v-btn>
+          </template>
+        </PartnerReviews>
       </MpWidgetCard>
     </div>
+
+    <PartnerSaveBar v-if="dirty" note="Changes not saved" @save="save" @discard="discard" />
 
     <MpConfirmDialog v-model="asking" title="Send your profile for approval?" message="It is locked while Maropost reads it. You can take it back at any time." confirm-label="Send for approval" @confirm="send" />
     <MpConfirmDialog v-model="confirmLeave" :title="leaveTitle" :message="leaveMessage" :confirm-label="leaveConfirmLabel" cancel-label="Keep editing" danger @confirm="discardAndLeave" />

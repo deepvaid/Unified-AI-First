@@ -19,7 +19,7 @@ const done = computed(() => props.total - props.gaps.length)
 
 <template>
   <v-card flat border rounded="lg" class="mp-card-inset partner-progress">
-    <h2 class="mp-section-title">{{ gaps.length ? `${done} of ${total} done` : 'Everything is filled in' }}</h2>
+    <h2 class="mp-section-title">{{ gaps.length ? `${gaps.length} ${gaps.length === 1 ? 'thing' : 'things'} left before you can send it` : 'Everything is filled in' }}</h2>
     <v-progress-linear :model-value="(done / total) * 100" :color="gaps.length ? 'primary' : 'success'" height="6" rounded class="my-3" aria-hidden="true" />
     <p v-if="!gaps.length" class="text-medium-emphasis mb-0">{{ readyText }}</p>
     <ul v-else class="partner-gaps" aria-label="Still to do">

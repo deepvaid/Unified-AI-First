@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // My apps: every app the partner makes, whatever its state, with its ID. An app can be added with just
 // a name and filled in later (MEI-581).
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -18,7 +18,8 @@ import { useNewForm } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { AppStatus, PartnerApp } from '@/partners/apps'
-import { APP_CATEGORIES, SUMMARY_MAX, storesAt } from '@/partners/apps'
+import { APP_CATEGORIES, SUMMARY_MAX, installsText, storesAt } from '@/partners/apps'
+import { ratesNote } from '@/partners/rates'
 import { ratingOf } from '@/partners/model'
 import { appNext } from '@/partners/tasks'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -58,7 +59,7 @@ const summary = computed(() => {
   if (!portal.apps.length) return 'Everything you build for Maropost stores, from first idea to live'
   const stores = portal.apps.reduce((total, app) => total + storesAt(app), 0)
   const month = portal.statements[portal.statements.length - 1]!
-  return [`${portal.apps.length} ${portal.apps.length === 1 ? 'app' : 'apps'}`, stores && `${stores.toLocaleString('en-US')} stores use them`, month.apps && `${formatCurrency(month.apps)} in ${month.month.label}`].filter(Boolean).join(' · ')
+  return [`${portal.apps.length} ${portal.apps.length === 1 ? 'app' : 'apps'}`, stores && installsText(stores), month.apps && `${formatCurrency(month.apps)} in ${month.month.label}`].filter(Boolean).join(' · ')
 })
 
 const HEADERS = [
@@ -80,12 +81,18 @@ const openRow = (event: Event, { item }: { item: Row }) => { if (!inControlCell(
 /* ── Add app ── */
 const adding = ref(false)
 const tried = ref(false)
-const form = ref({ name: '', category: APP_CATEGORIES[0]!, summary: '' })
+const blank = () => ({ name: '', category: '', summary: '' })
+const form = ref(blank())
+const typed = computed(() => !!(form.value.name || form.value.category || form.value.summary))
+const nameField = ref<HTMLInputElement | null>(null)
 const nameProblem = computed(() => (tried.value ? portal.nameProblem(form.value.name) : ''))
-function openAdd() {
-  form.value = { name: '', category: APP_CATEGORIES[0]!, summary: '' }
+async function openAdd() {
+  form.value = blank()
   tried.value = false
   adding.value = true
+  // Once the drawer has slid in: it takes the focus itself first.
+  await nextTick()
+  setTimeout(() => nameField.value?.focus(), 250)
 }
 useNewForm(openAdd)
 function add() {
@@ -137,7 +144,7 @@ function deleteDraft() {
             <PartnerMark :look="item.app.look" size="sm" />
             <div class="min-width-0">
               <RouterLink :to="appRoute(item.id)" class="mp-link" @click.stop>{{ item.name }}</RouterLink>
-              <div class="text-caption text-medium-emphasis">{{ isVisible('next') ? item.category : item.next }}</div>
+              <div class="text-caption text-medium-emphasis">{{ isVisible('next') ? item.category || 'No category yet' : item.next }}</div>
               <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="partner" size="sm" class="mt-1" />
             </div>
           </div>
@@ -174,11 +181,12 @@ function deleteDraft() {
         </template>
       </v-data-table>
     </v-card>
+    <p v-if="revenue.size" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'apps') }}</p>
 
-    <MpDrawerWrapper v-model="adding" title="Add app" subtitle="You can change all of this later">
+    <MpDrawerWrapper v-model="adding" :guarded="typed" title="Add app" subtitle="You can change all of this later">
       <MpFormGrid>
-        <v-text-field v-model="form.name" label="Name *" placeholder="Slotwise Delivery" :error-messages="nameProblem" @keydown.enter="add" />
-        <v-select v-model="form.category" label="Category" :items="APP_CATEGORIES" />
+        <v-text-field ref="nameField" v-model="form.name" label="Name *" placeholder="Slotwise Delivery" :error-messages="nameProblem" @keydown.enter="add" />
+        <v-select :model-value="form.category || null" label="Category" placeholder="Choose" :items="APP_CATEGORIES" @update:model-value="(category: string) => { form.category = category }" />
         <v-text-field v-model="form.summary" label="One-line summary" placeholder="Let shoppers pick a delivery day and time" :maxlength="SUMMARY_MAX" :counter="SUMMARY_MAX" />
       </MpFormGrid>
       <template #footer>

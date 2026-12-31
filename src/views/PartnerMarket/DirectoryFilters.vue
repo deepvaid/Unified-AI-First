@@ -3,7 +3,7 @@
 // on a wide window, in a drawer on a narrow one. The first two groups are open, and any that is in use.
 import { computed } from 'vue'
 import type { AgencyEntry, AgencyQuery, DirectoryFilter } from '@/partners/directory'
-import { DIRECTORY_FILTERS, filterChoices } from '@/partners/directory'
+import { DIRECTORY_FILTERS, TIER_NOTE, filterChoices } from '@/partners/directory'
 
 const props = defineProps<{
   all: AgencyEntry[]
@@ -32,6 +32,7 @@ function toggle(filter: DirectoryFilter, value: string, on: boolean) {
         <span>{{ group.label }}</span>
         <v-icon size="18" class="directory-filters__chevron" aria-hidden="true">chevron-down</v-icon>
       </summary>
+      <p v-if="group.id === 'tiers'" class="directory-filters__note">{{ TIER_NOTE }}</p>
       <div role="group" :aria-label="group.label">
         <v-checkbox
           v-for="choice in group.choices"
@@ -83,6 +84,12 @@ function toggle(filter: DirectoryFilter, value: string, on: boolean) {
 
 .directory-filters__group[open] {
   padding-bottom: var(--mp-space-12);
+}
+
+.directory-filters__note {
+  margin: 0 0 var(--mp-space-4);
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-13);
 }
 
 .directory-filters__choice {

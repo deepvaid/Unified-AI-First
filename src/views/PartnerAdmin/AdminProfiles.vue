@@ -42,7 +42,7 @@ const HEADERS = [
   { title: 'Agency', key: 'company', sortable: false, minWidth: '220px' },
   { title: 'Status', key: 'status', sortable: false },
   { title: 'To read', key: 'news', sortable: false, hideBelow: 'md' as const },
-  { title: 'In the directory since', key: 'listed', sortable: false, hideBelow: 'lg' as const },
+  { title: 'Last approved', key: 'listed', sortable: false, hideBelow: 'lg' as const },
   { title: 'Last change', key: 'changed', sortable: false, hideBelow: 'sm' as const },
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
@@ -75,7 +75,10 @@ const profileRoute = (id: string) => ({ name: 'PartnerAdminProfile', params: { c
             </div>
           </div>
         </template>
-        <template #item.status="{ item }"><MpStatusChip :status="item.status" type="partner" size="sm" /></template>
+        <template #item.status="{ item }">
+          <MpStatusChip :status="item.status" type="partner" size="sm" />
+          <div v-if="admin.lateText('profiles', item.id)" class="is-late text-caption">{{ admin.lateText('profiles', item.id) }}</div>
+        </template>
         <template #item.news="{ item }"><span class="text-medium-emphasis">{{ item.news || '—' }}</span></template>
         <template #item.listed="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ item.listed }}</span></template>
         <template #item.changed="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ calendarDay(item.changed) }}</span></template>

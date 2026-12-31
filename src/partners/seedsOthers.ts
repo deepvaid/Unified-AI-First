@@ -62,7 +62,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
             { id: 'plus', name: 'Plus', price: 59, includes: 'Any number of members, customer levels' },
           ],
           access: { ...NO_ACCESS, orders: 'edit', customers: 'view', storefront: 'edit' },
-          events: live(1210, 14),
+          events: live(1210, 3),
           stores: { standard: grow(388, 512), plus: grow(96, 171) },
           reviews: [
             review('Daybloom', 5, 12, 'One in three orders now comes from a member. Easy to explain to customers, too.'),
@@ -85,7 +85,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
             { id: 'pro', name: 'Pro', price: 15, includes: 'Any number of requests, photos and texts' },
           ],
           access: { ...NO_ACCESS, products: 'view', orders: 'view', customers: 'view', storefront: 'edit' },
-          events: live(640, 11),
+          events: live(640, 2),
           stores: { free: grow(210, 604), pro: grow(74, 238) },
           reviews: [
             review('Lumos Home', 5, 18, 'Photos of our lamps in real living rooms sell better than ours do.'),
@@ -114,7 +114,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
             { id: 'pro', name: 'Pro', price: 12, includes: 'Any number of parcels, messages when one is late' },
           ],
           access: { ...NO_ACCESS, orders: 'view', storefront: 'edit' },
-          events: live(498, 8),
+          events: live(498, 4),
           stores: { free: grow(160, 377), pro: grow(41, 129) },
           reviews: [
             review('Torqline Auto Parts', 5, 21, 'Half the “where is my order” calls are gone.'),
@@ -133,7 +133,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
           pictures: ['art:chart', 'art:list'],
           plans: [{ id: 'standard', name: 'Standard', price: 35, includes: 'Any number of products and locations' }],
           access: { ...NO_ACCESS, products: 'view', orders: 'view', inventory: 'view' },
-          events: live(233, 6),
+          events: live(233, 3),
           stores: { standard: [0, 0, 0, 0, 6, 15, 23, 34, 41, 52, 63, 71] },
           reviews: [
             review('Northfold', 5, 29, 'We were guessing winter coats every year. Not this one.'),
@@ -174,7 +174,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
             { id: 'plus', name: 'Plus', price: 39, includes: 'Up to five stores, several currencies' },
           ],
           access: { ...NO_ACCESS, products: 'view', orders: 'view' },
-          events: live(702, 7),
+          events: live(702, 5),
           stores: { standard: grow(131, 226), plus: grow(22, 58) },
           reviews: [
             review('Vitaheal', 5, 16, 'Month end went from two days to a morning.'),
@@ -218,7 +218,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
           pictures: ['art:chat', 'art:list'],
           plans: [{ id: 'standard', name: 'Standard', price: 29, includes: 'Up to five people on your team' }],
           access: { ...NO_ACCESS, orders: 'view', customers: 'view', storefront: 'edit' },
-          events: live(371, 13),
+          events: live(371, 4),
           stores: { standard: grow(28, 87) },
           reviews: [
             review('Aurora Outdoor', 5, 26, 'No more asking for the order number.'),
@@ -240,7 +240,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
             { id: 'pro', name: 'Pro', price: 15, includes: 'Any number of bundles' },
           ],
           access: { ...NO_ACCESS, products: 'edit', inventory: 'edit', storefront: 'edit' },
-          events: live(118, 10),
+          events: live(118, 5),
           stores: { free: [0, 0, 0, 0, 0, 0, 0, 0, 31, 74, 112, 158], pro: [0, 0, 0, 0, 0, 0, 0, 0, 9, 22, 37, 54] },
           reviews: [
             review('Vitaheal', 5, 19, 'Starter kits took ten minutes to set up and the stock is right.'),
@@ -281,7 +281,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
             { id: 'pro', name: 'Pro', price: 18, includes: 'Up to 5,000 letters a month' },
           ],
           access: { ...NO_ACCESS, orders: 'view', contacts: 'view' },
-          events: live(74, 12),
+          events: live(74, 6),
           stores: { free: [0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 47, 83], pro: [0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 13, 26] },
           reviews: [
             review('Daybloom', 5, 22, 'Eleven customers came back in the first month. The letters do not read like a robot wrote them.'),
@@ -306,6 +306,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
 
     case 'larkfield': return {
       apps: [],
+      earlier: { customers: 26, monthly: 21774 },
       referrals: [
         referral(5001, 'Ashgrove Interiors', 'ashgroveinteriors.example', 'Carla Nunes', ['Commerce Cloud', 'Merchandise Cloud'], 2199, { Submitted: 320, 'In talks': 311, Won: 271, Live: 219 }),
         referral(5004, 'Bristlecone Bikes', 'bristleconebikes.example', 'Theo Grant', ['Commerce Cloud', 'Marketing Cloud'], 1249, { Submitted: 214, 'In talks': 205, Won: 177, Live: 133 }),
@@ -338,6 +339,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
 
     case 'stonecrop': return {
       apps: [],
+      earlier: { customers: 21, monthly: 13629 },
       referrals: [
         referral(6001, 'Fenwick & Moor', 'fenwickandmoor.example', 'Grace Lowe', ['Commerce Cloud'], 999, { Submitted: 188, 'In talks': 179, Won: 141, Live: 99 }),
         referral(6003, 'Kiln Lane Pottery', 'kilnlane.example', 'Isaac Hart', ['Commerce Cloud'], 749, { Submitted: 65, 'In talks': 57, Won: 24 }),
@@ -387,6 +389,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
       ])
       return {
         apps: [],
+        earlier: { customers: 6, monthly: 3294 },
         referrals: [
           referral(7001, 'Wattle & Wren', 'wattleandwren.example', 'Zoe Hall', ['Marketing Cloud'], 499, { Submitted: 156, 'In talks': 149, Won: 120, Live: 104 }),
           referral(7002, 'Southerly Surf Co', 'southerlysurf.example', 'Jack Reid', ['Commerce Cloud', 'Marketing Cloud'], 0, { Submitted: 5 }),

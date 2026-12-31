@@ -3,7 +3,7 @@
 
 import type { TagColor } from '../service/model.ts'
 import type { PartnerReview } from './model.ts'
-import { isEmail, siteHost } from './model.ts'
+import { TAKEN_BACK, isEmail, siteHost } from './model.ts'
 
 /** Maropost approves, takes out of the directory and rejects; the agency writes, sends and takes back. Unpublished is a published profile that is `hidden`. */
 export type ProfileStatus = 'Draft' | 'Pending approval' | 'Changes requested' | 'Approved' | 'Published' | 'Unpublished' | 'Rejected'
@@ -132,7 +132,7 @@ export function profileState(profile: AgencyProfile, day: (key: string) => strin
   const shown = inDirectory(profile)
   const older = shown ? `. The directory still shows the version from ${day(listedOn)}` : ''
   switch (status) {
-    case 'Published': return shown ? { status, line: `In the partner directory since ${day(listedOn)}` } : { status: 'Unpublished', line: 'Maropost has taken it out of the partner directory for now' }
+    case 'Published': return shown ? { status, line: `In the partner directory. Last approved ${day(listedOn)}` } : { status: 'Unpublished', line: 'Maropost has taken it out of the partner directory for now' }
     case 'Draft': return shown ? { status: 'Published', line: 'You have changes that are not in the directory yet' } : { status, line: 'Only you can see it. Send it for approval to join the partner directory' }
     case 'Pending approval': return { status, line: `Maropost is reading it${older}` }
     case 'Changes requested': return { status, line: `Maropost asked for changes${older}` }
@@ -153,6 +153,10 @@ export function saveProfile(profile: AgencyProfile, fields: ProfileFields): Agen
   return { ...next, status: profile.status === 'Changes requested' ? 'Changes requested' : 'Draft' }
 }
 
+/** Maropost's last word on it, while its note stands: what it asked for, or that it said no. */
+export const lastAnswer = (profile: AgencyProfile): ProfileStatus | undefined =>
+  profile.note ? profile.events.find((event) => event.status === 'Changes requested' || event.status === 'Rejected')?.status : undefined
+
 export const canSubmitProfile = (profile: AgencyProfile): boolean =>
   (profile.status === 'Draft' || profile.status === 'Changes requested') && hasNewVersion(profile) && !profileGaps(profile.fields).length
 
@@ -165,7 +169,7 @@ export const withdrawProfile = (profile: AgencyProfile, today: string): AgencyPr
   profileLocked(profile)
     ? {
         ...profile,
-        status: profile.note ? 'Changes requested' : 'Draft',
-        events: [{ date: today, status: 'Draft', note: 'Taken back by you' }, ...profile.events],
+        status: lastAnswer(profile) === 'Changes requested' ? 'Changes requested' : 'Draft',
+        events: [{ date: today, status: 'Draft', note: TAKEN_BACK }, ...profile.events],
       }
     : profile

@@ -1,8 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import type { SandboxAccount } from '@/partners/accounts'
+import { activityOf } from '@/partners/activity'
 import type { PartnerApplication } from '@/partners/applications'
 import { applicantCompany, applicantRecord } from '@/partners/applications'
 import type { PartnerApp } from '@/partners/apps'
+import type { Terms } from '@/partners/rates'
+import { termsOf } from '@/partners/rates'
 import type { AgencyEntry } from '@/partners/directory'
 import type { MadeApp } from '@/partners/maropost'
 import type { PartnerCompany } from '@/partners/model'
@@ -11,8 +15,10 @@ import type { Referral } from '@/partners/referrals'
 import type { CompanyRecord } from '@/partners/seedKit'
 import { ALL_PARTNERS, PARTNER_COMPANIES, seedRecord } from '@/partners/seeds'
 import { seedApplications } from '@/partners/seedsOffice'
-import { PORTAL_KEY, isPortalBook, newBook } from '@/partners/storage'
+import type { PortalBook } from '@/partners/storage'
+import { PORTAL_KEY, newBook, usableBook } from '@/partners/storage'
 import type { PartnerTheme } from '@/partners/themes'
+import type { DemoSlot } from '@/storefront/demoStorage'
 import { slotAt } from '@/storefront/demoStorage'
 import { localDateKey } from '@/utils/localDate'
 import { browserStorage, keepInBrowser } from './demoKeep'
@@ -23,7 +29,8 @@ import { browserStorage, keepInBrowser } from './demoKeep'
  * (`usePartnerAdmin`). What one side changes the others show. Kept in this browser (src/partners/storage.ts).
  */
 export const usePartnerNetwork = defineStore('partnerNetwork', () => {
-  const slot = slotAt(PORTAL_KEY, browserStorage(), isPortalBook)
+  const kept = slotAt(PORTAL_KEY, browserStorage(), (_value): _value is unknown => true)
+  const slot: DemoSlot<PortalBook> = { ...kept, load: () => usableBook(kept.load()) }
   const book = ref(slot.load() ?? newBook())
   const keeper = keepInBrowser(slot, () => book.value, (saved) => { book.value = saved ?? newBook() })
 
@@ -40,6 +47,12 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
 
   const companies = computed<PartnerCompany[]>(() => [...ALL_PARTNERS, ...joined.value.map(applicantCompany)].map((company) => ({ ...company, tier: book.value.tiers[company.id] ?? company.tier })))
   const companyById = (id: string) => companies.value.find((company) => company.id === id)
+  /** What a partner earns in a month: a new tier counts from the month it was set. */
+  const termsIn = (id: string) => (month: string): Terms => {
+    const { types, tier } = companyById(id)!
+    const since = book.value.tierSince?.[id]
+    return termsOf({ types, tier: since && month < since.month ? since.before : tier })
+  }
   const apps = computed<MadeApp[]>(() => companies.value.flatMap((company) => recordOf(company.id).apps.map((app) => ({ app, company }))))
   const themes = computed<{ theme: PartnerTheme; company: PartnerCompany }[]>(() => companies.value.flatMap((company) => recordOf(company.id).themes.map((theme) => ({ theme, company }))))
   const agencies = computed<AgencyEntry[]>(() => companies.value.flatMap((company) => {
@@ -48,9 +61,20 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   }))
   const referrals = computed<{ referral: Referral; company: PartnerCompany }[]>(() =>
     companies.value.flatMap((company) => recordOf(company.id).referrals.map((referral) => ({ referral, company }))))
+  const accounts = computed<{ account: SandboxAccount; company: PartnerCompany }[]>(() => companies.value.flatMap((company) => recordOf(company.id).accounts.map((account) => ({ account, company }))))
 
-  const change = (companyId: string, patch: Partial<CompanyRecord>) => {
-    book.value = { ...book.value, changed: { ...book.value.changed, [companyId]: { ...recordOf(companyId), ...patch } } }
+  /** What happened at a company, newest first. */
+  const activityAt = (id: string) => activityOf(recordOf(id), book.value.order?.[id])
+  function change(companyId: string, patch: Partial<CompanyRecord>) {
+    const before = recordOf(companyId)
+    const after = { ...before, ...patch }
+    const known = new Set(activityOf(before).map((one) => one.id))
+    const happened = activityOf(after).filter((one) => !known.has(one.id)).map((one) => one.id)
+    book.value = {
+      ...book.value,
+      changed: { ...book.value.changed, [companyId]: after },
+      ...(happened.length && { order: { ...book.value.order, [companyId]: [...(book.value.order?.[companyId] ?? []), ...happened] } }),
+    }
   }
   /** Changes one app, whoever makes it. */
   function changeApp(id: string, to: (app: PartnerApp) => PartnerApp) {
@@ -65,7 +89,7 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   /** Every partner as it was at first, with the same one open when it was there then. */
   function restore() {
     const first = newBook()
-    book.value = { ...first, companyId: PARTNER_COMPANIES.some((one) => one.id === book.value.companyId) ? book.value.companyId : first.companyId, todayOnly: book.value.todayOnly }
+    book.value = { ...first, companyId: PARTNER_COMPANIES.some((one) => one.id === book.value.companyId) ? book.value.companyId : first.companyId }
     slot.clear()
     keeper.adopt()
   }
@@ -76,5 +100,5 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
     if (made) change(made.company.id, { themes: recordOf(made.company.id).themes.map((theme) => (theme.id === id ? to(theme) : theme)) })
   }
 
-  return { book, now, today, companies, companyById, applications, setApplications, apps, themes, agencies, referrals, recordOf, change, changeApp, changeTheme, changeProfile, restore }
+  return { book, now, today, companies, companyById, termsIn, applications, setApplications, apps, themes, agencies, referrals, accounts, recordOf, activityAt, change, changeApp, changeTheme, changeProfile, restore }
 })

@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { pictureSrc } from '@/partners/appArt'
+import { bareAddress } from '@/partners/appStore'
 import type { PartnerApp } from '@/partners/apps'
 import { ACCESS_AREAS, priceText } from '@/partners/apps'
 
 // Everything an app's listing says: pictures, what it does, its plans, the store data it uses and where to get
 // help. The app store shows it to merchants, and Maropost's reviewer reads the same.
 
-const props = defineProps<{ app: PartnerApp }>()
+const props = defineProps<{
+  app: PartnerApp
+  /** The store that reads it has the app: `side` comes first and says where to get help. */
+  installed?: boolean
+}>()
 defineSlots<{
   /** After what the app does: its reviews. */
   default?(): unknown
-  /** At the end of the narrow column, which is as tall as the listing: what is here can stay in view. */
+  /** The way to get the app: at the end of the narrow column, where it stays in view while the reviews are read. */
   side?(): unknown
 }>()
 
 const shown = ref(0)
 const pictures = computed(() => props.app.pictures.map((picture) => pictureSrc(picture, props.app.look.hue)))
 const access = computed(() => ACCESS_AREAS.filter((area) => props.app.access[area.id] !== 'none').map((area) => ({ ...area, edits: props.app.access[area.id] === 'edit' })))
-/** "https://quillmark.example/set-up" without what nobody reads. */
-const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '')
 </script>
 
 <template>
@@ -40,11 +43,11 @@ const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '')
           <li v-for="feature in app.features" :key="feature"><v-icon size="18" color="primary" aria-hidden="true">check</v-icon>{{ feature }}</li>
         </ul>
       </section>
-      <slot />
+      <div v-if="$slots.default" class="app-listing__reviews"><slot /></div>
     </div>
 
     <aside class="app-listing__side" aria-label="Plans and details">
-      <v-card flat border rounded="lg" class="mp-card-inset">
+      <v-card flat border rounded="lg" class="mp-card-inset app-listing__plans">
         <h2 class="mp-section-title">Plans</h2>
         <ul class="app-listing__lines">
           <li v-for="plan in app.plans" :key="plan.id">
@@ -68,16 +71,16 @@ const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '')
             <div class="app-listing__muted">{{ area.detail }}</div>
           </li>
         </ul>
+        <p class="app-listing__muted app-listing__policy">Privacy policy: {{ bareAddress(app.privacyUrl) }}</p>
       </v-card>
-      <v-card flat border rounded="lg" class="mp-card-inset">
+      <v-card v-if="!installed" flat border rounded="lg" class="mp-card-inset">
         <h2 class="mp-section-title mb-3">Help</h2>
         <dl class="app-listing__help">
           <div><dt>Support</dt><dd>{{ app.supportEmail }}</dd></div>
-          <div><dt>Set-up guide</dt><dd>{{ bare(app.docsUrl) }}</dd></div>
-          <div><dt>Privacy policy</dt><dd>{{ bare(app.privacyUrl) }}</dd></div>
+          <div><dt>Set-up guide</dt><dd>{{ bareAddress(app.docsUrl) }}</dd></div>
         </dl>
       </v-card>
-      <slot name="side" />
+      <div v-if="$slots.side" class="app-listing__get" :class="{ 'is-installed': installed }"><slot name="side" /></div>
     </aside>
   </div>
 </template>
@@ -87,8 +90,9 @@ const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '')
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--mp-space-32);
+  gap: var(--mp-component-card-gap) var(--mp-space-32);
   font-size: var(--mp-fontSize-14);
+  container-type: inline-size;
 }
 
 .app-listing__main {
@@ -99,7 +103,7 @@ const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '')
   min-width: 0;
 }
 
-/* As tall as the listing, so that what is at its end can stay in view. */
+/* As tall as the listing, so that the way to get the app can stay in view. */
 .app-listing__side {
   display: flex;
   align-self: stretch;
@@ -203,5 +207,57 @@ const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '')
 .app-listing__help dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.app-listing__policy {
+  margin: var(--mp-space-12) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.app-listing__get {
+  position: sticky;
+  top: var(--mp-space-80);
+}
+
+.app-listing__get.is-installed {
+  position: static;
+  order: -1;
+}
+
+/* Less than the two columns take (460, 32 and 340): one column, the plans and the way to get the app before the reviews. */
+@container (max-width: 831px) {
+  .app-listing__main,
+  .app-listing__side {
+    display: contents;
+  }
+
+  .app-listing__main > *,
+  .app-listing__side > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .app-listing__side > * {
+    order: 4;
+  }
+
+  .app-listing__main > * + *,
+  .app-listing__plans {
+    margin-top: var(--mp-space-16);
+  }
+
+  .app-listing__plans {
+    order: 1;
+  }
+
+  .app-listing__get {
+    position: static;
+    order: 2;
+  }
+
+  .app-listing__reviews {
+    order: 3;
+    margin-bottom: var(--mp-space-16);
+  }
 }
 </style>

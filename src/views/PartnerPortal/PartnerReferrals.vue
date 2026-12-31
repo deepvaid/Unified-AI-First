@@ -17,7 +17,8 @@ import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import { useNewForm, useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
-import { RATES_NOTE, SAMPLE_RATES, commissionOf } from '@/partners/earnings'
+import { commissionOf } from '@/partners/earnings'
+import { commissionText, ratesNote } from '@/partners/rates'
 import { referralFunnel } from '@/partners/maropost'
 import { MAROPOST_PRODUCTS } from '@/partners/profile'
 import type { Referral, ReferralForm } from '@/partners/referrals'
@@ -38,7 +39,7 @@ const GROUPS: { key: string; label: string; holds: (referral: Referral) => boole
   { key: 'customers', label: 'Customers', holds: isCustomer },
   { key: 'lost', label: 'Not won', holds: (referral) => referral.stage === 'Not won' },
 ]
-const EARNS = `When they sign, you earn ${SAMPLE_RATES.commission * 100}% of what they pay, every month.`
+const earns = computed(() => `When they sign, you earn ${commissionText(portal.terms).replace(' ', ' of what they pay, ')}.`)
 const lost = computed(() => portal.referrals.filter((referral) => referral.stage === 'Not won').length)
 const tab = ref('all')
 const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: portal.referrals.filter(holds).length })))
@@ -51,7 +52,7 @@ const rows = computed(() => portal.referrals.filter(GROUPS.find((group) => group
   via: referral.via || 'You',
   stage: referral.stage,
   since: stageDate(referral),
-  commission: commissionOf(referral),
+  commission: commissionOf(referral, portal.terms),
 })))
 type Row = (typeof rows.value)[number]
 
@@ -72,8 +73,13 @@ const shown = computed(() => matchingRows(rows.value, [...HEADERS, { key: 'websi
 const summary = computed(() => {
   if (!portal.referrals.length) return 'The customers you sent to Maropost, and how far each one has got'
   const customers = portal.referrals.filter(isCustomer).length
-  const monthly = portal.referrals.reduce((total, referral) => total + commissionOf(referral), 0)
-  return [`${portal.referrals.length} sent`, `${customers} ${customers === 1 ? 'became a customer' : 'became customers'}`, !portal.todayOnly && monthly && `${formatCurrency(monthly)} a month in commission`].filter(Boolean).join(' · ')
+  const monthly = portal.statements[portal.statements.length - 1]!.commission
+  return [
+    `${portal.referrals.length} sent`,
+    `${customers} ${customers === 1 ? 'became a customer' : 'became customers'}`,
+    !portal.todayOnly && portal.customers > customers && `${portal.customers} active in all`,
+    !portal.todayOnly && monthly && `${formatCurrency(monthly)} a month in commission`,
+  ].filter(Boolean).join(' · ')
 })
 const exportRows = () => downloadCsv('maropost-referrals', shown.value, [
   { title: 'Customer', value: 'company' }, { title: 'Website', value: 'website' }, { title: 'Interested in', value: 'products' }, { title: 'Came from', value: 'via' }, { title: 'Stage', value: 'stage' }, { title: 'Since', value: 'since' },
@@ -98,6 +104,7 @@ useNewForm(() => { if (!portal.locked) openForm() })
 function send() {
   tried.value = true
   if (Object.keys(problems.value).length) return
+  tried.value = false
   const referral = portal.refer(form.value)
   adding.value = false
   tab.value = 'all'
@@ -112,18 +119,18 @@ function send() {
         <v-btn v-if="portal.referrals.length" variant="outlined" prepend-icon="download" class="text-none" @click="exportRows">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="user-plus" class="text-none" :disabled="portal.locked" @click="openForm">Refer a customer</v-btn>
       </template>
-      <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter referrals by how far they are" /></template>
     </MpPageHeader>
 
     <div v-if="!portal.locked" class="pp-two">
+      <PartnerReferralLinks :code="portal.code" :campaigns="portal.campaigns" :earns="portal.todayOnly ? undefined : earns" @add="portal.addCampaign" @remove="portal.removeCampaign" />
       <MpWidgetCard v-if="portal.referrals.length" title="How far they get" :subtitle="lost ? `${lost} did not go ahead` : undefined">
         <PartnerFunnel :steps="referralFunnel(portal.referrals)" first="All you sent" />
       </MpWidgetCard>
-      <PartnerReferralLinks :code="portal.code" :campaigns="portal.campaigns" :earns="portal.todayOnly ? undefined : EARNS" @add="portal.addCampaign" @remove="portal.removeCampaign" />
     </div>
 
+    <MpFilterTabs v-if="portal.referrals.length" v-model="tab" :tabs="tabs" aria-label="Filter referrals by how far they are" />
     <v-card flat border rounded="lg" class="overflow-hidden">
-      <MpDataTableToolbar v-if="portal.referrals.length" v-model:search="search" search-placeholder="Search referrals" :total-count="shown.length" />
+      <MpDataTableToolbar v-if="portal.referrals.length" v-model:search="search" search-placeholder="Search referrals" />
       <v-data-table
         :key="tab"
         :headers="visibleHeaders"
@@ -160,7 +167,7 @@ function send() {
         </template>
       </v-data-table>
     </v-card>
-    <p v-if="portal.referrals.length && !portal.todayOnly" class="text-caption text-medium-emphasis mb-0">{{ RATES_NOTE }}</p>
+    <p v-if="portal.referrals.length && !portal.todayOnly" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'customers') }}</p>
 
     <MpDrawerWrapper v-model="drawer" :title="shownOne?.company ?? ''" :subtitle="shownOne ? `${shownOne.id} · ${shownOne.website}` : ''">
       <template v-if="shownOne">
@@ -170,13 +177,13 @@ function send() {
           <div><dt>Interested in</dt><dd>{{ shownOne.products.join(', ') || 'Not said yet' }}</dd></div>
           <div v-if="shownOne.via"><dt>Came from</dt><dd>{{ shownOne.via === LINK ? 'Your referral link' : `Your ${shownOne.via} link` }}</dd></div>
           <div><dt>Contact</dt><dd>{{ shownOne.contact }}<br>{{ shownOne.email }}</dd></div>
-          <div v-if="commissionOf(shownOne) && !portal.todayOnly"><dt>Your commission</dt><dd>{{ formatCurrency(commissionOf(shownOne)) }} a month</dd></div>
+          <div v-if="commissionOf(shownOne, portal.terms) && !portal.todayOnly"><dt>Your commission</dt><dd>{{ formatCurrency(commissionOf(shownOne, portal.terms)) }} a month</dd></div>
           <div v-if="shownOne.note"><dt>{{ shownOne.via ? 'What they said' : 'Your note' }}</dt><dd>{{ shownOne.note }}</dd></div>
         </dl>
       </template>
     </MpDrawerWrapper>
 
-    <MpDrawerWrapper v-model="adding" title="Refer a customer" subtitle="Maropost’s sales team contacts them, and you follow it here">
+    <MpDrawerWrapper v-model="adding" :guarded="JSON.stringify(form) !== JSON.stringify(blankReferral())" title="Refer a customer" subtitle="Maropost’s sales team contacts them, and you follow it here">
       <MpFormGrid>
         <MpFormSection title="The company" />
         <v-text-field v-model="form.company" label="Company *" placeholder="Harbour Lane Books" :error-messages="problems.company" />

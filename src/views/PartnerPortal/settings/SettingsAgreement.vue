@@ -4,6 +4,7 @@
 import { ref } from 'vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useToast } from '@/composables/useToast'
+import { PARTNER_TERMS } from '@/partners/applications'
 import { usePartnerOffice } from '@/stores/usePartnerOffice'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
@@ -24,7 +25,7 @@ function sign() {
   const first = !office.signed
   office.sign(name.value)
   tried.value = false
-  toast.success(first ? 'Signed. You can send apps, themes and referrals to Maropost now.' : 'The new version is signed.')
+  toast.success(first ? 'Signed. You can send things to Maropost now.' : 'The new version is signed.')
 }
 </script>
 
@@ -40,6 +41,7 @@ function sign() {
       <ul class="agreement-covers">
         <li v-for="part in COVERS" :key="part"><v-icon size="16" class="text-medium-emphasis" aria-hidden="true">check</v-icon>{{ part }}</li>
       </ul>
+      <a class="mp-link d-inline-flex align-center ga-1 text-body-2 mb-5" :href="PARTNER_TERMS" target="_blank" rel="noopener">Read the full agreement<v-icon icon="external-link" size="16" aria-hidden="true" /></a>
       <form class="agreement-form" @submit.prevent="sign">
         <v-text-field v-model="name" label="Your full name *" placeholder="Maya Osei" autocomplete="name" :error-messages="tried && !name.trim() ? 'Enter your name to sign.' : ''" />
         <v-checkbox v-model="may" :label="`I have read the agreement and can sign it for ${portal.company.name}`" class="ms-n2" :error-messages="tried && !may ? 'Tick this to sign.' : ''" />
@@ -48,7 +50,10 @@ function sign() {
     </v-card>
 
     <v-card flat border rounded="lg" class="mp-card-inset">
-      <h2 class="mp-section-title mb-2">{{ office.toSign ? 'Every version' : 'Your agreement' }}</h2>
+      <div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-2">
+        <h2 class="mp-section-title">{{ office.toSign ? 'Every version' : 'Your agreement' }}</h2>
+        <a v-if="!office.toSign" class="mp-link d-inline-flex align-center ga-1 text-body-2" :href="PARTNER_TERMS" target="_blank" rel="noopener">Read the full agreement<v-icon icon="external-link" size="16" aria-hidden="true" /></a>
+      </div>
       <ul class="pp-history">
         <li v-for="one in office.agreement" :key="one.version">
           <span>
@@ -75,7 +80,7 @@ function sign() {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--mp-space-6) var(--mp-space-16);
-  margin: 0 0 var(--mp-space-20);
+  margin: 0 0 var(--mp-space-12);
   padding: 0;
   font-size: var(--mp-fontSize-14);
   list-style: none;

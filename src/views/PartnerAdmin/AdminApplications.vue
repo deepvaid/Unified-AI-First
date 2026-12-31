@@ -64,7 +64,10 @@ function refuse() {
         <div class="text-caption text-medium-emphasis">{{ siteHost(item.website) }}</div>
       </template>
       <template #item.wants="{ item }"><span class="text-medium-emphasis">{{ item.wants }}</span></template>
-      <template #item.status="{ item }"><MpStatusChip :status="item.status" type="partner" size="sm" /></template>
+      <template #item.status="{ item }">
+          <MpStatusChip :status="item.status" type="partner" size="sm" />
+          <div v-if="admin.lateText('partners', item.id)" class="is-late text-caption">{{ admin.lateText('partners', item.id) }}</div>
+        </template>
       <template #item.applied="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ calendarDay(item.applied) }}</span></template>
       <template #no-data><MpEmptyState icon="user-plus" title="No applications" description="Companies apply on the Become a partner page." /></template>
     </v-data-table>

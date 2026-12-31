@@ -45,16 +45,18 @@ export interface RoleArea {
   label: string
   /** Which companies have it; every company when absent. */
   shown?: (company: PartnerCompany) => boolean
+  /** Not a page of today's portal. */
+  isNew?: boolean
 }
 
-/** The parts of the portal a role opens: today's ten, and Apps, Agency profile and Earnings, which are new. */
+/** The parts of the portal a role opens. */
 export const ROLE_AREAS: RoleArea[] = [
   { id: 'dashboard', label: 'Home' },
-  { id: 'apps', label: 'My apps', shown: sellsApps },
+  { id: 'apps', label: 'My apps', shown: sellsApps, isNew: true },
   { id: 'themes', label: 'Themes', shown: sellsApps },
-  { id: 'directory', label: 'Agency profile', shown: isAgency },
+  { id: 'directory', label: 'Agency profile', shown: isAgency, isNew: true },
   { id: 'referrals', label: 'Referrals', shown: refersCustomers },
-  { id: 'metrics', label: 'Earnings and figures' },
+  { id: 'metrics', label: 'Earnings and figures', isNew: true },
   { id: 'sandbox', label: 'Sandbox accounts' },
   { id: 'team', label: 'Team' },
   { id: 'profile', label: 'Company details' },
@@ -62,7 +64,9 @@ export const ROLE_AREAS: RoleArea[] = [
   { id: 'agreement', label: 'Agreement' },
   { id: 'activity', label: 'Activity' },
 ]
-export const areasFor = (company: PartnerCompany): RoleArea[] => ROLE_AREAS.filter((area) => !area.shown || area.shown(company))
+/** `todayOnly` leaves out what today's portal does not have. */
+export const areasFor = (company: PartnerCompany, todayOnly = false): RoleArea[] =>
+  ROLE_AREAS.filter((area) => (!area.shown || area.shown(company)) && !(todayOnly && area.isNew))
 
 export interface PartnerRole {
   id: string
@@ -80,7 +84,8 @@ export function setPermission(can: readonly string[], area: string, action: Role
 }
 
 /** What a role opens, in the order of the menu: "Themes, Sandbox accounts". */
-export const roleOpens = (role: PartnerRole, company: PartnerCompany): string[] => areasFor(company).filter((area) => role.can.includes(`${area.id}.view`)).map((area) => area.label)
+export const roleOpens = (role: PartnerRole, company: PartnerCompany, todayOnly = false): string[] =>
+  areasFor(company, todayOnly).filter((area) => role.can.includes(`${area.id}.view`)).map((area) => area.label)
 
 export function roleProblems(role: Pick<PartnerRole, 'id' | 'name' | 'can'>, roles: readonly PartnerRole[]): Partial<Record<'name' | 'can', string>> {
   const name = role.name.trim().toLowerCase()

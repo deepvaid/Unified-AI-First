@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useCopyText } from '@/composables/useCopyText'
+import { useToast } from '@/composables/useToast'
 import type { Campaign } from '@/partners/referrals'
 import { campaignProblem, referralPath } from '@/partners/referrals'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 
 // The link a partner shares: whoever fills in the form behind it counts as the partner's referral. A link of its own
-// for each campaign shows which of them brings customers.
+// for each campaign shows which of them brings referrals.
 
 const props = defineProps<{
   /** What the link carries: "quillmark-labs". */
@@ -16,8 +18,13 @@ const props = defineProps<{
   /** What a customer who signs brings the partner, in a sentence. */
   earns?: string
 }>()
-const emit = defineEmits<{ add: [name: string]; remove: [name: string] }>()
+const emit = defineEmits<{
+  /** `created` comes with a link that was deleted a moment ago. */
+  add: [name: string, created?: string]
+  remove: [name: string]
+}>()
 
+const toast = useToast()
 const copy = useCopyText()
 const linkTo = (campaign = '') => `${window.location.origin}${referralPath(props.code, campaign)}`
 const bare = computed(() => linkTo().replace(/^https?:\/\//, ''))
@@ -40,7 +47,15 @@ function add() {
   emit('add', name.value.trim())
   naming.value = false
 }
-const brought = (count: number) => (count ? `${count} ${count === 1 ? 'customer' : 'customers'}` : 'Nobody yet')
+let deleted = ''
+function remove({ name, created }: Campaign) {
+  emit('remove', name)
+  deleted = toast.success(`The ${name} link is deleted.`, { action: { label: 'Undo', onClick: () => emit('add', name, created) } })
+  void keepFocusOnPage()
+}
+// Undo needs the page that keeps the links.
+onBeforeUnmount(() => toast.dismiss(deleted))
+const brought = (count: number) => (count ? `${count} ${count === 1 ? 'referral' : 'referrals'}` : 'Nobody yet')
 </script>
 
 <template>
@@ -65,16 +80,18 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'customer'
       </form>
       <ul v-if="campaigns.length" class="links__list">
         <li v-for="campaign in campaigns" :key="campaign.name">
-          <span class="links__name">{{ campaign.name }}</span>
-          <span class="links__muted">{{ brought(campaign.referrals) }}</span>
+          <span class="links__campaign">
+            <span class="links__name">{{ campaign.name }}</span>
+            <span class="links__muted">{{ brought(campaign.referrals) }}</span>
+          </span>
           <v-btn icon="copy" variant="text" size="small" :aria-label="`Copy the ${campaign.name} link`" @click="copy(linkTo(campaign.name), 'Link copied')" />
           <MpRowActionsMenu ariaLabel="Link actions" :itemLabel="campaign.name">
             <MpMenuItem title="Open the form" icon="external-link" :href="linkTo(campaign.name)" target="_blank" />
-            <MpMenuItem title="Delete the link" icon="trash-2" danger @click="$emit('remove', campaign.name)" />
+            <MpMenuItem title="Delete the link" icon="trash-2" danger @click="remove(campaign)" />
           </MpRowActionsMenu>
         </li>
       </ul>
-      <p v-else-if="!naming" class="links__muted">Give a webinar or a newsletter its own link, and see how many customers it brings.</p>
+      <p v-else-if="!naming" class="links__muted">Give a webinar or a newsletter its own link, and see how many referrals it brings.</p>
     </div>
   </v-card>
 </template>
@@ -148,8 +165,19 @@ const brought = (count: number) => (count ? `${count} ${count === 1 ? 'customer'
   border-top: 1px solid var(--border-subtle);
 }
 
-.links__name {
+/* What it brought goes under a name it does not fit beside. */
+.links__campaign {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mp-space-8);
+  min-width: 0;
+  padding-block: var(--mp-space-4);
+}
+
+.links__name {
+  flex: 1 1 160px;
   min-width: 0;
   overflow-wrap: anywhere;
 }

@@ -2,7 +2,7 @@
 // statuses it goes through and its keys. Pure, see model.ts.
 
 import type { PartnerLook, PartnerReview } from './model.ts'
-import { isEmail, siteHost, slugOf } from './model.ts'
+import { TAKEN_BACK, isEmail, siteHost, slugOf } from './model.ts'
 
 export const APP_CATEGORIES = [
   'Accounting and reporting',
@@ -158,19 +158,22 @@ export function appNameProblem(name: string, own: readonly Pick<PartnerApp, 'nam
 
 /** What each part of a listing still needs. The id is the form field it belongs to. */
 export interface ListingGap {
-  id: 'name' | 'summary' | 'description' | 'features' | 'pictures' | 'plans' | 'supportEmail' | 'docsUrl' | 'privacyUrl' | 'access'
+  id: 'name' | 'category' | 'summary' | 'description' | 'features' | 'pictures' | 'plans' | 'supportEmail' | 'docsUrl' | 'privacyUrl' | 'access'
   label: string
 }
+
+const planReady = (plan: AppPlan): boolean => !!plan.name.trim() && plan.price >= 0
 
 /** Everything a listing needs before it can be sent for review, in the order of the form. */
 export function listingGaps(app: AppListing): ListingGap[] {
   const gaps: (ListingGap | false)[] = [
     !app.name.trim() && { id: 'name', label: 'Name the app' },
+    !app.category && { id: 'category', label: 'Choose a category' },
     !app.summary.trim() && { id: 'summary', label: 'Write a one-line summary' },
     app.description.trim().length < DESCRIPTION_MIN && { id: 'description', label: `Describe the app in at least ${DESCRIPTION_MIN} characters` },
     app.features.filter((feature) => feature.trim()).length < FEATURES_MIN && { id: 'features', label: `List at least ${FEATURES_MIN} things it does` },
     !app.pictures.length && { id: 'pictures', label: 'Add a picture of the app' },
-    !app.plans.length && { id: 'plans', label: 'Add a price plan' },
+    (!app.plans.length || !app.plans.every(planReady)) && { id: 'plans', label: app.plans.length ? 'Give every price plan a name' : 'Add a price plan' },
     !isEmail(app.supportEmail) && { id: 'supportEmail', label: 'Give an email for support' },
     !siteHost(app.docsUrl) && { id: 'docsUrl', label: 'Link to the set-up guide' },
     !siteHost(app.privacyUrl) && { id: 'privacyUrl', label: 'Link to the privacy policy' },
@@ -179,8 +182,8 @@ export function listingGaps(app: AppListing): ListingGap[] {
   return gaps.filter((gap): gap is ListingGap => !!gap)
 }
 
-/** How many things `listingGaps` looks at, for "7 of 10 done". */
-export const LISTING_PARTS = 10
+/** How many things `listingGaps` looks at. */
+export const LISTING_PARTS = 11
 
 /** With Maropost, the listing waits: withdraw it to change it. */
 export const listingLocked = (app: Pick<PartnerApp, 'status'>): boolean => app.status === 'Submitted' || app.status === 'In review'
@@ -198,12 +201,19 @@ export const moved = (app: PartnerApp, status: AppStatus, date: string, note?: s
   events: [{ date, status, ...(note && { note }) }, ...app.events],
 })
 
-export const submitApp = (app: PartnerApp, today: string): PartnerApp =>
-  canSubmit(app) ? { ...moved(app, 'Submitted', today, app.status === 'Changes requested' ? 'Sent back with your changes' : 'Sent for review'), seen: [] } : app
+/** Sends an app to Maropost. With changes that were asked for, the partner can add a word on them. */
+export function submitApp(app: PartnerApp, today: string, word = ''): PartnerApp {
+  if (!canSubmit(app)) return app
+  const note = app.status !== 'Changes requested' ? 'Sent for review' : word.trim() ? `Sent back with the changes: ${word.trim()}` : 'Sent back with the changes'
+  return { ...moved(app, 'Submitted', today, note), seen: [] }
+}
+
+/** Over several apps: a store that has two of them counts twice. */
+export const installsText = (count: number): string => `${count.toLocaleString('en-US')} ${count === 1 ? 'install' : 'installs'}`
 
 /** Takes an app back from the queue. Once someone at Maropost is reading it, it stays there. */
 export const withdrawApp = (app: PartnerApp, today: string): PartnerApp =>
-  app.status === 'Submitted' ? moved(app, app.requests.length ? 'Changes requested' : 'Draft', today, 'Taken back by you') : app
+  app.status === 'Submitted' ? moved(app, app.requests.length ? 'Changes requested' : 'Draft', today, TAKEN_BACK) : app
 
 export const publishApp = (app: PartnerApp, today: string): PartnerApp => (app.status === 'Approved' ? moved(app, 'Live', today, 'Listed in the app store') : app)
 

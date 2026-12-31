@@ -22,18 +22,20 @@ export interface PortalBook {
   changed: Record<string, CompanyRecord>
   /** By partner, where Maropost set another tier than the one it started with. */
   tiers: Record<string, PartnerTier>
+  /** What happened at a company while the portal was used, by the ids of its activity, oldest first. */
+  order?: Record<string, string[]>
+  /** Since which month (yyyy-mm) a company has its tier, and the one before: past months keep the rates they had. */
+  tierSince?: Record<string, { month: string; before: PartnerTier }>
   /** The visiting store's apps; null while they are the ones it started with. */
   installs: Installs | null
   agentApproves: boolean
-  /** Only the pages today's portal has, in this design system. */
-  todayOnly: boolean
   /** Who asked to become a partner; null while they are the ones it started with. */
   applications: PartnerApplication[] | null
   /** By partner, the notifications somebody read. */
   read?: Record<string, string[]>
 }
 
-export const newBook = (): PortalBook => ({ companyId: PARTNER_COMPANIES[0]!.id, changed: {}, tiers: {}, installs: null, agentApproves: false, todayOnly: false, applications: null })
+export const newBook = (): PortalBook => ({ companyId: PARTNER_COMPANIES[0]!.id, changed: {}, tiers: {}, installs: null, agentApproves: false, applications: null })
 
 type Loose = Record<string, unknown>
 const isObject = (value: unknown): value is Loose => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -44,6 +46,8 @@ const isListOf = (value: unknown, fits: (one: Loose) => boolean): boolean => Arr
 const PROFILE_STATUSES: ProfileStatus[] = ['Draft', 'Pending approval', 'Changes requested', 'Approved', 'Published', 'Unpublished', 'Rejected']
 const STAGES = ['Submitted', 'In talks', 'Won', 'Live', 'Not won']
 
+/** What happened to an app, a theme or a profile: a day, where it stood, and a note when there is one. */
+const areEvents = (value: unknown): boolean => isListOf(value, (event) => isText(event.date) && isText(event.status) && (event.note === undefined || isText(event.note)))
 const isReviews = (value: unknown): boolean => isListOf(value, (one) => isText(one.id) && isText(one.store) && isText(one.date) && isText(one.text) && typeof one.rating === 'number')
 
 const isApp = (app: Loose): boolean =>
@@ -52,7 +56,7 @@ const isApp = (app: Loose): boolean =>
   && isObject(app.look) && isText(app.look.hue)
   && isTexts(app.features) && isTexts(app.pictures)
   && isListOf(app.plans, (plan) => isText(plan.id) && isText(plan.name) && typeof plan.price === 'number')
-  && isListOf(app.events, (event) => isText(event.date) && isText(event.status))
+  && areEvents(app.events)
   && isListOf(app.requests, (request) => isText(request.id) && isText(request.text) && typeof request.done === 'boolean')
   && isTexts(app.seen)
   && isObject(app.access) && ACCESS_AREAS.every((area) => ['none', 'view', 'edit'].includes((app.access as Loose)[area.id] as string))
@@ -71,13 +75,13 @@ const isProfile = (value: unknown): boolean =>
   && PROFILE_STATUSES.includes(value.status as ProfileStatus)
   && isFields(value.fields) && (value.listed === null || isFields(value.listed))
   && isText(value.listedOn) && isText(value.note) && typeof value.hidden === 'boolean'
-  && isListOf(value.events, (event) => isText(event.date) && isText(event.status))
+  && areEvents(value.events)
   && isReviews(value.reviews)
 
 const isReferral = (referral: Loose): boolean =>
   ['id', 'company', 'website', 'contact', 'email', 'note', 'via'].every((key) => isText(referral[key]))
   && isTexts(referral.products) && STAGES.includes(referral.stage as string)
-  && isObject(referral.dates) && isText(referral.dates[referral.stage as string])
+  && isObject(referral.dates) && isText(referral.dates[referral.stage as string]) && Object.values(referral.dates).every(isText)
   && typeof referral.monthly === 'number'
 
 const areTexts = (value: Loose, keys: readonly string[]): boolean => keys.every((key) => isText(value[key]))
@@ -86,7 +90,7 @@ const isTheme = (theme: Loose): boolean =>
   areTexts(theme, ['id', 'name', 'industry', 'summary', 'picture', 'live', 'note']) && THEME_STATUSES.includes(theme.status as ThemeStatus)
   && isObject(theme.look) && isText(theme.look.hue) && typeof theme.stores === 'number'
   && isListOf(theme.versions, (one) => areTexts(one, ['version', 'notes', 'sent']) && isObject(one.file) && isText(one.file.name) && typeof one.file.size === 'number') && (theme.versions as unknown[]).length > 0
-  && isListOf(theme.events, (event) => isText(event.date) && isText(event.status))
+  && areEvents(theme.events)
 
 /** The partner's own company: details, team, papers, themes, accounts and links. */
 const isOffice = (value: Loose): boolean =>
@@ -100,12 +104,15 @@ const isOffice = (value: Loose): boolean =>
   && isListOf(value.agreement, (one) => areTexts(one, ['issued', 'signedOn', 'signedBy']) && typeof one.version === 'number')
 
 const isRecord = (value: unknown): boolean =>
-  isObject(value) && isListOf(value.apps, isApp) && (value.profile === null || isProfile(value.profile)) && isListOf(value.referrals, isReferral) && isOffice(value)
+  isObject(value) && isListOf(value.apps, isApp) && (value.profile === null || isProfile(value.profile)) && isListOf(value.referrals, isReferral) && isEarlier(value.earlier) && isOffice(value)
 
 const isApplication = (one: Loose): boolean =>
   areTexts(one, ['id', 'name', 'email', 'business', 'country', 'address', 'city', 'phone', 'website', 'applied', 'note'])
   && ['Waiting', 'Approved', 'Not accepted'].includes(one.status as string)
-  && isTexts(one.types) && isTexts(one.regions) && isTexts(one.industries)
+  && isTexts(one.types) && isTexts(one.regions) && isTexts(one.industries) && (one.answered === undefined || isText(one.answered))
+
+const isTier = (value: unknown): boolean => (PARTNER_TIERS as readonly unknown[]).includes(value)
+const isEarlier = (value: unknown): boolean => value === undefined || (isObject(value) && typeof value.customers === 'number' && typeof value.monthly === 'number')
 
 /** Whether a kept value can be used. A hand-edited or older one is left alone, and the sample data shows. */
 export const isPortalBook = (value: unknown): value is PortalBook =>
@@ -113,7 +120,17 @@ export const isPortalBook = (value: unknown): value is PortalBook =>
   && (value.applications === null || isListOf(value.applications, isApplication))
   && [...PARTNER_COMPANIES, ...((value.applications ?? []) as PartnerApplication[]).filter((one) => one.status === 'Approved')].some((one) => one.id === value.companyId)
   && isObject(value.changed) && Object.values(value.changed).every(isRecord)
-  && isObject(value.tiers) && Object.values(value.tiers).every((tier) => (PARTNER_TIERS as readonly unknown[]).includes(tier))
+  && isObject(value.tiers) && Object.values(value.tiers).every(isTier)
+  && (value.tierSince === undefined || (isObject(value.tierSince) && Object.values(value.tierSince).every((one) => isObject(one) && isText(one.month) && isTier(one.before))))
   && (value.installs === null || (isObject(value.installs) && Object.values(value.installs).every((one) => isObject(one) && isText(one.planId) && isText(one.since))))
-  && typeof value.agentApproves === 'boolean' && typeof value.todayOnly === 'boolean'
+  && typeof value.agentApproves === 'boolean'
   && (value.read === undefined || (isObject(value.read) && Object.values(value.read).every(isTexts)))
+  && (value.order === undefined || (isObject(value.order) && Object.values(value.order).every(isTexts)))
+
+/** A kept book as it can be used. A company's record that does not fit is left out, and that company shows as it was at first; everything else somebody did stays. */
+export function usableBook(value: unknown): PortalBook | null {
+  if (isPortalBook(value)) return value
+  if (!isObject(value) || !isObject(value.changed)) return null
+  const book = { ...value, changed: Object.fromEntries(Object.entries(value.changed).filter(([, record]) => isRecord(record))) }
+  return isPortalBook(book) ? book : null
+}

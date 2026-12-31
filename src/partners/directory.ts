@@ -16,12 +16,13 @@ export interface ListedAgency extends AgencyEntry {
   fields: ProfileFields
 }
 
+/** What a shop owner knows for sure comes first. */
 export const DIRECTORY_FILTERS = [
   { id: 'services', label: 'Service' },
-  { id: 'products', label: 'Maropost product' },
-  { id: 'industries', label: 'Industry' },
   { id: 'countries', label: 'Country' },
+  { id: 'industries', label: 'Industry' },
   { id: 'languages', label: 'Language' },
+  { id: 'products', label: 'Maropost product' },
   { id: 'tiers', label: 'Partner tier' },
 ] as const
 export type DirectoryFilter = (typeof DIRECTORY_FILTERS)[number]['id']
@@ -33,6 +34,13 @@ export const AGENCY_SORTS: { value: AgencySort; title: string }[] = [
   { value: 'price', title: 'Lowest price' },
   { value: 'name', title: 'Name' },
 ]
+
+/** The orders to choose from. With something typed, the first one puts whoever meets most of it first. */
+export const agencySorts = (text: string): { value: AgencySort; title: string }[] =>
+  AGENCY_SORTS.map((one) => (one.value === 'recommended' && text.trim() ? { ...one, title: 'Best match' } : one))
+
+/** What a tier is, for somebody who only sees its name. */
+export const TIER_NOTE = 'Set by Maropost. Platinum is the highest, then Premier, Plus and Select.'
 
 export interface AgencyQuery {
   text: string

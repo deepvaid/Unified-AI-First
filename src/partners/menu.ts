@@ -31,7 +31,7 @@ export const PARTNER_PAGES: PartnerPage[] = [
 ]
 
 /** The routes of the new pages, for whatever leads to one. */
-export const NEW_ROUTES = ['PartnerApps', 'PartnerApp', 'PartnerProfile', 'PartnerEarnings']
+export const NEW_ROUTES = ['PartnerApps', 'PartnerApp', 'PartnerProfile', 'PartnerEarnings', 'PartnerTier']
 
 /** The page an address belongs to: an app's own page belongs to My apps. */
 export const pageAt = (path: string): PartnerPage | undefined =>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One app in the app store, at an address with its name (/apps/slotwise-delivery): what it does and costs, the
 // store data it uses, its reviews, and installing it on the visitor's store. The store pays through Maropost.
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import PartnerAppCard from '@/components/partners/PartnerAppCard.vue'
@@ -13,11 +13,11 @@ import PartnerReviewDialog from '@/components/partners/PartnerReviewDialog.vue'
 import PartnerReviews from '@/components/partners/PartnerReviews.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
-import { appAt, othersLike } from '@/partners/appStore'
+import { appAt, bareAddress, othersLike } from '@/partners/appStore'
 import { appSlug, priceFrom, priceText, storesAt } from '@/partners/apps'
 import { listedAgencies } from '@/partners/directory'
 import { ratingOf, slugOf } from '@/partners/model'
-import { VISITOR, planOf, visitorReview } from '@/partners/visitor'
+import { VISITOR, planOf, searchBehind, visitorReview } from '@/partners/visitor'
 import { usePartnerMarket } from '@/stores/usePartnerMarket'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 
@@ -26,6 +26,7 @@ const router = useRouter()
 const toast = useToast()
 const network = usePartnerNetwork()
 const market = usePartnerMarket()
+const back = searchBehind(history.state?.back, '/apps')
 
 const made = computed(() => appAt(network.apps, String(route.params.slug)))
 const app = computed(() => made.value?.app)
@@ -40,11 +41,15 @@ const near = computed(() => (made.value ? othersLike(network.apps, made.value) :
 const install = computed(() => (app.value ? market.installs[app.value.id] : undefined))
 const plan = computed(() => (app.value ? planOf(app.value, install.value) : undefined))
 const installing = ref(false)
-function choose(planId: string) {
+async function choose(planId: string) {
   if (!app.value) return
   const moved = !!install.value
   market.install(app.value.id, planId)
-  toast.success(moved ? `${app.value.name} is on the ${plan.value?.name} plan.` : `${app.value.name} is on your store.`, { action: { label: 'See your apps', onClick: () => void router.push({ name: 'PartnerYourApps' }) } })
+  toast.success(moved ? `${app.value.name} is on the ${plan.value?.name} plan.` : `${app.value.name} is on your store. Set it up next.`)
+  if (moved) return
+  // What to do next is at the top of the page, which can scroll again once the dialog is closed.
+  await nextTick()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 const reviewing = ref(false)
@@ -63,7 +68,7 @@ function review(stars: number, text: string) {
   </v-card>
 
   <div v-else class="pm-page">
-    <RouterLink :to="{ name: 'PartnerAppStore' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>All apps</RouterLink>
+    <RouterLink :to="back ?? { name: 'PartnerAppStore' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>{{ back ? 'Back to your search' : 'All apps' }}</RouterLink>
 
     <header class="app-head">
       <PartnerMark :look="app.look" size="lg" />
@@ -89,7 +94,7 @@ function review(stars: number, text: string) {
       </div>
     </header>
 
-    <PartnerAppListing :app="app">
+    <PartnerAppListing :app="app" :installed="!!plan">
       <section>
         <h2 class="mp-section-title mb-4">Reviews</h2>
         <PartnerReviews :reviews="app.reviews" :subject="app.name" readonly>
@@ -100,16 +105,17 @@ function review(stars: number, text: string) {
         </PartnerReviews>
       </section>
       <template #side>
-        <v-card flat border rounded="lg" class="mp-card-inset app-buy" :class="{ 'is-installed': install }">
-          <template v-if="plan && install">
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <template v-if="plan">
             <h2 class="mp-section-title mb-1">On {{ VISITOR.store }}</h2>
-            <p class="text-body-2 mb-0">{{ plan.name }}, {{ priceText(plan.price).toLowerCase() }}{{ plan.price ? ', on your Maropost bill' : '' }}. <RouterLink :to="{ name: 'PartnerYourApps' }" class="mp-link">See your apps</RouterLink></p>
-            <v-btn v-if="app.plans.length > 1" variant="outlined" block class="text-none mt-4 app-buy__button" @click="installing = true">Change plan</v-btn>
+            <p class="mb-0">{{ plan.name }} plan{{ plan.price ? `, ${priceText(plan.price)}, on your Maropost bill` : '' }}. <RouterLink :to="{ name: 'PartnerYourApps' }" class="mp-link">See your apps</RouterLink></p>
+            <p class="app-next">To set it up, follow the guide: <strong>{{ bareAddress(app.docsUrl) }}</strong></p>
+            <p class="app-next">Stuck? <strong>{{ app.supportEmail }}</strong></p>
           </template>
           <template v-else>
             <h2 class="mp-section-title">{{ priceFrom(app.plans) }}</h2>
             <p class="app-head__price mb-4">On your Maropost bill. Remove it whenever you like.</p>
-            <v-btn color="primary" variant="flat" size="large" block class="text-none app-buy__button" @click="installing = true">Install</v-btn>
+            <v-btn color="primary" variant="flat" size="large" block class="text-none" @click="installing = true">Install</v-btn>
           </template>
         </v-card>
       </template>
@@ -176,21 +182,14 @@ function review(stars: number, text: string) {
   font-size: var(--mp-fontSize-13);
 }
 
-/* Beside the listing, the way to get the app stays in view while the reviews are read. */
-.app-buy {
-  position: sticky;
-  top: var(--mp-space-80);
+/* What to do next, once the app is on the store. */
+.app-next {
+  margin: var(--mp-space-12) 0 0;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
-  .app-buy {
-    position: static;
-  }
-
-  .app-buy:not(.is-installed),
-  .app-buy__button {
-    display: none;
-  }
+.app-next strong {
+  font-weight: var(--mp-fontWeight-medium);
 }
 
 @media (max-width: 600px) {

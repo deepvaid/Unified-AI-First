@@ -7,7 +7,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
 import PublicForm from './PublicForm.vue'
-import { APPLICANT_INDUSTRIES, REGIONS, TYPE_MEANING, applicationProblems, blankApplication, newApplication } from '@/partners/applications'
+import { APPLICANT_INDUSTRIES, PARTNER_TERMS, REGIONS, TYPE_MEANING, applicationProblems, blankApplication, newApplication } from '@/partners/applications'
 import type { PartnerType } from '@/partners/model'
 import { PARTNER_TYPE_LABELS } from '@/partners/model'
 import { COUNTRIES } from '@/partners/profile'
@@ -31,7 +31,7 @@ function send() {
     requestAnimationFrame(() => card.value?.querySelector('.v-input--error, .mp-form-field--error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
     return
   }
-  network.setApplications([newApplication(form.value, network.today()), ...network.applications])
+  network.setApplications([newApplication(form.value, network.today(), [...network.companies, ...network.applications].map((one) => one.id)), ...network.applications])
   done.value = { title: 'We have your application', text: `Our partner team reads it and writes to ${form.value.email.trim()}.` }
   window.scrollTo({ top: 0 })
 }
@@ -58,9 +58,11 @@ function send() {
         <v-text-field v-model="form.website" label="Website *" placeholder="harbourstudio.com" autocomplete="url" :error-messages="problems.website" />
         <v-text-field v-model="form.address" label="Address *" placeholder="48 Spadina Road" autocomplete="street-address" :error-messages="problems.address" />
         <v-text-field v-model="form.city" label="City, state and postal code *" placeholder="Toronto, ON M5R 2S9" :error-messages="problems.city" />
-        <v-select v-model="form.country" :items="COUNTRIES" label="Country *" placeholder="Choose" :error-messages="problems.country" />
+        <v-select :model-value="form.country || null" :items="COUNTRIES" label="Country *" placeholder="Choose" :error-messages="problems.country" @update:model-value="(country: string) => { form.country = country }" />
         <v-text-field v-model="form.phone" type="tel" label="Phone" placeholder="+1 416 555 0100" autocomplete="tel" />
-        <v-checkbox v-model="form.terms" class="mp-form-grid__full ms-n2" label="I accept the partner terms" :error-messages="problems.terms" />
+        <v-checkbox v-model="form.terms" class="mp-form-grid__full ms-n2" :error-messages="problems.terms">
+          <template #label><span>I accept the <a :href="PARTNER_TERMS" target="_blank" rel="noopener" class="mp-link" @click.stop>partner terms</a></span></template>
+        </v-checkbox>
       </MpFormGrid>
       <v-btn type="submit" color="primary" variant="flat" size="large" block class="text-none mt-6">Send application</v-btn>
     </form>

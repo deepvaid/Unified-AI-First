@@ -7,7 +7,9 @@ import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import MpHeader from '@/components/layout/MpHeader.vue'
 import PartnerUserMenu from './PartnerUserMenu.vue'
+import PlacesMenu from './PlacesMenu.vue'
 import PortalSearch from './PortalSearch.vue'
+import { useKeepClickedField } from '@/composables/useKeepClickedField'
 import { useMobileNav } from '@/composables/useMobileNav'
 import type { SidebarMenu } from '@/navigation/appMenu'
 import type { SearchIndex } from '@/partners/search'
@@ -28,6 +30,7 @@ defineSlots<{
   actions?(): unknown
 }>()
 
+useKeepClickedField()
 const { mobileNavOpen, toggle } = useMobileNav()
 
 // Narrow windows show the menu as icons and phones lay it over the page, as in App.vue. The choice is
@@ -35,15 +38,23 @@ const { mobileNavOpen, toggle } = useMobileNav()
 const { width, smAndDown } = useDisplay()
 const drawer = ref(true)
 const rail = ref(width.value < 1180)
-watch(width, (now, before) => {
-  if (before >= 1180 && now < 1180) rail.value = true
-  if (now < 768 && before >= 768) drawer.value = false
-  if (now >= 768 && before < 768) drawer.value = true
+/** Folded by the window and not by hand: it opens again with the window. */
+let byWindow = rail.value
+watch(() => width.value < 1180, (narrow) => {
+  if (narrow && !rail.value) rail.value = byWindow = true
+  else if (!narrow && byWindow) rail.value = byWindow = false
 })
+function foldByHand(on: boolean) {
+  // The menu tells of every change, also the window's.
+  if (on === rail.value) return
+  rail.value = on
+  byWindow = false
+}
+watch(() => width.value < 768, (phone) => { drawer.value = !phone })
 </script>
 
 <template>
-  <AppSidebar v-model="drawer" :rail="rail" :temporary="smAndDown" :menu="menu" @update:rail="rail = $event" />
+  <AppSidebar v-model="drawer" :rail="rail" :temporary="smAndDown" :menu="menu" @update:rail="foldByHand" />
 
   <MpHeader>
     <template #start>
@@ -62,11 +73,12 @@ watch(width, (now, before) => {
     <template #actions>
       <PortalSearch v-if="index" :index="index" />
       <slot name="actions" />
+      <PlacesMenu />
     </template>
     <template #end><PartnerUserMenu :place="place" /></template>
   </MpHeader>
 
-  <div class="mp-content-frame">
+  <div id="portal-page" tabindex="-1" class="mp-content-frame">
     <v-container fluid class="mp-main-shell"><slot /></v-container>
   </div>
 </template>
@@ -74,10 +86,31 @@ watch(width, (now, before) => {
 <style scoped lang="scss">
 @use '../../styles/appbar-parts';
 
+/* Clips its corners without being a scroller, so a bar at the foot of a long form stays in sight.
+   Where "Skip to main content" (App.vue) leads, it stops under the bar, not behind it. */
+.mp-content-frame {
+  overflow: clip;
+  scroll-margin-top: calc(var(--mp-layout-appbarHeight) + var(--mp-space-4));
+}
+
 .portal-start {
   display: flex;
   align-items: center;
   gap: var(--mp-space-10);
   min-width: 0;
+  /* Clear of the button that folds the menu, which sits on the bar's edge. */
+  margin-inline-start: var(--mp-space-8);
+}
+
+/* A narrow phone: seven buttons side by side, each with its own space inside. */
+@media (max-width: 400px) {
+  .portal-start {
+    margin-inline-start: 0;
+  }
+
+  :deep(.mp-appbar-shell) {
+    gap: 0;
+    padding-inline: var(--mp-space-8) !important; /* over the utility on the element */
+  }
 }
 </style>

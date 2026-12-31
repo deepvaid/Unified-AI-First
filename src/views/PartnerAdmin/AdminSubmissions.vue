@@ -1,22 +1,22 @@
 <script setup lang="ts">
-// The customers agencies and Trusted Advisors sent us: how many go on at each stage, and each one, moved on from
-// its drawer. What a customer pays is set when it is won; the partner's commission is worked out from it.
+// The customers agencies and Trusted Advisors sent us, each moved on from its drawer. How many go on at each stage is
+// on the Overview. What a customer pays is set when it is won; the partner's commission is worked out from it.
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpWidgetCard from '@/components/MpWidgetCard.vue'
-import PartnerFunnel from '@/components/partners/PartnerFunnel.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import { useOpenRecord } from '@/composables/useOpenRecord'
 import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
-import { RATES_NOTE, commissionOf } from '@/partners/earnings'
-import { NEXT_STAGES, daysToWin, referralFunnel } from '@/partners/maropost'
+import { commissionOf } from '@/partners/earnings'
+import { commissionText, termsOf } from '@/partners/rates'
+import { NEXT_STAGES, daysToWin } from '@/partners/maropost'
 import type { ReferralStage } from '@/partners/referrals'
 import { LINK, isCustomer, stageDate } from '@/partners/referrals'
 import { referralSteps } from '@/partners/steps'
@@ -26,24 +26,31 @@ import { calendarDay } from '@/utils/displayDate'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { matchingRows } from '@/utils/matchingCount'
 
+const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
 
 const all = computed(() => network.referrals.map((one) => one.referral))
-const funnel = computed(() => referralFunnel(all.value))
-const usual = computed(() => daysToWin(all.value))
-const lost = computed(() => all.value.filter((referral) => referral.stage === 'Not won').length)
+const summary = computed(() => {
+  const usual = daysToWin(all.value)
+  return [`${all.value.length} customers sent`, `${all.value.filter(isCustomer).length} signed with us`, usual !== null && `Usually ${usual} days to win one`].filter(Boolean).join(' · ')
+})
 
 const GROUPS: { key: string; label: string; stages?: ReferralStage[] }[] = [
   { key: 'all', label: 'All' },
-  { key: 'new', label: 'New', stages: ['Submitted'] },
+  { key: 'new', label: 'To call', stages: ['Submitted'] },
   { key: 'talks', label: 'In talks', stages: ['In talks'] },
   { key: 'customers', label: 'Customers', stages: ['Won', 'Live'] },
   { key: 'lost', label: 'Not won', stages: ['Not won'] },
 ]
 const inGroup = (stage: ReferralStage, key: string) => GROUPS.find((group) => group.key === key)?.stages?.includes(stage) ?? true
-const tab = ref('all')
+/** `?tab=new` is who to call, the longest waiting first. */
+const tab = computed({
+  get: () => String(route.query.tab ?? 'all'),
+  set: (key) => void router.replace({ query: key === 'all' ? {} : { tab: key } }),
+})
 const tabs = computed(() => GROUPS.map(({ key, label }) => ({ key, label, count: all.value.filter((referral) => inGroup(referral.stage, key)).length })))
 const rows = computed(() => network.referrals.filter(({ referral }) => inGroup(referral.stage, tab.value)).map(({ referral, company }) => ({
   id: referral.id,
@@ -54,7 +61,7 @@ const rows = computed(() => network.referrals.filter(({ referral }) => inGroup(r
   stage: referral.stage,
   since: stageDate(referral),
   monthly: isCustomer(referral) ? referral.monthly : 0,
-})).sort((a, b) => b.since.localeCompare(a.since)))
+})).sort((a, b) => (tab.value === 'new' ? a.since.localeCompare(b.since) : b.since.localeCompare(a.since))))
 type Row = (typeof rows.value)[number]
 
 const HEADERS = [
@@ -91,19 +98,15 @@ function move(stage: ReferralStage) {
   }
   const { company, referral } = opened.value
   admin.moveSubmission(company.id, referral.id, stage, Number(monthly.value) || 0)
-  toast.success(`${referral.company}: ${stage.toLowerCase()}. ${company.name} sees it too.`)
+  toast.success(`${referral.company}: ${stage.toLowerCase()}. ${company.name} sees it too.`, { action: { label: 'Undo', onClick: () => admin.putBackSubmission(company.id, referral) } })
 }
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Customer submissions" :subtitle="`${all.length} customers sent · ${all.filter(isCustomer).length} signed with us`">
+    <MpPageHeader title="Customer submissions" :subtitle="summary">
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter submissions by stage" /></template>
     </MpPageHeader>
-
-    <MpWidgetCard title="How far they get" :subtitle="`${usual === null ? 'No customer won yet' : `Usually ${usual} days from submitted to won`}${lost ? `, ${lost} not won` : ''}`">
-      <PartnerFunnel :steps="funnel" first="All submissions" />
-    </MpWidgetCard>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
       <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="senders" v-bind="toolbar" search-placeholder="Search submissions" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
@@ -125,10 +128,13 @@ function move(stage: ReferralStage) {
         </template>
         <template #item.partner="{ item }">{{ item.partner }}</template>
         <template #item.products="{ item }"><span class="text-medium-emphasis">{{ item.products }}</span></template>
-        <template #item.stage="{ item }"><MpStatusChip :status="item.stage" type="partner" size="sm" /></template>
+        <template #item.stage="{ item }">
+          <MpStatusChip :status="item.stage" type="partner" size="sm" />
+          <div v-if="admin.lateText('submissions', item.id)" class="is-late text-caption">{{ admin.lateText('submissions', item.id) }}</div>
+        </template>
         <template #item.since="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ calendarDay(item.since) }}</span></template>
         <template #item.monthly="{ item }"><span class="pp-number">{{ item.monthly ? formatCurrency(item.monthly) : '—' }}</span></template>
-        <template #no-data><MpEmptyState icon="search" title="No submissions here" description="Try another tab or search." /></template>
+        <template #no-data><MpEmptyState icon="search" title="No submissions here" description="Try another tab, filter or search." /></template>
       </v-data-table>
     </v-card>
 
@@ -143,13 +149,13 @@ function move(stage: ReferralStage) {
           <div><dt>Came from</dt><dd>{{ !one.referral.via ? 'The partner' : one.referral.via === LINK ? LINK : `Campaign ${one.referral.via}` }}</dd></div>
           <div v-if="one.referral.note"><dt>{{ one.referral.via ? 'What it said' : 'Partner’s note' }}</dt><dd>{{ one.referral.note }}</dd></div>
           <div v-if="isCustomer(one.referral)"><dt>Pays</dt><dd>{{ formatCurrency(one.referral.monthly) }} a month</dd></div>
-          <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral)) }} a month</dd></div>
+          <div v-if="isCustomer(one.referral)"><dt>Commission</dt><dd>{{ formatCurrency(commissionOf(one.referral, termsOf(one.company))) }} a month. {{ one.company.tier }}: {{ commissionText(termsOf(one.company)) }}</dd></div>
         </dl>
-        <p v-if="isCustomer(one.referral)" class="text-caption text-medium-emphasis mb-0">{{ RATES_NOTE }}</p>
-        <v-text-field v-if="winning" v-model.number="monthly" type="number" min="1" prefix="$" label="What does the customer pay a month? *" hint="The partner’s commission is worked out from it" persistent-hint autofocus @keydown.enter="monthly && move('Won')" />
+        <v-text-field v-if="winning" v-model.number="monthly" type="number" min="1" prefix="$" label="What does the customer pay a month? *" hint="The partner’s commission is worked out from it" persistent-hint autofocus @keydown.enter="Number(monthly) > 0 && move('Won')" />
       </template>
       <template v-if="next.length" #footer>
-        <v-btn v-if="next.includes('Not won')" variant="outlined" class="text-none" @click="move('Not won')">Not won</v-btn>
+        <v-btn v-if="winning" variant="text" class="text-none" @click="winning = false">Back</v-btn>
+        <v-btn v-else-if="next.includes('Not won')" variant="outlined" class="text-none" @click="move('Not won')">Not won</v-btn>
         <v-btn v-if="forward" color="primary" variant="flat" class="text-none" :disabled="winning && !(Number(monthly) > 0)" @click="move(forward)">{{ FORWARD[forward] }}</v-btn>
       </template>
     </MpDrawerWrapper>

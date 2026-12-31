@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { AccountForm, SandboxAccount } from '@/partners/accounts'
 import { accountReady, cancelTransfer, newAccount, retryAccount, sendAgain, startTransfer } from '@/partners/accounts'
 import type { PortalPlace } from '@/partners/activity'
-import { activityOf, newsOf } from '@/partners/activity'
+import { newsOf } from '@/partners/activity'
 import type { AppListing, PartnerApp } from '@/partners/apps'
 import { accessLocked, appNameProblem, listingLocked, newApp, nextAppId, publishApp, submitApp, withdrawApp } from '@/partners/apps'
 import { earnedThisYear, nextPayout, statementsFor } from '@/partners/earnings'
@@ -13,14 +13,19 @@ import { slugOf, withReply } from '@/partners/model'
 import { agreementSigned } from '@/partners/office'
 import type { AgencyProfile, ProfileFields } from '@/partners/profile'
 import { newProfile, saveProfile, submitProfile, withdrawProfile } from '@/partners/profile'
+import { termsOf } from '@/partners/rates'
 import type { ReferralForm } from '@/partners/referrals'
-import { newReferral, nextReferralId } from '@/partners/referrals'
+import { activeCustomers, newReferral, nextReferralId } from '@/partners/referrals'
 import type { CompanyRecord } from '@/partners/seedKit'
 import { PARTNER_COMPANIES } from '@/partners/seeds'
 import { firstSteps, partnerTasks } from '@/partners/tasks'
 import type { PartnerTheme, ThemeForm } from '@/partners/themes'
 import { newTheme, publishTheme, sendVersion, unpublishTheme, withdrawVersion } from '@/partners/themes'
+import { pathsTo, standing, tierAbove } from '@/partners/tiers'
+import { readStored, writeStored } from '@/utils/browserStorage'
 import { usePartnerNetwork } from './usePartnerNetwork'
+
+const VIEW_KEY = 'mp.partner-portal.view'
 
 /** The partner's own side (/partners): the open company, and its apps, profile, referrals and earnings (rules: src/partners/). */
 export const usePartnerPortal = defineStore('partnerPortal', () => {
@@ -34,18 +39,29 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const apps = computed(() => record.value.apps)
   const profile = computed(() => record.value.profile)
   const referrals = computed(() => record.value.referrals)
-  const statements = computed(() => statementsFor(apps.value, referrals.value, now))
+  /** What it earns, by its tier. */
+  const terms = computed(() => termsOf(company.value))
+  const customers = computed(() => activeCustomers(record.value))
+  const statements = computed(() => statementsFor(record.value, now, network.termsIn(company.value.id)))
   const payout = computed(() => nextPayout(statements.value))
   const thisYear = computed(() => earnedThisYear(statements.value, now))
-  /** Only what today's portal has: the new pages, and what they ask for, are left out. */
-  const todayOnly = computed(() => network.book.todayOnly)
-  const setTodayOnly = (on: boolean) => { network.book = { ...network.book, todayOnly: on } }
+  /** Only what today's portal has: the new pages, and what they ask for, are left out. For this tab, so that the two can be open side by side. */
+  const todayOnly = ref(readStored(VIEW_KEY, 'sessionStorage') === 'today')
+  const setTodayOnly = (on: boolean) => {
+    todayOnly.value = on
+    writeStored(VIEW_KEY, on ? 'today' : null, 'sessionStorage')
+  }
   /** Nothing is sent to Maropost before a first agreement is signed. */
   const locked = computed(() => !agreementSigned(record.value.agreement))
+  /** How far the next tier is, for each kind of partner this one is; none at the top. */
+  const tierPaths = computed(() => { const next = tierAbove(company.value.tier); return next ? pathsTo(next, company.value, record.value) : [] })
+  const tierStanding = computed(() => standing(company.value, record.value))
   const inView = ({ to }: { to: PortalPlace }) => !todayOnly.value || !NEW_ROUTES.includes(to.name)
   const tasks = computed(() => partnerTasks(record.value).filter(inView))
+  /** What has to be added before Maropost can pay. */
+  const payoutHeld = computed(() => tasks.value.find((task) => task.id === 'payouts'))
   const steps = computed(() => firstSteps(company.value, record.value).filter(inView))
-  const activity = computed(() => activityOf(record.value).filter(inView))
+  const activity = computed(() => network.activityAt(company.value.id).filter(inView))
   /** The bell: what somebody else did. */
   const news = computed(() => newsOf(activity.value, network.book.read?.[company.value.id] ?? [], today()))
   /** One of them was read, or all. */
@@ -78,8 +94,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const saveListing = (id: string, listing: AppListing) =>
     changeApp(id, (app) => (listingLocked(app) ? app : { ...app, ...listing, access: accessLocked(app) ? app.access : listing.access }))
   /** Where Maropost lets it, the review agent approves an app that leaves nothing to a person. */
-  const sendApp = (id: string) => changeApp(id, (app) => {
-    const sent = submitApp(app, today())
+  const sendApp = (id: string, word?: string) => changeApp(id, (app) => {
+    const sent = submitApp(app, today(), word)
     return network.book.agentApproves ? approvedByAgent(sent, today()) : sent
   })
   const takeBackApp = (id: string) => changeApp(id, (app) => withdrawApp(app, today()))
@@ -111,7 +127,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
     return id
   }
   const addThemeVersion = (id: string, form: ThemeForm) => changeTheme(id, (theme) => sendVersion(theme, form, today()))
-  const takeBackTheme = (id: string) => changeTheme(id, (theme) => withdrawVersion(theme, today()))
+  const takeBackTheme = (id: string) => changeTheme(id, withdrawVersion)
   const putThemeUp = (id: string) => changeTheme(id, (theme) => publishTheme(theme, today()))
   const takeThemeDown = (id: string) => changeTheme(id, (theme) => unpublishTheme(theme, today()))
 
@@ -132,11 +148,13 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** What the partner's own link carries. */
   const code = computed(() => slugOf(company.value.name))
   const campaigns = computed(() => record.value.campaigns.map((one) => ({ ...one, referrals: referrals.value.filter((referral) => referral.via === one.name).length })))
-  const addCampaign = (name: string) => change({ campaigns: [{ name: name.trim(), created: today() }, ...record.value.campaigns] })
+  /** `created` comes with a link that was deleted a moment ago: it goes back to its place. */
+  const addCampaign = (name: string, created = today()) =>
+    change({ campaigns: [{ name: name.trim(), created }, ...record.value.campaigns].sort((a, b) => b.created.localeCompare(a.created)) })
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, statements, payout, thisYear, tasks, steps, activity, news, readNews, todayOnly, setTodayOnly, locked,
+    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, setTodayOnly, locked,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
     openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, replaceSandboxKey, replyOnApp,

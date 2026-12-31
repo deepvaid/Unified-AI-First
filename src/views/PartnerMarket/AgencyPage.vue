@@ -12,7 +12,7 @@ import { useToast } from '@/composables/useToast'
 import { inAppStore } from '@/partners/appStore'
 import { appSlug } from '@/partners/apps'
 import { agencyAt } from '@/partners/directory'
-import { visitorReview } from '@/partners/visitor'
+import { mailToAgency, searchBehind, visitorReview } from '@/partners/visitor'
 import { usePartnerMarket } from '@/stores/usePartnerMarket'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 
@@ -21,6 +21,7 @@ const router = useRouter()
 const toast = useToast()
 const network = usePartnerNetwork()
 const market = usePartnerMarket()
+const back = searchBehind(history.state?.back, '/agencies')
 
 const agency = computed(() => agencyAt(network.agencies, String(route.params.slug)))
 setPageTitle(agency.value?.company.name ?? 'Agency not found')
@@ -42,11 +43,11 @@ function review(stars: number, text: string) {
   </v-card>
 
   <div v-else class="pm-page">
-    <RouterLink :to="{ name: 'PartnerDirectory' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>All agencies</RouterLink>
+    <RouterLink :to="back ?? { name: 'PartnerDirectory' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>{{ back ? 'Back to your search' : 'All agencies' }}</RouterLink>
 
     <PartnerAgencyPage :company="agency.company" :fields="agency.fields" :reviews="agency.profile.reviews" :heading-level="1">
       <template #actions>
-        <v-btn color="primary" variant="flat" size="large" prepend-icon="mail" class="text-none" :href="`mailto:${agency.fields.email}`">Email the agency</v-btn>
+        <v-btn color="primary" variant="flat" size="large" prepend-icon="mail" class="text-none" :href="mailToAgency(agency.company.name, agency.fields.email)">Email the agency</v-btn>
       </template>
       <template #review>
         <v-btn v-if="market.mayReviewAgency(agency.company.id)" variant="outlined" class="text-none" @click="reviewing = true">{{ own ? 'Change your review' : 'Write a review' }}</v-btn>

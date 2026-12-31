@@ -4,10 +4,9 @@
 import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useToast } from '@/composables/useToast'
-import { LATE_AFTER } from '@/partners/maropost'
+import { daysText } from '@/partners/maropost'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 
 const admin = usePartnerAdmin()
@@ -20,37 +19,23 @@ const columns = computed(() => admin.stages.map((stage) => {
   const cards = stage.status === 'Live' && !allLive.value ? stage.cards.slice(0, SHOWN) : stage.cards
   return { ...stage, cards, count: stage.cards.length, more: stage.cards.length - cards.length }
 }))
-const live = computed(() => admin.stages.find((stage) => stage.status === 'Live')?.cards.length ?? 0)
 
 function letAgent(on: boolean) {
   const approved = admin.letAgentApprove(on)
-  if (approved.length) toast.success(`The review agent approved ${approved.join(' and ')}.`)
+  if (approved.length) toast.success(`The review agent approved ${approved.map((app) => app.name).join(' and ')}.`, { action: { label: 'Undo', onClick: () => admin.undoAgent(approved) } })
 }
 
-const days = (count: number) => (count === 0 ? 'Today' : `${count} ${count === 1 ? 'day' : 'days'}`)
+const days = (count: number) => (count ? daysText(count) : 'Today')
 const NOTHING: Record<string, string> = { Submitted: 'Nothing new', 'In review': 'Nothing being tested', 'Changes requested': 'Nothing with partners', Approved: 'Nothing waiting to go live', Live: 'Nothing live yet' }
-const figures = computed(() => [
-  { label: 'With us now', icon: 'inbox', value: admin.figures.withUs, subStat: admin.figures.withUs ? `The longest for ${days(admin.figures.longest).toLowerCase()}` : 'Nothing is waiting' },
-  { label: 'Usual time to approve', icon: 'timer', value: admin.figures.daysToApprove === null ? '—' : days(admin.figures.daysToApprove), subStat: 'From sent to approved' },
-  { label: 'Approved', icon: 'circle-check', value: admin.figures.approved, subStat: 'In the last 90 days' },
-  { label: 'Live', icon: 'store', value: live.value, subStat: 'In the app store' },
-])
+const summary = computed(() => {
+  const { withUs, longest, daysToApprove } = admin.figures
+  return [withUs ? `${withUs} with us${longest ? `, the longest for ${daysText(longest)}` : ''}` : 'Nothing is with us', daysToApprove && `Usually approved in ${daysText(daysToApprove)}`].filter(Boolean).join(' · ')
+})
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Apps" subtitle="From the day a partner sends an app to the day it is live" />
-
-    <PartnerFigures :figures="figures" />
-
-    <v-card flat border rounded="lg" class="mp-card-inset agent">
-      <v-icon size="24" color="primary" aria-hidden="true">bot</v-icon>
-      <div class="agent__body">
-        <div class="font-weight-medium">The review agent checks every app the moment it arrives</div>
-        <div class="agent__muted">It passes what a rule can settle and leaves changes to store data and personal data to a person.</div>
-      </div>
-      <v-switch :model-value="admin.agentApproves" label="Let it approve apps that leave nothing to a person" hide-details class="agent__switch" @update:model-value="(on) => letAgent(!!on)" />
-    </v-card>
+    <MpPageHeader title="Apps" :subtitle="summary" />
 
     <div class="board" tabindex="0" role="group" aria-label="Apps by stage">
       <section v-for="column in columns" :key="column.status" class="board__stage" :aria-label="`${column.status}: ${column.count}`">
@@ -59,7 +44,7 @@ const figures = computed(() => [
           <span class="board__count">{{ column.count }}</span>
         </header>
         <ul class="board__cards">
-          <li v-for="{ app, company, days: spent, withUs, waiting } in column.cards" :key="app.id">
+          <li v-for="{ app, company, days: spent, waiting } in column.cards" :key="app.id">
             <RouterLink :to="{ name: 'PartnerAdminApp', params: { appId: app.id } }" class="board__card">
               <span class="board__who">
                 <PartnerMark :look="app.look" size="sm" />
@@ -69,7 +54,8 @@ const figures = computed(() => [
                 </span>
               </span>
               <span class="board__foot">
-                <span :class="{ 'is-late': withUs >= LATE_AFTER }">{{ withUs >= LATE_AFTER ? `Late, ${days(withUs)}` : days(spent) }}</span>
+                <span v-if="admin.lateText('apps', app.id)" class="is-late">{{ admin.lateText('apps', app.id) }}</span>
+                <span v-else>{{ days(spent) }}</span>
                 <span v-if="column.status === 'Submitted' || column.status === 'In review'">{{ waiting ? `${waiting} for a person` : 'Agent passed all' }}</span>
               </span>
             </RouterLink>
@@ -79,6 +65,15 @@ const figures = computed(() => [
         <v-btn v-if="column.more" variant="text" size="small" class="text-none" @click="allLive = true">Show {{ column.more }} more</v-btn>
       </section>
     </div>
+
+    <v-card flat border rounded="lg" class="mp-card-inset agent">
+      <v-icon size="24" color="primary" aria-hidden="true">bot</v-icon>
+      <div class="agent__body">
+        <div class="font-weight-medium">The review agent checks every app the moment it arrives</div>
+        <div class="agent__muted">It passes what a rule can settle and leaves changes to store data and personal data to a person.</div>
+      </div>
+      <v-switch :model-value="admin.agentApproves" label="Let it approve apps that leave nothing to a person" hide-details class="agent__switch" @update:model-value="(on) => letAgent(!!on)" />
+    </v-card>
   </div>
 </template>
 
@@ -106,7 +101,7 @@ const figures = computed(() => [
   flex: 0 1 auto;
 }
 
-/* The stages side by side; where they do not fit, the board scrolls and the page does not. */
+/* The stages side by side; where they do not fit, the board scrolls and the page does not. On a phone one is under the other. */
 .board {
   display: grid;
   grid-auto-columns: minmax(210px, 1fr);
@@ -114,6 +109,13 @@ const figures = computed(() => [
   gap: var(--mp-space-12);
   overflow-x: auto;
   border-radius: var(--mp-component-card-radius);
+}
+
+@media (max-width: 760px) {
+  .board {
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+  }
 }
 
 .board:focus-visible {
@@ -192,7 +194,9 @@ const figures = computed(() => [
 
 .board__foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--mp-space-8);
+  gap: 0 var(--mp-space-8);
+  white-space: nowrap;
 }
 </style>

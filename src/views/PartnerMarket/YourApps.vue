@@ -133,6 +133,22 @@ function remove() {
   text-align: end;
 }
 
+/* On a phone the price goes under the app's name, which then keeps its words whole. */
+@media (max-width: 400px) {
+  .your-apps__one {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--mp-space-4);
+  }
+
+  .your-apps__plan {
+    display: flex;
+    grid-area: 2 / 2 / auto / -1;
+    align-items: baseline;
+    gap: var(--mp-space-8);
+  }
+}
+
 .your-apps__muted {
   color: var(--on-surface-muted);
   font-size: var(--mp-fontSize-13);

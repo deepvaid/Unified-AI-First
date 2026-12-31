@@ -64,17 +64,17 @@ export function seedOffice(companyId: string, today: Date): CompanyOffice {
           id: '502', name: 'Quayside', industry: 'Food and drink', summary: 'Big pictures and a short way to the cart', look: { hue: 'sky', icon: 'palette' }, picture: 'art:storefront',
           status: 'In review', live: '1.2.0', stores: 61,
           versions: [
-            { version: '1.3.0', notes: 'A recipe page, and a menu that stays in view on a phone.', file: { name: 'quayside-1.3.0.zip', size: 18.4 * MB }, sent: ago(5) },
+            { version: '1.3.0', notes: 'A recipe page, and a menu that stays in view on a phone.', file: { name: 'quayside-1.3.0.zip', size: 18.4 * MB }, sent: ago(3) },
             { version: '1.2.0', notes: 'Faster product pictures.', file: { name: 'quayside-1.2.0.zip', size: 17.9 * MB }, sent: ago(131) },
             { version: '1.1.0', notes: 'Gift cards in the cart.', file: { name: 'quayside-1.1.0.zip', size: 17.2 * MB }, sent: ago(264) },
           ],
-        }, [264, 'Submitted', 'Version 1.1.0 sent in'], [255, 'Published', 'Version 1.1.0 is in the theme store'], [131, 'Submitted', 'Version 1.2.0 sent in'], [124, 'Published', 'Version 1.2.0 is in the theme store'], [5, 'Submitted', 'Version 1.3.0 sent in'], [3, 'In review', 'A person is trying it in a sandbox store']),
+        }, [264, 'Submitted', 'Version 1.1.0 sent in'], [260, 'Published', 'Version 1.1.0 is in the theme store'], [131, 'Submitted', 'Version 1.2.0 sent in'], [128, 'Published', 'Version 1.2.0 is in the theme store'], [3, 'Submitted', 'Version 1.3.0 sent in'], [2, 'In review', 'A person is trying it in a sandbox store']),
         theme({
           id: '503', name: 'Fernbank', industry: 'Home and garden', summary: 'Calm pages for furniture and plants', look: { hue: 'green', icon: 'palette' }, picture: 'art:rooms',
           status: 'Changes requested',
-          versions: [{ version: '1.0.0', notes: 'First version', file: { name: 'fernbank-1.0.0.zip', size: 22.7 * MB }, sent: ago(11) }],
+          versions: [{ version: '1.0.0', notes: 'First version', file: { name: 'fernbank-1.0.0.zip', size: 22.7 * MB }, sent: ago(7) }],
           note: 'The text over the first picture is hard to read on a phone. Add a darker layer behind it, and give the picture slider a pause button.',
-        }, [11, 'Submitted', 'Version 1.0.0 sent in'], [8, 'In review', 'A person is trying it in a sandbox store'], [4, 'Changes requested', 'Maropost asked for changes']),
+        }, [7, 'Submitted', 'Version 1.0.0 sent in'], [6, 'In review', 'A person is trying it in a sandbox store'], [4, 'Changes requested', 'Maropost asked for changes']),
         theme({
           id: '501', name: 'Harrow', industry: 'Fashion and apparel', summary: 'Lookbooks, size help and quick filters', look: { hue: 'violet', icon: 'palette' }, picture: 'art:lookbook',
           status: 'Published', live: '2.1.0', stores: 148,
@@ -97,7 +97,7 @@ export function seedOffice(companyId: string, today: Date): CompanyOffice {
     case 'fennimoor': return {
       details: {
         legalName: 'Fennimoor Studio Ltd', website: 'https://fennimoor.example', email: 'studio@fennimoor.example', phone: '+44 20 7946 0117',
-        address: '12 Weavers Yard', city: 'Bristol BS1 4QD', country: 'United Kingdom', taxNumber: '', bankEnding: '7702',
+        address: '12 Weavers Yard', city: 'Bristol BS1 4QD', country: 'United Kingdom', taxNumber: 'GB 555 0117 42', bankEnding: '7702',
       },
       team: [
         person('m1', 'Rosalind Fenn', 'fennimoor.example', [], 760, 0, { admin: true }),
@@ -158,8 +158,11 @@ export function seedOffice(companyId: string, today: Date): CompanyOffice {
   }
 }
 
-const other = (companyId: string): CompanyDetails =>
-  ({ legalName: '', website: `https://${companyId}.example`, email: `hello@${companyId}.example`, phone: '', address: '', city: '', country: '', taxNumber: '', bankEnding: '' })
+/** The others are paid every month, so what a payout needs is there. One still owes its tax number, for App billing to say so. */
+const other = (companyId: string): CompanyDetails => ({
+  legalName: companyId, website: `https://${companyId}.example`, email: `hello@${companyId}.example`, phone: '',
+  address: '1 Sample Street', city: 'Toronto', country: 'Canada', taxNumber: companyId === 'paper-lantern' ? '' : '000 000 000', bankEnding: '0000',
+})
 
 /** Who asked to become a partner lately. */
 export function seedApplications(today: Date): PartnerApplication[] {

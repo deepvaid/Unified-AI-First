@@ -6,6 +6,7 @@ import { TRANSFER_MEANING, accountProblems, accountReady, canTransfer, cancelTra
 import { activityOf } from '../../src/partners/activity.ts'
 import { applicantCompany, applicantRecord, applicationProblems, blankApplication, newApplication } from '../../src/partners/applications.ts'
 import { statementsFor } from '../../src/partners/earnings.ts'
+import { termsOf } from '../../src/partners/rates.ts'
 import { helpAnswer, helpQuestions } from '../../src/partners/helper.ts'
 import { appFunnel } from '../../src/partners/maropost.ts'
 import { NEW_ROUTES, pageAt, pagesFor } from '../../src/partners/menu.ts'
@@ -74,11 +75,18 @@ test('a new version waits while the one before stays in the theme store', () => 
   const next = sendVersion(harrow, form({ version: '2.2.0', notes: 'Bigger pictures' }), DAY)
   assert.deepEqual([next.status, next.live, newest(next).version], ['Submitted', '2.1.0', '2.2.0'])
   assert.equal(canSendVersion(next), false)
-  const back = withdrawVersion(next, DAY)!
-  assert.deepEqual([back.status, back.live, newest(back).version], ['Published', '2.1.0', '2.1.0'])
-  assert.equal(withdrawVersion(newTheme('600', form(), DAY), DAY), null, 'the only version takes the theme with it')
   // The steps are the new version's: what happened to the old one is not counted.
   assert.equal(themeSteps(next, plain)[2]!.state, 'todo')
+})
+
+test('a version taken back leaves the theme as it was, and only an approved one goes into the store', () => {
+  const [harrow, quayside, fernbank] = [theme('Harrow'), theme('Quayside'), theme('Fernbank')]
+  const refused = sendThemeBack(quayside, 'Rejected', 'It copies another theme', DAY)
+  const sent = (one: PartnerTheme) => sendVersion(one, form({ version: '9.0.0', notes: 'New' }), DAY)
+  for (const one of [harrow, unpublishTheme(harrow, DAY), approveTheme(quayside, DAY), fernbank, refused]) assert.deepEqual(withdrawVersion(sent(one)), one, one.status)
+  for (const one of [fernbank, refused]) assert.equal(publishTheme(one, DAY), one, one.status)
+  assert.equal(sent(fernbank).note, fernbank.note, 'whoever tries the new one reads what was asked')
+  assert.equal(withdrawVersion(newTheme('600', form(), DAY)), null, 'the only version takes the theme with it')
 })
 
 test('sending a theme back needs a reason, and changes nothing in the store', () => {
@@ -132,7 +140,7 @@ test('every hand-over status has a meaning and a place in the steps', () => {
 
 test('a payout needs six things, and says which are missing', () => {
   assert.deepEqual(payoutGaps(quillmark().details), [])
-  assert.deepEqual(payoutGaps(seedRecord('fennimoor', TODAY).details), ['tax number'])
+  assert.deepEqual(payoutGaps({ ...quillmark().details, taxNumber: ' ' }), ['tax number'])
   assert.deepEqual(payoutGaps(seedRecord('dovetide', TODAY).details), ['address', 'city', 'tax number', 'bank account'])
   assert.deepEqual(Object.keys(detailsProblems({ ...quillmark().details, email: 'x', bankEnding: '123456' })), ['email', 'bankEnding'])
 })
@@ -151,6 +159,13 @@ test('a role offers only the pages a partner has', () => {
   assert.deepEqual(roleOpens(developer, company('quillmark')), ['Home', 'My apps', 'Themes', 'Sandbox accounts'])
   assert.match(roleProblems({ id: '', name: 'super ADMIN', can: ['team.view'] }, []).name!, /already/)
   assert.deepEqual(Object.keys(roleProblems({ id: '', name: '', can: [] }, [])), ['name', 'can'])
+})
+
+test("a role in today's portal leaves out what is new", () => {
+  const [developer, sales] = quillmark().roles
+  assert.deepEqual(roleOpens(developer!, company('quillmark'), true), ['Home', 'Themes', 'Sandbox accounts'])
+  assert.deepEqual(roleOpens(sales!, company('quillmark'), true), ['Home', 'Referrals', 'Activity'])
+  assert.deepEqual(areasFor(company('quillmark')).filter((area) => !areasFor(company('quillmark'), true).includes(area)).map((area) => area.label), ['My apps', 'Agency profile', 'Earnings and figures'])
 })
 
 test('a team keeps one super admin, and nobody is in it twice', () => {
@@ -248,7 +263,7 @@ test('the app funnel counts who got at least that far', () => {
 
 const context = (id: string) => {
   const record = seedRecord(id, TODAY)
-  return { company: company(id), record, statements: statementsFor(record.apps, record.referrals, TODAY), tasks: partnerTasks(record), now: TODAY, day: plain, money: (amount: number) => `$${Math.round(amount)}` }
+  return { company: company(id), record, statements: statementsFor(record, TODAY, () => termsOf(company(id))), tasks: partnerTasks(record), now: TODAY, day: plain, money: (amount: number) => `$${Math.round(amount)}` }
 }
 const said = (question: string, id = 'quillmark') => helpAnswer(question, context(id))
 
@@ -263,11 +278,11 @@ test('help names the record a question is about', () => {
 
 test('help answers from the partner’s own figures', () => {
   assert.match(said('When is my next payout?').text, /2027-01-15/)
-  assert.match(said('when do I get paid', 'fennimoor').text, /Still missing: tax number/)
+  assert.match(said('when do I get paid', 'dovetide').text, /Still missing: address, city, tax number, bank account/)
   assert.match(said('how much did I earn?').text, /from your apps and .* in commission/)
   assert.doesNotMatch(said('how much did I earn?', 'pennant-rye').text, /apps/)
   assert.match(said('What tier am I?').text, /Premier, tier 3 of 4/)
-  assert.match(said('what share does maropost keep').text, /Sample rates/)
+  assert.match(said('what share does maropost keep').text, /At Premier you earn 20%[\s\S]*You keep 85%[\s\S]*a proposal/)
   assert.match(said('What should I do next?').text, /Fitline Sizes needs changes/)
   assert.match(said('where do I sign', 'dovetide').text, /waits for your signature/)
 })
@@ -282,4 +297,10 @@ test('help hands over to a person when it does not know, and never answers with 
       assert.doesNotMatch(answer.text, /undefined|null|NaN/, `${id}: ${question}`)
     }
   }
+})
+
+test('an applicant never gets the ID of a partner that is there, whose name can be longer', () => {
+  const form = { ...blankApplication(), business: ' Quillmark ' }
+  assert.equal(newApplication(form, DAY).id, 'quillmark')
+  assert.equal(newApplication(form, DAY, ['quillmark', 'quillmark-2']).id, 'quillmark-3')
 })

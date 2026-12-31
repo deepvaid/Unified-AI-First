@@ -11,6 +11,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useNewForm, useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
@@ -65,6 +66,7 @@ const creating = ref(false)
 const tried = ref(false)
 const form = ref<AccountForm>(blankAccount())
 const problems = computed(() => (tried.value ? accountProblems(form.value, portal.accountNames) : {}))
+const { dirty } = useDrawerGuard(creating, () => form.value)
 function openForm() {
   form.value = { ...blankAccount(), country: portal.accounts[0]?.country ?? '' }
   tried.value = false
@@ -73,6 +75,7 @@ function openForm() {
 function create() {
   tried.value = true
   if (Object.keys(problems.value).length) return
+  tried.value = false
   portal.addAccount(form.value)
   creating.value = false
   toast.info(`${form.value.name.trim()} is being set up.`)
@@ -189,9 +192,9 @@ const canInviteAgain = (account: SandboxAccount) => account.transfer.status === 
       </template>
     </MpDrawerWrapper>
 
-    <MpDrawerWrapper v-model="creating" title="Create a sandbox account" subtitle="Everything in it works, but nothing is sold for real">
+    <MpDrawerWrapper v-model="creating" :guarded="dirty" title="Create a sandbox account" subtitle="Everything in it works, but nothing is sold for real">
       <v-text-field v-model="form.name" label="Name *" placeholder="Harbour Lane Books" hint="The merchant sees this name when you hand it over" persistent-hint :error-messages="problems.name" @keydown.enter="create" />
-      <v-select v-model="form.country" :items="COUNTRIES" label="Country *" placeholder="Choose" :error-messages="problems.country" />
+      <v-select :model-value="form.country || null" :items="COUNTRIES" label="Country *" placeholder="Choose" :error-messages="problems.country" @update:model-value="form.country = $event ?? ''" />
       <template #footer>
         <v-btn variant="text" class="text-none" @click="creating = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="create">Create account</v-btn>

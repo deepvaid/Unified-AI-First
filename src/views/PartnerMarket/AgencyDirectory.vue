@@ -8,10 +8,11 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterButton from '@/components/MpFilterButton.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import PartnerRating from '@/components/partners/PartnerRating.vue'
+import PartnerTierChip from '@/components/partners/PartnerTierChip.vue'
 import DirectoryFilters from './DirectoryFilters.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
 import type { AgencyQuery, AgencySort, DirectoryFilter } from '@/partners/directory'
-import { AGENCY_SORTS, DIRECTORY_FILTERS, findAgencies, fitsNeeds, listedAgencies, needsIn, noChoice } from '@/partners/directory'
+import { AGENCY_SORTS, DIRECTORY_FILTERS, TIER_NOTE, agencySorts, findAgencies, fitsNeeds, listedAgencies, needsIn, noChoice } from '@/partners/directory'
 import { pictureSrc } from '@/partners/appArt'
 import { ratingOf, slugOf } from '@/partners/model'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -70,7 +71,7 @@ const filtersOpen = ref(false)
           <span role="status">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}</span>
           <div class="d-flex align-center gap-2">
             <div class="directory__open"><MpFilterButton :count="chips.length" @click="filtersOpen = true" /></div>
-            <v-select :model-value="query.sort" :items="AGENCY_SORTS" aria-label="Sort agencies" class="pm-sort" hide-details @update:model-value="(sort: AgencySort) => ask({ sort })" />
+            <v-select :model-value="query.sort" :items="agencySorts(query.text)" aria-label="Sort agencies" class="pm-sort" hide-details @update:model-value="(sort: AgencySort) => ask({ sort })" />
           </div>
         </div>
         <div v-if="chips.length" class="d-flex flex-wrap align-center gap-2">
@@ -85,7 +86,9 @@ const filtersOpen = ref(false)
               <div class="agency-row__body">
                 <div class="agency-row__head">
                   <h2 class="agency-row__name">{{ company.name }}</h2>
-                  <v-chip size="small" variant="tonal" color="primary" prepend-icon="award">Tier: {{ company.tier }}</v-chip>
+                  <v-tooltip :text="TIER_NOTE" location="bottom">
+                    <template #activator="{ props }"><PartnerTierChip v-bind="props" :tier="company.tier" /></template>
+                  </v-tooltip>
                 </div>
                 <p class="mt-1 mb-0">{{ fields.summary }}</p>
                 <div class="agency-row__facts">
@@ -114,7 +117,7 @@ const filtersOpen = ref(false)
       </div>
     </div>
 
-    <MpDrawerWrapper v-model="filtersOpen" title="Filters" size="sm">
+    <MpDrawerWrapper v-model="filtersOpen" stays-on-route title="Filters" size="sm">
       <DirectoryFilters :all="network.agencies" :query="query" @choose="choose" />
       <template #footer>
         <v-btn v-if="chips.length" variant="text" class="text-none" @click="ask({ chosen: noChoice() })">Clear all</v-btn>

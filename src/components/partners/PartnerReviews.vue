@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import PartnerRating from './PartnerRating.vue'
 import type { PartnerReview } from '@/partners/model'
 import { ratingOf, ratingSplit } from '@/partners/model'
 import { needsReply } from '@/partners/tasks'
+import { useToast } from '@/composables/useToast'
 import { calendarDay } from '@/utils/displayDate'
 
 // The reviews customers left on an app or an agency: the average with how many gave each number of
@@ -18,21 +19,31 @@ const props = defineProps<{
   /** Shows the reviews without a way to answer: how a customer sees them. */
   readonly?: boolean
 }>()
-const emit = defineEmits<{ reply: [id: string, text: string] }>()
+const emit = defineEmits<{
+  reply: [id: string, text: string]
+  /** A reply is being written that is not sent yet: the page asks before it is left. */
+  typing: [on: boolean]
+}>()
 defineSlots<{
   /** Beside the average, or under the empty message: Write a review. */
   action?(): unknown
 }>()
 
+const toast = useToast()
 const rating = computed(() => ratingOf(props.reviews))
 const split = computed(() => ratingSplit(props.reviews))
-const ordered = computed(() => [...props.reviews].sort((a, b) =>
-  (props.readonly ? 0 : Number(needsReply(b)) - Number(needsReply(a))) || b.date.localeCompare(a.date)))
+const inOrder = (): string[] => [...props.reviews].sort((a, b) =>
+  (props.readonly ? 0 : Number(needsReply(b)) - Number(needsReply(a))) || b.date.localeCompare(a.date)).map((review) => review.id)
+/** Worked out when the reviews open and when one comes in: an answered one stays where it is. */
+const order = ref(inOrder())
+watch(() => props.reviews.map((review) => review.id).join(), () => { order.value = inOrder() })
+const ordered = computed(() => order.value.flatMap((id) => props.reviews.find((review) => review.id === id) ?? []))
 
 /** The review whose reply is being written, and its text. */
 const writing = ref<string | null>(null)
 const text = ref('')
 const root = ref<HTMLElement | null>(null)
+watch(() => writing.value !== null && text.value.trim() !== (props.reviews.find((review) => review.id === writing.value)?.reply?.text ?? ''), (on) => emit('typing', on))
 
 async function write(review: PartnerReview) {
   writing.value = review.id
@@ -44,10 +55,11 @@ async function write(review: PartnerReview) {
 async function close(id: string) {
   writing.value = null
   await nextTick()
-  root.value?.querySelector<HTMLElement>(`[data-reply="${id}"]`)?.focus()
+  root.value?.querySelector<HTMLElement>(`[data-reply="${id}"]`)?.focus({ preventScroll: true })
 }
 function send(id: string) {
   emit('reply', id, text.value)
+  toast.success(text.value.trim() ? 'Reply posted.' : 'Reply removed.')
   void close(id)
 }
 </script>

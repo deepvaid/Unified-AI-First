@@ -36,7 +36,7 @@ export interface PartnerTheme {
   versions: ThemeVersion[]
   /** The version stores can use, '' while there is none. */
   live: string
-  /** What Maropost asked for, or why it said no. */
+  /** What Maropost asked for, or why it said no. It stays while a newer version waits, for whoever reads that one. */
   note: string
   /** Newest first. */
   events: ThemeEvent[]
@@ -127,14 +127,15 @@ export const canSendVersion = (theme: PartnerTheme): boolean => theme.status !==
 
 export const sendVersion = (theme: PartnerTheme, form: ThemeForm, today: string): PartnerTheme =>
   canSendVersion(theme)
-    ? { ...moved(theme, 'Submitted', today, `Version ${form.version.trim()} sent in`), versions: [versionOf(form, today), ...theme.versions], note: '' }
+    ? { ...moved(theme, 'Submitted', today, `Version ${form.version.trim()} sent in`), versions: [versionOf(form, today), ...theme.versions] }
     : theme
 
-/** Takes a version back before anybody reads it: null when it was the only one, as then nothing is left. */
-export function withdrawVersion(theme: PartnerTheme, today: string): PartnerTheme | null {
+/** Takes a version back before anybody reads it: the theme is as it was before that one was sent. Null when it was the only one, as then nothing is left. */
+export function withdrawVersion(theme: PartnerTheme): PartnerTheme | null {
   if (theme.status !== 'Submitted') return theme
   const versions = theme.versions.slice(1)
-  return versions.length ? { ...moved(theme, theme.live ? 'Published' : 'Unpublished', today, `Version ${newest(theme).version} taken back`), versions } : null
+  const events = theme.events.slice(1)
+  return versions.length ? { ...theme, status: events[0]!.status, versions, events } : null
 }
 
 export const publishTheme = (theme: PartnerTheme, today: string): PartnerTheme =>

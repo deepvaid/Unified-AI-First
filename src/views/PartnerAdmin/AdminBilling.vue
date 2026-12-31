@@ -9,7 +9,9 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { RATES_NOTE, monthsTo, sumOf } from '@/partners/earnings'
+import { monthsTo, sumOf } from '@/partners/earnings'
+import { payoutGaps } from '@/partners/office'
+import { RATES_NOTE } from '@/partners/rates'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { calendarDay } from '@/utils/displayDate'
@@ -21,7 +23,9 @@ const network = usePartnerNetwork()
 
 const months = monthsTo(network.now).reverse()
 const month = ref(months[0]!.key)
-const rows = computed(() => admin.accounts.map(({ company, statements }) => ({ id: company.id, company, ...statements.find((one) => one.month.key === month.value)! }))
+/** What keeps a partner's coming payout back. The months before are sent. */
+const held = (id: string): string => (month.value === months[0]!.key ? payoutGaps(network.recordOf(id).details).join(', ') : '')
+const rows = computed(() => admin.accounts.map(({ company, statements }) => ({ id: company.id, company, held: held(company.id), ...statements.find((one) => one.month.key === month.value)! }))
   .filter((row) => row.total > 0).sort((a, b) => b.total - a.total))
 const sum = (part: Parameters<typeof sumOf>[1]) => sumOf(rows.value, part)
 const first = computed(() => rows.value[0])
@@ -50,8 +54,8 @@ function download() {
 const figures = computed(() => [
   { label: 'Stores paid for apps', icon: 'receipt', value: formatCurrency(sum('sales')) },
   { label: 'Our share', icon: 'piggy-bank', value: formatCurrency(sum('maropostShare')) },
-  { label: 'App partners’ part', icon: 'blocks', value: formatCurrency(sum('apps')) },
   { label: 'Commission', icon: 'handshake', value: formatCurrency(sum('commission')), subStat: 'On referred customers' },
+  { label: 'To pay out', icon: 'landmark', value: formatCurrency(sum('total')), subStat: first.value ? `On ${calendarDay(first.value.paidOn)}` : undefined },
 ])
 </script>
 
@@ -80,7 +84,10 @@ const figures = computed(() => [
         <template #item.partner="{ item }">
           <div class="d-flex align-center gap-3">
             <PartnerMark :look="item.company.look" size="sm" />
-            <span class="font-weight-medium">{{ item.company.name }}</span>
+            <div>
+              <span class="font-weight-medium">{{ item.company.name }}</span>
+              <div v-if="item.held" class="is-late text-caption">On hold: no {{ item.held }}</div>
+            </div>
           </div>
         </template>
         <template v-for="key in MONEY" :key="key" #[`item.${key}`]="{ item }">

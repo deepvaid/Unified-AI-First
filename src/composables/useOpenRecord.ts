@@ -26,7 +26,8 @@ export function useOpenRecord<T>(find: (id: string) => T | undefined) {
   const drawer = computed({
     get: () => !!record.value,
     set: (on) => {
-      if (on) return
+      // Closed by a new address that names another record, or a form: that one is on its way.
+      if (on || route.query.open !== id.value) return
       id.value = ''
       const { open: _open, ...rest } = route.query
       void router.replace({ query: rest })
@@ -36,17 +37,21 @@ export function useOpenRecord<T>(find: (id: string) => T | undefined) {
 }
 
 /**
- * The form a page opens when its address asks for it (`?new=1`: the "+" menu, the search, a step on Home). The address
- * becomes the page's own again first: a drawer closes itself on that change, and a reload should not open the form twice.
+ * What an address asks a page to do once. The address becomes the page's own again first: a drawer closes itself on
+ * that change, a reload should not do it twice, and the same link can then ask again.
  */
-export function useNewForm(start: () => void) {
+function useAskedOnce(key: string, act: (value: string) => void) {
   const route = useRoute()
   const router = useRouter()
-  watch(() => route.query.new, async (asked) => {
+  watch(() => route.query[key], async (asked) => {
     if (!asked) return
-    const { new: _new, ...query } = route.query
+    const { [key]: _asked, ...query } = route.query
     await router.replace({ query })
     await nextTick()
-    start()
+    act(String(asked))
   }, { immediate: true })
 }
+/** The form a page opens for `?new=1`: from the search, a step on Home or the help chat. */
+export const useNewForm = (start: () => void) => useAskedOnce('new', start)
+/** The one record a list shows for `?find=`: from the search. */
+export const useFindInList = (show: (name: string) => void) => useAskedOnce('find', show)

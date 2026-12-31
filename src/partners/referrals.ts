@@ -80,7 +80,16 @@ export function leadProblems(form: LeadForm): Partial<Record<keyof LeadForm, str
 export const blankReferral = (): ReferralForm => ({ company: '', website: '', contact: '', email: '', products: [], note: '' })
 
 export const isOpen = (referral: Referral): boolean => referral.stage === 'Submitted' || referral.stage === 'In talks'
+/** Customers a partner brought before this portal: how many are still with Maropost, and what they pay a month together. */
+export interface Earlier {
+  customers: number
+  monthly: number
+}
+
 export const isCustomer = (referral: Referral): boolean => referral.stage === 'Won' || referral.stage === 'Live'
+/** The customers a partner brought that are with Maropost now: an agency's tier follows them. */
+export const activeCustomers = ({ referrals, earlier }: { referrals: readonly Referral[]; earlier?: Earlier }): number =>
+  referrals.filter(isCustomer).length + (earlier?.customers ?? 0)
 
 /** The day it reached the stage it is at. */
 export const stageDate = (referral: Referral): string => referral.dates[referral.stage] ?? ''
@@ -106,7 +115,7 @@ export function referralProblems(form: ReferralForm, referrals: readonly Referra
 
 /** A visitor's answers as a referral of the partner whose link they followed. */
 export const leadToReferral = (id: string, form: LeadForm, via: string, today: string): Referral => ({
-  ...newReferral(id, { company: form.company, website: form.website, contact: form.name, email: form.email, products: [], note: [form.size, form.needs.trim(), form.phone.trim()].filter(Boolean).join('. ') }, today),
+  ...newReferral(id, { company: form.company, website: form.website, contact: form.name, email: form.email, products: [], note: [form.size, form.needs, form.phone].map((part) => part.trim().replace(/\.$/, '')).filter(Boolean).join('. ') }, today),
   via,
 })
 

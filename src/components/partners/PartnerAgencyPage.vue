@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import PartnerMark from './PartnerMark.vue'
 import PartnerRating from './PartnerRating.vue'
 import PartnerReviews from './PartnerReviews.vue'
+import PartnerTierChip from './PartnerTierChip.vue'
+import { TIER_NOTE } from '@/partners/directory'
 import type { PartnerCompany, PartnerReview } from '@/partners/model'
 import { ratingOf, siteHost } from '@/partners/model'
 import type { ProfileFields } from '@/partners/profile'
@@ -47,7 +49,9 @@ const website = computed(() => siteHost(props.fields.website))
       <div class="partner-agency__who">
         <div class="d-flex flex-wrap align-center gap-2">
           <component :is="`h${headingLevel}`" class="partner-agency__name">{{ company.name }}</component>
-          <v-chip size="small" variant="tonal" color="primary" prepend-icon="award">Tier: {{ company.tier }}</v-chip>
+          <v-tooltip :text="TIER_NOTE" location="bottom">
+            <template #activator="{ props: tip }"><PartnerTierChip v-bind="tip" :tier="company.tier" /></template>
+          </v-tooltip>
         </div>
         <p class="mb-0 mt-1">{{ fields.summary || 'Your one-line summary shows here.' }}</p>
         <div class="partner-agency__meta">
@@ -90,8 +94,8 @@ const website = computed(() => siteHost(props.fields.website))
       </div>
       <aside class="partner-agency__side" aria-label="Contact and facts">
         <dl class="partner-agency__facts">
-          <div v-if="fields.email"><dt>Email</dt><dd>{{ fields.email }}</dd></div>
-          <div v-if="fields.phone"><dt>Phone</dt><dd>{{ fields.phone }}</dd></div>
+          <div v-if="fields.email"><dt>Email</dt><dd><a :href="`mailto:${fields.email}`" class="mp-link">{{ fields.email }}</a></dd></div>
+          <div v-if="fields.phone"><dt>Phone</dt><dd><a :href="`tel:${fields.phone.replace(/[^+\d]/g, '')}`" class="mp-link">{{ fields.phone }}</a></dd></div>
           <div v-if="website"><dt>Website</dt><dd>{{ website }}</dd></div>
           <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.values.join(', ') }}</dd></div>
         </dl>

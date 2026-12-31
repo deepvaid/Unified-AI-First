@@ -18,7 +18,7 @@ const meta = {
         component: `
 ## Overview
 The link a partner shares: whoever fills in the form behind it counts as the partner's referral. A link of its own for each
-campaign shows which of them brings customers.
+campaign shows which of them brings referrals.
 `,
       },
     },

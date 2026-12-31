@@ -32,6 +32,8 @@ export interface PartnerApplication extends ApplicationForm {
   status: ApplicationStatus
   /** Why it was not accepted: the applicant reads it. */
   note: string
+  /** The day Maropost answered, as yyyy-mm-dd. */
+  answered?: string
 }
 
 export const REGIONS = ['North America', 'Europe', 'Asia Pacific']
@@ -44,6 +46,9 @@ export const TYPE_MEANING: Record<PartnerType, string> = {
   agency: 'Build and look after stores for your clients',
   app: 'Make apps and themes that stores can use',
 }
+
+/** The terms an applicant accepts. */
+export const PARTNER_TERMS = 'https://maropost.com/legal/maropost-partner-agreement'
 
 export const blankApplication = (): ApplicationForm =>
   ({ types: [], regions: [], industries: [], name: '', email: '', business: '', country: '', address: '', city: '', phone: '', website: '', terms: false })
@@ -65,8 +70,13 @@ export function applicationProblems(form: ApplicationForm, taken: readonly strin
   }
 }
 
-export const newApplication = (form: ApplicationForm, today: string): PartnerApplication =>
-  ({ ...form, business: form.business.trim(), name: form.name.trim(), email: form.email.trim(), id: slugOf(form.business), applied: today, status: 'Waiting', note: '' })
+/** `taken` are the IDs in use. One can be shorter than its company's name, so a new name can still meet it. */
+export function newApplication(form: ApplicationForm, today: string, taken: readonly string[] = []): PartnerApplication {
+  const slug = slugOf(form.business)
+  let id = slug
+  for (let count = 2; taken.includes(id); count++) id = `${slug}-${count}`
+  return { ...form, business: form.business.trim(), name: form.name.trim(), email: form.email.trim(), id, applied: today, status: 'Waiting', note: '' }
+}
 
 const HUES: TagColor[] = ['sky', 'green', 'violet', 'orange', 'blue', 'amber', 'red', 'slate']
 const initials = (name: string): string => name.split(/\s+/).filter((word) => /^[\p{L}\d]/u.test(word)).slice(0, 2).map((word) => word[0]!.toUpperCase()).join('')
@@ -82,7 +92,7 @@ export const applicantCompany = (application: PartnerApplication): PartnerCompan
 })
 
 /** What an approved applicant finds: its own details, itself as the first super admin, and an agreement to sign. */
-export const applicantRecord = (application: PartnerApplication): CompanyRecord => ({
+export const applicantRecord = (application: PartnerApplication, joined = application.answered ?? application.applied): CompanyRecord => ({
   apps: [],
   profile: application.types.includes('agency') ? newProfile() : null,
   referrals: [],
@@ -93,8 +103,8 @@ export const applicantRecord = (application: PartnerApplication): CompanyRecord 
     legalName: application.business, website: application.website, email: application.email, phone: application.phone, address: application.address, city: application.city, country: application.country,
     taxNumber: '', bankEnding: '',
   },
-  team: [{ id: 'm1', name: application.name, email: application.email, admin: true, roles: [], status: 'Active', since: application.applied, seen: application.applied }],
+  team: [{ id: 'm1', name: application.name, email: application.email, admin: true, roles: [], status: 'Active', since: joined, seen: joined }],
   roles: [],
   documents: [],
-  agreement: [{ version: 1, issued: application.applied, signedOn: '', signedBy: '' }],
+  agreement: [{ version: 1, issued: joined, signedOn: '', signedBy: '' }],
 })

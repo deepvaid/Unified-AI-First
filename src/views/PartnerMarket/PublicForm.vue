@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The frame of a form anybody can fill in: Maropost's name, one card, and what happens next once it is sent.
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
+import { useKeepClickedField } from '@/composables/useKeepClickedField'
 
 defineProps<{
   title: string
@@ -8,12 +9,14 @@ defineProps<{
   /** Set once the form is sent: the card says so in place of the fields. */
   done?: { title: string; text: string } | null
 }>()
+
+useKeepClickedField()
 </script>
 
 <template>
   <div class="public-form">
     <header class="public-form__bar"><span class="public-form__logo" role="img" aria-label="Maropost" v-html="maropostLogo" /></header>
-    <main class="public-form__main">
+    <div id="portal-page" tabindex="-1" class="public-form__main">
       <v-card flat border rounded="lg" class="mp-card-inset--spacious mp-card-inset">
         <div v-if="done" class="public-form__done" role="status">
           <v-icon size="40" color="success" aria-hidden="true">circle-check</v-icon>
@@ -27,8 +30,8 @@ defineProps<{
           <slot />
         </template>
       </v-card>
-      <p class="public-form__foot"><slot name="foot" /></p>
-    </main>
+      <p v-if="!done" class="public-form__foot"><slot name="foot" /></p>
+    </div>
   </div>
 </template>
 

@@ -55,12 +55,42 @@ export function findApps(all: readonly MadeApp[], query: AppQuery): MadeApp[] {
     .sort((a, b) => ORDER[query.sort](a, b) || a.app.name.localeCompare(b.app.name))
 }
 
+const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean)
+/** Words of a sentence that say nothing about an app. */
+const LITTLE = /^(.{1,2}|the|and|for|with|that|this|our|your|let|lets|can|how|get|want|need|apps?)$/
+
+/**
+ * The three apps that come closest to a search no app has every word of, among those the filters leave. A word
+ * counts when one of the app's own starts with it: twice in its name or its one line, once in the rest.
+ */
+export function closestApps(all: readonly MadeApp[], query: AppQuery): MadeApp[] {
+  if (findApps(all, { ...everyApp(), text: query.text }).length) return []
+  const asked = wordsOf(query.text).filter((word) => !LITTLE.test(word))
+  const score = ({ app }: MadeApp): number => {
+    const first = wordsOf(`${app.name} ${app.summary}`)
+    const rest = wordsOf([app.category, app.description, ...app.features].join(' '))
+    return asked.reduce((total, word) => {
+      const has = (words: string[]) => words.some((one) => one.startsWith(word))
+      return total + (has(first) ? 2 : has(rest) ? 1 : 0)
+    }, 0)
+  }
+  return findApps(all, { ...query, text: '' })
+    .map((made) => ({ made, points: score(made) }))
+    .filter(({ points }) => points)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 3)
+    .map(({ made }) => made)
+}
+
 /** The categories that have an app, with how many. */
 export function storeCategories(all: readonly MadeApp[]): { name: string; count: number }[] {
   const counts = new Map<string, number>()
   for (const { app } of inAppStore(all)) counts.set(app.category, (counts.get(app.category) ?? 0) + 1)
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** An address as a store reads it: without what comes before the site's name. */
+export const bareAddress = (url: string): string => url.replace(/^https?:\/\/(www\.)?/, '')
 
 export const appAt = (all: readonly MadeApp[], slug: string): MadeApp | undefined => inAppStore(all).find(({ app }) => appSlug(app) === slug)
 

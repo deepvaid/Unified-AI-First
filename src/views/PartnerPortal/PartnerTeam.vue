@@ -9,6 +9,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useNewForm } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
@@ -26,12 +27,12 @@ const office = usePartnerOffice()
 const HEADERS = [
   { title: 'Person', key: 'name', minWidth: '220px' },
   { title: 'Role', key: 'role', hideBelow: 'sm' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Joined', key: 'since', hideBelow: 'md' as const },
   { title: 'Last here', key: 'seen', hideBelow: 'lg' as const },
   { title: '', key: 'actions', sortable: false, align: 'end' as const, width: '56px' },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
 const rows = computed(() => office.team.map((member) => ({ ...member, member, role: rolesText(member, office.roles) })))
 const shown = computed(() => matchingRows(rows.value, [...HEADERS, { key: 'email' }], search.value))
@@ -43,6 +44,7 @@ const form = ref<MemberForm>(blankMember())
 const tried = ref(false)
 const problems = computed(() => (tried.value ? memberProblems(form.value, office.team.filter((one) => one.id !== editing.value?.id)) : {}))
 const lastAdmin = computed(() => !!editing.value && isLastAdmin(office.team, editing.value.id))
+const { dirty } = useDrawerGuard(drawer, () => form.value)
 function openForm(member: TeamMember | null) {
   editing.value = member
   form.value = member ? { name: member.name, email: member.email, admin: member.admin, roles: [...member.roles] } : { ...blankMember(), admin: !office.roles.length }
@@ -53,6 +55,7 @@ useNewForm(() => openForm(null))
 function save() {
   tried.value = true
   if (Object.keys(problems.value).length) return
+  tried.value = false
   if (editing.value) office.setAccess(editing.value.id, form.value.admin, form.value.roles)
   else office.invite(form.value)
   toast.success(editing.value ? `${form.value.name} has new access.` : `Invitation sent to ${form.value.email.trim()}.`)
@@ -74,7 +77,7 @@ function ask(member: TeamMember) {
 function remove() {
   if (!leaving.value) return
   office.removeMember(leaving.value.id)
-  toast.success(`${leaving.value.name} can no longer sign in here.`)
+  toast.success(leaving.value.status === 'Invited' ? `The invitation to ${leaving.value.name} is cancelled.` : `${leaving.value.name} can no longer sign in here.`)
 }
 </script>
 
@@ -92,6 +95,7 @@ function remove() {
         <template #item.name="{ item }">
           <div class="font-weight-medium">{{ item.name }}</div>
           <div class="text-caption text-medium-emphasis">{{ item.email }}</div>
+          <MpStatusChip v-if="!isVisible('status')" :status="item.status" type="partner" size="sm" class="mt-1" />
         </template>
         <template #item.status="{ item }"><MpStatusChip :status="item.status" type="partner" size="sm" /></template>
         <template #item.since="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ item.status === 'Invited' ? `Invited ${calendarDay(item.since)}` : calendarDay(item.since) }}</span></template>
@@ -108,7 +112,7 @@ function remove() {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :title="editing ? `What ${editing.name} can do` : 'Invite someone'" :subtitle="editing ? editing.email : 'They get an email with a link to sign in'">
+    <MpDrawerWrapper v-model="drawer" :guarded="dirty" :title="editing ? `What ${editing.name} can do` : 'Invite someone'" :subtitle="editing ? editing.email : 'They get an email with a link to sign in'">
       <template v-if="!editing">
         <v-text-field v-model="form.name" label="Name *" placeholder="Maya Osei" :error-messages="problems.name" />
         <v-text-field v-model="form.email" type="email" label="Work email *" placeholder="maya@studio.com" :error-messages="problems.email" />
@@ -117,7 +121,7 @@ function remove() {
       <MpFormField v-if="!form.admin" label="Roles" required :error="problems.roles">
         <template #default="{ labelId, descriptionId }">
           <div role="group" :aria-labelledby="labelId" :aria-describedby="descriptionId">
-            <v-checkbox v-for="role in office.roles" :key="role.id" :model-value="form.roles.includes(role.id)" :label="role.name" :messages="role.description" class="ms-n2" @update:model-value="(on) => setRole(role.id, !!on)" />
+            <v-checkbox v-for="role in office.roles" :key="role.id" :model-value="form.roles.includes(role.id)" :label="role.name" :messages="role.description" class="ms-n2 team-role" @update:model-value="(on) => setRole(role.id, !!on)" />
             <p v-if="!office.roles.length" class="text-body-2 text-medium-emphasis mb-0">There are no roles yet. <RouterLink :to="{ name: 'PartnerSettings', query: { tab: 'roles' } }" class="mp-link">Make one in Settings</RouterLink>.</p>
           </div>
         </template>
@@ -139,3 +143,10 @@ function remove() {
     />
   </div>
 </template>
+
+<style scoped>
+/* What a role is for starts under its name, past the box. */
+.team-role :deep(.v-input__details) {
+  padding-inline-start: 36px;
+}
+</style>

@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useToast } from '@/composables/useToast'
 import { typesText } from '@/partners/model'
 import type { CompanyDetails } from '@/partners/office'
@@ -22,6 +23,7 @@ const drawer = ref(false)
 const form = ref<CompanyDetails>({ ...office.details })
 const tried = ref(false)
 const problems = computed(() => (tried.value ? detailsProblems(form.value) : {}))
+const { dirty } = useDrawerGuard(drawer, () => form.value)
 function edit() {
   form.value = { ...office.details }
   tried.value = false
@@ -62,10 +64,10 @@ function save() {
         <div><dt>Partner type</dt><dd>{{ typesText(portal.company) }}</dd></div>
         <div v-if="!portal.todayOnly"><dt>Tier</dt><dd>{{ portal.company.tier }}</dd></div>
       </dl>
-      <p class="text-caption text-medium-emphasis mt-4 mb-0">Maropost sets the partner type{{ portal.todayOnly ? '' : ' and the tier' }}. Ask your partner manager to change {{ portal.todayOnly ? 'it' : 'them' }}.</p>
+      <p class="text-caption text-medium-emphasis mt-4 mb-0">Maropost sets the partner type{{ portal.todayOnly ? '' : ' and the tier' }}. Ask the partner team to change {{ portal.todayOnly ? 'it' : 'them' }}.</p>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" title="Company details">
+    <MpDrawerWrapper v-model="drawer" :guarded="dirty" title="Company details">
       <MpFormGrid>
         <v-text-field v-model="form.legalName" label="Legal name *" placeholder="Harbour Studio Ltd" :error-messages="problems.legalName" />
         <v-text-field v-model="form.website" label="Website *" placeholder="harbourstudio.com" :error-messages="problems.website" />

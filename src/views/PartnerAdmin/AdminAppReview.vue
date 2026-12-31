@@ -34,16 +34,20 @@ const made = computed(() => {
 const app = computed(() => made.value?.app)
 const company = computed(() => made.value?.company)
 
+/** What a person has to see comes first. */
 const checks = computed(() => {
   const one = app.value
-  return one ? agentChecks(one).map((check) => ({ ...check, state: checkState(one, check) })) : []
+  return one ? agentChecks(one).map((check) => ({ ...check, state: checkState(one, check) })).sort((a, b) => Number(b.result === 'person') - Number(a.result === 'person')) : []
 })
 const passed = computed(() => checks.value.filter((check) => check.state === 'passed').length)
 const testing = computed(() => app.value?.status === 'In review')
 const left = computed(() => checks.value.filter((check) => check.state === 'waiting').length)
-const steps = computed(() => (app.value ? appSteps(app.value, calendarDay) : []))
+const steps = computed(() => (app.value ? appSteps(app.value, calendarDay, 'maropost') : []))
 const openToChanges = computed(() => app.value?.status === 'Submitted' || testing.value)
 
+/** After a decision made here: on to the next that waits. */
+const decided = ref(false)
+const next = computed(() => admin.nextAfter('apps', app.value?.id ?? ''))
 function begin() {
   if (!app.value) return
   admin.beginTesting(app.value.id)
@@ -52,6 +56,7 @@ function begin() {
 function approve() {
   if (!app.value) return
   admin.approve(app.value.id)
+  decided.value = true
   toast.success(`${app.value.name} is approved. ${company.value?.name} chooses when it goes live.`)
 }
 
@@ -71,6 +76,7 @@ function ask() {
   if (!app.value) return
   admin.requestChanges(app.value.id, texts.value)
   asking.value = false
+  decided.value = true
   toast.success(`Sent to ${company.value?.name}.`)
 }
 </script>
@@ -81,18 +87,30 @@ function ask() {
   </v-card>
 
   <div v-else class="d-flex flex-column gap-5">
-    <MpPageHeader :title="app.name" :subtitle="`${company.name} · Sent ${calendarDay(reviewStart(app, network.today()))}`" :back-to="{ name: 'PartnerAdminApps' }">
+    <MpPageHeader :title="app.name" :subtitle="[company.name, `Sent ${calendarDay(reviewStart(app, network.today()))}`, admin.lateText('apps', app.id)].filter(Boolean).join(' · ')" :back-to="{ name: 'PartnerAdminApps' }">
       <template #title-append><MpStatusChip :status="app.status" type="partner" /></template>
       <template #actions>
         <v-btn v-if="openToChanges" variant="outlined" class="text-none" @click="asking = true">Ask for changes</v-btn>
         <v-btn v-if="app.status === 'Submitted'" color="primary" variant="flat" class="text-none" @click="begin">Start testing</v-btn>
         <v-btn v-if="testing" color="primary" variant="flat" prepend-icon="check" class="text-none" :disabled="!canApprove(app)" @click="approve">Approve</v-btn>
         <v-btn v-if="app.status === 'Live'" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }">See it in the app store</v-btn>
+        <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :to="{ name: 'PartnerAdminApp', params: { appId: next.id } }">Next: {{ next.name }}</v-btn>
+        <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminApps' }">Back to apps</v-btn>
       </template>
     </MpPageHeader>
 
     <div class="pp-split">
       <div class="pp-split__main">
+        <v-card v-if="app.requests.length" flat border rounded="lg" class="mp-card-inset">
+          <h2 class="mp-section-title mb-2">What we asked for</h2>
+          <ul class="pp-history">
+            <li v-for="request in app.requests" :key="request.id">
+              <span>{{ request.text }}</span>
+              <span class="text-caption text-medium-emphasis text-no-wrap">{{ request.done ? 'Done' : 'Not yet' }}</span>
+            </li>
+          </ul>
+        </v-card>
+
         <v-card flat border rounded="lg" class="mp-card-inset">
           <h2 class="mp-section-title">What the review agent found</h2>
           <p class="text-body-2 text-medium-emphasis mt-1 mb-0">
@@ -117,16 +135,6 @@ function ask() {
                 <div class="text-medium-emphasis">{{ check.detail }}</div>
               </div>
               <span class="text-caption text-medium-emphasis">{{ check.state === 'passed' ? 'Passed' : check.state === 'seen' ? 'Tested' : 'For a person' }}</span>
-            </li>
-          </ul>
-        </v-card>
-
-        <v-card v-if="app.status === 'Changes requested'" flat border rounded="lg" class="mp-card-inset">
-          <h2 class="mp-section-title mb-2">What we asked for</h2>
-          <ul class="pp-history">
-            <li v-for="request in app.requests" :key="request.id">
-              <span>{{ request.text }}</span>
-              <span class="text-caption text-medium-emphasis text-no-wrap">{{ request.done ? 'Done' : 'Not yet' }}</span>
             </li>
           </ul>
         </v-card>
@@ -171,7 +179,7 @@ function ask() {
       </div>
     </div>
 
-    <MpDialog v-model="asking" :title="`Ask ${company.name} for changes`" :subtitle="`${app.name} goes back to them until every one is done`">
+    <MpDialog v-model="asking" :persistent="!!texts.length" :title="`Ask ${company.name} for changes`" :subtitle="`${app.name} goes back to them until every one is done`">
       <div v-if="suggestions.length">
         <h3 class="mp-section-title mb-1">Suggested by the review agent</h3>
         <v-checkbox v-for="text in suggestions" :key="text" v-model="picked" :value="text" :label="text" hide-details class="review-suggestion ms-n2" />

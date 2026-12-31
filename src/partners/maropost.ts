@@ -27,8 +27,24 @@ const median = (values: number[]): number | null => {
   return sorted.length % 2 ? sorted[middle]! : Math.round((sorted[middle - 1]! + sorted[middle]!) / 2)
 }
 
-/** Something that waits for Maropost this many days is late. */
+/** Something that waits for Maropost this many days is late. An app and a theme have a clock of their own, by their partner's tier: `reviewDays`. */
 export const LATE_AFTER = 7
+
+/* ── What waits ── */
+
+export interface Wait {
+  id: string
+  /** What waits, by name. */
+  name: string
+  days: number
+  late: boolean
+}
+/** What waits for Maropost, the longest overdue first. Each can have a clock of its own (`most` days). */
+export const waitsOf = (all: readonly { id: string; name: string; since: string; most?: number }[], today: string): Wait[] =>
+  all.map(({ id, name, since, most = LATE_AFTER }) => { const days = daysBetween(since, today); return { id, name, days, over: days - most } })
+    .sort((a, b) => b.over - a.over || b.days - a.days)
+    .map(({ over, ...wait }) => ({ ...wait, late: over >= 0 }))
+export const daysText = (days: number): string => (days ? `${days} ${days === 1 ? 'day' : 'days'}` : 'today')
 
 /* ── Apps ── */
 
@@ -114,13 +130,12 @@ const reviewSpan = (app: PartnerApp): { sent: string; approved: string } | null 
   return sent.length && approved ? { sent: sent[sent.length - 1]!.date, approved: approved.date } : null
 }
 
-export function reviewFigures(all: readonly MadeApp[], today: string): { withUs: number; longest: number; approved: number; daysToApprove: number | null } {
+export function reviewFigures(all: readonly MadeApp[], today: string): { withUs: number; longest: number; daysToApprove: number | null } {
   const withUs = all.filter(({ app }) => app.status === 'Submitted' || app.status === 'In review')
   const spans = all.map(({ app }) => reviewSpan(app)).filter((span) => span !== null)
   return {
     withUs: withUs.length,
     longest: Math.max(0, ...withUs.map(({ app }) => daysBetween(reviewStart(app, today), today))),
-    approved: spans.filter((span) => daysBetween(span.approved, today) <= 90).length,
     daysToApprove: median(spans.map((span) => daysBetween(span.sent, span.approved))),
   }
 }
@@ -204,10 +219,14 @@ export const setHidden = (profile: AgencyProfile, hidden: boolean, today: string
     ? { ...profile, hidden, events: [{ date: today, status: hidden ? 'Unpublished' : 'Published', note: hidden ? 'Taken out of the directory' : 'Back in the directory' }, ...profile.events] }
     : profile
 
-/** The order Maropost works through profiles in: the ones waiting for a decision, then the rest by name. */
+/** The day the agency last sent it: Maropost can take one out of the directory while a new version waits. */
+export const sentOn = (profile: AgencyProfile): string | undefined => profile.events.find((event) => event.status === 'Pending approval')?.date
+
+/** The order Maropost works through profiles in: the ones waiting for a decision, the oldest first, then the rest by name. */
 export function profileQueue<T extends { company: PartnerCompany; profile: AgencyProfile }>(all: readonly T[]): T[] {
   const rank = ({ profile }: T) => (profile.status === 'Pending approval' ? 0 : profile.status === 'Changes requested' ? 1 : inDirectory(profile) ? 2 : 3)
-  return [...all].sort((a, b) => rank(a) - rank(b) || a.company.name.localeCompare(b.company.name))
+  const sent = ({ profile }: T) => (profile.status === 'Pending approval' ? sentOn(profile) ?? '' : '')
+  return [...all].sort((a, b) => rank(a) - rank(b) || sent(a).localeCompare(sent(b)) || a.company.name.localeCompare(b.company.name))
 }
 
 /* ── Customer submissions ── */

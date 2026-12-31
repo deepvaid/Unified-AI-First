@@ -7,7 +7,7 @@ import type { AppEvent, PartnerApp } from './apps.ts'
 import type { PartnerReview } from './model.ts'
 import type { AgreementVersion, CompanyDetails, PartnerDocument, PartnerRole, TeamMember } from './office.ts'
 import type { AgencyProfile, ProfileFields } from './profile.ts'
-import type { Campaign, Referral, ReferralStage } from './referrals.ts'
+import type { Campaign, Earlier, Referral, ReferralStage } from './referrals.ts'
 import type { PartnerTheme } from './themes.ts'
 
 /** What a partner does with Maropost. */
@@ -16,6 +16,8 @@ export interface CompanyWork {
   /** Null for a company that is not an agency. */
   profile: AgencyProfile | null
   referrals: Referral[]
+  /** The customers it brought before this portal; absent when there are none. */
+  earlier?: Earlier
 }
 
 /** Its own company, and what it builds in. */

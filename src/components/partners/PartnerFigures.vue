@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
 export interface Figure {
   label: string
   value: string | number
@@ -7,10 +9,13 @@ export interface Figure {
   trend?: string
   trendPositive?: boolean
   subStat?: string
+  /** Where the figure is explained: its card is a link then, on a phone its name. */
+  to?: RouteLocationRaw
 }
 </script>
 
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 
@@ -25,13 +30,15 @@ const { xs } = useDisplay()
   <v-card v-if="xs" flat border rounded="lg" class="mp-card-inset">
     <dl class="partner-figures-list">
       <div v-for="figure in figures" :key="figure.label">
-        <dt>{{ figure.label }}<span v-if="figure.period || figure.subStat" class="partner-figures-list__more">{{ figure.period ?? figure.subStat }}</span></dt>
+        <dt><RouterLink v-if="figure.to" :to="figure.to" class="mp-link">{{ figure.label }}</RouterLink><template v-else>{{ figure.label }}</template><span v-if="figure.period || figure.subStat" class="partner-figures-list__more">{{ figure.period ?? figure.subStat }}</span></dt>
         <dd>{{ figure.value }}<span v-if="figure.trend" class="partner-figures-list__more" :class="figure.trendPositive ? 'is-up' : 'is-down'">{{ figure.trend }}</span></dd>
       </div>
     </dl>
   </v-card>
   <div v-else class="partner-figures">
-    <MpKpiCard v-for="figure in figures" :key="figure.label" :label="figure.label" :value="figure.value" :icon="figure.icon" :period="figure.period" :trend="figure.trend" :trend-positive="figure.trendPositive" :sub-stat="figure.subStat" />
+    <component :is="figure.to ? RouterLink : 'div'" v-for="figure in figures" :key="figure.label" v-bind="figure.to && { to: figure.to }" class="partner-figures__one">
+      <MpKpiCard :label="figure.label" :value="figure.value" :icon="figure.icon" :period="figure.period" :trend="figure.trend" :trend-positive="figure.trendPositive" :sub-stat="figure.subStat" />
+    </component>
   </div>
 </template>
 
@@ -40,6 +47,22 @@ const { xs } = useDisplay()
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--mp-component-card-gap);
+}
+
+.partner-figures__one {
+  display: grid;
+  border-radius: var(--mp-component-card-radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.partner-figures__one:hover :deep(.v-card) {
+  border-color: var(--border-hover);
+}
+
+a.partner-figures__one:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .partner-figures-list {

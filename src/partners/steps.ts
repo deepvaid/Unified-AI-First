@@ -1,5 +1,5 @@
 // An app's and a theme's way through review, a referral's way to a customer and an account's way to its merchant, as
-// steps to draw (PartnerSteps). The partner and Maropost see the same steps. Pure, see model.ts.
+// steps to draw (PartnerSteps). The partner and Maropost see the same steps, in words of their own. Pure, see model.ts.
 
 import type { SandboxAccount, TransferStatus } from './accounts.ts'
 import { TRANSFER_MEANING } from './accounts.ts'
@@ -19,7 +19,12 @@ export interface PartnerStep {
 /** How far an app is: the step it is at, 0 to 3; -1 before it is sent and 4 once it is live. */
 const APP_AT: Record<AppStatus, number> = { Draft: -1, Submitted: 0, 'In review': 1, 'Changes requested': 1, Approved: 3, Live: 4 }
 
-export function appSteps(app: PartnerApp, day: (key: string) => string): PartnerStep[] {
+/** Who reads the steps. */
+type Reader = 'partner' | 'maropost'
+const chooses = (reader: Reader): string => (reader === 'partner' ? 'You choose when.' : 'The partner chooses when.')
+
+export function appSteps(app: PartnerApp, day: (key: string) => string, reader: Reader = 'partner'): PartnerStep[] {
+  const mine = reader === 'partner'
   const at = APP_AT[app.status]
   const state = (index: number): PartnerStep['state'] => (index < at ? 'done' : index === at ? 'current' : 'todo')
   const reached = (status: AppStatus, from: number) => {
@@ -31,12 +36,12 @@ export function appSteps(app: PartnerApp, day: (key: string) => string): Partner
   return [
     { title: 'Sent for review', detail: 'The review agent checks the listing, links, price and store data.', state: state(0), when: reached('Submitted', 0) },
     app.status === 'Changes requested'
-      ? { title: 'Changes requested', detail: 'The partner makes the changes and sends the app back.', state: 'stopped', when: reached('Changes requested', 1) }
+      ? { title: 'Changes requested', detail: mine ? 'Make the changes and send the app back.' : 'The partner makes the changes and sends the app back.', state: 'stopped', when: reached('Changes requested', 1) }
       : at >= 3 && !tested
         ? { title: 'Checked by the review agent', detail: 'There was nothing for a person to test.', state: 'done' }
         : { title: 'Tested by a person', detail: 'Someone at Maropost tries it in a sandbox store.', state: state(1), when: reached('In review', 1) },
-    { title: 'Approved', detail: 'The partner gets the live key.', state: state(2), when: reached('Approved', 3) },
-    { title: 'Live in the app store', detail: at === 3 ? 'The partner chooses when.' : undefined, state: state(3), when: reached('Live', 4) },
+    { title: 'Approved', detail: mine ? 'You get the live key.' : 'The partner gets the live key.', state: state(2), when: reached('Approved', 3) },
+    { title: 'Live in the app store', detail: at === 3 ? chooses(reader) : undefined, state: state(3), when: reached('Live', 4) },
   ]
 }
 
@@ -56,7 +61,7 @@ export function referralSteps(referral: Referral, day: (key: string) => string):
 const THEME_AT: Record<ThemeStatus, number> = { Submitted: 0, 'In review': 1, 'Changes requested': 1, Rejected: 1, Approved: 3, Unpublished: 3, Published: 4 }
 
 /** Where the newest version is. */
-export function themeSteps(theme: PartnerTheme, day: (key: string) => string): PartnerStep[] {
+export function themeSteps(theme: PartnerTheme, day: (key: string) => string, reader: Reader = 'partner'): PartnerStep[] {
   const at = THEME_AT[theme.status]
   const state = (index: number): PartnerStep['state'] => (index < at ? 'done' : index === at ? 'current' : 'todo')
   // Only what happened since this version was sent in.
@@ -69,10 +74,10 @@ export function themeSteps(theme: PartnerTheme, day: (key: string) => string): P
   return [
     { title: 'Sent for review', state: state(0), when: reached('Submitted') },
     stopped
-      ? { title: theme.status === 'Rejected' ? 'Not accepted' : 'Changes requested', detail: theme.status === 'Rejected' ? undefined : 'Change it and send a new version.', state: 'stopped', when: reached(theme.status) }
+      ? { title: theme.status === 'Rejected' ? 'Not accepted' : 'Changes requested', detail: theme.status === 'Rejected' ? undefined : reader === 'partner' ? 'Change it and send a new version.' : 'The partner changes it and sends a new version.', state: 'stopped', when: reached(theme.status) }
       : { title: 'Tried by a person', detail: 'In a sandbox store, on a phone and a computer.', state: state(1), when: reached('In review') },
     { title: 'Approved', state: state(2), when: reached('Approved') },
-    { title: 'In the theme store', detail: at === 3 ? 'The partner chooses when.' : undefined, state: state(3), when: reached('Published') },
+    { title: 'In the theme store', detail: at === 3 ? chooses(reader) : undefined, state: state(3), when: reached('Published') },
   ]
 }
 

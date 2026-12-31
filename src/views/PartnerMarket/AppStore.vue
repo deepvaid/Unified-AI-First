@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The app store: every live app, found by a search, a category, a free plan and an order. What is chosen is in
 // the address, so Back from an app returns to the same list and a link can be shared.
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import PartnerAppCard from '@/components/partners/PartnerAppCard.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
 import type { AppQuery, AppSort } from '@/partners/appStore'
-import { APP_SORTS, findApps, inAppStore, storeCategories } from '@/partners/appStore'
+import { APP_SORTS, closestApps, findApps, inAppStore, storeCategories } from '@/partners/appStore'
 import { APP_CATEGORIES, appSlug } from '@/partners/apps'
 import { usePartnerMarket } from '@/stores/usePartnerMarket'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -37,9 +37,20 @@ watch(text, (typed) => { if ((typed ?? '') !== query.value.text) ask({ text: typ
 watch(() => query.value.text, (words) => { if (words !== (text.value ?? '')) text.value = words })
 
 const found = computed(() => findApps(network.apps, query.value))
+/** In place of nothing found, in an order of their own. */
+const closest = computed(() => closestApps(network.apps, query.value))
+const shown = computed(() => (closest.value.length ? closest.value : found.value))
 const categories = computed(() => storeCategories(network.apps))
 const total = computed(() => inAppStore(network.apps).length)
+const says = computed(() => {
+  if (closest.value.length) return `No app has all of those words. ${closest.value.length === 1 ? 'This one comes' : 'These come'} closest.`
+  return found.value.length === total.value ? `${total.value} apps` : `${found.value.length} of ${total.value} apps`
+})
 const narrowed = computed(() => !!(query.value.text || query.value.category || query.value.free))
+
+// On a phone the categories are one row that scrolls: the chosen one is in sight when the page opens.
+const row = ref<HTMLElement | null>(null)
+onMounted(() => row.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }))
 </script>
 
 <template>
@@ -50,21 +61,21 @@ const narrowed = computed(() => !!(query.value.text || query.value.category || q
       <v-text-field v-model="text" class="pm-search" aria-label="Search apps" placeholder="Search apps, such as delivery or reviews" prepend-inner-icon="search" clearable hide-details />
     </header>
 
-    <div class="store-categories" role="group" aria-label="Category">
+    <div ref="row" class="store-categories" role="group" aria-label="Category">
       <button type="button" class="store-categories__one" :aria-pressed="!query.category" @click="ask({ category: '' })">All</button>
       <button v-for="category in categories" :key="category.name" type="button" class="store-categories__one" :aria-pressed="query.category === category.name" @click="ask({ category: category.name })">{{ category.name }}</button>
     </div>
 
     <div class="pm-found">
-      <span role="status">{{ found.length === total ? `${total} apps` : `${found.length} of ${total} apps` }}</span>
+      <span role="status">{{ says }}</span>
       <div class="d-flex align-center gap-3">
         <v-checkbox :model-value="query.free" label="Has a free plan" hide-details @update:model-value="(on) => ask({ free: !!on })" />
-        <v-select :model-value="query.sort" :items="APP_SORTS" aria-label="Sort apps" class="pm-sort" hide-details @update:model-value="(sort: AppSort) => ask({ sort })" />
+        <v-select v-if="!closest.length" :model-value="query.sort" :items="APP_SORTS" aria-label="Sort apps" class="pm-sort" hide-details @update:model-value="(sort: AppSort) => ask({ sort })" />
       </div>
     </div>
 
-    <ul v-if="found.length" class="pm-grid store-list">
-      <li v-for="{ app, company } in found" :key="app.id">
+    <ul v-if="shown.length" class="pm-grid store-list">
+      <li v-for="{ app, company } in shown" :key="app.id">
         <PartnerAppCard :name="app.name" :maker="company.name" :look="app.look" :summary="app.summary" :pictures="app.pictures" :plans="app.plans" :reviews="app.reviews" :installed="app.id in market.installs" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }" class="h-100" />
       </li>
     </ul>
@@ -115,5 +126,20 @@ const narrowed = computed(() => !!(query.value.text || query.value.category || q
 .store-categories__one:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* One row, out to the edges of the screen, so that the apps start higher. */
+@media (max-width: 600px) {
+  .store-categories {
+    flex-wrap: nowrap;
+    margin: calc(-1 * var(--mp-space-4)) calc(-1 * var(--mp-space-16));
+    padding: var(--mp-space-4) var(--mp-space-16);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .store-categories__one {
+    flex: none;
+  }
 }
 </style>

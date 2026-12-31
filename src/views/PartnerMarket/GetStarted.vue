@@ -6,13 +6,14 @@ import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import PublicForm from './PublicForm.vue'
 import { slugOf } from '@/partners/model'
-import { COMPANY_SIZES, LINK, blankLead, leadProblems, leadToReferral, nextReferralId } from '@/partners/referrals'
+import { COMPANY_SIZES, LINK, blankLead, leadProblems, leadToReferral, nextReferralId, sameCustomer } from '@/partners/referrals'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 
 const route = useRoute()
 const network = usePartnerNetwork()
 
-const partner = computed(() => network.companies.find((one) => slugOf(one.name) === route.query.ref))
+/** The link has the partner's name; its ID, often shorter, works too. */
+const partner = computed(() => network.companies.find((one) => slugOf(one.name) === route.query.ref) ?? network.companies.find((one) => one.id === route.query.ref))
 /** The campaign, when it is one of the partner's own; an old or mistyped one still counts for the partner. */
 const via = computed(() => {
   const asked = String(route.query.campaign ?? '')
@@ -28,8 +29,12 @@ function send() {
   if (Object.keys(problems.value).length) return
   if (partner.value) {
     const { id } = partner.value
-    const referral = leadToReferral(nextReferralId(network.referrals.map((one) => one.referral)), form.value, via.value, network.today())
-    network.change(id, { referrals: [referral, ...network.recordOf(id).referrals] })
+    const { referrals } = network.recordOf(id)
+    // A customer the partner sent already is not a second one.
+    if (!sameCustomer(referrals, form.value.website)) {
+      const referral = leadToReferral(nextReferralId(network.referrals.map((one) => one.referral)), form.value, via.value, network.today())
+      network.change(id, { referrals: [referral, ...referrals] })
+    }
   }
   done.value = { title: 'Thank you', text: `We have your message, ${form.value.name.trim().split(' ')[0]}. Somebody from Maropost will write to ${form.value.email.trim()}.` }
 }
@@ -43,7 +48,7 @@ function send() {
         <v-text-field v-model="form.email" type="email" label="Work email *" placeholder="maya@harbourlanebooks.com" autocomplete="email" :error-messages="problems.email" />
         <v-text-field v-model="form.company" label="Company *" placeholder="Harbour Lane Books" autocomplete="organization" :error-messages="problems.company" />
         <v-text-field v-model="form.website" label="Website *" placeholder="harbourlanebooks.com" autocomplete="url" :error-messages="problems.website" />
-        <v-select v-model="form.size" :items="COMPANY_SIZES" label="How big is it? *" placeholder="Choose" :error-messages="problems.size" />
+        <v-select :model-value="form.size || null" :items="COMPANY_SIZES" label="How big is it? *" placeholder="Choose" :error-messages="problems.size" @update:model-value="(size: string) => { form.size = size }" />
         <v-text-field v-model="form.phone" type="tel" label="Phone" placeholder="+1 416 555 0100" autocomplete="tel" />
         <v-textarea v-model="form.needs" class="mp-form-grid__full" label="What do you need?" rows="3" placeholder="We want to move our shop before spring" />
       </MpFormGrid>

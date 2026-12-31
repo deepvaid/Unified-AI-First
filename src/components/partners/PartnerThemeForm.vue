@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { APPLICANT_INDUSTRIES } from '@/partners/applications'
 import { INDUSTRIES } from '@/partners/profile'
 import type { PartnerTheme, ThemeForm } from '@/partners/themes'
@@ -25,7 +26,8 @@ watch(open, (now) => {
   form.value = { ...blankTheme(), version: props.theme ? nextVersion(newest(props.theme).version) : '1.0.0' }
   file.value = null
   tried.value = false
-})
+}, { flush: 'sync' }) // before the guard remembers the form as it opens
+const { dirty } = useDrawerGuard(open, () => form.value)
 watch(file, (picked) => {
   const one = Array.isArray(picked) ? picked[0] : picked
   form.value.file = one ? { name: one.name, size: one.size } : null
@@ -36,16 +38,17 @@ const industries = [...new Set([...INDUSTRIES, ...APPLICANT_INDUSTRIES.slice(-1)
 function send() {
   tried.value = true
   if (Object.keys(problems.value).length) return
+  tried.value = false
   emit('send', { ...form.value })
   open.value = false
 }
 </script>
 
 <template>
-  <MpDrawerWrapper v-model="open" :title="theme ? `New version of ${theme.name}` : 'Send in a theme'" subtitle="A person at Maropost tries it in a sandbox store before any merchant sees it">
+  <MpDrawerWrapper v-model="open" :guarded="dirty" :title="theme ? `New version of ${theme.name}` : 'Send in a theme'" subtitle="A person at Maropost tries it in a sandbox store before any merchant sees it">
     <template v-if="!theme">
       <v-text-field v-model="form.name" label="Name *" placeholder="Harbourlight" :error-messages="problems.name" />
-      <v-select v-model="form.industry" :items="industries" label="Made for *" placeholder="Choose" :error-messages="problems.industry" />
+      <v-select :model-value="form.industry || null" :items="industries" label="Made for *" placeholder="Choose" :error-messages="problems.industry" @update:model-value="form.industry = $event ?? ''" />
       <v-text-field v-model="form.summary" label="In one line *" placeholder="Calm pages for furniture and plants" counter="80" maxlength="80" :error-messages="problems.summary" />
     </template>
     <v-text-field v-model="form.version" label="Version *" placeholder="1.0.0" :hint="theme ? `The last one is ${newest(theme).version}` : undefined" :persistent-hint="!!theme" :error-messages="problems.version" />

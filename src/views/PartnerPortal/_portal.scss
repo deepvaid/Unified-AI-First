@@ -20,6 +20,12 @@
   cursor: pointer;
 }
 
+/* The line between two rows runs straight: a row's own round corners would bend it down at both ends. */
+:deep(.mp-list-row--divided + .mp-list-row--divided) {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
 /* Waits longer than it should. */
 .is-late {
   color: var(--warn-ink);
@@ -44,6 +50,22 @@
 
 .pp-split__main {
   flex: 999 1 480px;
+}
+
+/* A form and what it still needs: where they do not fit side by side, what it needs comes first. */
+@media (max-width: 900px) {
+  .pp-split--form > .pp-split__side {
+    display: contents;
+  }
+
+  .pp-split--form > .pp-split__side > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .pp-split--form :deep(.partner-progress) {
+    order: -1;
+  }
 }
 
 .pp-split__side {

@@ -13,7 +13,7 @@ import PartnerAgencyPage from '@/components/partners/PartnerAgencyPage.vue'
 import { useToast } from '@/composables/useToast'
 import { profileChanges } from '@/partners/maropost'
 import { slugOf } from '@/partners/model'
-import { inDirectory, profileState } from '@/partners/profile'
+import { inDirectory, lastAnswer, profileState } from '@/partners/profile'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { calendarDay } from '@/utils/displayDate'
 
@@ -29,14 +29,22 @@ const state = computed(() => (profile.value ? profileState(profile.value, calend
 const waiting = computed(() => profile.value?.status === 'Pending approval')
 const shown = computed(() => !!profile.value && inDirectory(profile.value))
 const changes = computed(() => (profile.value && waiting.value ? profileChanges(profile.value) : []))
+/** What the agency has sent: a draft is its own until then. */
+const fields = computed(() => (profile.value?.status === 'Draft' ? profile.value.listed : profile.value?.fields))
 const line = computed(() => {
+  if (profile.value?.status === 'Draft') return !fields.value ? 'It has not sent a profile yet' : shown.value ? `In the partner directory. Last approved ${calendarDay(profile.value.listedOn)}` : 'Its page is out of the directory'
   if (!waiting.value) return state.value?.line ?? ''
-  return profile.value?.listed ? 'A new version is waiting for you. The one before stays in the directory until you decide' : 'Its first version is waiting for you'
+  if (!profile.value?.listed) return 'Its first version is waiting for you'
+  return `A new version is waiting for you. ${profile.value.hidden ? 'Its page is out of the directory' : 'The one before stays in the directory until you decide'}`
 })
 
+/** After a decision made here: on to the next that waits. */
+const decided = ref(false)
+const next = computed(() => admin.nextAfter('profiles', company.value?.id ?? ''))
 function approve() {
   if (!company.value) return
   admin.acceptProfile(company.value.id)
+  decided.value = true
   toast.success(`${company.value.name} is in the partner directory.`, { action: { label: 'See it', onClick: () => void router.push({ name: 'PartnerAgency', params: { slug: slugOf(company.value!.name) } }) } })
 }
 function show(on: boolean) {
@@ -61,6 +69,7 @@ function send() {
   if (asked.value === 'changes') admin.sendProfileBack(company.value.id, note.value)
   else admin.refuseProfile(company.value.id, note.value)
   writing.value = null
+  decided.value = true
   toast.success(`Sent to ${company.value.name}.`)
 }
 </script>
@@ -79,9 +88,12 @@ function send() {
           <v-btn color="primary" variant="flat" prepend-icon="check" class="text-none" @click="approve">Approve</v-btn>
         </template>
         <v-btn v-else-if="profile.hidden" variant="outlined" class="text-none" @click="show(true)">Put back in the directory</v-btn>
+        <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :to="{ name: 'PartnerAdminProfile', params: { companyId: next.id } }">Next: {{ next.name }}</v-btn>
+        <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminProfiles' }">Back to profiles</v-btn>
         <MpRowActionsMenu v-if="waiting || shown" ariaLabel="Profile actions" :itemLabel="company.name">
           <MpMenuItem v-if="shown" title="See it in the directory" icon="store" :to="{ name: 'PartnerAgency', params: { slug: slugOf(company.name) } }" />
           <MpMenuItem v-if="shown" title="Take out of the directory" icon="eye-off" @click="show(false)" />
+          <MpMenuItem v-if="waiting && profile.hidden" title="Put back in the directory" icon="eye" @click="show(true)" />
           <MpMenuItem v-if="waiting" title="Refuse" icon="circle-x" danger @click="writing = 'refuse'" />
         </MpRowActionsMenu>
       </template>
@@ -89,7 +101,8 @@ function send() {
 
     <div class="pp-split">
       <div class="pp-split__main">
-        <PartnerAgencyPage :company="company" :fields="profile.fields" :reviews="profile.reviews" />
+        <PartnerAgencyPage v-if="fields" :company="company" :fields="fields" :reviews="profile.reviews" />
+        <v-card v-else flat border rounded="lg"><MpEmptyState icon="store" title="No profile yet" :description="`It shows here once ${company.name} sends it.`" /></v-card>
       </div>
       <div class="pp-split__side">
         <v-card v-if="changes.length" flat border rounded="lg" class="mp-card-inset">
@@ -102,7 +115,7 @@ function send() {
           </dl>
         </v-card>
         <v-card v-if="profile.note" flat border rounded="lg" class="mp-card-inset">
-          <h2 class="mp-section-title mb-2">{{ profile.status === 'Rejected' ? 'Why we refused it' : 'What we asked for' }}</h2>
+          <h2 class="mp-section-title mb-2">{{ lastAnswer(profile) === 'Rejected' ? 'Why we refused it' : 'What we asked for' }}</h2>
           <p class="text-body-2 mb-0">{{ profile.note }}</p>
         </v-card>
         <v-card v-if="profile.events.length" flat border rounded="lg" class="mp-card-inset">

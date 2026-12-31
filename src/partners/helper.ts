@@ -4,20 +4,22 @@
 import { TRANSFER_MEANING } from './accounts.ts'
 import type { PortalPlace } from './activity.ts'
 import type { PartnerApp } from './apps.ts'
-import { agentChecks, listingGaps, storesAt } from './apps.ts'
+import { agentChecks, installsText, listingGaps, storesAt } from './apps.ts'
 import type { Statement } from './earnings.ts'
-import { RATES_NOTE, commissionOf, earnedThisYear, nextPayout } from './earnings.ts'
+import { commissionOf, earnedThisYear, nextPayout } from './earnings.ts'
+import { ratesNote, termsOf } from './rates.ts'
 import { checkState } from './maropost.ts'
 import type { PartnerCompany } from './model.ts'
 import { PARTNER_TIERS, isAgency, refersCustomers, sellsApps } from './model.ts'
+import { TIERS_NOTE, TIER_RULE, benefitsAt, changesAt, standing, tierAbove } from './tiers.ts'
 import { agreementSigned, agreementToSign, payoutGaps } from './office.ts'
 import { profileGaps, profileState } from './profile.ts'
 import type { Referral } from './referrals.ts'
-import { STAGE_MEANING, stageDate } from './referrals.ts'
+import { STAGE_MEANING, activeCustomers, stageDate } from './referrals.ts'
 import type { CompanyRecord } from './seedKit.ts'
 import type { PartnerTask } from './tasks.ts'
 import type { PartnerTheme } from './themes.ts'
-import { newest } from './themes.ts'
+import { canSendVersion, newest } from './themes.ts'
 
 export interface HelpContext {
   company: PartnerCompany
@@ -86,13 +88,16 @@ const THEME_SAYS: Record<PartnerTheme['status'], string> = {
   Rejected: 'was not accepted',
 }
 const aboutTheme = (theme: PartnerTheme): HelpAnswer => ({
-  text: `${theme.name} ${newest(theme).version} ${THEME_SAYS[theme.status]}.${theme.note ? `\n${theme.note}` : ''}`,
+  text: `${theme.name} ${newest(theme).version} ${THEME_SAYS[theme.status]}.${theme.note && canSendVersion(theme) ? `\n${theme.note}` : ''}`,
   links: [place(`Open ${theme.name}`, 'PartnerTheme', { params: { themeId: theme.id } })],
 })
-const aboutReferral = (referral: Referral, { day, money }: HelpContext): HelpAnswer => ({
-  text: `${referral.company}: ${referral.stage.toLowerCase()} since ${day(stageDate(referral))}. ${STAGE_MEANING[referral.stage]}${commissionOf(referral) ? ` It earns you ${money(commissionOf(referral))} a month.` : ''}`,
-  links: [place(`Open ${referral.company}`, 'PartnerReferrals', { query: { open: referral.id } })],
-})
+const aboutReferral = (referral: Referral, { company, day, money }: HelpContext): HelpAnswer => {
+  const earns = commissionOf(referral, termsOf(company))
+  return {
+    text: `${referral.company}: ${referral.stage.toLowerCase()} since ${day(stageDate(referral))}. ${STAGE_MEANING[referral.stage]}${earns ? ` It earns you ${money(earns)} a month.` : ''}`,
+    links: [place(`Open ${referral.company}`, 'PartnerReferrals', { query: { open: referral.id } })],
+  }
+}
 
 interface Topic {
   words: RegExp
@@ -106,6 +111,33 @@ const TOPICS: Topic[] = [
   {
     words: /\b(person|human|someone|somebody|support|talk to|contact|speak)\b/,
     answer: () => ({ text: 'I can send your question to the partner team. A person answers by email.', links: [], person: true }),
+  },
+  {
+    words: /\b(partner|my|account) (lead|manager)\b/,
+    answer: ({ company }) => ({
+      text: benefitsAt(company, company.tier).some((one) => one.title === 'Your own partner lead')
+        ? `At ${company.tier} you have a partner lead of your own. Ask a person, and your question goes to them.`
+        : 'From Premier on, a partner has a lead of its own. Until then the partner team answers.',
+      links: [place('See every benefit', 'PartnerTier')], person: true,
+    }),
+  },
+  {
+    words: /\b(how many|active|number of)\b.*\bcustomers?\b/, shown: refersCustomers,
+    answer: ({ company, record }) => {
+      const customers = activeCustomers(record)
+      return { text: `${customers} active ${customers === 1 ? 'customer' : 'customers'}${record.earlier ? `, ${record.earlier.customers} of them from before this portal` : ''}. ${standing(company, record)}`, links: [place('Open Referrals', 'PartnerReferrals'), place('Open Your tier', 'PartnerTier')] }
+    },
+  },
+  {
+    words: /\b(tiers?|benefits?|premier|platinum)\b|\b(to|at|reach|get) (plus|select)\b/,
+    answer: ({ company, record }) => {
+      const next = tierAbove(company.tier)
+      const adds = next ? changesAt(company, next).map((one) => (one.value === true ? one.title : `${one.title}: ${one.value}`)) : []
+      return {
+        text: `You are at ${company.tier}, tier ${PARTNER_TIERS.indexOf(company.tier) + 1} of ${PARTNER_TIERS.length}. ${standing(company, record)} ${TIER_RULE}${next ? `\n${next} would give you:\n${list(adds.slice(0, 5))}` : ''}\n${TIERS_NOTE}`,
+        links: [place('See every benefit', 'PartnerTier')], person: true,
+      }
+    },
   },
   {
     words: /\b(next|to do|todo|waiting for me|should i|start|begin)\b(?!.*\b(payout|paid|payment)\b)/,
@@ -124,20 +156,16 @@ const TOPICS: Topic[] = [
     },
   },
   {
-    words: /\b(share|percent|percentage|cut|rates?|fees?)\b|%/,
-    answer: () => ({ text: RATES_NOTE, links: [place('Open Earnings', 'PartnerEarnings')] }),
+    words: /\b(share|percent|percentage|cut|rates?|fees?|keeps?)\b|%/,
+    answer: ({ company }) => ({ text: ratesNote(company), links: [place('See every tier', 'PartnerTier'), place('Open Earnings', 'PartnerEarnings')] }),
   },
   {
     words: /\b(earn|earned|earnings|revenue|commission|income|sales|make)\b/,
     answer: ({ company, statements, now, money }) => {
       const month = statements[statements.length - 1]!
       const parts = [sellsApps(company) && `${money(month.apps)} from your apps`, refersCustomers(company) && `${money(month.commission)} in commission`].filter(Boolean).join(' and ')
-      return { text: `So far in ${month.month.label}: ${parts}. This year you earned ${money(earnedThisYear(statements, now))}.`, links: [place('Open Earnings', 'PartnerEarnings')] }
+      return { text: `So far in ${month.month.label}: ${parts}. This year you earned ${money(earnedThisYear(statements, now))}.\n${ratesNote(company)}`, links: [place('Open Earnings', 'PartnerEarnings')] }
     },
-  },
-  {
-    words: /\b(tiers?|select|plus|premier|platinum)\b/,
-    answer: ({ company }) => ({ text: `You are at ${company.tier}, tier ${PARTNER_TIERS.indexOf(company.tier) + 1} of ${PARTNER_TIERS.length}. The tiers are ${PARTNER_TIERS.join(', ')}. Maropost’s partner team sets yours by hand.`, links: [], person: true }),
   },
   {
     words: /\b(keys?|tokens?|credentials?)\b/, shown: sellsApps,
@@ -193,6 +221,15 @@ const TOPICS: Topic[] = [
     answer: () => ({ text: 'The guides for every Maropost product are under Developer docs.', links: [place('Open Developer docs', 'PartnerDocs')] }),
   },
   {
+    words: /\b(how many|which)\b.*\bstores?\b|\binstall(s|ed)?\b|\bstores? (use|have|using)\b/, shown: sellsApps,
+    answer: ({ record }) => {
+      const live = record.apps.filter((app) => app.status === 'Live')
+      return live.length
+        ? { text: `${installsText(live.reduce((total, app) => total + storesAt(app), 0))} in all.\n${list(live.map((app) => `${app.name}: ${storesAt(app).toLocaleString('en-US')} ${storesAt(app) === 1 ? 'store' : 'stores'}`))}`, links: [place('Open My apps', 'PartnerApps')] }
+        : { text: 'None of your apps is live yet.', links: [place('Open My apps', 'PartnerApps')] }
+    },
+  },
+  {
     words: /\b(apps?|review|reviewed|approve|approved|approval|submit|long)\b/, shown: sellsApps,
     answer: ({ record }) => ({
       text: `An app is checked by the review agent the moment you send it. A person tests what is left: changes to store data and personal data. Then you put it live yourself.${record.apps.length ? `\nYour apps:\n${list(record.apps.map((app) => `${app.name}: ${app.status.toLowerCase()}`))}` : ''}`,
@@ -218,7 +255,7 @@ export function helpAnswer(question: string, context: HelpContext): HelpAnswer {
   }
   if (referral) return aboutReferral(referral, context)
   const topic = TOPICS.find((one) => one.words.test(question.toLowerCase()) && (!one.shown || one.shown(company)))
-  return topic?.answer(context) ?? { text: 'I did not find an answer to that. I know about your apps, themes, referrals, payouts, accounts and team. Or a person can answer.', links: [], person: true }
+  return topic?.answer(context) ?? { text: `I did not find an answer to that. I know about ${[sellsApps(company) && 'your apps, themes', refersCustomers(company) && 'your referrals', 'your payouts, tier, sandbox accounts and team'].filter(Boolean).join(', ')}. Or a person can answer.`, links: [], person: true }
 }
 
 /** What to offer before a first question: from what this partner has. */

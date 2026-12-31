@@ -1,20 +1,14 @@
 // What a partner earns: its part of what stores pay for its apps, and a commission on the customers it
 // referred, month by month, with the day each month is paid out. Every figure on the portal is worked
-// out here from the same apps and referrals, so no two screens can disagree. Pure, see model.ts.
+// out here from the same apps and referrals, at the rates of its tier (rates.ts), so no two screens can disagree.
+// Pure, see model.ts.
 
 import { localDateKey, parseLocalDateKey } from '../utils/localDate.ts'
 import type { PartnerApp } from './apps.ts'
 import { appSalesAt, storesAt } from './apps.ts'
-import type { Referral } from './referrals.ts'
+import type { Terms } from './rates.ts'
+import type { Earlier, Referral } from './referrals.ts'
 import { isCustomer } from './referrals.ts'
-
-/**
- * SAMPLE rates: Maropost has not decided them for this portal, and every screen that shows a figure made
- * with them says so (RATES_NOTE).
- */
-export const SAMPLE_RATES = { maropostShare: 0.2, commission: 0.2 } as const
-
-export const RATES_NOTE = 'Sample rates: Maropost keeps 20% of app sales, and pays 20% of what a referred customer pays each month.'
 
 /** A month is paid out on this day of the next one. */
 export const PAYOUT_DAY = 15
@@ -47,6 +41,9 @@ export function monthsTo(today: Date, count = 12): Month[] {
 }
 
 const cents = (amount: number): number => Math.round(amount * 100) / 100
+
+/** The line that adds up the customers a partner had before the portal. */
+export const EARLIER = 'earlier'
 
 export interface StatementLine {
   id: string
@@ -90,13 +87,25 @@ function payoutStatus(paidOn: string, today: Date): PayoutStatus {
 }
 
 /** What a referred customer earns the partner a month; 0 until it is won. */
-export const commissionOf = (referral: Referral): number => (isCustomer(referral) ? cents(referral.monthly * SAMPLE_RATES.commission) : 0)
+export const commissionOf = (referral: Referral, { commission }: Pick<Terms, 'commission'>): number => (isCustomer(referral) ? cents(referral.monthly * commission) : 0)
 
-/** A referred customer pays from the month it was won. */
-const paysIn = (referral: Referral, month: Month): boolean =>
-  isCustomer(referral) && !!referral.dates.Won && referral.dates.Won.slice(0, 7) <= month.key
+const monthNumber = (key: string): number => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7))
+/** A referred customer earns from the month it was won, for as long as the terms say. */
+function earnsIn(referral: Referral, month: Month, { months }: Terms): boolean {
+  if (!isCustomer(referral) || !referral.dates.Won) return false
+  const age = monthNumber(month.key) - monthNumber(referral.dates.Won)
+  return age >= 0 && (months === null || age < months)
+}
 
-export function statementFor(month: Month, apps: readonly PartnerApp[], referrals: readonly Referral[], today: Date): Statement {
+/** What a partner earns from. */
+export interface Earner {
+  apps: readonly PartnerApp[]
+  referrals: readonly Referral[]
+  /** The customers it brought before this portal, all together. */
+  earlier?: Earlier
+}
+
+export function statementFor(month: Month, { apps, referrals, earlier }: Earner, today: Date, terms: Terms): Statement {
   const appLines = apps.flatMap((app): StatementLine[] => {
     const sales = appSalesAt(app, month.ago)
     const stores = storesAt(app, month.ago)
@@ -107,17 +116,21 @@ export function statementFor(month: Month, apps: readonly PartnerApp[], referral
       name: app.name,
       detail: `${stores.toLocaleString('en-US')} ${stores === 1 ? 'store' : 'stores'}`,
       sales,
-      earned: cents(sales * (1 - SAMPLE_RATES.maropostShare)),
+      earned: cents(sales * (1 - terms.share)),
     }]
   })
-  const referralLines = referrals.filter((referral) => paysIn(referral, month)).map((referral): StatementLine => ({
+  const referralLines = referrals.filter((referral) => earnsIn(referral, month, terms)).map((referral): StatementLine => ({
     id: referral.id,
     kind: 'referral',
     name: referral.company,
     detail: referral.products.join(', '),
     sales: null,
-    earned: commissionOf(referral),
+    earned: commissionOf(referral, terms),
   }))
+  // Longer with Maropost than any limit in months.
+  if (earlier && terms.months === null) {
+    referralLines.push({ id: EARLIER, kind: 'referral', name: 'Customers from before this portal', detail: `${earlier.customers} customers`, sales: null, earned: cents(earlier.monthly * terms.commission) })
+  }
   const sum = (lines: readonly StatementLine[], of: (line: StatementLine) => number) => cents(lines.reduce((total, line) => total + of(line), 0))
   const sales = sum(appLines, (line) => line.sales ?? 0)
   const appPart = sum(appLines, (line) => line.earned)
@@ -136,9 +149,9 @@ export function statementFor(month: Month, apps: readonly PartnerApp[], referral
   }
 }
 
-/** The last 12 months, oldest first. */
-export const statementsFor = (apps: readonly PartnerApp[], referrals: readonly Referral[], today: Date): Statement[] =>
-  monthsTo(today).map((month) => statementFor(month, apps, referrals, today))
+/** The last 12 months, oldest first, each at the terms the partner had then. */
+export const statementsFor = (earner: Earner, today: Date, termsIn: (month: string) => Terms): Statement[] =>
+  monthsTo(today).map((month) => statementFor(month, earner, today, termsIn(month.key)))
 
 /** What a month comes to over several partners, in one line. */
 export const sumOf = (statements: readonly Statement[], part: 'sales' | 'maropostShare' | 'apps' | 'commission' | 'total'): number =>

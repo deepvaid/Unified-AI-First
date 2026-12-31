@@ -55,7 +55,7 @@ function confirm() {
     return
   }
   portal.takeBackTheme(one.id)
-  toast.success(`Version ${last.value?.version ?? ''} is back with you.`)
+  toast.success(`Version ${newest(one).version} is back with you.`)
   if (!portal.themeById(one.id)) void router.replace({ name: 'PartnerThemes' })
 }
 </script>
@@ -76,7 +76,7 @@ function confirm() {
       </template>
     </MpPageHeader>
 
-    <MpAlert v-if="theme.note" tone="warning" live="off" :title="theme.status === 'Rejected' ? 'Why Maropost said no' : 'What Maropost asked for'">{{ theme.note }}</MpAlert>
+    <MpAlert v-if="theme.note && canSendVersion(theme)" tone="warning" live="off" :title="theme.status === 'Rejected' ? 'Why Maropost said no' : 'What Maropost asked for'">{{ theme.note }}</MpAlert>
 
     <div class="pp-split">
       <div class="pp-split__main">

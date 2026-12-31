@@ -67,7 +67,6 @@ function choose() {
 }
 
 .install__price {
-  margin-inline-start: auto;
   font-size: var(--mp-fontSize-13);
   white-space: nowrap;
 }

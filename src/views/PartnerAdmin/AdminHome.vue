@@ -6,8 +6,9 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerFunnel from '@/components/partners/PartnerFunnel.vue'
-import { RATES_NOTE, sumOf } from '@/partners/earnings'
-import { LATE_AFTER, appFunnel, daysToWin, referralFunnel } from '@/partners/maropost'
+import { sumOf } from '@/partners/earnings'
+import { RATES_NOTE } from '@/partners/rates'
+import { appFunnel, daysText, daysToWin, referralFunnel } from '@/partners/maropost'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -15,8 +16,15 @@ import { formatCurrency } from '@/utils/formatCurrency'
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
 
-const total = computed(() => admin.queues.reduce((sum, queue) => sum + queue.count, 0))
-const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`
+/** What is late first, then what has waited longest. */
+const queues = computed(() => [...admin.queues].sort((a, b) => Number(b.waits[0]?.late ?? false) - Number(a.waits[0]?.late ?? false) || (b.waits[0]?.days ?? -1) - (a.waits[0]?.days ?? -1)))
+function longest({ waits: [first] }: (typeof admin.queues)[number]): string {
+  if (!first) return 'Nothing at the moment'
+  if (!first.days) return `New today: ${first.name}`
+  return `${first.late ? 'Late' : 'Longest'}: ${first.name}, ${daysText(first.days)}`
+}
+const raise = computed(() => admin.toRaise.map(({ company, tier }) => `${company.name} to ${tier}`))
+const total = computed(() => admin.queues.reduce((sum, queue) => sum + queue.count, 0) + raise.value.length)
 const referrals = computed(() => network.referrals.map((one) => one.referral))
 const usual = computed(() => daysToWin(referrals.value))
 const month = computed(() => admin.accounts.map((account) => account.statements[account.statements.length - 1]!))
@@ -30,10 +38,14 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
       <div class="pp-split__main">
         <MpWidgetCard title="Waiting for you">
           <div>
-            <MpListRow v-for="queue in admin.queues" :key="queue.title" variant="divided" :title="queue.title" :to="queue.to">
-              <template #subtitle><span :class="{ 'is-late': queue.oldest >= LATE_AFTER }">{{ !queue.count ? 'Nothing at the moment' : `${queue.oldest >= LATE_AFTER ? 'Late: the' : 'The'} oldest ${queue.oldest ? `for ${days(queue.oldest)}` : 'came today'}` }}</span></template>
+            <MpListRow v-for="queue in queues" :key="queue.key" variant="divided" :title="queue.title" :to="queue.to">
+              <template #subtitle><span :class="{ 'is-late': queue.waits[0]?.late }">{{ longest(queue) }}</span></template>
               <template #lead><v-icon size="20" class="text-medium-emphasis">{{ queue.icon }}</v-icon></template>
               <template #trailing><span class="queue-count" :class="{ 'is-empty': !queue.count }">{{ queue.count }}</span><v-icon size="18" class="text-medium-emphasis">chevron-right</v-icon></template>
+            </MpListRow>
+            <MpListRow v-if="raise.length" variant="divided" title="Partners to raise" :subtitle="raise.join(', ')" :to="{ name: 'PartnerAdminPartners' }">
+              <template #lead><v-icon size="20" class="text-medium-emphasis">award</v-icon></template>
+              <template #trailing><span class="queue-count">{{ raise.length }}</span><v-icon size="18" class="text-medium-emphasis">chevron-right</v-icon></template>
             </MpListRow>
           </div>
         </MpWidgetCard>
@@ -41,7 +53,7 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
       <div class="pp-split__side">
         <MpWidgetCard :title="month[0]?.month.label ?? ''">
           <template #actions><v-btn variant="text" color="primary" class="text-none" :to="{ name: 'PartnerAdminBilling' }">See billing</v-btn></template>
-          <dl class="mp-label-value mp-label-value--inline">
+          <dl class="mp-label-value mp-label-value--inline month-money">
             <div><dt>Stores paid for apps</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'sales')) }}</dd></div>
             <div><dt>Our share</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'maropostShare')) }}</dd></div>
             <div><dt>Commission</dt><dd class="pp-number">{{ formatCurrency(sumOf(month, 'commission')) }}</dd></div>
@@ -67,6 +79,11 @@ const month = computed(() => admin.accounts.map((account) => account.statements[
 
 <style scoped lang="scss">
 @use '../PartnerPortal/portal';
+
+/* Amounts line up by their last digit. */
+.month-money dd {
+  text-align: end;
+}
 
 .queue-count {
   font-size: var(--mp-fontSize-18);

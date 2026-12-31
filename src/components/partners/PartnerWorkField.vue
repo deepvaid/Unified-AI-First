@@ -111,7 +111,8 @@ async function picked(event: Event) {
   position: absolute;
   right: var(--mp-space-6);
   bottom: var(--mp-space-6);
-  padding: var(--mp-space-12);
+  box-sizing: content-box;
+  padding: var(--mp-space-4);
   border-radius: var(--mp-radius-full);
   background: var(--surface-primary);
   color: var(--on-surface);
