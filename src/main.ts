@@ -33,7 +33,9 @@ recoverFromStaleChunks(router, (what) => {
 registerPlugins(app)
 
 initAppTheme()
-// The replica of the current live app (/current) draws its own shell. Mounting before the first
-// route resolves would paint this app's sidebar and bar first, so wait for it there.
-if (window.location.pathname.startsWith('/current')) void router.isReady().then(() => app.mount('#app'))
+// The replica of the current live app (/current) and the partner portal draw their own shell. Mounting
+// before the first route resolves would paint this app's sidebar and bar first, so wait for it there.
+// A first page that cannot load mounts too: the message about it shows in the app.
+const { pathname } = window.location
+if (pathname.startsWith('/current') || router.resolve(pathname).meta.partnerPortal) void router.isReady().catch(() => {}).then(() => app.mount('#app'))
 else app.mount('#app')
