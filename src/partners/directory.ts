@@ -39,9 +39,12 @@ export const AGENCY_SORTS: { value: AgencySort; title: string }[] = [
 export const agencySorts = (text: string): { value: AgencySort; title: string }[] =>
   AGENCY_SORTS.map((one) => (one.value === 'recommended' && text.trim() ? { ...one, title: 'Best match' } : one))
 
-/** Who comes first, in words, where the list decides and not the merchant. */
-export const orderNote = ({ sort, text }: Pick<AgencyQuery, 'sort' | 'text'>): string =>
-  sort !== 'recommended' ? '' : `${text.trim() ? 'Best match first, then tier, then' : 'Highest tier first, then'} rating and number of reviews.`
+/** Who comes first, in words. Price and name speak for themselves; a 4.8 above a 5.0 does not. */
+export function orderNote({ sort, text }: Pick<AgencyQuery, 'sort' | 'text'>): string {
+  if (sort === 'rating') return 'By rating and number of reviews.'
+  if (sort !== 'recommended') return ''
+  return text.trim() ? 'Best match first, then tier, then rating and number of reviews.' : 'Highest tier first, then rating and number of reviews. Maropost sets the tier.'
+}
 
 /** What a tier is, for somebody who only sees its name. */
 export const TIER_NOTE = 'Set by Maropost. Platinum is the highest, then Premier, Plus and Select.'
@@ -63,11 +66,16 @@ const valuesOf = (agency: ListedAgency, filter: DirectoryFilter): string[] => (f
 const fits = (agency: ListedAgency, chosen: AgencyQuery['chosen'], except?: DirectoryFilter): boolean =>
   DIRECTORY_FILTERS.every(({ id }) => id === except || !chosen[id].length || chosen[id].some((value) => valuesOf(agency, id).includes(value)))
 
+const wordsOf = (text: string): string[] => text.toLowerCase().split(/\s+/).filter(Boolean)
+
 /** Every word is somewhere in the agency's name or profile. */
 function speaksOf({ company, fields }: ListedAgency, text: string): boolean {
   const said = [company.name, fields.summary, fields.description, ...fields.services, ...fields.industries, ...fields.countries, ...fields.work.map((one) => one.store)].join(' ').toLowerCase()
-  return text.toLowerCase().split(/\s+/).filter(Boolean).every((word) => said.includes(word))
+  return wordsOf(text).every((word) => said.includes(word))
 }
+/** What was typed is its name, or the start of one: "hea" and "paper lan". */
+const isNamed = ({ company }: ListedAgency, text: string): boolean =>
+  wordsOf(text).every((word) => wordsOf(company.name).some((part) => part.startsWith(word)))
 
 /** What people write for a service, an industry or a country, beside its own name. */
 const SAID: Record<string, RegExp> = {
@@ -121,24 +129,28 @@ export const fitsNeeds = (agency: ListedAgency, text: string): string[] => needs
 /** What an agency is put in order by. */
 interface Ranked {
   agency: ListedAgency
-  /** How much of what was asked it meets. */
+  /** How much of what was asked it meets. Its name counts for more than all the rest. */
   met: number
   tier: number
   rating: number
+  reviews: number
 }
+/** At exactly 4.0 the number of reviews changes nothing in the rating, so it is asked for by itself too. */
+const byRating = (a: Ranked, b: Ranked): number => b.rating - a.rating || b.reviews - a.reviews
 const ORDER: Record<AgencySort, (a: Ranked, b: Ranked) => number> = {
-  recommended: (a, b) => b.met - a.met || b.tier - a.tier || b.rating - a.rating,
+  recommended: (a, b) => b.met - a.met || b.tier - a.tier || byRating(a, b),
   price: (a, b) => (a.agency.fields.projectsFrom || Infinity) - (b.agency.fields.projectsFrom || Infinity),
-  rating: (a, b) => b.rating - a.rating,
+  rating: byRating,
   name: () => 0,
 }
 
 /** The sentence is read once and each agency is measured once, so that thousands of them are no slower to put in order than they have to be. */
 export function findAgencies(all: readonly AgencyEntry[], query: AgencyQuery): ListedAgency[] {
   const needs = needsIn(query.text)
+  const met = (agency: ListedAgency) => needs.filter((need) => has(agency, need)).length + (isNamed(agency, query.text) ? needs.length + 1 : 0)
   return listedAgencies(all)
     .filter((agency) => fits(agency, query.chosen) && answers(agency, query.text, needs))
-    .map((agency): Ranked => ({ agency, met: needs.filter((need) => has(agency, need)).length, tier: PARTNER_TIERS.indexOf(agency.company.tier), rating: weightedRating(agency.profile.reviews) }))
+    .map((agency): Ranked => ({ agency, met: met(agency), tier: PARTNER_TIERS.indexOf(agency.company.tier), rating: weightedRating(agency.profile.reviews), reviews: agency.profile.reviews.length }))
     .sort((a, b) => ORDER[query.sort](a, b) || a.agency.company.name.localeCompare(b.agency.company.name))
     .map(({ agency }) => agency)
 }

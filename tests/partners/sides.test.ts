@@ -144,14 +144,24 @@ test('the directory understands a sentence, and says what of it an agency meets'
   assert.equal(filterChoices(agencies, { ...everyAgency(), text }, 'services').every((choice) => choice.count === 1), true)
 })
 
-test('the directory says who comes first, where the merchant did not choose the order', () => {
-  assert.equal(orderNote(everyAgency()), 'Highest tier first, then rating and number of reviews.')
+test('the directory says who comes first, unless the order speaks for itself', () => {
+  assert.equal(orderNote(everyAgency()), 'Highest tier first, then rating and number of reviews. Maropost sets the tier.')
   assert.equal(orderNote({ ...everyAgency(), text: 'a redesign' }), 'Best match first, then tier, then rating and number of reviews.')
-  for (const sort of ['rating', 'price', 'name'] as const) assert.equal(orderNote({ ...everyAgency(), sort }), '')
+  assert.equal(orderNote({ ...everyAgency(), sort: 'rating' }), 'By rating and number of reviews.', 'a 4.8 can stand above a 5.0')
+  for (const sort of ['price', 'name'] as const) assert.equal(orderNote({ ...everyAgency(), sort }), '')
   const text = 'training for a fashion shop'
+  const first = (typed: string) => findAgencies(agencies, { ...everyAgency(), text: typed })[0]!.company.name
+  assert.deepEqual(['works', 'hea', 'quill'].map(first), ['Paper Lantern Works', 'Hearthside Digital', 'Quillmark Labs'], 'a name that was typed is the best match, whatever its tier')
   const met = findAgencies(agencies, { ...everyAgency(), text }).map((one) => fitsNeeds(one, text).length)
   assert.deepEqual(met, [...met].sort((a, b) => b - a), 'who meets more of it stands above a higher tier')
   assert.ok(new Set(met).size > 1)
+})
+
+test('of two agencies rated alike, the one with more reviews comes first', () => {
+  const [one] = listedAgencies(agencies)
+  const rated = (name: string, count: number, rating = 4) => ({ company: { ...one!.company, id: name, name }, profile: { ...one!.profile, reviews: Array.from({ length: count }, () => ({ ...one!.profile.reviews[0]!, rating })) } })
+  const two = [rated('A', 1), rated('B', 50)]
+  for (const sort of ['recommended', 'rating'] as const) assert.deepEqual(findAgencies(two, { ...everyAgency(), sort }).map(({ company }) => company.name), ['B', 'A'], sort)
 })
 
 test('each tier has a heading while nothing is asked, and only then', () => {

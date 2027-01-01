@@ -4,6 +4,7 @@
 // can be shared.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterButton from '@/components/MpFilterButton.vue'
@@ -17,6 +18,7 @@ import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 const route = useRoute()
 const router = useRouter()
 const network = usePartnerNetwork()
+const { xs } = useDisplay()
 setPageTitle('Find an agency')
 
 const query = computed((): AgencyQuery => {
@@ -28,11 +30,11 @@ const query = computed((): AgencyQuery => {
   const { q, sort } = route.query
   return { text: typeof q === 'string' ? q : '', chosen, sort: AGENCY_SORTS.find((one) => one.value === sort)?.value ?? 'recommended' }
 })
-/** Asks for something else, from the first page, or for another `page` of the same. */
-async function ask(patch: Partial<AgencyQuery>, page = 1) {
+/** Asks for something else, from the first page on. */
+async function ask(patch: Partial<AgencyQuery>) {
   const next = { ...query.value, ...patch }
   const chosen = Object.fromEntries(Object.entries(next.chosen).filter(([, values]) => values.length))
-  await router.replace({ query: { ...(next.text && { q: next.text }), ...chosen, ...(next.sort !== 'recommended' && { sort: next.sort }), ...(page > 1 && { page: String(page) }) } })
+  await router.replace({ query: { ...(next.text && { q: next.text }), ...chosen, ...(next.sort !== 'recommended' && { sort: next.sort }) } })
 }
 const choose = (filter: DirectoryFilter, values: string[]) => ask({ chosen: { ...query.value.chosen, [filter]: values } })
 const text = ref<string | null>(query.value.text)
@@ -44,9 +46,12 @@ const pages = computed(() => Math.ceil(found.value.length / AGENCIES_A_PAGE))
 const page = computed(() => Math.max(1, Math.min(pages.value, Math.trunc(Number(route.query.page)) || 1)))
 const groups = computed(() => agencyPage(found.value, query.value, page.value))
 const list = ref<HTMLElement | null>(null)
+const line = ref<HTMLElement | null>(null)
+/** Another page of the same: a step of its own for Back. The keyboard goes to the top of it too. */
 async function turn(to: number) {
-  await ask({}, to)
+  await router.push({ query: { ...route.query, page: to > 1 ? String(to) : undefined } })
   list.value?.scrollIntoView()
+  line.value?.focus({ preventScroll: true })
 }
 const needs = computed(() => needsIn(query.value.text).map((need) => need.value))
 const total = computed(() => listedAgencies(network.agencies).length)
@@ -73,7 +78,7 @@ const filtersOpen = ref(false)
       <div ref="list" class="directory__list">
         <div class="pm-found">
           <div>
-            <div role="status">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}</div>
+            <div ref="line" role="status" tabindex="-1" class="directory__line">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}{{ pages > 1 ? `, page ${page} of ${pages}` : '' }}</div>
             <div v-if="found.length > 1" class="directory__muted">{{ orderNote(query) }}</div>
           </div>
           <div class="d-flex align-center gap-2">
@@ -88,12 +93,12 @@ const filtersOpen = ref(false)
 
         <template v-if="found.length">
           <section v-for="{ tier, agencies } in groups" :key="tier?.name ?? ''" class="directory__group">
-            <h2 v-if="tier" class="directory__tier">{{ tier.name }} partners<span class="directory__muted">{{ tier.count }}<span class="d-sr-only"> {{ tier.count === 1 ? 'agency' : 'agencies' }}</span></span></h2>
+            <h2 v-if="tier" class="mp-section-title directory__tier">Tier: {{ tier.name }}<span class="directory__muted">{{ tier.count }}<span class="d-sr-only"> {{ tier.count === 1 ? 'agency' : 'agencies' }}</span></span></h2>
             <ul class="directory__agencies">
               <li v-for="agency in agencies" :key="agency.company.id"><AgencyRow :agency="agency" :text="query.text" :under-tier="!!tier" /></li>
             </ul>
           </section>
-          <v-pagination v-if="pages > 1" :model-value="page" :length="pages" density="comfortable" total-visible="5" aria-label="Pages of agencies" @update:model-value="turn" />
+          <v-pagination v-if="pages > 1" :model-value="page" :length="pages" density="comfortable" :total-visible="xs ? 3 : 5" aria-label="Pages of agencies" @update:model-value="turn" />
         </template>
         <v-card v-else flat border rounded="lg">
           <MpEmptyState icon="search" title="No agency fits all of that" description="Take away a filter, or use fewer words." action-label="Show all agencies" @action="router.replace({ query: {} })" />
@@ -135,6 +140,20 @@ const filtersOpen = ref(false)
   display: none;
 }
 
+.directory__line {
+  width: fit-content;
+  border-radius: var(--mp-radius-4);
+}
+
+.directory__line:focus {
+  outline: none;
+}
+
+.directory__line:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .directory__agencies {
   display: grid;
   gap: var(--mp-component-card-gap);
@@ -152,20 +171,23 @@ const filtersOpen = ref(false)
 
 .directory__group {
   display: grid;
-  gap: var(--mp-space-12);
+  gap: var(--mp-space-4);
 }
 
 .directory__group + .directory__group {
   margin-top: var(--mp-space-16);
 }
 
+/* Under the bar while its agencies are in view: their cards do not repeat the tier. */
 .directory__tier {
+  position: sticky;
+  inset-block-start: var(--mp-space-64);
+  z-index: var(--mp-zIndex-stickyHeader);
   display: flex;
   align-items: baseline;
   gap: var(--mp-space-8);
-  margin: var(--mp-space-8) 0 0;
-  font-size: var(--mp-fontSize-16);
-  font-weight: var(--mp-fontWeight-semibold);
+  padding-block: var(--mp-space-8);
+  background: var(--mp-canvas-bed);
 }
 
 .directory__tier .directory__muted {

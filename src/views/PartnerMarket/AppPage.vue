@@ -68,7 +68,7 @@ function review(stars: number, text: string) {
   </v-card>
 
   <div v-else class="pm-page">
-    <RouterLink :to="back ?? { name: 'PartnerAppStore' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>{{ back ? 'Back to your search' : 'All apps' }}</RouterLink>
+    <RouterLink :to="back ?? { name: 'PartnerAppStore' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>{{ back ? 'Back to the list' : 'All apps' }}</RouterLink>
 
     <header class="app-head">
       <PartnerMark :look="app.look" size="lg" />

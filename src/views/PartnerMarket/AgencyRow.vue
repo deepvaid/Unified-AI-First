@@ -29,7 +29,7 @@ const fitting = computed(() => fitsNeeds(props.agency, props.text))
     <PartnerMark :look="company.look" :src="fields.logo || undefined" size="lg" />
     <div class="agency-row__body">
       <div class="agency-row__head">
-        <component :is="underTier ? 'h3' : 'h2'" class="agency-row__name">{{ company.name }}</component>
+        <component :is="underTier ? 'h3' : 'h2'" class="mp-section-title">{{ company.name }}</component>
         <v-tooltip v-if="!underTier" :text="TIER_NOTE" location="bottom">
           <template #activator="{ props: tip }"><PartnerTierChip v-bind="tip" :tier="company.tier" /></template>
         </v-tooltip>
@@ -61,6 +61,8 @@ const fitting = computed(() => fitsNeeds(props.agency, props.text))
   gap: var(--mp-space-20);
   padding: var(--mp-component-card-padding);
   font-size: var(--mp-fontSize-14);
+  /* Reached with the keyboard, it stops under the bar and its tier's heading. */
+  scroll-margin-top: calc(var(--mp-space-64) + var(--mp-space-48));
 }
 
 .agency-row__price {
@@ -99,12 +101,6 @@ const fitting = computed(() => fitsNeeds(props.agency, props.text))
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mp-space-4) var(--mp-space-10);
-}
-
-.agency-row__name {
-  margin: 0;
-  font-size: var(--mp-fontSize-18);
-  font-weight: var(--mp-fontWeight-semibold);
 }
 
 .agency-row__facts {
