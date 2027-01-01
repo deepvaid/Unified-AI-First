@@ -109,7 +109,7 @@ function openAs(id: string) {
         <template #item.name="{ item }">
           <div class="d-flex align-center gap-3">
             <!-- Not on a phone, where the names need its room. -->
-            <PartnerMark :look="item.company.look" size="sm" class="d-none d-sm-flex" />
+            <PartnerMark :look="item.company.look" size="sm" class="d-none d-sm-flex justify-center" />
             <div class="min-width-0">
               <div class="font-weight-medium">{{ item.name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.types }}</div>

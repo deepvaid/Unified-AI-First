@@ -51,7 +51,7 @@ const profileRoute = (id: string) => ({ name: 'PartnerAdminProfile', params: { c
 
 <template>
   <div class="d-flex flex-column gap-5">
-    <MpPageHeader title="Agency partners" subtitle="No profile reaches the partner directory before somebody has read it">
+    <MpPageHeader title="Agency partners" subtitle="Every profile is read before merchants see it in the agency directory">
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter agencies by who has their profile" /></template>
     </MpPageHeader>
 

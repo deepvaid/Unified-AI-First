@@ -344,7 +344,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
       earlier: { customers: 53, monthly: 38690 },
       referrals: [
         referral(9001, 'Birkdal Ceramics', 'birkdalceramics.example', 'Freja Lund', ['Commerce Cloud', 'Merchandise Cloud'], 999, { Submitted: 147, 'In talks': 139, Won: 105, Live: 62 }),
-        referral(9002, 'Norrvik Outdoor Supply', 'norrvikoutdoor.example', 'Anders Holm', ['Commerce Cloud'], 0, { Submitted: 19, 'In talks': 12 }),
+        referral(9002, 'Tallskär Outdoor', 'tallskaroutdoor.example', 'Signe Tornmark', ['Commerce Cloud'], 0, { Submitted: 19, 'In talks': 12 }),
       ].reverse(),
       profile: listed(agency('wrenhollow.example', {
         summary: 'Stores for makers who sell to shops and to shoppers',
@@ -361,7 +361,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         ],
       }), 305, [
         review('Hallonvik Candy', 5, 38, 'Our shops order by the case now, at eleven at night if they like.'),
-        review('Birkdal Ceramics', 5, 92, 'They understood wholesale before we had finished explaining it.'),
+        review('Birkdal Ceramics', 5, 41, 'They understood wholesale before we had finished explaining it.'),
       ]),
     }
 
@@ -370,12 +370,12 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
       earlier: { customers: 58, monthly: 33118 },
       referrals: [
         referral(9101, 'Savons Mirevoix', 'savonsmirevoix.example', 'Camille Aubry', ['Commerce Cloud', 'Marketing Cloud'], 1249, { Submitted: 202, 'In talks': 194, Won: 158, Live: 117 }),
-        referral(9103, 'Biscuits Armelou', 'biscuitsarmelou.example', 'Hugo Ferrand', ['Commerce Cloud'], 749, { Submitted: 71, 'In talks': 63, Won: 33 }),
+        referral(9103, 'Biscuits Armelou', 'biscuitsarmelou.example', 'Hugo Ferrand', ['Commerce Cloud'], 749, { Submitted: 171, 'In talks': 163, Won: 133, Live: 96 }),
         referral(9104, 'Atelier Rocbrune', 'atelierrocbrune.example', 'Lise Marchal', ['Marketing Cloud'], 0, { Submitted: 4 }),
       ].reverse(),
       profile: listed(agency('saltbriar.example', {
-        summary: 'Stores and emails for brands people write home about',
-        description: 'We build stores for soap makers, biscuit bakers and linen weavers, mostly in France. Payments, taxes and delivery are right from the first day, and the emails read as if a person wrote them, because one did.',
+        summary: 'Stores and emails for soap makers, bakers and weavers',
+        description: 'We build stores for small makers in France, and we stay to look after them. Payments, taxes and delivery are right from the first day, and the emails read as if a person wrote them, because one did.',
         services: ['Store set-up', 'Email and SMS marketing', 'Custom integrations', 'Training'],
         products: ['Commerce Cloud', 'Marketing Cloud'],
         industries: ['Food and drink', 'Health and beauty', 'Home and garden'],

@@ -219,7 +219,7 @@ function seedWork(companyId: string, today: Date): CompanyWork {
           review('Harbour Lane Books', 5, 20, 'They moved 14,000 titles over a weekend and we opened on Monday as if nothing had happened.', 'It was a pleasure. Enjoy the new store!'),
           review('Pine & Paddle Outfitters', 5, 58, 'Clear about cost and time from the first call. The rental calendar they built is the best part of our store.'),
           review('Old Mill Hardware', 4, 96, 'Good work and good people. The first weeks were busy and replies took a day or two.', 'Fair point. You now have a named contact who answers the same day.'),
-          review('Copper Kettle Kitchen', 5, 133, 'Search finds what people mean now. Sales from search went up in the first month.'),
+          review('Copper Kettle Kitchen', 5, 12, 'Search finds what people mean now. Sales from search went up in the first month.'),
       ]),
       earlier: { customers: 44, monthly: 27236 },
       referrals: [

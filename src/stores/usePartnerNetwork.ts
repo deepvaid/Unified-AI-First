@@ -45,10 +45,10 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   /** Who asked to become a partner, newest first. */
   const applications = computed(() => book.value.applications ?? firstApplications)
   const joined = computed(() => applications.value.filter((one) => one.status === 'Approved'))
-  /** The records somebody changed, as they are this month. One from before a partner's earlier customers were counted has them from its sample. */
+  /** The records somebody changed, as they are this month. The customers from before the portal are the sample's: no page changes them. */
   const changed = computed(() => new Map(Object.entries(book.value.changed).map(([id, record]): [string, CompanyRecord] => {
     const months = monthsAfter(book.value.changedIn?.[id] ?? today(), today())
-    return [id, { ...record, apps: record.apps.map((app) => appLater(app, months)), earlier: record.earlier ?? seeds.get(id)?.earlier }]
+    return [id, { ...record, apps: record.apps.map((app) => appLater(app, months)), earlier: seeds.get(id)?.earlier }]
   })))
   const recordOf = (id: string): CompanyRecord => changed.value.get(id) ?? seeds.get(id) ?? applicantRecord(joined.value.find((one) => one.id === id)!)
 

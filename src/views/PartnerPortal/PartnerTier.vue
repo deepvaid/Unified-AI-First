@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Your tier: how far the next one is, what it adds, and all four side by side. The benefits and the marks are a
-// proposal (src/partners/tiers.ts), and the page says so.
+// Your tier: how far the next one is, what it adds, and all four side by side. Some of it is still a proposal
+// (src/partners/tiers.ts), and the page says what.
 import { computed } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -30,7 +30,7 @@ const ready = computed(() => portal.tierPaths.some((path) => path.met))
     </v-card>
 
     <div v-if="next" class="pp-two">
-      <MpWidgetCard :title="`What ${next} takes`" :subtitle="portal.tierPaths.length > 1 ? 'One of the two is enough' : undefined">
+      <MpWidgetCard :title="`What ${next} takes`" :subtitle="portal.tierPaths.length > 1 ? 'One kind of partner is enough' : undefined">
         <div class="tier-paths">
           <section v-for="path in portal.tierPaths" :key="path.type">
             <h3 v-if="portal.tierPaths.length > 1" class="tier-paths__title">{{ path.title }}</h3>

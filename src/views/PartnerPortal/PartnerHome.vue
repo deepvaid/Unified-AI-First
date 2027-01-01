@@ -59,7 +59,7 @@ const referred = computed((): Figure[] => {
   return [
     { label: 'Referrals', icon: 'handshake', value: String(portal.referrals.length), subStat: 'Sent so far' },
     { label: 'In progress', icon: 'timer', value: String(portal.referrals.filter(isOpen).length), subStat: 'With our sales team' },
-    { label: 'Customers', icon: 'circle-check', value: String(customers.value), subStat: 'Signed with Maropost' },
+    { label: 'Customers', icon: 'circle-check', value: String(customers.value), subStat: 'From your referrals' },
     { label: 'Success rate', icon: 'percent', value: decided ? `${Math.round((customers.value / decided) * 100)}%` : '—', subStat: 'Of the referrals decided so far' },
   ]
 })

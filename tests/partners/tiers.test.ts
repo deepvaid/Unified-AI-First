@@ -7,7 +7,7 @@ import type { PartnerCompany, PartnerTier } from '../../src/partners/model.ts'
 import { PARTNER_TIERS } from '../../src/partners/model.ts'
 import { ratesNote, termsOf, tierInMonth } from '../../src/partners/rates.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
-import { TIER_BENEFITS, TIER_MARKS, benefitsAt, benefitsFor, changesAt, pathsTo, readyFor, reviewDays, standing, tierAbove, tierTable } from '../../src/partners/tiers.ts'
+import { TIER_BENEFITS, TIER_MARKS, benefitsAt, benefitsFor, changesAt, figuresOf, pathsTo, readyFor, reviewDays, standing, tierAbove, tierTable } from '../../src/partners/tiers.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
 
 const NOW = new Date(2026, 11, 31, 10)
@@ -86,6 +86,9 @@ test('the way on leads somewhere from where the partner stands', () => {
   const low = { ...brindle.apps[0]!.reviews[0]!, id: 'low', rating: 3, reply: undefined }
   const waiting = { ...brindle, apps: brindle.apps.map((app, index) => (index ? app : { ...app, reviews: [low, ...app.reviews] })) }
   assert.deepEqual(pathsTo('Platinum', company('brindle'), waiting)[0]!.act, { label: 'Answer your reviews', to: { name: 'PartnerApp', params: { appId: '1011' }, query: { tab: 'reviews' } } }, 'who makes apps answers every low review first')
+  assert.equal(standing({ ...company('brindle'), tier: 'Premier' }, waiting), 'For Platinum you still need to answer 1 low review.')
+  const agency = { ...larkfield, profile: { ...larkfield.profile!, reviews: [low, ...larkfield.profile!.reviews] } }
+  assert.equal(figuresOf(agency).waiting, 0, 'a low review of an agency is no mark of an app partner')
 })
 
 test('a partner that has what the next tier takes is shown to Maropost, which decides', () => {
