@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { followOn, inOwnDates } from '../../src/davinci/followOn.ts'
 import { beyondTotal } from '../../src/davinci/figureScope.ts'
@@ -10,8 +10,9 @@ import { getDateWindow } from '../../src/stores/dashboards/period.ts'
 import { isoDate } from '../../src/segments/describedDates.ts'
 import { ctx } from './fixtures.ts'
 
-// A Friday, Christmas Day.
+// A Friday, Christmas Day. A follow-up asks the clock itself, so the clock says it too.
 const NOW = new Date(2026, 11, 25, 11)
+mock.timers.enable({ apis: ['Date'], now: NOW })
 
 const days = ({ filters }: RevenuePeriod) => {
   const { currentStart, currentEnd } = getDateWindow(filters, NOW)
