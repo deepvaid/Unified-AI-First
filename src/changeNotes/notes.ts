@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-portal-two-addresses',
+    date: '2027-01-01',
+    title: 'Two partner portals, two addresses',
+    body: 'The new partner portal is always at /partners, and today’s, redrawn to compare, at /partners-today, under a strip that says so and opens the same page in the new one. The agency directory says who comes first: the best match, then the tier, then rating and number of reviews, with a heading for each tier and pages for a long list. Platinum now takes 50 clients and a 4.5 rating, and its agencies share the top. In the partner admin, Agency profiles is called Agency partners.',
+    area: 'Platform',
+    to: { name: 'PartnerDirectory' },
+  },
+  {
     id: 'partner-portal',
     date: '2026-12-31',
     title: 'The partner portal, from every side',

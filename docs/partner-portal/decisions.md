@@ -100,18 +100,20 @@ edit company details), and need a check against the real fields.
 | 20 | The portal has the app's parts, colours and list pages, but a simpler frame of its own: the menu open with names, the company and its tier first, Settings on one page. | It has ten pages and people come now and then. The app's icon menu, "+" menu, Da Vinci panel and Settings rail were tried here and made it heavier. Search and notifications stayed, as they help by themselves. |
 | 21 | The company's button switches partner, as the account button does in the app, and for that tab only. The other places, each with its address, are in one icon on every side. The menu under your initials is about you only. | Two different questions, who am I and where am I going, were in one menu. |
 | 22 | The tier sets what a partner earns. An agency's commission is the one in today's public partner agreement: 5% for the first 12 months, then 10% and 20% for as long as the customer stays. A partner's part of app sales grows with the tier too. | One table says what a tier is worth, and the portal works out the rate. |
-| 23 | Beside money, a tier gives a place: a badge, being found first, faster answers and reviews, a partner lead from Premier, features early, marketing together. | Our own proposal, from how public partner programmes work. |
-| 24 | What a tier takes: active customers for who brings them (as in the agreement: 6, then 21), installs and a rating for who makes apps, and no low review left unanswered at the top. One kind is enough. The page says in one sentence what is still missing. | Partners elsewhere complain most about rules they cannot follow and a place they cannot see. |
+| 23 | Beside money, a tier gives a place: a badge, standing higher in the directory, faster answers and reviews, a partner lead from Premier, features early, marketing together. | Our own proposal, from how public partner programmes work. |
+| 24 | What a tier takes: active customers for who brings them (as in the agreement: 6, then 21; at the top 50 and a rating of 4.5, MEI-581), installs and a rating for who makes apps, at the top with no low review left unanswered. One kind is enough. The page says in one sentence what is still missing. | Partners elsewhere complain most about rules they cannot follow and a place they cannot see. |
 | 25 | Maropost sees who has what the next tier takes and raises it with one button. It never happens by itself, and a tier reached is kept for at least a year. | MEI-581: tiers are set by hand. Losing one hurts more than reaching one helps. |
 | 26 | What is typed stays. A long form has its Save and Discard at the foot of the window, a click beside a form does not close it, and leaving asks first. | Losing a page of text is the worst thing a portal can do to a partner. |
 | 27 | Partners, apps and customers are made up. The reviewing stores are this prototype's demo stores. | No real company gets invented reviews or revenue. |
+| 28 | The directory puts the best match first, then the tier, then rating and number of reviews, and says so above the list. Platinum partners share the top: nobody is promised first place. Each tier has a heading while nothing is asked, and there are 20 to a page. | With hundreds of agencies a merchant asks why one is on top, and a partner why it is not. Many good reviews count for more than one perfect one. |
 
 ## Open questions
 
 - **Maropost's share of app sales.** 20, 18, 15 and 10% by tier (`APP_SHARE` in `src/partners/rates.ts`) is a proposal, and every page
   that shows a figure made with it says so. The agreement does not have one.
 - **Four tiers or three.** The agreement has Registered, Select and Premier. Here Select, Plus and Premier carry their terms, and Platinum
-  is ours: 25 active customers and a rating of 4.5.
+  comes on top: 50 active customers and a rating of 4.5 (MEI-581).
+- **Platinum for who makes apps, and for Trusted Advisors.** 1,000 installs with a 4.5, and 12 customers, are still ours.
 - **Trusted Advisors.** The agreement lets them choose $500 once or 10% for 12 months, the same at every tier. The sample one has the 10%.
 - **What a tier gives beside money** (`TIER_BENEFITS` in `src/partners/tiers.ts`) is a proposal. Can Maropost promise the times and the
   partner lead?
@@ -137,8 +139,9 @@ Four stories that cross the sides:
 2. **A customer.** Copy a campaign link on Referrals, open it, fill in the form. At Maropost: move it to won with what it pays. On
    Referrals: the campaign has a customer, and it earns.
 3. **A partner.** Apply on Become a partner. At Maropost: approve. See their portal, from the first step.
-4. **A tier.** As Quillmark: Your tier says two low reviews are all that is missing; answer them. At Maropost: Partners offers to raise
-   it to Platinum. As Quillmark: the tier in the top bar, its part of app sales (85 to 90%) and its place in the directory have changed.
+4. **A tier.** As Quillmark: Your tier says one more customer is all that is missing for Platinum. At Maropost: under Submissions, mark
+   Northgate Cycles as won with what it pays; Partners then offers to raise Quillmark. As Quillmark: the tier in the top bar, its part
+   of app sales (85 to 90%) and its place in the directory have changed.
 
 What is changed is kept in this browser (`mp.partner-portal.v1`), and other tabs follow. **Start again with the sample data**
 in the menu under your initials puts it back.
