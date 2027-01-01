@@ -88,7 +88,7 @@ export default function scenes({ page, ORIGIN, WIDTH, HEIGHT, pause, say, said, 
       await say('Partner', L.next, { caption: 'What is missing for the next tier, in one sentence' })
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
       await pause(700)
-      await moveTo(shown(page.getByText('For Platinum you still need to answer 2 low reviews.')))
+      await moveTo(shown(page.getByText('For Platinum you still need 1 more customer.')))
       await pause(300)
     }],
 
