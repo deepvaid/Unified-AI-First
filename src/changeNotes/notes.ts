@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-portal-two-addresses',
+    date: '2027-01-01',
+    title: 'Two partner portals, two addresses',
+    body: 'The new partner portal is at /partners. Today’s portal, redrawn to compare, is at /partners-today, with a line at the top that says so and opens the same page in the new one.',
+    area: 'Platform',
+    to: { name: 'PartnerHome' },
+  },
+  {
+    id: 'agency-directory-order',
+    date: '2027-01-01',
+    title: 'The agency directory says who comes first',
+    body: 'The best match comes first, then the tier, then rating and number of reviews. An agency is now Platinum from 50 active customers and a rating of 4.5.',
+    area: 'Platform',
+    to: { name: 'PartnerDirectory' },
+  },
+  {
+    id: 'agency-partners-name',
+    date: '2027-01-01',
+    title: 'Agency profiles is now Agency partners',
+    body: 'The page in the partner admin has a new name, and works as before.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminProfiles' },
+  },
+  {
     id: 'partner-portal',
     date: '2026-12-31',
     title: 'The partner portal, from every side',

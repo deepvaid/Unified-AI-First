@@ -4,7 +4,7 @@
 import type { PartnerApp } from './apps.ts'
 import { appSlug, storesAt } from './apps.ts'
 import type { MadeApp } from './maropost.ts'
-import { ratingOf } from './model.ts'
+import { weightedRating } from './model.ts'
 
 export type AppSort = 'popular' | 'rating' | 'newest'
 export const APP_SORTS: { value: AppSort; title: string }[] = [
@@ -35,15 +35,9 @@ function speaksOf({ app, company }: MadeApp, text: string): boolean {
   return text.toLowerCase().split(/\s+/).filter(Boolean).every((word) => said.includes(word))
 }
 
-/** The average, with a few average reviews added: one five-star review does not beat fifty at 4.8. */
-const standing = (app: PartnerApp): number => {
-  const rating = ratingOf(app.reviews)
-  return rating ? (rating.average * rating.count + 4 * 3) / (rating.count + 3) : 0
-}
-
 const ORDER: Record<AppSort, (a: MadeApp, b: MadeApp) => number> = {
   popular: (a, b) => storesAt(b.app) - storesAt(a.app),
-  rating: (a, b) => standing(b.app) - standing(a.app),
+  rating: (a, b) => weightedRating(b.app.reviews) - weightedRating(a.app.reviews),
   newest: (a, b) => liveSince(b.app).localeCompare(liveSince(a.app)),
 }
 

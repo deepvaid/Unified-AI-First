@@ -10,7 +10,6 @@ import { useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { PartnerApplication } from '@/partners/applications'
-import { PORTAL_HOME } from '@/partners/menu'
 import { PARTNER_TYPE_LABELS, siteHost } from '@/partners/model'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -46,7 +45,7 @@ function approve() {
   const { id, business } = opened.value
   admin.decideApplication(id, 'Approved')
   drawer.value = false
-  toast.success(`${business} is a partner now.`, { action: { label: 'See their portal', onClick: () => { portal.openCompany(id); void router.push(PORTAL_HOME) } } })
+  toast.success(`${business} is a partner now.`, { action: { label: 'See their portal', onClick: () => { portal.openCompany(id); void router.push({ name: 'PartnerHome' }) } } })
 }
 function refuse() {
   if (!opened.value || !note.value.trim()) return

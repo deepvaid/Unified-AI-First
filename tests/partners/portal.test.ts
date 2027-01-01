@@ -312,6 +312,10 @@ test('the sample companies are whole: what is with Maropost is complete, and dat
       const { services, products, industries, countries, languages } = profile.fields
       const known = [...SERVICES, ...MAROPOST_PRODUCTS, ...INDUSTRIES, ...COUNTRIES, ...LANGUAGES]
       assert.ok([...services, ...products, ...industries, ...countries, ...languages].every((value) => known.includes(value)))
+      for (const { store, date } of profile.reviews) {
+        const customer = referrals.find((one) => one.company === store)
+        if (customer) assert.ok(date >= (customer.dates.Live ?? customer.dates.Won ?? '9999'), `${store} wrote before its store was there`)
+      }
     }
   }
 })

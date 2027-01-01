@@ -43,7 +43,7 @@ function review(stars: number, text: string) {
   </v-card>
 
   <div v-else class="pm-page">
-    <RouterLink :to="back ?? { name: 'PartnerDirectory' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>{{ back ? 'Back to your search' : 'All agencies' }}</RouterLink>
+    <RouterLink :to="back ?? { name: 'PartnerDirectory' }" class="pm-back mp-link"><v-icon size="18" aria-hidden="true">chevron-left</v-icon>{{ back ? 'Back to the list' : 'All agencies' }}</RouterLink>
 
     <PartnerAgencyPage :company="agency.company" :fields="agency.fields" :reviews="agency.profile.reviews" :heading-level="1">
       <template #actions>

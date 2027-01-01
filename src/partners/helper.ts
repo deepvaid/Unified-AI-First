@@ -12,6 +12,7 @@ import { checkState } from './maropost.ts'
 import type { PartnerCompany } from './model.ts'
 import { PARTNER_TIERS, isAgency, refersCustomers, sellsApps } from './model.ts'
 import { TIERS_NOTE, TIER_RULE, benefitsAt, changesAt, standing, tierAbove } from './tiers.ts'
+import { orderNote } from './directory.ts'
 import { agreementSigned, agreementToSign, payoutGaps } from './office.ts'
 import { profileGaps, profileState } from './profile.ts'
 import type { Referral } from './referrals.ts'
@@ -202,6 +203,13 @@ const TOPICS: Topic[] = [
     answer: ({ record }) => ({
       text: `Share your link, or tell us who to talk to with Refer a customer. You see each stage as it happens, and earn a commission from the month a customer signs.${record.referrals.length ? ` You have sent ${record.referrals.length} so far.` : ''}`,
       links: [place('Refer a customer', 'PartnerReferrals', { query: { new: '1' } }), place('See your link', 'PartnerReferrals')],
+    }),
+  },
+  {
+    words: /\b(first|top|higher|rank\w*|order)\b.*\b(directory|listed)\b/, shown: isAgency,
+    answer: () => ({
+      text: `The agency directory puts agencies in this order:\n${list([orderNote({ sort: 'recommended', text: '' }), `After a search: ${orderNote({ sort: 'recommended', text: 'any' }).toLowerCase()}`])}`,
+      links: [place('Open Your tier', 'PartnerTier'), place('Open your agency profile', 'PartnerProfile')],
     }),
   },
   {

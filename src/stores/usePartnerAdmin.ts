@@ -41,7 +41,7 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
       queue('partners', 'Companies that applied', 'user-plus', { name: 'PartnerAdminPartners', query: { tab: 'applied' } }, network.applications.filter((one) => one.status === 'Waiting').map((one) => ({ id: one.id, name: one.business, since: one.applied }))),
       queue('apps', 'Apps to review', 'blocks', { name: 'PartnerAdminApps' }, network.apps.filter(({ app }) => withUs(app)).map(({ app, company }) => ({ id: app.id, name: app.name, since: reviewStart(app, today()), most: reviewDays(company.tier) }))),
       queue('themes', 'Themes to try', 'palette', { name: 'PartnerAdminThemes' }, network.themes.filter(({ theme }) => withUs(theme)).map(({ theme, company }) => ({ id: theme.id, name: theme.name, since: newest(theme).sent, most: reviewDays(company.tier) }))),
-      queue('profiles', 'Agency profiles to read', 'store', { name: 'PartnerAdminProfiles' }, network.agencies.filter(({ profile }) => profile.status === 'Pending approval').map(({ company, profile }) => ({ id: company.id, name: company.name, since: sentOn(profile) ?? today() }))),
+      queue('profiles', 'Profiles to read', 'store', { name: 'PartnerAdminProfiles' }, network.agencies.filter(({ profile }) => profile.status === 'Pending approval').map(({ company, profile }) => ({ id: company.id, name: company.name, since: sentOn(profile) ?? today() }))),
       queue('submissions', 'Customers to call', 'handshake', { name: 'PartnerAdminSubmissions', query: { tab: 'new' } }, network.referrals.filter(({ referral }) => referral.stage === 'Submitted').map(({ referral }) => ({ id: referral.id, name: referral.company, since: referral.dates.Submitted ?? today() }))),
     ]
   })

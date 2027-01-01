@@ -1,6 +1,7 @@
 // What each tier gives a partner, and what Maropost's partner team looks at before it raises one. The tier itself is set
-// by hand (MEI-581). THE BENEFITS AND THE MARKS ARE A PROPOSAL: Maropost has not decided them, and every page that shows
-// them says so. To change one, change it here: the tier page, the help chat and Maropost's side read it from here.
+// by hand (MEI-581). Commissions are the partner agreement's, and an agency's marks are decided. THE REST IS A PROPOSAL:
+// Maropost has not decided it, and every page that shows it says so. To change one, change it here: the tier page, the
+// help chat and Maropost's side read it from here.
 // Pure, see model.ts.
 
 import type { PortalPlace } from './activity.ts'
@@ -13,7 +14,7 @@ import { activeCustomers } from './referrals.ts'
 import { needsReply } from './tasks.ts'
 import type { CompanyRecord } from './seedKit.ts'
 
-export const TIERS_NOTE = 'A proposal. The commission follows today’s partner agreement; the rest is not decided yet.'
+export const TIERS_NOTE = 'Commissions follow today’s partner agreement, and what an agency needs for each tier is decided. The rest is a proposal.'
 /** What no tier changes. */
 export const SAME_FOR_ALL = 'The same at every tier: sandbox accounts, developer docs and the help chat.'
 
@@ -58,8 +59,8 @@ export const TIER_BENEFITS: BenefitGroup[] = [
     title: 'Being found',
     rows: [
       { title: 'Badge', detail: 'Beside your name here, and for your own website', values: [...PARTNER_TIERS] },
-      { title: 'Place in the agency directory', detail: 'Where merchants see you before they sort or filter', values: ['Listed', 'Above Select', 'Above Plus', 'First'], types: ['agency'] },
-      { title: 'Merchants who ask us for an agency', detail: 'We suggest up to three that fit the job', values: [false, 'Suggested', 'Before Plus', 'Before all others'], types: ['agency'] },
+      { title: 'Place in the agency directory', detail: 'Where merchants see you before they search or sort', values: ['Listed', 'Above Select', 'Above Plus', 'In the top group'], types: ['agency'] },
+      { title: 'Merchants who ask us for an agency', detail: 'We suggest up to three that fit the job', values: [false, 'Suggested', 'Before Plus', 'Among the first'], types: ['agency'] },
       { title: 'Featured in the app store', detail: 'Two weeks at the top of its first page', values: [false, 'Once a year', 'Twice a year', 'Four times a year'], types: ['app'] },
     ],
   },
@@ -117,7 +118,7 @@ interface TierFigures {
   /** The average its apps, or its agency profile, got; 0 while there is no review. */
   appRating: number
   agencyRating: number
-  /** Reviews of three stars or fewer that wait for its answer, wherever they are. */
+  /** Reviews of its apps with three stars or fewer that wait for its answer. */
   waiting: number
 }
 export interface TierMark {
@@ -162,27 +163,23 @@ export function figuresOf(record: CompanyRecord): TierFigures {
     installs: live.reduce((total, app) => total + storesAt(app), 0),
     appRating: ratingOf(onApps)?.average ?? 0,
     agencyRating: ratingOf(onAgency)?.average ?? 0,
-    waiting: [...onApps, ...onAgency].filter(needsReply).length,
+    waiting: onApps.filter(needsReply).length,
   }
 }
 /** What a partner can do about a mark it misses, from where it stands now. */
 function wayTo(mark: keyof TierFigures, { apps, profile }: CompanyRecord): TierPath['act'] {
-  const reviews = { name: 'PartnerProfile', query: { tab: 'reviews' } }
   if (mark === 'customers') return { label: 'Refer a customer', to: { name: 'PartnerReferrals', query: { new: '1' } } }
-  if (mark === 'waiting') {
-    const app = apps.find((one) => one.reviews.some(needsReply))
-    return { label: 'Answer your reviews', to: app ? { name: 'PartnerApp', params: { appId: app.id }, query: { tab: 'reviews' } } : reviews }
-  }
+  if (mark === 'waiting') return { label: 'Answer your reviews', to: { name: 'PartnerApp', params: { appId: apps.find((one) => one.reviews.some(needsReply))!.id }, query: { tab: 'reviews' } } }
   // Only a customer who finds the agency can review it.
-  if (mark === 'agencyRating') return profile && inDirectory(profile) ? { label: 'Ask a customer for a review', to: reviews } : { label: 'Finish your agency profile', to: { name: 'PartnerProfile' } }
+  if (mark === 'agencyRating') return profile && inDirectory(profile) ? { label: 'Ask a customer for a review', to: { name: 'PartnerProfile', query: { tab: 'reviews' } } } : { label: 'Finish your agency profile', to: { name: 'PartnerProfile' } }
   return apps.length ? { label: 'See your apps', to: { name: 'PartnerApps' } } : { label: 'Add your first app', to: { name: 'PartnerApps', query: { new: '1' } } }
 }
 
-/** An agency's steps are those of the partner agreement (1, 6 and 21 active clients); the top one, and every other figure, is a proposal. */
+/** An agency's steps are those of the partner agreement (1, 6 and 21 active clients), and at the top 50 and a rating of 4.5 (MEI-581). Every other figure is a proposal. */
 export const TIER_MARKS: Record<Exclude<PartnerTier, 'Select'>, Record<PartnerType, Partial<TierFigures>>> = {
   Plus: { app: { installs: 100 }, agency: { customers: 6 }, advisor: { customers: 3 } },
   Premier: { app: { installs: 400, appRating: 4 }, agency: { customers: 21 }, advisor: { customers: 6 } },
-  Platinum: { app: { installs: 1000, appRating: 4.5, waiting: 0 }, agency: { customers: 25, agencyRating: 4.5, waiting: 0 }, advisor: { customers: 12 } },
+  Platinum: { app: { installs: 1000, appRating: 4.5, waiting: 0 }, agency: { customers: 50, agencyRating: 4.5 }, advisor: { customers: 12 } },
 }
 /** What each tier takes, in a line for each kind of partner. */
 function takes(type: PartnerType, title: string): TierBenefit {

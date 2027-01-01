@@ -230,16 +230,18 @@ const seenNames = new Set()
 for (const route of routes) {
   if (INTERNAL.test(route.path) || route.path.includes('/storefront')) continue
   let missing = null
-  const url = route.path.replace(/\/:(\w+)(\([^)]*\))?([?*+]?)/g, (_, name, _pattern, modifier) => {
+  const url = route.path.replace(/(\/?):(\w+)(\([^)]*\))?([?*+]?)/g, (_, slash, name, _pattern, modifier) => {
     const value = detailSamples[route.name]?.params[name] ?? sampleParam(name, route.path)
     // An optional part with no sample record is left off: the page opens without it.
     if (value === null && modifier === '?') return ''
     if (value === null) missing = name
-    return `/${value ?? ''}`
+    return `${slash}${value ?? ''}`
   })
   if (missing) needsRecord.push(route)
   else if (!queue.some((entry) => entry.url === url)) { queue.push({ url, name: route.name, from: 'router' }); seenNames.add(route.name) }
 }
+// Today's partner portal: the same routes at an address of their own, without the new pages.
+for (const tail of ['', '/themes', '/themes/503', '/referrals', '/accounts', '/team', '/settings', '/docs']) queue.push({ url: `/partners-today${tail}`, name: `Today's portal ${tail || 'Home'}`, from: 'router' })
 for (const store of STORES) {
   for (const [name, tail] of Object.entries(STORE_PAGES)) {
     queue.push({ url: `/accounts/${ACCOUNT}/sales_channels/${store}/storefront${tail}`, name, from: 'router' })

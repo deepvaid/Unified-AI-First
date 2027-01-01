@@ -215,7 +215,7 @@ const LISTS = [
     <div v-else class="pp-reviews">
       <MpWidgetCard title="Reviews">
         <PartnerReviews v-model:drafts="replies" :reviews="profile.reviews" :subject="portal.company.name" @reply="portal.replyOnProfile">
-          <template v-if="!profile.reviews.length && inDirectory(profile)" #action>
+          <template v-if="inDirectory(profile)" #action>
             <v-btn variant="outlined" prepend-icon="copy" class="text-none" @click="copyPage">Copy the link to your page</v-btn>
           </template>
         </PartnerReviews>

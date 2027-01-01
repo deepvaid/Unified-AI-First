@@ -49,6 +49,7 @@ test('it finds pages by the words people use, and things to start by what their 
   for (const [asked, start] of [['Add app', 'Add an app'], ['Create account', 'Create a sandbox account'], ['refer customer', 'Refer a customer'], ['send theme', 'Send in a theme'], ['upload theme', 'Send in a theme'], ['new referral', 'Refer a customer']] as const) {
     assert.equal(find(asked, index()).some((one) => one.kind === 'action' && one.title === start), true, asked)
   }
+  assert.equal(titles('agency profiles', maropost())[0], 'Agency partners', 'what the page was called before')
   assert.deepEqual(titles('zzz'), [])
   assert.deepEqual(titles('my apps', index('pennant-rye')), [], 'not a page the partner does not have')
 })
