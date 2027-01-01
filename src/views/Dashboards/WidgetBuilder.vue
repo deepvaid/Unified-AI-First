@@ -346,7 +346,7 @@ function save() {
         </MpFormField>
         <template v-if="canRank(query)">
           <div class="widget-builder__pair">
-            <v-select :model-value="query.sort" :items="sortItems" label="Order" hide-details @update:model-value="(sort: WidgetQuery['sort']) => change({ sort })" />
+            <v-select :model-value="query.sort" :items="sortItems" label="Sort" hide-details @update:model-value="(sort: WidgetQuery['sort']) => change({ sort })" />
             <v-select :model-value="query.limit" :items="limitItems" label="Rows" hide-details @update:model-value="(limit: number) => change({ limit })" />
           </div>
           <v-switch
