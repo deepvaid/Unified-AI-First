@@ -6,6 +6,13 @@ import type { PartnerCompany } from './model.ts'
 import { isAgency, refersCustomers, sellsApps } from './model.ts'
 
 export const PORTAL_HOME = '/partners'
+/** Today's portal, drawn to compare. An address of its own, so nobody takes one for the other. */
+export const TODAY_HOME = '/partners-today'
+/** Both, for the router: the same pages are under each, and a link by a page's name stays in the one it is followed from. */
+export const PORTAL_ROUTE = '/partners:today(-today)?'
+/** Where a link leads that was written while both had one address (`?view=today`, `?view=future`); nothing for any other. */
+export const movedTo = (path: string, view: unknown): string | undefined =>
+  view === undefined ? undefined : path.replace(/^\/partners(-today)?/, view === 'today' ? TODAY_HOME : PORTAL_HOME)
 
 export interface PartnerPage {
   path: string
@@ -33,27 +40,32 @@ export const PARTNER_PAGES: PartnerPage[] = [
 /** The routes of the new pages, for whatever leads to one. */
 export const NEW_ROUTES = ['PartnerApps', 'PartnerApp', 'PartnerProfile', 'PartnerEarnings', 'PartnerTier']
 
-/** The page an address belongs to: an app's own page belongs to My apps. */
-export const pageAt = (path: string): PartnerPage | undefined =>
-  PARTNER_PAGES.find((page) => page.path === path) ?? PARTNER_PAGES.find((page) => page.path !== PORTAL_HOME && path.startsWith(`${page.path}/`))
+/** The page an address belongs to, in either portal: an app's own page belongs to My apps. */
+export function pageAt(address: string): PartnerPage | undefined {
+  const path = address.replace(TODAY_HOME, PORTAL_HOME)
+  return PARTNER_PAGES.find((page) => page.path === path) ?? PARTNER_PAGES.find((page) => page.path !== PORTAL_HOME && path.startsWith(`${page.path}/`))
+}
 
 /** `todayOnly` leaves out what today's portal does not have. */
 export const pagesFor = (company: PartnerCompany, todayOnly = false): PartnerPage[] =>
   PARTNER_PAGES.filter((page) => (!page.shown || page.shown(company)) && !(todayOnly && page.isNew))
 
-export const partnerMenu = (company: PartnerCompany, todayOnly = false): SidebarMenu => ({
-  homeRoute: PORTAL_HOME,
-  namesFit: true,
-  groups: pagesFor(company, todayOnly).map((page, index, pages) => ({
-    title: page.title,
-    icon: page.icon,
-    singleRoute: page.path,
-    exact: page.path === PORTAL_HOME,
-    // The work, then the partner's own company.
-    dividerAfter: pages[index + 1]?.path === '/partners/accounts',
-    items: [],
-  })),
-})
+export const partnerMenu = (company: PartnerCompany, todayOnly = false): SidebarMenu => {
+  const at = (path: string) => (todayOnly ? path.replace(PORTAL_HOME, TODAY_HOME) : path)
+  return {
+    homeRoute: at(PORTAL_HOME),
+    namesFit: true,
+    groups: pagesFor(company, todayOnly).map((page, index, pages) => ({
+      title: page.title,
+      icon: page.icon,
+      singleRoute: at(page.path),
+      exact: page.path === PORTAL_HOME,
+      // The work, then the partner's own company.
+      dividerAfter: pages[index + 1]?.path === '/partners/accounts',
+      items: [],
+    })),
+  }
+}
 
 export const ADMIN_HOME = '/partner-admin'
 

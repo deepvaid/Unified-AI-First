@@ -7,11 +7,11 @@ bars, outside any merchant account.
 Source: Jira MEI-581; MEI-513 with MEI-514 and MEI-518 for the agency profile; and today's portal, looked through
 page by page.
 
-**One link holds both.** `/partners` is the future portal. It includes everything today's portal does for a partner,
-drawn in this design system, and what MEI-581 adds. **Today's portal** in the nine-dot icon, top right (or
-`/partners?view=today`) leaves out what is new, so the two can be compared, or built one after the other. A chip in the
-top bar says so. The choice is the tab's own, so the two can be open side by side. A link to a page that is new opens the
-future portal.
+**Two portals, each at its own address.** `/partners` is the future portal. It includes everything today's portal does for
+a partner, drawn in this design system, and what MEI-581 adds. `/partners-today` is today's portal, redrawn: it leaves out
+what is new, so the two can be compared, or built one after the other. A strip at the top of it says so, and opens the same
+page in the new portal. The address alone decides, so a reload, Back or a second tab never shows the other one. Both are in
+the nine-dot icon, top right. Links from when they shared one address still work: `?view=today` and `?view=future`.
 
 ## What is built
 

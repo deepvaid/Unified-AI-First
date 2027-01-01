@@ -15,7 +15,6 @@ import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { earnedThisYear } from '@/partners/earnings'
-import { PORTAL_HOME } from '@/partners/menu'
 import type { PartnerCompany, PartnerTier, PartnerType } from '@/partners/model'
 import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, typesText } from '@/partners/model'
 import { activeCustomers } from '@/partners/referrals'
@@ -92,7 +91,7 @@ function setTier(company: PartnerCompany, tier: PartnerTier) {
 const canOpen = (id: string) => portal.companies.some((one) => one.id === id)
 function openAs(id: string) {
   portal.openCompany(id)
-  void router.push(PORTAL_HOME)
+  void router.push({ name: 'PartnerHome' })
 }
 </script>
 

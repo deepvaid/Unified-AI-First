@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The partner's side of the partner portal (/partners): its pages in the shared frame, with the company and its
-// tier at the top. `?view=today` shows only what today's portal has, `?view=future` everything.
+// The partner's side of the partner portal: its pages in the shared frame, with the company and its tier at the top.
+// /partners is the portal as it will be; /partners-today leaves out what today's does not have, and says so.
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
+import MpBanner from '@/components/MpBanner.vue'
 import MpNotificationsMenu from '@/components/MpNotificationsMenu.vue'
 import PartnerTierChip from '@/components/partners/PartnerTierChip.vue'
 import CompanyMenu from './CompanyMenu.vue'
@@ -27,19 +28,13 @@ const helping = ref(false)
 /** Home's first step says it, and Settings is where it is signed. */
 const TELLS_TO_SIGN = ['PartnerHome', 'PartnerSettings']
 
-// Each step in the browser's history, once it is there. `?view=` asks for one of the two portals, and a step keeps the
-// one it was seen in, so Back from today's portal is back in the future one. A page that is new leaves today's portal,
-// which has no such page. One this partner does not have opens Home.
+// The address alone says which of the two portals this is. A page it does not have, or this partner does not, opens Home.
 function settle() {
   if (!route.path.startsWith(PORTAL_HOME)) return
-  const { view, ...query } = route.query
-  const asked = view ?? history.state?.partnerView
-  if (asked) portal.setTodayOnly(asked === 'today')
-  if (portal.todayOnly && NEW_ROUTES.includes(String(route.name))) portal.setTodayOnly(false)
-  history.replaceState({ ...history.state, partnerView: portal.todayOnly ? 'today' : 'future' }, '')
+  portal.todayOnly = !!route.params.today
   const page = pageAt(route.path)
-  if (page?.shown && !page.shown(portal.company)) void router.replace(PORTAL_HOME)
-  else if (view !== undefined) void router.replace({ query })
+  const missing = (page?.shown && !page.shown(portal.company)) || (portal.todayOnly && NEW_ROUTES.includes(String(route.name)))
+  if (missing) void router.replace({ name: 'PartnerHome' })
 }
 settle()
 onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle() }))
@@ -49,12 +44,17 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
   <PortalFrame :menu="menu" :place="portal.company.name" :index="index">
     <template #start>
       <CompanyMenu />
-      <v-chip v-if="portal.todayOnly" size="small" variant="outlined" prepend-icon="history" class="pp-tier flex-shrink-0">Today’s portal</v-chip>
-      <PartnerTierChip v-else :tier="portal.company.tier" class="pp-tier" :to="{ name: 'PartnerTier' }" :aria-label="`Tier: ${portal.company.tier}. See what it gives you`" />
+      <PartnerTierChip v-if="!portal.todayOnly" :tier="portal.company.tier" class="pp-tier" :to="{ name: 'PartnerTier' }" :aria-label="`Tier: ${portal.company.tier}. See what it gives you`" />
     </template>
     <template #actions>
       <MpNotificationsMenu size="40" :feed="feed" @read="portal.readNews($event)" @read-all="portal.readNews()" />
       <v-btn v-if="!portal.todayOnly" variant="text" class="text-none pp-help" aria-label="Help" @click="helping = true"><v-icon size="18" aria-hidden="true">circle-help</v-icon><span class="pp-help__word">Help</span></v-btn>
+    </template>
+    <template v-if="portal.todayOnly" #strip>
+      <MpBanner icon="history">
+        <strong>Today’s portal</strong>, redrawn to compare. It only has what partners have now.
+        <template #actions><v-btn variant="outlined" size="small" class="text-none" :to="{ params: { today: '' } }">See this page in the new portal</v-btn></template>
+      </MpBanner>
     </template>
     <MpAlert v-if="portal.locked && !TELLS_TO_SIGN.includes(String(route.name))" live="off" class="mb-5">
       Sign the partner agreement first. Until then you can look around and prepare, but nothing can be sent to Maropost.
@@ -62,8 +62,7 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
     </MpAlert>
     <!-- Before the page: Vuetify puts an earlier drawer in front, and Help is asked for over a page's own. -->
     <PartnerHelp :key="portal.company.id" v-model="helping" />
-    <!-- Not before `view` is out of the address (settle), or that change closes what `open` or `new` has opened. -->
-    <router-view v-if="!('view' in route.query)" :key="`${portal.company.id}-${pageKey}`" />
+    <router-view :key="`${portal.company.id}-${pageKey}`" />
   </PortalFrame>
 </template>
 

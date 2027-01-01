@@ -3,6 +3,7 @@ import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { currentRoutes } from '@/current/routes'
+import { PORTAL_ROUTE, movedTo } from '@/partners/menu'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
 import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
@@ -596,11 +597,15 @@ const routes: RouteRecordRaw[] = [
   },
 
   // The partner portal: where app partners, agencies and Trusted Advisors work with Maropost. No :accountId,
-  // a partner has no store of its own here. Pages and rules: src/partners/.
+  // a partner has no store of its own here. Today's portal is the same pages at /partners-today. Pages and rules: src/partners/.
   {
-    path: '/partners',
+    path: PORTAL_ROUTE,
     component: () => import('@/views/PartnerPortal/PartnerLayout.vue'),
     meta: { fullPage: true, partnerPortal: true },
+    beforeEnter: ({ path, query: { view, ...query } }) => {
+      const moved = movedTo(path, view)
+      return moved ? { path: moved, query, replace: true } : true
+    },
     children: [
       { path: '', name: 'PartnerHome', component: () => import('@/views/PartnerPortal/PartnerHome.vue') },
       { path: 'apps', name: 'PartnerApps', component: () => import('@/views/PartnerPortal/PartnerApps.vue') },
@@ -615,7 +620,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'team', name: 'PartnerTeam', component: () => import('@/views/PartnerPortal/PartnerTeam.vue') },
       { path: 'settings', name: 'PartnerSettings', component: () => import('@/views/PartnerPortal/PartnerSettings.vue') },
       { path: 'docs', name: 'PartnerDocs', component: () => import('@/views/PartnerPortal/PartnerDocs.vue') },
-      { path: ':rest(.*)*', redirect: '/partners' },
+      { path: ':rest(.*)*', redirect: ({ params: { today } }) => ({ name: 'PartnerHome', params: { today } }) },
     ],
   },
   // Maropost's side of it: what waits, partners and who applied, apps, themes, agency profiles, submissions and billing.

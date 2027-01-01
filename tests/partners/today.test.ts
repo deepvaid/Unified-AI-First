@@ -2,6 +2,7 @@
 // roles, company details, documents, the agreement, applications, the referral link, activity and the help chat.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { TRANSFER_MEANING, accountProblems, accountReady, canTransfer, cancelTransfer, isOwn, newAccount, retryAccount, sendAgain, startTransfer, transferring } from '../../src/partners/accounts.ts'
 import { activityOf } from '../../src/partners/activity.ts'
 import { applicantCompany, applicantRecord, applicationProblems, blankApplication, newApplication } from '../../src/partners/applications.ts'
@@ -9,7 +10,7 @@ import { statementsFor } from '../../src/partners/earnings.ts'
 import { termsOf } from '../../src/partners/rates.ts'
 import { helpAnswer, helpQuestions } from '../../src/partners/helper.ts'
 import { appFunnel } from '../../src/partners/maropost.ts'
-import { NEW_ROUTES, pageAt, pagesFor } from '../../src/partners/menu.ts'
+import { NEW_ROUTES, PORTAL_HOME, PORTAL_ROUTE, TODAY_HOME, movedTo, pageAt, pagesFor, partnerMenu } from '../../src/partners/menu.ts'
 import type { PartnerCompany } from '../../src/partners/model.ts'
 import {
   agreementSigned, agreementToSign, areasFor, blankMember, detailsProblems, documentProblem, isLastAdmin, memberProblems, payoutGaps, roleOpens, roleProblems, rolesText, setPermission, signAgreement,
@@ -238,6 +239,39 @@ test("today's pages leave out what is new", () => {
   assert.deepEqual(titles('quillmark', false).filter((title) => !titles('quillmark', true).includes(title)), ['My apps', 'Agency profile', 'Earnings'])
   assert.equal(pageAt('/partners/themes/502')!.title, 'Themes')
   assert.equal(NEW_ROUTES.includes('PartnerThemes'), false)
+})
+
+test('each of the two portals has an address of its own, and a link by a page’s name stays in the one it is in', async () => {
+  const component = {}
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: PORTAL_ROUTE, component, children: [{ path: '', name: 'PartnerHome', component }, { path: 'themes/:themeId', name: 'PartnerTheme', component }] },
+    { path: '/partner-admin', component },
+  ] })
+  const home = () => router.resolve({ name: 'PartnerHome' }).path
+  await router.push('/partners-today/themes/502')
+  assert.equal(router.currentRoute.value.name, 'PartnerTheme')
+  assert.equal(home(), TODAY_HOME)
+  assert.equal(router.resolve({ params: { today: '' } }).path, '/partners/themes/502', 'the same page in the new portal')
+  await router.push('/partners/themes/502')
+  assert.equal(home(), PORTAL_HOME)
+  await router.push('/partner-admin')
+  assert.equal(home(), PORTAL_HOME, 'from anywhere else it is the new one')
+})
+
+test('the menu of today’s portal leads to its own pages, each known as the same page', () => {
+  const routes = (today: boolean) => partnerMenu(company('quillmark'), today).groups.map((group) => group.singleRoute!)
+  assert.ok(routes(true).every((path) => path === TODAY_HOME || path.startsWith(`${TODAY_HOME}/`)))
+  assert.ok(routes(false).every((path) => !path.startsWith(TODAY_HOME)))
+  assert.deepEqual(routes(true).map((path) => pageAt(path)!.title), pagesFor(company('quillmark'), true).map((page) => page.title))
+  assert.equal(partnerMenu(company('quillmark'), true).homeRoute, TODAY_HOME)
+  assert.equal(pageAt('/partners-today/themes/502')!.title, 'Themes')
+})
+
+test('a link from when both had one address still opens the portal it asked for', () => {
+  assert.equal(movedTo('/partners', 'today'), '/partners-today')
+  assert.equal(movedTo('/partners/referrals', 'today'), '/partners-today/referrals')
+  assert.equal(movedTo('/partners-today/referrals', 'future'), '/partners/referrals')
+  assert.equal(movedTo('/partners/referrals', undefined), undefined)
 })
 
 test('activity is the newest of everything, once each', () => {

@@ -25,7 +25,6 @@ import { pathsTo, standing, tierAbove } from '@/partners/tiers'
 import { readStored, writeStored } from '@/utils/browserStorage'
 import { usePartnerNetwork } from './usePartnerNetwork'
 
-const VIEW_KEY = 'mp.partner-portal.view'
 const COMPANY_KEY = 'mp.partner-portal.company'
 
 /** The partner's own side (/partners): the open company, and its apps, profile, referrals and earnings (rules: src/partners/). */
@@ -48,12 +47,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const statements = computed(() => statementsFor(record.value, now, network.termsIn(company.value.id)))
   const payout = computed(() => nextPayout(statements.value))
   const thisYear = computed(() => earnedThisYear(statements.value, now))
-  /** Only what today's portal has: the new pages, and what they ask for, are left out. For this tab, so that the two can be open side by side. */
-  const todayOnly = ref(readStored(VIEW_KEY, 'sessionStorage') === 'today')
-  const setTodayOnly = (on: boolean) => {
-    todayOnly.value = on
-    writeStored(VIEW_KEY, on ? 'today' : null, 'sessionStorage')
-  }
+  /** Only what today's portal has: the new pages, and what they ask for, are left out. The address says which portal it is (PartnerLayout). */
+  const todayOnly = ref(false)
   /** Nothing is sent to Maropost before a first agreement is signed. */
   const locked = computed(() => !agreementSigned(record.value.agreement))
   /** How far the next tier is, for each kind of partner this one is; none at the top. */
@@ -159,7 +154,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, setTodayOnly, locked,
+    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, locked,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
     openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, replaceSandboxKey, replyOnApp,

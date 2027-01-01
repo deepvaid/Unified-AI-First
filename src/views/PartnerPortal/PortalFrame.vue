@@ -26,6 +26,8 @@ defineSlots<{
   default(): unknown
   /** At the start of the bar: whose side it is. */
   start(): unknown
+  /** From edge to edge, above the page. */
+  strip?(): unknown
   /** Before the user menu. */
   actions?(): unknown
 }>()
@@ -79,6 +81,7 @@ watch(() => width.value < 768, (phone) => { drawer.value = !phone })
   </MpHeader>
 
   <div id="portal-page" tabindex="-1" class="mp-content-frame">
+    <slot name="strip" />
     <v-container fluid class="mp-main-shell"><slot /></v-container>
   </div>
 </template>
