@@ -9,6 +9,7 @@ import type {
 const emit = defineEmits<{
   select: [entry: DashboardWidgetLibraryEntry]
   createWithAi: []
+  build: []
 }>()
 
 const search = ref('')
@@ -95,6 +96,16 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
       <div class="widget-library__item-body">
         <span class="widget-library__item-title">Create with Da Vinci</span>
         <span class="widget-library__item-description">Describe the widget you want and let AI build it.</span>
+      </div>
+      <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
+    </button>
+    <button type="button" class="widget-library__ai" @click="emit('build')">
+      <div class="widget-library__ai-icon">
+        <v-icon size="18">sliders-horizontal</v-icon>
+      </div>
+      <div class="widget-library__item-body">
+        <span class="widget-library__item-title">Build your own</span>
+        <span class="widget-library__item-description">Choose the data, the filters and the chart.</span>
       </div>
       <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
     </button>

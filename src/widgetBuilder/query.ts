@@ -1,0 +1,433 @@
+// A widget someone builds: which records it reads, what it measures, how that is split and filtered, and
+// how it is drawn. The catalogue below is plain data, so the builder's lists, the checks on what the
+// browser kept and the calculation (run.ts) all read the same one.
+//
+// Pure: type-only imports, so node:test can load it (tests/dashboards/).
+
+import type { DashboardChartVariant, DashboardDataSource, DashboardDatePreset, DashboardMetricUnit, DashboardWidgetType } from '../stores/dashboards/types'
+
+// ── What can be built from ───────────────────────────────────────────────────
+
+export type BuilderSource = 'orders' | 'products' | 'refunds' | 'contacts' | 'campaigns' | 'tickets'
+
+/** One record as the builder reads it: `day` is how many days ago it was, and the rest are the fields below. */
+export type Fact = { day: number } & Record<string, string | number | null>
+
+export interface BuilderField {
+  /** The key it has on a Fact. */
+  id: string
+  label: string
+  /** A number is filtered by more or less than; it does not split a widget. */
+  number?: DashboardMetricUnit
+  /** Its values in their own order (the days of a week), where the largest first would be wrong. */
+  order?: readonly string[]
+}
+
+/** `'rows'` counts the records; anything else adds up that key. */
+type Amount = 'rows' | (string & {})
+
+export interface BuilderMeasure {
+  id: string
+  label: string
+  unit: DashboardMetricUnit
+  /** In the list of figures, when the label does not say it all. */
+  help?: string
+  sum?: Amount
+  /** Divided by this: a rate or an average. */
+  over?: Amount
+  /** Divided by how many different values this key has: orders per customer. */
+  overEach?: string
+  /** How many different values a key has: customers. */
+  each?: string
+  /** Only the records that have this key (not null, not 0). */
+  where?: string
+  /** Everyone so far, not only those of the period: how many contacts there are. */
+  toDate?: boolean
+  lowerIsBetter?: boolean
+}
+
+export interface BuilderSourceDef {
+  label: string
+  description: string
+  icon: string
+  /** The cloud it comes from: which accounts have it, and the card's source chip. */
+  dataSource: DashboardDataSource
+  /** The page "View report" opens. */
+  report: string
+  measures: readonly BuilderMeasure[]
+  fields: readonly BuilderField[]
+}
+
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
+
+const SOLD_FIELDS: readonly BuilderField[] = [
+  { id: 'channelType', label: 'Type of channel' },
+  { id: 'channel', label: 'Sales channel' },
+  { id: 'store', label: 'Store' },
+  { id: 'source', label: 'Order source' },
+  { id: 'returning', label: 'New or returning customer' },
+  { id: 'country', label: 'Country' },
+  { id: 'state', label: 'State' },
+]
+
+export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
+  orders: {
+    label: 'Orders',
+    description: 'Every order, online and in store.',
+    icon: 'shopping-cart',
+    dataSource: 'commerce',
+    report: 'SalesOrders',
+    measures: [
+      { id: 'net', label: 'Net revenue', unit: 'currency', help: 'After refunds and sales tax, as on the Profit report', sum: 'net' },
+      { id: 'gross', label: 'Gross order value', unit: 'currency', help: 'Every order placed, before refunds and cancellations', sum: 'gross' },
+      { id: 'orders', label: 'Orders', unit: 'count', help: 'Every order placed', sum: 'rows' },
+      { id: 'kept', label: 'Orders kept', unit: 'count', help: 'Paid for, and not canceled or refunded', sum: 'kept' },
+      { id: 'aov', label: 'Average order value', unit: 'currency', help: 'Gross order value for each order', sum: 'gross', over: 'rows' },
+      { id: 'items', label: 'Items ordered', unit: 'count', sum: 'items' },
+      { id: 'itemsPerOrder', label: 'Items per order', unit: 'count', sum: 'items', over: 'rows' },
+      { id: 'customers', label: 'Customers', unit: 'count', help: 'Different people who ordered', each: 'customer' },
+      { id: 'ordersPerCustomer', label: 'Orders per customer', unit: 'count', sum: 'rows', overEach: 'customer', where: 'customer' },
+      { id: 'refundRate', label: 'Refund rate', unit: 'percent', help: 'Orders refunded in full or in part', sum: 'refunded', over: 'rows', lowerIsBetter: true },
+    ],
+    fields: [
+      ...SOLD_FIELDS,
+      { id: 'city', label: 'City' },
+      { id: 'weekday', label: 'Day of the week', order: WEEKDAYS },
+      { id: 'status', label: 'Order status' },
+      { id: 'payment', label: 'Payment status' },
+      { id: 'method', label: 'Payment method' },
+      { id: 'fulfillment', label: 'Fulfillment status' },
+      { id: 'gross', label: 'Order value', number: 'currency' },
+      { id: 'items', label: 'Items in the order', number: 'count' },
+    ],
+  },
+  products: {
+    label: 'Products sold',
+    description: 'What was sold, line by line, with its cost.',
+    icon: 'package',
+    dataSource: 'commerce',
+    report: 'Products',
+    measures: [
+      { id: 'revenue', label: 'Product revenue', unit: 'currency', help: 'After refunds and sales tax, without delivery', sum: 'revenue' },
+      { id: 'units', label: 'Units sold', unit: 'count', sum: 'units' },
+      { id: 'profit', label: 'Gross profit', unit: 'currency', help: 'Product revenue less cost of goods', sum: 'profit' },
+      { id: 'margin', label: 'Gross margin', unit: 'percent', help: 'Gross profit as a share of product revenue', sum: 'profit', over: 'revenue' },
+      { id: 'cost', label: 'Cost of goods', unit: 'currency', help: 'Estimated where a product has no cost price', sum: 'cost', lowerIsBetter: true },
+      { id: 'orders', label: 'Orders with the product', unit: 'count', each: 'order' },
+    ],
+    fields: [
+      { id: 'product', label: 'Product' },
+      { id: 'category', label: 'Category' },
+      { id: 'brand', label: 'Brand' },
+      { id: 'sku', label: 'SKU' },
+      ...SOLD_FIELDS,
+    ],
+  },
+  refunds: {
+    label: 'Refunds',
+    description: 'Money given back, on the day it was given back.',
+    icon: 'undo-2',
+    dataSource: 'commerce',
+    report: 'RefundsReport',
+    measures: [
+      { id: 'amount', label: 'Amount refunded', unit: 'currency', sum: 'amount', lowerIsBetter: true },
+      { id: 'refunds', label: 'Refunds', unit: 'count', sum: 'rows', lowerIsBetter: true },
+      { id: 'average', label: 'Average refund', unit: 'currency', sum: 'amount', over: 'rows', lowerIsBetter: true },
+      { id: 'units', label: 'Items brought back', unit: 'count', sum: 'units', lowerIsBetter: true },
+    ],
+    fields: [
+      { id: 'reason', label: 'Reason' },
+      { id: 'by', label: 'Given by' },
+      { id: 'place', label: 'Store or channel' },
+      { id: 'restocked', label: 'Back in stock' },
+      { id: 'amount', label: 'Amount', number: 'currency' },
+    ],
+  },
+  contacts: {
+    label: 'Contacts',
+    description: 'Everyone in the audience, and who joined.',
+    icon: 'users',
+    dataSource: 'contacts',
+    report: 'AllContacts',
+    measures: [
+      { id: 'total', label: 'Contacts', unit: 'count', help: 'Everyone so far, at the end of the period', sum: 'rows', toDate: true },
+      { id: 'joined', label: 'New contacts', unit: 'count', help: 'Who joined in the period', sum: 'rows' },
+      { id: 'subscribedShare', label: 'Subscribed share', unit: 'percent', sum: 'subscribed', over: 'rows', toDate: true },
+      { id: 'lifetimeValue', label: 'Customer lifetime value', unit: 'currency', help: 'Spent to date, for each contact who has bought', sum: 'spent', over: 'rows', where: 'orders', toDate: true },
+      { id: 'lifetimeOrders', label: 'Lifetime orders per customer', unit: 'count', sum: 'orders', over: 'rows', where: 'orders', toDate: true },
+    ],
+    fields: [
+      { id: 'status', label: 'Status' },
+      { id: 'domain', label: 'Email domain' },
+      { id: 'state', label: 'State' },
+      { id: 'city', label: 'City' },
+      { id: 'bought', label: 'Has bought' },
+      { id: 'score', label: 'Score', number: 'count' },
+      { id: 'orders', label: 'Orders to date', number: 'count' },
+      { id: 'spent', label: 'Spent to date', number: 'currency' },
+    ],
+  },
+  campaigns: {
+    label: 'Email campaigns',
+    description: 'Campaigns by the day they went out.',
+    icon: 'mail',
+    dataSource: 'marketing',
+    report: 'CampaignReports',
+    measures: [
+      { id: 'sent', label: 'Emails sent', unit: 'count', sum: 'sent' },
+      { id: 'delivered', label: 'Emails delivered', unit: 'count', sum: 'delivered' },
+      { id: 'opens', label: 'Opens', unit: 'count', sum: 'opens' },
+      { id: 'clicks', label: 'Clicks', unit: 'count', sum: 'clicks' },
+      { id: 'openRate', label: 'Open rate', unit: 'percent', help: 'Average of the campaigns', sum: 'openShare', over: 'rows', where: 'sentAll' },
+      { id: 'clickRate', label: 'Click rate', unit: 'percent', help: 'Average of the campaigns', sum: 'clickShare', over: 'rows', where: 'sentAll' },
+      { id: 'unsubscribes', label: 'Unsubscribes', unit: 'count', sum: 'unsubscribes', lowerIsBetter: true },
+      { id: 'revenue', label: 'Campaign revenue', unit: 'currency', sum: 'revenue' },
+      { id: 'campaigns', label: 'Campaigns sent', unit: 'count', sum: 'rows' },
+    ],
+    fields: [
+      { id: 'campaign', label: 'Campaign' },
+      { id: 'folder', label: 'Folder' },
+      { id: 'list', label: 'List' },
+      { id: 'weekday', label: 'Day of the week', order: WEEKDAYS },
+      { id: 'sent', label: 'Emails sent', number: 'count' },
+    ],
+  },
+  tickets: {
+    label: 'Tickets',
+    description: 'Support tickets by the day they came in.',
+    icon: 'headset',
+    dataSource: 'service',
+    report: 'Tickets',
+    measures: [
+      { id: 'tickets', label: 'Tickets', unit: 'count', help: 'Created in the period', sum: 'rows' },
+      { id: 'closedShare', label: 'Closed share', unit: 'percent', help: 'Of the tickets created in the period', sum: 'closed', over: 'rows' },
+    ],
+    fields: [
+      { id: 'status', label: 'Status' },
+      { id: 'priority', label: 'Priority', order: ['High', 'Medium', 'Low'] },
+      { id: 'channel', label: 'Channel' },
+      { id: 'type', label: 'Type' },
+      { id: 'assignee', label: 'Assigned to' },
+      { id: 'inbox', label: 'Inbox' },
+      { id: 'weekday', label: 'Day of the week', order: WEEKDAYS },
+    ],
+  },
+}
+
+export const SOURCE_IDS = Object.keys(BUILDER_SOURCES) as BuilderSource[]
+
+// ── What someone chose ───────────────────────────────────────────────────────
+
+export type FilterOp = 'is' | 'not' | 'over' | 'under'
+
+export interface BuilderFilter {
+  field: string
+  op: FilterOp
+  /** The values it is, or is not. */
+  values: string[]
+  /** What a number is over or under; null until it is typed. */
+  amount: number | null
+}
+
+export type ChartKind = 'kpi' | 'line' | 'area' | 'column' | 'bar' | 'stacked' | 'donut' | 'list' | 'table'
+export type BuilderSort = 'high' | 'low' | 'name'
+
+/** Split by the days of the period, not by a field. */
+export const TIME = 'time'
+
+export interface WidgetQuery {
+  source: BuilderSource
+  /** One figure, or a few side by side. */
+  measures: string[]
+  /** A field, TIME, or null for one figure. */
+  by: string | null
+  /** A second field, drawn as a line or a color each. */
+  breakdown: string | null
+  filters: BuilderFilter[]
+  chart: ChartKind
+  sort: BuilderSort
+  limit: number
+  /** What is past the limit, added up as one row. */
+  rest: boolean
+  compare: boolean
+  /** Its own dates, or null for the dashboard's. */
+  range: DashboardDatePreset | null
+  /** A place in the chart palette, or null for the usual colors. */
+  color: number | null
+}
+
+export const MAX_MEASURES = 4
+export const MAX_FILTERS = 8
+export const LIMITS = [5, 10, 15, 20] as const
+export const COLOR_COUNT = 6
+
+export const CHARTS: Record<ChartKind, { label: string; icon: string; type: DashboardWidgetType; variant?: DashboardChartVariant }> = {
+  kpi: { label: 'Figure', icon: 'hash', type: 'kpi' },
+  line: { label: 'Line', icon: 'chart-line', type: 'timeseries', variant: 'line' },
+  area: { label: 'Area', icon: 'chart-area', type: 'timeseries', variant: 'area' },
+  column: { label: 'Columns', icon: 'chart-column', type: 'bar', variant: 'vertical' },
+  bar: { label: 'Bars', icon: 'chart-bar-big', type: 'bar', variant: 'horizontal' },
+  stacked: { label: 'Stacked', icon: 'chart-column-stacked', type: 'bar', variant: 'stacked-column' },
+  donut: { label: 'Donut', icon: 'chart-pie', type: 'donut' },
+  list: { label: 'Ranked list', icon: 'list', type: 'bar_list' },
+  table: { label: 'Table', icon: 'table', type: 'table' },
+}
+
+export const measureOf = (source: BuilderSource, id: string): BuilderMeasure | undefined => BUILDER_SOURCES[source].measures.find((measure) => measure.id === id)
+export const fieldOf = (source: BuilderSource, id: string | null): BuilderField | undefined => BUILDER_SOURCES[source].fields.find((field) => field.id === id)
+/** The fields a widget can be split by. */
+export const splitsOf = (source: BuilderSource): BuilderField[] => BUILDER_SOURCES[source].fields.filter((field) => !field.number)
+export const measuresOf = (query: WidgetQuery): BuilderMeasure[] => query.measures.flatMap((id) => measureOf(query.source, id) ?? [])
+
+/** Whether the parts of a figure add up to the whole: an average's do not, and one customer can be in two parts. */
+export const addsUp = (measure: BuilderMeasure): boolean => !measure.over && !measure.overEach && !measure.each
+
+/** The charts that suit what was chosen, the best one first. */
+export function chartsFor(query: Pick<WidgetQuery, 'source' | 'measures' | 'by' | 'breakdown'>): ChartKind[] {
+  if (!query.by) return ['kpi']
+  const measures = query.measures.flatMap((id) => measureOf(query.source, id) ?? [])
+  if (measures.length > 1) {
+    const oneScale = measures.every((measure) => measure.unit === measures[0]!.unit)
+    if (!oneScale) return ['table']
+    return query.by === TIME ? ['line', 'column', 'table'] : ['column', 'bar', 'table']
+  }
+  const parts = !!measures[0] && addsUp(measures[0])
+  if (query.by === TIME) {
+    if (query.breakdown) return parts ? ['stacked', 'area', 'line', 'table'] : ['line', 'table']
+    return ['line', 'area', 'column', 'table']
+  }
+  if (query.breakdown) return parts ? ['stacked', 'column', 'table'] : ['column', 'table']
+  return parts ? ['bar', 'column', 'donut', 'list', 'table'] : ['bar', 'column', 'list', 'table']
+}
+
+/** Whether the widget can show a change from the period before. A chart with a color for each part has no room for it. */
+export const canShowChange = (query: WidgetQuery): boolean =>
+  query.measures.length === 1 && !query.breakdown && (query.by === TIME ? query.chart !== 'column' : query.chart !== 'bar' && query.chart !== 'column')
+
+/** Whether its rows are ranked: a field without an order of its own. */
+const hasRanks = (query: WidgetQuery): boolean => !!query.by && query.by !== TIME && !fieldOf(query.source, query.by)?.order
+/** Whether how many rows to show, and in which order, can be chosen. A donut shows the largest and all others, or it would not be the whole. */
+export const canRank = (query: WidgetQuery): boolean => hasRanks(query) && query.chart !== 'donut'
+/** How many parts a breakdown or a donut has before the rest become one: with that one, a color each (COLOR_COUNT). */
+export const MAX_PARTS = 5
+/** The rows that are shown, and in which order. */
+export const rankingOf = (query: WidgetQuery): { sort: BuilderSort; limit: number; rest: boolean } => {
+  if (!hasRanks(query)) return { sort: 'high', limit: Infinity, rest: false }
+  return query.chart === 'donut' ? { sort: 'high', limit: MAX_PARTS, rest: true } : { sort: query.sort, limit: query.limit, rest: query.rest && query.sort === 'high' }
+}
+
+/** How its chart is drawn on the dashboard. Areas of a whole are stacked; an average's would not add up. */
+export function drawnAs(query: WidgetQuery): { type: DashboardWidgetType; chartVariant?: DashboardChartVariant } {
+  const { type, variant } = CHARTS[query.chart]
+  return { type, chartVariant: query.chart === 'area' && query.breakdown ? 'stacked-area' : variant }
+}
+
+/** Whether one color can be chosen: with a color for each part, the palette decides. */
+export const canPickColor = (query: WidgetQuery): boolean =>
+  query.measures.length === 1 && !query.breakdown && ['line', 'area', 'column', 'bar'].includes(query.chart)
+
+export function newQuery(source: BuilderSource): WidgetQuery {
+  return {
+    source,
+    measures: [BUILDER_SOURCES[source].measures[0]!.id],
+    by: TIME,
+    breakdown: null,
+    filters: [],
+    chart: 'line',
+    sort: 'high',
+    limit: 10,
+    rest: true,
+    compare: true,
+    range: null,
+    color: null,
+  }
+}
+
+/** The query with everything that no longer goes together put right: a chart that does not suit, a second split on a single figure. */
+export function settle(query: WidgetQuery): WidgetQuery {
+  const { source } = query
+  const splits = splitsOf(source)
+  const isSplit = (id: string | null) => splits.some((field) => field.id === id)
+  const by = query.by === TIME || isSplit(query.by) ? query.by : null
+  const known = query.measures.filter((id, place) => measureOf(source, id) && query.measures.indexOf(id) === place)
+  const measures = (known.length ? known : [BUILDER_SOURCES[source].measures[0]!.id]).slice(0, by ? MAX_MEASURES : 1)
+  const breakdown = by && measures.length === 1 && isSplit(query.breakdown) && query.breakdown !== by ? query.breakdown : null
+  const charts = chartsFor({ source, measures, by, breakdown })
+  return {
+    ...query,
+    measures,
+    by,
+    breakdown,
+    filters: query.filters.filter((filter) => fieldOf(source, filter.field)).slice(0, MAX_FILTERS),
+    chart: charts.includes(query.chart) ? query.chart : charts[0]!,
+  }
+}
+
+/** A filter that says something: one still being filled in leaves the figures as they are. */
+export const isFilled = (filter: BuilderFilter): boolean => (filter.op === 'over' || filter.op === 'under' ? filter.amount !== null : filter.values.length > 0)
+
+/** What is kept with the widget. */
+export const finished = (query: WidgetQuery): WidgetQuery => settle({ ...query, filters: query.filters.filter(isFilled) })
+
+// ── In words ─────────────────────────────────────────────────────────────────
+
+const inSentence = (label: string): string => (label === label.toUpperCase() ? label : label.charAt(0).toLowerCase() + label.slice(1))
+const joined = (words: readonly string[], and = 'and'): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${and} ${words[words.length - 1]}`)
+
+/** "Net revenue by brand", "Orders over time by sales channel". */
+export function titleOf(query: WidgetQuery): string {
+  const figures = joined(measuresOf(query).map((measure, place) => (place ? inSentence(measure.label) : measure.label)))
+  const split = (id: string | null) => inSentence(fieldOf(query.source, id)?.label ?? '')
+  if (!query.by) return figures
+  if (query.by === TIME) return `${figures} over time${query.breakdown ? ` by ${split(query.breakdown)}` : ''}`
+  return `${figures} by ${split(query.by)}${query.breakdown ? ` and ${split(query.breakdown)}` : ''}`
+}
+
+/** "Boltline or Gripwell · Order value over $100". A field is named only where its values do not say it ("Has bought: Yes"). Empty with no filter. */
+export function filterText(query: WidgetQuery): string {
+  return query.filters.filter(isFilled).map((filter) => {
+    const field = fieldOf(query.source, filter.field)
+    const label = field?.label ?? filter.field
+    if (filter.op === 'over' || filter.op === 'under') {
+      const amount = filter.amount!.toLocaleString('en-US')
+      return `${label} ${filter.op} ${field?.number === 'currency' ? `$${amount}` : amount}`
+    }
+    const shown = filter.values.length > 3 ? [...filter.values.slice(0, 2), `${filter.values.length - 2} more`] : filter.values
+    const bare = filter.values.some((value) => ['Yes', 'No', 'Not set'].includes(value))
+    return `${bare ? `${label}: ` : ''}${filter.op === 'not' ? 'not ' : ''}${joined(shown, filter.values.length > 3 ? 'and' : 'or')}`
+  }).join(' · ')
+}
+
+// ── What the browser kept ────────────────────────────────────────────────────
+
+const RANGES: readonly DashboardDatePreset[] = ['today', 'yesterday', 'last_7_days', 'last_30_days', 'last_90_days', 'month_to_date', 'quarter_to_date', 'year_to_date', 'black_friday_cyber_monday']
+/** The dates a widget can keep for itself. */
+export const OWN_RANGES = RANGES
+
+const isText = (value: unknown): value is string => typeof value === 'string'
+const isFilter = (value: unknown, source: BuilderSource): value is BuilderFilter => {
+  if (typeof value !== 'object' || value === null) return false
+  const filter = value as Record<string, unknown>
+  const field = isText(filter.field) ? fieldOf(source, filter.field) : undefined
+  if (!field || !Array.isArray(filter.values) || !filter.values.every(isText)) return false
+  if (filter.amount !== null && !(typeof filter.amount === 'number' && Number.isFinite(filter.amount))) return false
+  return field.number ? filter.op === 'over' || filter.op === 'under' : filter.op === 'is' || filter.op === 'not'
+}
+
+/** Whether a saved query is one this build can run. */
+export function isWidgetQuery(value: unknown): value is WidgetQuery {
+  if (typeof value !== 'object' || value === null) return false
+  const query = value as Record<string, unknown>
+  if (!isText(query.source) || !SOURCE_IDS.includes(query.source as BuilderSource)) return false
+  const source = query.source as BuilderSource
+  const isSplit = (id: unknown) => id === null || (isText(id) && splitsOf(source).some((field) => field.id === id))
+  return Array.isArray(query.measures) && query.measures.length > 0 && query.measures.every((id) => isText(id) && !!measureOf(source, id))
+    && (query.by === TIME || isSplit(query.by)) && isSplit(query.breakdown)
+    && Array.isArray(query.filters) && query.filters.every((filter) => isFilter(filter, source))
+    && isText(query.chart) && query.chart in CHARTS
+    && (query.sort === 'high' || query.sort === 'low' || query.sort === 'name')
+    && typeof query.limit === 'number' && query.limit > 0
+    && typeof query.rest === 'boolean' && typeof query.compare === 'boolean'
+    && (query.range === null || RANGES.includes(query.range as DashboardDatePreset))
+    && (query.color === null || (typeof query.color === 'number' && query.color >= 0 && query.color < COLOR_COUNT))
+}

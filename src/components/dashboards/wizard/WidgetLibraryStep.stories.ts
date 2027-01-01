@@ -16,7 +16,8 @@ see the empty state.
 
 ### Controls
 This step takes **no props** — the Controls panel is empty by design. It communicates entirely
-through two emits: \`select\` (a \`DashboardWidgetLibraryEntry\`) and \`createWithAi\` (no payload).
+through three emits: \`select\` (a \`DashboardWidgetLibraryEntry\`), \`createWithAi\` and \`build\` (the widget
+builder), both with no payload.
         `,
       },
     },

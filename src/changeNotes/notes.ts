@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'widget-builder',
+    date: '2027-01-02',
+    title: 'Build your own widget',
+    body: 'Add widget now has “Build your own”. Choose the data (orders, products sold, refunds, contacts, campaigns or tickets), what to show, how to split and filter it, and the chart, with the card and its figures beside you. Many ready-made widgets open in it too, from Edit.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'partner-portal-two-addresses',
     date: '2027-01-01',
     title: 'Two partner portals, two addresses',

@@ -17,7 +17,7 @@ import {
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useElementSize } from '@/composables/useElementSize'
 import { escapeHtml } from '@/utils/escapeHtml'
-import { formatCompactValue, formatFullValue } from '@/utils/formatNumber'
+import { formatCompactValue, formatFullValue, formatNumber } from '@/utils/formatNumber'
 
 const props = withDefaults(defineProps<{
   data: DashboardSeriesData
@@ -251,6 +251,15 @@ const hasNegativeValues = computed(
   () => props.data.series.some((series) => series.data.some((value) => value < 0)),
 )
 
+// A count's scale has whole numbers, but an average ("1.8 items per order") needs its decimal: without it
+// the ticks at 1 and 1.5 both read as whole numbers that are not there.
+const hasFractions = computed(
+  () => props.data.unit === 'count' && props.data.series.some((series) => series.data.some((value) => !Number.isInteger(value))),
+)
+const scaleText = (value: number): string => (
+  hasFractions.value && Math.abs(value) < 1000 ? formatNumber(value, 1) : formatCompactValue(value, props.data.unit)
+)
+
 const hasComparisonSeries = computed(() => props.data.series.some((series) => series.isComparison))
 
 // Per-series colours once comparison series enter the picture: comparison
@@ -327,13 +336,16 @@ const chartOptions = computed<ApexOptions>(() => {
   const t = treatment.value
   const isBar = props.widgetType === 'bar'
   const isTimeseries = props.widgetType === 'timeseries'
+  // Columns over time have dates under them too, a month of them at a time.
+  const hasDates = isTimeseries || !!props.data.grain
   const isVerticalBar = isBar && !isHorizontalBar.value
   const singleOrDistributedBar = isDistributedBar.value || props.data.series.length === 1
   // Stacked columns would get one floating label per segment — suppress them.
   const floatingBarLabels = (t ? t.bar.floatingLabels : gm) && isVerticalBar && props.data.labels.length <= 8 && !isStacked.value
   // Legends always on — even single-series charts show their color chip so the
   // active theme's colors and shades read on every widget.
-  const showLegend = props.data.series.length >= 1
+  // Bars of one color, each with its name beside it, have nothing for a legend to tell apart.
+  const showLegend = props.data.series.length >= 1 && !(isDistributedBar.value && new Set(resolvedSeriesColors.value).size === 1)
   const divergingBars = !!t && isBar && hasNegativeValues.value
 
   const gradientFill = (): ApexOptions['fill'] => {
@@ -762,7 +774,7 @@ const chartOptions = computed<ApexOptions>(() => {
             fontWeight: 600,
             colors: [chrome.axisLabel],
           },
-          formatter: (value: number) => formatCompactValue(value, props.data.unit),
+          formatter: scaleText,
         }
       : { enabled: false },
     legend: showLegend && t?.legend.show !== false
@@ -806,8 +818,8 @@ const chartOptions = computed<ApexOptions>(() => {
         offsetY: 2,
         // A column's category is trimmed to its column ("Online…") rather than
         // running into its neighbour on a narrow card; a timeseries thins its dates.
-        ...(isVerticalBar ? { trim: true } : {}),
-        ...(isTimeseries && t?.axes.xLabels !== 'ends'
+        ...(isVerticalBar && !hasDates ? { trim: true } : {}),
+        ...(hasDates && t?.axes.xLabels !== 'ends'
           ? {
               formatter: (value: string) => thinnedCategoryLabel(
                 value,
@@ -829,7 +841,7 @@ const chartOptions = computed<ApexOptions>(() => {
           : {}),
         // Horizontal bars swap Apex's axes: this axis carries the value scale.
         ...(isHorizontalBar.value
-          ? { formatter: (value: string) => formatCompactValue(Number(value), props.data.unit) }
+          ? { formatter: (value: string) => scaleText(Number(value)) }
           : {}),
       },
       crosshairs: isBar
@@ -849,12 +861,12 @@ const chartOptions = computed<ApexOptions>(() => {
     // and a stack read without a y-axis is just a texture.
     yaxis: {
       ...(t?.axes.yTickAmount != null ? { tickAmount: t.axes.yTickAmount } : {}),
-      labels: (isStacked.value || props.chartVariant === 'line' || isHorizontalBar.value || (flatMarks.value && props.widgetType === 'timeseries') || (t?.axes.yLabelsOnTimeseries === true && isTimeseries))
+      labels: (isStacked.value || (isVerticalBar && hasDates) || props.chartVariant === 'line' || isHorizontalBar.value || (flatMarks.value && props.widgetType === 'timeseries') || (t?.axes.yLabelsOnTimeseries === true && isTimeseries))
         ? {
             formatter: (value: number) => {
               // Horizontal bars list the categories on this axis: they pass through as written.
               if (isHorizontalBar.value) return String(value)
-              const text = formatCompactValue(value, props.data.unit)
+              const text = scaleText(value)
               return t?.axes.compactUnitCase === 'upper' ? text.replace(/([kmb])$/, (m) => m.toUpperCase()) : text
             },
             style: {

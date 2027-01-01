@@ -4,8 +4,10 @@ import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore, type Account } from '@/stores/useAccounts'
 import {
   getMetricDescriptor,
+  getWidgetDescriptor,
   isDashboardSourceAvailable,
 } from '@/stores/dashboards/metricCatalog'
+import { CHARTS, isWidgetQuery } from '@/widgetBuilder/query'
 import {
   SIZE_PRESETS,
   getDefaultPreset,
@@ -145,6 +147,7 @@ function seededRefreshedAt(): string {
  * dashboard from loading.
  */
 function isKnownWidget(widget: DashboardWidget): boolean {
+  if (widget.metricId === 'built') return isWidgetQuery(widget.query) && CHARTS[widget.query.chart].type === widget.type
   return widget.type in SIZE_PRESETS && Boolean(getMetricDescriptor(widget.metricId))
 }
 
@@ -964,7 +967,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     // The dashboard of an account someone signed up for is the starter page, which takes no widgets.
     if (usePlgStore().signedUp(accountId)) return { reason: 'starter-dashboard' }
     const account = getAccountById(accountId, accountsStore.accounts)
-    const metric = getMetricDescriptor(draft.metricId)
+    const metric = getWidgetDescriptor(draft)
     if (!metric || !isDraftSupportedForAccount(account, draft, metric)) {
       return { reason: 'unsupported', metricLabel: metric?.label ?? draft.title }
     }
@@ -977,7 +980,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
   function addWidget(accountId: string, draft: DashboardWidgetDraft): DashboardWidget | undefined {
     if (addWidgetBlocker(accountId, draft)) return undefined
     const dashboard = getDashboardById(accountId, draft.dashboardId)
-    const metric = getMetricDescriptor(draft.metricId)
+    const metric = getWidgetDescriptor(draft)
     if (!dashboard || !metric) return undefined
 
     const widget: DashboardWidget = {
@@ -994,6 +997,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
         ...draft.layout,
       },
       filters: draft.filters,
+      query: draft.query && deepClone(draft.query),
       drilldown: draft.drilldown ?? metric.drilldown,
       aiProvenance: draft.aiProvenance,
       lastRefreshedAt: nowIso(),
@@ -1019,7 +1023,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     if (!draft.widgetId) return
     const dashboard = getDashboardById(accountId, draft.dashboardId)
     const account = getAccountById(accountId, accountsStore.accounts)
-    const metric = getMetricDescriptor(draft.metricId)
+    const metric = getWidgetDescriptor(draft)
     if (!dashboard || !metric || !isDraftSupportedForAccount(account, draft, metric)) return
     const widget = dashboard.widgets.find((entry) => entry.id === draft.widgetId)
     if (!widget) return
@@ -1032,6 +1036,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     widget.dimension = draft.dimension
     widget.chartVariant = draft.chartVariant
     widget.filters = draft.filters
+    widget.query = draft.query && deepClone(draft.query)
     widget.drilldown = draft.drilldown ?? metric.drilldown
     widget.aiProvenance = draft.aiProvenance
     widget.layout = {
@@ -1141,6 +1146,7 @@ export const useDashboardsStore = defineStore('dashboards', () => {
       dimension: widget.dimension,
       chartVariant: widget.chartVariant,
       filters: widget.filters,
+      query: widget.query,
       drilldown: widget.drilldown,
       layout: widget.layout,
       aiProvenance: widget.aiProvenance,

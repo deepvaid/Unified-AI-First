@@ -1,8 +1,10 @@
 import type { Account, SubscriptionKey } from '@/stores/useAccounts'
+import { BUILDER_SOURCES, CHARTS, measuresOf, titleOf, type WidgetQuery } from '../../widgetBuilder/query.ts'
 import type {
   DashboardDataSource,
   DashboardMetricId,
   DashboardMetricUnit,
+  DashboardWidget,
   DashboardWidgetType,
 } from './types'
 
@@ -1374,6 +1376,33 @@ export function getMetricDescriptor(metricId: DashboardMetricId): DashboardMetri
   return Object.values(metricCatalog)
     .flat()
     .find((metric) => metric.id === metricId)
+}
+
+/** What a widget from the builder shows, in the words a ready-made one has in the catalogue. */
+function builtDescriptor(query: WidgetQuery): DashboardMetricDescriptor {
+  const source = BUILDER_SOURCES[query.source]
+  const measure = measuresOf(query)[0]!
+  const { type } = CHARTS[query.chart]
+  return {
+    id: 'built',
+    dataSource: source.dataSource,
+    label: titleOf(query),
+    description: source.description,
+    defaultTitle: titleOf(query),
+    defaultWidgetType: type,
+    supportedWidgetTypes: [type],
+    unit: measure.unit,
+    icon: source.icon,
+    drilldown: { routeName: source.report, label: 'View report' },
+    aiKeywords: [],
+    lowerIsBetter: measure.lowerIsBetter,
+  }
+}
+
+/** A widget's own descriptor: from the catalogue, or from its query when it was made in the builder. */
+export function getWidgetDescriptor(widget: Pick<DashboardWidget, 'metricId' | 'query'>): DashboardMetricDescriptor | undefined {
+  if (widget.metricId !== 'built') return getMetricDescriptor(widget.metricId)
+  return widget.query && builtDescriptor(widget.query)
 }
 
 export function isDashboardSourceAvailable(source: DashboardDataSource, account: Account | undefined): boolean {

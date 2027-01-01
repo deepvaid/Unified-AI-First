@@ -11,6 +11,7 @@ import { useProfitStore } from '@/stores/useProfit'
 import { useRetailStore, STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
+import { useWidgetFactsStore } from '@/stores/useWidgetFacts'
 import { replyDue } from '@/service/replies'
 import {
   DOTTED_BLUES,
@@ -274,6 +275,7 @@ export function useWidgetData(
   const data = computed<DashboardWidgetData>(() => {
     const widget = toValue(widgetRef)
     const filters = toValue(filtersRef)
+    if (widget.query) return useWidgetFactsStore().dataFor(widget.query, filters)
     const dateWindow = getDateWindow(filters)
     const days = dateWindow.days
     const offset = daysAgo(dateWindow.currentEnd, new Date())
