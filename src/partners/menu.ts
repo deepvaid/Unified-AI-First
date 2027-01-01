@@ -1,6 +1,7 @@
 // The partner portal's menus as data: the partner's, whose pages follow what it does with Maropost, and Maropost's.
 // Pure, see model.ts.
 
+import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import type { SidebarMenu } from '../navigation/appMenu.ts'
 import type { PartnerCompany } from './model.ts'
 import { isAgency, refersCustomers, sellsApps } from './model.ts'
@@ -10,9 +11,6 @@ export const PORTAL_HOME = '/partners'
 export const TODAY_HOME = '/partners-today'
 /** Both, for the router: the same pages are under each, and a link by a page's name stays in the one it is followed from. */
 export const PORTAL_ROUTE = '/partners:today(-today)?'
-/** Where a link leads that was written while both had one address (`?view=today`, `?view=future`); nothing for any other. */
-export const movedTo = (path: string, view: unknown): string | undefined =>
-  view === undefined ? undefined : path.replace(/^\/partners(-today)?/, view === 'today' ? TODAY_HOME : PORTAL_HOME)
 
 export interface PartnerPage {
   path: string
@@ -39,6 +37,18 @@ export const PARTNER_PAGES: PartnerPage[] = [
 
 /** The routes of the new pages, for whatever leads to one. */
 export const NEW_ROUTES = ['PartnerApps', 'PartnerApp', 'PartnerProfile', 'PartnerEarnings', 'PartnerTier']
+
+/**
+ * Before a page of either portal opens, for the router. Every page has one address, as the same page at two would be two
+ * places to the menu and to Back: in small letters, with the param also where a link by name from outside leaves it out,
+ * and at the portal that a link from when both shared one asks for (`?view=today`, `?view=future`). A page today's portal
+ * does not have opens its Home.
+ */
+export function enterPortal({ name, path, params, hash, query: { view, ...query } }: RouteLocationNormalized): RouteLocationRaw | true {
+  const address = path.replace(/^\/partners(-today)?/i, (home) => (view === undefined ? home.toLowerCase() : view === 'today' ? TODAY_HOME : PORTAL_HOME))
+  if (address !== path || view !== undefined || !('today' in params)) return { path: address, query, hash }
+  return params.today && NEW_ROUTES.includes(String(name)) ? { name: 'PartnerHome', params: { today: params.today } } : true
+}
 
 /** The page an address belongs to, in either portal: an app's own page belongs to My apps. */
 export function pageAt(address: string): PartnerPage | undefined {

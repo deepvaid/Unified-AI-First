@@ -2,6 +2,7 @@
 // roles, company details, documents, the agreement, applications, the referral link, activity and the help chat.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import type { RouteLocationRaw } from 'vue-router'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { TRANSFER_MEANING, accountProblems, accountReady, canTransfer, cancelTransfer, isOwn, newAccount, retryAccount, sendAgain, startTransfer, transferring } from '../../src/partners/accounts.ts'
 import { activityOf } from '../../src/partners/activity.ts'
@@ -10,7 +11,7 @@ import { statementsFor } from '../../src/partners/earnings.ts'
 import { termsOf } from '../../src/partners/rates.ts'
 import { helpAnswer, helpQuestions } from '../../src/partners/helper.ts'
 import { appFunnel } from '../../src/partners/maropost.ts'
-import { NEW_ROUTES, PORTAL_HOME, PORTAL_ROUTE, TODAY_HOME, movedTo, pageAt, pagesFor, partnerMenu } from '../../src/partners/menu.ts'
+import { NEW_ROUTES, PORTAL_HOME, PORTAL_ROUTE, TODAY_HOME, enterPortal, pageAt, pagesFor, partnerMenu } from '../../src/partners/menu.ts'
 import type { PartnerCompany } from '../../src/partners/model.ts'
 import {
   agreementSigned, agreementToSign, areasFor, blankMember, detailsProblems, documentProblem, isLastAdmin, memberProblems, payoutGaps, roleOpens, roleProblems, rolesText, setPermission, signAgreement,
@@ -241,21 +242,51 @@ test("today's pages leave out what is new", () => {
   assert.equal(NEW_ROUTES.includes('PartnerThemes'), false)
 })
 
-test('each of the two portals has an address of its own, and a link by a page’s name stays in the one it is in', async () => {
+/** The portal's routes with the guard the app has, and two places beside it. */
+const routed = () => {
   const component = {}
-  const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: PORTAL_ROUTE, component, children: [{ path: '', name: 'PartnerHome', component }, { path: 'themes/:themeId', name: 'PartnerTheme', component }] },
+  return createRouter({ history: createMemoryHistory(), routes: [
+    { path: PORTAL_ROUTE, component, beforeEnter: enterPortal, children: [
+      { path: '', name: 'PartnerHome', component }, { path: 'referrals', name: 'PartnerReferrals', component }, { path: 'themes/:themeId', name: 'PartnerTheme', component }, { path: 'apps/:appId', name: 'PartnerApp', component },
+    ] },
     { path: '/partner-admin', component },
   ] })
+}
+/** Where an address or a name ends up, from outside the portal. */
+const ends = async (to: RouteLocationRaw) => { const router = routed(); await router.push('/partner-admin'); await router.push(to); return router.currentRoute.value }
+
+test('each of the two portals has an address of its own, and a link by a page’s name stays in the one it is in', async () => {
+  const router = routed()
   const home = () => router.resolve({ name: 'PartnerHome' }).path
-  await router.push('/partners-today/themes/502')
+  await router.push('/partners-today/themes/502?tab=files')
   assert.equal(router.currentRoute.value.name, 'PartnerTheme')
   assert.equal(home(), TODAY_HOME)
-  assert.equal(router.resolve({ params: { today: '' } }).path, '/partners/themes/502', 'the same page in the new portal')
+  assert.equal(router.resolve({ params: { today: '' }, query: router.currentRoute.value.query }).fullPath, '/partners/themes/502?tab=files', 'the same page in the new portal')
   await router.push('/partners/themes/502')
   assert.equal(home(), PORTAL_HOME)
   await router.push('/partner-admin')
   assert.equal(home(), PORTAL_HOME, 'from anywhere else it is the new one')
+})
+
+test('a page is one place, however it is reached: by address, by name or in capitals', async () => {
+  const byAddress = await ends('/partners/referrals')
+  for (const to of [{ name: 'PartnerReferrals' }, '/Partners/referrals', '/partners/referrals?view=future']) {
+    const { path, params } = await ends(to)
+    assert.deepEqual([path, params], [byAddress.path, byAddress.params], JSON.stringify(to))
+  }
+  assert.equal((await ends('/Partners-Today?open=1')).fullPath, '/partners-today?open=1')
+  const router = routed()
+  await router.push('/partner-admin')
+  await router.push({ name: 'PartnerHome' })
+  assert.ok(await router.push('/partners'), 'the page you are on is no second step for Back')
+  router.back()
+  await new Promise((done) => setTimeout(done))
+  assert.equal(router.currentRoute.value.path, '/partner-admin', 'and Back leaves the portal')
+})
+
+test('a page today’s portal does not have opens its Home, from an old link too', async () => {
+  for (const to of ['/partners-today/apps/1042', '/partners/apps/1042?view=today']) assert.equal((await ends(to)).path, TODAY_HOME, to)
+  assert.equal((await ends('/partners/apps/1042')).name, 'PartnerApp')
 })
 
 test('the menu of today’s portal leads to its own pages, each known as the same page', () => {
@@ -267,11 +298,11 @@ test('the menu of today’s portal leads to its own pages, each known as the sam
   assert.equal(pageAt('/partners-today/themes/502')!.title, 'Themes')
 })
 
-test('a link from when both had one address still opens the portal it asked for', () => {
-  assert.equal(movedTo('/partners', 'today'), '/partners-today')
-  assert.equal(movedTo('/partners/referrals', 'today'), '/partners-today/referrals')
-  assert.equal(movedTo('/partners-today/referrals', 'future'), '/partners/referrals')
-  assert.equal(movedTo('/partners/referrals', undefined), undefined)
+test('a link from when both had one address still opens the portal it asked for', async () => {
+  for (const [to, where] of [
+    ['/partners?view=today', '/partners-today'], ['/partners/referrals?view=today&open=R-1022#top', '/partners-today/referrals?open=R-1022#top'],
+    ['/partners-today/referrals?view=future', '/partners/referrals'], ['/Partners?view=today', '/partners-today'], ['/partners/referrals', '/partners/referrals'],
+  ] as const) assert.equal((await ends(to)).fullPath, where, to)
 })
 
 test('activity is the newest of everything, once each', () => {
@@ -316,6 +347,8 @@ test('help answers from the partner’s own figures', () => {
   assert.match(said('how much did I earn?').text, /from your apps and .* in commission/)
   assert.doesNotMatch(said('how much did I earn?', 'pennant-rye').text, /apps/)
   assert.match(said('What tier am I?').text, /Premier, tier 3 of 4/)
+  assert.match(said('How do I come first in the directory?').text, /Highest tier first[\s\S]*After a search: best match first/)
+  assert.doesNotMatch(said('Am I listed in the directory?').text, /Highest tier/)
   assert.match(said('what share does maropost keep').text, /At Premier you earn 20%[\s\S]*You keep 85%[\s\S]*a proposal/)
   assert.match(said('What should I do next?').text, /Fitline Sizes needs changes/)
   assert.match(said('where do I sign', 'dovetide').text, /waits for your signature/)

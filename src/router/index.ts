@@ -3,7 +3,7 @@ import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { currentRoutes } from '@/current/routes'
-import { PORTAL_ROUTE, movedTo } from '@/partners/menu'
+import { PORTAL_ROUTE, enterPortal } from '@/partners/menu'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
 import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
@@ -602,10 +602,7 @@ const routes: RouteRecordRaw[] = [
     path: PORTAL_ROUTE,
     component: () => import('@/views/PartnerPortal/PartnerLayout.vue'),
     meta: { fullPage: true, partnerPortal: true },
-    beforeEnter: ({ path, query: { view, ...query } }) => {
-      const moved = movedTo(path, view)
-      return moved ? { path: moved, query, replace: true } : true
-    },
+    beforeEnter: enterPortal,
     children: [
       { path: '', name: 'PartnerHome', component: () => import('@/views/PartnerPortal/PartnerHome.vue') },
       { path: 'apps', name: 'PartnerApps', component: () => import('@/views/PartnerPortal/PartnerApps.vue') },
@@ -623,7 +620,7 @@ const routes: RouteRecordRaw[] = [
       { path: ':rest(.*)*', redirect: ({ params: { today } }) => ({ name: 'PartnerHome', params: { today } }) },
     ],
   },
-  // Maropost's side of it: what waits, partners and who applied, apps, themes, agency profiles, submissions and billing.
+  // Maropost's side of it: what waits, partners and who applied, apps, themes, agency partners, submissions and billing.
   {
     path: '/partner-admin',
     component: () => import('@/views/PartnerAdmin/AdminLayout.vue'),

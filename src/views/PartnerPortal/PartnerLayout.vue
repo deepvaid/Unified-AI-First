@@ -10,7 +10,7 @@ import PartnerTierChip from '@/components/partners/PartnerTierChip.vue'
 import CompanyMenu from './CompanyMenu.vue'
 import PartnerHelp from './PartnerHelp.vue'
 import PortalFrame from './PortalFrame.vue'
-import { NEW_ROUTES, PORTAL_HOME, pageAt, partnerMenu } from '@/partners/menu'
+import { PORTAL_HOME, pageAt, partnerMenu } from '@/partners/menu'
 import { partnerIndex } from '@/partners/search'
 import { pageKey } from '@/router/pageKey'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -28,13 +28,12 @@ const helping = ref(false)
 /** Home's first step says it, and Settings is where it is signed. */
 const TELLS_TO_SIGN = ['PartnerHome', 'PartnerSettings']
 
-// The address alone says which of the two portals this is. A page it does not have, or this partner does not, opens Home.
+// The address alone says which of the two portals this is. A page this partner does not have opens Home.
 function settle() {
   if (!route.path.startsWith(PORTAL_HOME)) return
   portal.todayOnly = !!route.params.today
   const page = pageAt(route.path)
-  const missing = (page?.shown && !page.shown(portal.company)) || (portal.todayOnly && NEW_ROUTES.includes(String(route.name)))
-  if (missing) void router.replace({ name: 'PartnerHome' })
+  if (page?.shown && !page.shown(portal.company)) void router.replace({ name: 'PartnerHome' })
 }
 settle()
 onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle() }))
@@ -51,9 +50,9 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
       <v-btn v-if="!portal.todayOnly" variant="text" class="text-none pp-help" aria-label="Help" @click="helping = true"><v-icon size="18" aria-hidden="true">circle-help</v-icon><span class="pp-help__word">Help</span></v-btn>
     </template>
     <template v-if="portal.todayOnly" #strip>
-      <MpBanner icon="history">
+      <MpBanner icon="history" class="pp-strip">
         <strong>Today’s portal</strong>, redrawn to compare. It only has what partners have now.
-        <template #actions><v-btn variant="outlined" size="small" class="text-none" :to="{ params: { today: '' } }">See this page in the new portal</v-btn></template>
+        <template #actions><v-btn variant="outlined" size="small" class="text-none" :to="{ params: { today: '' }, query: route.query }">See this page in the new portal</v-btn></template>
       </MpBanner>
     </template>
     <MpAlert v-if="portal.locked && !TELLS_TO_SIGN.includes(String(route.name))" live="off" class="mb-5">
@@ -67,6 +66,15 @@ onBeforeUnmount(router.afterEach((_to, _from, failure) => { if (!failure) settle
 </template>
 
 <style scoped>
+/* Which portal this is stays in sight down a long page. On a phone it is too tall for that. */
+@media (min-width: 600px) {
+  .pp-strip {
+    position: sticky;
+    inset-block-start: var(--mp-layout-appbarHeight);
+    z-index: var(--mp-zIndex-stickyHeader);
+  }
+}
+
 .pp-help__word {
   margin-inline-start: var(--mp-space-8);
 }
