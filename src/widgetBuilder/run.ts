@@ -8,6 +8,7 @@
 // Pure: no `@/` imports, so node:test can load it (tests/dashboards/).
 
 import { addDays, daysAgo, figureChange, groupDays, isGoodChange, shortDate, type DateWindow } from '../stores/dashboards/period.ts'
+import { hourLabel, spreadAcrossHours } from '../stores/dashboards/hours.ts'
 import type { DashboardDateGrain, DashboardMetricUnit, DashboardTableData, DashboardWidgetData } from '../stores/dashboards/types'
 import { formatCurrency, formatCurrencyCents } from '../utils/formatCurrency.ts'
 import { MAX_PARTS, TIME, addsUp, canShowChange, fieldOf, filterText, isFilled, measuresOf, rankingOf, type BuilderFilter, type BuilderMeasure, type Fact, type WidgetQuery } from './query.ts'
@@ -55,9 +56,9 @@ export interface QueryResult {
   /** The breakdown's values. */
   parts?: string[]
   /** What a row of a split over time covers. */
-  grain?: DashboardDateGrain
-  /** The first measure a day, for a single figure's small line. */
-  daily?: number[]
+  grain?: DashboardDateGrain | 'hourly'
+  /** The first measure a day, or an hour of a single day, for a single figure's small line. */
+  trend?: number[]
   /** How many values are in "All others". */
   others: number
 }
@@ -130,7 +131,9 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
   const split = partsOf()
 
   if (!query.by) {
-    return { rows: [total], total, others: 0, daily: days > 1 ? line(first, to, days, groupDays(window, 'daily').groups).map((value) => value ?? 0) : undefined }
+    // An average has no shape within a day.
+    const shape = days > 1 ? line(first, to, days, groupDays(window, 'daily').groups) : addsUp(first) ? hours(first, to) : undefined
+    return { rows: [total], total, others: 0, trend: shape?.map((value) => value ?? 0) }
   }
 
   /** A measure at each point of a period. One that counts everyone so far runs on from what was there before. */
@@ -145,11 +148,30 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
     return points.map((tally) => valueOf(tally, measure))
   }
 
+  /**
+   * A single day is drawn by the hour, as the ready-made widgets draw it: one point is not a trend. The
+   * records keep the day alone, so what adds up is spread over its hours and an average is the day's own.
+   */
+  function hours(measure: BuilderMeasure, end: number, only?: (fact: Fact) => boolean): Array<number | null> {
+    const wholeDay = [{ from: 0, to: 1 }]
+    const day = line(measure, end, 1, wholeDay, only)[0]!
+    if (!addsUp(measure)) return Array.from({ length: 24 }, () => day)
+    if (!measure.toDate) return spreadAcrossHours(day ?? 0)
+    const joined = line({ ...measure, toDate: false }, end, 1, wholeDay, only)[0] ?? 0
+    let running = (day ?? 0) - joined
+    return spreadAcrossHours(joined).map((more) => (running += more))
+  }
+
   if (overTime) {
-    const { labels, groups, grain: drawn } = groupDays(window, grain)
-    const lines = measures.map((measure) => line(measure, to, days, groups))
-    const before = compared ? line(first, toBefore, daysBefore, groups) : null
-    const cells = split?.parts.map((_, place) => line(first, to, days, groups, (fact) => split.placeOf(fact) === place))
+    const byHour = days === 1
+    const { labels, groups, grain: drawn } = byHour
+      ? { labels: Array.from({ length: 24 }, (_, hour) => hourLabel(hour)), groups: [], grain: 'hourly' as const }
+      : groupDays(window, grain)
+    const pointsOf = (measure: BuilderMeasure, end: number, length: number, only?: (fact: Fact) => boolean) =>
+      (byHour ? hours(measure, end, only) : line(measure, end, length, groups, only))
+    const lines = measures.map((measure) => pointsOf(measure, to, days))
+    const before = compared ? pointsOf(first, toBefore, daysBefore) : null
+    const cells = split?.parts.map((_, place) => pointsOf(first, to, days, (fact) => split.placeOf(fact) === place))
     return {
       rows: labels.map((label, at) => ({
         label,
@@ -265,7 +287,8 @@ export function widgetDataOf(query: WidgetQuery, result: QueryResult, window: Da
   switch (query.chart) {
     case 'kpi': {
       const change = changeOf(total, first)
-      const daily = result.daily
+      const { trend } = result
+      const byHour = window.days === 1
       return {
         kind: 'kpi',
         unit: first.unit,
@@ -275,7 +298,7 @@ export function widgetDataOf(query: WidgetQuery, result: QueryResult, window: Da
         deltaLabel: total.before === undefined ? 'No comparison' : change.label,
         previousValue: total.before ?? undefined,
         helperText: filterText(query) || (first.help ?? first.label),
-        ...(daily ? { sparkline: daily, sparklineLabels: daily.map((_, day) => shortDate(addDays(window.currentStart, day))), peakLabel: 'Peak' } : {}),
+        ...(trend ? { sparkline: trend, sparklineLabels: trend.map((_, at) => (byHour ? hourLabel(at) : shortDate(addDays(window.currentStart, at)))), peakLabel: byHour ? 'Peak hour' : 'Peak' } : {}),
       }
     }
     case 'donut':
@@ -337,7 +360,7 @@ export function tableOf(query: WidgetQuery, result: QueryResult): DashboardTable
   const { rows, total, parts } = result
   const compares = total.before !== undefined
   const label = query.by === TIME
-    ? { daily: 'Day', weekly: 'Week from', monthly: 'Month' }[result.grain ?? 'daily']
+    ? { hourly: 'Hour', daily: 'Day', weekly: 'Week from', monthly: 'Month' }[result.grain ?? 'daily']
     : fieldOf(query.source, query.by)?.label ?? 'Figure'
   const lines = query.by ? [...rows, ...(rows.length > 1 && !parts ? [total] : [])] : [{ ...total, label: first.label }]
   return {

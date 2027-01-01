@@ -45,7 +45,8 @@ const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0
 test('opened in the builder, a ready-made widget keeps its figures', () => {
   for (const metricId of MAPPED_METRICS) {
     const metric = getMetricDescriptor(metricId)!
-    for (const dates of [filters(), filters({ rangePreset: 'last_90_days', grain: 'weekly' }), filters({ rangePreset: 'month_to_date' }), filters({ comparison: 'none' })]) {
+    // A single day is always one of them: on the first of a month "this month so far" is one too.
+    for (const dates of [filters(), filters({ rangePreset: 'last_90_days', grain: 'weekly' }), filters({ rangePreset: 'month_to_date' }), filters({ rangePreset: 'yesterday' }), filters({ comparison: 'none' })]) {
       const ready = useWidgetData({ metricId, type: metric.defaultWidgetType } as Widget, dates).data.value
       const query = queryFromDraft({ metricId, type: metric.defaultWidgetType })!
       const built = facts.dataFor(query, dates)

@@ -132,6 +132,22 @@ test('over time: every day has a point, weeks add up, and a breakdown adds up to
   assert.deepEqual([weeks.grain, weeks.rows.map((row) => row.values[0])], ['weekly', [50, 50]])
 })
 
+test('a single day is drawn by the hour, and its hours come to the day', () => {
+  const day = { ...week, rangePreset: 'today' as const }
+  const hourly = run(query({ measures: ['orders'] }), day)
+  assert.deepEqual([hourly.grain, hourly.rows.length, hourly.rows[0]!.label, hourly.rows.at(-1)!.label], ['hourly', 24, '12am', '11pm'])
+  assert.equal(sum(hourly.rows.map((row) => row.values[0]!)), 1)
+  assert.ok(Math.abs(sum(run(query({ measures: ['gross'] }), day).rows.map((row) => row.values[0]!)) - 100) < 0.2)
+  // An average is the day's, at every hour; a breakdown still comes to the day.
+  assert.ok(run(query({ measures: ['aov'] }), day).rows.every((row) => row.values[0] === 100))
+  const parts = run(query({ measures: ['orders'], breakdown: 'channelType' }), day)
+  assert.equal(sum(parts.rows.flatMap((row) => row.cells!)), 1)
+  const card = data(query({ by: null, measures: ['gross'] }), day)
+  assert.ok(card.kind === 'kpi' && card.sparkline!.length === 24 && card.peakLabel === 'Peak hour' && card.sparklineLabels![9] === '9am')
+  assert.ok((data(query({ by: null, measures: ['aov'] }), day) as { sparkline?: number[] }).sparkline === undefined)
+  assert.equal(tableOf(query({ measures: ['orders'] }), hourly).columns[0]!.label, 'Hour')
+})
+
 test('everyone so far runs on, and does not start again with the period', () => {
   const people: Fact[] = [{ day: 400, status: 'Subscribed' }, { day: 3, status: 'Subscribed' }, { day: 0, status: 'Bounced' }].map((fact) => ({ subscribed: fact.status === 'Subscribed' ? 1 : 0, orders: 0, spent: 0, ...fact }))
   const ask = (change: Partial<WidgetQuery>) => runQuery(settle({ ...newQuery('contacts'), ...change }), () => people, { window: getDateWindow(week, now), grain: 'daily', comparable: true, now })
