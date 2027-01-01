@@ -80,7 +80,7 @@ export const adminMenu = (waiting: Record<string, number>): SidebarMenu => {
       page('Partners', 'users', '/partners', waiting.partners),
       page('Apps', 'blocks', '/apps', waiting.apps),
       page('Themes', 'palette', '/themes', waiting.themes),
-      page('Agency profiles', 'store', '/profiles', waiting.profiles),
+      page('Agency partners', 'store', '/profiles', waiting.profiles),
       page('Submissions', 'handshake', '/submissions', waiting.submissions),
       page('App billing', 'receipt', '/billing'),
       page('Sandbox accounts', 'flask-conical', '/accounts'),

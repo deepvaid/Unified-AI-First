@@ -76,7 +76,7 @@ function send() {
 
 <template>
   <v-card v-if="!company || !profile || !state" flat border rounded="lg">
-    <MpEmptyState icon="store" title="No agency profile here" description="This partner is not an agency, or the address is wrong." action-label="See all profiles" @action="router.push({ name: 'PartnerAdminProfiles' })" />
+    <MpEmptyState icon="store" title="No agency profile here" description="This partner is not an agency, or the address is wrong." action-label="See all agency partners" @action="router.push({ name: 'PartnerAdminProfiles' })" />
   </v-card>
 
   <div v-else class="d-flex flex-column gap-5">
@@ -89,7 +89,7 @@ function send() {
         </template>
         <v-btn v-else-if="profile.hidden" variant="outlined" class="text-none" @click="show(true)">Put back in the directory</v-btn>
         <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :to="{ name: 'PartnerAdminProfile', params: { companyId: next.id } }">Next: {{ next.name }}</v-btn>
-        <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminProfiles' }">Back to profiles</v-btn>
+        <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminProfiles' }">Back to agency partners</v-btn>
         <MpRowActionsMenu v-if="waiting || shown" ariaLabel="Profile actions" :itemLabel="company.name">
           <MpMenuItem v-if="shown" title="See it in the directory" icon="store" :to="{ name: 'PartnerAgency', params: { slug: slugOf(company.name) } }" />
           <MpMenuItem v-if="shown" title="Take out of the directory" icon="eye-off" @click="show(false)" />

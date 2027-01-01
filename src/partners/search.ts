@@ -50,7 +50,7 @@ const ABOUT: Record<string, [about: string, ...words: string[]]> = {
   '/partner-admin/partners': ['Every partner, its tier, and who applied', 'tiers', 'applications', 'companies'],
   '/partner-admin/apps': ['From the day an app is sent to the day it is live', 'app review', 'pipeline', 'approve'],
   '/partner-admin/themes': ['Try a theme, approve it or send it back', 'theme review', 'design'],
-  '/partner-admin/profiles': ['Read a profile before merchants do', 'directory', 'agencies'],
+  '/partner-admin/profiles': ['Read a profile before merchants do', 'directory', 'agencies', 'agency profiles'],
   '/partner-admin/submissions': ['The customers our partners sent', 'referrals', 'leads', 'customers'],
   '/partner-admin/billing': ['What stores paid, our share, and payouts', 'payouts', 'commission', 'revenue', 'share'],
   '/partner-admin/accounts': ['What partners build in', 'test accounts', 'hand over'],

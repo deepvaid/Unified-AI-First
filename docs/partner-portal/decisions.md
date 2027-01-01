@@ -52,7 +52,7 @@ the nine-dot icon, top right. Links from when they shared one address still work
 | Partners | `/partner-admin/partners` | Redrawn | Every partner, its tier set by hand, a button to raise who has what the next one takes, and who applied |
 | Apps, App review | `/partner-admin/apps` | New | The pipeline from sent to live, what is late, the review agent's checks, approve or ask for changes, then on to the next |
 | Themes | `/partner-admin/themes` | Redrawn | Try, approve, ask for changes, refuse |
-| Agency profiles | `/partner-admin/profiles` | New | Read, with what changed; approve, ask, refuse, take out of the directory |
+| Agency partners | `/partner-admin/profiles` | New | Every agency with where its profile stands. Read one, with what changed; approve, ask, refuse, take out of the directory |
 | Submissions | `/partner-admin/submissions` | Redrawn | How many go on at each stage; move one on, set what it pays |
 | App billing | `/partner-admin/billing` | New | What stores paid, Maropost's share, what each partner is paid |
 | Sandbox accounts | `/partner-admin/accounts` | Redrawn | Every account and whether it is on its way to a merchant |
