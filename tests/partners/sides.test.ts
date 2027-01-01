@@ -6,14 +6,14 @@ import type { PartnerApp } from '../../src/partners/apps.ts'
 import { agentChecks, storesAt, submitApp } from '../../src/partners/apps.ts'
 import { appAt, everyApp, findApps, inAppStore, othersLike, storeCategories } from '../../src/partners/appStore.ts'
 import type { AgencyQuery } from '../../src/partners/directory.ts'
-import { agencyAt, filterChoices, findAgencies, fitsNeeds, listedAgencies, needsIn, noChoice } from '../../src/partners/directory.ts'
+import { AGENCIES_A_PAGE, agencyAt, agencyPage, filterChoices, findAgencies, fitsNeeds, listedAgencies, needsIn, noChoice, orderNote } from '../../src/partners/directory.ts'
 import { commissionOf, statementsFor, sumOf } from '../../src/partners/earnings.ts'
 import { termsOf } from '../../src/partners/rates.ts'
 import {
   approveApp, approveProfile, approvedByAgent, askForChanges, askProfileChanges, canApprove, changedParts, checkState, daysBetween, daysText, daysToWin, moveReferral, personChecks,
   pipeline, profileChanges, profileQueue, referralFunnel, rejectProfile, reviewFigures, sentOn, setHidden, setSeen, startTesting, suggestedRequests, waitsOf,
 } from '../../src/partners/maropost.ts'
-import { slugOf } from '../../src/partners/model.ts'
+import { ratingOf, slugOf } from '../../src/partners/model.ts'
 import { inDirectory, lastAnswer, profileState, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
 import { VISITOR, monthlyCharge, planOf, reviewProblems, startingInstalls, visitorReview, withStore, withVisitorReview } from '../../src/partners/visitor.ts'
@@ -105,9 +105,11 @@ test('a store writes one review, which can be changed, and a changed one waits f
 
 /* ── The directory ── */
 
-test('the directory shows approved agencies, highest tier first', () => {
+test('the directory shows approved agencies: the highest tier first, then by rating and number of reviews', () => {
   const all = findAgencies(agencies, everyAgency())
-  assert.equal(all[0]!.company.name, 'Larkfield Digital')
+  assert.deepEqual(all.map(({ company }) => company.name), ['Larkfield Digital', 'Wrenhollow', 'Saltbriar Commerce', 'Quillmark Labs', 'Stonecrop Studio', 'Hearthside Digital', 'Ternbridge', 'Paper Lantern Works'])
+  const average = (name: string) => ratingOf(all.find(({ company }) => company.name === name)!.profile.reviews)!
+  assert.deepEqual([average('Wrenhollow'), average('Larkfield Digital')], [{ average: 5, count: 2 }, { average: 4.8, count: 4 }], 'a 5.0 from two reviews does not stand above a 4.8 from four')
   assert.ok(all.every(({ profile }) => inDirectory(profile)))
   const absent = ['Fennimoor Studio', 'Cobble & Quay']
   assert.ok(all.every(({ company }) => !absent.includes(company.name)), 'not approved yet')
@@ -140,6 +142,38 @@ test('the directory understands a sentence, and says what of it an agency meets'
   assert.deepEqual(who('zzz'), [])
   // Filters beside the search count the same agencies.
   assert.equal(filterChoices(agencies, { ...everyAgency(), text }, 'services').every((choice) => choice.count === 1), true)
+})
+
+test('the directory says who comes first, where the merchant did not choose the order', () => {
+  assert.equal(orderNote(everyAgency()), 'Highest tier first, then rating and number of reviews.')
+  assert.equal(orderNote({ ...everyAgency(), text: 'a redesign' }), 'Best match first, then tier, then rating and number of reviews.')
+  for (const sort of ['rating', 'price', 'name'] as const) assert.equal(orderNote({ ...everyAgency(), sort }), '')
+  const text = 'training for a fashion shop'
+  const met = findAgencies(agencies, { ...everyAgency(), text }).map((one) => fitsNeeds(one, text).length)
+  assert.deepEqual(met, [...met].sort((a, b) => b - a), 'who meets more of it stands above a higher tier')
+  assert.ok(new Set(met).size > 1)
+})
+
+test('each tier has a heading while nothing is asked, and only then', () => {
+  const headings = (query: AgencyQuery) => agencyPage(findAgencies(agencies, query), query, 1).map(({ tier, agencies: shown }) => [tier?.name, tier?.count, shown.length])
+  assert.deepEqual(headings(everyAgency()), [['Platinum', 3, 3], ['Premier', 2, 2], ['Plus', 2, 2], ['Select', 1, 1]])
+  assert.deepEqual(headings({ ...everyAgency(), sort: 'price' }), [[undefined, undefined, 8]])
+  assert.deepEqual(headings({ ...everyAgency(), text: 'training' }).map(([tier]) => tier), [undefined])
+  assert.deepEqual(headings({ ...everyAgency(), chosen: { ...noChoice(), countries: ['India'] } }), [['Select', 1, 1]])
+})
+
+test('thousands of agencies stand a page at a time, each once and in the same order', () => {
+  const many = Array.from({ length: 2000 }, (_, index) => {
+    const one = listedAgencies(agencies)[index % 8]!
+    return { ...one, company: { ...one.company, id: `${one.company.id}-${index}`, name: `${one.company.name} ${index}` } }
+  })
+  const found = findAgencies(many, everyAgency())
+  assert.equal(found.length, 2000)
+  const pages = Array.from({ length: 2000 / AGENCIES_A_PAGE }, (_, index) => agencyPage(found, everyAgency(), index + 1))
+  assert.deepEqual(pages.flatMap((groups) => groups.flatMap((group) => group.agencies)), found)
+  assert.deepEqual(pages[0]!.map(({ tier, agencies: shown }) => [tier, shown.length]), [[{ name: 'Platinum', count: 750 }, AGENCIES_A_PAGE]], 'the heading counts every page')
+  assert.deepEqual(pages[37]!.map(({ tier, agencies: shown }) => [tier!.name, shown.length]), [['Platinum', 10], ['Premier', 10]], 'a page can hold the end of one tier and the start of the next')
+  assert.deepEqual(agencyPage(found, everyAgency(), 101), [])
 })
 
 test('agencies can be put in order of price, the ones that do not say last', () => {

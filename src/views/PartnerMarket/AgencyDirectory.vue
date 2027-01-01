@@ -1,22 +1,18 @@
 <script setup lang="ts">
-// The agency directory: every approved agency, found by a search and by what it does, for whom and where. What is
-// chosen is in the address, so Back returns to the same list and a link can be shared.
+// The agency directory: every approved agency, found by a search and by what it does, for whom and where. The list says
+// who comes first and why. What is chosen, and the page, are in the address, so Back returns to the same list and a link
+// can be shared.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterButton from '@/components/MpFilterButton.vue'
-import PartnerMark from '@/components/partners/PartnerMark.vue'
-import PartnerRating from '@/components/partners/PartnerRating.vue'
-import PartnerTierChip from '@/components/partners/PartnerTierChip.vue'
+import AgencyRow from './AgencyRow.vue'
 import DirectoryFilters from './DirectoryFilters.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
 import type { AgencyQuery, AgencySort, DirectoryFilter } from '@/partners/directory'
-import { AGENCY_SORTS, DIRECTORY_FILTERS, TIER_NOTE, agencySorts, findAgencies, fitsNeeds, listedAgencies, needsIn, noChoice } from '@/partners/directory'
-import { pictureSrc } from '@/partners/appArt'
-import { ratingOf, slugOf } from '@/partners/model'
+import { AGENCIES_A_PAGE, AGENCY_SORTS, DIRECTORY_FILTERS, agencyPage, agencySorts, findAgencies, listedAgencies, needsIn, noChoice, orderNote } from '@/partners/directory'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
-import { formatCurrency } from '@/utils/formatCurrency'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,18 +28,26 @@ const query = computed((): AgencyQuery => {
   const { q, sort } = route.query
   return { text: typeof q === 'string' ? q : '', chosen, sort: AGENCY_SORTS.find((one) => one.value === sort)?.value ?? 'recommended' }
 })
-function ask(patch: Partial<AgencyQuery>) {
+/** Asks for something else, from the first page, or for another `page` of the same. */
+async function ask(patch: Partial<AgencyQuery>, page = 1) {
   const next = { ...query.value, ...patch }
   const chosen = Object.fromEntries(Object.entries(next.chosen).filter(([, values]) => values.length))
-  void router.replace({ query: { ...(next.text && { q: next.text }), ...chosen, ...(next.sort !== 'recommended' && { sort: next.sort }) } })
+  await router.replace({ query: { ...(next.text && { q: next.text }), ...chosen, ...(next.sort !== 'recommended' && { sort: next.sort }), ...(page > 1 && { page: String(page) }) } })
 }
 const choose = (filter: DirectoryFilter, values: string[]) => ask({ chosen: { ...query.value.chosen, [filter]: values } })
 const text = ref<string | null>(query.value.text)
-watch(text, (typed) => { if ((typed ?? '') !== query.value.text) ask({ text: typed ?? '' }) })
+watch(text, (typed) => { if ((typed ?? '') !== query.value.text) void ask({ text: typed ?? '' }) })
 watch(() => query.value.text, (words) => { if (words !== (text.value ?? '')) text.value = words })
 
 const found = computed(() => findAgencies(network.agencies, query.value))
-const rows = computed(() => found.value.map((agency) => ({ agency })))
+const pages = computed(() => Math.ceil(found.value.length / AGENCIES_A_PAGE))
+const page = computed(() => Math.max(1, Math.min(pages.value, Math.trunc(Number(route.query.page)) || 1)))
+const groups = computed(() => agencyPage(found.value, query.value, page.value))
+const list = ref<HTMLElement | null>(null)
+async function turn(to: number) {
+  await ask({}, to)
+  list.value?.scrollIntoView()
+}
 const needs = computed(() => needsIn(query.value.text).map((need) => need.value))
 const total = computed(() => listedAgencies(network.agencies).length)
 /** What is chosen, one chip each. */
@@ -66,9 +70,12 @@ const filtersOpen = ref(false)
         <DirectoryFilters :all="network.agencies" :query="query" @choose="choose" />
       </aside>
 
-      <div class="directory__list">
+      <div ref="list" class="directory__list">
         <div class="pm-found">
-          <span role="status">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}</span>
+          <div>
+            <div role="status">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}</div>
+            <div v-if="found.length > 1" class="directory__muted">{{ orderNote(query) }}</div>
+          </div>
           <div class="d-flex align-center gap-2">
             <div class="directory__open"><MpFilterButton :count="chips.length" @click="filtersOpen = true" /></div>
             <v-select :model-value="query.sort" :items="agencySorts(query.text)" aria-label="Sort agencies" class="pm-sort" hide-details @update:model-value="(sort: AgencySort) => ask({ sort })" />
@@ -79,38 +86,15 @@ const filtersOpen = ref(false)
           <v-btn variant="text" size="small" class="text-none" @click="ask({ chosen: noChoice() })">Clear all</v-btn>
         </div>
 
-        <ul v-if="found.length" class="directory__agencies">
-          <li v-for="{ agency, agency: { company, fields, profile } } in rows" :key="company.id">
-            <v-card flat border rounded="lg" class="agency-row" :to="{ name: 'PartnerAgency', params: { slug: slugOf(company.name) } }">
-              <PartnerMark :look="company.look" :src="fields.logo || undefined" size="lg" />
-              <div class="agency-row__body">
-                <div class="agency-row__head">
-                  <h2 class="agency-row__name">{{ company.name }}</h2>
-                  <v-tooltip :text="TIER_NOTE" location="bottom">
-                    <template #activator="{ props }"><PartnerTierChip v-bind="props" :tier="company.tier" /></template>
-                  </v-tooltip>
-                </div>
-                <p class="mt-1 mb-0">{{ fields.summary }}</p>
-                <div class="agency-row__facts">
-                  <PartnerRating v-if="ratingOf(profile.reviews)" :average="ratingOf(profile.reviews)!.average" :count="ratingOf(profile.reviews)!.count" />
-                  <span v-else>No reviews yet</span>
-                  <span v-if="fields.projectsFrom" class="agency-row__price">Projects from {{ formatCurrency(fields.projectsFrom) }}</span>
-                  <span>{{ fields.countries.join(', ') }}</span>
-                </div>
-                <div v-if="fitsNeeds(agency, query.text).length" class="d-flex flex-wrap gap-2 mt-3" role="group" :aria-label="`Why ${company.name} fits`">
-                  <v-chip v-for="need in fitsNeeds(agency, query.text)" :key="need" size="small" variant="tonal" color="success" prepend-icon="check">{{ need }}</v-chip>
-                </div>
-                <div v-else class="d-flex flex-wrap gap-2 mt-3">
-                  <v-chip v-for="service in fields.services.slice(0, 4)" :key="service" size="small" variant="tonal">{{ service }}</v-chip>
-                  <span v-if="fields.services.length > 4" class="agency-row__more">and {{ fields.services.length - 4 }} more</span>
-                </div>
-              </div>
-              <div v-if="fields.work.length" class="agency-row__work">
-                <img v-for="one in fields.work.slice(0, 2)" :key="one.store" :src="pictureSrc(one.picture, one.hue)" :alt="`${one.store}, a store it built`" loading="lazy">
-              </div>
-            </v-card>
-          </li>
-        </ul>
+        <template v-if="found.length">
+          <section v-for="{ tier, agencies } in groups" :key="tier?.name ?? ''" class="directory__group">
+            <h2 v-if="tier" class="directory__tier">{{ tier.name }} partners<span class="directory__muted">{{ tier.count }}<span class="d-sr-only"> {{ tier.count === 1 ? 'agency' : 'agencies' }}</span></span></h2>
+            <ul class="directory__agencies">
+              <li v-for="agency in agencies" :key="agency.company.id"><AgencyRow :agency="agency" :text="query.text" :under-tier="!!tier" /></li>
+            </ul>
+          </section>
+          <v-pagination v-if="pages > 1" :model-value="page" :length="pages" density="comfortable" total-visible="5" aria-label="Pages of agencies" @update:model-value="turn" />
+        </template>
         <v-card v-else flat border rounded="lg">
           <MpEmptyState icon="search" title="No agency fits all of that" description="Take away a filter, or use fewer words." action-label="Show all agencies" @action="router.replace({ query: {} })" />
         </v-card>
@@ -143,6 +127,8 @@ const filtersOpen = ref(false)
   flex-direction: column;
   gap: var(--mp-space-16);
   min-width: 0;
+  /* Turned to another page, it stops under the bar. */
+  scroll-margin-top: calc(var(--mp-space-64) + var(--mp-space-16));
 }
 
 .directory__open {
@@ -157,78 +143,33 @@ const filtersOpen = ref(false)
   list-style: none;
 }
 
-.agency-row {
-  display: flex;
-  gap: var(--mp-space-20);
-  padding: var(--mp-component-card-padding);
-  font-size: var(--mp-fontSize-14);
-}
-
-.directory__needs {
+.directory__needs,
+.directory__muted {
   margin: 0;
   color: var(--on-surface-muted);
   font-size: var(--mp-fontSize-13);
 }
 
-.agency-row__price {
-  color: var(--on-surface);
-  font-weight: var(--mp-fontWeight-medium);
+.directory__group {
+  display: grid;
+  gap: var(--mp-space-12);
 }
 
-.agency-row__work {
+.directory__group + .directory__group {
+  margin-top: var(--mp-space-16);
+}
+
+.directory__tier {
   display: flex;
-  flex: none;
-  align-items: center;
+  align-items: baseline;
   gap: var(--mp-space-8);
-}
-
-.agency-row__work img {
-  width: 148px;
-  border-radius: var(--mp-radius-10);
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-}
-
-/* Beside the words while there is room for them. */
-@media (max-width: 1100px) {
-  .agency-row__work {
-    display: none;
-  }
-}
-
-.agency-row__body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.agency-row__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-4) var(--mp-space-10);
-}
-
-.agency-row__name {
-  margin: 0;
-  font-size: var(--mp-fontSize-18);
+  margin: var(--mp-space-8) 0 0;
+  font-size: var(--mp-fontSize-16);
   font-weight: var(--mp-fontWeight-semibold);
 }
 
-.agency-row__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mp-space-4) var(--mp-space-20);
-  margin-top: var(--mp-space-8);
-}
-
-.agency-row__facts,
-.agency-row__more {
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-13);
-}
-
-.agency-row__more {
-  line-height: var(--mp-component-chip-height-md);
+.directory__tier .directory__muted {
+  font-weight: var(--mp-fontWeight-regular);
 }
 
 /* No room beside the list: the filters open from their button. */
@@ -246,10 +187,4 @@ const filtersOpen = ref(false)
   }
 }
 
-@media (max-width: 600px) {
-  .agency-row {
-    flex-direction: column;
-    gap: var(--mp-space-12);
-  }
-}
 </style>

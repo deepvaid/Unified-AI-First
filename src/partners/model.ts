@@ -71,6 +71,12 @@ export function ratingOf(reviews: readonly PartnerReview[]): { average: number; 
   return { average: Math.round((sum / reviews.length) * 10) / 10, count: reviews.length }
 }
 
+/** The rating to put things in order by: the average with a few ordinary reviews added, so that one five-star review does not stand above fifty at 4.8. 0 while there is none. */
+export function weightedRating(reviews: readonly PartnerReview[]): number {
+  const rating = ratingOf(reviews)
+  return rating ? (rating.average * rating.count + 4 * 3) / (rating.count + 3) : 0
+}
+
 /** How many reviews gave each number of stars, five first. */
 export const ratingSplit = (reviews: readonly PartnerReview[]): { stars: number; count: number }[] =>
   [5, 4, 3, 2, 1].map((stars) => ({ stars, count: reviews.filter((review) => review.rating === stars).length }))

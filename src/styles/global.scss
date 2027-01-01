@@ -519,10 +519,11 @@ html {
    The themes set --v-border-opacity to 1 so borders are the border token. Vuetify also
    uses that number as the strength of a progress track, a skeleton's blocks and the current
    page's button, and at 1 a bar at 25% looked full. They keep Vuetify's own 12%.
-   `[class]` outranks the theme class on the same element, which sets the variable to 1. */
+   `[class]` outranks the theme class on the same element, which sets the variable to 1. A page's
+   button has that class too, so it is named itself. */
 .v-progress-linear[class],
 .v-skeleton-loader[class],
-.v-pagination[class] {
+.v-pagination .v-btn {
   --v-border-opacity: 0.12;
 }
 

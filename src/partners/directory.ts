@@ -1,8 +1,8 @@
 // The agency directory: which agencies a search and its filters show, in which order, and what each filter can
 // still find. Only the version Maropost approved is used. Pure, see model.ts.
 
-import type { PartnerCompany } from './model.ts'
-import { PARTNER_TIERS, ratingOf, slugOf } from './model.ts'
+import type { PartnerCompany, PartnerTier } from './model.ts'
+import { PARTNER_TIERS, slugOf, weightedRating } from './model.ts'
 import type { AgencyProfile, ProfileFields } from './profile.ts'
 import { COUNTRIES, INDUSTRIES, LANGUAGES, SERVICES, inDirectory } from './profile.ts'
 
@@ -38,6 +38,10 @@ export const AGENCY_SORTS: { value: AgencySort; title: string }[] = [
 /** The orders to choose from. With something typed, the first one puts whoever meets most of it first. */
 export const agencySorts = (text: string): { value: AgencySort; title: string }[] =>
   AGENCY_SORTS.map((one) => (one.value === 'recommended' && text.trim() ? { ...one, title: 'Best match' } : one))
+
+/** Who comes first, in words, where the list decides and not the merchant. */
+export const orderNote = ({ sort, text }: Pick<AgencyQuery, 'sort' | 'text'>): string =>
+  sort !== 'recommended' ? '' : `${text.trim() ? 'Best match first, then tier, then' : 'Highest tier first, then'} rating and number of reviews.`
 
 /** What a tier is, for somebody who only sees its name. */
 export const TIER_NOTE = 'Set by Maropost. Platinum is the highest, then Premier, Plus and Select.'
@@ -101,9 +105,8 @@ export const needsIn = (text: string): Need[] =>
 
 const has = (agency: ListedAgency, need: Need): boolean => agency.fields[need.filter].includes(need.value)
 
-/** Fits a sentence: works in the country and the language it names, and does something it asks for. */
-function answers(agency: ListedAgency, text: string): boolean {
-  const needs = needsIn(text)
+/** Fits a sentence: works in the country and the language it names, and does something it asks for. `needs` is what the sentence asks for. */
+function answers(agency: ListedAgency, text: string, needs: readonly Need[]): boolean {
   const asked = (filter: Need['filter']) => needs.filter((need) => need.filter === filter)
   // Before anything else: "US" is in "business" too.
   if (![...asked('countries'), ...asked('languages')].every((need) => has(agency, need))) return false
@@ -115,21 +118,44 @@ function answers(agency: ListedAgency, text: string): boolean {
 /** What of a sentence an agency meets, to say why it is in the list. */
 export const fitsNeeds = (agency: ListedAgency, text: string): string[] => needsIn(text).filter((need) => has(agency, need)).map((need) => need.value)
 
-const average = (agency: ListedAgency): number => ratingOf(agency.profile.reviews)?.average ?? 0
-const tierRank = (agency: ListedAgency): number => PARTNER_TIERS.indexOf(agency.company.tier)
-
-const ORDER: Record<AgencySort, (a: ListedAgency, b: ListedAgency) => number> = {
-  recommended: (a, b) => tierRank(b) - tierRank(a) || average(b) - average(a),
-  price: (a, b) => (a.fields.projectsFrom || Infinity) - (b.fields.projectsFrom || Infinity),
-  rating: (a, b) => average(b) - average(a) || b.profile.reviews.length - a.profile.reviews.length,
+/** What an agency is put in order by. */
+interface Ranked {
+  agency: ListedAgency
+  /** How much of what was asked it meets. */
+  met: number
+  tier: number
+  rating: number
+}
+const ORDER: Record<AgencySort, (a: Ranked, b: Ranked) => number> = {
+  recommended: (a, b) => b.met - a.met || b.tier - a.tier || b.rating - a.rating,
+  price: (a, b) => (a.agency.fields.projectsFrom || Infinity) - (b.agency.fields.projectsFrom || Infinity),
+  rating: (a, b) => b.rating - a.rating,
   name: () => 0,
 }
 
+/** The sentence is read once and each agency is measured once, so that thousands of them are no slower to put in order than they have to be. */
 export function findAgencies(all: readonly AgencyEntry[], query: AgencyQuery): ListedAgency[] {
+  const needs = needsIn(query.text)
   return listedAgencies(all)
-    .filter((agency) => fits(agency, query.chosen) && answers(agency, query.text))
-    // Whoever meets more of what was asked comes first, unless another order is chosen.
-    .sort((a, b) => (query.sort === 'recommended' ? fitsNeeds(b, query.text).length - fitsNeeds(a, query.text).length : 0) || ORDER[query.sort](a, b) || a.company.name.localeCompare(b.company.name))
+    .filter((agency) => fits(agency, query.chosen) && answers(agency, query.text, needs))
+    .map((agency): Ranked => ({ agency, met: needs.filter((need) => has(agency, need)).length, tier: PARTNER_TIERS.indexOf(agency.company.tier), rating: weightedRating(agency.profile.reviews) }))
+    .sort((a, b) => ORDER[query.sort](a, b) || a.agency.company.name.localeCompare(b.agency.company.name))
+    .map(({ agency }) => agency)
+}
+
+/** How many agencies stand on one page of the directory. */
+export const AGENCIES_A_PAGE = 20
+export interface AgencyGroup {
+  /** The tier they share, and how many share it on every page together; absent where tier does not come first. */
+  tier?: { name: PartnerTier; count: number }
+  agencies: ListedAgency[]
+}
+/** One page of what was found, under its tiers while nothing is asked and the highest comes first. */
+export function agencyPage(found: readonly ListedAgency[], { sort, text }: Pick<AgencyQuery, 'sort' | 'text'>, page: number): AgencyGroup[] {
+  const shown = found.slice((page - 1) * AGENCIES_A_PAGE, page * AGENCIES_A_PAGE)
+  if (sort !== 'recommended' || text.trim()) return [{ agencies: shown }]
+  const at = (name: PartnerTier, of: readonly ListedAgency[]) => of.filter(({ company }) => company.tier === name)
+  return [...PARTNER_TIERS].reverse().map((name) => ({ tier: { name, count: at(name, found).length }, agencies: at(name, shown) })).filter(({ agencies }) => agencies.length)
 }
 
 /**
@@ -137,7 +163,8 @@ export function findAgencies(all: readonly AgencyEntry[], query: AgencyQuery): L
  * value nobody has is left out, unless it is chosen: it must be possible to take it back.
  */
 export function filterChoices(all: readonly AgencyEntry[], query: AgencyQuery, filter: DirectoryFilter): { value: string; count: number }[] {
-  const open = listedAgencies(all).filter((agency) => fits(agency, query.chosen, filter) && answers(agency, query.text))
+  const needs = needsIn(query.text)
+  const open = listedAgencies(all).filter((agency) => fits(agency, query.chosen, filter) && answers(agency, query.text, needs))
   const counts = new Map<string, number>(query.chosen[filter].map((value) => [value, 0]))
   for (const agency of open) for (const value of valuesOf(agency, filter)) counts.set(value, (counts.get(value) ?? 0) + 1)
   const order = filter === 'tiers' ? [...PARTNER_TIERS].reverse() : null
