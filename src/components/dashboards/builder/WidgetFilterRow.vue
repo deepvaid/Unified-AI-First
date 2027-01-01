@@ -3,7 +3,7 @@
 // under an amount.
 import { computed } from 'vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
-import { BUILDER_SOURCES, fieldOf, type BuilderFilter, type BuilderSource, type FilterOp } from '@/widgetBuilder/query'
+import { BUILDER_SOURCES, fieldOf, isFilled, type BuilderFilter, type BuilderSource, type FilterOp } from '@/widgetBuilder/query'
 
 const props = defineProps<{
   source: BuilderSource
@@ -74,6 +74,7 @@ function typeAmount(text: string | number | null) {
         />
       </div>
     </MpFormGrid>
+    <p v-if="!isFilled(filter)" class="filter-row__note">Not used until you {{ field?.number ? 'enter an amount' : 'choose a value' }}.</p>
   </div>
 </template>
 
@@ -86,8 +87,14 @@ function typeAmount(text: string | number | null) {
 
 .filter-row__test {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 12fr);
   gap: var(--mp-space-8);
   align-items: start;
+}
+
+.filter-row__note {
+  margin: var(--mp-space-8) 0 0;
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-12);
 }
 </style>

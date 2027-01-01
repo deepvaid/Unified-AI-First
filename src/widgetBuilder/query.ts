@@ -19,6 +19,8 @@ export interface BuilderField {
   label: string
   /** A number is filtered by more or less than; it does not split a widget. */
   number?: DashboardMetricUnit
+  /** Its names are long: a ranked list has room for them, where a chart's axis cuts them. */
+  long?: boolean
   /** Its values in their own order (the days of a week), where the largest first would be wrong. */
   order?: readonly string[]
 }
@@ -116,7 +118,7 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
       { id: 'orders', label: 'Orders with the product', unit: 'count', each: 'order' },
     ],
     fields: [
-      { id: 'product', label: 'Product' },
+      { id: 'product', label: 'Product', long: true },
       { id: 'category', label: 'Category' },
       { id: 'brand', label: 'Brand' },
       { id: 'sku', label: 'SKU' },
@@ -185,7 +187,7 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
       { id: 'campaigns', label: 'Campaigns sent', unit: 'count', sum: 'rows' },
     ],
     fields: [
-      { id: 'campaign', label: 'Campaign' },
+      { id: 'campaign', label: 'Campaign', long: true },
       { id: 'folder', label: 'Folder' },
       { id: 'list', label: 'List' },
       { id: 'weekday', label: 'Day of the week', order: WEEKDAYS },
@@ -297,7 +299,8 @@ export function chartsFor(query: Pick<WidgetQuery, 'source' | 'measures' | 'by' 
     return ['line', 'area', 'column', 'table']
   }
   if (query.breakdown) return parts ? ['stacked', 'column', 'table'] : ['column', 'table']
-  return parts ? ['bar', 'column', 'donut', 'list', 'table'] : ['bar', 'column', 'list', 'table']
+  const charts: ChartKind[] = parts ? ['bar', 'column', 'donut', 'list', 'table'] : ['bar', 'column', 'list', 'table']
+  return fieldOf(query.source, query.by)?.long ? ['list', ...charts.filter((kind) => kind !== 'list')] : charts
 }
 
 /** Whether the widget can show a change from the period before. A chart with a color for each part has no room for it. */

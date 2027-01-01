@@ -99,7 +99,7 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
       </div>
       <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
     </button>
-    <button type="button" class="widget-library__ai" @click="emit('build')">
+    <button type="button" class="widget-library__ai widget-library__ai--plain" @click="emit('build')">
       <div class="widget-library__ai-icon">
         <v-icon size="18">sliders-horizontal</v-icon>
       </div>
@@ -218,6 +218,15 @@ function selectEntry(entry: DashboardWidgetLibraryEntry) {
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* Building it yourself is not Da Vinci's work, so it does not wear the tint. */
+.widget-library__ai--plain {
+  border-color: var(--border-subtle);
+  background: var(--surface-primary);
+}
+.widget-library__ai--plain .widget-library__ai-icon {
+  background: rgba(var(--v-theme-primary), 0.08);
+  color: rgb(var(--v-theme-primary));
+}
 .widget-library__ai:hover {
   border-color: rgb(var(--v-theme-secondary));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);

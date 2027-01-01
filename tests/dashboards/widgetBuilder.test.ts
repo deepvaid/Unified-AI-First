@@ -50,6 +50,9 @@ test('only charts that suit are offered, and a chart that stops suiting gives wa
     assert.ok(!offered({ by: 'channel', measures: [measure] }).includes('donut'), measure)
     assert.ok(!offered({ by: TIME, breakdown: 'channel', measures: [measure] }).includes('stacked'), measure)
   }
+  // A product's name is cut on an axis, so it starts as a list.
+  assert.equal(settle({ ...newQuery('products'), by: 'product' }).chart, 'list')
+  assert.equal(settle({ ...newQuery('products'), by: 'brand' }).chart, 'bar')
   // Dollars and a count share no axis.
   assert.deepEqual(offered({ by: 'channel', measures: ['gross', 'orders'] }), ['table'])
   assert.equal(settle({ ...query({ by: 'channel', measures: ['gross'], chart: 'donut' }), measures: ['aov'] }).chart, 'bar')

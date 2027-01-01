@@ -812,6 +812,8 @@ const chartOptions = computed<ApexOptions>(() => {
       categories: props.data.labels,
       // Stripe keeps only the first and last category label ("3 Dec … Today").
       ...(t?.axes.xLabels === 'ends' ? { tickAmount: Math.max(1, props.data.labels.length - 1) } : {}),
+      // A horizontal bar's scale runs along here: seven amounts ran into each other on a narrow card.
+      ...(isHorizontalBar.value ? { tickAmount: 3 } : {}),
       axisBorder: { show: t?.axes.baseline === true, color: chrome.grid, height: 1 },
       labels: {
         ...base.xaxis?.labels,

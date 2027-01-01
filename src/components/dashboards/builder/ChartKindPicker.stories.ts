@@ -17,14 +17,14 @@ decides: a chart that does not suit is not shown.
       },
     },
   },
-  args: { kinds: Object.keys(CHARTS) as ChartKind[], modelValue: 'line' },
+  args: { kinds: Object.keys(CHARTS) as ChartKind[], modelValue: 'line', ariaLabel: 'Chart' },
   render: (args) => ({
     components: { ChartKindPicker },
     setup() {
       const kind = ref(args.modelValue)
       return { args, kind }
     },
-    template: '<div style="max-width: 340px"><ChartKindPicker v-model="kind" :kinds="args.kinds" /></div>',
+    template: '<div style="max-width: 640px"><ChartKindPicker v-model="kind" :kinds="args.kinds" :ariaLabel="args.ariaLabel" /></div>',
   }),
 } satisfies Meta<typeof ChartKindPicker>
 

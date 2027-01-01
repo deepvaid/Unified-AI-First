@@ -5,15 +5,15 @@ import { CHARTS, type ChartKind } from '@/widgetBuilder/query'
 
 defineProps<{
   kinds: ChartKind[]
-  /** The id of the text that names the group. */
-  labelledby?: string
+  /** What the group is, for a screen reader: "Chart". */
+  ariaLabel: string
 }>()
 
 const model = defineModel<ChartKind>({ required: true })
 </script>
 
 <template>
-  <div class="chart-kinds" role="group" :aria-labelledby="labelledby">
+  <div class="chart-kinds" role="group" :aria-label="ariaLabel">
     <button
       v-for="kind in kinds"
       :key="kind"
@@ -23,7 +23,7 @@ const model = defineModel<ChartKind>({ required: true })
       :aria-pressed="model === kind"
       @click="model = kind"
     >
-      <v-icon size="20">{{ CHARTS[kind].icon }}</v-icon>
+      <v-icon size="16">{{ CHARTS[kind].icon }}</v-icon>
       <span>{{ CHARTS[kind].label }}</span>
     </button>
   </div>
@@ -31,17 +31,17 @@ const model = defineModel<ChartKind>({ required: true })
 
 <style scoped>
 .chart-kinds {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--mp-space-8);
 }
 
 .chart-kinds__tile {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  gap: var(--mp-space-6);
-  padding: var(--mp-space-12) var(--mp-space-6);
+  gap: var(--mp-space-8);
+  min-height: var(--mp-component-control-height);
+  padding-inline: var(--mp-space-14);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-input-radius);
   background: var(--surface-primary);
@@ -64,7 +64,7 @@ const model = defineModel<ChartKind>({ required: true })
 
 .chart-kinds__tile--on {
   border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.06);
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 8%, var(--surface-primary));
 }
 
 .chart-kinds__tile--on .v-icon {

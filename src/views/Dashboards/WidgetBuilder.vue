@@ -114,12 +114,12 @@ const measureItems = (place: number) => source.value.measures
   .map((measure) => ({ value: measure.id, title: measure.label, props: measure.help ? { subtitle: measure.help } : {} }))
 const fieldItems = computed(() => splitsOf(query.value.source).map((field) => ({ value: field.id, title: field.label })))
 const ONE_FIGURE = 'one'
-const byItems = computed(() => [{ value: ONE_FIGURE, title: 'Nothing, one figure' }, { value: TIME, title: 'Time' }, ...fieldItems.value])
+const byItems = computed(() => [{ value: ONE_FIGURE, title: 'Nothing (one figure)' }, { value: TIME, title: 'Time' }, ...fieldItems.value])
 const breakdownItems = computed(() => fieldItems.value.filter((item) => item.value !== query.value.by))
 const kinds = computed(() => chartsFor(query.value))
 const rangeItems = computed(() => [{ value: 'dashboard', title: `The dashboard’s: ${datesLabel.value.toLowerCase()}` }, ...OWN_RANGES.map((range) => ({ value: range as string, title: DASHBOARD_RANGE_LABELS[range] }))])
 const sortItems = [{ value: 'high', title: 'Largest first' }, { value: 'low', title: 'Smallest first' }, { value: 'name', title: 'By name' }]
-const limitItems = LIMITS.map((limit) => ({ value: limit as number, title: `${limit} rows` }))
+const limitItems = LIMITS.map((limit) => ({ value: limit as number, title: String(limit) }))
 
 function setMeasure(place: number, id: string) {
   change({ measures: query.value.measures.map((measure, at) => (at === place ? id : measure)) })
@@ -138,8 +138,11 @@ function setFilter(place: number, filter: BuilderFilter) {
 }
 
 // ── Color ────────────────────────────────────────────────────────────────────
-const { palette } = useChartTheme()
-const colors = computed(() => palette.value.slice(0, COLOR_COUNT))
+const { theme: chartTheme } = useChartTheme()
+/** The names of the dashboards' own palette; another one (`?chart=`) has none to give. */
+const OCEAN = ['Blue', 'Gray', 'Cyan', 'Turquoise', 'Navy', 'Teal']
+const colors = computed(() => chartTheme.value.series.slice(0, COLOR_COUNT)
+  .map((value, place) => ({ value, name: (chartTheme.value.label === 'Ocean' && OCEAN[place]) || `Color ${place + 1}` })))
 
 // ── Preview ──────────────────────────────────────────────────────────────────
 const filters = computed(() => dashboard.value!.filters)
@@ -177,6 +180,13 @@ const draft = computed<DashboardWidgetDraft>(() => {
 })
 const preview = computed<DashboardWidget>(() => ({ ...draft.value, id: 'preview', layout: { x: 0, y: 0, ...box.value }, aiProvenance: undefined }))
 const figures = computed(() => facts.tableFor(query.value, filters.value))
+/** Beside a chart, what it is drawn from. A table or one figure says it all itself. */
+const showsFigures = computed(() => query.value.chart !== 'table' && query.value.chart !== 'kpi')
+/** Why there is no chart to choose, when there is none. */
+const chartNote = computed(() => {
+  if (kinds.value.length > 1) return ''
+  return query.value.by ? 'These figures have different units, so a table is the only way to show them together.' : 'Split the figure by time or by a field to draw a chart.'
+})
 
 // ── Keep ─────────────────────────────────────────────────────────────────────
 const blocker = computed(() => (editing.value || !dashboard.value ? null : dashboards.addWidgetBlocker(accountId.value, draft.value)))
@@ -234,7 +244,7 @@ function save() {
 
     <template #left>
       <MpFormGrid class="widget-builder__form">
-        <MpFormSection title="Data" />
+        <MpFormSection title="Data" :heading-level="2" />
         <v-select
           :model-value="query.source"
           :items="sources"
@@ -246,7 +256,7 @@ function save() {
           <v-select
             :model-value="measure"
             :items="measureItems(place)"
-            :label="place ? `Figure ${place + 1}` : 'Show'"
+            :label="place ? `Figure ${place + 1}` : 'Figure'"
             hide-details
             @update:model-value="(id: string) => setMeasure(place, id)"
           />
@@ -262,7 +272,7 @@ function save() {
           v-if="query.by && !query.breakdown && query.measures.length < Math.min(MAX_MEASURES, source.measures.length)"
           variant="text"
           prepend-icon="plus"
-          class="text-none justify-self-start"
+          class="text-none widget-builder__add"
           @click="addMeasure"
         >
           Add a figure
@@ -278,13 +288,13 @@ function save() {
           v-if="query.by && query.measures.length === 1"
           :model-value="query.breakdown"
           :items="breakdownItems"
-          label="Then by"
-          placeholder="Nothing more"
+          label="Break down by"
+          placeholder="Nothing"
           clearable
           @update:model-value="(id: string | null) => change({ breakdown: id })"
         />
 
-        <MpFormSection title="Filters" />
+        <MpFormSection title="Filters" :heading-level="2" />
         <WidgetFilterRow
           v-for="(filter, place) in query.filters"
           :key="place"
@@ -299,55 +309,11 @@ function save() {
           Add filter
         </v-btn>
 
-        <MpFormSection title="Style" />
-        <MpFormField label="Chart">
-          <template #default="{ labelId }">
-            <ChartKindPicker :model-value="query.chart" :kinds="kinds" :labelledby="labelId" @update:model-value="(chart) => change({ chart })" />
-          </template>
-        </MpFormField>
-        <MpFormField v-if="canPickColor(query)" label="Color">
-          <template #default="{ labelId }">
-            <div class="widget-builder__colors" role="group" :aria-labelledby="labelId">
-              <button
-                type="button"
-                class="widget-builder__color widget-builder__color--usual"
-                :aria-pressed="query.color === null"
-                @click="change({ color: null })"
-              >
-                Usual
-              </button>
-              <button
-                v-for="(color, place) in colors"
-                :key="place"
-                type="button"
-                class="widget-builder__color"
-                :style="{ '--swatch': color }"
-                :aria-label="`Color ${place + 1}`"
-                :aria-pressed="query.color === place"
-                @click="change({ color: place })"
-              />
-            </div>
-          </template>
-        </MpFormField>
-        <template v-if="canRank(query)">
-          <div class="widget-builder__pair">
-            <v-select :model-value="query.sort" :items="sortItems" label="Order" hide-details @update:model-value="(sort: WidgetQuery['sort']) => change({ sort })" />
-            <v-select :model-value="query.limit" :items="limitItems" label="Show" hide-details @update:model-value="(limit: number) => change({ limit })" />
-          </div>
-          <v-switch
-            v-if="query.sort === 'high'"
-            :model-value="query.rest"
-            label="Add up the rest as “All others”"
-            hide-details
-            @update:model-value="(rest) => change({ rest: !!rest })"
-          />
-        </template>
-
-        <MpFormSection title="Dates" />
+        <MpFormSection title="Dates" :heading-level="2" />
         <v-select
           :model-value="query.range ?? 'dashboard'"
           :items="rangeItems"
-          label="Cover"
+          label="Period"
           :hint="query.range ? 'The card keeps these dates when the dashboard’s change, and says so.' : undefined"
           persistent-hint
           @update:model-value="(range: string) => change({ range: range === 'dashboard' ? null : range as WidgetQuery['range'] })"
@@ -360,13 +326,45 @@ function save() {
           @update:model-value="(compare) => change({ compare: !!compare })"
         />
 
-        <MpFormSection title="Name" />
+        <MpFormSection v-if="canPickColor(query) || canRank(query)" title="Style" :heading-level="2" />
+        <MpFormField v-if="canPickColor(query)" label="Color">
+          <template #default="{ labelId }">
+            <div class="widget-builder__colors" role="group" :aria-labelledby="labelId">
+              <button
+                v-for="(color, place) in colors"
+                :key="place"
+                type="button"
+                class="widget-builder__color"
+                :style="{ '--swatch': color.value }"
+                :aria-label="color.name"
+                :title="color.name"
+                :aria-pressed="(query.color ?? 0) === place"
+                @click="change({ color: place || null })"
+              />
+            </div>
+          </template>
+        </MpFormField>
+        <template v-if="canRank(query)">
+          <div class="widget-builder__pair">
+            <v-select :model-value="query.sort" :items="sortItems" label="Order" hide-details @update:model-value="(sort: WidgetQuery['sort']) => change({ sort })" />
+            <v-select :model-value="query.limit" :items="limitItems" label="Rows" hide-details @update:model-value="(limit: number) => change({ limit })" />
+          </div>
+          <v-switch
+            v-if="query.sort === 'high'"
+            :model-value="query.rest"
+            label="Add up the rest as “All others”"
+            hide-details
+            @update:model-value="(rest) => change({ rest: !!rest })"
+          />
+        </template>
+
+        <MpFormSection title="Name" :heading-level="2" />
         <v-text-field :model-value="ownTitle ?? title" label="Title" maxlength="80" @update:model-value="(text: string) => { ownTitle = text }" @blur="ownTitle = ownTitle?.trim() || null" />
         <v-text-field
           :model-value="ownSubtitle ?? subtitle"
-          label="Line under the title"
+          label="Subtitle"
           maxlength="120"
-          hint="Says what the widget is filtered by until you write your own."
+          hint="Shows your filters until you write your own."
           persistent-hint
           @update:model-value="(text: string) => { ownSubtitle = text }"
           @blur="ownSubtitle = ownSubtitle?.trim() || null"
@@ -383,15 +381,20 @@ function save() {
             <h2 class="mp-section-title">Preview</h2>
             <p class="text-body-2 text-medium-emphasis mb-0">{{ dashboard!.name }} · {{ query.range ? DASHBOARD_RANGE_LABELS[query.range] : datesLabel }}</p>
           </div>
-          <MpSegmentedControl v-model="size" :items="WIDGET_SIZES.map((value) => ({ value, label: value }))" :mandatory="false" size="sm" ariaLabel="Size on the dashboard" />
+          <div class="d-flex align-center ga-2">
+            <span class="text-body-2 text-medium-emphasis" aria-hidden="true">Size</span>
+            <MpSegmentedControl v-model="size" :items="WIDGET_SIZES.map((value) => ({ value, label: value }))" size="sm" ariaLabel="Size on the dashboard" />
+          </div>
         </div>
+        <ChartKindPicker v-if="kinds.length > 1" :model-value="query.chart" :kinds="kinds" ariaLabel="Chart" @update:model-value="(chart) => change({ chart })" />
+        <p v-else class="text-body-2 text-medium-emphasis mb-0">{{ chartNote }}</p>
         <div class="widget-builder__frame" :style="frame">
           <!-- Made anew for another kind of chart: Apex cannot turn one into the other. -->
           <DashboardWidgetCard :key="query.chart" :account-id="accountId" :widget="preview" :filters="filters" preview :show-actions="false" />
         </div>
       </section>
 
-      <MpWidgetCard title="The figures" :subtitle="query.range ? DASHBOARD_RANGE_LABELS[query.range] : datesLabel" class="widget-builder__figures">
+      <MpWidgetCard v-if="showsFigures" title="The figures" :subtitle="query.range ? DASHBOARD_RANGE_LABELS[query.range] : datesLabel" class="widget-builder__figures">
         <DashboardTableWidget v-if="figures.rows.length" :data="figures" />
         <p v-else class="text-body-2 text-medium-emphasis mb-0">Nothing matches these choices in this period.</p>
       </MpWidgetCard>
@@ -408,6 +411,12 @@ function save() {
 
 .justify-self-start {
   justify-self: start;
+}
+
+/* A text button's label lines up with the fields, not its invisible edge. */
+.widget-builder__add {
+  justify-self: start;
+  margin-inline-start: calc(var(--mp-space-12) * -1);
 }
 
 .widget-builder__pair {
@@ -452,14 +461,7 @@ function save() {
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-chip-radius);
   background: var(--swatch, var(--surface-primary));
-  color: var(--text-primary);
-  font-size: var(--mp-fontSize-13);
   cursor: pointer;
-}
-
-.widget-builder__color--usual {
-  width: auto;
-  padding-inline: var(--mp-space-12);
 }
 
 .widget-builder__color[aria-pressed='true'],
