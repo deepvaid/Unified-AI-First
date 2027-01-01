@@ -58,8 +58,8 @@ export const TIER_BENEFITS: BenefitGroup[] = [
     title: 'Being found',
     rows: [
       { title: 'Badge', detail: 'Beside your name here, and for your own website', values: [...PARTNER_TIERS] },
-      { title: 'Place in the agency directory', detail: 'Where merchants see you before they sort or filter', values: ['Listed', 'Above Select', 'Above Plus', 'First'], types: ['agency'] },
-      { title: 'Merchants who ask us for an agency', detail: 'We suggest up to three that fit the job', values: [false, 'Suggested', 'Before Plus', 'Before all others'], types: ['agency'] },
+      { title: 'Place in the agency directory', detail: 'Where merchants see you before they sort or filter', values: ['Listed', 'Above Select', 'Above Plus', 'In the top group'], types: ['agency'] },
+      { title: 'Merchants who ask us for an agency', detail: 'We suggest up to three that fit the job', values: [false, 'Suggested', 'Before Plus', 'Among the first'], types: ['agency'] },
       { title: 'Featured in the app store', detail: 'Two weeks at the top of its first page', values: [false, 'Once a year', 'Twice a year', 'Four times a year'], types: ['app'] },
     ],
   },
@@ -178,11 +178,11 @@ function wayTo(mark: keyof TierFigures, { apps, profile }: CompanyRecord): TierP
   return apps.length ? { label: 'See your apps', to: { name: 'PartnerApps' } } : { label: 'Add your first app', to: { name: 'PartnerApps', query: { new: '1' } } }
 }
 
-/** An agency's steps are those of the partner agreement (1, 6 and 21 active clients); the top one, and every other figure, is a proposal. */
+/** An agency's steps are those of the partner agreement (1, 6 and 21 active clients), and at the top 50 and a rating of 4.5 (MEI-581). Every other figure is a proposal. */
 export const TIER_MARKS: Record<Exclude<PartnerTier, 'Select'>, Record<PartnerType, Partial<TierFigures>>> = {
   Plus: { app: { installs: 100 }, agency: { customers: 6 }, advisor: { customers: 3 } },
   Premier: { app: { installs: 400, appRating: 4 }, agency: { customers: 21 }, advisor: { customers: 6 } },
-  Platinum: { app: { installs: 1000, appRating: 4.5, waiting: 0 }, agency: { customers: 25, agencyRating: 4.5, waiting: 0 }, advisor: { customers: 12 } },
+  Platinum: { app: { installs: 1000, appRating: 4.5, waiting: 0 }, agency: { customers: 50, agencyRating: 4.5 }, advisor: { customers: 12 } },
 }
 /** What each tier takes, in a line for each kind of partner. */
 function takes(type: PartnerType, title: string): TierBenefit {

@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { findAgencies, noChoice } from '../../src/partners/directory.ts'
-import { daysBetween } from '../../src/partners/maropost.ts'
+import { daysBetween, moveReferral } from '../../src/partners/maropost.ts'
 import type { PartnerCompany, PartnerTier } from '../../src/partners/model.ts'
 import { PARTNER_TIERS } from '../../src/partners/model.ts'
 import { ratesNote, termsOf, tierInMonth } from '../../src/partners/rates.ts'
@@ -68,8 +68,8 @@ test('every sample partner has what its own tier takes', () => {
 test('how far a partner is, for each of its kinds: one is enough, and the nearest comes first', () => {
   const paths = pathsTo('Platinum', company('quillmark'), record('quillmark'))
   assert.deepEqual(paths.map((path) => [path.type, path.met]), [['agency', false], ['app', false]])
-  assert.deepEqual(paths[0]!.marks.map((mark) => [mark.value, mark.note, mark.met]), [['25', 'needs 25', true], ['4.8', 'needs 4.5', true], ['2 without your answer', '', false]])
-  assert.deepEqual(paths[0]!.act, { label: 'Answer your reviews', to: { name: 'PartnerApp', params: { appId: '1042' }, query: { tab: 'reviews' } } })
+  assert.deepEqual(paths[0]!.marks.map((mark) => [mark.value, mark.note, mark.met]), [['49', '1 to go', false], ['4.8', 'needs 4.5', true]], 'an agency needs 50 customers and a 4.5, and nothing else')
+  assert.deepEqual(paths[0]!.act, { label: 'Refer a customer', to: { name: 'PartnerReferrals', query: { new: '1' } } })
   assert.deepEqual(paths[1]!.marks.map((mark) => [mark.value, mark.note, mark.met]), [['481', '519 to go', false], ['4.3', 'needs 4.5', false], ['2 without your answer', '', false]])
 })
 
@@ -78,20 +78,26 @@ test('the way on leads somewhere from where the partner stands', () => {
   assert.equal(act('fennimoor', 'Premier'), 'Refer a customer')
   assert.equal(act('dovetide', 'Plus'), 'Add your first app')
   assert.equal(act('oxbow', 'Premier'), 'See your apps')
-  const many = { customers: 30, monthly: 9000 }
+  const many = { customers: 60, monthly: 9000 }
   assert.equal(act('fennimoor', 'Platinum', { ...record('fennimoor'), earlier: many }), 'Finish your agency profile', 'nobody can review an agency that is not in the directory')
   const larkfield = record('larkfield')
   assert.equal(act('larkfield', 'Platinum', { ...larkfield, profile: { ...larkfield.profile!, reviews: [] } }), 'Ask a customer for a review')
+  const brindle = record('brindle')
+  const low = { ...brindle.apps[0]!.reviews[0]!, id: 'low', rating: 3, reply: undefined }
+  const waiting = { ...brindle, apps: brindle.apps.map((app, index) => (index ? app : { ...app, reviews: [low, ...app.reviews] })) }
+  assert.deepEqual(pathsTo('Platinum', company('brindle'), waiting)[0]!.act, { label: 'Answer your reviews', to: { name: 'PartnerApp', params: { appId: '1011' }, query: { tab: 'reviews' } } }, 'who makes apps answers every low review first')
 })
 
 test('a partner that has what the next tier takes is shown to Maropost, which decides', () => {
   assert.deepEqual(ALL_PARTNERS.filter((one) => readyFor(one, record(one.id))).map((one) => one.name), ['Oxbow & Daughters'])
   const own = record('quillmark')
-  const answered = { ...own, apps: own.apps.map((app) => ({ ...app, reviews: app.reviews.map((review) => review.reply ? review : { ...review, reply: { text: 'Thank you.', date: DAY } }) })) }
-  assert.equal(readyFor(company('quillmark'), own), undefined, 'two low reviews wait for its answer')
-  assert.equal(readyFor(company('quillmark'), answered), 'Platinum')
-  assert.equal(standing(company('quillmark'), answered), 'You have what Platinum takes. The partner team decides when it looks next.')
-  assert.equal(readyFor({ ...company('quillmark'), tier: 'Platinum' }, answered), undefined)
+  const won = { ...own, referrals: own.referrals.map((one) => (one.company === 'Northgate Cycles' ? moveReferral(one, 'Won', DAY, 749) : one)) }
+  assert.equal(readyFor(company('quillmark'), own), undefined, 'one customer short of 50')
+  assert.equal(readyFor(company('quillmark'), won), 'Platinum')
+  assert.equal(standing(company('quillmark'), won), 'You have what Platinum takes. The partner team decides when it looks next.')
+  assert.equal(readyFor({ ...company('quillmark'), tier: 'Platinum' }, won), undefined)
+  const rated = (rating: number) => ({ ...won, profile: { ...won.profile!, reviews: won.profile!.reviews.map((review) => ({ ...review, rating })) } })
+  assert.equal(readyFor(company('quillmark'), rated(4)), undefined, '50 customers are not enough without a 4.5')
 })
 
 test('one sentence says what is still missing', () => {
@@ -99,9 +105,9 @@ test('one sentence says what is still missing', () => {
   assert.equal(says('fennimoor'), 'For Premier you still need 13 more customers.')
   assert.equal(says('dovetide'), 'For Plus you still need 100 more installs.')
   assert.equal(says('pennant-rye'), 'For Plus you still need 2 more customers.')
-  assert.equal(says('quillmark'), 'For Platinum you still need to answer 2 low reviews.')
+  assert.equal(says('quillmark'), 'For Platinum you still need 1 more customer.')
   assert.equal(standing({ ...company('fennimoor'), tier: 'Platinum' }, record('fennimoor')), 'This is the highest tier.')
-  assert.equal(standing({ ...company('fennimoor'), tier: 'Premier' }, record('fennimoor')), 'For Platinum you still need 17 more customers and an average rating of 4.5 for your agency.')
+  assert.equal(standing({ ...company('fennimoor'), tier: 'Premier' }, record('fennimoor')), 'For Platinum you still need 42 more customers and an average rating of 4.5 for your agency.')
   assert.equal(tierAbove('Platinum'), undefined)
   assert.deepEqual(pathsTo('Select', company('quillmark'), record('quillmark')), [])
 })
@@ -114,7 +120,7 @@ test('an agency’s commission is the one in the partner agreement: 1 to 5 activ
   assert.deepEqual([TIER_MARKS.Plus.agency.customers, TIER_MARKS.Premier.agency.customers], [6, 21])
   const row = (id: string) => tierTable(company(id)).flatMap((group) => group.rows).filter((one) => /^(Commission|Active)/.test(one.title)).map((one) => one.values)
   assert.deepEqual(row('fennimoor'), [
-    ['Any number', '6 or more', '21 or more', '25 or more, rated 4.5 or better, every low review answered'],
+    ['Any number', '6 or more', '21 or more', '50 or more, rated 4.5 or better'],
     ['5% for 12 months', '10% as long as they stay', '20% as long as they stay', '20% as long as they stay'],
   ])
 })

@@ -10,6 +10,8 @@ import { seedKit } from './seedKit.ts'
 
 export const OTHER_PARTNERS: PartnerCompany[] = [
   { id: 'larkfield', name: 'Larkfield Digital', types: ['agency'], tier: 'Platinum', since: 2020, look: { hue: 'blue', initials: 'LD' } },
+  { id: 'wrenhollow', name: 'Wrenhollow', types: ['agency'], tier: 'Platinum', since: 2021, look: { hue: 'orange', initials: 'WH' } },
+  { id: 'saltbriar', name: 'Saltbriar Commerce', types: ['agency'], tier: 'Platinum', since: 2021, look: { hue: 'sky', initials: 'SC' } },
   { id: 'brindle', name: 'Brindle Softworks', types: ['app'], tier: 'Platinum', since: 2021, look: { hue: 'red', initials: 'BS' } },
   { id: 'stonecrop', name: 'Stonecrop Studio', types: ['agency'], tier: 'Premier', since: 2022, look: { hue: 'green', initials: 'SS' } },
   { id: 'hollowmere', name: 'Hollowmere Apps', types: ['app'], tier: 'Premier', since: 2022, look: { hue: 'slate', initials: 'HA' } },
@@ -306,7 +308,7 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
 
     case 'larkfield': return {
       apps: [],
-      earlier: { customers: 26, monthly: 21774 },
+      earlier: { customers: 49, monthly: 41035 },
       referrals: [
         referral(5001, 'Ashgrove Interiors', 'ashgroveinteriors.example', 'Carla Nunes', ['Commerce Cloud', 'Merchandise Cloud'], 2199, { Submitted: 320, 'In talks': 311, Won: 271, Live: 219 }),
         referral(5004, 'Bristlecone Bikes', 'bristleconebikes.example', 'Theo Grant', ['Commerce Cloud', 'Marketing Cloud'], 1249, { Submitted: 214, 'In talks': 205, Won: 177, Live: 133 }),
@@ -334,6 +336,60 @@ export function otherRecord(companyId: string, today: Date): CompanyWork | null 
         review('Bristlecone Bikes', 5, 88, 'We always knew what would happen next and when.'),
         review('Aurora Outdoor', 4, 145, 'Excellent work. Not the cheapest, and they tell you so on the first call.', 'Honesty saves everyone time. Thank you for trusting us.'),
         review('Lumos Home', 5, 201, 'The redesign paid for itself by spring.'),
+      ]),
+    }
+
+    case 'wrenhollow': return {
+      apps: [],
+      earlier: { customers: 53, monthly: 38690 },
+      referrals: [
+        referral(9001, 'Birkdal Ceramics', 'birkdalceramics.example', 'Freja Lund', ['Commerce Cloud', 'Merchandise Cloud'], 999, { Submitted: 147, 'In talks': 139, Won: 105, Live: 62 }),
+        referral(9002, 'Norrvik Outdoor Supply', 'norrvikoutdoor.example', 'Anders Holm', ['Commerce Cloud'], 0, { Submitted: 19, 'In talks': 12 }),
+      ].reverse(),
+      profile: listed(agency('wrenhollow.example', {
+        summary: 'Stores for makers who sell to shops and to shoppers',
+        description: 'Half of our clients sell to other businesses, so we build stores with trade prices, case packs and quick orders beside the store everybody sees. We work in Swedish and English, and look after a store for as long as it is open.',
+        services: ['B2B stores', 'Theme design', 'Search and merchandising', 'Ongoing support'],
+        products: ['Commerce Cloud', 'Merchandise Cloud'],
+        industries: ['Food and drink', 'Home and garden', 'Wholesale'],
+        countries: ['Sweden'],
+        languages: ['English', 'Swedish'],
+        projectsFrom: 8000,
+        work: [
+          { store: 'Hallonvik Candy', what: 'A store only shops can buy from', picture: 'art:storefront', hue: 'red' },
+          { store: 'Birkdal Ceramics', what: 'One store for shops, one for shoppers', picture: 'art:rooms', hue: 'sky' },
+        ],
+      }), 305, [
+        review('Hallonvik Candy', 5, 38, 'Our shops order by the case now, at eleven at night if they like.'),
+        review('Birkdal Ceramics', 5, 92, 'They understood wholesale before we had finished explaining it.'),
+      ]),
+    }
+
+    case 'saltbriar': return {
+      apps: [],
+      earlier: { customers: 58, monthly: 33118 },
+      referrals: [
+        referral(9101, 'Savons Mirevoix', 'savonsmirevoix.example', 'Camille Aubry', ['Commerce Cloud', 'Marketing Cloud'], 1249, { Submitted: 202, 'In talks': 194, Won: 158, Live: 117 }),
+        referral(9103, 'Biscuits Armelou', 'biscuitsarmelou.example', 'Hugo Ferrand', ['Commerce Cloud'], 749, { Submitted: 71, 'In talks': 63, Won: 33 }),
+        referral(9104, 'Atelier Rocbrune', 'atelierrocbrune.example', 'Lise Marchal', ['Marketing Cloud'], 0, { Submitted: 4 }),
+      ].reverse(),
+      profile: listed(agency('saltbriar.example', {
+        summary: 'Stores and emails for brands people write home about',
+        description: 'We build stores for soap makers, biscuit bakers and linen weavers, mostly in France. Payments, taxes and delivery are right from the first day, and the emails read as if a person wrote them, because one did.',
+        services: ['Store set-up', 'Email and SMS marketing', 'Custom integrations', 'Training'],
+        products: ['Commerce Cloud', 'Marketing Cloud'],
+        industries: ['Food and drink', 'Health and beauty', 'Home and garden'],
+        countries: ['France'],
+        languages: ['English', 'French'],
+        projectsFrom: 3500,
+        work: [
+          { store: 'Savons Mirevoix', what: 'Refills that arrive before the bottle is empty', picture: 'art:storefront', hue: 'green' },
+          { store: 'Biscuits Armelou', what: 'Gift boxes with a note in each', picture: 'art:note', hue: 'amber' },
+        ],
+      }), 268, [
+        review('Savons Mirevoix', 5, 29, 'One in three customers now buys refills. That was their idea, not ours.'),
+        review('Biscuits Armelou', 4, 74, 'Good work and good prices. The tax set-up took a second try.', 'True, and it has held since. Thank you for your patience.'),
+        review('Vitaheal', 5, 137, 'Our emails finally sound like us.'),
       ]),
     }
 

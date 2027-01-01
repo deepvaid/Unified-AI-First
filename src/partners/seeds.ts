@@ -221,7 +221,7 @@ function seedWork(companyId: string, today: Date): CompanyWork {
           review('Old Mill Hardware', 4, 96, 'Good work and good people. The first weeks were busy and replies took a day or two.', 'Fair point. You now have a named contact who answers the same day.'),
           review('Copper Kettle Kitchen', 5, 133, 'Search finds what people mean now. Sales from search went up in the first month.'),
       ]),
-      earlier: { customers: 20, monthly: 12380 },
+      earlier: { customers: 44, monthly: 27236 },
       referrals: [
         referral(1009, 'Harbour Lane Books', 'harbourlanebooks.example', 'Maya Osei', ['Commerce Cloud', 'Marketing Cloud'], 1249, { Submitted: 298, 'In talks': 290, Won: 262, Live: 231 }),
         referral(1011, 'Old Mill Hardware', 'oldmillhardware.example', 'Tom Verbeek', ['Commerce Cloud'], 749, { Submitted: 241, 'In talks': 233, Won: 204, Live: 171 }),
