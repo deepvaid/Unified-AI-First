@@ -23,6 +23,38 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-approvals',
+    date: '2027-01-02',
+    title: 'Freezing an app or suspending a partner takes two people',
+    body: 'One person at Maropost asks and says what has to change, and somebody else approves it on the new page Approvals. The partner reads why and tells Maropost when it is fixed, and a store sees whether its app still works. “Continue as Odile Farrow” lets you play both people.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminApprovals' },
+  },
+  {
+    id: 'partner-page-and-sales',
+    date: '2027-01-02',
+    title: 'Every partner has a page, and every app its sales',
+    body: 'In the partner admin, a row under Partners opens the partner: its apps, the customers it sent, the last 12 months, its tier and its terms. Apps has a tab with what stores paid for each app in a month, and every list downloads as CSV.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminPartner', params: { companyId: 'quillmark' } },
+  },
+  {
+    id: 'partner-own-terms',
+    date: '2027-01-02',
+    title: 'A partner can have terms of its own',
+    body: 'It asks under Settings, Agreement. Maropost writes the new percentages beside the standard ones, a second person approves them, and they count from the month the partner signs. Pennant & Rye Advisory has asked, so you can play it from there.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminPartner', params: { companyId: 'pennant-rye' } },
+  },
+  {
+    id: 'partner-join-at-once',
+    date: '2027-01-02',
+    title: 'New partners join without waiting',
+    body: 'Who accepts the standard terms on Become a partner is in at once, and its portal opens. A person looks first only when something does not fit, such as an email address that is not at the website, or when other terms are asked for.',
+    area: 'Platform',
+    to: { name: 'PartnerApply' },
+  },
+  {
     id: 'partner-portal-two-addresses',
     date: '2027-01-01',
     title: 'Two partner portals, two addresses',
