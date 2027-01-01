@@ -2,7 +2,7 @@
 // The widget builder: choose the data, what to measure, how to split and filter it, and how to draw it,
 // with the card beside it as it will look on the dashboard. What goes with what is decided in
 // src/widgetBuilder/query.ts; this page only asks.
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
@@ -12,8 +12,9 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import MpSplitButton from '@/components/MpSplitButton.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
-import ChartKindPicker from '@/components/dashboards/builder/ChartKindPicker.vue'
+import ChoiceTiles from '@/components/dashboards/builder/ChoiceTiles.vue'
 import WidgetFilterRow from '@/components/dashboards/builder/WidgetFilterRow.vue'
 import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue'
 import DashboardTableWidget from '@/components/dashboards/widgets/DashboardTableWidget.vue'
@@ -47,10 +48,13 @@ import {
   filterText,
   finished,
   drawnAs,
+  fieldOf,
+  measureOf,
   newQuery,
   settle,
   splitsOf,
   titleOf,
+  withSource,
   type BuilderFilter,
   type BuilderSource,
   type WidgetQuery,
@@ -109,29 +113,39 @@ if (editing.value && !editing.value.query) {
 
 // ── What can be chosen ───────────────────────────────────────────────────────
 const source = computed(() => BUILDER_SOURCES[query.value.source])
-const measureItems = (place: number) => source.value.measures
-  .filter((measure) => query.value.measures[place] === measure.id || !query.value.measures.includes(measure.id))
-  .map((measure) => ({ value: measure.id, title: measure.label, props: measure.help ? { subtitle: measure.help } : {} }))
+const sourceField = useTemplateRef<{ $el: HTMLElement }>('sourceField')
+/** Entered or opened, its name is selected, so that typing searches instead of adding to "Orders". */
+function searchSources(active: boolean) {
+  // A frame later: the field writes the name in its input only once it has the focus.
+  if (active) requestAnimationFrame(() => {
+    const input = sourceField.value?.$el.querySelector('input')
+    if (input?.value === source.value.label) input.select()
+  })
+}
+const figure = computed(() => measureOf(query.value.source, query.value.measures[0]!)!)
+const figureItems = computed(() => source.value.measures.map((measure) => ({ value: measure.id, label: measure.label })))
+/** The figures beside the first one, and what can still join them. */
+const moreFigures = computed(() => query.value.measures.slice(1).map((id) => measureOf(query.value.source, id)!))
+const figuresToAdd = computed(() => (query.value.by && !query.value.breakdown && query.value.measures.length < MAX_MEASURES
+  ? source.value.measures.filter((measure) => !query.value.measures.includes(measure.id)).map((measure) => ({ key: measure.id, title: measure.label, subtitle: measure.help }))
+  : []))
 const fieldItems = computed(() => splitsOf(query.value.source).map((field) => ({ value: field.id, title: field.label })))
 const ONE_FIGURE = 'one'
 const byItems = computed(() => [{ value: ONE_FIGURE, title: 'Nothing (one figure)' }, { value: TIME, title: 'Time' }, ...fieldItems.value])
 const breakdownItems = computed(() => fieldItems.value.filter((item) => item.value !== query.value.by))
-const kinds = computed(() => chartsFor(query.value))
+const filterFields = computed(() => source.value.fields.map((field) => ({ key: field.id, title: field.label })))
+const kinds = computed(() => chartsFor(query.value).map((kind) => ({ value: kind, label: CHARTS[kind].label, icon: CHARTS[kind].icon })))
 const rangeItems = computed(() => [{ value: 'dashboard', title: `The dashboard’s: ${datesLabel.value.toLowerCase()}` }, ...OWN_RANGES.map((range) => ({ value: range as string, title: DASHBOARD_RANGE_LABELS[range] }))])
-const sortItems = [{ value: 'high', title: 'Largest first' }, { value: 'low', title: 'Smallest first' }, { value: 'name', title: 'By name' }]
-const limitItems = LIMITS.map((limit) => ({ value: limit as number, title: String(limit) }))
+const sortItems = [{ value: 'high', label: 'Largest' }, { value: 'low', label: 'Smallest' }, { value: 'name', label: 'Name' }]
+const limitItems = LIMITS.map((limit) => ({ value: String(limit), label: String(limit) }))
 
-function setMeasure(place: number, id: string) {
-  change({ measures: query.value.measures.map((measure, at) => (at === place ? id : measure)) })
-}
-function addMeasure() {
-  const next = source.value.measures.find((measure) => !query.value.measures.includes(measure.id))
-  if (next) change({ measures: [...query.value.measures, next.id] })
+/** Another first figure; the ones beside it stay. */
+function chooseFigure(id: string) {
+  change({ measures: [id, ...query.value.measures.slice(1).filter((measure) => measure !== id)] })
 }
 
-function addFilter() {
-  const field = source.value.fields.find((entry) => !entry.number && !query.value.filters.some((filter) => filter.field === entry.id)) ?? source.value.fields[0]!
-  change({ filters: [...query.value.filters, { field: field.id, op: 'is', values: [], amount: null }] })
+function addFilter(field: string) {
+  change({ filters: [...query.value.filters, { field, op: fieldOf(query.value.source, field)?.number ? 'over' : 'is', values: [], amount: null }] })
 }
 function setFilter(place: number, filter: BuilderFilter) {
   change({ filters: query.value.filters.map((entry, at) => (at === place ? filter : entry)) })
@@ -245,38 +259,39 @@ function save() {
     <template #left>
       <MpFormGrid class="widget-builder__form">
         <MpFormSection title="Data" :heading-level="2" />
-        <v-select
+        <!-- Searched, by name or by what it holds: there will be far more data to choose from. -->
+        <v-autocomplete
+          ref="sourceField"
           :model-value="query.source"
           :items="sources"
+          :filter-keys="['title', 'props.subtitle']"
+          :prepend-inner-icon="source.icon"
           label="Use data from"
-          @update:model-value="(id: BuilderSource) => change({ source: id })"
+          no-data-text="No data matches your search"
+          :hint="source.description"
+          persistent-hint
+          @update:focused="searchSources"
+          @update:menu="searchSources"
+          @update:model-value="(id: BuilderSource | null) => { if (id) query = withSource(query, id) }"
         />
 
-        <div v-for="(measure, place) in query.measures" :key="measure" :class="{ 'mp-form-grid__trailing': query.measures.length > 1 }">
-          <v-select
-            :model-value="measure"
-            :items="measureItems(place)"
-            :label="place ? `Figure ${place + 1}` : 'Figure'"
-            hide-details
-            @update:model-value="(id: string) => setMeasure(place, id)"
-          />
-          <v-btn
-            v-if="query.measures.length > 1"
-            icon="trash-2"
-            variant="text"
-            :aria-label="`Remove ${source.measures.find((entry) => entry.id === measure)?.label}`"
-            @click="change({ measures: query.measures.filter((id) => id !== measure) })"
-          />
+        <MpFormField label="Figure" :hint="figure.help">
+          <ChoiceTiles :model-value="figure.id" :items="figureItems" density="compact" ariaLabel="Figure" @update:model-value="chooseFigure" />
+        </MpFormField>
+        <div v-if="moreFigures.length || figuresToAdd.length" class="widget-builder__more">
+          <v-chip
+            v-for="measure in moreFigures"
+            :key="measure.id"
+            closable
+            variant="outlined"
+            class="widget-builder__figure"
+            :close-label="`Remove ${measure.label}`"
+            @click:close="change({ measures: query.measures.filter((id) => id !== measure.id) })"
+          >
+            {{ measure.label }}
+          </v-chip>
+          <MpSplitButton v-if="figuresToAdd.length" label="Add a figure" icon="plus" :items="figuresToAdd" @select="(id) => change({ measures: [...query.measures, id] })" />
         </div>
-        <v-btn
-          v-if="query.by && !query.breakdown && query.measures.length < Math.min(MAX_MEASURES, source.measures.length)"
-          variant="text"
-          prepend-icon="plus"
-          class="text-none widget-builder__add"
-          @click="addMeasure"
-        >
-          Add a figure
-        </v-btn>
 
         <v-select
           :model-value="query.by ?? ONE_FIGURE"
@@ -284,12 +299,19 @@ function save() {
           label="Split by"
           @update:model-value="(id: string) => change({ by: id === ONE_FIGURE ? null : id })"
         />
+        <div v-if="query.by && query.measures.length === 1 && !query.breakdown">
+          <MpSplitButton
+            label="Break down by"
+            icon="plus"
+            :items="breakdownItems.map((item) => ({ key: item.value, title: item.title }))"
+            @select="(id) => change({ breakdown: id })"
+          />
+        </div>
         <v-select
-          v-if="query.by && query.measures.length === 1"
+          v-else-if="query.breakdown"
           :model-value="query.breakdown"
           :items="breakdownItems"
           label="Break down by"
-          placeholder="Nothing"
           clearable
           @update:model-value="(id: string | null) => change({ breakdown: id })"
         />
@@ -305,9 +327,9 @@ function save() {
           @update:model-value="(next) => setFilter(place, next)"
           @remove="change({ filters: query.filters.filter((_, at) => at !== place) })"
         />
-        <v-btn v-if="query.filters.length < MAX_FILTERS" variant="outlined" prepend-icon="plus" class="text-none justify-self-start" @click="addFilter">
-          Add filter
-        </v-btn>
+        <div v-if="query.filters.length < MAX_FILTERS">
+          <MpSplitButton label="Add filter" icon="plus" :items="filterFields" @select="addFilter" />
+        </div>
 
         <MpFormSection title="Dates" :heading-level="2" />
         <v-select
@@ -345,9 +367,13 @@ function save() {
           </template>
         </MpFormField>
         <template v-if="canRank(query)">
-          <div class="widget-builder__pair">
-            <v-select :model-value="query.sort" :items="sortItems" label="Sort" hide-details @update:model-value="(sort: WidgetQuery['sort']) => change({ sort })" />
-            <v-select :model-value="query.limit" :items="limitItems" label="Rows" hide-details @update:model-value="(limit: number) => change({ limit })" />
+          <div class="widget-builder__row">
+            <span class="widget-builder__row-label" aria-hidden="true">Sort</span>
+            <MpSegmentedControl :model-value="query.sort" :items="sortItems" size="sm" ariaLabel="Sort" @update:model-value="(sort) => change({ sort: sort as WidgetQuery['sort'] })" />
+          </div>
+          <div class="widget-builder__row">
+            <span class="widget-builder__row-label" aria-hidden="true">Rows</span>
+            <MpSegmentedControl :model-value="String(query.limit)" :items="limitItems" size="sm" ariaLabel="Rows" @update:model-value="(limit) => change({ limit: Number(limit) })" />
           </div>
           <v-switch
             v-if="query.sort === 'high'"
@@ -386,7 +412,7 @@ function save() {
             <MpSegmentedControl v-model="size" :items="WIDGET_SIZES.map((value) => ({ value, label: value }))" size="sm" ariaLabel="Size on the dashboard" />
           </div>
         </div>
-        <ChartKindPicker v-if="kinds.length > 1" :model-value="query.chart" :kinds="kinds" ariaLabel="Chart" @update:model-value="(chart) => change({ chart })" />
+        <ChoiceTiles v-if="kinds.length > 1" :model-value="query.chart" :items="kinds" ariaLabel="Chart" @update:model-value="(chart) => change({ chart })" />
         <p v-else class="text-body-2 text-medium-emphasis mb-0">{{ chartNote }}</p>
         <div class="widget-builder__frame" :style="frame">
           <!-- Made anew for another kind of chart: Apex cannot turn one into the other. -->
@@ -409,20 +435,35 @@ function save() {
   padding: var(--mp-component-card-padding);
 }
 
-.justify-self-start {
-  justify-self: start;
-}
-
-/* A text button's label lines up with the fields, not its invisible edge. */
-.widget-builder__add {
-  justify-self: start;
-  margin-inline-start: calc(var(--mp-space-12) * -1);
-}
-
-.widget-builder__pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.widget-builder__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--mp-space-8);
+}
+
+/* Chosen like the first figure, so it looks like it. */
+.widget-builder__figure.v-chip {
+  height: var(--mp-component-chip-height-lg);
+  border-color: rgb(var(--v-theme-primary));
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 8%, var(--surface-primary));
+  color: var(--text-primary);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
+}
+
+/* A short choice beside its name. */
+.widget-builder__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+}
+
+.widget-builder__row-label {
+  color: var(--text-secondary);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
 }
 
 .widget-builder__canvas {

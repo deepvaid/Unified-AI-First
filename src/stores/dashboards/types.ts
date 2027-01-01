@@ -299,6 +299,8 @@ export interface DashboardSeriesData {
   labels: string[]
   /** `isComparison` marks a previous-period series (dashed Shopify-style stroke). */
   series: Array<{ name: string; data: number[]; isComparison?: boolean }>
+  /** No series leads: every line is drawn in full, where the ones after the first are dashed otherwise. */
+  peers?: boolean
   /** What one point stands for, when the series is a point per stretch of time. */
   grain?: DashboardDateGrain | 'hourly'
   /** What the comparison series covers: "previous 30 days". Absent = not compared. */

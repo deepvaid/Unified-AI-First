@@ -2,7 +2,7 @@
 // add up however they are split, filtered and compared.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUILDER_SOURCES, CHARTS, SOURCE_IDS, TIME, chartsFor, drawnAs, filterText, finished, isWidgetQuery, newQuery, settle, splitsOf, titleOf, type Fact, type WidgetQuery } from '../../src/widgetBuilder/query.ts'
+import { BUILDER_SOURCES, CHARTS, SOURCE_IDS, TIME, chartsFor, drawnAs, filterText, finished, isWidgetQuery, newQuery, settle, splitsOf, titleOf, withSource, type Fact, type WidgetQuery } from '../../src/widgetBuilder/query.ts'
 import { ALL_OTHERS, NOT_SET, runQuery, tableOf, widgetDataOf } from '../../src/widgetBuilder/run.ts'
 import { MAPPED_METRICS, queryFromDraft } from '../../src/widgetBuilder/fromMetric.ts'
 import { getDateWindow } from '../../src/stores/dashboards/period.ts'
@@ -66,6 +66,15 @@ test('choices that no longer go together are put right', () => {
   assert.deepEqual(query({ measures: ['gross', 'gross', 'nothing'] }).measures, ['gross'])
   const moved = settle({ ...query({ by: 'weekday', filters: [{ field: 'method', op: 'is', values: ['PayPal'], amount: null }] }), source: 'refunds' })
   assert.deepEqual([moved.measures, moved.by, moved.filters], [['amount'], null, []])
+})
+
+test('other data starts with its own figure, and keeps only the filters both have', () => {
+  const filters = [{ field: 'channel', op: 'is' as const, values: ['Amazon'], amount: null }, { field: 'status', op: 'is' as const, values: ['Completed'], amount: null }]
+  const orders = query({ measures: ['orders'], by: 'channel', filters })
+  const products = withSource(orders, 'products')
+  assert.deepEqual([products.measures, products.by, products.filters.map((filter) => filter.field)], [['revenue'], 'channel', ['channel']])
+  assert.deepEqual(withSource(orders, 'tickets').filters, [], 'an order\'s status is not a ticket\'s')
+  assert.equal(withSource(orders, 'orders'), orders)
 })
 
 test('a single figure, its change, and the days under it', () => {
@@ -133,6 +142,14 @@ test('over time: every day has a point, weeks add up, and a breakdown adds up to
   parts.rows.forEach((row) => assert.equal(sum(row.cells!), row.values[0]))
   const weeks = run(query({ measures: ['aov'] }), { ...week, rangePreset: 'custom', startDate: '2027-01-07', endDate: '2027-01-20', grain: 'weekly' })
   assert.deepEqual([weeks.grain, weeks.rows.map((row) => row.values[0])], ['weekly', [50, 50]])
+})
+
+test('lines that count the same are drawn the same, and only the period before steps back', () => {
+  const alone = data(query({ by: TIME, compare: true }))
+  const split = data(query({ by: TIME, breakdown: 'channelType', chart: 'line' }))
+  assert.ok(alone.kind === 'series' && split.kind === 'series')
+  assert.deepEqual([alone.peers, alone.series.map((series) => !!series.isComparison)], [undefined, [false, true]])
+  assert.deepEqual([split.peers, split.series.some((series) => series.isComparison)], [true, false])
 })
 
 test('a single day is drawn by the hour, and its hours come to the day', () => {

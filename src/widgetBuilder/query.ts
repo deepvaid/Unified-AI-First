@@ -366,6 +366,18 @@ export function settle(query: WidgetQuery): WidgetQuery {
   }
 }
 
+/**
+ * The same widget from other data. Its figure starts again, since an id can mean another thing there
+ * ("revenue"), and so does a filter, unless both sources share the field: an order's status is no ticket's.
+ */
+export function withSource(query: WidgetQuery, source: BuilderSource): WidgetQuery {
+  const kept = query.filters.filter((filter) => {
+    const field = fieldOf(query.source, filter.field)
+    return !!field && BUILDER_SOURCES[source].fields.includes(field)
+  })
+  return source === query.source ? query : settle({ ...query, source, measures: [], filters: kept })
+}
+
 /** A filter that says something: one still being filled in leaves the figures as they are. */
 export const isFilled = (filter: BuilderFilter): boolean => (filter.op === 'over' || filter.op === 'under' ? filter.amount !== null : filter.values.length > 0)
 

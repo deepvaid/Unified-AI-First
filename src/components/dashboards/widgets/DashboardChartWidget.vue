@@ -623,7 +623,7 @@ const chartOptions = computed<ApexOptions>(() => {
                 ? t.stroke.width
                 : props.data.series.length > 1
                 ? props.data.series.map((series, i) => (
-                    series.isComparison || i > 0 ? t.stroke.companionWidth : t.stroke.width
+                    series.isComparison || (i > 0 && !props.data.peers) ? t.stroke.companionWidth : t.stroke.width
                   ))
                 : t.stroke.width)
             // Embossed stacked columns take a thin surface-coloured separator
@@ -636,7 +636,7 @@ const chartOptions = computed<ApexOptions>(() => {
             : {}),
           dashArray: isTimeseries && !isStacked.value
             ? props.data.series.map((series, i) => (
-                series.isComparison ? t.comparison.dash : i > 0 ? t.stroke.companionDash : 0
+                series.isComparison ? t.comparison.dash : i > 0 && !props.data.peers ? t.stroke.companionDash : 0
               ))
             : undefined,
         }
@@ -657,7 +657,7 @@ const chartOptions = computed<ApexOptions>(() => {
           width: props.widgetType === 'timeseries'
             ? (props.data.series.length > 1 ? props.data.series.map((_, i) => (i === 0 ? 3 : 2)) : 2)
             : 0,
-          dashArray: props.widgetType === 'timeseries' && props.data.series.length > 1
+          dashArray: props.widgetType === 'timeseries' && props.data.series.length > 1 && !props.data.peers
             ? props.data.series.map((_, i) => (i === 0 ? 0 : 6))
             : undefined,
         },

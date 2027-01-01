@@ -346,6 +346,7 @@ export function widgetDataOf(query: WidgetQuery, result: QueryResult, window: Da
         unit: first.unit,
         labels: rows.map((row) => row.label),
         series: compares ? [...series, { name: 'Period before', data: rows.map((row) => number(row.before ?? null)), isComparison: true }] : series,
+        ...(series.length > 1 ? { peers: true } : {}),
         ...(result.grain ? { grain: result.grain } : {}),
         ...(compares && against ? { comparedWith: against } : {}),
       }
