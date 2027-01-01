@@ -6306,3 +6306,15 @@ The fifth and last set of merchant jobs: subscriptions, business accounts, trade
 - [x] Audit and redesign of the key pages (home, my apps, one app, referrals, app store, directory, overview, app pipeline): tasks in three
   groups, figures as one short card on a phone (`PartnerFigures`), what is next for every app, late items said in words and colour, apps told
   apart by their drawing, a live app opening on its stores and reviews.
+
+## The partner portal after its first review — 2027-01-01
+
+- [x] Today's portal has an address of its own, `/partners-today`, under a strip that says what it is. This replaces the tab's own choice
+  above: one address showed two portals. `PORTAL_ROUTE` and `enterPortal` (`src/partners/menu.ts`) decide, and links with `?view=` still work.
+- [x] Renamed on Maropost's side: Agency profiles is now Agency partners. The address stays `/partner-admin/profiles`.
+- [x] An agency is Platinum from 50 active customers and a rating of 4.5, and stands in the top group of the directory, not in first place.
+- [x] The directory says who comes first: the best match, the tier, then rating and number of reviews. Each tier has a heading, and there
+  are 20 to a page, each page a step for Back.
+- [x] The current page of every `v-pagination` was a solid block that hid its number: the tint rule in `global.scss` set the border opacity
+  on the list, and Vuetify's theme class set it back to 1 on each button. The rule now names the button.
+- [x] `demo:sweep` opens the partner portal's pages again, those of today's portal too: it did not know a parameter without a slash before it.

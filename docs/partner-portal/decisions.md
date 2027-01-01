@@ -25,7 +25,7 @@ the nine-dot icon, top right. Links from when they shared one address still work
 | Agency profile | `/partners/profile` | New | Write, preview, send for approval, answer reviews; what a project costs and the stores built |
 | Referrals | `/partners/referrals` | Redrawn | Refer a customer, share a link, a link for each campaign, how far each customer got and what it earns |
 | Earnings | `/partners/earnings` | New | App revenue and commission by month, statements and payouts |
-| Your tier | `/partners/tier`, from the tier in the top bar and on Home | New | What the next tier still takes, what it adds, and all four side by side, commission first |
+| Your tier | `/partners/tier`, from the tier in the top bar and on Home | New | What the next tier still takes, what it adds, and all four side by side: what each takes, then what it gives |
 | Sandbox accounts | `/partners/accounts` | Redrawn | Create accounts to build in, hand a finished one over to its merchant |
 | Team | `/partners/team` | Redrawn | Invite people, choose what each can do |
 | Settings | `/partners/settings` | Redrawn | Company details and what a payout needs, documents, roles, the agreement |
@@ -53,7 +53,7 @@ the nine-dot icon, top right. Links from when they shared one address still work
 | Apps, App review | `/partner-admin/apps` | New | The pipeline from sent to live, what is late, the review agent's checks, approve or ask for changes, then on to the next |
 | Themes | `/partner-admin/themes` | Redrawn | Try, approve, ask for changes, refuse |
 | Agency partners | `/partner-admin/profiles` | New | Every agency with where its profile stands. Read one, with what changed; approve, ask, refuse, take out of the directory |
-| Submissions | `/partner-admin/submissions` | Redrawn | How many go on at each stage; move one on, set what it pays |
+| Submissions | `/partner-admin/submissions` | Redrawn | Every customer partners sent, by stage; move one on, set what it pays |
 | App billing | `/partner-admin/billing` | New | What stores paid, Maropost's share, what each partner is paid |
 | Sandbox accounts | `/partner-admin/accounts` | Redrawn | Every account and whether it is on its way to a merchant |
 | Search | in the top bar | New | Partners, applicants, apps, themes, submissions and sandbox accounts, by name or number |
@@ -101,11 +101,11 @@ edit company details), and need a check against the real fields.
 | 21 | The company's button switches partner, as the account button does in the app, and for that tab only. The other places, each with its address, are in one icon on every side. The menu under your initials is about you only. | Two different questions, who am I and where am I going, were in one menu. |
 | 22 | The tier sets what a partner earns. An agency's commission is the one in today's public partner agreement: 5% for the first 12 months, then 10% and 20% for as long as the customer stays. A partner's part of app sales grows with the tier too. | One table says what a tier is worth, and the portal works out the rate. |
 | 23 | Beside money, a tier gives a place: a badge, standing higher in the directory, faster answers and reviews, a partner lead from Premier, features early, marketing together. | Our own proposal, from how public partner programmes work. |
-| 24 | What a tier takes: active customers for who brings them (as in the agreement: 6, then 21; at the top 50 and a rating of 4.5, MEI-581), installs and a rating for who makes apps, at the top with no low review left unanswered. One kind is enough. The page says in one sentence what is still missing. | Partners elsewhere complain most about rules they cannot follow and a place they cannot see. |
+| 24 | What a tier takes: active customers for an agency (6 and 21 as in the agreement, at the top 50 and a rating of 4.5, MEI-581) and for a Trusted Advisor (3, 6, then 12); installs and a rating for who makes apps, at the top with no low review left unanswered. One kind is enough. The page says in one sentence what is still missing. | Partners elsewhere complain most about rules they cannot follow and a place they cannot see. |
 | 25 | Maropost sees who has what the next tier takes and raises it with one button. It never happens by itself, and a tier reached is kept for at least a year. | MEI-581: tiers are set by hand. Losing one hurts more than reaching one helps. |
 | 26 | What is typed stays. A long form has its Save and Discard at the foot of the window, a click beside a form does not close it, and leaving asks first. | Losing a page of text is the worst thing a portal can do to a partner. |
 | 27 | Partners, apps and customers are made up. The reviewing stores are this prototype's demo stores. | No real company gets invented reviews or revenue. |
-| 28 | The directory puts the best match first, then the tier, then rating and number of reviews, and says so above the list. Platinum partners share the top: nobody is promised first place. Each tier has a heading while nothing is asked, and there are 20 to a page. | With hundreds of agencies a merchant asks why one is on top, and a partner why it is not. Many good reviews count for more than one perfect one. |
+| 28 | The directory puts the best match first, a name that was typed before anything else, then the tier, then rating and number of reviews, and says so above the list. Platinum partners share the top: nobody is promised first place. Each tier has a heading while nothing is asked, and there are 20 to a page. | With hundreds of agencies a merchant asks why one is on top, and a partner why it is not. Many good reviews count for more than one perfect one. |
 
 ## Open questions
 
@@ -136,8 +136,8 @@ Four stories that cross the sides:
 
 1. **An app.** As Dovetide: sign the agreement, add an app, fill it in, send it. At Maropost: start testing, tick, approve. As
    Dovetide: go live. In the app store: install it. As Dovetide: see the store and the money.
-2. **A customer.** Copy a campaign link on Referrals, open it, fill in the form. At Maropost: move it to won with what it pays. On
-   Referrals: the campaign has a customer, and it earns.
+2. **A customer.** As Fennimoor: copy the link of the campaign spring-tasting on Referrals, open it, fill in the form. At Maropost:
+   move it to won with what it pays. As Fennimoor, on Referrals: the campaign has one more customer, and it earns.
 3. **A partner.** Apply on Become a partner. At Maropost: approve. See their portal, from the first step.
 4. **A tier.** As Quillmark: Your tier says one more customer is all that is missing for Platinum. At Maropost: under Submissions, mark
    Northgate Cycles as won with what it pays; Partners then offers to raise Quillmark. As Quillmark: the tier in the top bar, its part
