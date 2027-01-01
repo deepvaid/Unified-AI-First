@@ -24,10 +24,10 @@ export interface AppQuery {
 
 export const everyApp = (): AppQuery => ({ text: '', category: '', free: false, sort: 'popular' })
 
-export const inAppStore = (all: readonly MadeApp[]): MadeApp[] => all.filter(({ app }) => app.status === 'Live')
+export const inAppStore = (all: readonly MadeApp[]): MadeApp[] => all.filter(({ app, company }) => app.status === 'Live' && !company.suspended)
 
-/** The day an app came into the store. */
-export const liveSince = (app: PartnerApp): string => app.events.find((event) => event.status === 'Live')?.date ?? ''
+/** The day an app first came into the store: one that was frozen in between is not new. */
+export const liveSince = (app: PartnerApp): string => app.events.filter((event) => event.status === 'Live').pop()?.date ?? ''
 
 /** Every word typed is somewhere in the app's name, maker, category or text. */
 function speaksOf({ app, company }: MadeApp, text: string): boolean {

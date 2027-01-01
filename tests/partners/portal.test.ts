@@ -16,6 +16,7 @@ import { ratingOf, ratingSplit, refersCustomers, sellsApps, siteHost, typesText,
 import { INDUSTRIES, LANGUAGES, COUNTRIES, MAROPOST_PRODUCTS, SERVICES, canSubmitProfile, hasNewVersion, newProfile, profileGaps, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
 import { blankReferral, isCustomer, newReferral, nextReferralId, referralProblems, sameCustomer, stageDate } from '../../src/partners/referrals.ts'
 import { ALL_PARTNERS, PARTNER_COMPANIES, seedRecord } from '../../src/partners/seeds.ts'
+import { seedApplications, seedApprovals } from '../../src/partners/seedsOffice.ts'
 import { isPortalBook, newBook, usableBook } from '../../src/partners/storage.ts'
 import { appNext, firstSteps, partnerTasks } from '../../src/partners/tasks.ts'
 import { startingInstalls } from '../../src/partners/visitor.ts'
@@ -264,7 +265,7 @@ test('Home asks for the urgent things first, and for nothing when there is nothi
 })
 
 test('every app says what happens next', () => {
-  assert.deepEqual(seeds().apps.map(appNext), ['1 review to answer', '1 review to answer', 'Put it live when you like', 'A person is testing it', '2 changes to make', '5 things left to fill in'])
+  assert.deepEqual(seeds().apps.map((app) => appNext(app)), ['1 review to answer', '1 review to answer', 'Put it live when you like', 'A person is testing it', '2 changes to make', '5 things left to fill in'])
   for (const { id } of ALL_PARTNERS) for (const one of seedRecord(id, TODAY).apps) assert.equal(appNext(one).length > 0, true, one.name)
 })
 
@@ -351,5 +352,8 @@ test('a kept record that does not fit costs only itself, never the rest of the w
   const opened = usableBook(JSON.parse(JSON.stringify(book)))!
   assert.deepEqual([Object.keys(opened.changed), opened.tiers.fennimoor], [['fennimoor'], 'Premier'])
   assert.equal(usableBook(newBook())!.companyId, newBook().companyId)
+  const torn = { ...book, companyId: 'nobody', tiers: { fennimoor: 'Premier', quillmark: 'Gold' }, applications: [...seedApplications(TODAY), { id: 3 }], approvals: [...seedApprovals(TODAY), { id: 'x' }] }
+  const mended = usableBook(JSON.parse(JSON.stringify(torn)))!
+  assert.deepEqual([mended.companyId, mended.tiers, mended.applications!.length, mended.approvals!.length, Object.keys(mended.changed)], [newBook().companyId, { fennimoor: 'Premier' }, seedApplications(TODAY).length, seedApprovals(TODAY).length, ['fennimoor']])
   for (const value of [null, 3, 'text', {}, { changed: 4 }]) assert.equal(usableBook(value), null)
 })

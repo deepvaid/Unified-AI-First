@@ -11,6 +11,7 @@ import type { PartnerCompany } from './model.ts'
 import { refersCustomers, sellsApps, typesText } from './model.ts'
 import type { Referral } from './referrals.ts'
 import type { CompanyRecord } from './seedKit.ts'
+import { shownStatus } from './suspension.ts'
 import type { PartnerTheme } from './themes.ts'
 
 /** A row of the search's panel, and where it leads. */
@@ -47,11 +48,12 @@ const ABOUT: Record<string, [about: string, ...words: string[]]> = {
   '/partners/settings': ['Your address, and what a payout needs', 'company details', 'bank account', 'tax number', 'payout details', 'address'],
   '/partners/docs': ['Guides and APIs', 'api', 'documentation', 'guides'],
   '/partner-admin': ['What waits, and how the funnels stand', 'home', 'dashboard', 'waiting', 'funnel'],
-  '/partner-admin/partners': ['Every partner, its tier, and who applied', 'tiers', 'applications', 'companies'],
-  '/partner-admin/apps': ['From the day an app is sent to the day it is live', 'app review', 'pipeline', 'approve'],
+  '/partner-admin/partners': ['Every partner, its tier and terms, and who applied', 'tiers', 'applications', 'companies', 'suspend', 'own terms'],
+  '/partner-admin/apps': ['From the day an app is sent to the day it is live, and its sales', 'app review', 'pipeline', 'approve', 'sales by app'],
   '/partner-admin/themes': ['Try a theme, approve it or send it back', 'theme review', 'design'],
   '/partner-admin/profiles': ['Read a profile before merchants do', 'directory', 'agencies', 'agency profiles'],
   '/partner-admin/submissions': ['The customers our partners sent', 'referrals', 'leads', 'customers'],
+  '/partner-admin/approvals': ['What takes two people, waiting or decided', 'freeze', 'unfreeze', 'suspend', 'reactivate', 'terms', 'second person', 'requests'],
   '/partner-admin/billing': ['What stores paid, our share, and payouts', 'payouts', 'commission', 'revenue', 'share'],
   '/partner-admin/accounts': ['What partners build in', 'test accounts', 'hand over'],
 }
@@ -87,7 +89,7 @@ export function find(text: string, { pages, starts, records }: SearchIndex): Fou
   return [...named, ...doable, ...records.flatMap(({ label, rows }) => fitting(rows, asked, 3).map((row): Found => ({ ...row, kind: 'nav', sectionLabel: label })))]
 }
 
-/** What a partner can find: its own pages and records. `locked`: nothing is sent before the agreement is signed. */
+/** What a partner can find: its own pages and records. `locked`: nothing is sent before the agreement is signed, nor while it is suspended. */
 export function partnerIndex(company: PartnerCompany, record: CompanyRecord, locked: boolean): SearchIndex {
   const start = (name: string, title: string, subtitle: string, icon: string, words: string) => ({ id: `start-${name}`, icon, title, subtitle, words: `new ${words}`, to: { name, query: { new: '1' } } })
   return {
@@ -100,8 +102,8 @@ export function partnerIndex(company: PartnerCompany, record: CompanyRecord, loc
       start('PartnerTeam', 'Invite someone to your team', 'They get an email with a link', 'users', 'add user member person people'),
     ],
     records: [
-      { label: 'Apps', rows: record.apps.map((app) => ({ id: `app-${app.id}`, icon: app.look.icon ?? 'blocks', title: app.name, subtitle: `App ${app.id} · ${app.status}`, to: { name: 'PartnerApp', params: { appId: app.id } } })) },
-      { label: 'Themes', rows: record.themes.map((theme) => ({ id: `theme-${theme.id}`, icon: 'palette', title: theme.name, subtitle: `Theme · ${theme.status}`, to: { name: 'PartnerTheme', params: { themeId: theme.id } } })) },
+      { label: 'Apps', rows: record.apps.map((app) => ({ id: `app-${app.id}`, icon: app.look.icon ?? 'blocks', title: app.name, subtitle: `App ${app.id} · ${shownStatus(app.status, !!record.suspended)}`, to: { name: 'PartnerApp', params: { appId: app.id } } })) },
+      { label: 'Themes', rows: record.themes.map((theme) => ({ id: `theme-${theme.id}`, icon: 'palette', title: theme.name, subtitle: `Theme · ${shownStatus(theme.status, !!record.suspended)}`, to: { name: 'PartnerTheme', params: { themeId: theme.id } } })) },
       { label: 'Referrals', rows: record.referrals.map((referral) => ({ id: `referral-${referral.id}`, icon: 'handshake', title: referral.company, subtitle: `Referral ${referral.id} · ${referral.stage}`, to: { name: 'PartnerReferrals', query: { open: referral.id } } })) },
       { label: 'Sandbox accounts', rows: record.accounts.map((account) => ({ id: `account-${account.id}`, icon: 'flask-conical', title: account.name, subtitle: `Sandbox account · ${account.status}`, to: { name: 'PartnerAccounts', query: { open: account.id } } })) },
     ],
@@ -123,13 +125,13 @@ export const adminIndex = (all: {
     {
       label: 'Partners',
       rows: [
-        ...all.companies.map((company) => ({ id: `partner-${company.id}`, icon: 'building-2', title: company.name, subtitle: `${typesText(company)} · ${company.tier}`, to: { name: 'PartnerAdminPartners', query: { find: company.name } } })),
+        ...all.companies.map((company) => ({ id: `partner-${company.id}`, icon: 'building-2', title: company.name, subtitle: `${typesText(company)} · ${company.tier}${company.suspended ? ' · Suspended' : ''}`, to: { name: 'PartnerAdminPartner', params: { companyId: company.id } } })),
         ...all.applications.filter((one) => one.status === 'Waiting').map((one) => ({ id: `applied-${one.id}`, icon: 'user-plus', title: one.business, subtitle: 'Applied, waiting for an answer', to: { name: 'PartnerAdminPartners', query: { tab: 'applied', open: one.id } } })),
       ],
     },
     // A draft stays with its partner until it is sent.
-    { label: 'Apps', rows: all.apps.filter(({ app }) => app.status !== 'Draft').map(({ app, company }) => ({ id: `app-${app.id}`, icon: app.look.icon ?? 'blocks', title: app.name, subtitle: `App ${app.id} · ${company.name} · ${app.status}`, to: { name: 'PartnerAdminApp', params: { appId: app.id } } })) },
-    { label: 'Themes', rows: all.themes.map(({ theme, company }) => ({ id: `theme-${theme.id}`, icon: 'palette', title: theme.name, subtitle: `${company.name} · ${theme.status}`, to: { name: 'PartnerAdminThemes', query: { open: theme.id } } })) },
+    { label: 'Apps', rows: all.apps.filter(({ app }) => app.status !== 'Draft').map(({ app, company }) => ({ id: `app-${app.id}`, icon: app.look.icon ?? 'blocks', title: app.name, subtitle: `App ${app.id} · ${company.name} · ${shownStatus(app.status, company.suspended)}`, to: { name: 'PartnerAdminApp', params: { appId: app.id } } })) },
+    { label: 'Themes', rows: all.themes.map(({ theme, company }) => ({ id: `theme-${theme.id}`, icon: 'palette', title: theme.name, subtitle: `${company.name} · ${shownStatus(theme.status, company.suspended)}`, to: { name: 'PartnerAdminThemes', query: { open: theme.id } } })) },
     { label: 'Submissions', rows: all.referrals.map(({ referral, company }) => ({ id: `referral-${referral.id}`, icon: 'handshake', title: referral.company, subtitle: `${referral.id} · ${company.name} · ${referral.stage}`, to: { name: 'PartnerAdminSubmissions', query: { open: referral.id } } })) },
     { label: 'Sandbox accounts', rows: all.accounts.map(({ account, company }) => ({ id: `account-${company.id}-${account.id}`, icon: 'flask-conical', title: account.name, subtitle: `${company.name} · ${account.status}`, to: { name: 'PartnerAdminAccounts', query: { find: account.name } } })) },
   ],

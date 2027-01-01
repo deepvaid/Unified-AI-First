@@ -139,7 +139,9 @@ test('Maropost keeps less of app sales at each tier, and a partner reads its own
   const kept = PARTNER_TIERS.map((tier) => termsOf({ types: ['app'], tier }).share)
   assert.deepEqual(kept, [...kept].sort((a, b) => b - a))
   assert.equal(ratesNote(company('quillmark')), 'At Premier you earn 20% of what your customers pay each month, as long as they stay. You keep 85% of what stores pay for your apps: a proposal, not decided yet.')
-  assert.equal(ratesNote(company('quillmark'), 'apps'), 'You keep 85% of what stores pay for your apps: a proposal, not decided yet.')
+  assert.equal(ratesNote(company('quillmark'), null, 'apps'), 'You keep 85% of what stores pay for your apps: a proposal, not decided yet.')
+  assert.equal(ratesNote(company('quillmark'), { commission: 0.225, share: 0.1 }), 'By your own terms you earn 22.5% of what your customers pay each month, as long as they stay. You keep 90% of what stores pay for your apps, by your own terms.')
+  assert.match(ratesNote(company('quillmark'), { share: 0.1 }), /^At Premier you earn 20%.* You keep 90% .*, by your own terms\.$/, 'the other half follows the tier')
   assert.equal(ratesNote(company('pennant-rye')), 'As a Trusted Advisor you earn 10% of what your customers pay each month, for the first 12 months of each.')
 })
 

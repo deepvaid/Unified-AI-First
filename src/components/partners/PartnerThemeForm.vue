@@ -14,6 +14,8 @@ const props = defineProps<{
   /** The theme that gets a new version; none for a new theme. */
   theme?: PartnerTheme
   themes: PartnerTheme[]
+  /** Why it cannot be sent at the moment. */
+  blocked?: string
 }>()
 const emit = defineEmits<{ send: [form: ThemeForm] }>()
 const open = defineModel<boolean>({ required: true })
@@ -55,8 +57,9 @@ function send() {
     <v-file-input v-model="file" label="Theme file *" accept=".zip" prepend-icon="" prepend-inner-icon="file-archive" show-size hint="A ZIP file, up to 100 MB" persistent-hint :error-messages="problems.file" />
     <v-textarea v-model="form.notes" :label="theme ? 'What is new? *' : 'Anything the reviewer should know?'" rows="3" placeholder="A recipe page, and a menu that stays in view on a phone" :error-messages="problems.notes" />
     <template #footer="{ cancel }">
+      <span v-if="blocked" class="text-body-2 text-medium-emphasis me-auto">{{ blocked }}</span>
       <v-btn variant="text" class="text-none" @click="cancel">Cancel</v-btn>
-      <v-btn color="primary" variant="flat" class="text-none" @click="send">Send for review</v-btn>
+      <v-btn color="primary" variant="flat" class="text-none" :disabled="!!blocked" @click="send">Send for review</v-btn>
     </template>
   </PartnerFormDrawer>
 </template>

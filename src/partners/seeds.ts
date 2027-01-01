@@ -3,6 +3,8 @@
 // abandoned. The partners that only fill the app store and the directory are in seedsOthers.ts.
 // The stores in the reviews are this prototype's own demo stores. Pure, see model.ts.
 
+import { localDateKey } from '../utils/localDate.ts'
+import { freezeApp } from './approvals.ts'
 import type { PartnerApp } from './apps.ts'
 import { NO_ACCESS } from './apps.ts'
 import type { PartnerCompany } from './model.ts'
@@ -10,7 +12,8 @@ import type { ProfileFields } from './profile.ts'
 import { newProfile } from './profile.ts'
 import type { CompanyRecord, CompanyWork } from './seedKit.ts'
 import { seedKit } from './seedKit.ts'
-import { seedOffice } from './seedsOffice.ts'
+import { seedApprovals, seedOffice } from './seedsOffice.ts'
+import { suspend, tellPartnerFixed } from './suspension.ts'
 import { OTHER_PARTNERS, otherRecord } from './seedsOthers.ts'
 
 /** The ones the prototype signs in as. */
@@ -24,7 +27,17 @@ export const PARTNER_COMPANIES: PartnerCompany[] = [
 /** Every partner Maropost has. */
 export const ALL_PARTNERS: PartnerCompany[] = [...PARTNER_COMPANIES, ...OTHER_PARTNERS]
 
-export const seedRecord = (companyId: string, today: Date): CompanyRecord => ({ ...seedWork(companyId, today), ...seedOffice(companyId, today) })
+/** What two people decided before, or one could not wait with, has happened already. */
+export function seedRecord(companyId: string, today: Date): CompanyRecord {
+  const first: CompanyRecord = { ...seedWork(companyId, today), ...seedOffice(companyId, today) }
+  const done = seedApprovals(today).filter((one) => one.companyId === companyId && (one.urgent || one.answer?.as === 'Approved'))
+  const record = done.reduce((was, one): CompanyRecord => {
+    const on = one.answer?.on ?? one.on
+    return one.what === 'suspend' ? suspend(was, one, on) : one.what === 'freeze' ? { ...was, apps: was.apps.map((app) => (app.id === one.appId ? freezeApp(app, one, on) : app)) } : was
+  }, first)
+  const fixed = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3))
+  return companyId === 'stonecrop' ? tellPartnerFixed(record, 'We took both stores out.', fixed) : record
+}
 
 function seedWork(companyId: string, today: Date): CompanyWork {
   const others = otherRecord(companyId, today)

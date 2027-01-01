@@ -26,7 +26,7 @@ defineSlots<{
   default(): unknown
   /** At the start of the bar: whose side it is. */
   start(): unknown
-  /** From edge to edge, above the page. */
+  /** From edge to edge, above the page: what this visit is. */
   strip?(): unknown
   /** Before the user menu. */
   actions?(): unknown
@@ -81,7 +81,7 @@ watch(() => width.value < 768, (phone) => { drawer.value = !phone })
   </MpHeader>
 
   <div id="portal-page" tabindex="-1" class="mp-content-frame">
-    <slot name="strip" />
+    <div v-if="$slots.strip" class="portal-strip"><slot name="strip" /></div>
     <v-container fluid class="mp-main-shell"><slot /></v-container>
   </div>
 </template>
@@ -94,6 +94,15 @@ watch(() => width.value < 768, (phone) => { drawer.value = !phone })
 .mp-content-frame {
   overflow: clip;
   scroll-margin-top: calc(var(--mp-layout-appbarHeight) + var(--mp-space-4));
+}
+
+/* It stays in sight down a long page. On a phone it is too tall for that. */
+@media (min-width: 600px) {
+  .portal-strip {
+    position: sticky;
+    inset-block-start: var(--mp-layout-appbarHeight);
+    z-index: var(--mp-zIndex-stickyHeader);
+  }
 }
 
 .portal-start {

@@ -4,7 +4,6 @@
 // that is both sees both (MEI-581). Every figure comes from src/partners/earnings.ts.
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import MpAlert from '@/components/MpAlert.vue'
 import MpColumnChart from '@/components/MpColumnChart.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -59,9 +58,10 @@ const parts = computed(() => [
 const whereFrom = (line: StatementLine): RouteLocationRaw | null =>
   line.kind === 'app' ? { name: 'PartnerApp', params: { appId: line.id } } : line.id === EARLIER ? null : { name: 'PartnerReferrals', query: { open: line.id } }
 
-/** How a month was worked out: at the tier the partner had then. */
-const noteOf = (one: Statement) => ratesNote({ ...portal.company, tier: network.tierIn(portal.company.id, one.month.key) })
-const payoutLine = (one: Statement) => ({ Upcoming: `To be paid out on ${calendarDay(one.paidOn)}`, 'On hold': portal.payoutHeld ? `On hold. ${portal.payoutHeld.title} first` : 'On hold', 'In transit': `On its way since ${calendarDay(one.paidOn)}`, 'Sent to bank': `Sent to your bank on ${calendarDay(one.paidOn)}` })[one.status]
+/** How a month was worked out: at the tier, or by the terms, the partner had then. */
+const noteOf = (one: Statement) => ratesNote({ ...portal.company, tier: network.tierIn(portal.company.id, one.month.key) }, network.ownIn(portal.company.id, one.month.key))
+const onHold = computed(() => (portal.suspended ? 'On hold until you are active again' : portal.payoutHeld ? `On hold. ${portal.payoutHeld.title} first` : 'On hold'))
+const payoutLine = (one: Statement) => ({ Upcoming: `To be paid out on ${calendarDay(one.paidOn)}`, 'On hold': onHold.value, 'In transit': `On its way since ${calendarDay(one.paidOn)}`, 'Sent to bank': `Sent to your bank on ${calendarDay(one.paidOn)}` })[one.status]
 
 function download(statement: Statement) {
   downloadCsv(`maropost-partner-statement-${statement.month.key}`, statement.lines, [
@@ -78,7 +78,7 @@ const exportAll = () => downloadCsv('maropost-partner-earnings', months.value, [
   ...(refers.value ? [{ title: 'Commission', value: (one: Statement) => one.commission.toFixed(2) }] : []),
   { title: 'You earned', value: (one) => one.total.toFixed(2) },
   { title: 'Payout', value: 'status' },
-  { title: 'Payout day', value: 'paidOn' },
+  { title: 'Payout day', value: (one) => (one.status === 'On hold' ? '' : one.paidOn) },
 ])
 const payout = usePayoutFigure()
 /** What comes next, and this month's part from each side. */
@@ -101,8 +101,6 @@ const figures = computed(() => [
     </v-card>
 
     <template v-else>
-      <MpAlert live="off">{{ ratesNote(portal.company) }}</MpAlert>
-
       <PartnerFigures :figures="figures" />
 
       <MpWidgetCard title="Earned each month" subtitle="Last 12 months">
@@ -130,11 +128,12 @@ const figures = computed(() => [
           <template #item.status="{ item }">
             <div class="d-flex flex-wrap align-center gap-2 py-1">
               <MpStatusChip :status="item.status" type="payout" size="sm" />
-              <span class="text-caption text-medium-emphasis text-no-wrap">{{ calendarDay(item.paidOn) }}</span>
+              <span v-if="item.status !== 'On hold'" class="text-caption text-medium-emphasis text-no-wrap">{{ calendarDay(item.paidOn) }}</span>
             </div>
           </template>
         </v-data-table>
       </v-card>
+      <p class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, portal.ownTerms) }}</p>
     </template>
 
     <MpDrawerWrapper v-model="drawer" :title="shown?.month.label ?? ''" :subtitle="shown ? payoutLine(shown) : ''">

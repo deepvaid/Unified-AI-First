@@ -27,20 +27,21 @@ export type Installs = Record<string, Install>
 /** What the shop has at first. Both are counted in the apps' own store numbers already. */
 export function startingInstalls(today: Date): Installs {
   const ago = (days: number) => localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days))
-  return { 1043: { planId: 'free', since: ago(52) }, 1011: { planId: 'standard', since: ago(203) } }
+  return { 1043: { planId: 'plus', since: ago(52) }, 1011: { planId: 'standard', since: ago(203) } }
 }
 
 export const planOf = (app: PartnerApp, install: Install | undefined): AppPlan | undefined => app.plans.find((plan) => plan.id === install?.planId)
 
-/** The app with one store more or fewer on a plan, from this month on. */
+/** The app with one store more or fewer on a plan, from this month on. One that is stopped for its stores has them back later, so the change waits with them. */
 export function withStore(app: PartnerApp, planId: string, change: 1 | -1): PartnerApp {
+  if (app.held) return { ...app, held: { ...app.held, [planId]: Math.max(0, (app.held[planId] ?? 0) + change) } }
   const months = app.stores[planId] ?? Array.from({ length: 12 }, () => 0)
   return { ...app, stores: { ...app.stores, [planId]: months.map((count, index) => (index === months.length - 1 ? Math.max(0, count + change) : count)) } }
 }
 
-/** What the store pays a month for its apps. */
+/** What the store pays a month for its apps: nothing for one that Maropost stopped. */
 export const monthlyCharge = (apps: readonly PartnerApp[], installs: Installs): number =>
-  apps.reduce((total, app) => total + (planOf(app, installs[app.id])?.price ?? 0), 0)
+  apps.reduce((total, app) => total + (app.held ? 0 : planOf(app, installs[app.id])?.price ?? 0), 0)
 
 export const REVIEW_MIN = 20
 

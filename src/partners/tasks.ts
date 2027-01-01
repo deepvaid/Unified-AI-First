@@ -3,6 +3,7 @@
 
 import { payoutGaps, agreementSigned, agreementToSign } from './office.ts'
 import type { PortalPlace } from './activity.ts'
+import { isNotFixed } from './approvals.ts'
 import type { PartnerApp } from './apps.ts'
 import { listingGaps } from './apps.ts'
 import type { PartnerCompany, PartnerLook, PartnerReview } from './model.ts'
@@ -55,12 +56,14 @@ export function firstSteps(company: PartnerCompany, record: CompanyRecord): Firs
 
 /** Most urgent first: what Maropost waits for, what can go live, unhappy customers, then unfinished drafts. */
 export function partnerTasks(record: CompanyRecord): RankedTask[] {
-  const { apps, profile, themes, accounts, agreement, details } = record
+  const { apps, profile, themes, accounts, agreement, details, suspended } = record
+  /** What a finished draft waits for. */
+  const ready = (word: string) => (suspended ? 'You can send it once you are active again' : agreementSigned(agreement) ? `Ready to send for ${word}` : 'Sign the partner agreement, then you can send it')
   const tasks: (PartnerTask & { rank: number })[] = []
 
   const newer = agreementToSign(agreement)
   if (newer && agreementSigned(agreement)) {
-    tasks.push({ id: 'agreement', rank: 0, icon: 'file-signature', title: 'Read and sign the new agreement', detail: `Version ${newer.version} replaces the one you signed`, to: { name: 'PartnerSettings', query: { tab: 'agreement' } } })
+    tasks.push({ id: 'agreement', rank: 0, icon: 'file-signature', title: 'Read and sign the new agreement', detail: `Version ${newer.version} ${newer.terms === undefined ? 'replaces the one you signed' : newer.terms ? 'has terms of your own' : 'goes back to the standard terms'}`, to: { name: 'PartnerSettings', query: { tab: 'agreement' } } })
   }
   const gaps = payoutGaps(details)
   if (gaps.length && agreementSigned(agreement)) {
@@ -71,14 +74,15 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
     const to = (tab: string): PortalPlace => ({ name: 'PartnerApp', params: { appId: app.id }, query: { tab } })
     const waiting = app.requests.filter((request) => !request.done).length
     if (app.status === 'Changes requested') {
-      tasks.push({ id: `changes-${app.id}`, rank: 0, look: app.look, icon: 'message-square-warning', title: `${app.name} needs changes`, detail: waiting ? `Maropost asked for ${things(waiting, 'change')}` : 'Your changes are ready to send back', to: to('review') })
+      tasks.push({ id: `changes-${app.id}`, rank: 0, look: app.look, icon: 'message-square-warning', title: `${app.name} needs changes`, detail: waiting ? `Maropost asked for ${things(waiting, 'change')}` : suspended ? 'You can send it back once you are active again' : 'Your changes are ready to send back', to: to('review') })
     }
-    if (app.status === 'Approved') tasks.push({ id: `live-${app.id}`, rank: 1, look: app.look, icon: 'rocket', title: `${app.name} is approved`, detail: 'Put it in the app store when you are ready', to: to('review') })
+    if (app.frozen && !app.frozen.told) tasks.push({ id: `frozen-${app.id}`, rank: 0, look: app.look, icon: 'snowflake', title: `${app.name} is ${isNotFixed(app) ? 'not fixed yet' : 'frozen'}`, detail: app.frozen.fix, to: to('review') })
+    if (app.status === 'Approved' && !suspended) tasks.push({ id: `live-${app.id}`, rank: 1, look: app.look, icon: 'rocket', title: `${app.name} is approved`, detail: 'Put it in the app store when you are ready', to: to('review') })
     const unanswered = app.reviews.filter(needsReply).length
     if (unanswered) tasks.push({ id: `reviews-${app.id}`, rank: 2, look: app.look, icon: 'star', title: `Answer ${things(unanswered, 'review')} of ${app.name}`, detail: 'Three stars or fewer, with no reply', to: to('reviews') })
     if (app.status === 'Draft') {
       const left = listingGaps(app).length
-      tasks.push({ id: `draft-${app.id}`, rank: 3, look: app.look, icon: 'pencil', title: `Finish ${app.name}`, detail: left ? `${things(left, 'thing')} left before you can send it for review` : agreementSigned(agreement) ? 'Ready to send for review' : 'Sign the partner agreement, then you can send it', to: to('listing') })
+      tasks.push({ id: `draft-${app.id}`, rank: 3, look: app.look, icon: 'pencil', title: `Finish ${app.name}`, detail: left ? `${things(left, 'thing')} left before you can send it for review` : ready('review'), to: to('listing') })
     }
   }
 
@@ -86,7 +90,7 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
     const to = { name: 'PartnerTheme', params: { themeId: theme.id } }
     if (theme.status === 'Changes requested') tasks.push({ id: `theme-changes-${theme.id}`, rank: 0, look: theme.look, icon: 'palette', title: `Your theme ${theme.name} needs changes`, detail: `Maropost tried version ${newest(theme).version}`, to })
     if (theme.status === 'Rejected') tasks.push({ id: `theme-refused-${theme.id}`, rank: 0, look: theme.look, icon: 'palette', title: `Your theme ${theme.name} was not accepted`, detail: theme.note, to })
-    if (theme.status === 'Approved') tasks.push({ id: `theme-live-${theme.id}`, rank: 1, look: theme.look, icon: 'rocket', title: `Your theme ${theme.name} is approved`, detail: 'Put it in the theme store when you are ready', to })
+    if (theme.status === 'Approved' && !suspended) tasks.push({ id: `theme-live-${theme.id}`, rank: 1, look: theme.look, icon: 'rocket', title: `Your theme ${theme.name} is approved`, detail: 'Put it in the theme store when you are ready', to })
   }
 
   if (profile) {
@@ -95,12 +99,13 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
     const unanswered = profile.reviews.filter(needsReply).length
     if (profile.status === 'Changes requested' || profile.status === 'Rejected') tasks.push({ id: 'profile-changes', rank: 0, icon: 'message-square-warning', title: profile.status === 'Rejected' ? 'Your agency profile was not accepted' : 'Your agency profile needs changes', detail: profile.note, to: to() })
     else if (profile.status === 'Draft' && hasNewVersion(profile)) {
-      tasks.push({ id: 'profile-draft', rank: 3, icon: 'pencil', title: profile.listed ? 'Send your profile changes' : 'Finish your agency profile', detail: left ? `${things(left, 'thing')} left before you can send it for approval` : 'Ready to send for approval', to: to() })
+      tasks.push({ id: 'profile-draft', rank: 3, icon: 'pencil', title: profile.listed ? 'Send your profile changes' : 'Finish your agency profile', detail: left ? `${things(left, 'thing')} left before you can send it for approval` : ready('approval'), to: to() })
     }
     if (unanswered) tasks.push({ id: 'profile-reviews', rank: 2, icon: 'star', title: `Answer ${things(unanswered, 'review')} of your agency`, detail: 'Three stars or fewer, with no reply', to: to('reviews') })
   }
 
-  for (const account of accounts) {
+  // Neither can be sent while it is suspended.
+  for (const account of suspended ? [] : accounts) {
     const to = { name: 'PartnerAccounts', query: { open: account.id } }
     if (account.status === 'Failed') tasks.push({ id: `account-${account.id}`, rank: 2, icon: 'flask-conical', title: `The account ${account.name} was not created`, detail: 'Try again. If it fails twice, ask us', to })
     if (account.transfer.status === 'Expired') tasks.push({ id: `transfer-${account.id}`, rank: 2, icon: 'flask-conical', title: `Invite the merchant of ${account.name} again`, detail: 'The invitation expired before they finished', to })
@@ -108,17 +113,18 @@ export function partnerTasks(record: CompanyRecord): RankedTask[] {
   return tasks.sort((a, b) => a.rank - b.rank).map(({ rank, ...task }) => ({ ...task, group: rank === 0 ? 'now' : rank === 1 ? 'ready' : 'later' }))
 }
 
-/** What happens next with an app, whoever has it: one line for the list of apps. */
-export function appNext(app: PartnerApp): string {
+/** What happens next with an app, whoever has it: one line for the list of apps. `suspended`: its partner is, and sends nothing. */
+export function appNext(app: PartnerApp, suspended = false): string {
   const asked = app.requests.filter((request) => !request.done).length
   const unanswered = app.reviews.filter(needsReply).length
   const gaps = app.status === 'Draft' ? listingGaps(app).length : 0
   switch (app.status) {
-    case 'Draft': return gaps ? `${things(gaps, 'thing')} left to fill in` : 'Ready to send for review'
+    case 'Draft': return gaps ? `${things(gaps, 'thing')} left to fill in` : suspended ? 'Send it once you are active again' : 'Ready to send for review'
     case 'Submitted': return 'A person tests it next'
     case 'In review': return 'A person is testing it'
-    case 'Changes requested': return asked ? `${things(asked, 'change')} to make` : 'Ready to send back'
-    case 'Approved': return 'Put it live when you like'
+    case 'Changes requested': return asked ? `${things(asked, 'change')} to make` : suspended ? 'Send it back once you are active again' : 'Ready to send back'
+    case 'Approved': return suspended ? 'Put it live once you are active again' : 'Put it live when you like'
     case 'Live': return unanswered ? `${things(unanswered, 'review')} to answer` : 'Nothing to do'
+    case 'Frozen': return app.frozen?.told ? 'Maropost checks your fix' : 'Fix it, then tell Maropost'
   }
 }

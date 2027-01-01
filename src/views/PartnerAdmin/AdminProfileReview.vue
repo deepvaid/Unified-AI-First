@@ -3,6 +3,7 @@
 // deciding: approve, ask for changes, or refuse (MEI-518). A listed one can be taken out and put back.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -10,10 +11,12 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerAgencyPage from '@/components/partners/PartnerAgencyPage.vue'
+import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useToast } from '@/composables/useToast'
 import { profileChanges } from '@/partners/maropost'
-import { slugOf } from '@/partners/model'
+import { slugOf, typesText } from '@/partners/model'
 import { inDirectory, lastAnswer, profileState } from '@/partners/profile'
+import { shownStatus } from '@/partners/suspension'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { calendarDay } from '@/utils/displayDate'
 
@@ -24,18 +27,22 @@ const admin = usePartnerAdmin()
 
 const entry = computed(() => admin.profiles.find((one) => one.company.id === route.params.companyId))
 const company = computed(() => entry.value?.company)
+const partnerRoute = computed(() => ({ name: 'PartnerAdminPartner', params: { companyId: company.value?.id } }))
 const profile = computed(() => entry.value?.profile)
 const state = computed(() => (profile.value ? profileState(profile.value, calendarDay) : null))
 const waiting = computed(() => profile.value?.status === 'Pending approval')
-const shown = computed(() => !!profile.value && inDirectory(profile.value))
+/** Merchants find it: while its partner is suspended they do not. */
+const listed = computed(() => !!profile.value && inDirectory(profile.value))
+const shown = computed(() => listed.value && !company.value?.suspended)
 const changes = computed(() => (profile.value && waiting.value ? profileChanges(profile.value) : []))
 /** What the agency has sent: a draft is its own until then. */
 const fields = computed(() => (profile.value?.status === 'Draft' ? profile.value.listed : profile.value?.fields))
 const line = computed(() => {
   if (profile.value?.status === 'Draft') return !fields.value ? 'It has not sent a profile yet' : shown.value ? `In the partner directory. Last approved ${calendarDay(profile.value.listedOn)}` : 'Its page is out of the directory'
+  if (listed.value && !shown.value && !waiting.value) return `Last approved ${calendarDay(profile.value!.listedOn)}`
   if (!waiting.value) return state.value?.line ?? ''
   if (!profile.value?.listed) return 'Its first version is waiting for you'
-  return `A new version is waiting for you. ${profile.value.hidden ? 'Its page is out of the directory' : 'The one before stays in the directory until you decide'}`
+  return `A new version is waiting for you. ${!shown.value ? 'Its page is out of the directory' : 'The one before stays in the directory until you decide'}`
 })
 
 /** After a decision made here: on to the next that waits. */
@@ -45,7 +52,8 @@ function approve() {
   if (!company.value) return
   admin.acceptProfile(company.value.id)
   decided.value = true
-  toast.success(`${company.value.name} is in the partner directory.`, { action: { label: 'See it', onClick: () => void router.push({ name: 'PartnerAgency', params: { slug: slugOf(company.value!.name) } }) } })
+  if (company.value.suspended) toast.success(`${company.value.name}’s profile is approved. It is in the directory once the partner is active again.`)
+  else toast.success(`${company.value.name} is in the partner directory.`, { action: { label: 'See it', onClick: () => void router.push({ name: 'PartnerAgency', params: { slug: slugOf(company.value!.name) } }) } })
 }
 function show(on: boolean) {
   if (!company.value) return
@@ -81,19 +89,19 @@ function send() {
 
   <div v-else class="d-flex flex-column gap-5">
     <MpPageHeader :title="company.name" :subtitle="line" :back-to="{ name: 'PartnerAdminProfiles' }">
-      <template #title-append><MpStatusChip :status="state.status" type="partner" /></template>
+      <template #title-append><MpStatusChip :status="shownStatus(state.status, company.suspended)" type="partner" /></template>
       <template #actions>
         <template v-if="waiting">
           <v-btn variant="outlined" class="text-none" @click="writing = 'changes'">Ask for changes</v-btn>
           <v-btn color="primary" variant="flat" prepend-icon="check" class="text-none" @click="approve">Approve</v-btn>
         </template>
-        <v-btn v-else-if="profile.hidden" variant="outlined" class="text-none" @click="show(true)">Put back in the directory</v-btn>
+        <v-btn v-else-if="profile.hidden && !company.suspended" variant="outlined" class="text-none" @click="show(true)">Put back in the directory</v-btn>
         <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :to="{ name: 'PartnerAdminProfile', params: { companyId: next.id } }">Next: {{ next.name }}</v-btn>
         <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminProfiles' }">Back to agency partners</v-btn>
         <MpRowActionsMenu v-if="waiting || shown" ariaLabel="Profile actions" :itemLabel="company.name">
           <MpMenuItem v-if="shown" title="See it in the directory" icon="store" :to="{ name: 'PartnerAgency', params: { slug: slugOf(company.name) } }" />
           <MpMenuItem v-if="shown" title="Take out of the directory" icon="eye-off" @click="show(false)" />
-          <MpMenuItem v-if="waiting && profile.hidden" title="Put back in the directory" icon="eye" @click="show(true)" />
+          <MpMenuItem v-if="waiting && profile.hidden && !company.suspended" title="Put back in the directory" icon="eye" @click="show(true)" />
           <MpMenuItem v-if="waiting" title="Refuse" icon="circle-x" danger @click="writing = 'refuse'" />
         </MpRowActionsMenu>
       </template>
@@ -101,10 +109,24 @@ function send() {
 
     <div class="pp-split">
       <div class="pp-split__main">
+        <MpAlert v-if="company.suspended && listed" live="off" :title="`${company.name} is suspended`">
+          Its page is out of the directory until it is active again.
+          <template #actions><v-btn variant="outlined" class="text-none" :to="partnerRoute">See the partner</v-btn></template>
+        </MpAlert>
         <PartnerAgencyPage v-if="fields" :company="company" :fields="fields" :reviews="profile.reviews" />
         <v-card v-else flat border rounded="lg"><MpEmptyState icon="store" title="No profile yet" :description="`It shows here once ${company.name} sends it.`" /></v-card>
       </div>
       <div class="pp-split__side">
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <h2 class="mp-section-title mb-3">The partner</h2>
+          <div class="d-flex align-center gap-3">
+            <PartnerMark :look="company.look" size="sm" />
+            <div class="text-body-2">
+              <RouterLink :to="partnerRoute" class="mp-link">{{ company.name }}</RouterLink>
+              <div class="text-caption text-medium-emphasis">{{ typesText(company) }} since {{ company.since }}. Tier: {{ company.tier }}</div>
+            </div>
+          </div>
+        </v-card>
         <v-card v-if="changes.length" flat border rounded="lg" class="mp-card-inset">
           <h2 class="mp-section-title mb-1">What changed</h2>
           <dl class="profile-changes">

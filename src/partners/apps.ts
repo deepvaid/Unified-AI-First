@@ -1,6 +1,7 @@
 // A partner's app: what its listing holds, what is missing before it can be sent for review, the
 // statuses it goes through and its keys. Pure, see model.ts.
 
+import type { Frozen } from './approvals.ts'
 import type { PartnerLook, PartnerReview } from './model.ts'
 import { TAKEN_BACK, isEmail, siteHost, slugOf } from './model.ts'
 
@@ -15,8 +16,8 @@ export const APP_CATEGORIES = [
   'Shipping and delivery',
 ]
 
-/** In the order an app goes through them. Changes requested goes back to Submitted. */
-export const APP_STATUSES = ['Draft', 'Submitted', 'In review', 'Changes requested', 'Approved', 'Live'] as const
+/** In the order an app goes through them. Changes requested goes back to Submitted. Frozen is out of the store until two people at Maropost put it back (approvals.ts). */
+export const APP_STATUSES = ['Draft', 'Submitted', 'In review', 'Changes requested', 'Approved', 'Live', 'Frozen'] as const
 export type AppStatus = (typeof APP_STATUSES)[number]
 
 /** The store data an app can ask for. */
@@ -83,6 +84,10 @@ export interface PartnerApp {
   keyVersion: number
   /** Stores on each plan at the end of each of the last 12 months, the current month last. */
   stores: Record<string, number[]>
+  /** Why it is frozen, while it is. */
+  frozen?: Frozen
+  /** Who had it, by plan, when it stopped for its stores, with the app alone or with everything its partner makes. Nobody pays for it meanwhile, and they have it back afterwards. */
+  held?: Record<string, number>
   reviews: PartnerReview[]
 }
 
@@ -210,6 +215,7 @@ export function submitApp(app: PartnerApp, today: string, word = ''): PartnerApp
 
 /** Over several apps: a store that has two of them counts twice. */
 export const installsText = (count: number): string => `${count.toLocaleString('en-US')} ${count === 1 ? 'install' : 'installs'}`
+export const storesText = (count: number): string => `${count.toLocaleString('en-US')} ${count === 1 ? 'store' : 'stores'}`
 
 /** Takes an app back from the queue. Once someone at Maropost is reading it, it stays there. */
 export const withdrawApp = (app: PartnerApp, today: string): PartnerApp =>
@@ -257,6 +263,24 @@ export function priceFrom(plans: readonly AppPlan[]): string {
 export const storesAt = (app: PartnerApp, ago = 0): number =>
   Object.values(app.stores).reduce((total, months) => total + (months[months.length - 1 - ago] ?? 0), 0)
 
+/** The stores that have it on a plan now, also while it is stopped for them. */
+export const storesOn = (app: PartnerApp, planId: string): number => {
+  const months = app.stores[planId] ?? []
+  return (months[months.length - 1] ?? 0) + (app.held?.[planId] ?? 0)
+}
+/** Every store that has it now. */
+export const storesWith = (app: PartnerApp): number => Object.keys(app.stores).reduce((total, planId) => total + storesOn(app, planId), 0)
+
+const last = (months: readonly number[]): number => months[months.length - 1] ?? 0
+/** It stops for the stores that have it: they do not pay for it from this month on. */
+export const stopApp = (app: PartnerApp): PartnerApp =>
+  (app.held ? app : { ...app, held: Object.fromEntries(Object.entries(app.stores).map(([plan, months]) => [plan, last(months)])), stores: Object.fromEntries(Object.entries(app.stores).map(([plan, months]) => [plan, [...months.slice(0, -1), 0]])) })
+/** It works again for the stores that had it. `months`: as if it had never stopped, also in that many months before this one. */
+export function startApp({ held, ...app }: PartnerApp, months = 0): PartnerApp {
+  const back = (plan: string, counts: readonly number[]) => counts.map((now, index) => (index >= counts.length - 1 - months ? now + (held?.[plan] ?? 0) : now))
+  return held ? { ...app, stores: Object.fromEntries(Object.entries(app.stores).map(([plan, counts]) => [plan, back(plan, counts)])) } : app
+}
+
 /** An app somebody changed `months` months ago, as it is now: the stores that had it still have it, and the oldest months are gone. */
 export const appLater = (app: PartnerApp, months: number): PartnerApp => (months > 0
   ? { ...app, stores: Object.fromEntries(Object.entries(app.stores).map(([plan, counts]) => [plan, [...counts, ...Array<number>(months).fill(counts[counts.length - 1] ?? 0)].slice(-counts.length)])) }
@@ -282,9 +306,9 @@ function keyBody(seed: string): string {
 
 export const sandboxKey = (app: Pick<PartnerApp, 'id' | 'keyVersion'>): string => `sandbox_${keyBody(`${app.id}/sandbox/${app.keyVersion}`)}`
 
-/** Given out once Maropost has approved the app. */
-export const liveKey = (app: Pick<PartnerApp, 'id' | 'status'>): string | null =>
-  app.status === 'Approved' || app.status === 'Live' ? `live_${keyBody(`${app.id}/live`)}` : null
+/** Given out once Maropost has approved the app. It does not work while the app is stopped for its stores. */
+export const liveKey = (app: Pick<PartnerApp, 'id' | 'status' | 'held'>): string | null =>
+  ['Approved', 'Live', 'Frozen'].includes(app.status) && !app.held ? `live_${keyBody(`${app.id}/live`)}` : null
 
 /** "sandbox_••••••••k3f9". */
 export const maskedKey = (key: string): string => key.replace(/_.*(.{4})$/, '_••••••••$1')
