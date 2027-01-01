@@ -201,6 +201,7 @@ export function planTitle(plan: Interval & Pick<SubscriptionPlan, 'name'> & Freq
  * The charge after the one on `from` (a date, or the start of an ISO timestamp),
  * as "YYYY-MM-DD". The first charge is the checkout itself. A month that is too
  * short ends the charge on its last day: 31 January, monthly, is 28 February.
+ * Counted in UTC from the day's own numbers, so no time zone moves it.
  */
 export function nextChargeDate(from: string, plan: Interval): string {
   const [year = 1970, month = 1, day = 1] = from.slice(0, 10).split('-').map(Number)

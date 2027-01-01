@@ -20,6 +20,7 @@ const DAYS = 30
 /** How many a card has room for. */
 const SHOWN = 4
 
+/** "YYYY-MM-DD" less `days`: read as midnight UTC and written in UTC, so no time zone moves it. */
 const daysBefore = (today: string, days: number) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10)
 
 function unitsIn(orders: readonly EngineOrder[]): Map<string, number> {

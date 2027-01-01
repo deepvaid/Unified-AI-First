@@ -75,6 +75,7 @@ function seedOf(email: string): number {
   return h
 }
 
+/** `time` in UTC on the day `days` before `today`, counted in UTC from the day's own numbers, so no time zone moves it. */
 function daysBefore(today: string, days: number, time: string): string {
   const [y = 1970, m = 1, d = 1] = today.slice(0, 10).split('-').map(Number)
   return `${new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10)}T${time}:00Z`

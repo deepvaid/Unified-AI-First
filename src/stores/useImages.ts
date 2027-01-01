@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { keepOwnRows } from '@/stores/ownRows'
+import { localDateKey } from '@/utils/localDate'
 import { pictureForSku } from '@/utils/productPicture'
 
 export interface ImageItem {
@@ -60,7 +61,7 @@ export const useImagesStore = defineStore('images', () => {
 
   /** Registers uploaded files (names only — the sandbox stores no binaries). */
   function addImages(names: string[], folderId: string | null = null): ImageItem[] {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const added = names.map((name, i) => {
       const id = nextId() + i
       return { id, name, size: `${120 + ((id * 37) % 400)} KB`, date: now, updatedAt: now, url: mockUrl(id), folderId }
@@ -73,7 +74,7 @@ export const useImagesStore = defineStore('images', () => {
     const item = items.value.find(i => i.id === id)
     if (!item) return
     item.name = name
-    item.updatedAt = new Date().toISOString().slice(0, 10)
+    item.updatedAt = localDateKey(new Date())
   }
 
   function deleteImages(ids: number[]) {

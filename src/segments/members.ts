@@ -28,7 +28,7 @@ type Order = OwnContact['orders'][number]
 interface Member extends OwnContact { id: number; status: string; score: number; spent: number }
 
 const DAY = 86_400_000
-/** Written once for each day: there are 54,000 contacts, and a few thousand days. */
+/** Written once for each day: there are 54,000 contacts, and a few thousand days. In UTC, as the times are made from plain days read that way. */
 const days = new Map<number, string>()
 function dayOf(time: number): string {
   const day = Math.floor(time / DAY)

@@ -2419,7 +2419,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const location = WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!
     // An order that waits for approval has nothing packed yet, and has certainly not left.
     const status = source.fulfillmentStatus === 'Unapproved' ? 'Picked' : SEED_STATUSES[i % SEED_STATUSES.length]!
-    const createdAt = new Date(Date.now() - (i * 43200000)).toISOString().split('T')[0]!
+    const createdAt = localDateKey(new Date(Date.now() - (i * 43200000)))
     const labelled = status === 'Label Created' || status === 'Shipped'
     return queueItem(i + 1, source, location, createdAt, {
       ...startProgress(location, createdAt),
@@ -2655,7 +2655,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       lineItems,
       total: draftOrderTotal({ lineItems, discount, shippingMethod }).toFixed(2),
       status: ['Open', 'Invoice Sent', 'Invoice Sent'][i % 3]!,
-      createdAt: new Date(Date.now() - (i * 86400000 * 2)).toISOString().split('T')[0]!,
+      createdAt: localDateKey(new Date(Date.now() - (i * 86400000 * 2))),
       shippingAddress: buildAddress(customerName, cities[(i + 4) % cities.length]!, i + 20),
       billingAddress: null,
       shippingMethod,
@@ -2686,7 +2686,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       lineItems: input.lineItems.map((li) => ({ ...li })),
       total: draftOrderTotal(input).toFixed(2),
       status: 'Open',
-      createdAt: new Date().toISOString().split('T')[0]!,
+      createdAt: localDateKey(new Date()),
       shippingAddress: input.shippingAddress ? { ...input.shippingAddress } : null,
       billingAddress: input.billingAddress ? { ...input.billingAddress } : null,
       shippingMethod: input.shippingMethod,
@@ -2774,8 +2774,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     const avatar = `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}`
     const subtotal = draft.lineItems.reduce((sum, li) => sum + li.price * li.qty, 0)
     const shipping = draft.lineItems.length ? (SHIPPING_RATES[draft.shippingMethod] ?? 0) : 0
-    const placedAt = new Date().toISOString()
-    const today = placedAt.split('T')[0]!
+    const now = new Date()
+    const placedAt = now.toISOString()
+    const today = localDateKey(now)
     // The demo company's get a made-up address, as its seeded orders do.
     const address = draft.shippingAddress ?? (own ? noAddress(draft.customer, 'No address given') : buildAddress(draft.customer, cities[orderId % cities.length]!, orderId))
     // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
@@ -2863,7 +2864,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   function issueGiftCard(input: GiftCardInput): CustomGiftCard {
-    const today = new Date().toISOString().split('T')[0]!
+    const today = localDateKey(new Date())
     const card: CustomGiftCard = {
       id: nextGiftCardId(),
       code: generateGiftCardCode(),
@@ -2921,7 +2922,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   function createPurchasableGiftCard(input: PurchasableGiftCardInput): PurchasableGiftCard {
-    const today = new Date().toISOString().split('T')[0]!
+    const today = localDateKey(new Date())
     const product: PurchasableGiftCard = {
       id: nextPurchasableGiftCardId(),
       name: input.name,

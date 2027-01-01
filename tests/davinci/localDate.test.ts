@@ -3,7 +3,7 @@ process.env.TZ = 'America/Los_Angeles'
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { localDateKey, parseLocalDateKey } from '../../src/utils/localDate.ts'
+import { localDateKey, localDayOf, parseLocalDateKey } from '../../src/utils/localDate.ts'
 import { calendarDay, shortDate } from '../../src/utils/displayDate.ts'
 import { escapeHtml } from '../../src/utils/escapeHtml.ts'
 
@@ -18,6 +18,13 @@ test('full timestamps pass through untouched; empty input is an invalid date', (
   assert.equal(parseLocalDateKey('2026-08-31T08:25:00Z').getTime(), new Date('2026-08-31T08:25:00Z').getTime())
   assert.ok(Number.isNaN(parseLocalDateKey('').getTime()))
   assert.ok(Number.isNaN(parseLocalDateKey(undefined).getTime()))
+})
+
+test('the day of a stored date: a day as it is, a full timestamp by the clock here', () => {
+  assert.equal(localDayOf('2026-09-29'), '2026-09-29')
+  assert.equal(localDayOf('2026-09-29T06:30:00.000Z'), '2026-09-28', 'still the evening before in Los Angeles')
+  assert.equal(localDayOf('2026-09-29T07:30:00.000Z'), '2026-09-29')
+  assert.equal(localDayOf(''), '')
 })
 
 test('keys round-trip, including across the DST changes', () => {

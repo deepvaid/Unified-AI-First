@@ -57,6 +57,7 @@ export function isUnpaid(invoice: Pick<Invoice, 'receipt' | 'voidedOn'>): boolea
   return !invoice.receipt && !invoice.voidedOn
 }
 
+/** "YYYY-MM-DD" plus `days`, counted in UTC from the day's own numbers, so no time zone moves it. */
 export function shiftDay(date: string, days: number): string {
   const day = new Date(date.slice(0, 10) + 'T00:00:00Z')
   day.setUTCDate(day.getUTCDate() + days)

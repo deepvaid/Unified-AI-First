@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { keepOwnRows } from '@/stores/ownRows'
+import { localDateKey } from '@/utils/localDate'
 
 /**
  * Mock-persistent store for the secondary Marketing "Content" surfaces:
@@ -159,7 +160,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addTag(name: string): CampaignTag {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const tag: CampaignTag = { id: nextId('tags'), name, createdAt: now, updatedAt: now }
     tags.value.unshift(tag)
     return tag
@@ -173,7 +174,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
     const tag = tags.value.find(t => t.id === id)
     if (!tag) return
     tag.name = name
-    tag.updatedAt = new Date().toISOString().slice(0, 10)
+    tag.updatedAt = localDateKey(new Date())
   }
 
   function deleteTag(id: number) {
@@ -222,7 +223,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addDynamicContent(input: Omit<DynamicContentItem, 'id' | 'createdAt' | 'updatedAt'>): DynamicContentItem {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const item: DynamicContentItem = { ...input, id: nextId('dynamicContents'), createdAt: now, updatedAt: now }
     dynamicContents.value.unshift(item)
     return item
@@ -231,13 +232,13 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function updateDynamicContent(id: number, patch: Partial<Omit<DynamicContentItem, 'id' | 'createdAt'>>) {
     const item = dynamicContents.value.find(d => d.id === id)
     if (!item) return
-    Object.assign(item, patch, { updatedAt: new Date().toISOString().slice(0, 10) })
+    Object.assign(item, patch, { updatedAt: localDateKey(new Date()) })
   }
 
   function duplicateDynamicContent(id: number) {
     const item = dynamicContents.value.find(d => d.id === id)
     if (!item) return
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     dynamicContents.value.unshift({
       ...item,
       id: nextId('dynamicContents'),
@@ -252,7 +253,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
     const item = dynamicContents.value.find(d => d.id === id)
     if (!item) return
     item.archived = archived
-    item.updatedAt = new Date().toISOString().slice(0, 10)
+    item.updatedAt = localDateKey(new Date())
   }
 
   function deleteDynamicContent(id: number) {
@@ -274,7 +275,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addFeed(input: Omit<ContentFeed, 'id' | 'createdAt' | 'updatedAt'>): ContentFeed {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const feed: ContentFeed = { ...input, id: nextId('feeds'), createdAt: now, updatedAt: now }
     feeds.value.unshift(feed)
     return feed
@@ -283,7 +284,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function updateFeed(id: number, patch: Partial<Omit<ContentFeed, 'id' | 'createdAt'>>) {
     const feed = feeds.value.find(f => f.id === id)
     if (!feed) return
-    Object.assign(feed, patch, { updatedAt: new Date().toISOString().slice(0, 10) })
+    Object.assign(feed, patch, { updatedAt: localDateKey(new Date()) })
   }
 
   function deleteFeed(id: number) {
@@ -325,7 +326,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addFooter(input: Omit<FooterItem, 'id' | 'createdAt' | 'updatedAt' | 'isDefault'>): FooterItem {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const footer: FooterItem = { ...input, id: nextId('footers'), isDefault: false, createdAt: now, updatedAt: now }
     footers.value.unshift(footer)
     return footer
@@ -334,13 +335,13 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function updateFooter(id: number, patch: Partial<Omit<FooterItem, 'id' | 'createdAt' | 'isDefault'>>) {
     const footer = footers.value.find(f => f.id === id)
     if (!footer) return
-    Object.assign(footer, patch, { updatedAt: new Date().toISOString().slice(0, 10) })
+    Object.assign(footer, patch, { updatedAt: localDateKey(new Date()) })
   }
 
   function duplicateFooter(id: number) {
     const footer = footers.value.find(f => f.id === id)
     if (!footer) return
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     footers.value.unshift({
       ...footer,
       id: nextId('footers'),
@@ -368,7 +369,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addCoupon(input: { name: string; tag: string; alertThreshold: number | null; alertRecipients: string; codes: string[] }): CouponBank {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const bank: CouponBank = {
       id: nextId('coupons'),
       name: input.name,
@@ -391,7 +392,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
     if (!bank) return
     Object.assign(bank, patch)
     if (patch.codes) bank.unused = patch.codes.length
-    bank.updatedAt = new Date().toISOString().slice(0, 10)
+    bank.updatedAt = localDateKey(new Date())
   }
 
   function deleteCoupon(id: number) {
@@ -409,7 +410,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addPreferencePage(input: Omit<PreferencePage, 'id' | 'createdAt' | 'updatedAt'>): PreferencePage {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const page: PreferencePage = { ...input, id: nextId('preferencePages'), createdAt: now, updatedAt: now }
     preferencePages.value.unshift(page)
     return page
@@ -418,13 +419,13 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function updatePreferencePage(id: number, patch: Partial<Omit<PreferencePage, 'id' | 'createdAt'>>) {
     const page = preferencePages.value.find(p => p.id === id)
     if (!page) return
-    Object.assign(page, patch, { updatedAt: new Date().toISOString().slice(0, 10) })
+    Object.assign(page, patch, { updatedAt: localDateKey(new Date()) })
   }
 
   function duplicatePreferencePage(id: number) {
     const page = preferencePages.value.find(p => p.id === id)
     if (!page) return
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     preferencePages.value.unshift({ ...page, id: nextId('preferencePages'), name: `${page.name} (Copy)`, createdAt: now, updatedAt: now })
   }
 
@@ -452,7 +453,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   ])
 
   function addImageGroup(input: Omit<ImageGroup, 'id' | 'createdAt' | 'updatedAt'>): ImageGroup {
-    const now = new Date().toISOString().slice(0, 10)
+    const now = localDateKey(new Date())
     const group: ImageGroup = { ...input, id: nextId('imageGroups'), createdAt: now, updatedAt: now }
     imageGroups.value.unshift(group)
     return group
@@ -461,7 +462,7 @@ export const useMarketingAssetsStore = defineStore('marketingAssets', () => {
   function updateImageGroup(id: number, patch: Partial<Omit<ImageGroup, 'id' | 'createdAt'>>) {
     const group = imageGroups.value.find(g => g.id === id)
     if (!group) return
-    Object.assign(group, patch, { updatedAt: new Date().toISOString().slice(0, 10) })
+    Object.assign(group, patch, { updatedAt: localDateKey(new Date()) })
   }
 
   function deleteImageGroup(id: number) {

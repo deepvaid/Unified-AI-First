@@ -44,7 +44,7 @@ import { cardFrom, cardProblems } from '@/plg/card'
 import { formatMoney } from '@/plg/currency'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { localDateKey } from '@/utils/localDate'
+import { localDateKey, localDayOf } from '@/utils/localDate'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useChatbotStore } from '@/stores/useChatbot'
 
@@ -236,11 +236,12 @@ function addOnCycle(key: AddOnKey): BillingCycle {
 const nextBill = computed(() => {
   const s = plg.active
   if (plg.isTrial || s.status !== 'active' || !s.renewsAt) return null
-  const day = s.renewsAt.slice(0, 10)
+  const first = s.renewsAt
+  const isThatDay = (renewsAt = first) => localDayOf(renewsAt) === localDayOf(first)
   const clouds = paidClouds(s)
-  const dueClouds = clouds.filter(cloud => (termOf(s, cloud).renewsAt ?? s.renewsAt)?.slice(0, 10) === day)
+  const dueClouds = clouds.filter(cloud => isThatDay(termOf(s, cloud).renewsAt))
   const packages = Object.values(s.merchandising ?? {})
-  const duePackages = packages.filter(({ renewsAt }) => (renewsAt ?? s.renewsAt)?.slice(0, 10) === day)
+  const duePackages = packages.filter(({ renewsAt }) => isThatDay(renewsAt))
   const amount = dueClouds.reduce((sum, cloud) => sum + planPrice(PLAN_CATALOG.find(c => c.cloud === cloud)!.plans.find(p => p.tier === s.tiers[cloud])!, termOf(s, cloud).cycle), 0)
     + ADD_ON_CATALOG.filter(a => s.addOns.includes(a.key)).reduce((sum, a) => sum + addOnPrice(a.monthly ?? 0, addOnCycle(a.key)), 0)
     + duePackages.reduce((sum, { tier, cycle }) => sum + planPrice(packageDef(tier), cycle), 0)

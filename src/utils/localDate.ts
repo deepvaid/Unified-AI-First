@@ -17,3 +17,11 @@ export function parseLocalDateKey(value?: string | null): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value)
 }
+
+/**
+ * The local day of a stored date: a date-only key is that day, a full timestamp is the day it was here. The first
+ * ten characters of "2027-01-01T19:30:00.000Z" are the UTC day, which is yesterday for someone in India at 1 a.m.
+ */
+export function localDayOf(value: string): string {
+  return value.length > 10 ? localDateKey(new Date(value)) : value
+}

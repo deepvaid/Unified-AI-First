@@ -293,7 +293,7 @@ function submit() {
     name: reportName.value.trim(),
     reportType: reportType.value!.listLabel,
     scheduleMode: scheduleMode.value,
-    updatedAt: new Date().toISOString().slice(0, 19),
+    updatedAt: new Date().toISOString(),
     recipientEmail: recipientEmail.value.trim() || undefined,
     subject: subject.value.trim() || undefined,
     message: message.value.trim() || undefined,

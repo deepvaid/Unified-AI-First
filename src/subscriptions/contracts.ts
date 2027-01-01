@@ -166,7 +166,7 @@ function withEvent(contract: SubscriptionContract, changes: Partial<Subscription
   return { ...contract, ...changes, history: [event, ...contract.history] }
 }
 
-/** "YYYY-MM-DD" plus `days`. */
+/** "YYYY-MM-DD" plus `days`, counted in UTC from the day's own numbers, so no time zone moves it. */
 function addDays(date: string, days: number): string {
   const [year = 1970, month = 1, day = 1] = date.slice(0, 10).split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
