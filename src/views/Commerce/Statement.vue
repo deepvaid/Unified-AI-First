@@ -76,8 +76,8 @@ const email = () => toast.success(`The statement for ${month.value.title} is on 
 
 <style scoped lang="scss">
 .sm-month {
-  flex: 0 1 180px;
-  min-width: 160px;
+  flex: 0 0 auto;
+  width: 180px;
 }
 
 .sm-paper {

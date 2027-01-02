@@ -31,6 +31,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'PartnerEarnings' },
   },
   {
+    id: 'b2b-money',
+    date: '2027-01-02',
+    title: 'Companies pay their invoices online, and you see who is late',
+    body: 'In a store, a company pays several invoices at once or a part of one, and downloads its statement. Under Commerce › B2B, Statements shows who owes what and how late it is. B2B Settings has payment reminders, accounting, ways to pay for each customer group, and whether an order over the credit limit is stopped or waits for your team.',
+    area: 'Commerce',
+    to: { name: 'Statements' },
+  },
+  {
     id: 'b2b-faster-ordering',
     date: '2027-01-02',
     title: 'Companies order faster: lists, quotes, repeat orders and email',

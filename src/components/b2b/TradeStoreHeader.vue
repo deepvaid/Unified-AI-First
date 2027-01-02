@@ -22,7 +22,8 @@ const { stores, storeId, choose } = useTradeStore(computed(() => String(route.pa
 
 <style scoped>
 .ts-store {
-  flex: 0 1 260px;
-  min-width: 200px;
+  flex: 0 0 auto;
+  width: 250px;
+  max-width: 100%;
 }
 </style>
