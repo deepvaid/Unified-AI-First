@@ -1,8 +1,8 @@
 # Visual DNA: partner portal, app store and agency directory
 
 How the partner pages look, and how their pictures are made. Done so far: the public side (the app store's front and list, an
-app's page, the agency directory and an agency's page) and, of the partner's own side, Home, My apps, Themes and Your tier. The
-other pages of the portal and Maropost's side have the logos, and keep their simple tables and forms.
+app's page, the agency directory and an agency's page) and, of the partner's own side, Home, My apps, Themes, Referrals,
+Earnings and Your tier. The other pages of the portal and Maropost's side have the logos, and keep their simple tables and forms.
 
 ## 1. Thesis
 
@@ -61,6 +61,12 @@ what something is about.
   no app's screen reaches. What is next is a link when it waits for the partner, and plain words when it waits for Maropost.
 - **Your tier.** What is still missing is the headline, with the one button that helps. Then what the next tier adds and what
   it is worth this month, the agency's own row as merchants see it, and the table with all four.
+- **Referrals.** What the partner's customers bring it a month is the headline, beside its link: the way to the next one. A
+  customer shows what its shop sells once it is one; until then it shows its first letter, for Maropost has no store of it yet.
+  How far it got is four parts of a line, the day it got there, and what happens now.
+- **Earnings.** The next payout is the headline: how much, on which day, to which account. Then what earns this month's money, each
+  app by its logo and each customer by its shop, with the change on the month before. What stores paid and what Maropost kept is in the
+  statement.
 - **Themes.** Each is the home page of a made-up store in that theme, with what the theme is good at in view, and a close-up of what that
   store sells is its mark in the lists.
 - **Nothing yet.** A new partner's Home shows two people on their first day; My apps shows what stores install most.
