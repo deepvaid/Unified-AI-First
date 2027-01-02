@@ -31,6 +31,7 @@ certificate once and say it is good. From then on the store adds no tax to what 
 | An order keeps the tax it was placed with. | Changing the company later must not change what was sold. |
 | A newer certificate waits to be checked, and the company goes on buying without tax. | The one on file was good. |
 | The smallest trade order is measured before tax. | It is about the goods. |
+| A decision is about the tax it was made for. Once the store charges another, the company pays that one. | An Ohio resale certificate says nothing about GST. |
 
 ## Limits of the prototype
 

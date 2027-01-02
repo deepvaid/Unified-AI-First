@@ -5,7 +5,7 @@
 // one cost. Pure rules: no Vue, no Pinia, no `@/` imports, so
 // `npm run test:storefront` runs them in Node.
 
-import { taxAmount } from '../b2b/tax.ts'
+import { taxAdded, taxAmount } from '../b2b/tax.ts'
 import type { TaxLine } from '../b2b/tax.ts'
 import { amountRefunded } from '../commerce/orderRules.ts'
 import { add, money, parseDecimal, subtract, sum } from '../maropay/money.ts'
@@ -190,15 +190,14 @@ export function orderSums(order: ShopperOrderRecord): OrderSums {
   const items = sum(order.lineItems.map((li) => money(amount(li.price).amount * li.qty, currency)), currency)
   const shipping = amount(order.shipping)
   const total = amount(order.total)
-  const tax = taxAmount(order.tax, currency)
-  const off = subtract(add(add(items, shipping), tax), total)
+  const off = subtract(add(add(items, shipping), taxAdded(order.tax, currency)), total)
   const refunded = amount(String(amountRefunded({ total: order.total, paymentStatus: order.paymentStatus ?? '', refunded: order.refunded })))
   const coded = order.lineItems.find((li) => li.coupon && li.discountPct)
   return {
     items,
     discount: coded && off.amount > 0 ? { code: coded.coupon!, pct: coded.discountPct, amount: off } : null,
     shipping,
-    tax: order.tax ? { line: order.tax, amount: tax } : null,
+    tax: order.tax ? { line: order.tax, amount: taxAmount(order.tax, currency) } : null,
     total,
     refunded: refunded.amount > 0 ? refunded : null,
     count: order.lineItems.reduce((n, li) => n + li.qty, 0),

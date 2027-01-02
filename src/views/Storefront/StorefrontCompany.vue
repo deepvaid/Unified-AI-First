@@ -77,6 +77,7 @@ function remove() {
         <h2>{{ tax.label }}</h2>
         <p v-if="decision?.exempt">{{ root.name }} buys without it, by certificate {{ decision.number || decision.certificate.name }}.</p>
         <p v-else-if="storefront.trade.taxChecking.value">We are checking the certificate you sent. Until then we add {{ tax.ratePct }}% to your orders.</p>
+        <p v-else-if="tax.included">{{ storefront.trade.exTax.value ? `Our prices are shown to you ${storefront.trade.exTax.value}. Checkout adds the ${tax.ratePct}%.` : `Our prices have ${tax.ratePct}% ${tax.label} in them.` }}</p>
         <p v-else>We add {{ tax.ratePct }}% to your orders. Send the store your resale or tax-exemption certificate to buy without it.</p>
       </section>
       <section>

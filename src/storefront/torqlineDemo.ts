@@ -859,6 +859,7 @@ export const TORQLINE_TRADE_SETTINGS: TradeSettings = {
   reapply: { when: 'now', days: 30 },
   minOrder: 300,
   bankTransfer: true,
+  withoutTax: true,
   documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
   reviewDays: 2,
 }

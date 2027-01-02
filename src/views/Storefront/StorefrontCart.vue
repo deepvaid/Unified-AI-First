@@ -17,7 +17,7 @@ import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
-import { taxAmount, taxLabel } from '@/b2b/tax'
+import { taxAdded, taxAmount, taxLabel } from '@/b2b/tax'
 import { add } from '@/maropay/money'
 import { useStorefrontDiscount } from './storefrontDiscount'
 import { STOREFRONT } from './storefrontContext'
@@ -59,7 +59,7 @@ const code = useStorefrontDiscount(() => lines.value, () => subtotal.value)
 /** What the goods come to after the code: what a trade minimum is measured against. */
 const goods = computed(() => code.payable.value)
 const tax = computed(() => storefront.trade.taxOn(goods.value))
-const total = computed(() => add(goods.value, taxAmount(tax.value, currency.value)))
+const total = computed(() => add(goods.value, taxAdded(tax.value, currency.value)))
 const offer = computed(() => storefront.offerFor(total.value))
 /** What a subscription line charges again, and how often. */
 const recurring = computed(() => recurringCharges(lines.value, (line) => lineTotal(line, currency.value)))
@@ -247,7 +247,7 @@ function checkout(express?: string): void {
               <StorefrontLineText v-if="detailOf(line)" :text="detailOf(line)" :unbroken="storefront.sellsParts.value" class="sf-cart__variant" :class="{ 'sf-cart__variant--part': storefront.sellsParts.value }" />
               <span v-if="line.plan" class="sf-cart__plan">{{ line.plan.name }} · {{ deliveryText({ qty: line.qty, plan: line.plan }) }}</span>
               <span v-if="line.plan?.renewsAs" class="sf-cart__plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney, line.qty) }}</span>
-              <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? (line.plan.renewsAs ? 'first delivery' : 'per delivery') : 'each' }}</span>
+              <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? (line.plan.renewsAs ? 'first delivery' : 'per delivery') : 'each' }}{{ storefront.trade.exTax.value ? `, ${storefront.trade.exTax.value}` : '' }}</span>
               <button v-if="cheaper(line)" type="button" class="sf-cart__cheaper" @click="setQty(line, index, cheaper(line)!.from)">Buy {{ cheaper(line)!.from }} to pay {{ formatMoney(asMoney(cheaper(line)!.price)) }} each</button>
               <span v-if="limitOf(line, index)" :id="`sf-cart-limit-${index}`" class="sf-field__error">{{ limitOf(line, index) }}</span>
             </div>
@@ -282,12 +282,12 @@ function checkout(express?: string): void {
 
       <aside class="sf-cart__summary" aria-label="Order summary">
         <dl class="sf-cart__sums" :class="{ 'sf-cart__sums--sections': storefront.sectionsDrawing.value }">
-          <div><dt>Subtotal</dt><dd>{{ formatMoney(subtotal) }}</dd></div>
+          <div><dt>Subtotal{{ storefront.trade.exTax.value ? `, ${storefront.trade.exTax.value}` : '' }}</dt><dd>{{ formatMoney(subtotal) }}</dd></div>
           <div><dt>Shipping</dt><dd>Free</dd></div>
           <div v-if="code.discount.value" class="sf-cart__discount">
             <dt>Discount · {{ code.label.value }}</dt><dd>−{{ formatMoney(code.discount.value.amount) }}</dd>
           </div>
-          <div v-if="tax" class="sf-cart__tax">
+          <div v-if="tax && !tax.included" class="sf-cart__tax">
             <dt>{{ taxLabel(tax) }}</dt><dd>{{ tax.exempt ? 'None' : formatMoney(taxAmount(tax, currency)) }}</dd>
           </div>
           <div class="sf-cart__grand"><dt>Total</dt><dd>{{ formatMoney(total) }}</dd></div>
@@ -295,7 +295,8 @@ function checkout(express?: string): void {
             <dt>Then {{ charge.interval }}</dt><dd>{{ formatMoney(charge.amount) }}</dd>
           </div>
         </dl>
-        <p v-if="tax?.exempt" class="sf-cart__code-note sf-muted">Your company buys without tax<template v-if="tax.exempt.number">, by certificate <span class="text-no-wrap">{{ tax.exempt.number }}</span></template>.</p>
+        <p v-if="tax?.included" class="sf-cart__code-note sf-muted">Includes {{ formatMoney(taxAmount(tax, currency)) }} {{ tax.label }}.</p>
+        <p v-else-if="tax?.exempt" class="sf-cart__code-note sf-muted">Your company buys without tax<template v-if="tax.exempt.number">, by certificate <span class="text-no-wrap">{{ tax.exempt.number }}</span></template>.</p>
         <p v-else-if="storefront.trade.taxChecking.value" class="sf-cart__code-note sf-muted">We are checking your tax certificate. Until then we add tax.</p>
         <StorefrontDiscountCode
           v-if="code.offered.value || code.applied.value"

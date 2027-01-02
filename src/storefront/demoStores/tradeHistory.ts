@@ -21,7 +21,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
   const certificate = parts && application.documents?.find(({ kind }) => kind === 'resale-certificate')
   if (certificate) {
     const checked = { by: application.decision?.by ?? admin, at: application.decision?.at ?? parent.createdAt }
-    tradeCompanies.tax = { [parent.id]: { exempt: true, certificate, reason: 'resale', number: '25-118406', ...checked } }
+    tradeCompanies.tax = { [parent.id]: { exempt: true, tax: 'Sales tax', certificate, reason: 'resale', number: '25-118406', ...checked } }
     tradeCompanies.history.push({ companyId: parent.id, ...checked, text: `Buys without tax, by ${certificate.name}` })
   }
   tradeCompanies.terms[parent.id] = { paymentTerms: 'net30', creditLimit: parts ? 10000 : 3000 }

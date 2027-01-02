@@ -33,6 +33,10 @@ export interface StorefrontTrade {
   bankTransfer: ComputedRef<boolean>
   /** The store's tax on what this shopper buys: what it adds, or that their company buys without it. Undefined where the store charges none. */
   taxOn: (goods: Money) => TaxLine | undefined
+  /** "ex GST" while this shopper's prices are shown without the store's tax; '' while they are as the store writes them. Every price says it. */
+  exTax: ComputedRef<string>
+  /** The same for one price, with what it comes to: "ex GST · $48.74 with GST". */
+  exTaxNote: (price: Money, format: (amount: Money) => string) => string
   /** Their company sent a tax certificate that the store has not checked: until then it adds tax. */
   taxChecking: ComputedRef<boolean>
   /**

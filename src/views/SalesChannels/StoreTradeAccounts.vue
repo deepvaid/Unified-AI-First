@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, DOCUMENT_ASK_OPTIONS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, TRADE_ACCESS_OPTIONS, TRADE_DOCUMENT_KINDS, copySettings } from '@/b2b/settings'
 import type { OptionalTradeField, TradeSettings } from '@/b2b/settings'
+import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
+import type { StoreTax } from '@/b2b/tax'
 import { canApplyTheme } from '@/storefront/demoStores'
+import { catalogFor } from '@/storefront/catalog'
+import { productHandle } from '@/storefront/handles'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { useProductExtrasStore } from '@/stores/useProductExtras'
+import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
+import StoreTaxDrawer from '@/components/b2b/StoreTaxDrawer.vue'
+import TaxInPrices from '@/components/b2b/TaxInPrices.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -24,6 +33,10 @@ import MpFormSection from '@/components/MpFormSection.vue'
 // src/b2b/settings.ts.
 
 const route = useRoute()
+const router = useRouter()
+const commerce = useCommerceStore()
+const extras = useProductExtrasStore()
+const shopper = useStorefrontShopperStore()
 const toast = useToast()
 const salesChannels = useSalesChannelsStore()
 const trade = useTradeAccountsStore()
@@ -61,6 +74,34 @@ const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, form.value.
 const accessHint = computed(() => (form.value.access === 'approved'
   ? 'Shoppers see your products, pictures and descriptions without prices, and are asked to sign in or apply for a business account. Only approved trade buyers who are signed in see prices and can order.'
   : 'Every shopper sees prices and can order. Approved trade buyers who are signed in see their trade prices.'))
+
+// ── Tax (src/b2b/tax.ts): the store's own, and whether business buyers see prices without it ──
+const tax = computed(() => channel.value?.webStore?.tax)
+const taxOpen = ref(false)
+/** The store's first product is the example, at what the default group pays. */
+const example = computed(() => catalogFor(commerce.products, channelId.value, true)[0])
+const groupPct = computed(() => (channel.value ? tradeDiscountFor(extras.pricingConfigurations, channel.value, form.value.defaultGroup, localMinuteKey(Date.now())) : 0))
+const buyer = computed(() => trade.sampleBuyerFor(channelId.value)?.applicant)
+function saveTax(next: StoreTax | null): void {
+  salesChannels.setTax(channelId.value, next)
+  toast.success(next ? `${next.label} is ${next.included ? 'in the prices' : 'added at checkout'} of ${channel.value?.name} now.` : `${channel.value?.name} charges no tax now.`)
+}
+/** The store on this product's page, as a shopper without an account or as its approved buyer. */
+function openStore(as: 'shopper' | 'buyer'): void {
+  if (!example.value) return
+  if (as === 'buyer' && buyer.value) shopper.signIn(channelId.value, buyer.value.email)
+  else shopper.signOut(channelId.value)
+  void router.push({ name: 'StorefrontProduct', params: { accountId: accountId.value, channelId: channelId.value, handle: productHandle(example.value) } })
+}
+// A link for showing this to somebody (`?tax=gst`): no demo store sells in a country whose prices have the tax in them.
+watch(() => route.query.tax, async (wanted) => {
+  if (wanted !== 'gst' || !supported.value) return
+  const { tax: _tax, ...query } = route.query
+  await router.replace({ query })
+  saveTax({ label: 'GST', ratePct: 10, included: true })
+  await nextTick()
+  document.getElementById('tax')?.scrollIntoView({ block: 'center' })
+}, { immediate: true })
 
 const wholeNumber = (value: unknown, least: number): boolean => Number.isInteger(Number(value)) && String(value).trim() !== '' && Number(value) >= least
 const errors = computed(() => {
@@ -231,9 +272,25 @@ function save(): void {
           persistent-hint
           class="mp-form-grid__full"
         />
+
+        <MpFormSection title="Tax in prices" :heading-level="2" />
+        <TaxInPrices
+          id="tax"
+          v-model="form.withoutTax"
+          class="mp-form-grid__full"
+          :tax="tax"
+          :product="example && { name: example.name, image: example.imageUrls?.[0], price: example.price }"
+          :pct="groupPct"
+          :currency="currency"
+          :locale="channel.webStore?.locale"
+          :buyer="buyer ? `${buyer.firstName} ${buyer.lastName}` : undefined"
+          @change="taxOpen = true"
+          @open="openStore"
+        />
       </MpFormGrid>
     </v-card>
 
+    <StoreTaxDrawer v-model="taxOpen" :store="channel.name" :tax="tax" :currency="currency" :locale="channel.webStore?.locale" @save="saveTax" />
     <MpConfirmDialog
       v-model="confirmLeave"
       danger

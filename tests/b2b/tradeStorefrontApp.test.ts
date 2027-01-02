@@ -612,6 +612,40 @@ test('a store’s tax: added for a guest and for a company whose certificate nob
   browser.clear()
 })
 
+test('a store whose prices have GST in them: its business buyer sees them without it, the cart follows, checkout adds it, and a restore puts the store’s own tax back', async () => {
+  const TQ = 'torqline-demo', PADS = 4001
+  browser.clear()
+  let now = openTab()
+  await settle()
+  const pads = () => storefrontProducts(now.commerce.products, TQ).find(({ id }) => id === PADS)!
+  const view = () => storefrontTrade(() => TQ)
+  useSalesChannelsStore().setTax(TQ, { label: 'GST', ratePct: 10, included: true })
+  await settle()
+  now = openTab()
+  await settle()
+  assert.equal(useSalesChannelsStore().channels.find(({ id }) => id === TQ)!.webStore!.tax!.label, 'GST', 'kept in the browser')
+
+  assert.deepEqual([pads().price, view().exTax.value, view().taxOn(money(6499, 'USD'))], ['64.99', '', { label: 'GST', ratePct: 10, amount: '5.91', included: true }], 'a guest')
+  now.cart.add(TQ, pads(), 2)
+  const before = view().pricedBy.value
+  now.shopper.signIn(TQ, 'nina.kowalski@example.com')
+  assert.deepEqual([pads().price, retailPriceOf(pads()), view().exTax.value], ['44.31', '59.08', 'ex GST'], 'a resale certificate for sales tax does not free her from GST')
+  assert.notEqual(view().pricedBy.value, before)
+  now.cart.followTradeDiscount(TQ, view().pricedBy.value, storefrontProducts(now.commerce.products, TQ))
+  assert.equal(now.cart.subtotal(TQ, 'USD').amount, 8862)
+  assert.deepEqual(view().taxOn(money(8862, 'USD')), { label: 'GST', ratePct: 10, amount: '8.86' })
+  assert.equal(view().exTaxNote(money(4431, 'USD'), ({ amount }) => `$${amount / 100}`), 'ex GST · $48.74 with GST')
+  assert.equal(view().taxChecking.value, false)
+
+  now.trade.saveSettings(TQ, { ...now.trade.settingsFor(TQ), withoutTax: false })
+  assert.deepEqual([pads().price, view().exTax.value, view().taxOn(money(4874, 'USD'))!.included], ['48.74', '', true], 'the store shows them with it')
+
+  useSalesChannelsStore().restoreDemoHistory(TQ)
+  await settle()
+  assert.deepEqual(useSalesChannelsStore().channels.find(({ id }) => id === TQ)!.webStore!.tax, { label: 'Sales tax', ratePct: 7.5 })
+  browser.clear()
+})
+
 test('a company’s draft keeps what its page needs: the products, a price set by hand, the PO number and how it is paid', async () => {
   browser.clear()
   const app = openTab()

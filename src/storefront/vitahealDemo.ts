@@ -1610,6 +1610,7 @@ export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
   reapply: { when: 'now', days: 30 },
   minOrder: 250,
   bankTransfer: true,
+  withoutTax: true,
   documents: { 'resale-certificate': 'required', 'business-licence': 'off' },
   reviewDays: 2,
 }

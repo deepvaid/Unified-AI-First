@@ -338,6 +338,8 @@ function buyNow(methodId: string): void {
           </p>
           <p v-else class="sf-pdp__price"><template v-if="shownPrice?.from">From </template>{{ formatMoney(unit) }}</p>
 
+          <p v-if="storefront.trade.exTax.value" class="sf-pdp__trade">{{ storefront.trade.exTaxNote(byQuantity?.price ?? unit, formatMoney) }}</p>
+
           <p v-if="offer.payIn4.labels.length" class="sf-pdp__instalments">
             <span>or 4 interest-free payments of <strong>{{ formatMoney(offer.payIn4.amount) }}</strong> with</span>
             <template v-for="(label, index) in offer.payIn4.labels" :key="label">

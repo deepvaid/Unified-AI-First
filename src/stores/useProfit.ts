@@ -98,11 +98,11 @@ export const useProfitStore = defineStore('profit', () => {
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue, and a
     // cancelled one says Paid until its money is given back.
     const counts = order.status !== 'Cancelled' && (order.paymentStatus === 'Paid' || order.paymentStatus === 'Partially Refunded')
-    // A register sale says its own tax; a web order's total is goods plus shipping.
+    // A register sale says its own tax, and so does a web order whose prices had it in them; any other's total is goods plus shipping.
     const totals = order.pos?.totals
-    const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
+    const charged = !counts ? 0 : totals ? taxIn(totals) : order.tax?.included ? parseFloat(order.tax.amount) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
     // Where the shelf price has the tax in it, a line's price does too.
-    const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / (totals.total + (totals.surcharge ?? 0)) : 1
+    const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / (totals.total + (totals.surcharge ?? 0)) : order.tax?.included ? 1 / (1 + order.tax.ratePct / 100) : 1
     // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent,
     // except for units that went back into stock.
     const share = counts && booked > 0 ? amountRefunded(order) / booked : 0

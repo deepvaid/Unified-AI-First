@@ -22,12 +22,15 @@ const props = withDefaults(defineProps<{
   trade?: boolean
   /** What that price is called: "Trade price", or "Your price" for a customer a price list names. */
   tradeName?: string
+  /** What else the price needs said, under it: "ex GST · $48.74 with GST". */
+  note?: string
 }>(), {
   compareAt: '',
   percentOff: 0,
   from: false,
   trade: false,
   tradeName: TRADE_PRICE,
+  note: '',
 })
 
 const now = computed(() => `${props.from ? (props.trade ? 'from ' : 'From ') : ''}${props.price}`)
@@ -51,6 +54,7 @@ const spoken = computed(() => {
     <span class="sf-price__now" aria-hidden="true">{{ now }}</span>
     <s v-if="compareAt" class="sf-price__was" aria-hidden="true">{{ compareAt }}</s>
     <span v-if="compareAt && percentOff && !trade" class="sf-price__badge" aria-hidden="true">−{{ percentOff }}%</span>
+    <span v-if="note" class="sf-price__note">{{ note }}</span>
   </p>
 </template>
 
@@ -78,6 +82,13 @@ const spoken = computed(() => {
   color: var(--sf-muted, #66625c);
   font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
+}
+
+.sf-price__note {
+  flex-basis: 100%;
+  color: var(--sf-muted, #66625c);
+  font-size: 13px;
   line-height: 18px;
 }
 

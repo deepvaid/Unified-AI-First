@@ -1,3 +1,4 @@
+import { isStoreTax } from '@/b2b/tax'
 import type { StoreTax } from '@/b2b/tax'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -807,6 +808,26 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     },
   })
 
+  // ── The store's tax (src/b2b/tax.ts) ──
+  // Kept in the browser like the connection above, so an open storefront follows a change made in the admin.
+  const seededTax = (channelId: string): StoreTax | null => (homeBlueprintOf(channelId)?.homeChannel ?? created.get(channelId))?.webStore?.tax ?? null
+  function putTax(channelId: string, tax: StoreTax | null): void {
+    const channel = channelById(channelId)
+    if (!channel?.webStore) return
+    // A new object: the seed's own is shared with the blueprint it comes from.
+    const { tax: _before, ...webStore } = channel.webStore
+    channel.webStore = { ...webStore, ...(tax && { tax }) }
+  }
+  const keptTax = keepPerChannel('tax', 1, (value: unknown): value is { tax: StoreTax | null } => {
+    const kept = value as { tax?: unknown } | null
+    return !!kept && typeof kept === 'object' && (kept.tax === null || isStoreTax(kept.tax))
+  }, {
+    read: (channelId) => ({ tax: channelById(channelId)?.webStore?.tax ?? null }),
+    take: (channelId, saved) => putTax(channelId, saved ? saved.tax : seededTax(channelId)),
+  })
+  /** What a store charges: null for none. */
+  const setTax = (channelId: string, tax: StoreTax | null): void => putTax(channelId, tax)
+
   /** Prices are written in the store's market; a store that started blank keeps its own. */
   function setMarket(channel: SalesChannel, market: StoreSnapshot['market']): void {
     if (!channel.webStore || (channel.webStore.currency === market.currency && channel.webStore.locale === market.locale)) return
@@ -832,6 +853,7 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     followTheme(channel, !!snapshot)
     setMerchandising(channel, seededConnection(channel.id))
     keptConnection.attach(channel.id)
+    keptTax.attach(channel.id)
   }
   for (const seeded of SEEDED_DEMO_CHANNELS) attachStore(channelById(seeded.id)!)
   // The other sample stores keep only their connection: made, asked to sync or ended here, it is so after a reload.
@@ -950,9 +972,13 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     keptConnection.clear(channelId)
     setMerchandising(channel, seededConnection(channelId))
     keptConnection.adopt(channelId)
+    keptTax.clear(channelId)
+    putTax(channelId, seededTax(channelId))
+    keptTax.adopt(channelId)
   }
 
   return {
+    setTax,
     connectMerchandising,
     syncedHere,
     disconnectMerchandising,

@@ -526,6 +526,7 @@ onBeforeUnmount(() => {
           :compare-at="storefront.formatMoney(asMoney(wasPrice))"
           :from="price.from && !terms"
           :trade-name="priceNameOf(product)"
+          :note="storefront.trade.exTaxNote(asMoney(unitPrice), storefront.formatMoney)"
           trade
         />
         <StorefrontProductPrice
@@ -534,6 +535,7 @@ onBeforeUnmount(() => {
           :compare-at="price.compareAt ? storefront.formatMoney(asMoney(price.compareAt)) : ''"
           :percent-off="price.percentOff"
           :from="price.from"
+          :note="storefront.trade.exTaxNote(asMoney(unitPrice), storefront.formatMoney)"
         />
         <p v-if="offer.payIn4.labels.length" class="sf-pm__instalments">
           <span>or 4 interest-free payments of <strong>{{ storefront.formatMoney(offer.payIn4.amount) }}</strong> with</span>

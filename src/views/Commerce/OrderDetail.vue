@@ -37,6 +37,7 @@ import { STEP_HINTS, canSend, fulfillmentNumber, nextStep, orderStagePosition } 
 import { amountRefunded, leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
+import { taxLabel } from '@/b2b/tax'
 import { useRetailStore } from '@/stores/useRetail'
 import { useContactsStore } from '@/stores/useContacts'
 import { cancelConsequences } from './cancelOrder'
@@ -311,10 +312,11 @@ function money(value: string) {
   return formatMoneyParts(parseFloat(value || '0'), order.value?.currency ?? 'USD')
 }
 const heroMoney = computed(() => money(order.value ? String(orderTotal(order.value)) : '0'))
-/** Tax already in a register sale's prices: a line under the total, as on the receipt. */
+/** Tax already in the prices, of a register sale or of a store whose prices have it in them: a line under the total, as on the receipt. */
 const taxIncluded = computed(() => {
   const totals = order.value?.pos?.totals
-  return totals?.taxMode === 'inclusive' ? taxRows(totals) : []
+  const tax = order.value?.tax
+  return totals?.taxMode === 'inclusive' ? taxRows(totals) : tax?.included ? [{ label: taxLabel(tax), amount: parseFloat(tax.amount) }] : []
 })
 
 // ── Fulfillment stepper ───────────────────────────────────────────

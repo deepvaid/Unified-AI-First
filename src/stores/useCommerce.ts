@@ -2152,7 +2152,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       customer: { name: input.customer.name, email: input.customer.email, avatar: `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}` },
       city,
       itemCount: input.lineItems.reduce((n, li) => n + packedLine(li).qty, 0),
-      subtotal: (parseFloat(input.total) - parseFloat(input.shipping) - parseFloat(input.tax?.amount ?? '0')).toFixed(2),
+      subtotal: (parseFloat(input.total) - parseFloat(input.shipping) - (input.tax?.included ? 0 : parseFloat(input.tax?.amount ?? '0'))).toFixed(2),
       shipping: input.shipping,
       total: input.total,
       status: 'Processing',

@@ -80,6 +80,8 @@ export interface TradeSettings {
   minOrder: number
   /** An approved buyer may pay by bank transfer at checkout. */
   bankTransfer: boolean
+  /** Approved buyers see prices without the store's tax, where its prices have it in them (tax.ts). */
+  withoutTax: boolean
   /** The documents the apply form asks for. */
   documents: Record<TradeDocumentKind, DocumentAsk>
   /** The working days the store usually takes to review an application: what an applicant is told. */
@@ -97,6 +99,7 @@ export const DEFAULT_TRADE_SETTINGS: Readonly<TradeSettings> = {
   reapply: { when: 'now', days: 30 },
   minOrder: 0,
   bankTransfer: false,
+  withoutTax: true,
   documents: { 'resale-certificate': 'off', 'business-licence': 'off' },
   reviewDays: 2,
 }
@@ -113,9 +116,9 @@ export function documentsAsked(settings: Pick<TradeSettings, 'documents'>): { ki
     .map((entry) => ({ kind: entry.value, label: entry.label, required: settings.documents[entry.value] === 'required' }))
 }
 
-/** Settings as this browser may have saved them: from before `access`, `documents` or `reviewDays` existed, they have none. */
-export type SavedTradeSettings = Omit<TradeSettings, 'access' | 'documents' | 'reviewDays'>
-  & { access?: TradeAccess; documents?: Record<TradeDocumentKind, DocumentAsk>; reviewDays?: number }
+/** Settings as this browser may have saved them: from before `access`, `documents`, `reviewDays` or `withoutTax` existed, they have none. */
+export type SavedTradeSettings = Omit<TradeSettings, 'access' | 'documents' | 'reviewDays' | 'withoutTax'>
+  & { access?: TradeAccess; documents?: Record<TradeDocumentKind, DocumentAsk>; reviewDays?: number; withoutTax?: boolean }
 
 const isDocumentAsk = (value: unknown): boolean => DOCUMENT_ASK_OPTIONS.some((option) => option.value === value)
 
@@ -130,6 +133,7 @@ export function isTradeSettings(value: unknown): value is SavedTradeSettings {
     && typeof s.minOrder === 'number' && typeof s.bankTransfer === 'boolean'
     && (s.documents === undefined || (!!s.documents && TRADE_DOCUMENT_KINDS.every((entry) => isDocumentAsk(s.documents?.[entry.value]))))
     && (s.reviewDays === undefined || typeof s.reviewDays === 'number')
+    && (s.withoutTax === undefined || typeof s.withoutTax === 'boolean')
 }
 
 /**
@@ -143,6 +147,7 @@ export function savedSettings(saved: SavedTradeSettings, seeded: Pick<TradeSetti
     access: saved.access ?? 'everyone',
     documents: saved.documents ?? seeded.documents,
     reviewDays: saved.reviewDays ?? seeded.reviewDays,
+    withoutTax: saved.withoutTax ?? DEFAULT_TRADE_SETTINGS.withoutTax,
   })
 }
 

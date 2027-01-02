@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ApplicationDocument } from '@/b2b/applications'
-import { certificateToCheck, reasonLabel, taxStanding } from '@/b2b/tax'
+import { certificateToCheck, reasonLabel, taxName, taxStanding } from '@/b2b/tax'
 import type { StoreTax, TaxDecision } from '@/b2b/tax'
 import { placedOn } from '@/storefront/shopperOrders'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
@@ -24,7 +24,7 @@ defineEmits<{ review: [] }>()
 
 const standing = computed(() => taxStanding(props.sent, props.decision))
 const waiting = computed(() => certificateToCheck(props.sent, props.decision))
-const name = computed(() => props.tax.label.toLowerCase())
+const name = computed(() => taxName(props.tax))
 const headline = computed(() => (standing.value === 'exempt' ? ['Buys', `without ${name.value}`] : ['Pays', `${props.tax.ratePct}% ${name.value}`]))
 const url = computed(() => props.decision && props.urlOf(props.decision.certificate))
 </script>

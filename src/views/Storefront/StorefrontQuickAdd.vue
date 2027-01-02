@@ -280,6 +280,7 @@ defineExpose({ start })
               <s class="sf-qa__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
             </template>
             <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
+            <span v-if="storefront.trade.exTax.value" class="sf-qa__trade">{{ storefront.trade.exTax.value }}</span>
           </p>
           <StorefrontAnchor v-if="stage === 'choose'" :href="detailsHref" class="sf-qa__details">View full details</StorefrontAnchor>
         </div>

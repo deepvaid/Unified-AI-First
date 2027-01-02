@@ -49,7 +49,7 @@ export function orderTotal(order: TotalledOrder): number {
 /** The rows that add up to an order's total: a register sale's as on its receipt, any other's subtotal, shipping and the store's tax. */
 export function totalRows(order: TotalledOrder): { label: string; amount: number }[] {
   const totals = order.pos?.totals
-  if (!totals) return [{ label: 'Subtotal', amount: parseFloat(order.subtotal) }, { label: 'Shipping', amount: parseFloat(order.shipping) }, ...(order.tax ? [{ label: taxLabel(order.tax), amount: parseFloat(order.tax.amount) }] : [])]
+  if (!totals) return [{ label: 'Subtotal', amount: parseFloat(order.subtotal) }, { label: 'Shipping', amount: parseFloat(order.shipping) }, ...(order.tax && !order.tax.included ? [{ label: taxLabel(order.tax), amount: parseFloat(order.tax.amount) }] : [])]
   return [
     { label: 'Subtotal', amount: totals.subtotal },
     ...totals.discounts.map(({ label, amount }) => ({ label, amount })),

@@ -21,7 +21,7 @@ import { minOrderAmount, minOrderShortfall, quickOrderRows, reorderLines } from 
 import { localMinuteKey, priceListsFor, termsOf } from '@/b2b/pricing'
 import { startOf } from '@/b2b/quantity'
 import { addStaffLine, lineKeyOf, orderersOf, payableBy, payChoices, priceRecord, staffOrderGaps, staffPrice, totalOf } from '@/b2b/staffOrder'
-import { taxAmount, taxLine } from '@/b2b/tax'
+import { atPricesWithoutTax, exTax, listsWithoutTax, showsWithoutTax, taxAdded, taxAmount, taxLine, taxName } from '@/b2b/tax'
 import type { PayBy, StaffLine } from '@/b2b/staffOrder'
 import { orderAddressProblems } from '@/commerce/orderEdits'
 import { useAccountRecords } from '@/composables/useAccountRecords'
@@ -130,11 +130,20 @@ function chooseCompany(id: string | null) {
 /* ── What ── */
 
 const lines = ref<StaffLine[]>([])
-const sold = computed(() => (company.value ? catalogFor(commerce.products, company.value.channelId, true) : []))
+/** What they are shown prices without, as in the store: then every price here is without it too. */
+const left = computed(() => {
+  const own = channel.value?.webStore?.tax
+  return company.value && own && showsWithoutTax(own, settings.value, trade.taxDecisionFor(company.value)) ? own : undefined
+})
+const sold = computed(() => {
+  const all = company.value ? catalogFor(commerce.products, company.value.channelId, true) : []
+  return left.value ? all.map((product) => atPricesWithoutTax(product, left.value!.ratePct, currency.value)) : all
+})
 const sellable = computed(() => quickOrderRows(sold.value).map((row) => ({ ...row, title: [row.name, row.variantTitle].filter(Boolean).join(', ') })))
 const rowOf = (line: Pick<StaffLine, 'productId' | 'variantId'>) => sellable.value.find(({ key }) => key === lineKeyOf(line))
-const lists = computed(() => (channel.value && company.value
+const fitting = computed(() => (channel.value && company.value
   ? priceListsFor(extras.pricingConfigurations, { id: channel.value.id, name: channel.value.name }, { email: buyer.value?.email, group: company.value.customerGroup }, localMinuteKey(Date.now()), customersByNameIn(accountId.value)) : []))
+const lists = computed(() => (left.value ? listsWithoutTax(fitting.value, left.value.ratePct, currency.value) : fitting.value))
 const termsFor = (line: Pick<StaffLine, 'productId' | 'variantId'>, usual: string) => termsOf(lists.value, usual, currency.value, line.productId, line.variantId)
 
 const rows = computed(() => {
@@ -149,13 +158,13 @@ const rows = computed(() => {
 })
 const total = computed(() => totalOf(rows.value.map(({ price }) => price), currency.value))
 /** The store's tax on it, unless they buy without: what is asked for is `due`. */
-const tax = computed(() => taxLine(total.value, channel.value?.webStore?.tax, company.value && trade.taxDecisionFor(company.value)))
-const due = computed(() => add(total.value, taxAmount(tax.value, currency.value)))
+const tax = computed(() => taxLine(total.value, channel.value?.webStore?.tax, company.value ? trade.taxDecisionFor(company.value) : undefined, !!left.value))
+const due = computed(() => add(total.value, taxAdded(tax.value, currency.value)))
 /** What they pay less than the store's own prices: what somebody on the phone likes to hear. */
 const saved = computed(() => fromDecimal(rows.value.reduce((sum, { line, price }) => sum + (Number(price.usual) - Number(price.unit)) * (Number(line.qty) || 0), 0), currency.value))
 const remarks = computed(() => [
   ...(saved.value.amount > 0 ? [`${format(saved.value)} under the store’s own prices.`] : []),
-  ...(!tax.value || !rows.value.length ? [] : [tax.value.exempt ? `No ${tax.value.label.toLowerCase()}: they buy without it.` : `With ${format(taxAmount(tax.value, currency.value))} ${tax.value.label.toLowerCase()} (${tax.value.ratePct}%).`]),
+  ...(!tax.value || !rows.value.length ? [] : [tax.value.exempt ? `No ${taxName(tax.value)}: they buy without it.` : `${tax.value.included ? 'Includes' : 'With'} ${format(taxAmount(tax.value, currency.value))} ${taxName(tax.value)} (${tax.value.ratePct}%).`, ...(left.value ? [`The prices here are ${exTax(left.value)}.`] : [])]),
 ])
 const change = (line: StaffLine, part: Partial<StaffLine>) => { lines.value = lines.value.map((one) => (one === line ? { ...one, ...part } : one)) }
 const remove = (line: StaffLine) => { lines.value = lines.value.filter((one) => one !== line) }

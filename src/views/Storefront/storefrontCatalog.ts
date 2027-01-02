@@ -11,7 +11,8 @@ import { formatStorePrice } from '@/storefront/price'
 import { cardPrice, choiceSummary, isNewArrival, partNumber } from '@/storefront/listing'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { withListPrices } from '@/b2b/pricing'
-import { priceListsOn } from './storefrontTrade'
+import { atPricesWithoutTax } from '@/b2b/tax'
+import { priceListsOn, taxLeftOut } from './storefrontTrade'
 
 // What a storefront sells. A store with products assigned to it (Vitaheal (demo)) sells
 // those. The others share the account's published Commerce products: a stand-in,
@@ -20,17 +21,19 @@ import { priceListsOn } from './storefrontTrade'
 //
 // A shopper some price list fits (./storefrontTrade.ts, src/b2b/pricing.ts) sees the
 // products at its prices: each copy keeps its usual price as `retailPrice`, and its
-// prices by quantity as `terms`. Everyone else gets the products themselves.
+// prices by quantity as `terms`. A business buyer who sees prices without the store's tax
+// (src/b2b/tax.ts) gets every one of them without it. Everyone else gets the products themselves.
 // Every list, search, recommendation and product page reads its products here.
 
 export function storefrontProducts(products: Product[], channelId: string): Product[] {
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
   // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue, nor does a signed-up account's.
   const sold = catalogFor(products, channelId, sellsOnlyItsOwn(channel))
-  const priceLists = priceListsOn(channelId)
-  if (!priceLists.length) return sold
   const currency = channel?.webStore?.currency ?? 'USD'
-  return sold.map((product) => withListPrices(product, priceLists, currency))
+  const left = taxLeftOut(channelId)
+  const shown = left ? sold.map((product) => atPricesWithoutTax(product, left.ratePct, currency)) : sold
+  const priceLists = priceListsOn(channelId)
+  return priceLists.length ? shown.map((product) => withListPrices(product, priceLists, currency)) : shown
 }
 
 // A product's address; the rule lives in src/storefront/handles.ts and is still exported from here.

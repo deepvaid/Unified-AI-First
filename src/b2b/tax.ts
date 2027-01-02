@@ -4,16 +4,54 @@
 // Staff decide, never the certificate by itself: somebody looks at it and says it is good. The decision is the whole
 // business's, its shops included, and an order keeps what it was sold by, whatever is decided later.
 
-import { money, parseDecimal, toDecimal, zero } from '../maropay/money.ts'
+import { money, parseDecimal, subtract, toDecimal, zero } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
 import { DOCUMENT_TYPES } from './applications.ts'
 import type { ApplicationDocument, TradeAddress } from './applications.ts'
 
-/** What a store adds to the goods at checkout. A store without one charges no tax there. */
+/** A store's tax. A store without one charges none. */
 export interface StoreTax {
-  /** "Sales tax". */
+  /** "Sales tax", "GST". */
   label: string
   ratePct: number
+  /** Its prices have the tax in them, as in Australia. Absent: it is added to the goods at checkout, as in the United States. */
+  included?: true
+}
+
+/** The tax in a sentence: "sales tax", but "GST". */
+export const taxName = ({ label }: Pick<StoreTax, 'label'>): string => (label === label.toUpperCase() ? label : label.toLowerCase())
+/** What stands beside a price without it: "ex GST". */
+export const exTax = (tax: Pick<StoreTax, 'label'>): string => `ex ${taxName(tax)}`
+
+/**
+ * Whether a business buyer is shown prices without the store's tax. Only where prices have it in them: then
+ * it comes off for a store that shows its business buyers prices without it (`withoutTax`), and always for
+ * a company that buys without tax.
+ */
+export const showsWithoutTax = (tax: StoreTax | undefined, settings: { withoutTax: boolean }, decision: TaxDecision | undefined): boolean =>
+  !!tax?.included && tax.ratePct > 0 && (settings.withoutTax || !!decision?.exempt)
+
+/** An amount that has the tax in it, without it. */
+export const withoutTax = (amount: Money, ratePct: number): Money => money(Math.round(amount.amount / (1 + ratePct / 100)), amount.currency)
+
+interface Priced { price: string; compareAtPrice?: string }
+/** A product with the tax taken out of every price on it. What a price list makes of it is worked out after, so all of it adds up. */
+export function atPricesWithoutTax<T extends Priced & { detail?: { variantsList: Priced[] }; components?: { price: string }[] }>(product: T, ratePct: number, currency: string): T {
+  const less = (price: string): string => {
+    const amount = parseDecimal(price, currency)
+    return amount ? toDecimal(withoutTax(amount, ratePct)) : price
+  }
+  const cut = <I extends Priced>(item: I): I => ({ ...item, price: less(item.price), ...(item.compareAtPrice && { compareAtPrice: less(item.compareAtPrice) }) })
+  return {
+    ...cut(product),
+    ...(product.detail && { detail: { ...product.detail, variantsList: product.detail.variantsList.map(cut) } }),
+    ...(product.components && { components: product.components.map((part) => ({ ...part, price: less(part.price) })) }),
+  }
+}
+/** Price lists with the tax taken out of the prices written in them: a merchant types those as the store's own, tax in. */
+export function listsWithoutTax<M extends { list: { items?: { steps: { price: string }[] }[] } }>(matches: readonly M[], ratePct: number, currency: string): M[] {
+  const less = (price: string): string => { const amount = parseDecimal(price, currency); return amount ? toDecimal(withoutTax(amount, ratePct)) : price }
+  return matches.map((match) => (match.list.items ? { ...match, list: { ...match.list, items: match.list.items.map((item) => ({ ...item, steps: item.steps.map((step) => ({ ...step, price: less(step.price) })) })) } } : match))
 }
 
 export const EXEMPTION_REASONS = [
@@ -29,6 +67,8 @@ export const reasonLabel = (reason: ExemptionReason): string => EXEMPTION_REASON
 export interface TaxDecision {
   /** They buy without tax. False: they pay it again, though they have a certificate. */
   exempt: boolean
+  /** The tax it was about: a certificate for a sales tax says nothing once the store charges GST. */
+  tax?: string
   certificate: ApplicationDocument
   reason: ExemptionReason
   /** The number on the certificate; '' when it has none. */
@@ -44,16 +84,25 @@ export interface TaxLine {
   ratePct: number
   /** '0.00' without tax. */
   amount: string
+  /** It is in the prices already: nothing is added for it. */
+  included?: true
   /** The company bought without it: by which certificate. */
   exempt?: { certificate: string; number?: string }
 }
 
-/** The tax on `goods`, after any discount and before delivery; undefined where the store charges none. */
-export function taxLine(goods: Money, tax: StoreTax | undefined, decision: TaxDecision | undefined): TaxLine | undefined {
+/**
+ * The tax on `goods`, after any discount and before delivery; undefined where the store charges none.
+ * `without`: the goods are at prices without it (showsWithoutTax), so it is added though the store's prices have it in them.
+ */
+export function taxLine(goods: Money, tax: StoreTax | undefined, decision: TaxDecision | undefined, without = false): TaxLine | undefined {
   if (!tax || tax.ratePct <= 0) return undefined
-  if (decision?.exempt) return { ...tax, amount: toDecimal(zero(goods.currency)), exempt: { certificate: decision.certificate.name, ...(decision.number && { number: decision.number }) } }
-  return { ...tax, amount: toDecimal(money(Math.round((goods.amount * tax.ratePct) / 100), goods.currency)) }
+  const { label, ratePct } = tax
+  if (decision?.exempt) return { label, ratePct, amount: toDecimal(zero(goods.currency)), exempt: { certificate: decision.certificate.name, ...(decision.number && { number: decision.number }) } }
+  if (tax.included && !without) return { label, ratePct, amount: toDecimal(subtract(goods, withoutTax(goods, ratePct))), included: true }
+  return { label, ratePct, amount: toDecimal(money(Math.round((goods.amount * ratePct) / 100), goods.currency)) }
 }
+/** What the tax puts on top of the goods: nothing when it is in their prices. */
+export const taxAdded = (line: TaxLine | undefined, currency: string): Money => (line?.included ? zero(currency) : taxAmount(line, currency))
 export const taxAmount = (line: TaxLine | undefined, currency: string): Money => (line && parseDecimal(line.amount, currency)) || zero(currency)
 /** "Sales tax 7.5%", or "Sales tax" for a company that pays none. */
 export const taxLabel = ({ label, ratePct, exempt }: TaxLine): string => (exempt ? label : `${label} ${ratePct}%`)
@@ -83,6 +132,11 @@ export function factsToFind(legalName: string, taxId: string, { line1, city, reg
 /** What is missing before a company can buy without tax. */
 export function exemptionProblems({ certificate, checked }: { certificate: ApplicationDocument | undefined; checked: boolean }): { certificate?: string; checked?: string } {
   return { ...(certificate ? {} : { certificate: 'Add their certificate. It has to be on file.' }), ...(checked ? {} : { checked: 'Look at the certificate first, then tick this.' }) }
+}
+
+export const isStoreTax = (value: unknown): value is StoreTax => {
+  const tax = value as Partial<StoreTax> | null
+  return !!tax && typeof tax === 'object' && typeof tax.label === 'string' && !!tax.label.trim() && typeof tax.ratePct === 'number' && tax.ratePct > 0 && tax.ratePct < 100 && (tax.included === undefined || tax.included === true)
 }
 
 const isDocument = (value: unknown): value is ApplicationDocument => {

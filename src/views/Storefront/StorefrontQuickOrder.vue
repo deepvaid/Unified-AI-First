@@ -36,6 +36,8 @@ const shopper = useStorefrontShopperStore()
 const channelId = computed(() => storefront.channel.value.id)
 const currency = computed(() => storefront.currency.value)
 const formatMoney = storefront.formatExact
+/** "ex GST" while prices are shown without it. */
+const exTax = computed(() => storefront.trade.exTax.value)
 const buyer = computed(() => storefront.trade.buyer.value)
 /** A price list gives the buyer a discount here today; with none (paused, or a theme without one applied) the page says plain prices. */
 const tradePriced = computed(() => storefront.trade.discount.value > 0)
@@ -150,7 +152,7 @@ async function addAll(): Promise<void> {
       <div class="sf-qo__head">
         <h1 class="sf-page-title">Quick order</h1>
         <p class="sf-muted">
-          Type a quantity beside everything you need, then add it all to your cart.<template v-if="tradePriced"> Prices are the trade prices for {{ buyer.company.name }}.</template>
+          Type a quantity beside everything you need, then add it all to your cart.<template v-if="tradePriced"> Prices are the trade prices for {{ buyer.company.name }}{{ exTax ? `, ${exTax}` : '' }}.</template>
           <template v-if="minimum"> Trade orders start at {{ formatMoney(minimum) }}.</template>
         </p>
       </div>
@@ -172,7 +174,7 @@ async function addAll(): Promise<void> {
                 <th scope="col">Product</th>
                 <th scope="col">Option</th>
                 <th scope="col">{{ codeName === 'SKU' ? 'SKU' : 'Part number' }}</th>
-                <th scope="col" class="sf-qo__num">{{ tradePriced ? 'Trade price' : 'Price' }}</th>
+                <th scope="col" class="sf-qo__num">{{ tradePriced ? 'Trade price' : 'Price' }}<span v-if="exTax" class="sf-qo__ex">{{ exTax }}</span></th>
                 <th scope="col">Quantity</th>
                 <th scope="col" class="sf-qo__num">Line total</th>
               </tr>
@@ -220,7 +222,7 @@ async function addAll(): Promise<void> {
 
         <div ref="orderBar" class="sf-qo__foot">
           <dl class="sf-qo__sums">
-            <div class="sf-qo__total"><dt>Order total · {{ units }} {{ units === 1 ? 'item' : 'items' }}</dt><dd>{{ formatMoney(total) }}</dd></div>
+            <div class="sf-qo__total"><dt>Order total{{ exTax ? ` ${exTax}` : '' }} · {{ units }} {{ units === 1 ? 'item' : 'items' }}</dt><dd>{{ formatMoney(total) }}</dd></div>
             <div v-if="inCart.amount" class="sf-muted"><dt>Already in your cart</dt><dd>{{ formatMoney(inCart) }}</dd></div>
             <div v-if="code.discount.value" class="sf-muted"><dt>Discount · {{ code.label.value }}</dt><dd>−{{ formatMoney(code.discount.value.amount) }}</dd></div>
           </dl>
@@ -378,6 +380,12 @@ async function addAll(): Promise<void> {
 .sf-qo__num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* "ex GST" under the price column's name. */
+.sf-qo__ex {
+  display: block;
+  font-weight: 400;
 }
 
 .sf-qo__table .sf-qo__num {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Company } from '@/b2b/companies'
-import { certificateToCheck, exemptionProblems, factsToFind } from '@/b2b/tax'
+import { certificateToCheck, exemptionProblems, factsToFind, taxName } from '@/b2b/tax'
 import type { StoreTax } from '@/b2b/tax'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useToast } from '@/composables/useToast'
@@ -70,7 +70,7 @@ function chargeAgain() {
 <template>
   <MpDrawerWrapper v-model="open" :title="decision?.exempt ? 'Their tax certificate' : 'Stop charging tax'" :subtitle="company.name">
     <p class="text-body-2 mb-0">
-      {{ decision?.exempt ? 'They buy' : 'They will buy' }} without the {{ tax.ratePct }}% {{ tax.label.toLowerCase() }}{{ shops ? `, and so ${decision?.exempt ? '' : 'will '}${shops === 1 ? `${decision?.exempt ? 'does ' : ''}their shop` : `${decision?.exempt ? 'do ' : ''}their ${shops} shops`}` : '' }}. Orders already placed stay as they are.
+      {{ decision?.exempt ? 'They buy' : 'They will buy' }} without the {{ tax.ratePct }}% {{ taxName(tax) }}{{ shops ? `, and so ${decision?.exempt ? '' : 'will '}${shops === 1 ? `${decision?.exempt ? 'does ' : ''}their shop` : `${decision?.exempt ? 'do ' : ''}their ${shops} shops`}` : '' }}. Orders already placed stay as they are.
     </p>
     <TaxExemptionFields ref="fields" v-model="form" :sent="newest" :facts="facts" :url-of="trade.documentUrl" :make-document="(file) => trade.documentFromFile('resale-certificate', file)" :errors="errors" />
     <template v-if="waiting || decision?.exempt" #footerStart>
@@ -82,6 +82,6 @@ function chargeAgain() {
       <v-btn color="primary" variant="flat" @click="save">{{ decision?.exempt ? 'Save' : 'Stop charging tax' }}</v-btn>
     </template>
   </MpDrawerWrapper>
-  <MpConfirmDialog v-model="charging" title="Charge tax again?" :message="`${company.name} pays the ${tax.ratePct}% ${tax.label.toLowerCase()} from its next order.`"
+  <MpConfirmDialog v-model="charging" title="Charge tax again?" :message="`${company.name} pays the ${tax.ratePct}% ${taxName(tax)} from its next order.`"
     :consequences="['Orders already placed stay as they are.', 'The certificate stays on file, so you can go back.']" confirm-label="Charge tax again" @confirm="chargeAgain" />
 </template>

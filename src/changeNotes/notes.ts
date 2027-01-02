@@ -47,6 +47,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'SettingsPartnerAccess' },
   },
   {
+    id: 'prices-without-gst',
+    date: '2027-01-02',
+    title: 'Business buyers can see prices without GST',
+    body: 'Where a store’s prices have GST in them, its business buyers can see every price without it: in lists, on product pages, in Quick order and in the cart. Checkout then shows the GST on its own line. A store’s Business accounts page sets its tax and shows both views side by side.',
+    area: 'Commerce',
+    to: { name: 'StoreTradeAccounts', params: { channelId: 'torqline-demo' } },
+  },
+  {
     id: 'buy-without-tax',
     date: '2027-01-02',
     title: 'A company can buy without tax',

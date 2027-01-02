@@ -102,8 +102,8 @@ const price = computed(() => {
   const usual = retailPriceFor(props.product, card.price)
   return usual ? { price: card.price, compareAt: usual, salePercent: undefined, from: card.from, trade: true } : { ...card, trade: false }
 })
-/** "Packs of 12": a price list does not sell it one by one to this shopper. */
-const packs = computed(() => { const { terms }: TradePriced = props.product; return terms ? soldIn(terms) : '' })
+/** What else the price needs said: "ex GST" for a business buyer shown prices without it, and "Packs of 12" where a price list does not sell it one by one. */
+const packs = computed(() => { const { terms }: TradePriced = props.product; return [storefront.trade.exTax.value, terms ? soldIn(terms) : ''].filter(Boolean).join(' · ') })
 const money = (decimal: string) => storefront.formatMoney(parseDecimal(decimal, storefront.currency.value) ?? priceOf(props.product, storefront.currency.value))
 const colors = computed(() => colorsOf(props.product))
 const color = computed(() => chosenColor(props.product, props.colorKeys))

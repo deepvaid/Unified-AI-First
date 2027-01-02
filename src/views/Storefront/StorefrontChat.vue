@@ -166,7 +166,7 @@ function tradeContext(): NonNullable<AssistantContext['trade']> {
 /** A part's price as the store writes it: 64.99 → "$64.99". */
 function partPrice(amount: number): string {
   const currency = storefront.currency.value
-  return storefront.formatExact(parseDecimal(amount.toFixed(2), currency) ?? money(0, currency))
+  return [storefront.formatExact(parseDecimal(amount.toFixed(2), currency) ?? money(0, currency)), storefront.trade.exTax.value].filter(Boolean).join(' ')
 }
 
 // ── The conversation ─────────────────────────────────────────────────
@@ -364,7 +364,7 @@ const showPrices = computed(() => storefront.trade.pricesShown.value && cfg.valu
 /** Price as the store's product cards read it ("From 399 kr"), of that same product; none for one that is sold out, or while prices are hidden. */
 function priceText(product: Product): string {
   const store = storefront.channel.value.webStore
-  return inStock(product) && showPrices.value ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
+  return inStock(product) && showPrices.value ? [cardPriceText(product, store?.currency ?? 'USD', store?.locale), storefront.trade.exTax.value].filter(Boolean).join(' ') : ''
 }
 
 /**

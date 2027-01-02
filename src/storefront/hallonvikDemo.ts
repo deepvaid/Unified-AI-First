@@ -707,6 +707,7 @@ export const HALLONVIK_TRADE_SETTINGS: TradeSettings = {
   reapply: { when: 'now', days: 30 },
   minOrder: 500,
   bankTransfer: true,
+  withoutTax: true,
   documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
   reviewDays: 2,
 }

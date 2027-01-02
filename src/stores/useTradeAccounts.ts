@@ -20,7 +20,7 @@ import { companyCredit, defaultTerms, isUnpaid, validReceipt } from '@/b2b/invoi
 import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
 import { companyDocuments, companyIdOf, matchCompany } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
-import type { TaxDecision } from '@/b2b/tax'
+import type { StoreTax, TaxDecision } from '@/b2b/tax'
 import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
 import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
 
@@ -162,16 +162,22 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   // A decision is the whole business's: a shop has its parent's.
 
   const rootOf = (company: Company): Company => companyById(company.parentId ?? company.id) ?? company
-  const taxDecisionFor = (company: Company): TaxDecision | undefined => records.value[company.channelId]?.tax?.[rootOf(company).id]
-  /** The certificates a business sent, with its buyers' applications. */
+  const taxOf = (channelId: string): StoreTax | undefined => useSalesChannelsStore().channels.find((c) => c.id === channelId)?.webStore?.tax
+  /** What was decided about the tax the store charges now; a decision about another tax does not count. */
+  const taxDecisionFor = (company: Company): TaxDecision | undefined => {
+    const made = records.value[company.channelId]?.tax?.[rootOf(company).id]
+    const label = taxOf(company.channelId)?.label
+    return made?.tax && label && made.tax !== label ? undefined : made
+  }
+  /** The certificates a business sent, with its buyers' applications. None to check where prices have the tax in them: a resale certificate is about a tax added at checkout. */
   const certificatesOf = (company: Company): ApplicationDocument[] =>
-    companyDocuments(rootOf(company), applications.value).map(({ document }) => document).filter(({ kind }) => kind === 'resale-certificate')
+    taxOf(company.channelId)?.included ? [] : companyDocuments(rootOf(company), applications.value).map(({ document }) => document).filter(({ kind }) => kind === 'resale-certificate')
 
   function decideTax(company: Company, decision: Omit<TaxDecision, 'by' | 'at'>): void {
     const root = rootOf(company)
     const data = records.value[root.channelId]!
     const before = data.tax?.[root.id]
-    data.tax = { ...data.tax, [root.id]: { ...decision, by: merchant(), at: now() } }
+    data.tax = { ...data.tax, [root.id]: { ...decision, ...(taxOf(root.channelId) && { tax: taxOf(root.channelId)!.label }), by: merchant(), at: now() } }
     activity(root, decision.exempt ? `Buys without tax, by ${decision.certificate.name}` : before?.exempt ? 'Pays tax again' : `Pays tax: ${decision.certificate.name} was not accepted`)
   }
 

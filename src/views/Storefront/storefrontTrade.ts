@@ -3,7 +3,9 @@ import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, priceListFor, priceListsFor } from '@/b2b/pricing'
 import type { PriceListMatch } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
-import { taxLine, taxStanding } from '@/b2b/tax'
+import { exTax, listsWithoutTax, showsWithoutTax, taxAdded, taxLine, taxStanding } from '@/b2b/tax'
+import type { StoreTax } from '@/b2b/tax'
+import { add } from '@/maropay/money'
 import type { ProductRow } from '@/storefront/productPage'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { keptTerms } from '@/subscriptions/settings'
@@ -28,6 +30,17 @@ export function tradeBuyerOn(channelId: string): TradeBuyer | undefined {
   return email ? useTradeAccountsStore().buyerFor(channelId, email) : undefined
 }
 
+/**
+ * The tax that is taken out of the prices this shopper sees; undefined for everyone who sees them as the
+ * store writes them. A business buyer of a store whose prices have the tax in them (src/b2b/tax.ts).
+ */
+export function taxLeftOut(channelId: string): StoreTax | undefined {
+  const tax = useSalesChannelsStore().channels.find((c) => c.id === channelId)?.webStore?.tax
+  const buyer = tax?.included && tradeBuyerOn(channelId)
+  const trade = useTradeAccountsStore()
+  return tax && buyer && showsWithoutTax(tax, trade.settingsFor(channelId), trade.taxDecisionFor(buyer.company)) ? tax : undefined
+}
+
 /** Who is shopping, and where, as a price list is matched (src/b2b/pricing.ts). */
 function shopping(channelId: string) {
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
@@ -43,7 +56,10 @@ function shopping(channelId: string) {
  */
 export function priceListsOn(channelId: string): PriceListMatch<PricingConfiguration>[] {
   const args = shopping(channelId)
-  return args ? priceListsFor(...args) : []
+  if (!args) return []
+  const left = taxLeftOut(channelId)
+  const matches = priceListsFor(...args)
+  return left ? listsWithoutTax(matches, left.ratePct, useSalesChannelsStore().channels.find((c) => c.id === channelId)?.webStore?.currency ?? 'USD') : matches
 }
 
 /** The percentage a shopper's own price list takes off a store's prices; 0 without one, and for a guest. */
@@ -52,11 +68,12 @@ export function tradeDiscountOn(channelId: string): number {
   return args?.[2].email ? priceListFor(...args)?.pct ?? 0 : 0
 }
 
-/** What the cart's prices hang on: the percentage alone where a list says no more, else all the lists say. */
+/** What the cart's prices hang on: the percentage alone where a list says no more and no tax is left out, else all of it. */
 function pricedBy(channelId: string): number | string {
   const matches = priceListsOn(channelId)
-  if (!matches.some(({ list, everyone }) => list.items?.length || everyone)) return tradeDiscountOn(channelId)
-  return JSON.stringify(matches.map(({ list, pct, forCustomer }) => [list.id, pct, forCustomer, list.items ?? []]))
+  const left = taxLeftOut(channelId)
+  if (!left && !matches.some(({ list, everyone }) => list.items?.length || everyone)) return tradeDiscountOn(channelId)
+  return JSON.stringify([...(left ? [left.ratePct] : []), ...matches.map(({ list, pct, forCustomer }) => [list.id, pct, forCustomer, list.items ?? []])])
 }
 
 /**
@@ -89,6 +106,7 @@ export function storefrontTrade(channelId: () => string): StorefrontTrade {
   const settings = computed(() => useTradeAccountsStore().settingsFor(channelId()))
   const buyer = computed(() => tradeBuyerOn(channelId()))
   const tax = computed(() => useSalesChannelsStore().channels.find((c) => c.id === channelId())?.webStore?.tax)
+  const left = computed(() => taxLeftOut(channelId()))
   const decision = computed(() => buyer.value && useTradeAccountsStore().taxDecisionFor(buyer.value.company))
   return {
     settings,
@@ -96,7 +114,13 @@ export function storefrontTrade(channelId: () => string): StorefrontTrade {
     discount: computed(() => tradeDiscountOn(channelId())),
     pricedBy: computed(() => pricedBy(channelId())),
     bankTransfer: computed(() => !!buyer.value && settings.value.bankTransfer),
-    taxOn: (goods) => taxLine(goods, tax.value, decision.value),
+    taxOn: (goods) => taxLine(goods, tax.value, decision.value, !!left.value),
+    exTax: computed(() => (left.value ? exTax(left.value) : '')),
+    exTaxNote: (price, format) => {
+      if (!left.value) return ''
+      const added = taxAdded(taxLine(price, left.value, decision.value, true), price.currency)
+      return [exTax(left.value), ...(added.amount ? [`${format(add(price, added))} with ${left.value.label}`] : [])].join(' · ')
+    },
     taxChecking: computed(() => !!tax.value && !!buyer.value && taxStanding(useTradeAccountsStore().certificatesOf(buyer.value.company), decision.value) === 'check'),
     pricesShown: computed(() => pricesShownOn(channelId())),
   }
