@@ -290,9 +290,9 @@ const last = (months: readonly number[]): number => months[months.length - 1] ??
 /** It stops for the stores that have it: they do not pay for it from this month on. */
 export const stopApp = (app: PartnerApp): PartnerApp =>
   (app.held ? app : { ...app, held: Object.fromEntries(Object.entries(app.stores).map(([plan, months]) => [plan, last(months)])), stores: Object.fromEntries(Object.entries(app.stores).map(([plan, months]) => [plan, [...months.slice(0, -1), 0]])) })
-/** It works again for the stores that had it. `months`: as if it had never stopped, also in that many months before this one. */
+/** It works again for the stores that had it. `months`: as if it had never stopped, also in that many months before this one. A month it was not stopped in keeps the stores it had. */
 export function startApp({ held, ...app }: PartnerApp, months = 0): PartnerApp {
-  const back = (plan: string, counts: readonly number[]) => counts.map((now, index) => (index >= counts.length - 1 - months ? now + (held?.[plan] ?? 0) : now))
+  const back = (plan: string, counts: readonly number[]) => counts.map((now, index) => (index >= counts.length - 1 - months ? now || (held?.[plan] ?? 0) : now))
   return held ? { ...app, stores: Object.fromEntries(Object.entries(app.stores).map(([plan, counts]) => [plan, back(plan, counts)])) } : app
 }
 

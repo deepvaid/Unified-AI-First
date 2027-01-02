@@ -141,8 +141,10 @@ const market = usePartnerMarket()
 }
 
 .pm-main {
+  --pm-main-start: var(--mp-space-40);
+  --pm-main-end: var(--mp-space-64);
   flex: 1 1 auto;
-  padding-block: var(--mp-space-40) var(--mp-space-64);
+  padding-block: var(--pm-main-start) var(--pm-main-end);
   /* Skipped to, it stops under the bar. */
   scroll-margin-top: var(--mp-space-64);
 }
@@ -195,7 +197,8 @@ const market = usePartnerMarket()
   }
 
   .pm-main {
-    padding-block: var(--mp-space-24) var(--mp-space-48);
+    --pm-main-start: var(--mp-space-24);
+    --pm-main-end: var(--mp-space-48);
   }
 }
 </style>

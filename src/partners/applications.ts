@@ -131,13 +131,11 @@ export function applicationChecks({ email, website, business }: Pick<Application
   ]
 }
 const REASONS: Record<ApplicationCheck['id'], string> = { email: 'Email address is not at the website', name: 'Website does not fit the name', known: 'A partner has this website', applied: 'Applied before with this website' }
-/** Why a person looks at an application, in a few words; '' when nobody has to. */
-export function whyLooked({ wish, answeredBy }: Pick<PartnerApplication, 'wish' | 'answeredBy'>, checks: readonly ApplicationCheck[]): string {
-  const failed = checks.filter((one) => !one.passed)
-  if (answeredBy === 'agent') return ''
-  if (wish) return 'Asks for other terms'
-  return failed.length > 1 ? `${failed.length} things to look at` : failed[0] ? REASONS[failed[0].id] : ''
-}
+/** What does not fit, as the partner team reads it. */
+export const problemOf = ({ id }: Pick<ApplicationCheck, 'id'>): string => REASONS[id]
+/** Everything a person looks at in an application; nothing when the agent let it in. */
+export const thingsToLookAt = ({ wish, answeredBy }: Pick<PartnerApplication, 'wish' | 'answeredBy'>, checks: readonly ApplicationCheck[]): string[] =>
+  (answeredBy === 'agent' ? [] : [...checks.filter((one) => !one.passed).map(problemOf), ...(wish ? ['Asks for other terms'] : [])])
 /** The same for the applicant, in a sentence. */
 export function whyWaits({ email, website, business }: Pick<ApplicationForm, 'email' | 'website' | 'business'>, checks: readonly ApplicationCheck[]): string {
   const site = siteHost(website)

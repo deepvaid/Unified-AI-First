@@ -22,6 +22,7 @@ import { ownTermsSince } from '@/partners/office'
 import { termsNow, termsOffered } from '@/partners/terms'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
+import { changeText } from '@/partners/reports'
 import { calendarDay } from '@/utils/displayDate'
 import { downloadCsv } from '@/utils/exportCsv'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
@@ -145,10 +146,7 @@ const sources = computed(() => {
 })
 /** The chart fills the room beside the longer of the two lists. */
 const chartUnder = computed(() => (sources.value.length < 2 ? '' : sources.value[0]!.lines.length > sources.value[1]!.lines.length ? 'customers' : 'apps'))
-const change = (line: Source) => {
-  const by = line.earned - line.before
-  return !line.before && line.id !== EARLIER ? 'New this month' : Math.abs(by) < 0.5 ? `As in ${before.value?.month.short}` : `${by > 0 ? '+' : '−'}${formatCurrency(Math.abs(by))} on ${before.value?.month.short}`
-}
+const change = (line: Source) => (!line.before && line.id !== EARLIER ? 'New this month' : changeText(line.earned, line.before, before.value?.month.short ?? ''))
 /** An app's logo, or what a customer's store sells. */
 const lookOf = (line: StatementLine) => (line.kind === 'app' ? portal.appById(line.id)?.look : undefined)
 const pictureOf = (line: StatementLine) => (line.kind === 'referral' ? shopPicture(line.name) : undefined)

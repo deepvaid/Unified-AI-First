@@ -2,7 +2,7 @@
 
 How the partner pages look, and how their pictures are made. Done so far: the public side (the app store's front and list, an
 app's page, the agency directory and an agency's page) and, of the partner's own side, Home, My apps, Themes, Referrals,
-Earnings and Your tier. The other pages of the portal and Maropost's side have the logos, and keep their simple tables and forms.
+Earnings and Your tier; and of Maropost's side Overview, Partners and Apps. The other pages have the logos, and keep their simple tables and forms.
 
 ## 1. Thesis
 
@@ -49,6 +49,8 @@ the rest is 14 and 13. Weight and space make the order, not size.
 - The three most used apps stand on top of the front. Where one comes back under its goal it shows what the merchant sees of it, so no picture is
   there twice. The country's top apps are names without pictures: a list to compare.
 - Only whole rows on the front: a group never ends in a single app beside a hole.
+- The front of the app store is white, and every second section stands on a soft grey (`--surface-canvas`) from edge to edge, so that one reads
+  where the next begins. The country's top apps keep their white card there.
 - Nothing plays by itself. On hover the name is underlined, as a link is.
 
 ### The partner's own side
@@ -71,6 +73,10 @@ what something is about.
   statement.
 - **Themes.** Each is the home page of a made-up store in that theme, with what the theme is good at in view, and a close-up of what that
   store sells is its mark in the lists.
+- **Maropost's side.** Each page is the twin of one of the partner's: Overview of Home, Apps of My apps, Partners the same table again. One
+  card leads, and only on the Overview: the thing to do first, lower than Home's, so that the next ones stay in sight. Only an app or a theme
+  has a picture there. What is next is a link when it waits for Maropost, and plain words when it waits for the partner. A funnel shows who is on the way, by their logos, and not only how many. On Apps the work is a table, and what is live stands
+  below it as the app store shows it. When everything is answered, the Overview says so beside a photo of a desk with an empty tray.
 - **Nothing yet.** A new partner's Home shows two people on their first day; My apps shows what stores install most.
 
 ## 6. Pictures

@@ -49,10 +49,10 @@ the nine-dot icon, top right. Links from when they shared one address still work
 
 | Page | Address | Today's portal | What it does |
 |---|---|---|---|
-| Overview | `/partner-admin` | New | What waits and for how long, the month's money, and three funnels: apps, customers from agencies, customers from Trusted Advisors |
-| Partners | `/partner-admin/partners` | Redrawn | Every partner with its tier, customers and the last 12 months of money; who waits for an answer stands first. Who applied, and why a person looks, has a tab |
+| Overview | `/partner-admin` | New | The one thing to do first, everything else that waits with what is late on top, the next payout and what is on hold, and three funnels: apps, customers from agencies, customers from Trusted Advisors |
+| Partners | `/partner-admin/partners` | Redrawn | Every partner with its tier, what it brings, what it earned and what is next with it; who waits for Maropost stands first. App partners, agencies and Trusted Advisors each have a tab with their own figures. Who applied, and what to look at, has one too |
 | Partner | `/partner-admin/partners/:companyId` | New | One partner: what is going on with it, what its apps and customers brought in, its tier and terms, who to talk to, what happened. Suspending it, its terms and its tier start here |
-| Apps, App review | `/partner-admin/apps` | New | The pipeline from sent to live, what is late, the review agent's checks, approve or ask for changes, then on to the next. Sales of every app for a month, and of one app for 12 |
+| Apps, App review | `/partner-admin/apps` | New | Every app from sent to live in one list, with its stage, what is next and by when; the review agent's checks, approve or ask for changes, then on to the next. Sales of every app for a month, and of one app for 12 |
 | Themes | `/partner-admin/themes` | Redrawn | Try, approve, ask for changes, refuse |
 | Agency partners | `/partner-admin/profiles` | New | Every agency with its tier, commission, customers and how many it won, and where its profile stands. Read one, with what changed; approve, ask, refuse, take out of the directory |
 | Submissions | `/partner-admin/submissions` | Redrawn | Every customer partners sent, by stage, all together or only those from agencies or Trusted Advisors; move one on, set what it pays |
@@ -120,6 +120,8 @@ edit company details), and need a check against the real fields.
 | 37 | Maropost keeps nothing of the first $1 million stores pay for a partner's apps, over all its apps and years, and 10% of what comes after, at every tier (`APP_SHARE` in `rates.ts`, `statementFor` in `earnings.ts`). In the month the million is reached, every app gives the same part of its sales. A share of its own takes the place of the 10%, not of the first million. | MEI-581. A new app partner keeps everything while it grows. |
 | 38 | Agencies and Trusted Advisors have a funnel each, beside the apps', and their commission is added up apart (`senderOf` in `model.ts`). A company that is both counts as an agency, as in what it earns. | MEI-581. One builds the store, the other makes the introduction: they are paid and won differently. |
 | 39 | The app store's front leads with three apps, not one, then names the top apps of the visitor's country (`where.ts`). The browser's time zone says which country that is, and it can be changed. | MEI-581. Some apps are at home in one region: one knows its carriers, another its tax rules. |
+| 40 | What waits for Maropost has one name and one day everywhere (`work.ts`): a thing to do, named, with the last day it is on time. Late comes first, and among that what takes two people; then what is due soonest. Overview, Partners and Apps read it from there, and each line opens the record where it is decided. | A queue with counts says how much there is, not what to do. |
+| 41 | Apps is a list, not a board with a column for each stage. The stage is a chip and a filter, and how many got how far is the funnel on the Overview. | Nine of sixteen apps are live, so finished work set the height of the board, and the four that wait were spread over it. |
 
 ## Open questions
 

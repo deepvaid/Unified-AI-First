@@ -6,16 +6,17 @@ import type { Acting, Approval, ApprovalForm, ApprovalKind, Staff } from '@/part
 import {
   COLLEAGUES, appTopic, blankFreeze, canFreeze, declinedBack, freezeApp, mayAnswer, mayWithdraw, notFixed, openFor, partnerTopic, takenBefore, takenBy, takesAway, termsTopic, topicOf, unfreezeApp,
 } from '@/partners/approvals'
-import { monthsAfter, monthsTo, statementFor, statementsFor } from '@/partners/earnings'
+import type { Statement } from '@/partners/earnings'
+import { dueOf, monthsAfter, monthsTo, statementFor, statementsFor } from '@/partners/earnings'
 import {
   approveApp, approveProfile, approvedByAgent, askForChanges, askProfileChanges, cameOn, daysText, moveReferral, pipeline, profileQueue, rejectProfile, reviewFigures, sentOn, setHidden,
   setSeen, startTesting, waitsOf, withMaropost,
 } from '@/partners/maropost'
 import type { PartnerCompany, PartnerTier } from '@/partners/model'
 import { PARTNER_TIERS } from '@/partners/model'
-import { newTerms, nextVersion, offerAfter, offerTerms, takeOfferBack } from '@/partners/office'
+import { agreementToSign, newTerms, nextVersion, offerAfter, offerTerms, payoutGaps, takeOfferBack } from '@/partners/office'
 import type { OwnTerms } from '@/partners/rates'
-import { termsOf } from '@/partners/rates'
+import { small, termsOf } from '@/partners/rates'
 import type { Referral, ReferralStage } from '@/partners/referrals'
 import type { PortalPlace } from '@/partners/activity'
 import type { CompanyRecord } from '@/partners/seedKit'
@@ -23,7 +24,10 @@ import { TERMS_BACK, noted, partnerNotFixed, reactivate, suspend } from '@/partn
 import type { PartnerTheme } from '@/partners/themes'
 import { approveTheme, newest, sendThemeBack, startThemeReview } from '@/partners/themes'
 import { readyFor, reviewDays } from '@/partners/tiers'
+import type { Job, Turn, Work } from '@/partners/work'
+import { answerJob, appJob, appTurn, applicationJob, customerJob, dueText, inOrder, ourTurn, partnerTurn, profileJob, raiseJob, requestJob, secondPerson, themeJob } from '@/partners/work'
 import { readStored, writeStored } from '@/utils/browserStorage'
+import { formatCurrency } from '@/utils/formatCurrency'
 import { usePartnerNetwork } from './usePartnerNetwork'
 import { useUserProfile } from './useUserProfile'
 
@@ -51,7 +55,8 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
   /** Partners that say what they were suspended for is fixed, and partners that ask for other terms, until somebody answers or a second person decides. */
   const toAnswer = computed(() => network.companies.flatMap(({ id, name }) => {
     const { suspended, wish } = network.recordOf(id)
-    const since = [!openRequest(partnerTopic(id)) && suspended?.told?.on, !openRequest(termsTopic(id)) && wish && !wish.answer && wish.on].filter((day): day is string => !!day).sort()[0]
+    // One thing at a time, with its own day: a fix before a wish, as its words say (answerJob).
+    const since = (!openRequest(partnerTopic(id)) && suspended?.told?.on) || (!openRequest(termsTopic(id)) && wish && !wish.answer && wish.on)
     return since ? [{ id, name, since }] : []
   }))
 
@@ -69,7 +74,7 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
       queue('apps', 'Apps to review', 'blocks', { name: 'PartnerAdminApps' }, toReview.value.map(({ app, company }) => ({ id: app.id, name: app.name, since: cameOn(app, today()), most: reviewDays(company.tier) }))),
       queue('themes', 'Themes to try', 'palette', { name: 'PartnerAdminThemes' }, network.themes.filter(({ theme }) => withUs(theme)).map(({ theme, company }) => ({ id: theme.id, name: theme.name, since: newest(theme).sent, most: reviewDays(company.tier) }))),
       queue('profiles', 'Profiles to read', 'store', { name: 'PartnerAdminProfiles' }, network.agencies.filter(({ profile }) => profile.status === 'Pending approval').map(({ company, profile }) => ({ id: company.id, name: company.name, since: sentOn(profile) ?? today() }))),
-      queue('submissions', 'Customers to call', 'handshake', { name: 'PartnerAdminSubmissions', query: { tab: 'new' } }, network.referrals.filter(({ referral }) => referral.stage === 'Submitted').map(({ referral }) => ({ id: referral.id, name: referral.company, since: referral.dates.Submitted ?? today() }))),
+      queue('submissions', 'Customers to contact', 'handshake', { name: 'PartnerAdminSubmissions', query: { tab: 'new' } }, network.referrals.filter(({ referral }) => referral.stage === 'Submitted').map(({ referral }) => ({ id: referral.id, name: referral.company, since: referral.dates.Submitted ?? today() }))),
       // What could not wait is late from the second day on. Nobody approves what they asked for.
       queue('approvals', 'Requests to approve', 'check-check', { name: 'PartnerAdminApprovals' }, requests.value.filter(({ one }) => !one.answer).map(({ one, app, company }) => ({ id: one.id, name: (app ?? company).name, since: one.on, ...(one.urgent && { most: 2 }) })),
         (id) => mayAnswer(requests.value.find(({ one }) => one.id === id)!.one, acting.value)),
@@ -81,13 +86,73 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
     const wait = queueOf(page).every.find((one) => one.id === id)
     return wait?.late ? `Late, waiting ${daysText(wait.days)}` : ''
   }
+  /** By when one is to be answered, in words; nothing for what does not wait. */
+  function clockOf(page: string, id: string): { when: string; late: boolean } {
+    const wait = queueOf(page).every.find((one) => one.id === id)
+    return wait ? { when: dueText(wait, today()), late: wait.late } : { when: '', late: false }
+  }
   /** The next to work on, after this one. */
   const nextAfter = (page: string, id: string) => queueOf(page).waits.find((one) => one.id !== id)
-  /** Partners that have what the next tier takes: a person decides. */
-  const toRaise = computed(() => network.companies.filter((company) => !company.suspended).flatMap((company) => {
+  /** Partners that have what the next tier takes: a person decides, once a wish for other terms is answered. */
+  const toRaise = computed(() => network.companies.filter((company) => !company.suspended && !wishOf(company.id)).flatMap((company) => {
     const tier = readyFor(company, network.recordOf(company.id))
     return tier ? [{ company, tier }] : []
   }))
+  /** Everything the one at work can do something about, the first thing first: what it is, why, and by when. */
+  const work = computed<Work[]>(() => {
+    /** The partner each is about or from. */
+    const from: Record<string, (id: string) => string | undefined> = {
+      answer: (id) => id,
+      profiles: (id) => id,
+      apps: (id) => madeApp(id)?.company.id,
+      themes: (id) => network.themes.find(({ theme }) => theme.id === id)?.company.id,
+      submissions: (id) => network.referrals.find(({ referral }) => referral.id === id)?.company.id,
+      approvals: (id) => network.companyById(requests.value.find(({ one }) => one.id === id)?.company.id ?? '')?.id,
+    }
+    const jobs: Record<string, (id: string) => Job | undefined> = {
+      applied: (id) => { const one = network.applications.find((applied) => applied.id === id); return one && applicationJob(one, network.checksOf(one, id)) },
+      answer: (id) => answerJob(network.companyById(id)!, { fixed: openRequest(partnerTopic(id)) ? undefined : network.recordOf(id).suspended?.told?.note, wish: wishOf(id)?.text }),
+      apps: (id) => appJob(madeApp(id)!),
+      themes: (id) => { const made = network.themes.find(({ theme }) => theme.id === id); return made && themeJob(made.theme, made.company) },
+      profiles: (id) => { const agency = network.agencies.find(({ company }) => company.id === id); return agency && profileJob(agency.company, agency.profile) },
+      submissions: (id) => { const sent = network.referrals.find(({ referral }) => referral.id === id); return sent && customerJob(sent.referral, sent.company.name) },
+      approvals: (id) => { const asked = requests.value.find(({ one }) => one.id === id); return asked && requestJob(asked, nameOf(asked.one.by, true), stoppedAt(asked.company.id)) },
+    }
+    const waits = queues.value.flatMap((queue) => queue.waits.flatMap((wait) => {
+      const job = jobs[queue.key]!(wait.id)
+      return job ? [{ ...job, id: `${queue.key}-${wait.id}`, partner: from[queue.key]?.(wait.id) ?? '', when: dueText(wait, today()), late: wait.late, due: wait.due, request: queue.key === 'approvals' }] : []
+    }))
+    const raises = toRaise.value.map(({ company, tier }) => ({ ...raiseJob(company, tier), id: `raise-${company.id}`, partner: company.id, when: '', late: false, due: '', request: false }))
+    return [...waits, ...raises].sort(inOrder).map(({ due: _due, request: _request, ...one }) => one)
+  })
+  const stoppedAt = (companyId: string) => !!network.companyById(companyId) && !!network.recordOf(companyId).suspended?.stops
+  const workOn = (id: string) => work.value.find((one) => one.id === id)
+  /** All of it that is about a partner, or from it. */
+  const workFor = (partner: string) => work.value.filter((one) => one.partner === partner)
+  /** Somebody else decides about it, or the one at work does. */
+  const turnOn = (one: Approval): Turn => { const mine = workOn(`approvals-${one.id}`); return mine ? ourTurn(mine) : secondPerson(one) }
+  /** Who has an app now, and what is next. */
+  function turnOfApp({ app }: { app: PartnerApp }): Turn {
+    const request = openRequest(appTopic(app.id))
+    const mine = workOn(`apps-${app.id}`)
+    return request ? turnOn(request) : mine ? ourTurn(mine) : appTurn(app, !!madeApp(app.id)?.company.suspended)
+  }
+  /** The same of a partner: the first thing that waits for who is at work, then what it waits for itself. */
+  function turnOfPartner(company: PartnerCompany, statements: readonly Statement[]): Turn {
+    const { id } = company
+    const record = network.recordOf(id)
+    const open = [openRequest(partnerTopic(id)), openRequest(termsTopic(id))].filter((one) => !!one)
+    // In the order of the Overview. What it makes or sent goes by its name: on a partner's row "Test it" would say nothing.
+    const [mine, ...others] = workFor(id)
+    const itself = [`answer-${id}`, `raise-${id}`, ...open.map((request) => `approvals-${request.id}`)]
+    if (mine) return { ...ourTurn(mine), ...(!itself.includes(mine.id) && { text: mine.title }), more: others.length }
+    if (open[0]) return secondPerson(open[0])
+    const held = dueOf(statements, true)
+    const its = partnerTurn({ suspended: !!record.suspended, signs: !!agreementToSign(record.agreement), missing: payoutGaps(record.details), held: held ? formatCurrency(held) : '' })
+    // What its apps wait for, when it has nothing of its own; what a second person decides goes first.
+    const ofApps = record.apps.map((app) => ({ name: app.name, turn: turnOfApp({ app }) })).sort((a, b) => a.turn.rank - b.turn.rank)[0]
+    return ofApps && ofApps.turn.rank < its.rank ? { ...ofApps.turn, text: `${ofApps.name}: ${small(ofApps.turn.text)}` } : its
+  }
   /** The same counts by page, for the menu. */
   const waiting = computed<Record<string, number>>(() => {
     const counts = Object.fromEntries(queues.value.map((queue) => [queue.key, queue.count]))
@@ -306,7 +371,7 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
   }
 
   return {
-    stages, figures, profiles, themeQueue, applications, queues, waiting, lateText, nextAfter, toRaise, accounts, agentApproves, letAgentApprove, undoAgent,
+    stages, figures, profiles, themeQueue, applications, queues, work, turnOfApp, turnOfPartner, workFor, waiting, lateText, clockOf, nextAfter, toRaise, accounts, agentApproves, letAgentApprove, undoAgent,
     beginThemeReview, acceptTheme, returnTheme, decideApplication,
     acting, actAs, nameOf, requests, openRequest, takenAway, undoneBy, declinedAgain, refusedTerms, askToFreeze, askToUnfreeze, askToSuspend, askToReactivate, askForTerms, takeTermsBack, sayNotFixed, sayPartnerNotFixed, answer, toAnswer, partnerOf, wishOf, keepTerms, termsNow, lastMonthWith, signingOf, termsLine,
     madeApp, beginTesting, markSeen, approve, requestChanges, acceptProfile, sendProfileBack, refuseProfile, showProfile, moveSubmission, putBackSubmission, setTier,

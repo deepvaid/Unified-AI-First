@@ -13,8 +13,8 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import PartnerAppPicture from '@/components/partners/PartnerAppPicture.vue'
 import PartnerAppTile from '@/components/partners/PartnerAppTile.vue'
-import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useNewForm } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
@@ -22,7 +22,6 @@ import type { PartnerApp } from '@/partners/apps'
 import { everyApp, findApps } from '@/partners/appStore'
 import { APP_CATEGORIES, SUMMARY_MAX, appSlug, installsText, storesAt } from '@/partners/apps'
 import { withMaropost } from '@/partners/maropost'
-import { storePicture } from '@/partners/pictures'
 import { ratesNote } from '@/partners/rates'
 import { ratingOf } from '@/partners/model'
 import { shownStatus } from '@/partners/suspension'
@@ -156,10 +155,7 @@ function deleteDraft() {
       >
         <template #item.name="{ item }">
           <div class="app-cell">
-            <span class="app-cell__picture">
-              <img v-if="storePicture(item.app)" :src="storePicture(item.app)" alt="" width="640" height="400" loading="lazy">
-              <PartnerMark :look="item.app.look" size="sm" />
-            </span>
+            <PartnerAppPicture :app="item.app" />
             <div class="min-width-0" :class="{ 'app-cell__words': !isVisible('next') }">
               <RouterLink :to="appRoute(item.id)" class="mp-link" @click.stop>{{ item.name }}</RouterLink>
               <div v-if="isVisible('next')" class="text-caption text-medium-emphasis">ID {{ item.id }}</div>
@@ -230,36 +226,6 @@ function deleteDraft() {
   display: flex;
   align-items: center;
   gap: var(--mp-space-12);
-}
-
-/* The app at work, with its logo on the corner that none of the apps' screens reach. One without a picture yet is its logo
-   on an empty frame. */
-.app-cell__picture {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--mp-space-80);
-  aspect-ratio: 16 / 10;
-  border-radius: var(--mp-radius-10);
-  background: var(--surface-secondary);
-
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    object-fit: cover;
-  }
-
-  img + :deep(.partner-mark) {
-    position: absolute;
-    inset: calc(-1 * var(--mp-space-6)) auto auto calc(-1 * var(--mp-space-6));
-    width: var(--mp-space-24);
-    height: var(--mp-space-24);
-    border-radius: var(--mp-radius-8);
-    box-shadow: 0 0 0 2px var(--surface-primary);
-  }
 }
 
 .app-cell__next {

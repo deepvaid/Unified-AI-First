@@ -234,6 +234,26 @@ export function payoutMonths(statements: readonly Statement[]): Statement[] {
   return next ? statements.filter((one) => one.total > 0 && one.paidOn === next.paidOn) : []
 }
 
+export interface NextPayouts {
+  /** The day they go out. */
+  on: string
+  total: number
+  partners: number
+  /** The months in it, the last one last. */
+  months: Month[]
+  /** They went out, and are not at the bank yet. */
+  sent: boolean
+}
+/** What goes out next over several partners, on one day. What is on hold is not in it. Null when nobody has anything coming. */
+export function nextPayouts(all: readonly { statements: readonly Statement[] }[]): NextPayouts | null {
+  const coming = all.map(({ statements }) => statements.filter(({ total, status }) => total > 0 && (status === 'Upcoming' || status === 'In transit')))
+  const on = coming.flat().map((one) => one.paidOn).sort()[0]
+  if (!on) return null
+  const that = coming.map((statements) => statements.filter((one) => one.paidOn === on)).filter((statements) => statements.length)
+  const months = new Map(that.flat().map(({ month }) => [month.key, month]))
+  return { on, total: sumOf(that.flat(), 'total'), partners: that.length, months: [...months.values()].sort((a, b) => a.key.localeCompare(b.key)), sent: that.flat().some((one) => one.status === 'In transit') }
+}
+
 /** What months that are over come to and is not on its way yet; `held`: only what is on hold. The running month is not due. */
 export const dueOf = (statements: readonly Statement[], held = false): number => sumOf(dueMonths(statements, held), 'total')
 const dueMonths = (statements: readonly Statement[], held: boolean): Statement[] =>

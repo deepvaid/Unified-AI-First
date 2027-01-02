@@ -1,7 +1,7 @@
 // Maropost's side of the partner portal: reviewing apps and agency profiles, moving a referral on, and how both
 // funnels stand. The review agent settles what a rule can settle; a person has the rest. Pure, see model.ts.
 
-import { parseLocalDateKey } from '../utils/localDate.ts'
+import { localDateKey, parseLocalDateKey } from '../utils/localDate.ts'
 import type { AgentCheck, AppStatus, PartnerApp } from './apps.ts'
 import { agentChecks, moved } from './apps.ts'
 import type { PartnerCompany } from './model.ts'
@@ -19,6 +19,8 @@ export interface MadeApp {
 /** Whole days from one day to another. */
 export const daysBetween = (from: string, to: string): number =>
   Math.round((parseLocalDateKey(to).getTime() - parseLocalDateKey(from).getTime()) / 86_400_000)
+
+const dayAfter = (day: string, days: number): string => { const date = parseLocalDateKey(day); return localDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)) }
 
 const median = (values: number[]): number | null => {
   if (!values.length) return null
@@ -38,10 +40,12 @@ export interface Wait {
   name: string
   days: number
   late: boolean
+  /** The last day on time, as yyyy-mm-dd. */
+  due: string
 }
 /** What waits for Maropost, the longest overdue first. Each can have a clock of its own (`most` days). */
 export const waitsOf = (all: readonly { id: string; name: string; since: string; most?: number }[], today: string): Wait[] =>
-  all.map(({ id, name, since, most = LATE_AFTER }) => { const days = daysBetween(since, today); return { id, name, days, over: days - most } })
+  all.map(({ id, name, since, most = LATE_AFTER }) => { const days = daysBetween(since, today); return { id, name, days, over: days - most, due: dayAfter(since, most - 1) } })
     .sort((a, b) => b.over - a.over || b.days - a.days)
     .map(({ over, ...wait }) => ({ ...wait, late: over >= 0 }))
 export const daysText = (days: number): string => (days ? `${days} ${days === 1 ? 'day' : 'days'}` : 'today')

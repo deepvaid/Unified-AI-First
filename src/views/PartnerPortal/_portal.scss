@@ -169,3 +169,16 @@
 .pp-breaks {
   overflow-wrap: anywhere;
 }
+
+/* Work in groups by when it is wanted. */
+.pp-tasks {
+  display: grid;
+  gap: var(--mp-space-20);
+}
+
+.pp-tasks__when {
+  margin-bottom: var(--mp-space-4);
+  color: var(--on-surface-muted);
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
+}

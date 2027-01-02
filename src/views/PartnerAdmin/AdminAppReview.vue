@@ -29,6 +29,7 @@ import { canApprove, checkState, reviewStart, suggestedRequests } from '@/partne
 import { typesText } from '@/partners/model'
 import { soldBy } from '@/partners/earnings'
 import { shareText, small } from '@/partners/rates'
+import { searchBehind } from '@/partners/visitor'
 import { salesOf } from '@/partners/reports'
 import { appSteps } from '@/partners/steps'
 import { shownStatus } from '@/partners/suspension'
@@ -39,6 +40,8 @@ import { formatCurrency } from '@/utils/formatCurrency'
 
 const route = useRoute()
 const router = useRouter()
+/** The list it was opened from, with its tab and month. */
+const back = searchBehind(window.history.state?.back, '/partner-admin/apps') ?? { name: 'PartnerAdminApps' }
 const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
@@ -167,7 +170,7 @@ function ask() {
   </v-card>
 
   <div v-else class="d-flex flex-column gap-5">
-    <MpPageHeader :title="app.name" :subtitle="[company.name, `Sent ${calendarDay(reviewStart(app, network.today()))}`, admin.lateText('apps', app.id)].filter(Boolean).join(' · ')" :back-to="{ name: 'PartnerAdminApps' }">
+    <MpPageHeader :title="app.name" :subtitle="[company.name, `Sent ${calendarDay(reviewStart(app, network.today()))}`, admin.lateText('apps', app.id)].filter(Boolean).join(' · ')" :back-to="back">
       <template #title-append><MpStatusChip :status="shownStatus(app.status, company.suspended)" type="partner" /></template>
       <template #actions>
         <v-btn v-if="openToChanges" variant="outlined" class="text-none" @click="asking = true">Ask for changes</v-btn>

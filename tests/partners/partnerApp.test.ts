@@ -23,6 +23,7 @@ const { blankApplication } = await import('@/partners/applications')
 const { inAppStore } = await import('@/partners/appStore')
 const { listedAgencies } = await import('@/partners/directory')
 const { soldBy } = await import('@/partners/earnings')
+const { storesAt } = await import('@/partners/apps')
 const { isPortalBook, PORTAL_KEY } = await import('@/partners/storage')
 
 function start(keepWhatIsThere = false) {
@@ -313,4 +314,56 @@ test('what apps sold long ago still counts after a second change, months later',
   await nextTick()
   start(true)
   assert.deepEqual([sold(), paid()], [before, shares], 'also after a reload')
+})
+
+test('a partner’s row names what waits for who is at work, before what waits for somebody else', () => {
+  const { admin, network } = start()
+  const turn = (id: string) => admin.turnOfPartner(network.companyById(id)!, admin.accounts.find(({ company }) => company.id === id)!.statements)
+  assert.equal(turn('ternbridge').text, 'Should Askwell Chat stay frozen?', 'what its apps wait for, by name')
+  assert.equal(turn('ternbridge').late, true)
+  assert.equal(turn('hollowmere').text, 'Test Cartwheel Upsells')
+  assert.equal(turn('oxbow').text, 'Look at Till Talk Surveys', 'it has a day, and a new tier has none')
+  assert.deepEqual([turn('pennant-rye').text, turn('pennant-rye').late], ['Contact Willow Bay Skincare', true], 'late, so before its wish for other terms')
+  // The visitor asks to suspend Dovetide while somebody else's new terms for it wait for the visitor.
+  admin.askToSuspend('dovetide', form())
+  assert.equal(turn('dovetide').text, 'Decide: new terms or not')
+  admin.askToSuspend('wrenhollow', form())
+  assert.deepEqual([turn('wrenhollow').text, turn('wrenhollow').rank], ['Waits for a second person', 1])
+  assert.deepEqual([turn('brindle').text, turn('brindle').rank], ['', 3])
+  // Every thing that waits for the visitor is on the row of a partner, or of a company that applied.
+  const named = new Set(network.companies.filter(({ id }) => turn(id).rank === 0).map(({ id }) => id))
+  for (const one of admin.work) assert.ok(one.partner ? named.has(one.partner) : one.id.startsWith('applied-') || one.id.startsWith('approvals-'), one.title)
+})
+
+test('a partner with nothing of its own names what its frozen app waits for', () => {
+  const { admin, network } = start()
+  const turn = () => admin.turnOfPartner(network.companyById('brindle')!, admin.accounts.find(({ company }) => company.id === 'brindle')!.statements)
+  const punchcard = network.apps.find(({ app }) => app.name === 'Punchcard Club')!.app
+  admin.askToFreeze(punchcard.id, form())
+  assert.deepEqual([turn().text, turn().rank], ['Punchcard Club: waits for a second person', 1])
+  admin.actAs('odile')
+  assert.equal(turn().rank, 0, 'the second person has it')
+  admin.answer(admin.openRequest(`app ${punchcard.id}`)!.id, 'Approved')
+  assert.deepEqual([turn().text, turn().rank], ['Punchcard Club: its partner fixes it, then tells us', 2])
+})
+
+test('who asks for other terms is raised once that is answered', () => {
+  const { admin, network } = start()
+  const raised = () => admin.toRaise.map(({ company }) => company.id)
+  assert.deepEqual(raised(), ['oxbow'])
+  network.change('oxbow', { wish: { on: '2027-01-01', text: '15% from now on.' } })
+  assert.deepEqual(raised(), [], 'its page answers the wish first')
+  admin.keepTerms('oxbow', 'We can look at it again in spring.')
+  assert.deepEqual(raised(), ['oxbow'])
+})
+
+test('a freeze declined in the next month gives the stores back once', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 2, 10) })
+  const { admin } = start()
+  const stores = () => [1, 0].map((ago) => storesAt(admin.madeApp('1030')!.app, ago))
+  const [december, january] = stores()
+  assert.ok(december! > 0 && january === 0)
+  const freeze = admin.requests.find(({ one }) => one.appId === '1030' && !one.answer)!.one
+  admin.answer(freeze.id, 'Declined', 'It is fixed.')
+  assert.deepEqual(stores(), [december, 87])
 })
