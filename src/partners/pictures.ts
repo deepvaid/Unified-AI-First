@@ -69,6 +69,6 @@ const STORES = ['Ashgrove Interiors', 'Beacon Hill Stationers', 'Birkdal Ceramic
 export const workPicture = ({ store, picture, hue }: Pick<AgencyWork, 'store' | 'picture' | 'hue'>): string =>
   drawn(picture) && STORES.includes(store) ? `/partners/stores/${slugOf(store)}.jpg` : pictureSrc(picture, hue)
 
-const SHOPS = [...STORES, 'Aurora Outdoor', 'Daybloom', 'Torqline Auto Parts']
-/** What a shop sells, as a small square beside its review. */
+const SHOPS = [...STORES, 'Aurora Outdoor', 'Daybloom', 'Torqline Auto Parts', 'Granite Peak Supply', 'Juniper Row Florist', 'Little Orchard Cider', 'Marrow & Thyme Deli', 'Old Mill Hardware']
+/** What a shop sells, as a small square beside its review or its name. */
 export const shopPicture = (store: string): string | undefined => (SHOPS.includes(store) ? `/partners/faces/${slugOf(store)}.jpg` : undefined)

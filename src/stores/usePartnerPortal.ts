@@ -12,7 +12,7 @@ import { earnedThisYear, nextPayout, statementFor, statementsFor } from '@/partn
 import { approvedByAgent } from '@/partners/maropost'
 import { NEW_ROUTES } from '@/partners/menu'
 import { slugOf, withReply } from '@/partners/model'
-import { agreementSigned } from '@/partners/office'
+import { agreementSigned, newTerms } from '@/partners/office'
 import type { AgencyProfile, ProfileFields } from '@/partners/profile'
 import { newProfile, saveProfile, submitProfile, withdrawProfile } from '@/partners/profile'
 import { termsOf } from '@/partners/rates'
@@ -51,6 +51,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** What it earns now, by its tier or by terms of its own. */
   const terms = computed(() => network.termsIn(company.value.id)(today().slice(0, 7)))
   const ownTerms = computed(() => network.ownIn(company.value.id))
+  /** Terms of its own in its first agreement: nothing counts before it signs, and then these do. */
+  const firstOffer = computed(() => (agreementSigned(record.value.agreement) ? null : newTerms(record.value.agreement)?.terms ?? null))
   const customers = computed(() => activeCustomers(record.value))
   const statements = computed(() => statementsFor(record.value, now, network.termsIn(company.value.id)))
   const payout = computed(() => nextPayout(statements.value))
@@ -214,7 +216,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tierGain, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, wish, askForTerms, takeWishBack, closeAnswer,
+    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tierGain, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, firstOffer, wish, askForTerms, takeWishBack, closeAnswer,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
     openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, tellFixed, replaceSandboxKey, replyOnApp,
