@@ -13,6 +13,9 @@ import type { Product } from '@/stores/useCommerce'
 import { MAX_QTY, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontPasteList from './StorefrontPasteList.vue'
+import StorefrontSaveList from './StorefrontSaveList.vue'
+import { lineOfRow } from './buyerLines'
 import { STOREFRONT } from './storefrontContext'
 import { productHandle, storefrontProducts } from './storefrontCatalog'
 import { useStorefrontDiscount } from './storefrontDiscount'
@@ -121,6 +124,16 @@ const minOrder = computed(() => storefront.trade.settings.value.minOrder)
 const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
 const shortfall = computed(() => minOrderShortfall(code.payable.value, minOrder.value))
 
+// ── A list, pasted or kept ───────────────────────────────────────────
+
+const pasting = ref(false)
+const saving = ref(false)
+function usePasted(items: { row: { key: string }; qty: number }[]): void {
+  quantities.value = { ...quantities.value, ...Object.fromEntries(items.map(({ row, qty }) => [row.key, qty])) }
+  find.value = ''
+  storefront.announce(`${items.length} ${items.length === 1 ? 'product is' : 'products are'} in the order. Add to cart when you are ready.`)
+}
+
 // ── Adding ───────────────────────────────────────────────────────────
 
 const nothing = ref(false)
@@ -163,6 +176,7 @@ async function addAll(): Promise<void> {
         <div class="sf-qo__find">
           <label for="sf-qo-find" class="sf-qo__sr">Find a product by {{ codeName }} or name</label>
           <input id="sf-qo-find" v-model="find" class="sf-input" type="search" autocomplete="off" :placeholder="`Find by ${codeName} or name`">
+          <button type="button" class="sf-button sf-button--secondary" @click="pasting = true">Paste a list</button>
           <p class="sf-muted sf-qo__found" role="status">{{ find.trim() ? `Showing ${shown.length} of ${rows.length}` : '' }}</p>
         </div>
         <!-- Wider than a phone: scrolls sideways inside its own region, which a keyboard can reach. -->
@@ -237,9 +251,12 @@ async function addAll(): Promise<void> {
             <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
             <span>Type a quantity for at least one product first.</span>
           </p>
+          <button v-if="ordered.length" type="button" class="sf-button sf-button--secondary" @click="saving = true">Save as a list</button>
           <button type="submit" class="sf-button sf-qo__add">Add to cart</button>
         </div>
       </form>
+      <StorefrontPasteList v-model="pasting" @use="usePasted" />
+      <StorefrontSaveList v-model="saving" :lines="ordered.map((row) => lineOfRow(row, qtyOf(row)))" />
     </template>
 
     <!-- ── Everyone else ────────────────────────────────────────── -->

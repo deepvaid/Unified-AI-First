@@ -17,6 +17,9 @@ import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
+import type { QuoteLine } from '@/b2b/quotes'
+import StorefrontAskQuote from './StorefrontAskQuote.vue'
+import StorefrontSaveList from './StorefrontSaveList.vue'
 import { taxAdded, taxAmount, taxLabel } from '@/b2b/tax'
 import { add } from '@/maropay/money'
 import { useStorefrontDiscount } from './storefrontDiscount'
@@ -73,6 +76,12 @@ const minOrder = computed(() => (storefront.trade.buyer.value ? storefront.trade
 /** How much more an approved trade buyer's order needs before it reaches the store's minimum; null when it is there. */
 const shortfall = computed(() => (lines.value.length ? minOrderShortfall(goods.value, minOrder.value) : null))
 const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
+
+// ── A business buyer's other two ways on: a quote for what is here, or a list of it ──
+const asking = ref(false)
+const saving = ref(false)
+const quoteLines = computed<QuoteLine[]>(() => lines.value.map((line) => ({ productId: line.productId, name: line.name, sku: line.sku, qty: line.qty, price: line.price, ...(line.variantId !== undefined && { variantId: line.variantId, option: line.variantTitle }) })))
+const keptLines = computed(() => lines.value.map(({ productId, variantId, qty }) => ({ productId, qty, ...(variantId !== undefined && { variantId }) })))
 
 // ── Order again ──────────────────────────────────────────────────────
 /** What "Order again" could not put back (StorefrontOrder): said here once, gone when the shopper leaves the cart. */
@@ -329,6 +338,11 @@ function checkout(express?: string): void {
         <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall || overStock" :aria-describedby="overStock ? 'sf-cart-stock' : shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
           <v-icon size="16">lock</v-icon> Checkout
         </button>
+        <!-- A business buyer may want a price on all of it first, or to keep it for the next time. -->
+        <div v-if="storefront.trade.buyer.value && !recurring.length" class="sf-cart__business">
+          <button type="button" class="sf-button sf-button--secondary sf-button--block" @click="asking = true">Ask for a quote</button>
+          <button type="button" class="sf-cart__keep" @click="saving = true">Save as a list</button>
+        </div>
         <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
         <template v-if="offer.express.length && !recurring.length && !shortfall && !overStock">
           <p class="sf-or">or</p>
@@ -336,6 +350,8 @@ function checkout(express?: string): void {
         </template>
       </aside>
     </div>
+    <StorefrontAskQuote v-model="asking" :lines="quoteLines" @asked="cart.clear(channelId)" />
+    <StorefrontSaveList v-model="saving" :lines="keptLines" />
   </div>
 </template>
 
@@ -522,6 +538,26 @@ function checkout(express?: string): void {
 
 .sf-cart__discount {
   font-weight: 600;
+}
+
+.sf-cart__business {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sf-cart__keep {
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sf-cart__keep:focus-visible {
+  outline: 2px solid var(--sf-focus, #2563eb);
+  outline-offset: 2px;
 }
 
 .sf-cart__code-note {

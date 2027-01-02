@@ -10,6 +10,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontBusinessNav from './StorefrontBusinessNav.vue'
 import StorefrontSignIn from './StorefrontSignIn.vue'
 import { STOREFRONT } from './storefrontContext'
 
@@ -60,7 +61,7 @@ function remove() {
 
 <template>
   <div class="sf-company mx-auto pa-6 d-flex flex-column ga-5">
-    <StorefrontAnchor href="/account">Your account</StorefrontAnchor>
+    <StorefrontBusinessNav />
     <StorefrontSignIn v-if="!shopper.emailFor(channel)" />
     <template v-else-if="admin && root">
       <header>

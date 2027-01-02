@@ -4,6 +4,7 @@ import type { Company } from '../../b2b/companies.ts'
 import type { TradeApplication } from '../../b2b/applications.ts'
 import { issueInvoice, shiftDay, termsLabels } from '../../b2b/invoices.ts'
 import { TRADE_ORDER_TAG } from '../../b2b/settings.ts'
+import { fastOrderingSamples } from './fastOrderingSamples.ts'
 import { money, toDecimal } from '../../maropay/money.ts'
 import type { Order } from '../../stores/useCommerce.ts'
 
@@ -78,6 +79,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
     // Ready to switch on: the coated rotors, for workshops only.
     tradeCompanies.access = [{ id: 1, title: 'Workshop range', mode: 'private', productIds: [4003, 4004], collections: [], status: 'Draft', audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: 'Wholesale', customers: [] }]
+    Object.assign(tradeCompanies, fastOrderingSamples(parent, dublin, today))
     // Avery buys for two businesses with one login: Northside, and this one, which pays the usual prices and sales tax.
     const own: Company = {
       id: 'co-clintonville', channelId, name: 'Clintonville Auto Care', legalName: 'Clintonville Auto Care LLC', tradingName: 'Clintonville Auto Care',

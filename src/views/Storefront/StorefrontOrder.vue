@@ -193,6 +193,7 @@ async function signedIn(): Promise<void> {
         <div class="sf-ord__head-side">
           <StorefrontOrderStatus :status="status" />
           <button v-if="personal && storefront.trade.buyer.value" type="button" class="sf-button sf-button--secondary sf-ord__again" @click="orderAgain">Order again</button>
+          <StorefrontAnchor v-if="personal && storefront.trade.buyer.value && order.companyId" :href="`/account/repeat-orders?order=${order.orderNumber.replace('#', '')}`" class="sf-button sf-button--secondary sf-ord__again">Repeat it</StorefrontAnchor>
         </div>
       </header>
 
@@ -239,6 +240,7 @@ async function signedIn(): Promise<void> {
               <div class="sf-ord__grand"><dt>Total</dt><dd>{{ formatMoney(sums.total) }}</dd></div>
               <div v-if="sums.refunded"><dt>Refunded</dt><dd>−{{ formatMoney(sums.refunded) }}</dd></div>
             </dl>
+            <p v-for="value in (order.own ?? []).filter((one) => one.buyer)" :key="value.label" class="sf-ord__paid-with sf-muted">{{ value.label }}: {{ value.value }}</p>
             <p v-if="sums.tax?.line.included" class="sf-ord__paid-with sf-muted">Includes {{ formatMoney(sums.tax.amount) }} {{ sums.tax.line.label }}.</p>
             <p v-else-if="sums.tax?.line.exempt" class="sf-ord__paid-with sf-muted">Bought without tax<template v-if="sums.tax.line.exempt.number">, by certificate <span class="text-no-wrap">{{ sums.tax.line.exempt.number }}</span></template>.</p>
             <p v-if="invoice" class="sf-ord__paid-with sf-muted">{{ onAccount(invoice) }}</p>

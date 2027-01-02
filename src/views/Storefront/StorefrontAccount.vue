@@ -16,6 +16,7 @@ import type { SubscriptionContract } from '@/subscriptions/contracts'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontOrderStatus from './StorefrontOrderStatus.vue'
+import StorefrontBusinessNav from './StorefrontBusinessNav.vue'
 import StorefrontSignIn from './StorefrontSignIn.vue'
 import StorefrontSubscriptionCard from './StorefrontSubscriptionCard.vue'
 import type { SubscriptionQuestion } from './StorefrontSubscriptionCard.vue'
@@ -189,6 +190,7 @@ watch(mine, (list) => {
 
     <!-- ── Signed in ────────────────────────────────────────────── -->
     <section v-else aria-labelledby="sf-acct-title">
+      <StorefrontBusinessNav />
       <div class="sf-acct__head">
         <h1 id="sf-acct-title" ref="title" class="sf-page-title" tabindex="-1">{{ withOrders ? 'Your account' : 'Your subscriptions' }}</h1>
         <p class="sf-acct__who sf-muted">

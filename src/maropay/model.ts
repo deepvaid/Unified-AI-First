@@ -17,6 +17,7 @@ import type { LinePlan } from '../subscriptions/plans.ts'
 import type { LinePriceList } from '../b2b/pricing.ts'
 import type { PriceSet } from '../b2b/staffOrder.ts'
 import type { TaxLine } from '../b2b/tax.ts'
+import type { OwnValue } from '../b2b/ownFields.ts'
 
 // ── Vocabulary ────────────────────────────────────────────────────────────
 
@@ -783,6 +784,8 @@ export interface CheckoutSession {
   placedBy?: string
   /** Tax inside `amount`, or that the company bought without it. Absent: the store charges none. */
   tax?: TaxLine
+  /** The store's own fields, as they were filled in. */
+  own?: OwnValue[]
   createdAt: string
 }
 

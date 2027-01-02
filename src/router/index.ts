@@ -353,6 +353,11 @@ const routes: RouteRecordRaw[] = [
       // The products the shopper saved with a heart, on a store whose theme has a wishlist (Lumos); the store's 404 elsewhere.
       { path: 'wishlist', name: 'StorefrontWishlist', component: () => import('@/views/Storefront/StorefrontWishlist.vue') },
       // The shopper's own page: sign in (mocked), then their subscriptions (on a store that sells them) and orders.
+      // A business buyer's own pages: saved lists, quotes and orders on a schedule.
+      { path: 'account/lists/:id?', name: 'StorefrontLists', component: () => import('@/views/Storefront/StorefrontLists.vue') },
+      { path: 'account/quotes', name: 'StorefrontQuotes', component: () => import('@/views/Storefront/StorefrontQuotes.vue') },
+      { path: 'account/quotes/:number', name: 'StorefrontQuote', component: () => import('@/views/Storefront/StorefrontQuote.vue') },
+      { path: 'account/repeat-orders', name: 'StorefrontRepeats', component: () => import('@/views/Storefront/StorefrontRepeats.vue') },
       { path: 'account/company', name: 'StorefrontCompany', component: () => import('@/views/Storefront/StorefrontCompany.vue') },
       { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
       // One of the signed-in shopper's orders on this store, by its number without the "#".

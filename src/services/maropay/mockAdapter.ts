@@ -116,6 +116,7 @@ import { MOCK_ERRORS, providedKeys, requestSubject, requestSubjectName, requirem
 import type { MockErrorKey, SetupField } from '../../maropay/requirements.ts'
 import { normaliseWebsite } from '../../maropay/validation.ts'
 import type { TaxLine } from '../../b2b/tax.ts'
+import type { OwnValue } from '../../b2b/ownFields.ts'
 
 // ── Environment ───────────────────────────────────────────────────────────
 
@@ -997,6 +998,8 @@ export interface CheckoutInput {
   placedBy?: string
   /** Tax at checkout, already in `amount`; or that the company buys without it. */
   tax?: TaxLine
+  /** The store's own fields, as they were filled in. */
+  own?: OwnValue[]
 }
 
 export interface CheckoutStep {
@@ -1056,6 +1059,7 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     ...(input.deliveryNote?.trim() ? { deliveryNote: input.deliveryNote.trim() } : {}),
     ...(input.placedBy ? { placedBy: input.placedBy } : {}),
     ...(input.tax ? { tax: input.tax } : {}),
+    ...(input.own?.length ? { own: input.own } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)

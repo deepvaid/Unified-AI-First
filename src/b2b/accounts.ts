@@ -7,6 +7,15 @@ import { areTaxDecisions } from './tax.ts'
 import type { TaxDecision } from './tax.ts'
 import { isAccessRules } from './productAccess.ts'
 import type { AccessRule } from './productAccess.ts'
+import type { EmailedOrder } from './emailOrder.ts'
+import { isOwnFields } from './ownFields.ts'
+import type { OwnField } from './ownFields.ts'
+import { isQuotes } from './quotes.ts'
+import type { Quote } from './quotes.ts'
+import { isRepeats } from './repeatOrders.ts'
+import type { RepeatOrder } from './repeatOrders.ts'
+import { isKeptLines } from './savedLists.ts'
+import type { SavedList } from './savedLists.ts'
 import type { Invoice, TradeTerms } from './invoices.ts'
 import { addressProblems, countryName } from '../storefront/addressRules.ts'
 
@@ -54,7 +63,17 @@ export interface CompanyRecords {
   tax?: Record<string, TaxDecision>
   /** Which products only some companies see, or a company sees only (productAccess.ts). */
   access?: AccessRule[]
+  /** What buyers saved to order again (savedLists.ts), asked a price for (quotes.ts) and order on a schedule (repeatOrders.ts). */
+  lists?: SavedList[]
+  quotes?: Quote[]
+  repeats?: RepeatOrder[]
+  /** The store's own fields (ownFields.ts), and what its companies have in them, by company and field. */
+  fields?: OwnField[]
+  own?: Record<string, Record<string, string>>
+  /** Orders that came by email (emailOrder.ts), and the draft each became. */
+  inbox?: InboxOrder[]
 }
+export interface InboxOrder { email: EmailedOrder; draftId?: number; setAside?: true }
 
 export function emptyRecords(): CompanyRecords {
   return { locations: [], terms: {}, admins: {}, users: [], invoices: [], history: [] }
@@ -65,7 +84,8 @@ export function emptyRecords(): CompanyRecords {
  * (`seeded`): the orders are made again on every start, and their price was once another.
  */
 export function atSamplePrices(kept: CompanyRecords, seeded: CompanyRecords): CompanyRecords {
-  return { ...kept, tax: kept.tax ?? seeded.tax, access: kept.access ?? seeded.access, invoices: kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })) }
+  return { ...kept, tax: kept.tax ?? seeded.tax, access: kept.access ?? seeded.access, lists: kept.lists ?? seeded.lists, quotes: kept.quotes ?? seeded.quotes, repeats: kept.repeats ?? seeded.repeats,
+    fields: kept.fields ?? seeded.fields, own: kept.own ?? seeded.own, inbox: kept.inbox ?? seeded.inbox, invoices: kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })) }
 }
 
 export function companiesOn(channelId: string, apps: readonly TradeApplication[], records: CompanyRecords): Company[] {
@@ -181,4 +201,10 @@ export function isCompanyRecords(value: unknown): value is CompanyRecords {
     && Array.isArray(r.history) && r.history.every(e => e && strings(e.companyId, e.at, e.by, e.text))
     && (r.tax === undefined || areTaxDecisions(r.tax))
     && (r.access === undefined || isAccessRules(r.access))
+    && (r.lists === undefined || (Array.isArray(r.lists) && r.lists.every(l => l && strings(l.id, l.companyId, l.name, l.by) && isKeptLines(l.lines))))
+    && (r.quotes === undefined || isQuotes(r.quotes))
+    && (r.repeats === undefined || isRepeats(r.repeats))
+    && (r.fields === undefined || isOwnFields(r.fields))
+    && (r.own === undefined || (record(r.own) && Object.values(r.own).every(values => record(values) && strings(...Object.values(values)))))
+    && (r.inbox === undefined || (Array.isArray(r.inbox) && r.inbox.every(one => one && record(one.email) && strings(one.email.id, one.email.body))))
 }

@@ -4,6 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
+import { fieldProblems, keptValues } from '@/b2b/ownFields'
+import { quoteStanding } from '@/b2b/quotes'
+import { localDateKey } from '@/maropay/model'
+import { useTradeDeskStore } from '@/stores/useTradeDesk'
+import StorefrontOwnFields from './StorefrontOwnFields.vue'
 import { taxAdded, taxAmount, taxLabel } from '@/b2b/tax'
 import { add, sum } from '@/maropay/money'
 import type { CheckoutAddress, CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
@@ -185,7 +190,18 @@ function soldBy({ productId, variantId, qty, price, plan }: Pick<CheckoutLineIte
   return now && (plan ? planPriceOf(now.price, terms!.currency, plan) : now.price) === price ? { priceList: linePriceList(now, usual!) } : {}
 }
 
-const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : unbuyable.value ? [] : buyNow.value
+/** A quote ordered at its price (`?quote=Q-1002`): only while it stands, and only for the company it was made for. */
+const desk = useTradeDeskStore()
+const quote = computed(() => {
+  const now = storefront.trade.buyer.value
+  const one = now && query('quote') ? desk.quotesOf(now).find(({ number }) => number === query('quote')) : undefined
+  return one && (one.status === 'Ordered' || quoteStanding(one, localDateKey(Date.now())) === 'Sent') ? one : undefined
+})
+
+const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : query('quote') ? (quote.value?.lines ?? []).map((line) => ({
+      product: line.name, sku: line.sku, qty: line.qty, price: line.offer ?? line.price, productId: line.productId,
+      ...(line.variantId !== undefined ? { variantId: line.variantId, variantTitle: line.option ?? '' } : {}),
+    })) : unbuyable.value ? [] : buyNow.value
   ? [{
       product: buyNow.value.product.name,
       sku: buyNow.value.variant?.sku || buyNow.value.product.sku,
@@ -225,7 +241,8 @@ const subtotal = computed(() => sum(shownLines.value.map((l) => lineTotal(l, cur
 // ── Discount code ────────────────────────────────────────────────────
 // A campaign's code lowers this order: the total, the pay button and what is
 // charged. Each covered line carries the code, so the order in the admin shows it.
-const code = useStorefrontDiscount(() => lineItems.value, () => subtotal.value)
+// A quote's price is the price: no code goes on top of it.
+const code = useStorefrontDiscount(() => (query('quote') ? [] : lineItems.value), () => subtotal.value)
 /** What the goods come to after the code: what a trade minimum is measured against. */
 const goods = computed(() => code.payable.value)
 /** The store's tax on the goods, or that this company buys without it. An order that is placed keeps its own. */
@@ -361,6 +378,10 @@ const buyer = computed<TradeBuyer | undefined>(() => (preview.value
   ? (previewAccount.value && sampleTradeApp.value ? tradeAccounts.buyerFor(channelId.value, sampleTradeApp.value.applicant.email) : undefined)
   : storefront.trade.buyer.value))
 const poNumber = ref('')
+/** What the store asks for on a business order beside the PO number (src/b2b/ownFields.ts). */
+const ownFields = computed(() => (buyer.value ? desk.fieldsFor(channelId.value, 'order', true) : []))
+const own = ref<Record<string, string>>({})
+const ownProblems = computed(() => fieldProblems(ownFields.value, own.value))
 /** The PO number field: always for an approved trade buyer, and for everyone where the merchant asks for one. */
 const poShown = computed(() => !!buyer.value || settings.value.options.purchaseOrder.visible)
 function fillFromBuyer(app: TradeBuyer | undefined): void {
@@ -483,7 +504,7 @@ const fromBook = (a: SavedAddress): CheckoutAddress => ({
 /** The countries the store delivers to, and the buyer's own when their application names another. */
 const countries = computed(() => (profile.countries.includes(address.country) ? profile.countries : [...profile.countries, address.country]))
 /** How much more a trade order needs before it reaches the store's minimum; null when it is there, or for any other shopper. */
-const shortfall = computed(() => (buyer.value && lineItems.value.length ? minOrderShortfall(goods.value, storefront.trade.settings.value.minOrder) : null))
+const shortfall = computed(() => (buyer.value && !quote.value && lineItems.value.length ? minOrderShortfall(goods.value, storefront.trade.settings.value.minOrder) : null))
 const shortText = computed(() => (shortfall.value
   ? `Trade orders start at ${formatMoney(minOrderAmount(storefront.trade.settings.value.minOrder, currency.value)!)}. Add ${formatMoney(shortfall.value)} more to check out.`
   : ''))
@@ -533,6 +554,7 @@ const errors = computed<Record<string, string>>(() => {
     e.instructions = 'Tell us how to deliver your order.'
   }
   if (settings.value.payment.terms === 'required' && !termsAgreed.value) e.terms = 'Tick the box to agree to the terms and conditions.'
+  for (const [id, why] of Object.entries(ownProblems.value)) e[`own.${id}`] = why
   if (recurring.value.length && !consent.value) e.consent = 'Tick the box to agree to the repeat charges.'
   return e
 })
@@ -746,6 +768,7 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     ...(buyer.value ? { trade: true as const, companyId: buyer.value.companyId } : {}),
     ...(poShown.value && poNumber.value.trim() ? { poNumber: poNumber.value } : {}),
     ...(tax.value ? { tax: tax.value } : {}),
+    own: [...(quote.value ? [{ label: 'Quote', value: quote.value.number, buyer: true }] : []), ...keptValues(ownFields.value, own.value)],
     shipping: shippingCost.value,
     shippingMethod: chosenDelivery.value.name,
     ...(delivery.value === 'ship' ? { deliveryNote: deliveryNote(settings.value, signature.value, deliveryInstructions.value, viaExpress.value) } : {}),
@@ -808,7 +831,8 @@ watch(sheet, async (now, before) => {
 watch(done, async (isDone, wasDone) => {
   if (!isDone) return
   kept.clear()
-  if (!buyNow.value) cart.clear(channelId.value)
+  if (quote.value) { if (session.value?.order) desk.orderedQuote(quote.value, session.value.order.id) }
+  else if (!buyNow.value) cart.clear(channelId.value)
   // The address the order went to moves to the top of the buyer's Recent addresses.
   if (wasDone === false && bookOwner.value && delivery.value === 'ship' && shipToSaved.value) {
     addressBooks.markUsed(channelId.value, bookOwner.value, profile.countries, shipToSaved.value.id)
@@ -1169,6 +1193,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                   <label for="sf-co-po">PO number (optional)</label>
                   <input id="sf-co-po" v-model="poNumber" class="sf-input" maxlength="40" autocomplete="off" aria-describedby="sf-co-po-note">
                   <span id="sf-co-po-note" class="sf-co__hint sf-muted">Your own purchase order number. It goes on the order.</span>
+                  <div v-if="ownFields.length" class="mt-4 d-flex flex-column ga-4"><StorefrontOwnFields v-model="own" :fields="ownFields" :problems="attempted ? ownProblems : {}" id-prefix="sf-co-own" /></div>
                 </div>
                 <div v-else class="sf-field" data-co-part="instructions">
                   <label for="sf-co-notes">Delivery instructions{{ settings.options.instructions.required ? '' : ' (optional)' }}</label>
@@ -1333,7 +1358,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
           <p v-else-if="tax?.exempt" class="sf-co__code-note sf-muted">Your company buys without tax<template v-if="tax.exempt.number">, by certificate <span class="text-no-wrap">{{ tax.exempt.number }}</span></template>.</p>
           <p v-else-if="storefront.trade.taxChecking.value" class="sf-co__code-note sf-muted">We are checking your tax certificate. Until then we add tax.</p>
           <StorefrontDiscountCode
-            v-if="settings.summary.discountCode && (code.offered.value || code.applied.value)"
+            v-if="settings.summary.discountCode && !quote && (code.offered.value || code.applied.value)"
             v-model:typed="code.typed.value"
             id-prefix="sf-co"
             class="sf-co__code"

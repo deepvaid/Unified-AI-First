@@ -262,6 +262,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       ...(session.poNumber ? { poNumber: session.poNumber } : {}),
       ...(session.placedBy ? { placedBy: session.placedBy } : {}),
       ...(session.tax ? { tax: session.tax } : {}),
+      ...(session.own ? { own: session.own } : {}),
       ...(session.deliveryNote ? { notes: session.deliveryNote } : {}),
       timeline: [
         { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : session.placedBy ? `${session.placedBy} placed the order for ${session.customer.name}` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },

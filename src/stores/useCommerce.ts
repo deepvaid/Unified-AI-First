@@ -32,6 +32,7 @@ import { isUnpaid } from '@/b2b/invoices'
 import type { LinePriceList } from '@/b2b/pricing'
 import type { PayBy, PriceSet } from '@/b2b/staffOrder'
 import type { TaxLine } from '@/b2b/tax'
+import type { OwnValue } from '@/b2b/ownFields'
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { joinList } from '@/maropay/readiness'
@@ -643,6 +644,8 @@ export interface Order {
   placedBy?: string
   /** Tax added at the store's checkout, as it was then; or that the company bought without it. */
   tax?: TaxLine
+  /** The store's own fields, as they were filled in. */
+  own?: OwnValue[]
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -689,6 +692,8 @@ export interface CheckoutOrderInput {
   placedBy?: string
   /** Tax inside `total`, or that the company bought without it. */
   tax?: TaxLine
+  /** The store's own fields, as they were filled in. */
+  own?: OwnValue[]
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -2202,6 +2207,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.poNumber ? { poNumber: input.poNumber } : {}),
       ...(input.placedBy ? { placedBy: input.placedBy } : {}),
       ...(input.tax ? { tax: input.tax } : {}),
+      ...(input.own ? { own: input.own } : {}),
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)

@@ -1,0 +1,236 @@
+/* The pages a business buyer works in: lists, quotes, repeat orders. In the theme's own text, dividers and controls;
+   P4-8 — out of system on purpose: see StorefrontLayout.vue. */
+.sfb {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 0;
+}
+
+.sfb__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+.sfb .sf-page-title {
+  margin: 0;
+  font-weight: var(--sf-heading-weight, 700);
+  text-align: start;
+  text-transform: var(--sf-heading-case, none);
+}
+
+.sfb__sub {
+  margin: 4px 0 0;
+}
+
+.sfb__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sfb__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sfb__card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--sf-divider, #e3e3e0);
+  border-radius: var(--sf-radius, 8px);
+  background: var(--sf-bg, #fff);
+  color: var(--sf-text, #1a1a1a);
+}
+
+.sfb__what {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sfb__name {
+  color: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.sfb__name:hover,
+.sfb__link:hover {
+  text-decoration: underline;
+}
+
+.sfb__fact {
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 14px;
+}
+
+.sfb__mark {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--sf-surface, #f3f3f0);
+  color: var(--sf-text, #1a1a1a);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sfb__mark.is-due {
+  background: #fdf0cd;
+  color: #5c4300;
+}
+
+.sfb__link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sfb__link:focus-visible,
+.sfb__name:focus-visible {
+  outline: 2px solid var(--sf-focus, #2563eb);
+  outline-offset: 2px;
+}
+
+.sfb__scroll {
+  overflow-x: auto;
+}
+
+.sfb__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.sfb__table th,
+.sfb__table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--sf-divider, #e3e3e0);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.sfb__table thead th {
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sfb__table .is-num {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.sfb__table input {
+  width: 84px;
+}
+
+.sfb__table s {
+  display: block;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+}
+
+.sfb__sums {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  margin: 20px 0 0 auto;
+}
+
+.sfb__sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.sfb__sums dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sfb__sums .is-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--sf-divider, #e3e3e0);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sfb__note {
+  margin: 20px 0;
+  padding: 14px 16px;
+  border-radius: var(--sf-radius, 8px);
+  background: var(--sf-surface, #f7f7f5);
+  color: var(--sf-text, #1a1a1a);
+}
+
+.sfb__note p {
+  margin: 0;
+}
+
+.sfb__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 28px 24px;
+  border-radius: var(--sf-radius, 8px);
+  background: var(--sf-surface, #f7f7f5);
+  color: var(--sf-text, #1a1a1a);
+}
+
+.sfb__empty p {
+  margin: 0;
+}
+
+.sfb__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+
+.sfb__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .sfb {
+    padding: 24px 16px 0;
+  }
+
+  .sfb__table th,
+  .sfb__table td {
+    padding: 12px 8px;
+  }
+}
