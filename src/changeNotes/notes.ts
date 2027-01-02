@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'app-partners-keep-first-million',
+    date: '2027-01-02',
+    title: 'App partners keep everything up to $1 million',
+    body: 'Maropost keeps nothing of the first $1 million stores pay for a partner’s apps, then 10%, the same at every tier. Earnings, tiers, the agreement and Maropost’s own reports all work with it. Brindle Softworks is a partner that is past the million.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminApps', query: { tab: 'sales' } },
+  },
+  {
+    id: 'agencies-and-advisors-apart',
+    date: '2027-01-02',
+    title: 'Agencies and Trusted Advisors each have a funnel',
+    body: 'Maropost’s Overview shows three: apps, customers from agencies, and customers from Trusted Advisors, each with what they earn. Customer submissions can show only one of the two.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminHome' },
+  },
+  {
+    id: 'app-store-top-apps',
+    date: '2027-01-02',
+    title: 'The app store names the top apps, also in your country',
+    body: 'It opens with the three most used apps, and then the ones stores in your country use most. Choose another country to see what changes.',
+    area: 'Platform',
+    to: { name: 'PartnerAppStore' },
+  },
+  {
     id: 'partner-money-pages',
     date: '2027-01-02',
     title: 'Referrals and Earnings say what each customer and app brings',

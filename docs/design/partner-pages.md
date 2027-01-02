@@ -35,17 +35,19 @@ only other strong colour, and it is small.
 
 ## 4. Type
 
-Inter, as everywhere. A page title is `display.sm` (32), the featured app and the agency part 24, a group's title 20,
+Inter, as everywhere. A page title is `display.sm` (32), the agency part 24, a group's title 20,
 an agency's name in the list 18, an app's name 16, all semibold. What an app or an agency says of itself is 16, for reading;
 the rest is 14 and 13. Weight and space make the order, not size.
 
 ## 5. Surfaces and motion
 
 - A picture has the card radius and no frame. Its words stand under it on the page, without a box: fewer lines, more air.
-- One card on the page: the feature on the front; on an app's or an agency's page the price and the way to get it, which stays
+- One card on the page: the country's top apps on the front; on an app's or an agency's page the price and the way to get it, which stays
   in view while the reviews are read. A list of agencies has none.
 - An app's page and an agency's are one layout (`src/components/partners/_listing.scss`): head, pictures, words beside the card.
 - A picture stands above its words. On a phone only the first group and a short result keep it; the rest are a logo and words.
+- The three most used apps stand on top of the front. Where one comes back under its goal it shows what the merchant sees of it, so no picture is
+  there twice. The country's top apps are names without pictures: a list to compare.
 - Only whole rows on the front: a group never ends in a single app beside a hole.
 - Nothing plays by itself. On hover the name is underlined, as a link is.
 
@@ -54,7 +56,7 @@ the rest is 14 and 13. Weight and space make the order, not size.
 The portal is a tool: the frame, the white cards and the tables stay as they are, and a picture is there only where it says
 what something is about.
 
-- **Home.** One thing to do first stands by itself, words beside the app it is about, as the app store's front shows one app. That picture is never cut.
+- **Home.** One thing to do first stands by itself, words beside the app it is about. That picture is never cut.
   It quotes what was asked word for word, and its button is the page's one main button. The rest is a list below. What stores
   say stands beside it, each with a close-up of what that store sells.
 - **My apps.** A table, because apps are compared. Each row starts with the app at work, small, and its logo on the corner that
