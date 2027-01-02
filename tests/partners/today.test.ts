@@ -392,7 +392,7 @@ test('help answers from the partner’s own figures', () => {
   assert.match(said('What tier am I?').text, /Premier, tier 3 of 4/)
   assert.match(said('How do I come first in the directory?').text, /Highest tier first[\s\S]*After a search: best match first/)
   assert.doesNotMatch(said('Am I listed in the directory?').text, /Highest tier/)
-  assert.match(said('what share does maropost keep').text, /At Premier you earn 20%[\s\S]*You keep 85%[\s\S]*a proposal/)
+  assert.match(said('what share does maropost keep').text, /At Premier you earn 20%[\s\S]*You keep all of the first \$1 million[\s\S]*90% after that/)
   assert.match(said('What should I do next?').text, /Fitline Sizes needs changes/)
   assert.match(said('where do I sign', 'dovetide').text, /waits for your signature/)
 })
@@ -416,9 +416,10 @@ test('an applicant never gets the ID of a partner that is there, whose name can 
 })
 
 test('the help chat says no more than the pages do', () => {
-  const tier = (own?: { share: number }) => helpAnswer('What does the next tier give me?', { ...context('quillmark'), own }).text
-  assert.match(tier(), /Your part of app sales: 90%/)
-  assert.doesNotMatch(tier({ share: 0.12 }), /Your part of app sales/, 'no tier changes what it agreed on for itself')
+  const tier = (id: string, own?: { commission: number; months: null }) => helpAnswer('What does the next tier give me?', { ...context(id), own }).text
+  assert.doesNotMatch(tier('quillmark'), /Your part of app sales/, 'it is the same at every tier')
+  assert.match(tier('fennimoor'), /Commission on customers you bring: 20%/)
+  assert.doesNotMatch(tier('fennimoor', { commission: 0.15, months: null }), /Commission on customers/, 'no tier changes what it agreed on for itself')
   const waited = { ...seedRecord('quillmark', TODAY), paused: [{ from: '2000-01-01', until: localDateKey(TODAY) }] }
   assert.match(helpAnswer('When is my next payout?', { ...context('quillmark'), record: waited, statements: statementsFor(waited, TODAY, () => termsOf(company('quillmark'))) }).text, /for 1\d months/, 'what waited goes out on one day')
   const away = suspend(seedRecord('quillmark', TODAY), { why: 'It copied orders.', fix: 'Delete them.', stops: true, urgent: false }, localDateKey(TODAY))

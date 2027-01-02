@@ -6,7 +6,7 @@ import { saidOfUs } from '../../src/partners/activity.ts'
 import { listedAgencies, placeOf } from '../../src/partners/directory.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
 import { firstSteps, firstThing, needsReply, partnerTasks } from '../../src/partners/tasks.ts'
-import { addsMoney, addsProposed, changesAt, missingText, pathsTo, tierAbove } from '../../src/partners/tiers.ts'
+import { addsMoney, changesAt, missingText, pathsTo, tierAbove } from '../../src/partners/tiers.ts'
 
 const TODAY = new Date(2026, 11, 31, 10)
 const company = (id: string) => ALL_PARTNERS.find((one) => one.id === id)!
@@ -67,7 +67,6 @@ test('an app with nothing left to change asks to be sent back; a theme says what
 
 test('the next tier says it pays the same only where it does', () => {
   const adds = (id: string) => changesAt(company(id), tierAbove(company(id).tier)!)
-  assert.ok(addsMoney(adds('dovetide')) && addsProposed(adds('dovetide')), 'also for one that has sold nothing yet')
-  assert.ok(addsMoney(adds('fennimoor')) && !addsProposed(adds('fennimoor')))
-  assert.ok(!addsMoney(adds('pennant-rye')))
+  assert.ok(addsMoney(adds('fennimoor')) && addsMoney(adds('cobble-quay')), 'also for one that has earned nothing yet')
+  for (const id of ['dovetide', 'oxbow', 'pennant-rye']) assert.ok(!addsMoney(adds(id)), id)
 })

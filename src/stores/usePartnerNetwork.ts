@@ -11,7 +11,7 @@ import type { PartnerApp } from '@/partners/apps'
 import type { Terms } from '@/partners/rates'
 import { termsOf, tierInMonth } from '@/partners/rates'
 import { appLater } from '@/partners/apps'
-import { monthsAfter } from '@/partners/earnings'
+import { monthsAfter, soldBy } from '@/partners/earnings'
 import type { AgencyEntry } from '@/partners/directory'
 import type { MadeApp } from '@/partners/maropost'
 import type { PartnerCompany } from '@/partners/model'
@@ -63,7 +63,9 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
     const months = monthsAfter(book.value.changedIn?.[id] ?? today(), today())
     // One kept from before the sample apps had pictures: a drawing that has none in its place is no longer there.
     const apps = record.apps.map((app) => appLater({ ...app, look: withLogo(app.id, app.look), pictures: app.pictures.filter((picture) => pictureOf(app, picture)) }, months))
-    return [id, { ...record, apps, themes: record.themes.map(withPicture), earlier: seeds.get(id)?.earlier }]
+    // What its apps sold in the months they no longer know is still sold.
+    const soldEarlier = (record.soldEarlier ?? seeds.get(id)?.soldEarlier ?? 0) + soldBy({ apps: record.apps }, Math.max(0, 12 - months))
+    return [id, { ...record, apps, themes: record.themes.map(withPicture), earlier: seeds.get(id)?.earlier, soldEarlier }]
   })))
   const recordOf = (id: string): CompanyRecord => changed.value.get(id) ?? seeds.get(id) ?? applicantRecord(joined.value.find((one) => one.id === id)!)
 

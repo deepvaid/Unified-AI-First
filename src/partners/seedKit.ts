@@ -19,6 +19,8 @@ export interface CompanyWork {
   referrals: Referral[]
   /** The customers it brought before this portal; absent when there are none. */
   earlier?: Earlier
+  /** What stores paid for its apps before the last 12 months; absent when that was nothing. */
+  soldEarlier?: number
 }
 
 /** Its own company, and what it builds in. */

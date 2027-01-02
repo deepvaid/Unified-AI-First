@@ -212,7 +212,7 @@ export function seedApprovals(today: Date): Approval[] {
     },
     {
       // Of one whose portal can be opened, to play it to the end: it signs these, and not the standard ones.
-      id: 'a6', what: 'terms', companyId: 'dovetide', appId: '', terms: { share: 0.15 }, by: 'odile', on: ago(1), stops: false, urgent: false, why: 'It builds for Maropost only, and its first app is ready this spring.', fix: '',
+      id: 'a6', what: 'terms', companyId: 'dovetide', appId: '', terms: { share: 0.05 }, by: 'odile', on: ago(1), stops: false, urgent: false, why: 'It builds for Maropost only, and its first app is ready this spring.', fix: '',
     },
     {
       id: 'a3', what: 'freeze', companyId: 'ternbridge', appId: '1030', by: 'odile', on: ago(2), stops: true, urgent: true,

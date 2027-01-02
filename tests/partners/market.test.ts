@@ -4,11 +4,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppQuery } from '../../src/partners/appStore.ts'
 import { STORE_GOALS, bareAddress, closestApps, everyApp, findApps, inAppStore, storeFront } from '../../src/partners/appStore.ts'
-import { APP_CATEGORIES } from '../../src/partners/apps.ts'
+import { APP_CATEGORIES, storesAt } from '../../src/partners/apps.ts'
 import { DIRECTORY_FILTERS, TIER_NOTE, agencySorts } from '../../src/partners/directory.ts'
 import { PARTNER_TIERS } from '../../src/partners/model.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
 import { listBehind, mailToAgency, searchBehind } from '../../src/partners/visitor.ts'
+import type { StoreCountry } from '../../src/partners/where.ts'
+import { STORE_COUNTRIES, countryOf, storesIn, topAppsIn } from '../../src/partners/where.ts'
 
 const TODAY = new Date(2026, 11, 31, 10)
 const made = ALL_PARTNERS.flatMap((company) => seedRecord(company.id, TODAY).apps.map((app) => ({ app, company })))
@@ -37,13 +39,34 @@ test('the closest apps keep to the filters, and to the chosen order when they ar
   assert.deepEqual(closest('stock levels').slice(0, 2), ['Bundlewright', 'Stocktide Forecast'], 'most used first')
 })
 
-test('the front of the store has every live app once, the most used one first', () => {
-  const { most, goals } = storeFront(made)
-  assert.equal(most?.app.name, 'Starling Reviews')
-  const shown = [most, ...goals.flatMap((goal) => goal.apps)].map((one) => one?.app.id)
+test('the front of the store leads with the three most used apps, and has every live app under one goal', () => {
+  const { top, goals } = storeFront(made)
+  assert.deepEqual(top.map(({ app }) => app.name), ['Starling Reviews', 'Punchcard Club', 'Parcelwatch Tracking'])
+  const shown = goals.flatMap((goal) => goal.apps).map(({ app }) => app.id)
   assert.deepEqual([...shown].sort(), inAppStore(made).map(({ app }) => app.id).sort())
   assert.deepEqual(STORE_GOALS.flatMap((goal) => goal.categories).sort(), [...APP_CATEGORIES].sort(), 'every category is in one goal')
-  assert.deepEqual(storeFront([]), { most: undefined, goals: [] })
+  assert.deepEqual(storeFront([]), { top: [], goals: [] })
+})
+
+test('each country has top apps of its own, never with more stores than the app has', () => {
+  const names = (country: StoreCountry) => topAppsIn(made, country).map(({ app }) => app.name)
+  assert.deepEqual(names('Spain').slice(0, 2), ['Parcelwatch Tracking', 'Slotwise Delivery'])
+  assert.equal(names('New Zealand')[0], 'Ledgerline Sync')
+  assert.ok(!names('Spain').includes('Ledgerline Sync'), 'nobody there has it')
+  for (const country of STORE_COUNTRIES) {
+    const top = topAppsIn(made, country)
+    assert.ok(top.length >= 5 && top.every((one, index) => one.stores > 0 && one.stores <= (top[index - 1]?.stores ?? Infinity)), country)
+  }
+  for (const { app } of inAppStore(made)) {
+    const there = STORE_COUNTRIES.reduce((total, country) => total + storesIn(app, country), 0)
+    assert.ok(there > 0 && there <= storesAt(app), app.name)
+  }
+  assert.deepEqual(topAppsIn([], 'Spain'), [])
+})
+
+test('the browser’s time zone says which country comes first', () => {
+  assert.deepEqual(['Europe/Madrid', 'Atlantic/Canary', 'America/Toronto', 'Australia/Perth', 'Asia/Kolkata', 'America/New_York', 'Asia/Tokyo', ''].map(countryOf),
+    ['Spain', 'Spain', 'Canada', 'Australia', 'India', 'United States', 'United States', 'United States'])
 })
 
 test('what a shop owner knows is asked first, and a search changes the name of the first order', () => {

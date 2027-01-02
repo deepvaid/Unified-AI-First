@@ -90,8 +90,8 @@ test('a partner’s own terms count from the month it accepts them, and leave th
   const signed = signAgreement(offered, 'Nadia Marchetti', '2027-02-03')
   assert.deepEqual(['2027-01', '2027-02', '2028-07'].map((month) => ownTermsIn(signed, month)), [null, { commission: 0.25 }, { commission: 0.25 }])
   const own = ownTermsIn(signed, '2027-02')
-  assert.deepEqual(termsOf(quillmark, own), { commission: 0.25, months: null, share: 0.15 })
-  assert.deepEqual(termsOf({ ...quillmark, tier: 'Platinum' }, own), { commission: 0.25, months: null, share: 0.1 }, 'what is not in them follows the tier')
+  assert.deepEqual(termsOf(quillmark, own), { commission: 0.25, months: null, share: 0.1 })
+  assert.deepEqual(termsOf({ ...quillmark, tier: 'Select' }, { share: 0.05 }), { commission: 0.05, months: 12, share: 0.05 }, 'what is not in them follows the tier')
   const month = (key: string) => statementsFor(first(), new Date(2027, 1, 20), (at) => termsOf(quillmark, ownTermsIn(signed, at))).find((one) => one.month.key === key)!
   const standard = (key: string) => statementsFor(first(), new Date(2027, 1, 20), () => termsOf(quillmark)).find((one) => one.month.key === key)!
   assert.equal(month('2027-01').commission, standard('2027-01').commission, 'earlier months never change')

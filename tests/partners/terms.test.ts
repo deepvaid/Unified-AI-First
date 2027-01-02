@@ -14,7 +14,7 @@ const texts = (rows: { label: string; text: string; note?: string }[]) => rows.m
 test('the agreement says what a partner earns now, and whose terms they are', () => {
   assert.deepEqual(texts(termsNow(partner('quillmark'), null, '')), [
     ['Commission', '20% as long as they stay', 'Of what each customer you bring pays a month. Standard at Premier.'],
-    ['Your part of app sales', '85%', 'Standard at Premier. A proposal, not decided yet.'],
+    ['Your part of app sales', 'All of the first $1 million, then 90%', 'Counted once, over all your apps and all years. The same at every tier.'],
   ])
   assert.deepEqual(texts(termsNow(partner('hearthside'), { commission: 0.15, months: null }, '2026-10-06')), [
     ['Commission', '15% as long as they stay', 'Your own terms since October 2026. Plus has 10% as long as they stay.'],
@@ -28,9 +28,9 @@ test('new terms say what they replace, and from when they count', () => {
 })
 
 test('only what changes is in them, and with half of it changed nothing is said about tiers', () => {
-  const half = termsOffered(partner('quillmark'), { share: 0.1 }, null, TODAY, false)
-  assert.deepEqual(texts(half.rows), [['Your part of app sales', '90%', 'Now 85%']])
-  const first = termsOffered(partner('quillmark'), { share: 0.1 }, null, TODAY, true)
+  const half = termsOffered(partner('quillmark'), { share: 0.05 }, null, TODAY, false)
+  assert.deepEqual(texts(half.rows), [['Your part of app sales', 'All of the first $1 million, then 95%', 'Now all of the first $1 million, then 90%']])
+  const first = termsOffered(partner('quillmark'), { share: 0.05 }, null, TODAY, true)
   assert.deepEqual(first.rows.map((row) => row.label), ['Commission', 'Your part of app sales'], 'who signs for the first time reads all of it')
   assert.equal(first.counts, 'These terms count from the month you sign, January 2027.')
 })
@@ -38,7 +38,7 @@ test('only what changes is in them, and with half of it changed nothing is said 
 test('back to the standard terms says so the same way', () => {
   const { rows, counts } = termsOffered(partner('hearthside'), null, { commission: 0.15, months: null }, TODAY, false)
   assert.deepEqual(texts(rows), [['Commission', '10% as long as they stay', 'Now 15% as long as they stay']])
-  assert.equal(counts, 'These terms count from the month you sign, January 2027, and change with your tier. Earlier months do not change.')
+  assert.equal(counts, 'These terms count from the month you sign, January 2027, and your commission changes with your tier. Earlier months do not change.')
 })
 
 test('a Trusted Advisor’s standard terms do not promise to grow with the tier', () => {
@@ -47,7 +47,7 @@ test('a Trusted Advisor’s standard terms do not promise to grow with the tier'
 
 test('beside the tiers, its own terms take the place of the rows they replace', () => {
   assert.deepEqual(ownBenefits(partner('hearthside'), { commission: 0.15, months: null }), { 'Commission on customers you bring': '15% as long as they stay, at every tier' })
-  assert.deepEqual(ownBenefits(partner('hollowmere'), { share: 0.12 }), { 'Your part of app sales': '88%, at every tier' })
+  assert.deepEqual(ownBenefits(partner('hollowmere'), { share: 0.05 }), { 'Your part of app sales': 'All of the first $1 million, then 95%, at every tier' })
   assert.deepEqual(ownBenefits(partner('quillmark'), null), {})
 })
 

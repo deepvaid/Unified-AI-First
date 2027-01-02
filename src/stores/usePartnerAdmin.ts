@@ -214,13 +214,15 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
     const own = network.companyById(companyId) ? network.ownIn(companyId) : null
     return { company, own, terms: termsOf(company, own), tier: company.tier }
   }
-  /** What last month would have come to with other terms, and what it came to; null when it earned nothing. */
+  /** What last month would have come to with other terms, and what it came to; null when it earned nothing, or the same. */
   function lastMonthWith(companyId: string, own: OwnTerms | null): { month: string; would: number; now: number } | null {
     if (!network.companyById(companyId)) return null
     const now = termsNow(companyId)
     const month = monthsTo(network.now, 2)[0]!
     const earned = (terms: OwnTerms | null) => statementFor(month, network.recordOf(companyId), network.now, termsOf(now.company, terms)).total
-    return earned(now.own) ? { month: month.label.split(' ')[0]!, would: earned(own), now: earned(now.own) } : null
+    const [would, was] = [earned(own), earned(now.own)]
+    // Our share starts above the first million: below it, another one changes nothing yet.
+    return was && would !== was ? { month: month.label.split(' ')[0]!, would, now: was } : null
   }
   /** What became of the terms two people gave a partner: the day it signed them, or why it never will. */
   const signingOf = ({ companyId, version }: Approval) => (network.companyById(companyId) ? offerAfter(network.recordOf(companyId).agreement, version) : {})

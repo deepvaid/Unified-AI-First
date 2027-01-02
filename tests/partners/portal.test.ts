@@ -9,7 +9,7 @@ import {
   appLater, newApp, nextAppId, priceFrom, publishApp, sandboxKey, storesAt, submitApp, withdrawApp,
 } from '../../src/partners/apps.ts'
 import { APP_DRAWINGS, pictureSrc } from '../../src/partners/appArt.ts'
-import { EARLIER, commissionOf, earnedThisYear, monthsAfter, monthsTo, nextPayout, payoutDay, payoutMonths, sourcesOf, statementsFor } from '../../src/partners/earnings.ts'
+import { EARLIER, commissionOf, earnedThisYear, monthsAfter, monthsTo, nextPayout, payoutDay, payoutMonths, shareLine, soldBy, sourcesOf, statementsFor } from '../../src/partners/earnings.ts'
 import { saveDetails } from '../../src/partners/office.ts'
 import { termsOf } from '../../src/partners/rates.ts'
 import { ratingOf, ratingSplit, refersCustomers, sellsApps, siteHost, typesText, withReply } from '../../src/partners/model.ts'
@@ -141,10 +141,37 @@ test('earnings add up: a month is its lines, app sales less the share, and a com
   }
   const now = statements.at(-1)!
   assert.equal(now.sales, 118 * 19 + 41 * 49 + 96 * 9)
-  assert.ok(Math.abs(now.apps - now.sales * (1 - PREMIER.share)) < 0.02)
+  assert.deepEqual([now.apps, now.maropostShare], [now.sales, 0], 'its apps have not sold for a million yet')
   const monthly = work.referrals.filter(isCustomer).reduce((total, one) => total + one.monthly, 0) + work.earlier!.monthly
   assert.ok(Math.abs(now.commission - monthly * PREMIER.commission) < 0.02)
   assert.equal(earnedThisYear(statements, TODAY), cents(statements.reduce((total, one) => total + one.total, 0)))
+})
+
+test('Maropost keeps nothing of the first million stores pay for a partner’s apps, and its part of what comes after', () => {
+  const brindle = seedRecord('brindle', TODAY)
+  const terms = termsOf({ types: ['app'], tier: 'Platinum' })
+  const statements = statementsFor(brindle, TODAY, () => terms)
+  const sold = (ago: number) => soldBy(brindle, ago)
+  const reached = statements.find((one) => sold(one.month.ago) > 1_000_000)!
+  assert.ok(reached.month.ago > 0 && reached.month.ago < 11, 'in one of the months the page shows')
+  for (const one of statements) {
+    const line = shareLine(brindle, one.month.ago, terms)
+    if (one.month.ago > reached.month.ago) assert.deepEqual([one.maropostShare, line], [0, 'Under $1 million'])
+    if (one.month.ago < reached.month.ago) assert.deepEqual([line, Math.abs(one.maropostShare - one.sales * 0.1) < 0.02], ['10%', true])
+  }
+  assert.equal(shareLine(brindle, reached.month.ago, terms), '10% above $1 million')
+  assert.ok(Math.abs(reached.maropostShare - (sold(reached.month.ago) - 1_000_000) * 0.1) < 0.02)
+  // In that month every app gives the same part of what it sold.
+  const parts = reached.lines.map((line) => line.earned / line.sales!)
+  assert.ok(Math.abs(parts[0]! - parts[1]!) < 0.0001)
+  assert.ok(Math.abs(statements.reduce((total, one) => total + one.maropostShare, 0) - (sold(0) - 1_000_000) * 0.1) < 0.05)
+  assert.equal(soldBy({ apps: [] }), 0)
+  // What an app sold before the months it knows counts, too.
+  for (const { id } of ALL_PARTNERS) {
+    const record = seedRecord(id, TODAY)
+    const older = record.apps.some((app) => appSalesAt(app, 11) && app.events.some((event) => event.status === 'Live' && event.date < '2026-01-01'))
+    assert.equal(!!record.soldEarlier, older, id)
+  }
 })
 
 test('what a month came from is all of it, the most first, beside the month before', () => {
@@ -398,8 +425,10 @@ test('what an earlier version kept reads as it is said now', () => {
   kept.changed.larkfield.profile!.events[0]!.note = 'In the partner directory'
   const now = usableBook(JSON.parse(JSON.stringify(kept)))!
   const request = now.approvals!.find((one) => one.id === 'a6')!
-  assert.deepEqual([request.companyId, request.terms, request.on, now.approvals!.length], ['dovetide', { share: 0.15 }, '2026-12-31', kept.approvals.length], 'the sample request nobody could sign')
+  assert.deepEqual([request.companyId, request.terms, request.on, now.approvals!.length], ['dovetide', { share: 0.05 }, '2026-12-31', kept.approvals.length], 'the sample request nobody could sign')
   assert.equal(now.changed.larkfield!.profile!.events[0]!.note, 'In the agency directory')
   const decided = { ...kept, approvals: kept.approvals.map((one) => (one.id === 'a6' ? { ...one, answer: { as: 'Declined', by: 'you', on: '2027-01-02', note: 'No.' } } : one)) }
   assert.equal(usableBook(JSON.parse(JSON.stringify(decided)))!.approvals!.find((one) => one.id === 'a6')!.companyId, 'hollowmere', 'not one that somebody decided')
+  const fifteen = { ...newBook(), approvals: seedApprovals(TODAY).map((one) => (one.id === 'a6' ? { ...one, terms: { share: 0.15 } } : one)) }
+  assert.deepEqual(usableBook(JSON.parse(JSON.stringify(fifteen)))!.approvals!.find((one) => one.id === 'a6')!.terms, { share: 0.05 }, 'nor does it offer less than the standard')
 })

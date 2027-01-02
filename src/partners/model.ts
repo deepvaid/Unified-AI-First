@@ -45,6 +45,10 @@ export const sellsApps = (company: PartnerCompany): boolean => company.types.inc
 export const isAgency = (company: PartnerCompany): boolean => company.types.includes('agency')
 /** Agencies and Trusted Advisors send customers to Maropost, and earn a commission on them. */
 export const refersCustomers = (company: PartnerCompany): boolean => isAgency(company) || company.types.includes('advisor')
+/** An agency builds the store for the customer it brings, a Trusted Advisor only makes the introduction: they earn differently, so each has figures of its own (MEI-581). A company that is both counts as an agency, as in what it earns. */
+export type Sender = 'agency' | 'advisor'
+export const senderOf = (company: PartnerCompany): Sender => (isAgency(company) ? 'agency' : 'advisor')
+export const SENDERS: { key: Sender; label: string }[] = [{ key: 'agency', label: 'Agencies' }, { key: 'advisor', label: 'Trusted Advisors' }]
 
 /** A name as it stands in an address: "Cobble & Quay" is `cobble-quay`. */
 export const slugOf = (name: string): string => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
