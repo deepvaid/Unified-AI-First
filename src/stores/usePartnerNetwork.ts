@@ -38,7 +38,7 @@ export const usePartnerNetwork = defineStore('partnerNetwork', () => {
   const kept = slotAt(PORTAL_KEY, browserStorage(), (_value): _value is unknown => true)
   const slot: DemoSlot<PortalBook> = { ...kept, load: () => usableBook(kept.load()) }
   const book = ref(slot.load() ?? newBook())
-  const keeper = keepInBrowser(slot, () => book.value, (saved) => { book.value = saved ?? newBook() })
+  const keeper = keepInBrowser(slot, () => book.value, (saved) => { book.value = saved ?? newBook() }, 'This browser is full, or keeps nothing. What you change here will be gone after a reload.')
 
   const now = new Date()
   const today = () => localDateKey(new Date())

@@ -208,7 +208,7 @@ const decided = (profile: AgencyProfile, status: AgencyProfile['status'], date: 
 
 export const approveProfile = (profile: AgencyProfile, today: string): AgencyProfile =>
   profile.status === 'Pending approval'
-    ? { ...decided(profile, 'Published', today, profile.listed ? 'New version in the partner directory' : 'In the partner directory'), listed: { ...profile.fields }, listedOn: today, hidden: false, note: '' }
+    ? { ...decided(profile, 'Published', today, profile.listed ? 'New version in the agency directory' : 'In the agency directory'), listed: { ...profile.fields }, listedOn: today, hidden: false, note: '' }
     : profile
 
 export const askProfileChanges = (profile: AgencyProfile, note: string, today: string): AgencyProfile =>

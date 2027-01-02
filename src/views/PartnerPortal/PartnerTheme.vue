@@ -10,6 +10,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import PartnerThemeForm from '@/components/partners/PartnerThemeForm.vue'
+import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
 import { themeSteps } from '@/partners/steps'
@@ -26,6 +27,7 @@ const toast = useToast()
 const portal = usePartnerPortal()
 
 const theme = computed(() => portal.themeById(String(route.params.themeId)))
+if (!theme.value) setPageTitle('Theme not found')
 const last = computed(() => (theme.value ? newest(theme.value) : null))
 const steps = computed(() => (theme.value ? themeSteps(theme.value, calendarDay, 'partner', !!portal.suspended) : []))
 

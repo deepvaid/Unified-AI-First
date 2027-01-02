@@ -14,6 +14,7 @@ import { PARTNER_TIERS } from './model.ts'
 import type { TierChange } from './rates.ts'
 import type { CompanyRecord } from './seedKit.ts'
 import { PARTNER_COMPANIES } from './seeds.ts'
+import { seedApprovals } from './seedsOffice.ts'
 import { THEME_STATUSES } from './themes.ts'
 import type { ThemeStatus } from './themes.ts'
 import type { Installs } from './visitor.ts'
@@ -162,9 +163,24 @@ export const isPortalBook = (value: unknown): value is PortalBook =>
   && (value.read === undefined || (isObject(value.read) && Object.values(value.read).every(isTexts)))
   && (value.order === undefined || (isObject(value.order) && Object.values(value.order).every(isTexts)))
 
+/** What an earlier version of the prototype wrote, as this one says it. */
+function asNow(book: PortalBook): PortalBook {
+  const { changed, approvals } = book
+  // The sample request for new terms was for a partner whose portal cannot be opened, so nobody could sign them.
+  const old = approvals?.find((one) => one.id === 'a6' && one.companyId === 'hollowmere' && !one.answer)
+  const sample = old && !approvals!.some((one) => one.companyId === 'dovetide' && one.what === 'terms') ? seedApprovals(new Date()).find((one) => one.id === 'a6') : undefined
+  return {
+    ...book,
+    // The directory had two names.
+    changed: Object.fromEntries(Object.entries(changed).map(([id, record]) => [id, !record.profile ? record
+      : { ...record, profile: { ...record.profile, events: record.profile.events.map((event) => (event.note ? { ...event, note: event.note.replace('partner directory', 'agency directory') } : event)) } }])),
+    ...(approvals && { approvals: sample ? approvals.map((one) => (one === old ? { ...sample, on: one.on } : one)) : approvals }),
+  }
+}
+
 /** A kept book as it can be used. A record, a tier, an application or a request that does not fit is left out, and shows as it was at first; everything else somebody did stays. */
 export function usableBook(value: unknown): PortalBook | null {
-  if (isPortalBook(value)) return value
+  if (isPortalBook(value)) return asNow(value)
   if (!isObject(value) || !isObject(value.changed)) return null
   const fitting = (all: unknown, fits: (one: unknown) => boolean) => (isObject(all) ? Object.fromEntries(Object.entries(all).filter(([, one]) => fits(one))) : {})
   const those = (all: unknown, fits: (one: Loose) => boolean) => (Array.isArray(all) ? all.filter((one) => isObject(one) && fits(one)) : undefined)
@@ -174,5 +190,5 @@ export function usableBook(value: unknown): PortalBook | null {
   }
   // The partner that was open may be one that is not in.
   const first = { ...book, companyId: PARTNER_COMPANIES[0]!.id }
-  return isPortalBook(book) ? book : isPortalBook(first) ? first : null
+  return isPortalBook(book) ? asNow(book) : isPortalBook(first) ? asNow(first) : null
 }

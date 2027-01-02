@@ -82,6 +82,12 @@ useKeepClickedField()
   text-align: center;
 }
 
+/* What somebody called their company can be one long word. */
+.public-form__done > * {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
 .public-form__foot {
   margin: var(--mp-space-20) 0 0;
   color: var(--on-surface-muted);

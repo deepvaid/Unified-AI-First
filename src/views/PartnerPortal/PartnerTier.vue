@@ -23,6 +23,7 @@ const ready = computed(() => portal.tierPaths.some((path) => path.met))
 <template>
   <div class="d-flex flex-column gap-5">
     <MpPageHeader title="Your tier" :subtitle="`${company.name} is at ${company.tier}, tier ${PARTNER_TIERS.indexOf(company.tier) + 1} of ${PARTNER_TIERS.length}`" />
+    <MpAlert v-if="portal.suspended" live="off" title="You are suspended">Your tier stays as it is.{{ next ? ' You can reach the next one again once you are active.' : '' }}</MpAlert>
     <MpAlert live="off">{{ TIERS_NOTE }}</MpAlert>
 
     <v-card flat border rounded="lg" class="mp-card-inset">

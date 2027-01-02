@@ -19,6 +19,8 @@ export interface PartnerEvent {
 /** What its history says, to the partner and to Maropost alike. */
 export const SUSPENDED = 'Suspended by Maropost'
 export const ACTIVE = 'Active again'
+/** Terms of its own that it had not signed yet. */
+export const TERMS_BACK = 'New terms taken back'
 
 /** The record with one more line in its history. */
 export const noted = (record: CompanyRecord, note: string, today: string): CompanyRecord => ({ ...record, log: [{ date: today, note }, ...(record.log ?? [])] })
@@ -51,7 +53,7 @@ export const partnerNotFixed = (record: CompanyRecord, fix: string, today: strin
   (record.suspended?.told && fix.trim() ? { ...noted(record, NOT_FIXED, today), suspended: sentBack(record.suspended, fix) } : record)
 
 /** It went back to the partner once already. */
-export const isPartnerNotFixed = ({ suspended, log }: Pick<CompanyRecord, 'suspended' | 'log'>): boolean => !!suspended && log?.[0]?.note === NOT_FIXED
+export const isPartnerNotFixed = ({ suspended, log = [] }: Pick<CompanyRecord, 'suspended' | 'log'>): boolean => !!suspended && log.find(({ note }) => [SUSPENDED, TOLD, NOT_FIXED].includes(note))?.note === NOT_FIXED
 
 /* ── In words ── */
 

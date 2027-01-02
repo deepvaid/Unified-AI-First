@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import PartnerLeaveQuestion from './PartnerLeaveQuestion.vue'
 import type { PartnerReview } from '@/partners/model'
 import { VISITOR, reviewProblems } from '@/partners/visitor'
 
@@ -22,7 +23,7 @@ const over = ref(0)
 const text = ref('')
 const tried = ref(false)
 const problems = computed(() => (tried.value ? reviewProblems(rating.value, text.value) : {}))
-/** A click beside it does not cost what was written. */
+/** A click beside it does not cost what was written, nor does Back. */
 const typed = computed(() => rating.value !== (props.own?.rating ?? 0) || text.value !== (props.own?.text ?? ''))
 const name = useId()
 
@@ -60,6 +61,7 @@ function send() {
       <v-btn color="primary" variant="flat" class="text-none" @click="send">{{ own ? 'Save review' : 'Post review' }}</v-btn>
     </template>
   </MpDialog>
+  <PartnerLeaveQuestion :typed="model && typed" />
 </template>
 
 <style scoped>

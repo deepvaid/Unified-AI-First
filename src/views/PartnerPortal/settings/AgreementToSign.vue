@@ -71,7 +71,7 @@ function sign() {
     <a class="mp-link d-inline-flex align-center ga-1 text-body-2 mb-5" :href="PARTNER_TERMS" target="_blank" rel="noopener">Read the full agreement<v-icon icon="external-link" size="16" aria-hidden="true" /></a>
     <form class="agreement-form" @submit.prevent="sign">
       <v-text-field v-model="name" label="Your full name *" placeholder="Maya Osei" autocomplete="name" :error-messages="tried && !name.trim() ? 'Enter your name to sign.' : ''" />
-      <v-checkbox v-model="may" :label="`I have read the agreement and can sign it for ${portal.company.name}`" class="ms-n2" :error-messages="tried && !may ? 'Tick this to sign.' : ''" />
+      <v-checkbox v-model="may" :label="`I have read the agreement and can sign it for ${portal.company.name}`" class="agreement-tick" :error-messages="tried && !may ? 'Tick this to sign.' : ''" />
       <div class="d-flex flex-wrap gap-2">
         <v-btn type="submit" color="primary" variant="flat" :block="xs" class="text-none">Sign the agreement</v-btn>
         <v-btn v-if="offer && mayAsk" variant="text" :block="xs" class="text-none" @click="emit('ask')">Ask for something else</v-btn>
@@ -101,6 +101,15 @@ function sign() {
   display: flex;
   align-items: center;
   gap: var(--mp-space-8);
+}
+
+/* The box in line with the field, and its message too: a tick brings room of its own. */
+.agreement-tick {
+  margin-inline-start: calc(-1 * var(--mp-space-8));
+}
+
+.agreement-tick :deep(.v-input__details) {
+  padding-inline-start: var(--mp-space-8);
 }
 
 .agreement-form {

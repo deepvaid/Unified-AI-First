@@ -3,6 +3,7 @@
 // deciding: approve, ask for changes, or refuse (MEI-518). A listed one can be taken out and put back.
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useNewButton } from './useNewButton'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -11,7 +12,9 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerAgencyPage from '@/components/partners/PartnerAgencyPage.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
+import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
 import { profileChanges } from '@/partners/maropost'
 import { slugOf, typesText } from '@/partners/model'
@@ -27,6 +30,7 @@ const admin = usePartnerAdmin()
 
 const entry = computed(() => admin.profiles.find((one) => one.company.id === route.params.companyId))
 const company = computed(() => entry.value?.company)
+if (!company.value) setPageTitle('Agency not found')
 const partnerRoute = computed(() => ({ name: 'PartnerAdminPartner', params: { companyId: company.value?.id } }))
 const profile = computed(() => entry.value?.profile)
 const state = computed(() => (profile.value ? profileState(profile.value, calendarDay) : null))
@@ -38,7 +42,7 @@ const changes = computed(() => (profile.value && waiting.value ? profileChanges(
 /** What the agency has sent: a draft is its own until then. */
 const fields = computed(() => (profile.value?.status === 'Draft' ? profile.value.listed : profile.value?.fields))
 const line = computed(() => {
-  if (profile.value?.status === 'Draft') return !fields.value ? 'It has not sent a profile yet' : shown.value ? `In the partner directory. Last approved ${calendarDay(profile.value.listedOn)}` : 'Its page is out of the directory'
+  if (profile.value?.status === 'Draft') return !fields.value ? 'It has not sent a profile yet' : shown.value ? `In the agency directory. Last approved ${calendarDay(profile.value.listedOn)}` : 'Its page is out of the directory'
   if (listed.value && !shown.value && !waiting.value) return `Last approved ${calendarDay(profile.value!.listedOn)}`
   if (!waiting.value) return state.value?.line ?? ''
   if (!profile.value?.listed) return 'Its first version is waiting for you'
@@ -47,13 +51,15 @@ const line = computed(() => {
 
 /** After a decision made here: on to the next that waits. */
 const decided = ref(false)
+const { fresh, press } = useNewButton()
 const next = computed(() => admin.nextAfter('profiles', company.value?.id ?? ''))
 function approve() {
   if (!company.value) return
   admin.acceptProfile(company.value.id)
   decided.value = true
+  press()
   if (company.value.suspended) toast.success(`${company.value.name}’s profile is approved. It is in the directory once the partner is active again.`)
-  else toast.success(`${company.value.name} is in the partner directory.`, { action: { label: 'See it', onClick: () => void router.push({ name: 'PartnerAgency', params: { slug: slugOf(company.value!.name) } }) } })
+  else toast.success(`${company.value.name} is in the agency directory.`, { action: { label: 'See it', onClick: () => void router.push({ name: 'PartnerAgency', params: { slug: slugOf(company.value!.name) } }) } })
 }
 function show(on: boolean) {
   if (!company.value) return
@@ -96,8 +102,8 @@ function send() {
           <v-btn color="primary" variant="flat" prepend-icon="check" class="text-none" @click="approve">Approve</v-btn>
         </template>
         <v-btn v-else-if="profile.hidden && !company.suspended" variant="outlined" class="text-none" @click="show(true)">Put back in the directory</v-btn>
-        <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :to="{ name: 'PartnerAdminProfile', params: { companyId: next.id } }">Next: {{ next.name }}</v-btn>
-        <v-btn v-else-if="decided" variant="outlined" class="text-none" :to="{ name: 'PartnerAdminProfiles' }">Back to agency partners</v-btn>
+        <v-btn v-if="decided && next" color="primary" variant="flat" append-icon="arrow-right" class="text-none" :disabled="fresh" :to="{ name: 'PartnerAdminProfile', params: { companyId: next.id } }">Next: {{ next.name }}</v-btn>
+        <v-btn v-else-if="decided" variant="outlined" class="text-none" :disabled="fresh" :to="{ name: 'PartnerAdminProfiles' }">Back to agency partners</v-btn>
         <MpRowActionsMenu v-if="waiting || shown" ariaLabel="Profile actions" :itemLabel="company.name">
           <MpMenuItem v-if="shown" title="See it in the directory" icon="store" :to="{ name: 'PartnerAgency', params: { slug: slugOf(company.name) } }" />
           <MpMenuItem v-if="shown" title="Take out of the directory" icon="eye-off" @click="show(false)" />
@@ -121,7 +127,7 @@ function send() {
           <h2 class="mp-section-title mb-3">The partner</h2>
           <div class="d-flex align-center gap-3">
             <PartnerMark :look="company.look" size="sm" />
-            <div class="text-body-2">
+            <div class="text-body-2 min-width-0 pp-breaks">
               <RouterLink :to="partnerRoute" class="mp-link">{{ company.name }}</RouterLink>
               <div class="text-caption text-medium-emphasis">{{ typesText(company) }} since {{ company.since }}. Tier: {{ company.tier }}</div>
             </div>
@@ -159,6 +165,7 @@ function send() {
         <v-btn :color="asked === 'changes' ? 'primary' : 'error'" variant="flat" class="text-none" :disabled="!note.trim()" @click="send">{{ asked === 'changes' ? 'Send to the agency' : 'Refuse profile' }}</v-btn>
       </template>
     </MpDialog>
+    <PartnerLeaveQuestion :typed="open && !!note.trim()" />
   </div>
 </template>
 

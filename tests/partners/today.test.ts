@@ -14,7 +14,7 @@ import { appFunnel } from '../../src/partners/maropost.ts'
 import { NEW_ROUTES, PORTAL_HOME, PORTAL_ROUTE, TODAY_HOME, enterPortal, pageAt, pagesFor, partnerMenu } from '../../src/partners/menu.ts'
 import type { PartnerCompany } from '../../src/partners/model.ts'
 import {
-  agreementSigned, agreementToSign, areasFor, blankMember, detailsProblems, documentProblem, isLastAdmin, memberProblems, payoutGaps, roleOpens, roleProblems, rolesText, setPermission, signAgreement,
+  agreementSigned, agreementToSign, areasFor, blankMember, detailsProblems, documentProblem, isLastAdmin, memberProblems, offerTerms, payoutGaps, roleOpens, roleProblems, rolesText, setPermission, signAgreement,
 } from '../../src/partners/office.ts'
 import { LINK, blankLead, campaignProblem, leadProblems, leadToReferral, referralPath } from '../../src/partners/referrals.ts'
 import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
@@ -350,6 +350,38 @@ test('help says what a frozen app needs, also when the question does not name it
     assert.doesNotMatch(said(question).text, /froze/, 'none of this partner’s apps is frozen')
   }
   assert.equal(said('Can I talk to a person about my frozen app?', 'ternbridge').person, true)
+})
+
+test('help knows that a partner is suspended, whatever it is asked about', () => {
+  const away = suspend(seedRecord('quillmark', TODAY), { why: 'It copied orders.', fix: 'Delete the copies.', stops: true, urgent: false }, '2027-01-02')
+  const ask = (question: string, record = away) => helpAnswer(question, { ...context('quillmark'), record }).text
+  for (const question of ['Why do my apps not work?', 'How long does it take until we are active?', 'When are my apps back?', 'Our apps are gone from the store', 'why am I suspended']) {
+    assert.match(ask(question), /Maropost suspended Quillmark Labs[\s\S]*They have stopped for the stores[\s\S]*Fix it, then tell Maropost/, question)
+  }
+  for (const [question, wants] of [
+    ['Why is my payout stopped?', /^Your payouts wait while you are suspended/], ['When is my money back?', /^Your payouts wait/], ['Why does my referral link not work?', /^You cannot refer anybody while you are suspended/],
+    ['How many of our customers are active?', /^49 active customers/], ['How many customers are active?', /^49 active customers/], ['The sandbox key does not work', /sandbox key/],
+  ] as const) assert.match(ask(question), wants, question)
+  for (const question of ['How do I hand over a store?', 'Can I create a sandbox account?', 'how do I send a theme', 'How does an app get approved?']) assert.match(ask(question), /^You can .* again once you are active\./, question)
+  assert.match(ask('Are we in the directory?'), /^Merchants do not see you in the directory until you are active again\./)
+  assert.match(ask('How many active customers do we have?'), /active customers/, 'not about being active')
+  assert.match(ask('What is missing for my payout?'), /^Your payouts wait while you are suspended/)
+  for (const question of ['How do I hand over a store?', 'Are we in the directory?']) assert.doesNotMatch(said(question).text, /active/, question)
+})
+
+test('help speaks of a frozen app when one is to come back, and of the terms themselves', () => {
+  for (const question of ['When is my app back?', 'Why does my app not work?', 'How do I get my app back?', 'Is my app back yet?', 'Will my app come back?', 'How long until my app is back?', 'Why is my app offline?', 'Why is my app not in the app store?', 'Why isn’t my app live?']) {
+    assert.match(said(question, 'ternbridge').text, /Maropost froze Askwell Chat/, question)
+  }
+  for (const question of ['My referral link does not work', 'Why does my key not work?', 'When will I hear back about my payout?', 'When is my money back?', 'Our theme does not work', 'My sandbox account does not work', 'My webhook does not work', 'How do I send my app back with the changes?']) {
+    assert.doesNotMatch(said(question, 'ternbridge').text, /Maropost froze/, question)
+  }
+  const offered = seedRecord('pennant-rye', TODAY)
+  const record = { ...offered, agreement: offerTerms(offered.agreement, { commission: 0.15, months: null }, '2027-01-02') }
+  for (const question of ['What are my terms?', 'What changes with the new agreement?']) {
+    assert.match(helpAnswer(question, { ...context('pennant-rye'), record }).text, /Version 2 .* waits for your signature[\s\S]*Commission: 15% as long as they stay\. Now 10% for 12 months[\s\S]*from the month you sign, December 2026/, question)
+  }
+  assert.match(said('What are my terms?', 'pennant-rye').text, /agreement is signed[\s\S]*you earn 10%/)
 })
 
 test('help answers from the partner’s own figures', () => {

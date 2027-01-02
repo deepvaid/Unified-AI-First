@@ -19,7 +19,7 @@ import { termsOf } from '@/partners/rates'
 import type { Referral, ReferralStage } from '@/partners/referrals'
 import type { PortalPlace } from '@/partners/activity'
 import type { CompanyRecord } from '@/partners/seedKit'
-import { noted, partnerNotFixed, reactivate, suspend } from '@/partners/suspension'
+import { TERMS_BACK, noted, partnerNotFixed, reactivate, suspend } from '@/partners/suspension'
 import type { PartnerTheme } from '@/partners/themes'
 import { approveTheme, newest, sendThemeBack, startThemeReview } from '@/partners/themes'
 import { readyFor, reviewDays } from '@/partners/tiers'
@@ -55,11 +55,12 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
     return since ? [{ id, name, since }] : []
   }))
 
-  /** What waits for someone at Maropost, by page, the longest overdue first. */
+  /** What waits for someone at Maropost, by page, the longest overdue first: `every` one, and the ones who is at work can do something about (`waits`). */
   const queues = computed(() => {
-    const queue = (key: string, title: string, icon: string, to: PortalPlace, all: Parameters<typeof waitsOf>[0]) => {
-      const waits = waitsOf(all, today())
-      return { key, title, icon, to, waits, count: waits.length }
+    const queue = (key: string, title: string, icon: string, to: PortalPlace, all: Parameters<typeof waitsOf>[0], mine = (_id: string) => true) => {
+      const every = waitsOf(all, today())
+      const waits = every.filter(({ id }) => mine(id))
+      return { key, title, icon, to, every, waits, count: waits.length }
     }
     const withUs = ({ status }: { status: string }) => status === 'Submitted' || status === 'In review'
     return [
@@ -69,18 +70,19 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
       queue('themes', 'Themes to try', 'palette', { name: 'PartnerAdminThemes' }, network.themes.filter(({ theme }) => withUs(theme)).map(({ theme, company }) => ({ id: theme.id, name: theme.name, since: newest(theme).sent, most: reviewDays(company.tier) }))),
       queue('profiles', 'Profiles to read', 'store', { name: 'PartnerAdminProfiles' }, network.agencies.filter(({ profile }) => profile.status === 'Pending approval').map(({ company, profile }) => ({ id: company.id, name: company.name, since: sentOn(profile) ?? today() }))),
       queue('submissions', 'Customers to call', 'handshake', { name: 'PartnerAdminSubmissions', query: { tab: 'new' } }, network.referrals.filter(({ referral }) => referral.stage === 'Submitted').map(({ referral }) => ({ id: referral.id, name: referral.company, since: referral.dates.Submitted ?? today() }))),
-      // What could not wait is late from the second day on.
-      queue('approvals', 'Requests to approve', 'check-check', { name: 'PartnerAdminApprovals' }, requests.value.filter(({ one }) => !one.answer).map(({ one, app, company }) => ({ id: one.id, name: (app ?? company).name, since: one.on, ...(one.urgent && { most: 2 }) }))),
+      // What could not wait is late from the second day on. Nobody approves what they asked for.
+      queue('approvals', 'Requests to approve', 'check-check', { name: 'PartnerAdminApprovals' }, requests.value.filter(({ one }) => !one.answer).map(({ one, app, company }) => ({ id: one.id, name: (app ?? company).name, since: one.on, ...(one.urgent && { most: 2 }) })),
+        (id) => mayAnswer(requests.value.find(({ one }) => one.id === id)!.one, acting.value)),
     ]
   })
-  const waitsAt = (page: string) => queues.value.find((queue) => queue.key === page)!.waits
-  /** `Late, 9 days`, or nothing when one is on time. */
+  const queueOf = (page: string) => queues.value.find((queue) => queue.key === page)!
+  /** `Late, waiting 9 days`, or nothing when one is on time. The days are since it came, not since it was due. */
   function lateText(page: string, id: string): string {
-    const wait = waitsAt(page).find((one) => one.id === id)
-    return wait?.late ? `Late, ${daysText(wait.days)}` : ''
+    const wait = queueOf(page).every.find((one) => one.id === id)
+    return wait?.late ? `Late, waiting ${daysText(wait.days)}` : ''
   }
   /** The next to work on, after this one. */
-  const nextAfter = (page: string, id: string) => waitsAt(page).find((one) => one.id !== id)
+  const nextAfter = (page: string, id: string) => queueOf(page).waits.find((one) => one.id !== id)
   /** Partners that have what the next tier takes: a person decides. */
   const toRaise = computed(() => network.companies.filter((company) => !company.suspended).flatMap((company) => {
     const tier = readyFor(company, network.recordOf(company.id))
@@ -199,8 +201,13 @@ export const usePartnerAdmin = defineStore('partnerAdmin', () => {
     else network.setApplications(network.applications.map((one) => (one.id === companyId ? { ...one, status: 'Approved', note: note.trim(), answered: today(), answeredBy: acting.value, ownTerms: null } : one)))
     return true
   }
-  /** Terms it has not signed yet are taken back. One person is enough here, too: nothing has changed so far. */
-  const takeTermsBack = (companyId: string) => network.change(companyId, { agreement: takeOfferBack(network.recordOf(companyId).agreement, today()) })
+  /** Terms it has not signed yet are taken back, and it reads that. One person is enough here, too: nothing has changed so far. False when it signed them meanwhile. */
+  function takeTermsBack(companyId: string): boolean {
+    const record = network.recordOf(companyId)
+    if (!newTerms(record.agreement)) return false
+    network.change(companyId, { ...noted(record, TERMS_BACK, today()), agreement: takeOfferBack(record.agreement, today()) })
+    return true
+  }
   /** The terms of a partner now: what it earns, which part of it is its own, and at which tier. A company that applied starts at the first. */
   function termsNow(companyId: string) {
     const company = partnerOf(companyId)!

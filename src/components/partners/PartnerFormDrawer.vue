@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
-import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import PartnerLeaveQuestion from './PartnerLeaveQuestion.vue'
 
 // A form of the partner portal in a drawer, or a record with something to answer. The menu and the top bar stay in reach beside it, so what is typed is never
 // lost without a question: not by Escape, the X or a click beside it, and not by going to another page or partner.
@@ -28,7 +28,6 @@ function cancel() {
   if (dirty.value) asking.value = true
   else open.value = false
 }
-const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, { beforeUnload: true, anyChange: true })
 </script>
 
 <template>
@@ -38,5 +37,5 @@ const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLab
     <template v-if="$slots.footer" #footer><slot name="footer" :cancel="cancel" /></template>
   </MpDrawerWrapper>
   <MpConfirmDialog v-model="asking" title="Discard what you typed?" message="The form closes, and nothing is saved." confirm-label="Discard" cancel-label="Keep editing" danger @confirm="open = false" />
-  <MpConfirmDialog v-model="confirmLeave" :title="leaveTitle" :message="leaveMessage" :confirm-label="leaveConfirmLabel" cancel-label="Keep editing" danger @confirm="discardAndLeave" />
+  <PartnerLeaveQuestion :typed="dirty" />
 </template>

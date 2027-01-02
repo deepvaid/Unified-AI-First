@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import { useToast } from '@/composables/useToast'
 import { TOO_LATE } from '@/partners/approvals'
 import type { PartnerCompany } from '@/partners/model'
@@ -46,6 +47,11 @@ watch(open, (on) => {
 const LASTS = [{ title: '12 months', value: 12 }, { title: 'As long as they stay', value: 0 }]
 const refers = computed(() => refersCustomers(props.company))
 const makes = computed(() => sellsApps(props.company))
+/** One decimal is kept, so the field shows that before it is sent. */
+function tidy(key: 'commission' | 'share') {
+  const value = Number(form.value[key])
+  if (Number.isFinite(value) && form.value[key] !== null && String(form.value[key]) !== '') form.value[key] = Math.round(value * 10) / 10
+}
 const isPercent = (value: unknown) => value !== '' && value !== null && Number(value) >= 0 && Number(value) <= 100
 const part = (value: number) => Math.round(Number(value) * 10) / 1000
 const wanted = computed(() => ownPart({ commission: part(form.value.commission), months: form.value.months || null, share: part(form.value.share) }, props.company))
@@ -66,6 +72,8 @@ const problems = computed(() => (tried.value ? {
 const figures = computed(() => (filled.value && !same.value ? admin.lastMonthWith(props.company.id, wanted.value) : null))
 
 const wish = computed(() => admin.wishOf(props.company.id))
+/** Something was written or changed that would be lost. */
+const typed = computed(() => open.value && (!!why.value.trim() || !same.value))
 
 function ask() {
   tried.value = true
@@ -78,15 +86,15 @@ function ask() {
 </script>
 
 <template>
-  <MpDialog v-model="open" :persistent="!!why.trim() || !same" :title="`Terms for ${company.name}`" subtitle="A second person approves them, then the partner signs them">
+  <MpDialog v-model="open" :persistent="typed" :title="`Terms for ${company.name}`" subtitle="A second person approves them, then the partner signs them">
     <p v-if="offer" class="text-body-2 mb-0">Version {{ offer.version }} is not signed yet. What you change here takes its place.</p>
     <dl v-if="wish" class="mp-label-value" :class="{ 'mp-label-value--inline': !xs }"><div><dt>It would like</dt><dd>{{ wish.text }}</dd></div></dl>
     <MpFormGrid :cols="2">
       <template v-if="refers">
-        <v-text-field v-model="form.commission" type="number" min="0" max="100" step="0.5" suffix="%" label="Commission *" :hint="`Standard at ${company.tier}: ${percent(standard.commission)}`" persistent-hint :error-messages="problems.commission" />
+        <v-text-field v-model="form.commission" type="number" min="0" max="100" step="0.5" suffix="%" label="Commission *" :hint="`Standard at ${company.tier}: ${percent(standard.commission)}`" persistent-hint :error-messages="problems.commission" @blur="tidy('commission')" />
         <v-select v-model="form.months" :items="LASTS" label="For how long? *" :hint="`Standard at ${company.tier}: ${standard.months ? `${standard.months} months` : 'as long as they stay'}`" persistent-hint />
       </template>
-      <v-text-field v-if="makes" v-model="form.share" type="number" min="0" max="100" step="0.5" suffix="%" label="Our share of app sales *" :hint="`Standard at ${company.tier}: ${percent(standard.share)}, a proposal`" persistent-hint :error-messages="problems.share" />
+      <v-text-field v-if="makes" v-model="form.share" type="number" min="0" max="100" step="0.5" suffix="%" label="Our share of app sales *" :hint="`Standard at ${company.tier}: ${percent(standard.share)}, a proposal`" persistent-hint :error-messages="problems.share" @blur="tidy('share')" />
     </MpFormGrid>
     <p v-if="problems.same" class="terms-same mb-0" role="alert">{{ problems.same }}</p>
     <v-btn v-if="!filled || wanted" variant="text" color="primary" size="small" class="text-none align-self-start ms-n2" @click="form = inForm(standard)">Use the standard terms</v-btn>
@@ -100,6 +108,7 @@ function ask() {
       <v-btn color="primary" variant="flat" class="text-none" @click="ask">Ask for approval</v-btn>
     </template>
   </MpDialog>
+  <PartnerLeaveQuestion :typed="typed" />
 </template>
 
 <style scoped>

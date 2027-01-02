@@ -108,7 +108,9 @@ const SAID: Record<PartnerStep['state'], string> = { done: 'done', current: 'now
 }
 
 .partner-steps__title {
+  min-width: 0;
   font-weight: var(--mp-fontWeight-medium);
+  overflow-wrap: break-word;
 }
 
 .is-todo .partner-steps__title {
@@ -121,5 +123,6 @@ const SAID: Record<PartnerStep['state'], string> = { done: 'done', current: 'now
   margin: 0;
   color: var(--on-surface-muted);
   font-size: var(--mp-fontSize-13);
+  overflow-wrap: break-word;
 }
 </style>

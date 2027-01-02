@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import PublicForm from './PublicForm.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import { slugOf } from '@/partners/model'
 import { COMPANY_SIZES, LINK, blankLead, leadProblems, leadToReferral, nextReferralId, sameCustomer } from '@/partners/referrals'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -27,6 +28,8 @@ const form = ref(blankLead())
 const tried = ref(false)
 const problems = computed(() => (tried.value ? leadProblems(form.value) : {}))
 const done = ref<{ title: string; text: string } | null>(null)
+/** Something is in the form that would be lost. */
+const typed = computed(() => !done.value && JSON.stringify(form.value) !== JSON.stringify(blankLead()))
 function send() {
   tried.value = true
   if (Object.keys(problems.value).length) return
@@ -57,5 +60,6 @@ function send() {
       </MpFormGrid>
       <v-btn type="submit" color="primary" variant="flat" size="large" block class="text-none mt-6">Send</v-btn>
     </form>
+    <PartnerLeaveQuestion :typed="typed" />
   </PublicForm>
 </template>
