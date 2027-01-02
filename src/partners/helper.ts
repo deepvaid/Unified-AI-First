@@ -7,7 +7,7 @@ import { frozenMeans } from './approvals.ts'
 import type { PartnerApp } from './apps.ts'
 import { agentChecks, installsText, listingGaps, storesText, storesWith } from './apps.ts'
 import type { Statement } from './earnings.ts'
-import { commissionOf, dueOf, earnedThisYear, nextPayout, sumOf } from './earnings.ts'
+import { commissionOf, dueOf, earnedThisYear, nextPayout, payoutMonths, sumOf } from './earnings.ts'
 import type { OwnTerms } from './rates.ts'
 import { ratesNote, termsOf } from './rates.ts'
 import { checkState } from './maropost.ts'
@@ -190,8 +190,7 @@ const TOPICS: Topic[] = [
       const missing = payoutGaps(record.details)
       const next = nextPayout(statements)
       const links = [missing.length ? place('Complete your details', 'PartnerSettings') : place('Open Earnings', 'PartnerEarnings')]
-      // Months that waited go out on one day.
-      const months = statements.filter((one) => one.total > 0 && one.paidOn === next?.paidOn)
+      const months = payoutMonths(statements)
       const when = next ? `Your next payout is ${money(sumOf(months, 'total'))} on ${day(next.paidOn)}, for ${months.length > 1 ? `${months.length} months` : next.month.label}. It takes about three days to reach your bank.` : 'There is nothing to pay out yet. A month is paid out on the 15th of the next one.'
       return { text: missing.length ? `${when}\nMaropost cannot pay you yet. Still missing: ${missing.join(', ')}.` : when, links }
     },

@@ -6,7 +6,8 @@ import { existsSync } from 'node:fs'
 import type { ListedAgency } from '../../src/partners/directory.ts'
 import { listedAgencies, workToShow } from '../../src/partners/directory.ts'
 import { appPictures, shopPicture, storePicture, withLogo, withPicture, workPicture } from '../../src/partners/pictures.ts'
-import { ALL_PARTNERS, seedRecord } from '../../src/partners/seeds.ts'
+import { isCustomer } from '../../src/partners/referrals.ts'
+import { ALL_PARTNERS, PARTNER_COMPANIES, seedRecord } from '../../src/partners/seeds.ts'
 import { blankTheme, newTheme } from '../../src/partners/themes.ts'
 
 const records = ALL_PARTNERS.map((company) => ({ company, ...seedRecord(company.id, new Date(2026, 11, 31, 10)) }))
@@ -75,13 +76,17 @@ test('every sample theme shows its home page and a mark of its own; one somebody
   assert.equal(withPicture(before).picture, themes[0]!.picture, 'a record a browser kept from before')
 })
 
+test('a customer of a partner one can open shows what its shop sells', () => {
+  const customers = PARTNER_COMPANIES.flatMap(({ id }) => seedRecord(id, new Date(2026, 11, 31)).referrals.filter(isCustomer))
+  assert.ok(customers.length >= 8)
+  for (const { company } of customers) there(shopPicture(company))
+})
+
 test('every partner has a logo', () => {
   for (const { company } of records) there(company.look.logo)
 })
 
-test('a shop that has a picture has its file', () => {
+test('every shop that left a review has a picture', () => {
   const shops = new Set(records.flatMap(({ apps: made, profile }) => [...made.flatMap((app) => app.reviews), ...(profile?.reviews ?? [])]).map((review) => review.store))
-  const pictured = [...shops].filter(shopPicture)
-  pictured.forEach((store) => there(shopPicture(store)))
-  assert.deepEqual([...shops].filter((store) => !shopPicture(store)), ['Old Mill Hardware'], 'the one that shows its first letter')
+  for (const store of shops) there(shopPicture(store))
 })

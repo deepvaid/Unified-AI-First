@@ -58,7 +58,7 @@ const change = (value: number, before: number): Pick<Figure, 'trend' | 'trendPos
   return { trend: `${percent > 0 ? '+' : '−'}${Math.abs(percent)}% on ${last.value.month.label.split(' ')[0]}`, trendPositive: percent > 0 }
 }
 
-const payout = usePayoutFigure(true)
+const payout = usePayoutFigure()
 const customers = computed(() => portal.referrals.filter(isCustomer).length)
 const earned = computed((): Figure[] => {
   const month = now.value.month.label

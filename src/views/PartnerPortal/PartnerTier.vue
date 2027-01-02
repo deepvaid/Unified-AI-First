@@ -42,9 +42,9 @@ const place = computed(() => {
     <MpPageHeader title="Your tier" :subtitle="`${company.name} is at ${company.tier}, tier ${PARTNER_TIERS.indexOf(company.tier) + 1} of ${PARTNER_TIERS.length}`" />
     <MpAlert v-if="portal.suspended" live="off" title="You are suspended">Your tier stays as it is.{{ next ? ' You can reach the next one again once you are active.' : '' }}</MpAlert>
 
-    <section class="tier-now" aria-labelledby="tier-now">
+    <section class="pp-lead tier-now" aria-labelledby="tier-now">
       <PartnerTierSteps :tier="company.tier" />
-      <div class="tier-now__words">
+      <div class="pp-lead__words">
         <h2 id="tier-now">{{ portal.tierStanding }}</h2>
         <p>Maropost sets your tier by hand. {{ TIER_RULE }}{{ portal.ownTerms ? ' Your own terms stay the same at every tier.' : '' }}</p>
         <v-btn v-if="act" color="primary" :to="act.to">{{ act.label }}</v-btn>
@@ -124,35 +124,10 @@ const place = computed(() => {
 
 /* Where it stands, and the one thing to do about it. */
 .tier-now {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mp-space-28) var(--mp-space-48);
   margin-top: calc(-1 * var(--mp-space-16));
-  padding: var(--mp-space-28) var(--mp-space-32);
-  border: 1px solid var(--border-default);
-  border-radius: var(--mp-component-card-radius);
-  background: var(--surface-primary);
-  color: var(--on-surface);
 
   > :first-child {
     grid-column: 1 / -1;
-  }
-}
-
-.tier-now__words {
-  h2 {
-    margin: 0;
-    font-size: var(--mp-fontSize-24);
-    font-weight: var(--mp-fontWeight-semibold);
-    letter-spacing: var(--mp-letterSpacing-tight);
-    line-height: 1.25;
-    text-wrap: balance;
-  }
-
-  p {
-    margin: var(--mp-space-10) 0 var(--mp-space-20);
-    color: var(--on-surface-muted);
-    text-wrap: pretty;
   }
 }
 
@@ -232,11 +207,6 @@ const place = computed(() => {
 }
 
 @container (max-width: 760px) {
-  .tier-now {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--mp-space-20);
-  }
-
   .tier-adds {
     grid-template-columns: minmax(0, 1fr);
 

@@ -23,8 +23,8 @@ the nine-dot icon, top right. Links from when they shared one address still work
 | My apps, App | `/partners/apps` | New | Every app with its ID, status and what is next; listing with a live preview, keys and store data, review progress, stores and reviews; why one is frozen, and what has to change |
 | Themes, Theme | `/partners/themes` | Redrawn | Send in a ZIP file, follow the review, put it in the theme store, send a new version |
 | Agency profile | `/partners/profile` | New | Write, preview, send for approval, answer reviews; what a project costs and the stores built |
-| Referrals | `/partners/referrals` | Redrawn | Refer a customer, share a link, a link for each campaign, how far each customer got and what it earns |
-| Earnings | `/partners/earnings` | New | App revenue and commission by month, statements and payouts |
+| Referrals | `/partners/referrals` | Redrawn | What the partner's customers bring it a month, its link and one for each campaign, and every customer it sent: how far it got, since when, and what it brings |
+| Earnings | `/partners/earnings` | New | The next payout, its day and the bank account it goes to; which apps and customers earned this month's money, with the change on the month before; every month with its statement |
 | Your tier | `/partners/tier`, from the tier in the top bar and on Home | New | What the next tier still takes, what it adds and is worth this month, where merchants see the agency now, and all four side by side: what each takes, then what it gives |
 | Merchant accounts | `/partners/merchants` | New | Work in the account a merchant already has: ask with its account number and access code, see what the merchant gave, choose who comes ([how it works](merchant-access.md)) |
 | Sandbox accounts | `/partners/accounts` | Redrawn | Create accounts to build in, hand a finished one over to its merchant |

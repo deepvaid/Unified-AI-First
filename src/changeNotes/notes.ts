@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'partner-money-pages',
+    date: '2027-01-02',
+    title: 'Referrals and Earnings say what each customer and app brings',
+    body: 'In the partner portal, Referrals opens with what your customers bring you a month, beside your link, and shows how far each one has got. Earnings opens with the next payout, its day and the bank account it goes to, then shows which apps and customers earn this month’s money, with the change on the month before.',
+    area: 'Platform',
+    to: { name: 'PartnerEarnings' },
+  },
+  {
     id: 'partner-home-first-thing',
     date: '2027-01-02',
     title: 'The partner portal says what to do first',

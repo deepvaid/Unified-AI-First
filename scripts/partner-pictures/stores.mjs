@@ -83,6 +83,7 @@ export const FACES = {
   'ashgrove-interiors': ['ashgrove', 74, 68, 250], 'bristlecone-bikes': ['bristlecone', 68, 62, 210], 'birkdal-ceramics': ['birkdal', 66, 62, 260], 'savons-mirevoix': ['savons', 58, 66, 330],
   'biscuits-armelou': ['armelou', 68, 46, 290], 'fenwick-moor': ['fenwick', 34, 60, 260], 'kiln-lane-pottery': ['kiln', 66, 71, 330], 'wattle-wren': ['wattle', 50, 44, 280],
   'marigold-lane-sarees': ['marigold', 38, 56, 290], 'beacon-hill-stationers': ['beacon', 52, 60, 270], 'harbour-lane-books': ['harbour', 22, 64, 290], 'pine-paddle-outfitters': ['pine', 68, 68, 230], 'copper-kettle-kitchen': ['copper', 50, 69, 340],
+  'juniper-row-florist': ['juniper', 50, 56, 230], 'old-mill-hardware': ['oldmill', 68, 66, 300], 'marrow-thyme-deli': ['marrow', 42, 56, 270], 'little-orchard-cider': ['orchard', 62, 62, 260], 'granite-peak-supply': ['granite', 46, 62, 230],
 }
 
 // Each partner's logo: one plain shape on its own colour.
