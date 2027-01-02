@@ -9,7 +9,7 @@ import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { sumOf } from '@/partners/earnings'
 import { percent } from '@/partners/rates'
-import { salesByApp } from '@/partners/reports'
+import { payText, salesByApp } from '@/partners/reports'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { downloadCsv } from '@/utils/exportCsv'
@@ -49,6 +49,7 @@ function download() {
     { title: 'Partner', value: 'partner' },
     { title: 'Tier', value: 'tier' },
     { title: 'Stores', value: 'stores' },
+    { title: 'Stores that pay', value: 'paying' },
     { title: 'Stores paid', value: (row) => row.sales.toFixed(2) },
     { title: 'Share rate', value: 'rate' },
     { title: 'Our share', value: (row) => row.share.toFixed(2) },
@@ -81,7 +82,10 @@ defineExpose({ download, count: computed(() => shown.value.length) })
           </div>
         </div>
       </template>
-      <template #item.stores="{ item }"><span class="pp-number">{{ item.stores.toLocaleString('en-US') }}</span></template>
+      <template #item.stores="{ item }">
+        <span class="pp-number">{{ item.stores.toLocaleString('en-US') }}</span>
+        <div v-if="item.paying < item.stores" class="text-caption text-medium-emphasis">{{ payText(item.paying) }}</div>
+      </template>
       <template #item.sales="{ item }"><span class="pp-number">{{ formatCurrencyCents(item.sales) }}</span></template>
       <template #item.share="{ item }">
         <span class="pp-number">{{ formatCurrencyCents(item.share) }}</span>

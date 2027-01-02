@@ -116,8 +116,9 @@ const hasIllustration = computed(
 }
 
 .mp-empty-state__description {
-  max-width: var(--mp-component-state-measure);
+  max-width: min(100%, var(--mp-component-state-measure));
   line-height: 1.5;
+  overflow-wrap: break-word;
 }
 
 .mp-empty-state__action {

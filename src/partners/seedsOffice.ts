@@ -211,12 +211,13 @@ export function seedApprovals(today: Date): Approval[] {
       fix: 'Keep each store’s messages apart, and tell us how you checked it.',
     },
     {
+      // Of one whose portal can be opened, to play it to the end: it signs these, and not the standard ones.
+      id: 'a6', what: 'terms', companyId: 'dovetide', appId: '', terms: { share: 0.15 }, by: 'odile', on: ago(1), stops: false, urgent: false, why: 'It builds for Maropost only, and its first app is ready this spring.', fix: '',
+    },
+    {
       id: 'a3', what: 'freeze', companyId: 'ternbridge', appId: '1030', by: 'odile', on: ago(2), stops: true, urgent: true,
       why: 'The chat showed a shopper somebody else’s orders. One store told us.',
       fix: 'Show an order only to the shopper who placed it.',
-    },
-    {
-      id: 'a6', what: 'terms', companyId: 'hollowmere', appId: '', terms: { share: 0.12 }, by: 'odile', on: ago(2), stops: false, urgent: false, why: 'It builds a third app for us this spring.', fix: '',
     },
     {
       id: 'a5', what: 'suspend', companyId: 'stonecrop', appId: '', by: 'ansel', on: ago(12), stops: false, urgent: false,

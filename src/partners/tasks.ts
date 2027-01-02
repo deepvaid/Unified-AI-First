@@ -124,7 +124,7 @@ export function appNext(app: PartnerApp, suspended = false): string {
     case 'In review': return 'A person is testing it'
     case 'Changes requested': return asked ? `${things(asked, 'change')} to make` : suspended ? 'Send it back once you are active again' : 'Ready to send back'
     case 'Approved': return suspended ? 'Put it live once you are active again' : 'Put it live when you like'
-    case 'Live': return unanswered ? `${things(unanswered, 'review')} to answer` : 'Nothing to do'
+    case 'Live': return unanswered ? `${things(unanswered, 'review')} to answer` : suspended ? 'Back once you are active again' : 'Nothing to do'
     case 'Frozen': return app.frozen?.told ? 'Maropost checks your fix' : 'Fix it, then tell Maropost'
   }
 }

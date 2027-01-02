@@ -18,8 +18,9 @@ import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import PartnerTierSteps from '@/components/partners/PartnerTierSteps.vue'
 import { useToast } from '@/composables/useToast'
 import type { PortalPlace } from '@/partners/activity'
+import { TOO_LATE } from '@/partners/approvals'
 import { installsText, storesWith } from '@/partners/apps'
-import { dueOf } from '@/partners/earnings'
+import { dueFor, dueOf } from '@/partners/earnings'
 import { ratesNote } from '@/partners/rates'
 import { refersCustomers, sellsApps, typesText } from '@/partners/model'
 import { isCustomer, isOpen } from '@/partners/referrals'
@@ -90,7 +91,8 @@ const place = (to: PortalPlace) => { const { path, query } = router.resolve(to);
 /** What happened that is not a task beside it already. The bell has everything. */
 const latest = computed(() => {
   const tasks = new Set(portal.tasks.map((task) => place(task.to)))
-  return portal.activity.filter((news) => !tasks.has(place(news.to))).slice(0, 4)
+  // Terms that were taken back are news, also where another version waits on the same page.
+  return portal.activity.filter((news) => news.id.startsWith('offer-') || !tasks.has(place(news.to))).slice(0, 4)
 })
 /** The first step still to do has the button. */
 const nextStep = computed(() => portal.steps.find((step) => !step.done))
@@ -103,7 +105,8 @@ const held = computed(() => {
   const { on, stops, told } = suspended
   const record = network.recordOf(company.value.id)
   const due = dueOf(portal.statements, true)
-  const earns = !stops || !!portal.customers
+  // Its apps earn nothing while they are stopped: of a partner that is both, the commission goes on.
+  const earns = !stops ? ' You go on earning meanwhile.' : portal.customers ? ' Your commission goes on meanwhile.' : ''
   return {
     ...(told
       ? { tone: 'info' as const, title: 'Maropost is checking your fix', text: `You told us on ${calendarDay(told.on)}. You stay suspended until we are done.` }
@@ -116,14 +119,14 @@ const held = computed(() => {
     apps: portal.todayOnly ? '' : yourApps(record),
     payouts: portal.todayOnly || !portal.statements.some((one) => one.total)
       ? ''
-      : `${due ? `${formatCurrency(due)} waits, and goes out on the first payout day after you are active again.` : 'They wait until you are active again.'}${earns ? ' You go on earning meanwhile.' : ''}`,
+      : `${due ? `${formatCurrency(due)} ${dueFor(portal.statements, true)} waits, and goes out on the first payout day after you are active again.` : 'They wait until you are active again.'}${earns}`,
     steps: partnerSteps(suspended, calendarDay),
   }
 })
 const telling = ref(false)
 function tell(note: string) {
-  portal.sayFixed(note)
-  toast.success('Sent to Maropost.')
+  if (portal.sayFixed(note)) toast.success('Sent to Maropost.')
+  else toast.warning(TOO_LATE)
 }
 </script>
 

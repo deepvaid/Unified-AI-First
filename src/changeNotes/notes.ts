@@ -30,6 +30,21 @@ export const CHANGE_NOTES: ChangeNote[] = [
     area: 'Platform',
   },
   {
+    id: 'partner-live-check',
+    date: '2027-01-02',
+    title: 'Partner portal: what its first day live showed',
+    body: 'Search fits a phone, a double click decides nothing twice, and Back asks before something typed is lost. Sales says how many stores pay, and a suspended partner reads the same on every page and in the help chat. “Terms for Dovetide Apps” can be played to the signature.',
+    area: 'Platform',
+    to: { name: 'PartnerAdminApprovals' },
+  },
+  {
+    id: 'text-areas-grow',
+    date: '2027-01-02',
+    title: 'Text boxes grow with what you type',
+    body: 'Notes, descriptions and messages showed their first lines only, and cut longer text through. The box now gets taller as you write, everywhere in the app.',
+    area: 'Platform',
+  },
+  {
     id: 'dashboard-widget-cases',
     date: '2027-01-02',
     title: 'More widgets, and more to do with each one',

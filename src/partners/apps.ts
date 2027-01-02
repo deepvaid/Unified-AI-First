@@ -238,7 +238,7 @@ export function agentChecks(app: PartnerApp): AgentCheck[] {
   return [
     { id: 'listing', label: 'The listing is complete', detail: `All ${LISTING_PARTS} parts are filled in.`, result: 'passed' },
     { id: 'links', label: 'Links and support contact are given', detail: `Support goes to ${app.supportEmail.trim()}.`, result: 'passed' },
-    { id: 'price', label: 'The price is clear', detail: app.plans.map((plan) => `${plan.name} ${priceText(plan.price)}`).join(', ') + '.', result: 'passed' },
+    { id: 'price', label: 'The price is clear', detail: app.plans.map(planText).join(', ') + '.', result: 'passed' },
     edits.length
       ? { id: 'edit', label: 'It changes store data', detail: `It can edit: ${edits.join(', ').toLowerCase()}. A person tests this in a sandbox store.`, result: 'person' }
       : { id: 'edit', label: 'It only views store data', detail: 'Nothing in a store can be changed by it.', result: 'passed' },
@@ -251,6 +251,9 @@ export function agentChecks(app: PartnerApp): AgentCheck[] {
 /** "$19 a month", "Free". */
 export const priceText = (price: number): string => (price ? `$${price} a month` : 'Free')
 
+/** "Pro $12 a month". A plan called Free says it once. */
+const planText = ({ name, price }: AppPlan): string => (name.trim() === priceText(price) ? name.trim() : `${name} ${priceText(price)}`)
+
 /** The price line a store sees: "Free plan available", "From $19 a month". */
 export function priceFrom(plans: readonly AppPlan[]): string {
   if (!plans.length) return 'No price yet'
@@ -262,6 +265,18 @@ export function priceFrom(plans: readonly AppPlan[]): string {
 /** Stores on any plan, `ago` months back. */
 export const storesAt = (app: PartnerApp, ago = 0): number =>
   Object.values(app.stores).reduce((total, months) => total + (months[months.length - 1 - ago] ?? 0), 0)
+
+/** The ones among them that pay: not who is on a free plan. */
+export const payingAt = (app: PartnerApp, ago = 0): number =>
+  app.plans.filter((plan) => plan.price).reduce((total, plan) => {
+    const months = app.stores[plan.id] ?? []
+    return total + (months[months.length - 1 - ago] ?? 0)
+  }, 0)
+/** "159 stores", or "96 of 322 stores" where the others are on a free plan: who paid. */
+export function payingText(app: PartnerApp, ago = 0): string {
+  const [all, paying] = [storesAt(app, ago), payingAt(app, ago)]
+  return `${paying && paying < all ? `${paying.toLocaleString('en-US')} of ` : ''}${storesText(all)}`
+}
 
 /** The stores that have it on a plan now, also while it is stopped for them. */
 export const storesOn = (app: PartnerApp, planId: string): number => {

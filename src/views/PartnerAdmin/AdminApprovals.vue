@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // What takes two people (MEI-581): freezing an app, suspending a partner, a partner's own terms, and what undoes them. Every
-// request has who asked and who decided. One opens in a drawer, named by `?open=`, and is answered there and nowhere else.
+// request has who asked and who decided. One opens in a drawer, named by `?open=`, and is answered there and nowhere else. `?tab=decided` is the rest.
 // The rules are src/partners/approvals.ts.
 import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -15,6 +15,7 @@ import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import ApprovalFacts from './ApprovalFacts.vue'
 import { useOpenRecord } from '@/composables/useOpenRecord'
+import { useTabInAddress } from '@/composables/useTabInAddress'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { Approval, ApprovalKind } from '@/partners/approvals'
@@ -28,6 +29,7 @@ import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
 
+const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const admin = usePartnerAdmin()
@@ -39,11 +41,19 @@ type Request = (typeof admin.requests)[number]
 const nameOf = ({ app, company }: Request) => (app ?? company).name
 const applied = ({ one }: Request) => (network.companyById(one.companyId) ? undefined : network.applications.find(({ id }) => id === one.companyId))
 
+/** The one that is open: `?open=`. */
+const { record: opened, shown, missing, drawer, open } = useOpenRecord((id) => admin.requests.find(({ one }) => one.id === id))
+/** A link to a request that is not here: its message goes, the list stays. */
+function putAway() {
+  const { open: _open, ...rest } = route.query
+  void router.replace({ query: rest })
+}
+
 /* ── The list ── */
 /** The latest first, as on the Overview. */
-const waiting = computed(() => admin.queues.find((queue) => queue.key === 'approvals')!.waits.flatMap(({ id }) => admin.requests.find(({ one }) => one.id === id) ?? []))
+const waiting = computed(() => admin.queues.find((queue) => queue.key === 'approvals')!.every.flatMap(({ id }) => admin.requests.find(({ one }) => one.id === id) ?? []))
 const decided = computed(() => admin.requests.filter(({ one }) => one.answer).sort((a, b) => b.one.answer!.on.localeCompare(a.one.answer!.on)))
-const tab = ref('waiting')
+const tab = useTabInAddress(['waiting', 'decided'], () => missing.value)
 const tabs = computed(() => [{ key: 'waiting', label: 'Waiting', count: waiting.value.length }, { key: 'decided', label: 'Decided', count: decided.value.length }])
 const rows = computed(() => (tab.value === 'waiting' ? waiting.value : decided.value).map((request) => {
   const { one, app, company } = request
@@ -65,8 +75,7 @@ const HEADERS = [
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 
-/* ── One request: `?open=` ── */
-const { record: opened, shown, drawer, open } = useOpenRecord((id) => admin.requests.find(({ one }) => one.id === id))
+/* ── One request ── */
 /** A link can open one that was decided: the list behind it is the one it is in. */
 watch(() => opened.value?.one.id, () => { if (opened.value) tab.value = opened.value.one.answer ? 'decided' : 'waiting' }, { immediate: true })
 const mine = computed(() => !!opened.value && mayWithdraw(opened.value.one, admin.acting))
@@ -149,6 +158,8 @@ function withdraw() {
     <MpPageHeader title="Approvals" subtitle="One person asks, a second person approves">
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter requests by whether they are decided" /></template>
     </MpPageHeader>
+
+    <MpAlert v-if="missing" live="off" title="This request is not here" dismissible @dismiss="putAway">The link may be wrong. Or the request was made in another browser: in this prototype, each one keeps its own.</MpAlert>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
       <v-data-table :headers="visibleHeaders" :items="rows" item-value="id" hover density="comfortable" :items-per-page="-1" hide-default-footer @click:row="(_: Event, { item }: { item: Row }) => open(item.id)">

@@ -15,7 +15,7 @@ const meta = {
       description: {
         component: `
 ## Overview
-An agency's page in the partner directory, as a merchant sees it. The agency's own Preview tab draws it from the
+An agency's page in the agency directory, as a merchant sees it. The agency's own Preview tab draws it from the
 form, with changes that are not saved yet.
 `,
       },

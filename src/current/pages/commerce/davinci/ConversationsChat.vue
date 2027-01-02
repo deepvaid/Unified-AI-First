@@ -163,7 +163,7 @@ function enter(event: KeyboardEvent) {
               hide-details
               @keydown.enter.exact="enter"
             />
-            <v-btn icon="send" variant="flat" color="primary" :disabled="!composer.draft.trim()" aria-label="Send" @click="send()" />
+            <v-btn icon="send" class="dv-composer__send" variant="flat" color="primary" :disabled="!composer.draft.trim()" aria-label="Send" @click="send()" />
           </div>
           <div class="text-caption text-medium-emphasis text-center">Press Enter to send, Shift+Enter for new line</div>
         </div>
@@ -291,9 +291,10 @@ function enter(event: KeyboardEvent) {
   border-top: 1px solid var(--border-subtle);
 }
 
-/* Let the outlined field follow Vuetify's measured rows; leave its hidden sizer alone. */
-.dv-composer :deep(textarea:not(.v-textarea__sizer)) {
-  --mp-field-height: var(--v-textarea-control-height, var(--mp-component-field-height-md));
+/* As tall as the field of one line beside it. */
+.dv-composer__send {
+  width: var(--mp-component-control-height);
+  height: var(--mp-component-control-height);
 }
 
 .dv-composer :deep(textarea::placeholder) {

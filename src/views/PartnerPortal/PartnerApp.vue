@@ -29,9 +29,10 @@ import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useCopyText } from '@/composables/useCopyText'
+import { setPageTitle } from '@/composables/usePageTitle'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
-import { frozenMeans, isNotFixed } from '@/partners/approvals'
+import { TOO_LATE, frozenMeans, isNotFixed } from '@/partners/approvals'
 import type { AccessLevel, AppListing } from '@/partners/apps'
 import {
   ACCESS_AREAS, APP_CATEGORIES, DESCRIPTION_MIN, FEATURES_MAX, FEATURES_MIN, LISTING_PARTS, SUMMARY_MAX, accessLocked, agentChecks, appSalesAt, appSlug,
@@ -54,6 +55,7 @@ const maySend = useMaySend()
 const { xs } = useDisplay()
 
 const app = computed(() => portal.appById(String(route.params.appId)))
+if (!app.value) setPageTitle('App not found')
 
 /* ── Tabs ── */
 /** It is in the app store, or was until it was frozen: it has stores and reviews. */
@@ -175,9 +177,11 @@ const notice = computed(() => {
   return { tone: 'error' as const, title: isNotFixed(app.value) ? 'Maropost checked it: it is not fixed yet' : `Maropost froze this app on ${calendarDay(frozen.on)}`, text: frozenMeans(app.value) }
 })
 const telling = ref(false)
+/** Somebody did something with the app while a question about it was open. */
+const tooLate = () => void toast.warning(TOO_LATE)
 function tell(note: string) {
   if (!app.value) return
-  portal.tellFixed(app.value.id, note)
+  if (!portal.tellFixed(app.value.id, note)) return tooLate()
   tab.value = 'review'
   toast.success('Sent to Maropost.')
 }
@@ -201,13 +205,13 @@ function confirm() {
   const name = app.value!.name
   if ((asking.value === 'send' || asking.value === 'live') && !maySend()) return
   if (asking.value === 'send') {
-    portal.sendApp(id, word.value)
+    if (!portal.sendApp(id, word.value)) return tooLate()
     word.value = ''
     tab.value = 'review'
     toast.success(app.value?.status === 'Approved' ? `${name} is approved.` : `${name} is with Maropost.`)
   }
   if (asking.value === 'live') {
-    portal.goLive(id)
+    if (!portal.goLive(id)) return tooLate()
     toast.success(`${name} is live.`)
   }
   if (asking.value === 'key') {
@@ -224,7 +228,7 @@ function confirm() {
 }
 function takeBack() {
   if (!app.value) return
-  portal.takeBackApp(app.value.id)
+  if (!portal.takeBackApp(app.value.id)) return tooLate()
   toast.success(`${app.value.name} is back with you.`)
 }
 
@@ -301,7 +305,7 @@ const figures = computed(() => (app.value
                     min="0"
                     prefix="$"
                     :disabled="locked || planLocked(plan.id)"
-                    :hint="planLocked(plan.id) ? `${storesText(storesOn(app, plan.id))} ${storesOn(app, plan.id) === 1 ? 'pays' : 'pay'} this price` : '0 is free'"
+                    :hint="planLocked(plan.id) ? `${storesText(storesOn(app, plan.id))} ${storesOn(app, plan.id) === 1 ? 'is' : 'are'} on this plan` : '0 is free'"
                     persistent-hint
                     @update:model-value="(price: string) => { plan.price = Math.max(0, Number(price) || 0) }"
                   />

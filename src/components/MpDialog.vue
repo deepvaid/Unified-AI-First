@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getCurrentInstance, ref, useId, watch } from 'vue'
+import { useOneClickOpens } from '@/composables/useOneClickOpens'
 import { useScrollEdges } from '@/composables/useScrollEdges'
 import { focusTrail, returnFocus } from '@/utils/returnFocus'
 
@@ -76,6 +77,8 @@ defineSlots<{
   /** Left-aligned footer zone — a Back link or a destructive action, held away from the primary pair. */
   footerStart?(): unknown
 }>()
+
+useOneClickOpens(() => model.value)
 
 const titleId = useId()
 // The body is the dialog's description: screen readers announce the prompt text
@@ -307,6 +310,7 @@ function restoreFocus() {
   line-height: var(--mp-lineHeight-snug);
   letter-spacing: var(--mp-letterSpacing-snug);
   color: var(--text-primary);
+  overflow-wrap: break-word;
 }
 
 .mp-dialog__subtitle {
@@ -339,6 +343,12 @@ function restoreFocus() {
    scrolling. Growing and explicit heights are unaffected. */
 .mp-dialog__body > :deep(*) {
   flex-shrink: 0;
+}
+
+/* Nor does a field grow: a fullscreen dialog is taller than what is in it, and Vuetify's `.v-input { flex: 1 1 auto }`
+   stretched a lone search field over the screen. MpDrawerWrapper does the same for everything in its body. */
+.mp-dialog__body > :deep(.v-input) {
+  flex-grow: 0;
 }
 
 .mp-dialog__body--flush {

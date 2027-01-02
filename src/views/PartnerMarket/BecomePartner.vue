@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // Asking to become a partner. The fields are today's, and then its terms: who takes the standard ones, and whose details
 // fit, is in at once. Everybody else waits for Maropost's partner team (Partners, Applied).
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
 import PublicForm from './PublicForm.vue'
+import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue'
 import PartnerTermRows from '@/components/partners/PartnerTermRows.vue'
 import type { ApplicationForm } from '@/partners/applications'
 import { APPLICANT_INDUSTRIES, PARTNER_TERMS, REGIONS, TYPE_MEANING, applicationProblems, blankApplication, whyWaits } from '@/partners/applications'
@@ -29,6 +30,8 @@ const form = ref(blankApplication())
 const chosen = ref<'standard' | 'other' | null>(null)
 const wish = ref('')
 const sent = computed((): ApplicationForm => ({ ...form.value, terms: chosen.value === 'standard', wish: chosen.value === 'other' ? wish.value : null }))
+/** Something is in the form that would be lost. */
+const typed = computed(() => !done.value && (!!chosen.value || JSON.stringify(form.value) !== JSON.stringify(blankApplication())))
 const tried = ref(false)
 /** Who was refused may apply again: a person looks at it. */
 const problems = computed(() => (tried.value ? applicationProblems(sent.value, network.companies.map((one) => one.name), network.applications.filter((one) => one.status === 'Waiting').map((one) => one.business)) : {}))
@@ -42,11 +45,14 @@ const rows = computed((): TermRow[] => {
   const [first, top] = [termsOf({ types, tier: FIRST }), termsOf({ types, tier: TOP })]
   const commission = `${percent(first.commission)} of what each customer you bring pays a month, for ${first.months} months`
   return [
-    ...(types.includes('agency') ? [{ label: 'Commission', text: commission, note: `More at higher tiers, up to ${commissionText(top)}` }]
+    ...(types.includes('agency') ? [{ label: 'Commission', text: commission, note: `${types.includes('advisor') ? 'As an agency you earn this, in place of what a Trusted Advisor earns. ' : ''}More at higher tiers, up to ${commissionText(top)}` }]
       : types.includes('advisor') ? [{ label: 'Commission', text: `${commission}, or $${ADVISOR_COMMISSION.once} once` }] : []),
     ...(types.includes('app') ? [{ label: 'Your part of app sales', text: `${percent(1 - first.share)} of what stores pay`, note: `More at higher tiers, up to ${percent(1 - top.share)}. A proposal, not decided yet.` }] : []),
   ]
 })
+
+/** A yes is to the terms it was given for. */
+watch(() => rows.value.map(({ text }) => text).join(), () => { if (chosen.value === 'standard') chosen.value = null })
 
 const done = ref<{ title: string; text: string } | null>(null)
 /** The new partner, when it is in at once. */
@@ -109,6 +115,7 @@ function openPortal() {
       </MpFormGrid>
       <v-btn type="submit" color="primary" variant="flat" size="large" block class="text-none mt-6">Send application</v-btn>
     </form>
+    <PartnerLeaveQuestion :typed="typed" />
     <template v-if="joined" #done><v-btn color="primary" variant="flat" class="text-none mt-4" @click="openPortal">Open your portal</v-btn></template>
     <template #foot>Already a partner? <RouterLink :to="{ name: 'PartnerHome' }" class="mp-link">Go to the partner portal</RouterLink></template>
   </PublicForm>

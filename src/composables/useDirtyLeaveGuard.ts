@@ -6,6 +6,8 @@ import { opensAnotherRecord } from '@/router/pageKey'
 /** Who waits for the answer to an open "Discard your changes?". */
 let answered: Array<(left: boolean) => void> = []
 let asking = 0
+/** Discarded: a page and a dialog over it can both hold something, and one answer is for all of them. */
+let leaving = false
 
 /** The answer to the leave question on screen: true once the page is being left. False at once when none is open. */
 export function leaveAnswer(): Promise<boolean> {
@@ -51,7 +53,7 @@ export function useDirtyLeaveGuard(
   const leaveConfirmLabel = options?.confirmLabel ?? 'Discard changes'
 
   function guard(to: RouteLocationNormalized) {
-    if (allowLeave.value || !isDirty.value) return true
+    if (leaving || allowLeave.value || !isDirty.value) return true
     pendingTo.value = to.fullPath
     confirmLeave.value = true
     return false
@@ -59,7 +61,7 @@ export function useDirtyLeaveGuard(
   onBeforeRouteLeave(guard)
   onBeforeRouteUpdate((to, from) => (!options?.anyChange && !opensAnotherRecord(to, from)) || guard(to))
   // Once: a page that stays on screen (it only changed its own address) asks again the next time.
-  onUnmounted(router.afterEach(() => { allowLeave.value = false }))
+  onUnmounted(router.afterEach(() => { leaving = allowLeave.value = false }))
 
   if (options?.beforeUnload) {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -80,7 +82,9 @@ export function useDirtyLeaveGuard(
     confirmLeave.value = false
     const target = pendingTo.value
     pendingTo.value = null
-    if (target) router.push(target)
+    if (!target) return
+    leaving = true
+    router.push(target)
   }
 
   return {

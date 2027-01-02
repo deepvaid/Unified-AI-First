@@ -7,7 +7,7 @@
 import type { PortalPlace } from './activity.ts'
 import type { PartnerCompany, PartnerTier, PartnerType } from './model.ts'
 import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, ratingOf } from './model.ts'
-import { storesAt } from './apps.ts'
+import { storesWith } from './apps.ts'
 import { inDirectory } from './profile.ts'
 import type { OwnTerms } from './rates.ts'
 import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, commissionText, percent, termsOf } from './rates.ts'
@@ -123,7 +123,7 @@ export const TIER_RULE = 'The partner team looks every three months. A tier you 
 interface TierFigures {
   /** Customers it brought that are with Maropost now. */
   customers: number
-  /** Stores on its live apps: one that uses two counts twice. */
+  /** Stores on its live apps, also while those are stopped with a suspended partner: one that uses two counts twice. */
   installs: number
   /** The average its apps, or its agency profile, got; 0 while there is no review. */
   appRating: number
@@ -170,14 +170,15 @@ export function figuresOf(record: CompanyRecord): TierFigures {
   const onAgency = record.profile?.reviews ?? []
   return {
     customers: activeCustomers(record),
-    installs: live.reduce((total, app) => total + storesAt(app), 0),
+    installs: live.reduce((total, app) => total + storesWith(app), 0),
     appRating: ratingOf(onApps)?.average ?? 0,
     agencyRating: ratingOf(onAgency)?.average ?? 0,
     waiting: onApps.filter(needsReply).length,
   }
 }
-/** What a partner can do about a mark it misses, from where it stands now. */
-function wayTo(mark: keyof TierFigures, { apps, profile }: CompanyRecord): TierPath['act'] {
+/** What a partner can do about a mark it misses, from where it stands now. Nothing where that has to be sent, or found by merchants, and it is suspended. */
+function wayTo(mark: keyof TierFigures, { apps, profile, suspended }: CompanyRecord): TierPath['act'] {
+  if (suspended && (mark === 'customers' || mark === 'agencyRating')) return undefined
   if (mark === 'customers') return { label: 'Refer a customer', to: { name: 'PartnerReferrals', query: { new: '1' } } }
   if (mark === 'waiting') return { label: 'Answer your reviews', to: { name: 'PartnerApp', params: { appId: apps.find((one) => one.reviews.some(needsReply))!.id }, query: { tab: 'reviews' } } }
   // Only a customer who finds the agency can review it.

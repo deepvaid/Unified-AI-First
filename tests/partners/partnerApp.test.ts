@@ -169,7 +169,7 @@ test('a sample that starts suspended keeps the day of its request, and the payou
   assert.deepEqual([suspended('stonecrop'), waits('answer').includes('stonecrop')], [true, true])
   const request = admin.takenAway(partnerTopic('stonecrop'))!
   assert.equal(network.recordOf('stonecrop').suspended!.on, request.answer!.on)
-  assert.equal(admin.openRequest(termsTopic('hollowmere'))!.terms!.share, 0.12)
+  assert.equal(admin.openRequest(termsTopic('dovetide'))!.terms!.share, 0.15)
   const back = admin.askToReactivate('stonecrop', 'Both are gone.')!
   admin.actAs('odile')
   admin.answer(back, 'Approved')
@@ -229,8 +229,14 @@ test('new terms can be taken back until they are signed, and the request says wh
   await new Promise((done) => setTimeout(done, 2))
   const second = give(0.12)
   assert.deepEqual([admin.signingOf(first), admin.signingOf(second)], [{ lost: 'replaced' }, {}])
-  admin.takeTermsBack(id)
+  assert.equal(admin.takeTermsBack(id), true)
   portal.openCompany(id)
+  const told = () => portal.news.filter((one) => one.text === 'Maropost took back the new terms it offered you').map((one) => [one.to.name, one.read])
+  assert.deepEqual([told(), network.recordOf(id).log![0]!.note], [[['PartnerSettings', false]], 'New terms taken back'], 'both sides read that')
+  portal.todayOnly = true
+  assert.deepEqual(told(), [], 'today’s portal has no terms of its own')
+  portal.todayOnly = false
+  assert.deepEqual([admin.takeTermsBack(id), told().length], [false, 1], 'there is nothing left to take back')
   assert.deepEqual([admin.signingOf(second), network.recordOf(id).agreement.map((one) => one.version), portal.terms.commission, portal.locked], [{ lost: 'taken back' }, [1], 0.1, false])
   await new Promise((done) => setTimeout(done, 2))
   const third = give(0.14)

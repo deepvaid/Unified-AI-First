@@ -11,7 +11,7 @@ import type { ProfileFields } from '@/partners/profile'
 import { pictureSrc } from '@/partners/appArt'
 import { formatCurrency } from '@/utils/formatCurrency'
 
-// An agency's page in the partner directory, as a merchant sees it: who it is, what it does and for
+// An agency's page in the agency directory, as a merchant sees it: who it is, what it does and for
 // whom, how to reach it, and what its customers say. The agency's own preview draws it from the form.
 
 const props = withDefaults(defineProps<{

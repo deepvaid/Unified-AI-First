@@ -33,11 +33,13 @@ const router = useRouter()
 const toast = useToast()
 const portal = usePartnerPortal()
 
+const isLive = (app: PartnerApp) => app.status === 'Live' && !portal.suspended
 const GROUPS: { key: string; label: string; holds: (app: PartnerApp) => boolean }[] = [
   { key: 'all', label: 'All', holds: () => true },
-  { key: 'yours', label: 'With you', holds: (app) => app.status !== 'Live' && !withMaropost(app) },
+  // Nothing of a suspended partner is live: it is the partner's to fix.
+  { key: 'yours', label: 'With you', holds: (app) => !isLive(app) && !withMaropost(app) },
   { key: 'maropost', label: 'With Maropost', holds: withMaropost },
-  { key: 'live', label: 'Live', holds: (app) => app.status === 'Live' },
+  { key: 'live', label: 'Live', holds: isLive },
 ]
 const inGroup = (app: PartnerApp, key: string) => GROUPS.find((group) => group.key === key)!.holds(app)
 const tab = ref('all')
