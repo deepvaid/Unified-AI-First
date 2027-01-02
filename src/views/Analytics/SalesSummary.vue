@@ -10,7 +10,9 @@ import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpColumnChart, { type ChartColumn } from '@/components/MpColumnChart.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
+import { useRoute } from 'vue-router'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
+import { datesFromQuery } from '@/utils/reportDates'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
@@ -26,7 +28,7 @@ const toast = useToast()
 
 // The period's orders, by where they came from. A change on the period before is shown for the
 // last 7, 30 and 90 days.
-const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
+const dateRange = ref<DateRangeValue>(datesFromQuery(useRoute().query, { preset: 'Last 30 days' }))
 const sales = computed(() => store.salesBySource(dateRange.value))
 const salesChannels = computed(() => sales.value.channels)
 /** "last 30 days" in a sentence; a custom range keeps its months' capitals. */

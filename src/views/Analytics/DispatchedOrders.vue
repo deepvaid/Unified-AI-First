@@ -8,6 +8,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
+import { datesFromQuery } from '@/utils/reportDates'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
@@ -23,7 +24,7 @@ const { orders } = useAccountRecords(() => route.params.accountId as string)
 const toast = useToast()
 const search = ref('')
 const filterCourier = ref<string[]>([])
-const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
+const dateRange = ref<DateRangeValue>(datesFromQuery(useRoute().query, { preset: 'Last 30 days' }))
 
 const courierOf = (order: Order): string => store.shownFulfillmentOf(order).tracking?.courier ?? ''
 

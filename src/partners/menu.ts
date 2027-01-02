@@ -29,6 +29,7 @@ export const PARTNER_PAGES: PartnerPage[] = [
   { path: '/partners/profile', title: 'Agency profile', icon: 'store', shown: isAgency, isNew: true },
   { path: '/partners/referrals', title: 'Referrals', icon: 'handshake', shown: refersCustomers },
   { path: '/partners/earnings', title: 'Earnings', icon: 'wallet', isNew: true },
+  { path: '/partners/merchants', title: 'Merchant accounts', icon: 'key-round', isNew: true },
   { path: '/partners/accounts', title: 'Sandbox accounts', icon: 'flask-conical' },
   { path: '/partners/team', title: 'Team', icon: 'users' },
   { path: '/partners/settings', title: 'Settings', icon: 'settings' },
@@ -36,7 +37,7 @@ export const PARTNER_PAGES: PartnerPage[] = [
 ]
 
 /** The routes of the new pages, for whatever leads to one. */
-export const NEW_ROUTES = ['PartnerApps', 'PartnerApp', 'PartnerProfile', 'PartnerEarnings', 'PartnerTier']
+export const NEW_ROUTES = ['PartnerApps', 'PartnerApp', 'PartnerProfile', 'PartnerEarnings', 'PartnerTier', 'PartnerMerchants']
 
 /**
  * Before a page of either portal opens, for the router. Every page has one address, as the same page at two would be two

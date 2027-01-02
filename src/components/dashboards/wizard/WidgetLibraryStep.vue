@@ -1,11 +1,23 @@
 <script setup lang="ts">
+// Step 1 of Add widget: two ways to make a widget, side by side, then the ready-made ones, each drawn with what
+// it would show on this dashboard.
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpIllustration from '@/components/MpIllustration.vue'
-import { computed, ref } from 'vue'
+import { addBlockerMessage } from '@/davinci/widgetRequest'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { DASHBOARD_SOURCE_META, isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { WIDGET_LIBRARY } from '@/stores/dashboards/widgetLibrary'
-import type {
-  DashboardWidgetLibraryEntry,
-  DashboardWidgetType,
-} from '@/stores/dashboards/types'
+import type { DashboardFilterState, DashboardWidgetBlocker, DashboardWidgetLibraryEntry } from '@/stores/dashboards/types'
+import WidgetLibraryCard from './WidgetLibraryCard.vue'
+
+const props = defineProps<{
+  accountId: string
+  /** The dashboard's dates: the cards show its figures. */
+  filters: DashboardFilterState
+  /** Why the dashboard takes no more widgets, whichever is chosen. */
+  blocker?: DashboardWidgetBlocker | null
+}>()
 
 const emit = defineEmits<{
   select: [entry: DashboardWidgetLibraryEntry]
@@ -13,394 +25,271 @@ const emit = defineEmits<{
   build: []
 }>()
 
-const search = ref('')
-const activeCategory = ref<'all' | 'commerce' | 'marketing' | 'service' | 'retail' | 'merchandising' | 'davinci'>('all')
-
-const CATEGORIES: Array<{ key: typeof activeCategory.value; label: string; icon?: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'commerce', label: 'Commerce', icon: 'shopping-cart' },
-  { key: 'marketing', label: 'Marketing', icon: 'megaphone' },
-  { key: 'service', label: 'Service', icon: 'headset' },
-  { key: 'retail', label: 'Retail', icon: 'store' },
-  { key: 'merchandising', label: 'Merchandising', icon: 'tag' },
-  { key: 'davinci', label: 'Da Vinci', icon: 'sparkles' },
+type Category = DashboardWidgetLibraryEntry['category']
+const CATEGORIES: Array<{ key: Category; label: string }> = [
+  { key: 'commerce', label: 'Commerce' },
+  { key: 'marketing', label: 'Marketing' },
+  { key: 'service', label: 'Service' },
+  { key: 'retail', label: 'Retail' },
+  { key: 'merchandising', label: 'Merchandising' },
+  { key: 'davinci', label: 'Da Vinci' },
 ]
 
-const TYPE_LABELS: Record<DashboardWidgetType, string> = {
-  kpi: 'KPI',
-  timeseries: 'Chart',
-  bar: 'Chart',
-  pie: 'Chart',
-  table: 'Table',
-  activity: 'Activity',
-  setup: 'Setup',
-  attention: 'List',
-  insights: 'Insights',
-  metric_explorer: 'Explorer',
-  funnel: 'Funnel',
-  donut: 'Chart',
-  gauge: 'Gauge',
-  bar_list: 'List',
-  breakdown: 'List',
-  palette: 'Palette',
-  stacked_bar: 'Chart',
-  tabs: 'Tabs',
-  heatmap: 'Heatmap',
-}
+const search = ref('')
+const category = ref<Category | 'all'>('all')
 
-const filteredEntries = computed(() => {
-  const query = search.value.trim().toLowerCase()
-  return WIDGET_LIBRARY.filter((entry) => {
-    if (activeCategory.value !== 'all' && entry.category !== activeCategory.value) return false
-    if (!query) return true
-    return (
-      entry.title.toLowerCase().includes(query)
-      || entry.description.toLowerCase().includes(query)
-    )
-  })
+const found = computed(() => {
+  const asked = search.value?.trim().toLowerCase() ?? ''
+  return WIDGET_LIBRARY.filter((entry) => (category.value === 'all' || entry.category === category.value)
+    && (!asked || `${entry.title} ${entry.description}`.toLowerCase().includes(asked)))
 })
 
-/**
- * In the "All" view, group entries under muted section headers (reusing the
- * CATEGORIES labels) so a 28-widget flat list becomes scannable — pattern
- * matches JourneyAddStepMenu's "Common"/"Actions" section headers. When a
- * specific category chip is active, this collapses back to a single
- * unlabeled group, i.e. the original flat list.
- */
-const displayGroups = computed(() => {
-  if (activeCategory.value !== 'all') {
-    return [{ key: activeCategory.value, label: null as string | null, items: filteredEntries.value }]
+/** The cloud a widget needs and the account does not have. */
+const account = computed(() => useAccountsStore().accounts.find((entry) => entry.id === props.accountId))
+const needsOf = (entry: DashboardWidgetLibraryEntry) => (isDashboardSourceAvailable(entry.dataSource, account.value) ? undefined : DASHBOARD_SOURCE_META[entry.dataSource].label)
+
+/** Another list starts at its top: the cards may have been scrolled far past it. */
+const start = useTemplateRef('start')
+const find = useTemplateRef('find')
+watch([category, search], () => {
+  if (start.value && find.value && start.value.getBoundingClientRect().top < find.value.getBoundingClientRect().top) start.value.scrollIntoView({ block: 'start' })
+}, { flush: 'post' })
+
+/** The recommended ones first, then the rest by where they come from. One heading is enough for a search or one cloud. */
+const groups = computed(() => {
+  const browsing = category.value === 'all' && !search.value?.trim()
+  if (!browsing) {
+    const label = category.value === 'all' ? 'Found' : CATEGORIES.find((entry) => entry.key === category.value)!.label
+    return [{ key: 'found', label, items: [...found.value].sort((a, b) => Number(!!needsOf(a)) - Number(!!needsOf(b)) || Number(!!b.recommended) - Number(!!a.recommended)) }]
   }
-  const groups: Array<{ key: string; label: string | null; items: DashboardWidgetLibraryEntry[] }> = []
-  for (const category of CATEGORIES) {
-    if (category.key === 'all') continue
-    const items = filteredEntries.value.filter(entry => entry.category === category.key)
-    if (items.length) groups.push({ key: category.key, label: category.label, items })
-  }
-  return groups
+  return [
+    { key: 'recommended', label: 'Recommended', items: found.value.filter((entry) => entry.recommended && !needsOf(entry)) },
+    ...CATEGORIES.map(({ key, label }) => ({ key, label, items: found.value.filter((entry) => entry.category === key && !entry.recommended && !needsOf(entry)) })),
+    { key: 'locked', label: 'Not on this account’s plan', items: found.value.filter(needsOf) },
+  ].filter((group) => group.items.length)
 })
-
-const selectedId = ref<string | null>(null)
-
-function selectEntry(entry: DashboardWidgetLibraryEntry) {
-  selectedId.value = entry.id
-  emit('select', entry)
-}
 </script>
 
 <template>
-  <div class="widget-library d-flex flex-column ga-4">
-    <button type="button" class="widget-library__ai" @click="emit('createWithAi')">
-      <div class="widget-library__ai-icon">
-        <v-icon size="18">sparkles</v-icon>
-      </div>
-      <div class="widget-library__item-body">
-        <span class="widget-library__item-title">Create with Da Vinci</span>
-        <span class="widget-library__item-description">Describe the widget you want and let AI build it.</span>
-      </div>
-      <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
-    </button>
-    <button type="button" class="widget-library__ai widget-library__ai--plain" @click="emit('build')">
-      <MpIllustration name="build-chart" size="sm" class="widget-library__build-picture" />
-      <div class="widget-library__item-body">
-        <span class="widget-library__item-title">Build your own</span>
-        <span class="widget-library__item-description">Say what to show in a sentence, then pick the chart.</span>
-      </div>
-      <v-icon size="16" class="widget-library__ai-chevron">arrow-right</v-icon>
-    </button>
-
-    <!-- Picker filter, not a form field: compact and detail-free on purpose so
-         the catalog below keeps its scroll height. -->
-    <v-text-field
-      v-model="search"
-      label="Search widgets"
-      placeholder="revenue, orders, campaigns…"
-      prepend-inner-icon="search"
-      hide-details
-      clearable
-    />
-
-    <div class="widget-library__categories">
-      <button
-        v-for="category in CATEGORIES"
-        :key="category.key"
-        type="button"
-        class="widget-library__category"
-        :class="{ 'widget-library__category--active': activeCategory === category.key }"
-        @click="activeCategory = category.key"
-      >
-        <v-icon v-if="category.icon" size="16" class="widget-library__category-icon">{{ category.icon }}</v-icon>
-        <span>{{ category.label }}</span>
+  <div class="widget-library">
+    <MpAlert v-if="blocker" tone="warning" title="This dashboard takes no more widgets" class="mb-4">{{ addBlockerMessage(blocker) }}</MpAlert>
+    <div class="widget-library__ways">
+      <button type="button" class="widget-library__way" @click="emit('createWithAi')">
+        <MpIllustration name="ask-davinci" plain class="widget-library__picture" />
+        <span class="widget-library__way-title">Create with Da Vinci<v-icon size="16">arrow-right</v-icon></span>
+        <span class="widget-library__way-text">Describe what you want to see, and it makes the widget.</span>
+      </button>
+      <button type="button" class="widget-library__way" @click="emit('build')">
+        <MpIllustration name="build-chart" plain class="widget-library__picture" />
+        <span class="widget-library__way-title">Build your own<v-icon size="16">arrow-right</v-icon></span>
+        <span class="widget-library__way-text">Finish a sentence, then pick the chart by looking.</span>
       </button>
     </div>
 
-    <div class="widget-library__list-header">
-      <div class="text-subtitle-2 font-weight-bold">Existing widgets</div>
-      <div class="text-body-2 text-medium-emphasis">{{ filteredEntries.length }} available</div>
-    </div>
-
-    <div v-if="filteredEntries.length === 0" class="widget-library__empty">
-      <v-icon size="32" class="text-medium-emphasis">scan-search</v-icon>
-      <div class="text-body-2 text-medium-emphasis">
-        No widgets match your search.
+    <!-- It stays at the top while the cards scroll: there are more than sixty. -->
+    <div ref="start" />
+    <div ref="find" class="widget-library__find">
+      <div class="widget-library__find-line">
+        <h3 class="mp-section-title">Ready-made widgets</h3>
+        <!-- A filter over a list, not a form field: its name is read out. -->
+        <v-text-field
+          v-model="search"
+          class="widget-library__search"
+          :placeholder="`Search ${WIDGET_LIBRARY.length} widgets`"
+          aria-label="Search widgets"
+          prepend-inner-icon="search"
+          hide-details
+          clearable
+        />
       </div>
-    </div>
-
-    <div v-else class="widget-library__list">
-      <div
-        v-for="group in displayGroups"
-        :key="group.key"
-        class="widget-library__group"
-        :role="group.label ? 'group' : undefined"
-        :aria-labelledby="group.label ? `widget-library-group-${group.key}` : undefined"
-      >
-        <h3
-          v-if="group.label"
-          :id="`widget-library-group-${group.key}`"
-          class="widget-library__group-label px-3 py-1 text-caption text-medium-emphasis font-weight-bold"
-        >
-          {{ group.label }}
-        </h3>
+      <div class="widget-library__categories" role="group" aria-label="Where they come from">
         <button
-          v-for="entry in group.items"
-          :key="entry.id"
+          v-for="entry in [{ key: 'all' as const, label: 'All' }, ...CATEGORIES]"
+          :key="entry.key"
           type="button"
-          class="widget-library__item"
-          :class="{ 'widget-library__item--active': selectedId === entry.id }"
-          @click="selectEntry(entry)"
+          class="widget-library__category"
+          :aria-pressed="category === entry.key"
+          @click="category = entry.key"
         >
-          <div class="widget-library__item-icon">
-            <v-icon size="18">{{ entry.icon }}</v-icon>
-          </div>
-          <div class="widget-library__item-body">
-            <div class="widget-library__item-title-row">
-              <span class="widget-library__item-title">{{ entry.title }}</span>
-              <v-chip
-                v-if="entry.recommended"
-                size="x-small"
-                color="success"
-                variant="tonal"
-                class="widget-library__item-recommended"
-              >
-                Recommended
-              </v-chip>
-            </div>
-            <div class="widget-library__item-description">{{ entry.description }}</div>
-          </div>
-          <div class="widget-library__item-type">
-            {{ TYPE_LABELS[entry.type] }}
-          </div>
+          {{ entry.label }}
         </button>
       </div>
     </div>
+
+    <p v-if="!found.length" class="widget-library__none" role="status">
+      No ready-made widget matches “{{ search }}”. You can <button type="button" class="mp-link" @click="emit('build')">build it yourself</button>.
+    </p>
+    <section v-for="group in found.length ? groups : []" :key="group.key" class="widget-library__group" :aria-labelledby="`widget-library-${group.key}`">
+      <h4 :id="`widget-library-${group.key}`" class="widget-library__group-title">{{ group.label }} <span>{{ group.items.length }}</span></h4>
+      <div class="widget-library__cards">
+        <WidgetLibraryCard v-for="entry in group.items" :key="entry.id" :entry="entry" :filters="filters" :needs="needsOf(entry)" @select="emit('select', entry)" />
+      </div>
+    </section>
   </div>
 </template>
 
-<style scoped lang="scss">
-/* Pinned Da Vinci hand-off — same row anatomy as a library item, AI-tinted. */
-.widget-library__ai {
+<style scoped>
+.widget-library {
+  container-type: inline-size;
+}
+
+.widget-library__ways,
+.widget-library__cards {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mp-space-12);
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border: 1px solid rgba(var(--v-theme-secondary), 0.35);
-  border-radius: var(--mp-radius-12);
-  background: linear-gradient(
-    100deg,
-    rgba(var(--v-theme-primary), 0.05),
-    rgba(var(--v-theme-secondary), 0.07)
-  );
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-/* Building it yourself is not Da Vinci's work, so it does not wear the tint. */
-.widget-library__ai--plain {
-  border-color: var(--border-subtle);
+.widget-library__way {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--mp-space-16);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-card-radius);
   background: var(--surface-primary);
-}
-.widget-library__build-picture {
-  width: var(--mp-space-80);
-}
-.widget-library__ai:hover {
-  border-color: rgb(var(--v-theme-secondary));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--mp-motion-duration-fast) var(--mp-motion-easing-standard);
 }
 
-.widget-library__ai-icon {
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
+.widget-library__way:hover {
+  border-color: var(--accent-default);
+}
+
+.widget-library__way:focus-visible,
+.widget-library__category:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.widget-library__picture {
+  align-self: center;
+  margin-block: var(--mp-space-8);
+}
+
+.widget-library__way-title {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: var(--mp-component-input-radius);
-  background: rgba(var(--v-theme-secondary), 0.12);
-  color: rgb(var(--v-theme-secondary));
-  flex-shrink: 0;
+  justify-content: space-between;
+  padding-inline: var(--mp-space-16);
+  font-size: var(--mp-fontSize-16);
+  font-weight: var(--mp-fontWeight-semibold);
 }
 
-.widget-library__ai-chevron {
-  color: var(--muted);
-  flex-shrink: 0;
+.widget-library__way-title > :last-child {
+  color: var(--text-muted);
+  transition: transform var(--mp-motion-duration-fast) var(--mp-motion-easing-standard);
+}
+
+.widget-library__way:hover .widget-library__way-title > :last-child {
+  color: var(--accent-default);
+  transform: translateX(var(--mp-space-2));
+}
+
+.widget-library__way-text {
+  padding-inline: var(--mp-space-16);
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-13);
+  line-height: var(--mp-lineHeight-compact);
+  text-wrap: pretty;
+}
+
+.widget-library__find {
+  position: sticky;
+  z-index: 1;
+  top: calc(var(--mp-component-dialog-padding) * -1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-12);
+  padding-block: var(--mp-space-24) var(--mp-space-16);
+  /* The drawer's own surface: the cards pass under it. */
+  background: var(--surface-overlay);
+}
+
+.widget-library__find-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-8) var(--mp-space-16);
+}
+
+.widget-library__search {
+  flex: 0 1 var(--mp-component-toolbar-searchWidth);
 }
 
 .widget-library__categories {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mp-space-8);
+  gap: var(--mp-space-6);
 }
 
 .widget-library__category {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-6);
-  padding: var(--mp-space-6) var(--mp-space-12);
+  padding: var(--mp-space-6) var(--mp-space-10);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-radius-full);
   background: var(--surface-primary);
-  cursor: pointer;
+  color: var(--text-primary);
   font: inherit;
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
-  color: var(--text-primary);
-  transition: background 120ms ease, border-color 120ms ease;
+  line-height: var(--mp-space-20);
+  cursor: pointer;
 }
 
 .widget-library__category:hover {
-  background: var(--surface-secondary);
+  border-color: var(--accent-default);
 }
 
-.widget-library__category--active {
-  background: rgb(var(--v-theme-on-surface));
-  border-color: rgb(var(--v-theme-on-surface));
-  color: rgb(var(--v-theme-surface));
+.widget-library__category[aria-pressed='true'] {
+  border-color: var(--accent-default);
+  background: var(--accent-container);
+  color: var(--accent-on-container);
 }
 
-.widget-library__category-icon {
-  flex-shrink: 0;
+.widget-library__group + .widget-library__group {
+  margin-block-start: var(--mp-space-24);
 }
 
-.widget-library__list-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--mp-space-12);
+.widget-library__group-title {
+  margin: 0 0 var(--mp-space-8);
+  color: var(--text-primary);
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-semibold);
 }
 
-.widget-library__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-16);
+.widget-library__group-title > span {
+  margin-inline-start: var(--mp-space-4);
+  color: var(--text-muted);
+  font-weight: var(--mp-fontWeight-regular);
 }
 
-.widget-library__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-10);
-}
-
-.widget-library__group-label {
+.widget-library__none {
   margin: 0;
-}
-
-.widget-library__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--mp-component-state-gap);
-  padding: var(--mp-space-40) var(--mp-space-16);
-  border: 1px dashed var(--border-subtle);
-  border-radius: var(--mp-radius-12);
+  padding-block: var(--mp-space-32);
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-14);
   text-align: center;
 }
 
-.widget-library__item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mp-space-12);
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--mp-radius-12);
-  background: var(--surface-primary);
-  cursor: pointer;
+.widget-library__none > button {
+  border: 0;
+  background: none;
   font: inherit;
-  text-align: left;
-  transition: border-color 120ms ease, background 120ms ease;
+  cursor: pointer;
 }
 
-.widget-library__item:hover {
-  background: var(--surface-secondary);
-  border-color: color-mix(in oklch, var(--accent) 28%, var(--border-subtle));
-}
+@container (max-width: 480px) {
+  .widget-library__cards,
+  .widget-library__ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.widget-library__item--active {
-  border-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.05);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);
-}
-
-.widget-library__item-icon {
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--mp-component-input-radius);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  flex-shrink: 0;
-}
-
-.widget-library__item--active .widget-library__item-icon {
-  background: rgba(var(--v-theme-primary), 0.12);
-  color: rgb(var(--v-theme-primary));
-}
-
-.widget-library__item-body {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-4);
-}
-
-.widget-library__item-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  flex-wrap: wrap;
-}
-
-.widget-library__item-title {
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-semibold);
-  color: var(--text-primary);
-}
-
-.widget-library__item-recommended {
-  height: 18px;
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: 0.02em;
-}
-
-.widget-library__item-description {
-  font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-medium);
-  color: var(--muted);
-  line-height: 1.35;
-}
-
-.widget-library__item-type {
-  font-size: var(--mp-fontSize-11);
-  font-weight: var(--mp-fontWeight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  white-space: nowrap;
+  .widget-library__search {
+    flex-basis: 100%;
+  }
 }
 </style>

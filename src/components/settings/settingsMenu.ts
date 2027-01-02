@@ -29,6 +29,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { slug: 'account-defaults', label: 'Account Defaults', routeName: 'SettingsAccountDefaults' },
       { slug: 'account-billing', label: 'Account & Billing', routeName: 'Billing', external: true },
       { slug: 'users-permissions', label: 'Users', routeName: 'SettingsUsersPermissions' },
+      { slug: 'partner-access', label: 'Partner access', routeName: 'SettingsPartnerAccess' },
       { slug: 'roles', label: 'Roles & Permissions', routeName: 'SettingsRoles', match: ['SettingsRoleDetail'] },
       { slug: 'audit-log', label: 'Audit Log', routeName: 'SettingsAuditLog' },
     ],
@@ -78,7 +79,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
  * The rail highlights on `match`, so each item's own route name leads its match
  * set, followed by any detail routes that should keep it lit.
  */
-export function settingsRailGroups(accountId: string): MpSectionRailGroup[] {
+/** `waiting`: by page, how many things on it wait for an answer. */
+export function settingsRailGroups(accountId: string, waiting: Record<string, number> = {}): MpSectionRailGroup[] {
   return SETTINGS_GROUPS.map((group) => ({
     title: group.title,
     items: group.items.map((item) => ({
@@ -87,6 +89,7 @@ export function settingsRailGroups(accountId: string): MpSectionRailGroup[] {
       to: { name: item.routeName, params: { accountId } },
       match: [item.routeName, ...(item.match ?? [])],
       external: item.external,
+      count: waiting[item.slug] || undefined,
     })),
   }))
 }

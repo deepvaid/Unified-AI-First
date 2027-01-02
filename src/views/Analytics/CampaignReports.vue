@@ -5,6 +5,7 @@ import { clickRate, delivered, deliveryRate, formatRate, openRate } from '@/mark
 import { useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
+import { datesFromQuery } from '@/utils/reportDates'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -31,7 +32,7 @@ const filterStatusQuickFilter = {
   label: 'Status',
   options: (['Sent', 'Draft', 'Scheduled']).map((v) => ({ label: v, value: v })),
 }
-const dateRange = ref<DateRangeValue>({ preset: 'This year' })
+const dateRange = ref<DateRangeValue>(datesFromQuery(useRoute().query, { preset: 'This year' }))
 
 // The live report's columns: what was sent, what arrived, what it did and what it brought.
 const headers = [

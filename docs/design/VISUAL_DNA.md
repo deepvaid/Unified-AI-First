@@ -82,7 +82,16 @@ One accent. Chart colours belong to the chart. Dark theme: the same tokens, noth
 | The finding and the figures | `WidgetFigures`; the words are decided in `src/widgetBuilder/finding.ts` |
 | Nothing matches, widget not found | `MpEmptyState` / `MpErrorState` with an `MpIllustration` |
 
-## 7. Pictures
+## 7. Where it starts: Add widget
+
+- Two ways to make a widget, side by side and equal: **Create with Da Vinci** and **Build your own**. Their pictures
+  are a pair: the same three bars, said on the left and drawn on the right. They stand on the card itself: no
+  ring of dots (`plain`) and no colour behind them, and no colour behind a ready-made widget's drawing either.
+- Then the ready-made widgets, each drawn with what it would show on this dashboard (`WidgetSketchView`): its own
+  figures and names, in the accent and its lighter steps. No icon where the widget itself can be.
+- The recommended ones are a group of their own, not a badge on every card. The search and the filter stay at the top.
+
+## 8. Pictures
 
 They join the illustrations the system already has (`src/assets/illustrations`), and never sit beside them
 in another style.
@@ -101,8 +110,8 @@ its reference, and every later picture takes the anchor as a reference. A pictur
 drawing to work from: what ships is redrawn as an SVG on the `--il-*` colours, so it follows the light and
 dark themes and weighs a few kilobytes.
 
-**The four pictures.** One story told four times: the same parcels, bag and pencil, and a dotted blue
-outline for whatever is not there. Nowhere else has one: a page with a chart on it has its picture.
+**The pictures.** One story: the same parcels, bag, bars and pencil, and a dotted blue outline for whatever
+is not there. Nowhere else has one: a page with a chart on it has its picture.
 
 | Where | Says | Drawn from, in `docs/design/pictures`, and shipped as |
 |---|---|---|
@@ -110,11 +119,12 @@ outline for whatever is not there. Nowhere else has one: a page with a chart on 
 | The widget was removed, or the link is wrong | One card has come off the dashboard | `not-found.png`, `widget-missing` |
 | "Use a larger screen" | Only the middle of the chart fits the phone | `small-screen.png`, `small-screen` |
 | "Build your own" in Add widget | A bar half drawn, the pencil still on it | `build-your-own.png`, `build-chart` |
+| "Create with Da Vinci" in Add widget | Two lines are said, and the chart stands there | `ask-davinci.png`, `ask-davinci` |
 
 Their briefs are in `assets-manifest.json`; `style-reference.png` is four of the system's own
 illustrations, given to the generator with the anchor.
 
-## 8. What was studied
+## 9. What was studied
 
 Structure only, never a skin.
 
@@ -126,5 +136,8 @@ Structure only, never a skin.
 | Figures in small named groups | [Front](https://mobbin.com/screens/1e4063f1-19c0-4fc0-9209-dbdc301447e7) |
 | A count at the end of each choice | [Linear](https://mobbin.com/screens/9dab540b-f7d4-47d4-be77-5facc75f89fa) |
 | One explanation, for the choice you are on | [Amplitude](https://mobbin.com/screens/164aafbf-f9ed-4dbc-a93b-b9eeed39f240) |
+| The card shows the widget itself | [ClickUp](https://mobbin.com/screens/120afa81-27a8-42e6-997f-dda3dd26a96b) |
+| Equal cards for each way to start, one drawing each | [Typeform](https://mobbin.com/screens/cca8cb28-f54e-4ec3-85d5-9b45f8a96d74) |
+| What is recommended has a section | [Klaviyo](https://mobbin.com/screens/f5a5327a-5aee-47a8-b1c3-5d86a9bd0191) |
 | An optional setting is a button until it is used | [Attio](https://mobbin.com/screens/82a2ce66-6a1a-403a-9390-edb80d166c1d) |
 | An empty page: one picture, one line, one action | [Typeform](https://mobbin.com/screens/12d883dc-d528-4003-8bed-12bab5a39af0) |
