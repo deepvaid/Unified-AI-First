@@ -37,7 +37,8 @@ const line = computed(() => {
     const stopped = suspended.stops && yourApps(network.recordOf(company.id))
     return { ...why, text: `${company.name} is suspended. ${stopped ? 'Your apps do not earn meanwhile' : 'You go on earning'}, and payouts wait until you are active again.` }
   }
-  if (!portal.locked || !SENDS.includes(page)) return null
+  // Your tier sends nothing, but what it asks for cannot be done while it is suspended.
+  if (!portal.locked || !(SENDS.includes(page) || (suspended && page === 'PartnerTier'))) return null
   return suspended
     ? { ...why, text: `${company.name} is suspended. You can still prepare everything, but nothing can be sent to Maropost.` }
     : { text: 'Sign the partner agreement first. Until then you can look around and prepare, but nothing can be sent to Maropost.', label: 'Read and sign', to: { name: 'PartnerSettings', query: { tab: 'agreement' } } }

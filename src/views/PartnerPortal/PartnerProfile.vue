@@ -161,7 +161,7 @@ const LISTS = [
           <v-card flat border rounded="lg" class="mp-card-inset">
             <MpFormGrid :cols="2">
               <MpFormSection title="Who you are" :heading-level="2" />
-              <MpFormField class="mp-form-grid__full" label="Logo" hint="PNG, JPG or WEBP. Your initials show without one.">
+              <MpFormField class="mp-form-grid__full" label="Logo" :hint="form.logo || portal.company.look.logo ? 'PNG, JPG or WEBP.' : 'PNG, JPG or WEBP. Your initials show without one.'">
                 <div class="d-flex align-center gap-3">
                   <PartnerMark :look="portal.company.look" :src="form.logo || undefined" size="lg" />
                   <v-btn variant="outlined" class="text-none" :disabled="locked" @click="picker?.click()">{{ form.logo ? 'Change logo' : 'Upload logo' }}</v-btn>

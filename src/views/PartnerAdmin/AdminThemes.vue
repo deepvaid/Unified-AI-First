@@ -135,11 +135,16 @@ function sendBack() {
   width: 64px;
   aspect-ratio: 16 / 10;
   border-radius: var(--mp-radius-8);
+  outline: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
+  outline-offset: -1px;
   object-fit: cover;
 }
 
 .theme-picture {
   width: 100%;
+  aspect-ratio: 16 / 10;
   border-radius: var(--mp-radius-12);
+  outline: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
+  outline-offset: -1px;
 }
 </style>

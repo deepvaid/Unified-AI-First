@@ -123,7 +123,10 @@ function confirm() {
 .theme-picture {
   display: block;
   width: 100%;
+  aspect-ratio: 16 / 10;
   border-radius: var(--mp-component-card-radius);
+  outline: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
+  outline-offset: -1px;
 }
 
 .theme-notes {

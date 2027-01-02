@@ -45,6 +45,8 @@ const found = computed(() => findAgencies(network.agencies, query.value))
 const pages = computed(() => Math.ceil(found.value.length / AGENCIES_A_PAGE))
 const page = computed(() => Math.max(1, Math.min(pages.value, Math.trunc(Number(route.query.page)) || 1)))
 const groups = computed(() => agencyPage(found.value, query.value, page.value))
+/** On a phone only the first ones on the page have a picture. */
+const first = computed(() => groups.value[0]?.agencies)
 const list = ref<HTMLElement | null>(null)
 const line = ref<HTMLElement | null>(null)
 /** Another page of the same: a step of its own for Back. The keyboard goes to the top of it too. */
@@ -58,6 +60,9 @@ const total = computed(() => listedAgencies(network.agencies).length)
 /** What is chosen, one chip each. */
 const chips = computed(() => DIRECTORY_FILTERS.flatMap(({ id }) => query.value.chosen[id].map((value) => ({ id, value }))))
 const filtersOpen = ref(false)
+/** Words that found nobody, with no filter on: there is nothing to narrow, only something else to ask. */
+const nobody = computed(() => !found.value.length && !chips.value.length)
+const OFTEN_ASKED = ['Theme design', 'Moving from another platform', 'Email and SMS marketing', 'Ongoing support']
 </script>
 
 <template>
@@ -70,18 +75,19 @@ const filtersOpen = ref(false)
       <p v-else class="directory__needs">Say what you need in your own words, or type a name.</p>
     </header>
 
-    <div class="directory">
-      <aside class="directory__filters" aria-label="Filters">
+    <div class="directory" :class="{ 'directory--nobody': nobody }">
+      <a v-if="!nobody" href="#agencies" class="directory__skip mp-link" @click.prevent="line?.focus()">Skip the filters</a>
+      <aside v-if="!nobody" class="directory__filters" aria-label="Filters">
         <DirectoryFilters :all="network.agencies" :query="query" @choose="choose" />
       </aside>
 
       <div ref="list" class="directory__list">
         <div class="pm-found">
           <div>
-            <div ref="line" role="status" tabindex="-1" class="directory__line">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}{{ pages > 1 ? `, page ${page} of ${pages}` : '' }}</div>
+            <div id="agencies" ref="line" role="status" tabindex="-1" class="directory__line">{{ found.length === total ? `${total} agencies` : `${found.length} of ${total} agencies` }}{{ pages > 1 ? `, page ${page} of ${pages}` : '' }}</div>
             <div v-if="found.length > 1" class="directory__muted">{{ orderNote(query) }}</div>
           </div>
-          <div class="d-flex align-center gap-2">
+          <div v-if="!nobody" class="d-flex align-center gap-2">
             <div class="directory__open"><MpFilterButton :count="chips.length" @click="filtersOpen = true" /></div>
             <v-select :model-value="query.sort" :items="agencySorts(query.text)" aria-label="Sort agencies" class="pm-sort" hide-details @update:model-value="(sort: AgencySort) => ask({ sort })" />
           </div>
@@ -95,11 +101,19 @@ const filtersOpen = ref(false)
           <section v-for="{ tier, agencies } in groups" :key="tier?.name ?? ''" class="directory__group">
             <h2 v-if="tier" class="mp-section-title directory__tier">Tier: {{ tier.name }}<span class="directory__muted">{{ tier.count }}<span class="d-sr-only"> {{ tier.count === 1 ? 'agency' : 'agencies' }}</span></span></h2>
             <ul class="directory__agencies">
-              <li v-for="agency in agencies" :key="agency.company.id"><AgencyRow :agency="agency" :text="query.text" :under-tier="!!tier" /></li>
+              <li v-for="(agency, index) in agencies" :key="agency.company.id"><AgencyRow :agency="agency" :text="query.text" :under-tier="!!tier" :density="first === agencies && index < 3 ? 'default' : 'compact'" /></li>
             </ul>
           </section>
           <v-pagination v-if="pages > 1" :model-value="page" :length="pages" density="comfortable" :total-visible="xs ? 3 : 5" aria-label="Pages of agencies" @update:model-value="turn" />
         </template>
+        <section v-else-if="nobody" class="directory__nobody">
+          <h2 class="pm-title">No agency found for “{{ query.text }}”</h2>
+          <p>Ask for a service instead, or for a country or an industry.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <v-btn v-for="service in OFTEN_ASKED" :key="service" variant="outlined" @click="ask({ text: service })">{{ service }}</v-btn>
+            <v-btn variant="text" @click="router.replace({ query: {} })">Show all agencies</v-btn>
+          </div>
+        </section>
         <v-card v-else flat border rounded="lg">
           <MpEmptyState icon="search" title="No agency fits all of that" description="Take away a filter, or use fewer words." action-label="Show all agencies" @action="router.replace({ query: {} })" />
         </v-card>
@@ -121,6 +135,7 @@ const filtersOpen = ref(false)
 @use './market';
 
 .directory {
+  position: relative;
   display: grid;
   grid-template-columns: var(--mp-layout-sectionRailWidth) minmax(0, 1fr);
   align-items: start;
@@ -132,12 +147,51 @@ const filtersOpen = ref(false)
   flex-direction: column;
   gap: var(--mp-space-16);
   min-width: 0;
-  /* Turned to another page, it stops under the bar. */
-  scroll-margin-top: calc(var(--mp-space-64) + var(--mp-space-16));
+}
+
+/* They stay beside the list, and scroll by themselves when more of them are open than the window is high. */
+.directory__filters {
+  position: sticky;
+  top: var(--mp-space-80);
+  max-height: calc(100vh - var(--mp-space-80) - var(--mp-space-16));
+  margin-inline: calc(-1 * var(--mp-space-4));
+  padding-inline: var(--mp-space-4);
+  overflow-y: auto;
+}
+
+.directory--nobody {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.directory__nobody {
+  p {
+    margin: 0 0 var(--mp-space-20);
+    color: var(--on-surface-muted);
+    font-size: var(--mp-fontSize-16);
+  }
+
+  .pm-title {
+    margin-bottom: var(--mp-space-4);
+  }
 }
 
 .directory__open {
   display: none;
+}
+
+/* On screen only when the keyboard is on it. */
+.directory__skip {
+  position: absolute;
+  z-index: 1;
+  border-radius: var(--mp-radius-8);
+  padding: var(--mp-space-8) var(--mp-space-12);
+  background: var(--surface-primary);
+  color: var(--accent-default);
+  font-size: var(--mp-fontSize-14);
+}
+
+.directory__skip:not(:focus) {
+  clip-path: inset(50%);
 }
 
 .directory__line {
@@ -156,7 +210,7 @@ const filtersOpen = ref(false)
 
 .directory__agencies {
   display: grid;
-  gap: var(--mp-component-card-gap);
+  gap: var(--mp-space-32);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -171,11 +225,11 @@ const filtersOpen = ref(false)
 
 .directory__group {
   display: grid;
-  gap: var(--mp-space-4);
+  gap: var(--mp-space-8);
 }
 
 .directory__group + .directory__group {
-  margin-top: var(--mp-space-16);
+  margin-top: var(--mp-space-24);
 }
 
 /* Under the bar while its agencies are in view: their cards do not repeat the tier. */
@@ -188,6 +242,8 @@ const filtersOpen = ref(false)
   gap: var(--mp-space-8);
   padding-block: var(--mp-space-8);
   background: var(--mp-canvas-bed);
+  font-size: var(--mp-fontSize-20);
+  letter-spacing: var(--mp-letterSpacing-snug);
 }
 
 .directory__tier .directory__muted {
@@ -200,7 +256,8 @@ const filtersOpen = ref(false)
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .directory__filters {
+  .directory__filters,
+  .directory__skip {
     display: none;
   }
 

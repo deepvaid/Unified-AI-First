@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { PartnerLook } from '@/partners/model'
 
-// The square tile of a partner company or one of its apps: its colour with a glyph or initials, or the
-// logo it uploaded. The colours are the tag pairs (`--tag-<hue>-container` / `-on-container`), so the
+// The square tile of a partner company or one of its apps: the logo it uploaded, or its own, or its colour with a
+// glyph or initials. The colours are the tag pairs (`--tag-<hue>-container` / `-on-container`), so the
 // tile keeps its contrast in both themes. Decorative: the name is always written beside it.
 
 withDefaults(defineProps<{
   look: PartnerLook
-  /** A picture in place of the glyph: an uploaded logo. */
+  /** A logo that was uploaded: it goes before the look's own. */
   src?: string
   size?: 'sm' | 'md' | 'lg'
 }>(), {
@@ -22,7 +22,7 @@ withDefaults(defineProps<{
     :style="{ background: `var(--tag-${look.hue}-container)`, color: `var(--tag-${look.hue}-on-container)` }"
     aria-hidden="true"
   >
-    <img v-if="src" :src="src" alt="" class="partner-mark__image">
+    <img v-if="src || look.logo" :src="src || look.logo" alt="" class="partner-mark__image">
     <v-icon v-else-if="look.icon" class="partner-mark__glyph">{{ look.icon }}</v-icon>
     <span v-else class="partner-mark__initials">{{ look.initials }}</span>
   </span>
