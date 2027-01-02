@@ -16,7 +16,13 @@ import { isRepeats } from './repeatOrders.ts'
 import type { RepeatOrder } from './repeatOrders.ts'
 import { isKeptLines } from './savedLists.ts'
 import type { SavedList } from './savedLists.ts'
-import type { Invoice, TradeTerms } from './invoices.ts'
+import type { CreditPolicy, Invoice, TradeTerms } from './invoices.ts'
+import { isAccountingLink } from './accounting.ts'
+import type { AccountingLink } from './accounting.ts'
+import { isHiddenWays } from './payWays.ts'
+import type { HiddenWays } from './payWays.ts'
+import { isReminders } from './reminders.ts'
+import type { ReminderRules } from './reminders.ts'
 import { addressProblems, countryName } from '../storefront/addressRules.ts'
 
 export interface AddedUser {
@@ -72,6 +78,11 @@ export interface CompanyRecords {
   own?: Record<string, Record<string, string>>
   /** Orders that came by email (emailOrder.ts), and the draft each became. */
   inbox?: InboxOrder[]
+  /** What the store does over a credit limit (invoices.ts), which ways to pay a customer group is not shown (payWays.ts), its payment reminders (reminders.ts) and its books (accounting.ts). */
+  credit?: CreditPolicy
+  hiddenWays?: HiddenWays
+  reminders?: ReminderRules
+  books?: AccountingLink | null
 }
 /** An order that came by email, and what became of it: a draft staff made from it, then the order; or nothing. */
 export interface InboxOrder { email: EmailedOrder; draftId?: number; orderId?: number; setAside?: true }
@@ -86,7 +97,8 @@ export function emptyRecords(): CompanyRecords {
  */
 export function atSamplePrices(kept: CompanyRecords, seeded: CompanyRecords): CompanyRecords {
   return { ...kept, tax: kept.tax ?? seeded.tax, access: kept.access ?? seeded.access, lists: kept.lists ?? seeded.lists, quotes: kept.quotes ?? seeded.quotes, repeats: kept.repeats ?? seeded.repeats,
-    fields: kept.fields ?? seeded.fields, own: kept.own ?? seeded.own, inbox: kept.inbox ?? seeded.inbox, invoices: kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })) }
+    fields: kept.fields ?? seeded.fields, own: kept.own ?? seeded.own, inbox: kept.inbox ?? seeded.inbox, reminders: kept.reminders ?? seeded.reminders,
+    invoices: [...kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })), ...seeded.invoices.filter(s => !kept.invoices.some(i => i.orderId === s.orderId))] }
 }
 
 export function companiesOn(channelId: string, apps: readonly TradeApplication[], records: CompanyRecords): Company[] {
@@ -207,5 +219,9 @@ export function isCompanyRecords(value: unknown): value is CompanyRecords {
     && (r.repeats === undefined || isRepeats(r.repeats))
     && (r.fields === undefined || isOwnFields(r.fields))
     && (r.own === undefined || (record(r.own) && Object.values(r.own).every(values => record(values) && strings(...Object.values(values)))))
+    && (r.credit === undefined || (record(r.credit) && ['stop', 'hold'].includes(r.credit.overLimit) && typeof r.credit.stopLate === 'boolean'))
+    && (r.hiddenWays === undefined || isHiddenWays(r.hiddenWays))
+    && (r.reminders === undefined || isReminders(r.reminders))
+    && (!r.books || isAccountingLink(r.books))
     && (r.inbox === undefined || (Array.isArray(r.inbox) && r.inbox.every(one => one && record(one.email) && strings(one.email.id, one.email.body))))
 }

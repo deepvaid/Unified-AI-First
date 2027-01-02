@@ -146,9 +146,10 @@ export function buildNavGroups(accountId: string, pendingApplications: number, w
             { title: 'Quotes', route: `/accounts/${accountId}/b2b/quotes`, requires: 'commerce', badge: waiting.quotes ? String(waiting.quotes) : undefined },
             { title: 'Emailed Orders', route: `/accounts/${accountId}/b2b/emailed-orders`, requires: 'commerce', badge: waiting.emails ? String(waiting.emails) : undefined },
             { title: 'Invoices', route: `/accounts/${accountId}/b2b/invoices`, requires: 'commerce' },
+            { title: 'Statements', route: `/accounts/${accountId}/b2b/statements`, requires: 'commerce' },
             { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
             { title: 'Product Access', route: `/commerce/${accountId}/product-access` },
-            { title: 'Custom Fields', route: `/accounts/${accountId}/b2b/custom-fields`, requires: 'commerce' },
+            { title: 'B2B Settings', route: `/accounts/${accountId}/b2b/settings`, alsoActive: [`/accounts/${accountId}/b2b/custom-fields`], requires: 'commerce' },
           ],
         },
         {

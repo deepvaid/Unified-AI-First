@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
+import { waysHidden } from '@/b2b/payWays'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -146,6 +147,7 @@ function offerFor(amount: Money) {
   const company = trade.buyer.value?.company
   // The checkout builder says which express buttons show, on every page that has them.
   return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
+    hiddenWays: waysHidden(tradeAccounts.records[channelId.value]?.hiddenWays, trade.buyer.value?.customerGroup),
     tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name, order: checkoutSettings.value.payment.order, off: checkoutSettings.value.payment.off,
     shownExpress: (methods) => shownExpress(methods, checkoutSettings.value) })
 }

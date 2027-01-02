@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia'
 import type { InboxOrder, TradeBuyer } from '@/b2b/accounts'
 import type { EmailedOrder } from '@/b2b/emailOrder'
+import type { AccountingLink } from '@/b2b/accounting'
+import { defaultCreditPolicy } from '@/b2b/invoices'
+import type { CreditPolicy } from '@/b2b/invoices'
 import { fieldsOn } from '@/b2b/ownFields'
+import type { HiddenWays } from '@/b2b/payWays'
+import { defaultReminders } from '@/b2b/reminders'
+import type { ReminderRules } from '@/b2b/reminders'
 import type { FieldPlace, OwnField } from '@/b2b/ownFields'
 import { nextQuoteNumber } from '@/b2b/quotes'
 import type { Quote } from '@/b2b/quotes'
@@ -111,7 +117,31 @@ export const useTradeDeskStore = defineStore('tradeDesk', () => {
     if (data) data.inbox = (data.inbox ?? []).map((one) => (one.email.id === id ? { email: one.email, ...change } : one))
   }
 
+  /* ── Money: over the limit, ways to pay, reminders, the books ── */
+
+  const policyOf = (channelId: string): CreditPolicy => records(channelId)?.credit ?? defaultCreditPolicy
+  function savePolicy(channelId: string, policy: CreditPolicy): void {
+    const data = records(channelId)
+    if (data) data.credit = { ...policy }
+  }
+  const hiddenWaysOf = (channelId: string): HiddenWays => records(channelId)?.hiddenWays ?? {}
+  function saveHiddenWays(channelId: string, hidden: HiddenWays): void {
+    const data = records(channelId)
+    if (data) data.hiddenWays = Object.fromEntries(Object.entries(hidden).map(([group, ways]) => [group, [...ways]]))
+  }
+  const remindersOf = (channelId: string): ReminderRules => records(channelId)?.reminders ?? defaultReminders
+  function saveReminders(channelId: string, rules: ReminderRules): void {
+    const data = records(channelId)
+    if (data) data.reminders = { ...rules, days: [...rules.days].sort((a, b) => a - b), skip: [...rules.skip] }
+  }
+  const booksOf = (channelId: string): AccountingLink | undefined => records(channelId)?.books ?? undefined
+  function saveBooks(channelId: string, link: AccountingLink | null): void {
+    const data = records(channelId)
+    if (data) data.books = link && { ...link }
+  }
+
   return {
+    policyOf, savePolicy, hiddenWaysOf, saveHiddenWays, remindersOf, saveReminders, booksOf, saveBooks,
     listsOf, allLists, saveList, removeList, usedList,
     quotesOn, quoteById, quotesOf, askQuote, sendQuote, declineQuote, orderedQuote,
     repeatsOn, saveRepeat,

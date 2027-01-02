@@ -17,8 +17,8 @@ import * as rules from '@/b2b/applications'
 import type { ApplicationDocument, ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
 import { atSamplePrices, buyersOn, companiesOn, emailKey, emptyRecords, isCompanyRecords, manages, subCompany, userProblem } from '@/b2b/accounts'
 import type { CompanyRecords, TradeBuyer } from '@/b2b/accounts'
-import { companyCredit, defaultTerms, isUnpaid, validReceipt } from '@/b2b/invoices'
-import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
+import { companyCredit, defaultTerms, isUnpaid, paymentProblem, validReceipt, withPayment } from '@/b2b/invoices'
+import type { TradeTerms, Invoice, InvoicePayment } from '@/b2b/invoices'
 import { companyDocuments, companyIdOf, matchCompany } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
 import type { ImportCompany } from '@/b2b/companyImport'
@@ -128,7 +128,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
 
   function creditFor(company: Company) {
     const currency = demoChannelRecord(company.channelId)?.webStore?.currency ?? 'USD'
-    return companyCredit(records.value[company.channelId]?.terms[company.id] ?? defaultTerms, invoicesFor(company), currency)
+    return companyCredit(records.value[company.channelId]?.terms[company.id] ?? defaultTerms, invoicesFor(company), currency, records.value[company.channelId]?.credit, today())
   }
 
   function activity(company: Company, text: string, by = merchant()): void {
@@ -260,12 +260,13 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     return true
   }
 
-  function recordPayment(invoice: Invoice, receipt: Receipt): boolean {
+  function recordPayment(invoice: Invoice, payment: InvoicePayment): boolean {
     const current = invoiceFor(invoice.channelId, invoice.orderId)
-    if (!current || !isUnpaid(current) || !validReceipt(current, receipt, today())) return false
-    current.receipt = { ...receipt }
+    if (!current || !isUnpaid(current) || !validReceipt(current, payment, today()) || paymentProblem(current, payment.amount)) return false
+    const { payments, receipt } = current
+    Object.assign(current, withPayment(current, payment))
     if (keptCompanies.save(invoice.channelId)) return true
-    delete current.receipt
+    Object.assign(current, { payments, receipt })
     return false
   }
 
@@ -553,7 +554,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       if (!data) return
       const current = invoiceFor(bill.channelId, bill.orderId)
       if (!current) data.invoices.push({ ...bill })
-      else if (isUnpaid(current) && bill.receipt) current.receipt = { ...bill.receipt }
+      else if (isUnpaid(current) && (bill.receipt || (bill.payments?.length ?? 0) > (current.payments?.length ?? 0))) Object.assign(current, { payments: bill.payments, receipt: bill.receipt })
       else if (isUnpaid(current) && bill.voidedOn) current.voidedOn = bill.voidedOn
     },
     companies, companiesOn: (id: string) => companies.value.filter(c => c.channelId === id), companyById, companyOf, companyMatching, documentFromFile, documentUrl,

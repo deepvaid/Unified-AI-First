@@ -786,6 +786,8 @@ export interface CheckoutSession {
   tax?: TaxLine
   /** The store's own fields, as they were filled in. */
   own?: OwnValue[]
+  /** How much it went over the company's credit: the order waits for the store's team. */
+  overCredit?: Money
   createdAt: string
 }
 

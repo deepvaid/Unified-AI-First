@@ -3,6 +3,7 @@ import { companiesOf } from '../../b2b/companies.ts'
 import type { Company } from '../../b2b/companies.ts'
 import type { TradeApplication } from '../../b2b/applications.ts'
 import { issueInvoice, shiftDay, termsLabels } from '../../b2b/invoices.ts'
+import { defaultReminders } from '../../b2b/reminders.ts'
 import { TRADE_ORDER_TAG } from '../../b2b/settings.ts'
 import { fastOrderingSamples } from './fastOrderingSamples.ts'
 import { money, toDecimal } from '../../maropay/money.ts'
@@ -41,7 +42,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     return location
   }
 
-  function purchase(company: Company, buyer: { name: string; email: string }, id: number, daysAgo: number, qty: number, paid = false) {
+  function purchase(company: Company, buyer: { name: string; email: string }, id: number, daysAgo: number, qty: number, paid = false, older?: { number: string; part: number }) {
     const issued = shiftDay(today, -daysAgo)
     // What the company pays today: the brake pads' $64.99 less the Wholesale list's 25%, and the candy tub's own price.
     const price = money(parts ? 4874 : 3150, 'USD')
@@ -50,6 +51,8 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
       channelId, companyId: company.id, orderId: id, amount, issued, terms: daysAgo > 15 ? 'net15' : 'net30',
     })
     if (paid) invoice.receipt = { date: shiftDay(issued, 7), method: 'Bank transfer' }
+    // From before the others, and only partly paid.
+    if (older) Object.assign(invoice, { number: older.number, payments: [{ number: 'PAY-0996', date: shiftDay(issued, 21), method: 'Bank transfer', amount: money(older.part, 'USD'), by: 'Dana Whitlock', reference: 'NSD DEC' }] })
     tradeCompanies.invoices.push(invoice)
     const address = { ...company.address, name: buyer.name }
     const product = parts ? 'Ceramic brake pads' : 'Sour raspberry hearts'
@@ -77,6 +80,8 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(dublin, addUser(dublin, 'Luis Salgado', 'luis.salgado@example.com'), 64001, 22, 8, true)
     purchase(parent, { name: admin, email: founder.email }, 64002, 19, 15)
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
+    purchase(dublin, { name: 'Luis Salgado', email: 'luis.salgado@example.com' }, 64000, 52, 6, false, { number: 'INV-0987', part: 15000 })
+    tradeCompanies.reminders = { ...defaultReminders, on: true }
     // Ready to switch on: the coated rotors, for workshops only.
     tradeCompanies.access = [{ id: 1, title: 'Workshop range', mode: 'private', productIds: [4003, 4004], collections: [], status: 'Draft', audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: 'Wholesale', customers: [] }]
     Object.assign(tradeCompanies, fastOrderingSamples(parent, dublin, today))

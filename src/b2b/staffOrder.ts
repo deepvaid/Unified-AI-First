@@ -7,7 +7,8 @@
 import { fromDecimal, money, parseDecimal, subtract, sum } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
 import type { TradeBuyer } from './accounts.ts'
-import { canCharge, invoiceDate, shiftDay, termsLabels } from './invoices.ts'
+import { canCharge, invoiceDate, overBy, shiftDay, stoppedByLate, termsLabels } from './invoices.ts'
+import type { PayWay } from './payWays.ts'
 import type { companyCredit } from './invoices.ts'
 import { linePriceList } from './pricing.ts'
 import type { LinePriceList } from './pricing.ts'
@@ -98,23 +99,26 @@ export interface PayChoice {
   off: boolean
 }
 /** How a company can pay for an order of `total`, the way it usually pays first. */
-export function payChoices({ credit, bankTransfer, total, today, format }: {
+export function payChoices({ credit, bankTransfer, total, today, format, hidden = [] }: {
   credit: ReturnType<typeof companyCredit>
   bankTransfer: boolean
   total: Money
   today: string
   format: (amount: Money) => string
+  /** The ways their customer group is not shown (payWays.ts). */
+  hidden?: readonly PayWay[]
 }): PayChoice[] {
   const choices: PayChoice[] = []
-  if (credit.paymentTerms !== 'none') {
+  if (credit.paymentTerms !== 'none' && !hidden.includes('account')) {
     const due = invoiceDate(shiftDay(today, Number(credit.paymentTerms.slice(3))))
-    const fits = total.amount === 0 || canCharge(credit, total)
+    const fits = total.amount === 0 ? !stoppedByLate(credit) : canCharge(credit, total)
+    const over = overBy(credit, total)
     choices.push({
       id: 'on_account', title: `On account, ${termsLabels[credit.paymentTerms]}`, off: !fits,
-      detail: fits ? `Due ${due}. ${format(credit.available)} of credit left before this order.` : `${format(subtract(total, credit.available))} over the ${format(credit.available)} of credit it has left.`,
+      detail: stoppedByLate(credit) ? `${format(credit.late)} is overdue, so nothing more goes on account.` : fits && over ? `${format(over)} over its credit. The order waits until somebody lets it go.` : fits ? `Due ${due}. ${format(credit.available)} of credit left before this order.` : `${format(subtract(total, credit.available))} over the ${format(credit.available)} of credit it has left.`,
     })
   }
-  if (bankTransfer) choices.push({ id: 'bank_transfer', title: 'Bank transfer', off: false, detail: 'The order waits for payment until you record the money.' })
+  if (bankTransfer && !hidden.includes('bank')) choices.push({ id: 'bank_transfer', title: 'Bank transfer', off: false, detail: 'The order waits for payment until you record the money.' })
   choices.push({ id: 'link', title: 'Payment link', off: false, detail: 'Stays a draft until they pay with the link you send.' })
   return choices
 }

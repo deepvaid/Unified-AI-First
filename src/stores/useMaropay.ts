@@ -1,9 +1,10 @@
 import { resetTradeJournal } from '@/b2b/restore'
+import { useUserProfile } from '@/stores/useUserProfile'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { manages } from '@/b2b/accounts'
 import type { TradeBuyer } from '@/b2b/accounts'
 import type { Company } from '@/b2b/companies'
-import { canCharge, isUnpaid, issueInvoice, termsLabels, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
+import { canCharge, isUnpaid, issueInvoice, nextPaymentNumber, overBy, owedOn, paymentProblem, termsLabels, validInvoice, validReceipt, withPayment, type Invoice, type InvoicePayment, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
  *
@@ -263,6 +264,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       ...(session.placedBy ? { placedBy: session.placedBy } : {}),
       ...(session.tax ? { tax: session.tax } : {}),
       ...(session.own ? { own: session.own } : {}),
+      ...(session.overCredit ? { overCredit: toDecimal(session.overCredit) } : {}),
       ...(session.deliveryNote ? { notes: session.deliveryNote } : {}),
       timeline: [
         { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : session.placedBy ? `${session.placedBy} placed the order for ${session.customer.name}` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
@@ -764,8 +766,11 @@ export const useMaropayStore = defineStore('maropay', () => {
     const buyer = input.trade && trade.buyerFor(input.channelId, input.customer.email, input.companyId)
     const company = buyer && orderedFor(buyer, input)
     if (input.trade && !company) return fail('stale_state', 'Trade access changed. Review your order before paying.')
+    const tradeCredit = company && trade.creditFor(company)
+    // Over its credit on a store that looks at those itself: the order is placed, and waits (src/b2b/invoices.ts).
+    const over = tradeCredit && input.methodId === 'on_account' ? overBy(tradeCredit, input.amount) : null
     return run((e) => adapter.createCheckoutSession(state.value, {
-      ...input, companyId: company?.id, tradeCredit: company && trade.creditFor(company),
+      ...input, companyId: company?.id, tradeCredit, ...(over && { overCredit: over }),
     }, e))
   }
 
@@ -831,17 +836,31 @@ export const useMaropayStore = defineStore('maropay', () => {
     })
   }
 
-  function recordInvoicePayment(bill: Invoice, receipt: Receipt) {
+  /** Money for an invoice: all that is owed, or the part `part` says. */
+  function recordInvoicePayment(bill: Invoice, receipt: Receipt, part: Partial<Pick<InvoicePayment, 'amount' | 'number' | 'by' | 'reference'>> = {}) {
     return withJournal(bill.channelId, () => {
       const current = trade.invoiceFor(bill.channelId, bill.orderId)
       if (!current || current.number !== bill.number || !isUnpaid(current) || !validReceipt(current, receipt, localDateKey(Date.now()))) return false
+      const payment: InvoicePayment = { ...receipt, amount: part.amount ?? owedOn(current), number: part.number ?? nextPaymentNumber(trade.invoices.filter((one) => one.channelId === bill.channelId)), by: part.by ?? useUserProfile().displayName, ...(part.reference?.trim() && { reference: part.reference.trim() }) }
+      if (paymentProblem(current, payment.amount)) return false
       const session = state.value.sessions.find(s => s.channelId === bill.channelId && s.order?.id === bill.orderId)
-      if (!session) return !commerce.getOrderById(bill.orderId)?.paymentId && trade.recordPayment(current, receipt)
+      if (!session) return !commerce.getOrderById(bill.orderId)?.paymentId && trade.recordPayment(current, payment)
       if (!session.invoice || !session.paymentId) return false
       const prior = JSON.stringify(state.value)
+      const paid = withPayment({ ...session.invoice, payments: current.payments }, payment)
+      if (!paid.receipt) {
+        // A part of it: the order waits for the rest.
+        Object.assign(session.invoice, { payments: paid.payments })
+        if (!persist()) {
+          state.value = JSON.parse(prior)
+          return false
+        }
+        trade.reconcileInvoice(session.invoice)
+        return true
+      }
       const result = adapter.markManualPayment(state.value, session.paymentId, 'received', 'invoice_' + session.paymentId, env())
       if (!result.ok) return false
-      session.invoice.receipt = { ...receipt }
+      Object.assign(session.invoice, { payments: paid.payments, receipt: paid.receipt })
       if (!persist()) {
         state.value = JSON.parse(prior)
         return false

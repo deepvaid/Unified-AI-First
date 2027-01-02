@@ -471,6 +471,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </template>
           </MpSectionHeader>
           <TradePaymentDrawer v-model="selectedInvoice" />
+          <MpAlert v-if="order.overCredit && order.status === 'On Hold'" tone="warning" live="off" class="mb-4" title="Over the company’s credit">
+            {{ money(order.overCredit).formatted }} over its limit. Nothing is packed until you let it go.
+            <template #actions><v-btn variant="outlined" size="small" @click="store.releaseOrder(order.id)">Let it go</v-btn></template>
+          </MpAlert>
           <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
             {{ invoiceStanding(invoice, invoiceDay(Date.now()), order.paymentStatus === 'Refunded') }}
             <template #actions>

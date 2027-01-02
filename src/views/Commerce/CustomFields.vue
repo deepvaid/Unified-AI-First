@@ -4,9 +4,9 @@ import { useRoute } from 'vue-router'
 import { FIELD_PLACES, FIELD_TYPES, ownFieldProblems } from '@/b2b/ownFields'
 import type { FieldPlace, OwnField } from '@/b2b/ownFields'
 import { useToast } from '@/composables/useToast'
-import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeStore } from '@/composables/useTradeStore'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
+import TradeStoreHeader from '@/components/b2b/TradeStoreHeader.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -14,7 +14,6 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
-import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
@@ -24,12 +23,8 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 const route = useRoute()
 const toast = useToast()
 const desk = useTradeDeskStore()
-const trade = useTradeAccountsStore()
-const channels = useSalesChannelsStore()
 const accountId = computed(() => String(route.params.accountId))
-const stores = computed(() => channels.channelsForAccount(accountId.value).filter(({ id }) => trade.settingsFor(id).enabled))
-const chosen = ref<string | null>(null)
-const storeId = computed(() => stores.value.find(({ id }) => id === chosen.value)?.id ?? stores.value.find(({ id }) => desk.allFields(id).length)?.id ?? stores.value[0]?.id ?? '')
+const { stores, storeId } = useTradeStore(accountId)
 const about = (field: OwnField) => [
   field.type === 'choice' ? field.options.join(', ') : FIELD_TYPES.find(({ value }) => value === field.type)!.title,
   field.buyer ? 'The buyer fills it in' : 'Only your team sees it', field.required ? 'Required' : '',
@@ -64,9 +59,7 @@ function remove() {
 
 <template>
   <div class="h-100 d-flex flex-column ga-5">
-    <MpPageHeader title="Custom fields" subtitle="What you want to know about a company, its orders and its quotes, beside what every store asks.">
-      <template v-if="stores.length > 1" #actions><v-select :model-value="storeId" :items="stores" item-title="name" item-value="id" aria-label="Store" hide-details class="cf-store" @update:model-value="chosen = $event" /></template>
-    </MpPageHeader>
+    <TradeStoreHeader title="Custom fields" subtitle="What you want to know about a company, its orders and its quotes, beside what every store asks." :back-to="{ name: 'B2BSettings', params: { accountId }, query: { store: storeId } }" />
     <MpEmptyState v-if="!stores.length" emphasis="prominent" illustration="empty-content" title="No store takes business accounts" description="Switch business accounts on for a store first. Its own fields are kept here." />
     <v-card v-for="place in storeId ? FIELD_PLACES : []" :key="place.value" flat border rounded="lg" class="mp-card-inset">
       <MpSectionHeader :title="place.title" :description="place.hint">
@@ -98,8 +91,3 @@ function remove() {
   </div>
 </template>
 
-<style scoped>
-.cf-store {
-  min-width: 220px;
-}
-</style>

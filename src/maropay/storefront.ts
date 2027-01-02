@@ -1,4 +1,6 @@
-import { termsLabels, canCharge, type companyCredit } from '../b2b/invoices.ts'
+import { termsLabels, canCharge, overBy, stoppedByLate, type companyCredit } from '../b2b/invoices.ts'
+import { payWayOf } from '../b2b/payWays.ts'
+import type { PayWay } from '../b2b/payWays.ts'
 /**
  * What a shopper sees of a store's payment setup — the one derivation behind the
  * storefront's product page, cart, footer and checkout. A store offers every
@@ -104,6 +106,8 @@ export interface StorefrontOfferOptions {
    */
   tradeBankTransfer?: boolean
   tradeCredit?: ReturnType<typeof companyCredit>
+  /** The ways the shopper's customer group is not shown (src/b2b/payWays.ts). */
+  hiddenWays?: readonly PayWay[]
   companyName?: string
 }
 
@@ -240,14 +244,17 @@ export function orderedCheckoutMethods(state: MaropayAccountState, binding: Stor
 /** `amount` drives the instalment figures: the product price on a product page, the cart total at checkout. */
 export function storefrontOffer(state: MaropayAccountState, channelId: string, amount: Money, options: StorefrontOfferOptions = {}): StorefrontOffer {
   const binding = bindingOf(state, channelId)
-  const own = resolveShopperMethods(state, channelId, options).map((m) => {
+  const own = resolveShopperMethods(state, channelId, options).filter((m) => !options.hiddenWays?.includes(payWayOf(m))).map((m) => {
     const format = options.format ?? formatMoney
     const credit = options.tradeCredit
     if (m.id !== 'on_account' || !credit) return { ...m, caption: caption(m, amount, format) }
     const disabled = !canCharge(credit, amount)
     const company = options.companyName ?? 'Company'
     const available = format(credit.available)
+    const over = overBy(credit, amount)
     const note = amount.currency !== credit.available.currency ? 'Use another method for this currency.'
+      : stoppedByLate(credit) ? format(credit.late) + ' is overdue. Pay that first, or use another payment method.'
+      : over && !disabled ? 'This order is ' + format(over) + ' over your available credit of ' + available + '. You can place it: we look at it before it is packed, and email you.'
       : disabled ? 'This order is ' + format(subtract(amount, credit.available)) + ' over your available credit of ' + available
         + '. Use another payment method or ask the store to raise your limit.' : available + ' available credit'
     return { ...m, disabled, caption: company + ' · ' + note }

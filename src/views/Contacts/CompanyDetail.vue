@@ -360,7 +360,7 @@ const history = computed(() => {
 
         <v-card flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader title="Invoices">
-            <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
+            <template #actions><v-btn v-if="bills.length" variant="text" :to="{ name: 'Statement', params: { accountId, companyId: company.id } }">Statement</v-btn><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
           </MpSectionHeader>
           <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
             :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (['Refunded', 'Voided'].includes(statusOf(bill)) ? '' : ' · Due ' + invoiceDate(bill.due))">

@@ -87,6 +87,9 @@ export function shopperOrderStatus(order: ShopperOrder, invoice?: Pick<Invoice, 
       tracking,
     }
   }
+  if (/^on hold$/i.test(order.status) && invoice) {
+    return { key: 'preparing', label: 'Being checked', message: 'This order goes over your company’s credit, so we look at it first. We email you when it is on its way to being packed.', tracking: null }
+  }
   if (/^(failed|voided)$/i.test(order.paymentStatus)) {
     return {
       key: 'payment-problem',

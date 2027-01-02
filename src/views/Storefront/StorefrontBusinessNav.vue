@@ -11,6 +11,7 @@ const links = computed(() => [
   { href: '/account', text: 'Orders', on: ['StorefrontAccount', 'StorefrontOrder'] },
   { href: '/account/lists', text: 'Lists', on: ['StorefrontLists'] },
   { href: '/account/quotes', text: 'Quotes', on: ['StorefrontQuotes', 'StorefrontQuote'] },
+  { href: '/account/invoices', text: 'Invoices', on: ['StorefrontInvoices'] },
   { href: '/account/repeat-orders', text: 'Repeat orders', on: ['StorefrontRepeats'] },
   ...(storefront.trade.buyer.value?.isCompanyAdmin ? [{ href: '/account/company', text: 'Company', on: ['StorefrontCompany'] }] : []),
 ])

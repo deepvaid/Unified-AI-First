@@ -1000,6 +1000,8 @@ export interface CheckoutInput {
   tax?: TaxLine
   /** The store's own fields, as they were filled in. */
   own?: OwnValue[]
+  /** How much it goes over the company's credit, on a store that lets those through to be looked at. */
+  overCredit?: Money
 }
 
 export interface CheckoutStep {
@@ -1060,6 +1062,7 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     ...(input.placedBy ? { placedBy: input.placedBy } : {}),
     ...(input.tax ? { tax: input.tax } : {}),
     ...(input.own?.length ? { own: input.own } : {}),
+    ...(input.overCredit ? { overCredit: input.overCredit } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)

@@ -35,6 +35,8 @@ export interface OrderEntry {
 
 export interface OrderEdits {
   cancelled?: true
+  /** Let go though it went over the company's credit. */
+  released?: { by: string; at: string }
   shippingAddress?: EditedAddress
   billingAddress?: EditedAddress
   tags?: string[]

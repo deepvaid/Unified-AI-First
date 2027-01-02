@@ -80,10 +80,11 @@ const toneMap: Record<string, Record<string, Tone>> = {
     active: 'success', paused: 'warning', cancelled: 'neutral', 'on hold': 'warning', 'payment failed': 'danger',
   },
   // A trade account application: pending waits on the merchant, info requested on the applicant.
-  invoice: { open: 'brand', overdue: 'danger', paid: 'success', refunded: 'danger', voided: 'neutral' },
+  invoice: { open: 'brand', 'partly paid': 'warning', overdue: 'danger', paid: 'success', refunded: 'danger', voided: 'neutral' },
   // A quote a company asked for, and an order that came by email: what waits for the store's team first.
   quote: {
     'to answer': 'warning', sent: 'brand', ordered: 'success', expired: 'neutral', declined: 'neutral',
+    'needs a contact': 'warning', 'to send': 'neutral', 'not included': 'neutral',
     'to check': 'warning', 'draft order': 'brand', 'set aside': 'neutral',
   },
   application: {

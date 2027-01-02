@@ -20,6 +20,7 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import { minOrderAmount, minOrderShortfall, reorderLines } from '@/b2b/ordering'
 import { fieldProblems, keptValues } from '@/b2b/ownFields'
+import { waysHidden } from '@/b2b/payWays'
 import { startOf } from '@/b2b/quantity'
 import { addStaffLine, lineKeyOf, orderersOf, payableBy, payChoices, priceRecord, staffOrderGaps, staffPrice, totalOf } from '@/b2b/staffOrder'
 import { exTax, taxAdded, taxAmount, taxLine, taxName } from '@/b2b/tax'
@@ -193,7 +194,7 @@ const ownProblems = computed(() => fieldProblems(ownFields.value, own.value))
 const quote = computed(() => (draft.value?.from?.kind === 'quote' && company.value ? desk.quoteById(company.value.channelId, draft.value.from.id) : undefined))
 const email = computed(() => (draft.value?.from?.kind === 'email' && company.value ? desk.inboxOf(company.value.channelId).find((one) => one.email.id === draft.value!.from!.id)?.email : undefined))
 const credit = computed(() => (company.value ? trade.creditFor(company.value) : null))
-const pays = computed(() => (credit.value ? payChoices({ credit: credit.value, bankTransfer: settings.value.bankTransfer, total: due.value, today: localDateKey(Date.now()), format }) : []))
+const pays = computed(() => (credit.value ? payChoices({ credit: credit.value, bankTransfer: settings.value.bankTransfer, total: due.value, today: localDateKey(Date.now()), format, hidden: company.value ? waysHidden(trade.records[company.value.channelId]?.hiddenWays, company.value.customerGroup) : [] }) : []))
 const paying = computed(() => payableBy(pays.value, payBy.value))
 const minimum = computed(() => minOrderAmount(settings.value.minOrder, currency.value))
 const shortfall = computed(() => (rows.value.length ? minOrderShortfall(total.value, settings.value.minOrder) : null))

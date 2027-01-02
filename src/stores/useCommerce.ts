@@ -8,6 +8,7 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
+import { useUserProfile } from '@/stores/useUserProfile'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { usePlgStore } from '@/stores/usePlg'
@@ -646,6 +647,10 @@ export interface Order {
   tax?: TaxLine
   /** The store's own fields, as they were filled in. */
   own?: OwnValue[]
+  /** How much it goes over the company's credit: it is on hold until somebody lets it go, or cancels it. */
+  overCredit?: string
+  /** Who let it go. */
+  released?: { by: string; at: string }
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -694,6 +699,7 @@ export interface CheckoutOrderInput {
   tax?: TaxLine
   /** The store's own fields, as they were filled in. */
   own?: OwnValue[]
+  overCredit?: string
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -1945,6 +1951,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (edits.shippingAddress) order.shippingAddress = { ...edits.shippingAddress }
     if (edits.billingAddress) order.billingAddress = { ...edits.billingAddress }
     if (edits.tags) order.tags = [...edits.tags]
+    if (edits.released) {
+      order.released = edits.released
+      if (order.status === 'On Hold') order.status = 'Processing'
+    }
     if (edits.cancelled) showCancelled(order)
     order.timeline = withEntries(order.timeline, edits.entries)
   }
@@ -2028,6 +2038,21 @@ export const useCommerceStore = defineStore('commerce', () => {
         if (voided && cancelled) keepEdit(cancelled, {}, logOrderEvent(cancelled, `Invoice ${invoice.number} voided`))
       })
     }
+    return true
+  }
+
+  /** Lets an order over its company's credit go: it can be packed. */
+  function releaseOrder(id: number): boolean {
+    const order = getOrderById(id)
+    if (!order?.overCredit || order.released || order.status !== 'On Hold') return false
+    const by = useUserProfile().displayName
+    order.status = 'Processing'
+    const entry = logOrderEvent(order, `${by} let it go, over the company’s credit`)
+    order.released = { by, at: entry.at }
+    const item = fulfillmentByOrder.value.get(id)
+    if (item) showOnOrder(order, progressOf(item))
+    keepEdit(order, { released: order.released }, entry)
+    syncQueue(order)
     return true
   }
 
@@ -2215,12 +2240,14 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.placedBy ? { placedBy: input.placedBy } : {}),
       ...(input.tax ? { tax: input.tax } : {}),
       ...(input.own ? { own: input.own } : {}),
+      ...(input.overCredit ? { overCredit: input.overCredit } : {}),
     }
+    const savedAs = `${useAccountsStore().activeId}:${order.id}`
+    if (input.overCredit && !editsByOrder.value[savedAs]?.released) order.status = 'On Hold'
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
     useContactsStore().recordStoreOrder(order, input.customer.newsletter === true)
     // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
-    const savedAs = `${useAccountsStore().activeId}:${order.id}`
     if (input.placing) webOrderStock.take(savedAs, order)
     const progress = progressByOrder.value[savedAs] ?? startProgress(pickedFrom(order), input.date)
     // It goes by the order's own number (order #20001 is fulfillment FF-20001), which no seeded fulfillment has.
@@ -3038,7 +3065,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     productViews, addProductView, removeProductView,
     inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,
-    getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, isToSend, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, takeBackShipment, markOrdersFulfilled,
+    getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, isToSend, cancelOrder, releaseOrder, cancelOrders, refundOrder, markOrderFulfilled, takeBackShipment, markOrdersFulfilled,
     applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
     fulfillmentById, pickedFrom, orderHolds, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
