@@ -4,6 +4,7 @@ import { formatMoney } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import type { TradeBuyer } from '@/b2b/accounts'
 import type { TradeSettings } from '@/b2b/settings'
+import type { TaxLine } from '@/b2b/tax'
 import type { CheckoutProfile } from '@/storefront/checkoutProfile'
 import type { FitState, FitmentProduct, Vehicle } from '@/storefront/fitment'
 import type { SizeChart, SizedProduct } from '@/storefront/sizeCharts'
@@ -30,6 +31,10 @@ export interface StorefrontTrade {
   pricedBy: ComputedRef<number | string>
   /** The buyer may pay by bank transfer: the store's setting is on. False for everyone else. */
   bankTransfer: ComputedRef<boolean>
+  /** The store's tax on what this shopper buys: what it adds, or that their company buys without it. Undefined where the store charges none. */
+  taxOn: (goods: Money) => TaxLine | undefined
+  /** Their company sent a tax certificate that the store has not checked: until then it adds tax. */
+  taxChecking: ComputedRef<boolean>
   /**
    * The shopper sees prices and can order (./storefrontTrade.ts pricesShownOn): true unless the
    * store shows them to approved trade buyers only and this shopper is not one. While false, no

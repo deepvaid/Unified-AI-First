@@ -21,6 +21,7 @@ import { minOrderAmount, minOrderShortfall, quickOrderRows, reorderLines } from 
 import { localMinuteKey, priceListsFor, termsOf } from '@/b2b/pricing'
 import { startOf } from '@/b2b/quantity'
 import { addStaffLine, lineKeyOf, orderersOf, payableBy, payChoices, priceRecord, staffOrderGaps, staffPrice, totalOf } from '@/b2b/staffOrder'
+import { taxAmount, taxLine } from '@/b2b/tax'
 import type { PayBy, StaffLine } from '@/b2b/staffOrder'
 import { orderAddressProblems } from '@/commerce/orderEdits'
 import { useAccountRecords } from '@/composables/useAccountRecords'
@@ -28,7 +29,7 @@ import { customersByNameIn } from '@/composables/useCommercePlan'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
-import { fromDecimal } from '@/maropay/money'
+import { add, fromDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { storefrontOffer } from '@/maropay/storefront'
 import { regionRequired } from '@/storefront/addressRules'
@@ -147,8 +148,15 @@ const rows = computed(() => {
   return found.map((row, index) => ({ ...row, stock: stock[index] ?? '' }))
 })
 const total = computed(() => totalOf(rows.value.map(({ price }) => price), currency.value))
+/** The store's tax on it, unless they buy without: what is asked for is `due`. */
+const tax = computed(() => taxLine(total.value, channel.value?.webStore?.tax, company.value && trade.taxDecisionFor(company.value)))
+const due = computed(() => add(total.value, taxAmount(tax.value, currency.value)))
 /** What they pay less than the store's own prices: what somebody on the phone likes to hear. */
 const saved = computed(() => fromDecimal(rows.value.reduce((sum, { line, price }) => sum + (Number(price.usual) - Number(price.unit)) * (Number(line.qty) || 0), 0), currency.value))
+const remarks = computed(() => [
+  ...(saved.value.amount > 0 ? [`${format(saved.value)} under the store’s own prices.`] : []),
+  ...(!tax.value || !rows.value.length ? [] : [tax.value.exempt ? `No ${tax.value.label.toLowerCase()}: they buy without it.` : `With ${format(taxAmount(tax.value, currency.value))} ${tax.value.label.toLowerCase()} (${tax.value.ratePct}%).`]),
+])
 const change = (line: StaffLine, part: Partial<StaffLine>) => { lines.value = lines.value.map((one) => (one === line ? { ...one, ...part } : one)) }
 const remove = (line: StaffLine) => { lines.value = lines.value.filter((one) => one !== line) }
 
@@ -185,7 +193,7 @@ const payBy = ref<PayBy | null>(null)
 const poNumber = ref('')
 const notes = ref('')
 const credit = computed(() => (company.value ? trade.creditFor(company.value) : null))
-const pays = computed(() => (credit.value ? payChoices({ credit: credit.value, bankTransfer: settings.value.bankTransfer, total: total.value, today: localDateKey(Date.now()), format }) : []))
+const pays = computed(() => (credit.value ? payChoices({ credit: credit.value, bankTransfer: settings.value.bankTransfer, total: due.value, today: localDateKey(Date.now()), format }) : []))
 const paying = computed(() => payableBy(pays.value, payBy.value))
 const minimum = computed(() => minOrderAmount(settings.value.minOrder, currency.value))
 const shortfall = computed(() => (rows.value.length ? minOrderShortfall(total.value, settings.value.minOrder) : null))
@@ -194,7 +202,7 @@ const units = computed(() => rows.value.reduce((sum, { line }) => sum + (Number(
 const HOW: Record<PayBy, string> = { on_account: 'on account', bank_transfer: 'by bank transfer', link: 'with a payment link' }
 const says = computed(() => (!company.value ? [{ text: 'Nobody is ordering yet' }] : [
   { text: company.value.name, ink: true },
-  ...(rows.value.length ? [{ text: 'orders' }, { text: `${units.value} ${units.value === 1 ? 'item' : 'items'}`, ink: true }, { text: 'for' }, { text: format(total.value), ink: true }, { text: HOW[paying.value] }] : [{ text: 'has ordered nothing yet' }]),
+  ...(rows.value.length ? [{ text: 'orders' }, { text: `${units.value} ${units.value === 1 ? 'item' : 'items'}`, ink: true }, { text: 'for' }, { text: format(due.value), ink: true }, { text: HOW[paying.value] }] : [{ text: 'has ordered nothing yet' }]),
 ]))
 
 /* ── Placing it, or keeping it ── */
@@ -259,14 +267,14 @@ async function placeOrder() {
   failed.value = ''
   if (gaps.value.length || !company.value || !buyer.value || !credit.value || !shipTo.value) return
   if (paying.value === 'link') return makeLink()
-  const offer = storefrontOffer(maropay.state, company.value.channelId, total.value, { tradeBankTransfer: settings.value.bankTransfer, tradeCredit: credit.value })
+  const offer = storefrontOffer(maropay.state, company.value.channelId, due.value, { tradeBankTransfer: settings.value.bankTransfer, tradeCredit: credit.value })
   const method = offer.methods.find(({ id, category }) => (paying.value === 'on_account' ? id === 'on_account' : category === 'manual' && id !== 'on_account'))
   if (!method) { failed.value = 'This store does not take that payment any more. Choose another.'; return }
   busy.value = true
   const { name, ...to } = shipTo.value
   const { name: _business, ...billed } = billing.value ?? shipTo.value
   const result = await maropay.placeOnAccount({
-    channelId: company.value.channelId, methodId: method.id, flow: 'manual', amount: total.value, trade: true, companyId: company.value.id, placedBy: profile.displayName, tradeBankTransfer: settings.value.bankTransfer,
+    channelId: company.value.channelId, methodId: method.id, flow: 'manual', amount: due.value, ...(tax.value && { tax: tax.value }), trade: true, companyId: company.value.id, placedBy: profile.displayName, tradeBankTransfer: settings.value.bankTransfer,
     customer: { name: buyer.value.name, email: buyer.value.email, address: { name, ...to }, billingAddress: billed },
     lineItems: rows.value.map(({ line, item, price }) => ({
       product: item.name, sku: item.sku, qty: Number(line.qty), price: price.unit, productId: line.productId,
@@ -401,7 +409,7 @@ const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage,
       <aside class="co__side" aria-label="The order">
         <v-card flat border rounded="lg" class="co__card co__says">
           <h2 class="co__sentence"><template v-for="(part, index) in says" :key="index">{{ index ? ' ' : '' }}<span :class="{ 'is-ink': 'ink' in part && part.ink }">{{ part.text }}</span></template></h2>
-          <p v-if="saved.amount > 0" class="co__note">{{ format(saved) }} under the store’s own prices.</p>
+          <p v-if="remarks.length" class="co__note">{{ remarks.join(' ') }}</p>
 
           <template v-if="company && orderers.length">
             <h3 id="co-pays" class="co__label co__label--ruled">How they pay</h3>
@@ -438,7 +446,7 @@ const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage,
     </MpDrawerWrapper>
 
     <MpDialog v-model="linkOpen" size="sm" persistent title="Payment link ready" icon="link" @close="closeLink">
-      <p class="text-body-2 mb-0">Send it to {{ buyer?.name }}. The order stays in Draft orders as “Invoice Sent” until they pay {{ format(total) }}.</p>
+      <p class="text-body-2 mb-0">Send it to {{ buyer?.name }}. The order stays in Draft orders as “Invoice Sent” until they pay {{ format(due) }}.</p>
       <v-text-field :model-value="link" readonly class="mp-field-readonly" aria-label="Payment link" hide-details append-inner-icon="copy" @click:append-inner="copyLink" />
       <template #footer>
         <v-btn variant="text" @click="copyLink">Copy link</v-btn>

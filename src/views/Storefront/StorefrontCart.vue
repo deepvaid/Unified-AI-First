@@ -17,6 +17,8 @@ import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
+import { taxAmount, taxLabel } from '@/b2b/tax'
+import { add } from '@/maropay/money'
 import { useStorefrontDiscount } from './storefrontDiscount'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
@@ -54,7 +56,10 @@ const lines = computed(() => cart.linesFor(channelId.value))
 const subtotal = computed(() => cart.subtotal(channelId.value, currency.value))
 // A campaign's code, when the store has one running. It lowers this order only.
 const code = useStorefrontDiscount(() => lines.value, () => subtotal.value)
-const total = computed(() => code.payable.value)
+/** What the goods come to after the code: what a trade minimum is measured against. */
+const goods = computed(() => code.payable.value)
+const tax = computed(() => storefront.trade.taxOn(goods.value))
+const total = computed(() => add(goods.value, taxAmount(tax.value, currency.value)))
 const offer = computed(() => storefront.offerFor(total.value))
 /** What a subscription line charges again, and how often. */
 const recurring = computed(() => recurringCharges(lines.value, (line) => lineTotal(line, currency.value)))
@@ -66,7 +71,7 @@ const pricesShown = computed(() => storefront.trade.pricesShown.value)
 // ── Trade ────────────────────────────────────────────────────────────
 const minOrder = computed(() => (storefront.trade.buyer.value ? storefront.trade.settings.value.minOrder : 0))
 /** How much more an approved trade buyer's order needs before it reaches the store's minimum; null when it is there. */
-const shortfall = computed(() => (lines.value.length ? minOrderShortfall(total.value, minOrder.value) : null))
+const shortfall = computed(() => (lines.value.length ? minOrderShortfall(goods.value, minOrder.value) : null))
 const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
 
 // ── Order again ──────────────────────────────────────────────────────
@@ -282,11 +287,16 @@ function checkout(express?: string): void {
           <div v-if="code.discount.value" class="sf-cart__discount">
             <dt>Discount · {{ code.label.value }}</dt><dd>−{{ formatMoney(code.discount.value.amount) }}</dd>
           </div>
+          <div v-if="tax" class="sf-cart__tax">
+            <dt>{{ taxLabel(tax) }}</dt><dd>{{ tax.exempt ? 'None' : formatMoney(taxAmount(tax, currency)) }}</dd>
+          </div>
           <div class="sf-cart__grand"><dt>Total</dt><dd>{{ formatMoney(total) }}</dd></div>
           <div v-for="charge in recurring" :key="charge.interval" class="sf-cart__recurring">
             <dt>Then {{ charge.interval }}</dt><dd>{{ formatMoney(charge.amount) }}</dd>
           </div>
         </dl>
+        <p v-if="tax?.exempt" class="sf-cart__code-note sf-muted">Your company buys without tax<template v-if="tax.exempt.number">, by certificate <span class="text-no-wrap">{{ tax.exempt.number }}</span></template>.</p>
+        <p v-else-if="storefront.trade.taxChecking.value" class="sf-cart__code-note sf-muted">We are checking your tax certificate. Until then we add tax.</p>
         <StorefrontDiscountCode
           v-if="code.offered.value || code.applied.value"
           v-model:typed="code.typed.value"

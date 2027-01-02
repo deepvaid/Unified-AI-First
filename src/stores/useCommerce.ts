@@ -31,6 +31,7 @@ import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
 import type { LinePriceList } from '@/b2b/pricing'
 import type { PayBy, PriceSet } from '@/b2b/staffOrder'
+import type { TaxLine } from '@/b2b/tax'
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { joinList } from '@/maropay/readiness'
@@ -640,6 +641,8 @@ export interface Order {
   companyId?: string
   /** Staff took it for a company, by phone or email: who. */
   placedBy?: string
+  /** Tax added at the store's checkout, as it was then; or that the company bought without it. */
+  tax?: TaxLine
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -684,6 +687,8 @@ export interface CheckoutOrderInput {
   notes?: string
   /** Staff took it for a company: who. */
   placedBy?: string
+  /** Tax inside `total`, or that the company bought without it. */
+  tax?: TaxLine
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -2147,7 +2152,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       customer: { name: input.customer.name, email: input.customer.email, avatar: `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}` },
       city,
       itemCount: input.lineItems.reduce((n, li) => n + packedLine(li).qty, 0),
-      subtotal: (parseFloat(input.total) - parseFloat(input.shipping)).toFixed(2),
+      subtotal: (parseFloat(input.total) - parseFloat(input.shipping) - parseFloat(input.tax?.amount ?? '0')).toFixed(2),
       shipping: input.shipping,
       total: input.total,
       status: 'Processing',
@@ -2196,6 +2201,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...madeHere(),
       ...(input.poNumber ? { poNumber: input.poNumber } : {}),
       ...(input.placedBy ? { placedBy: input.placedBy } : {}),
+      ...(input.tax ? { tax: input.tax } : {}),
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)

@@ -18,8 +18,9 @@ import { atSamplePrices, buyersOn, companiesOn, emailKey, emptyRecords, isCompan
 import type { CompanyRecords, TradeBuyer } from '@/b2b/accounts'
 import { companyCredit, defaultTerms, isUnpaid, validReceipt } from '@/b2b/invoices'
 import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
-import { companyIdOf, matchCompany } from '@/b2b/companies'
+import { companyDocuments, companyIdOf, matchCompany } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
+import type { TaxDecision } from '@/b2b/tax'
 import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
 import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
 
@@ -155,6 +156,23 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       || !Number.isSafeInteger(terms.creditLimit * 100))) return
     records.value[company.channelId]!.terms[company.id] = { ...terms }
     activity(company, 'Updated credit and payment terms')
+  }
+
+  // ── Buying without tax (src/b2b/tax.ts) ──
+  // A decision is the whole business's: a shop has its parent's.
+
+  const rootOf = (company: Company): Company => companyById(company.parentId ?? company.id) ?? company
+  const taxDecisionFor = (company: Company): TaxDecision | undefined => records.value[company.channelId]?.tax?.[rootOf(company).id]
+  /** The certificates a business sent, with its buyers' applications. */
+  const certificatesOf = (company: Company): ApplicationDocument[] =>
+    companyDocuments(rootOf(company), applications.value).map(({ document }) => document).filter(({ kind }) => kind === 'resale-certificate')
+
+  function decideTax(company: Company, decision: Omit<TaxDecision, 'by' | 'at'>): void {
+    const root = rootOf(company)
+    const data = records.value[root.channelId]!
+    const before = data.tax?.[root.id]
+    data.tax = { ...data.tax, [root.id]: { ...decision, by: merchant(), at: now() } }
+    activity(root, decision.exempt ? `Buys without tax, by ${decision.certificate.name}` : before?.exempt ? 'Pays tax again' : `Pays tax: ${decision.certificate.name} was not accepted`)
   }
 
   // A vacancy is distinct from a company that has never changed its founding admin.
@@ -456,7 +474,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     settings, settingsFor, saveSettings,
     applications, applicationsFor, applicationById, applicationsOf, buyerFor, sampleBuyerFor, pendingCount,
     replayDraft: computed(() => preview.draft),
-    records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor,
+    records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor, taxDecisionFor, certificatesOf, decideTax,
     addUser, removeUser, appoint, addShop, setTerms, recordPayment,
     refreshTrade(id: string) {
       keptApplications.refresh(id)

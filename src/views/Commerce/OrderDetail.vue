@@ -455,6 +455,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
             <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
+            <div v-if="order.tax?.exempt" class="text-body-2 text-medium-emphasis">Sold without tax, by certificate {{ order.tax.exempt.number || order.tax.exempt.certificate }}</div>
             <div v-if="order.pos?.totals.tip" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Tip, paid on top</span><span class="mp-money">{{ money(String(order.pos.totals.tip)).formatted }}</span></div>
           </div>
         </v-card>

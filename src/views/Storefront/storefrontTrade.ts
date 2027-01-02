@@ -3,6 +3,7 @@ import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, priceListFor, priceListsFor } from '@/b2b/pricing'
 import type { PriceListMatch } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
+import { taxLine, taxStanding } from '@/b2b/tax'
 import type { ProductRow } from '@/storefront/productPage'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { keptTerms } from '@/subscriptions/settings'
@@ -87,12 +88,16 @@ export function pricesShownOn(channelId: string): boolean {
 export function storefrontTrade(channelId: () => string): StorefrontTrade {
   const settings = computed(() => useTradeAccountsStore().settingsFor(channelId()))
   const buyer = computed(() => tradeBuyerOn(channelId()))
+  const tax = computed(() => useSalesChannelsStore().channels.find((c) => c.id === channelId())?.webStore?.tax)
+  const decision = computed(() => buyer.value && useTradeAccountsStore().taxDecisionFor(buyer.value.company))
   return {
     settings,
     buyer,
     discount: computed(() => tradeDiscountOn(channelId())),
     pricedBy: computed(() => pricedBy(channelId())),
     bankTransfer: computed(() => !!buyer.value && settings.value.bankTransfer),
+    taxOn: (goods) => taxLine(goods, tax.value, decision.value),
+    taxChecking: computed(() => !!tax.value && !!buyer.value && taxStanding(useTradeAccountsStore().certificatesOf(buyer.value.company), decision.value) === 'check'),
     pricesShown: computed(() => pricesShownOn(channelId())),
   }
 }

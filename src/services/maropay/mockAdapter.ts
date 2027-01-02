@@ -115,6 +115,7 @@ import type { BankAccountInput, EditableDraftField, OnboardingPatch } from '../.
 import { MOCK_ERRORS, providedKeys, requestSubject, requestSubjectName, requirementForm, requirementLabel, rulesForState } from '../../maropay/requirements.ts'
 import type { MockErrorKey, SetupField } from '../../maropay/requirements.ts'
 import { normaliseWebsite } from '../../maropay/validation.ts'
+import type { TaxLine } from '../../b2b/tax.ts'
 
 // ── Environment ───────────────────────────────────────────────────────────
 
@@ -994,6 +995,8 @@ export interface CheckoutInput {
   deliveryNote?: string
   /** Staff took the order for a company, by phone or email: who. */
   placedBy?: string
+  /** Tax at checkout, already in `amount`; or that the company buys without it. */
+  tax?: TaxLine
 }
 
 export interface CheckoutStep {
@@ -1052,6 +1055,7 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     ...(input.shippingMethod ? { shippingMethod: input.shippingMethod } : {}),
     ...(input.deliveryNote?.trim() ? { deliveryNote: input.deliveryNote.trim() } : {}),
     ...(input.placedBy ? { placedBy: input.placedBy } : {}),
+    ...(input.tax ? { tax: input.tax } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)

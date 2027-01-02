@@ -1,3 +1,4 @@
+import type { StoreTax } from '@/b2b/tax'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
@@ -56,6 +57,8 @@ export interface SalesChannel {
     currency?: string
     /** The locale its storefront formats prices in (BCP 47), e.g. "sv-SE" for "399 kr". Absent: "$399.00"-style. */
     locale?: string
+    /** What its checkout adds to the goods (src/b2b/tax.ts). Absent: it charges no tax there. */
+    tax?: StoreTax
     /** A store shown to prospects. Its checkout says "demo" in plain words where a prototype note would be, and its admin page has no button that leads nowhere. */
     demo?: boolean
     /** Made with Da Vinci and not opened yet: shoppers read that it is opening soon, the merchant sees the whole store in Da Vinci's frame. */

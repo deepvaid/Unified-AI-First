@@ -24,6 +24,8 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
+import CompanyTaxCard from '@/components/b2b/CompanyTaxCard.vue'
+import TaxExemptionDrawer from '@/components/b2b/TaxExemptionDrawer.vue'
 import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
 import { regionRequired } from '@/storefront/addressRules'
 import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
@@ -80,6 +82,13 @@ const shops = computed(() => trade.companies.filter(c => c.parentId && c.parentI
 const credit = computed(() => company.value && trade.creditFor(company.value))
 const bills = computed(() => company.value ? trade.invoicesFor(company.value).slice().reverse() : [])
 const statusOf = (bill: Invoice) => invoiceStatus(bill, localDateKey(Date.now()), commerce.getOrderById(bill.orderId)?.paymentStatus === 'Refunded')
+
+// Whether they pay the store's tax (src/b2b/tax.ts): decided for the whole business, on its own page.
+const tax = computed(() => store.value?.webStore?.tax)
+const taxDecision = computed(() => company.value && trade.taxDecisionFor(company.value))
+const certificates = computed(() => (company.value ? trade.certificatesOf(company.value) : []))
+const taxOpen = ref(false)
+
 const selected = ref<Invoice>()
 const removing = ref<TradeBuyer>()
 const editor = ref<'Add user' | 'Add sub-company' | 'Edit credit and payment terms' | 'Appoint admin' | ''>('')
@@ -98,6 +107,7 @@ watch(() => company.value?.id, () => {
   editor.value = ''
   selected.value = undefined
   removing.value = undefined
+  taxOpen.value = false
 })
 function open(title: typeof editor.value) {
   if (!company.value || !credit.value) return
@@ -214,6 +224,8 @@ const history = computed(() => {
             <div><dt>Payment terms</dt><dd>{{ termsLabels[credit.paymentTerms] }}</dd></div>
           </dl>
         </v-card>
+        <CompanyTaxCard v-if="tax" :tax="tax" :decision="taxDecision" :sent="certificates" :url-of="trade.documentUrl" :part-of="company.parentId ? root?.name : undefined"
+          @review="taxOpen = true" />
       </div>
 
       <div class="co-detail__body d-flex flex-column ga-4">
@@ -282,7 +294,7 @@ const history = computed(() => {
         </v-card>
 
         <v-card flat border rounded="lg" class="mp-card-inset">
-          <MpSectionHeader title="History" description="Applications, access and credit changes." />
+          <MpSectionHeader title="History" description="Applications, access, credit and tax changes." />
           <MpListRow
             v-for="(event, index) in history"
             :key="index"
@@ -297,6 +309,7 @@ const history = computed(() => {
     </div>
     <TradePaymentDrawer v-model="selected" />
     <TradeUserRemoval v-model="removing" />
+    <TaxExemptionDrawer v-if="tax" v-model="taxOpen" :company="company" :tax="tax" :shops="shops.length" />
     <MpDrawerWrapper :model-value="!!editor" :title="editor" :subtitle="company.name" @update:model-value="!$event && (editor = '')">
       <MpFormGrid ref="fields">
         <template v-if="editor === 'Add user'">

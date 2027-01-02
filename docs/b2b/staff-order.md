@@ -30,7 +30,7 @@ in the store: the same prices and packs, the same credit and invoice, the same h
 
 ## Limits of the prototype
 
-- Delivery is free, as in the demo stores, and there is no tax line.
+- Delivery is free, as in the demo stores. Tax is added where the store charges it (`buying-without-tax.md`).
 - The payment link is a sample: nobody can pay with it.
 - No discount on the whole order, and no item that is not in the store. Both are in the draft order for a person.
 

@@ -6,6 +6,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { companyStatus, companyWaiting } from '@/b2b/companies'
+import { taxStanding } from '@/b2b/tax'
 import type { Company } from '@/b2b/companies'
 import { placedOn } from '@/storefront/shopperOrders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -47,9 +48,15 @@ interface Row {
   adminName: string
   /** Open applications that look to be from this company. */
   waiting: number
+  /** Whether it pays its store's tax; '' where the store charges none. */
+  tax: string
   createdAt: string
   status: string
 }
+
+const TAX = { exempt: 'No tax', check: 'Certificate to check', pays: 'Pays tax' } as const
+const taxOf = (company: Company): string =>
+  (salesChannels.channels.find(({ id }) => id === company.channelId)?.webStore?.tax ? TAX[taxStanding(trade.certificatesOf(company), trade.taxDecisionFor(company))] : '')
 
 const { tradeApplications, tradeCompanies } = useAccountRecords(accountId)
 const allRows = computed<Row[]>(() => tradeCompanies.value.map((company) => {
@@ -64,6 +71,7 @@ const allRows = computed<Row[]>(() => tradeCompanies.value.map((company) => {
     buyers: buyers.length,
     adminName: trade.adminFor(company)?.name ?? 'Admin required',
     waiting: companyWaiting(company, trade.applications).length,
+    tax: taxOf(company),
     createdAt: company.createdAt,
     status: companyStatus(company, trade.applications, trade.buyers),
   }
@@ -104,13 +112,14 @@ const headers = [
   { title: 'Store', key: 'store', sortable: true, hideBelow: 'md' as const },
   { title: 'Customer group', key: 'group', sortable: true, hideBelow: 'md' as const },
   { title: 'Buyers', key: 'buyers', sortable: true, align: 'end' as const },
+  { title: 'Tax', key: 'tax', sortable: true, hideBelow: 'md' as const },
   { title: 'Approved', key: 'createdAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Status', key: 'status', sortable: true },
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
-/** Store and customer group, read under the name where their columns have no room. One turned off by hand stays off. */
-const foldedLine = (row: Row) => (['store', 'group'] as const)
+/** Store, customer group and tax, read under the name where their columns have no room. One turned off by hand stays off. */
+const foldedLine = (row: Row) => (['store', 'group', 'tax'] as const)
   .filter((key) => !isVisible(key) && !hiddenColumns.value.includes(key)).map((key) => row[key]).filter(Boolean).join(' · ')
 
 function detailRoute(row: Row) {
@@ -183,6 +192,9 @@ function detailRoute(row: Row) {
         </template>
         <template #item.buyers="{ item }">
           <span class="text-body-2">{{ item.buyers }}</span>
+        </template>
+        <template #item.tax="{ item }">
+          <span class="text-body-2 text-no-wrap" :class="item.tax === TAX.check ? 'font-weight-medium' : 'text-medium-emphasis'">{{ item.tax || '—' }}</span>
         </template>
         <template #item.createdAt="{ item }">
           <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ placedOn(item.createdAt) }}</span>

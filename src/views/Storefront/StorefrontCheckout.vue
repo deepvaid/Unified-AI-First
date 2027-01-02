@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
+import { taxAmount, taxLabel } from '@/b2b/tax'
 import { add, sum } from '@/maropay/money'
 import type { CheckoutAddress, CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
 import { isEmail } from '@/maropay/onboarding'
@@ -227,8 +228,10 @@ const subtotal = computed(() => sum(shownLines.value.map((l) => lineTotal(l, cur
 const code = useStorefrontDiscount(() => lineItems.value, () => subtotal.value)
 /** What the goods come to after the code: what a trade minimum is measured against. */
 const goods = computed(() => code.payable.value)
-/** What is charged: the goods and the delivery chosen. */
-const total = computed(() => add(goods.value, shippingCost.value))
+/** The store's tax on the goods, or that this company buys without it. An order that is placed keeps its own. */
+const tax = computed(() => (done.value && session.value ? session.value.tax : storefront.trade.taxOn(goods.value)))
+/** What is charged: the goods, their tax and the delivery chosen. */
+const total = computed(() => add(add(goods.value, taxAmount(tax.value, currency.value)), shippingCost.value))
 /** The lines as they are paid for: covered ones say which code took what off. */
 const paidLines = computed<CheckoutLineItem[]>(() => {
   const discount = code.discount.value
@@ -740,6 +743,7 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     tradeBankTransfer: storefront.trade.bankTransfer.value,
     ...(buyer.value ? { trade: true as const, companyId: buyer.value.companyId } : {}),
     ...(poShown.value && poNumber.value.trim() ? { poNumber: poNumber.value } : {}),
+    ...(tax.value ? { tax: tax.value } : {}),
     shipping: shippingCost.value,
     shippingMethod: chosenDelivery.value.name,
     ...(delivery.value === 'ship' ? { deliveryNote: deliveryNote(settings.value, signature.value, deliveryInstructions.value, viaExpress.value) } : {}),
@@ -1315,11 +1319,16 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             <div v-if="code.discount.value" class="sf-co__discount">
               <dt>Discount · {{ code.discount.value.code }}, {{ code.label.value }}</dt><dd>−{{ formatMoney(code.discount.value.amount) }}</dd>
             </div>
+            <div v-if="tax" class="sf-co__tax">
+              <dt>{{ taxLabel(tax) }}</dt><dd>{{ tax.exempt ? 'None' : formatMoney(taxAmount(tax, currency)) }}</dd>
+            </div>
             <div class="sf-co__grand"><dt>Total</dt><dd><span v-if="!storefront.ownMoneyFormat.value" class="sf-muted sf-co__currency">{{ currency }}</span> {{ formatMoney(total) }}</dd></div>
             <div v-for="charge in recurring" :key="charge.interval" class="sf-co__recurring">
               <dt>Then {{ charge.interval }}</dt><dd>{{ formatMoney(charge.amount) }}</dd>
             </div>
           </dl>
+          <p v-if="tax?.exempt" class="sf-co__code-note sf-muted">Your company buys without tax<template v-if="tax.exempt.number">, by certificate <span class="text-no-wrap">{{ tax.exempt.number }}</span></template>.</p>
+          <p v-else-if="storefront.trade.taxChecking.value" class="sf-co__code-note sf-muted">We are checking your tax certificate. Until then we add tax.</p>
           <StorefrontDiscountCode
             v-if="settings.summary.discountCode && (code.offered.value || code.applied.value)"
             v-model:typed="code.typed.value"

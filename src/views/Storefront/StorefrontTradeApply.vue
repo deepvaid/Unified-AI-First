@@ -489,7 +489,7 @@ async function confirmEmail() {
             :label="`${asked.label}${asked.required ? '' : ' (optional)'}`"
             :chosen="chosenDocument(asked.kind)"
             :accept="DOCUMENT_ACCEPT"
-            hint="A PDF, JPG or PNG of 10 MB or less."
+            :hint="`${asked.kind === 'resale-certificate' && storefront.channel.value.webStore?.tax ? 'With it you can buy without tax, once we have checked it. ' : ''}A PDF, JPG or PNG of 10 MB or less.`"
             :error="documentError(asked.kind)"
             @pick="(file: File) => pickDocument(asked.kind, file)"
             @remove="removeDocument(asked.kind)"

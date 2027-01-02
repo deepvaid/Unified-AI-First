@@ -77,6 +77,8 @@ export const TORQLINE_CHANNEL: SalesChannel = {
     published: true,
     merchandiseConnected: true,
     currency: 'USD',
+    // One rate for every address: the store is in Columbus, Ohio.
+    tax: { label: 'Sales tax', ratePct: 7.5 },
     demo: true,
   },
 }

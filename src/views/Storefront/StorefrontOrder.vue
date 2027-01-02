@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { taxLabel } from '@/b2b/tax'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { companyOrders } from '@/b2b/accounts'
 import { invoiceStanding, onAccount } from '@/b2b/invoices'
@@ -234,9 +235,11 @@ async function signedIn(): Promise<void> {
                 <dt>Discount · {{ sums.discount.code }}</dt><dd>−{{ formatMoney(sums.discount.amount) }}</dd>
               </div>
               <div><dt>Shipping</dt><dd>{{ sums.shipping.amount ? formatMoney(sums.shipping) : 'Free' }}</dd></div>
+              <div v-if="sums.tax"><dt>{{ taxLabel(sums.tax.line) }}</dt><dd>{{ sums.tax.line.exempt ? 'None' : formatMoney(sums.tax.amount) }}</dd></div>
               <div class="sf-ord__grand"><dt>Total</dt><dd>{{ formatMoney(sums.total) }}</dd></div>
               <div v-if="sums.refunded"><dt>Refunded</dt><dd>−{{ formatMoney(sums.refunded) }}</dd></div>
             </dl>
+            <p v-if="sums.tax?.line.exempt" class="sf-ord__paid-with sf-muted">Bought without tax<template v-if="sums.tax.line.exempt.number">, by certificate <span class="text-no-wrap">{{ sums.tax.line.exempt.number }}</span></template>.</p>
             <p v-if="invoice" class="sf-ord__paid-with sf-muted">{{ onAccount(invoice) }}</p>
             <p v-else-if="paidWithLine(order)" class="sf-ord__paid-with sf-muted">{{ paidWithLine(order) }}</p>
           </section>

@@ -47,6 +47,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'SettingsPartnerAccess' },
   },
   {
+    id: 'buy-without-tax',
+    date: '2027-01-02',
+    title: 'A company can buy without tax',
+    body: 'Torqline now adds 7.5% sales tax at checkout. Staff open the certificate a company sent, compare it with its details and stop charging it tax, on the company’s page or while approving its application. Its cart, its checkout, orders staff place for it and the order itself then say there is none, and by which certificate.',
+    area: 'Commerce',
+    to: { name: 'Companies' },
+  },
+  {
     id: 'staff-order',
     date: '2027-01-02',
     title: 'Staff can order for a company',

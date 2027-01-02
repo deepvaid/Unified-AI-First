@@ -13,6 +13,7 @@ import type { ApplicationAction, DuplicateMatch, TradeAddress } from '@/b2b/appl
 import { companyIdOf } from '@/b2b/companies'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
 import { CUSTOMER_GROUPS } from '@/b2b/settings'
+import { certificateToCheck, exemptionProblems, factsToFind } from '@/b2b/tax'
 import { placedOn } from '@/storefront/shopperOrders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
@@ -28,6 +29,9 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradeDocumentList from '@/components/b2b/TradeDocumentList.vue'
+import MpFormSection from '@/components/MpFormSection.vue'
+import TaxExemptionFields from '@/components/b2b/TaxExemptionFields.vue'
+import type { TaxExemptionForm } from '@/components/b2b/TaxExemptionFields.vue'
 
 /**
  * One business account application: who applied, for which business, the documents
@@ -127,7 +131,21 @@ const groupHint = computed(() => {
     ? `A price list gives this group ${pct}% off on ${storeName.value}.`
     : `No active price list gives this group a discount on ${storeName.value}, so this buyer would pay the usual prices.`
 })
+// Tax, on a store that charges it: a new company starts by paying it, unless the reviewer checks its certificate now.
+const tax = computed(() => store.value?.webStore?.tax)
+const sentCertificate = computed(() => certificateToCheck(application.value?.documents ?? [], undefined))
+const taxFacts = computed(() => (application.value ? factsToFind(application.value.business.legalName, application.value.business.taxId, application.value.address) : []))
+const taxChoice = ref<'charge' | 'exempt'>('charge')
+const taxForm = ref<TaxExemptionForm>({ certificate: undefined, reason: 'resale', number: '', checked: false })
+const taxTried = ref(false)
+const taxFields = ref<InstanceType<typeof TaxExemptionFields>>()
+const taxErrors = computed(() => (taxTried.value ? exemptionProblems(taxForm.value) : {}))
+/** The reviewer is letting a new company buy without tax. */
+const exempting = computed(() => !!tax.value && !joining.value && taxChoice.value === 'exempt')
 function openApprove(): void {
+  taxChoice.value = 'charge'
+  taxTried.value = false
+  taxForm.value = { certificate: sentCertificate.value, reason: 'resale', number: '', checked: false }
   approveForm.value = { group: match.value?.company.customerGroup || settings.value.defaultGroup, note: '', company: match.value ? '' : 'new' }
   approveDialog.value = true
 }
@@ -142,11 +160,17 @@ function approve(): void {
   const { group, note } = approveForm.value
   if (!app || !group || (!joining.value && approveForm.value.company !== 'new')) return
   const into = joining.value
+  const { certificate, reason, number } = taxForm.value
+  taxTried.value = true
+  if (exempting.value && Object.keys(exemptionProblems(taxForm.value)).length) return void taxFields.value?.focusProblem()
+  const approved = trade.approve(app.id, { group, note, ...(into ? { joinCompanyId: into.id } : {}) })
+  const made = approved && exempting.value && certificate ? trade.companyById(companyIdOf(trade.applicationById(app.id)!)!) : undefined
+  if (made && certificate) trade.decideTax(made, { exempt: true, certificate, reason, number: number.trim() })
   done(
-    trade.approve(app.id, { group, note, ...(into ? { joinCompanyId: into.id } : {}) }),
+    approved,
     into
       ? `${applicant.value} is approved as a buyer of ${into.name}, in the ${into.customerGroup} customer group.`
-      : `${business.value} is approved, in the ${group} customer group. It is now under Companies.`,
+      : `${business.value} is approved, in the ${group} customer group${made ? ', and buys without tax' : ''}. It is now under Companies.`,
   )
   approveDialog.value = false
 }
@@ -377,6 +401,19 @@ function addNote(): void {
         :hint="joining ? `Buyers of ${joining.name} are in this group. ${groupHint}` : groupHint"
         persistent-hint
       />
+      </MpFormGrid>
+      <template v-if="tax">
+        <MpFormSection :title="tax.label" :description="joining ? undefined : sentCertificate ? 'They sent a certificate to buy without it. Check it now, or later on their page.' : 'They sent no certificate.'" />
+        <p v-if="joining" class="text-body-2 mb-0">{{ joining.name }} {{ trade.taxDecisionFor(joining)?.exempt ? 'buys without tax, so this buyer does too.' : `pays ${tax.ratePct}%, so this buyer does too. You can change that on its page.` }}</p>
+        <template v-else>
+          <v-radio-group v-model="taxChoice" :aria-label="tax.label" hide-details>
+            <v-radio value="charge" :label="`Charge ${tax.ratePct}%`" />
+            <v-radio value="exempt" label="They buy without tax" />
+          </v-radio-group>
+          <TaxExemptionFields v-if="taxChoice === 'exempt'" ref="taxFields" v-model="taxForm" :heading-level="4" :sent="sentCertificate" :facts="taxFacts" :url-of="trade.documentUrl" :make-document="(file) => trade.documentFromFile('resale-certificate', file)" :errors="taxErrors" />
+        </template>
+      </template>
+      <MpFormGrid>
       <v-textarea v-model="approveForm.note" label="Internal note" rows="3" hint="Optional. Only your team sees it." persistent-hint />
       <p class="text-body-2 text-medium-emphasis mb-0">{{ application.applicant.firstName }} gets an email with the decision.</p>
       </MpFormGrid>

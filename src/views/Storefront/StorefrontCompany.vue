@@ -22,6 +22,8 @@ const locations = computed(() => trade.companiesOn(channel.value).filter(c => ma
 const root = computed(() => locations.value.find(c => !c.parentId))
 const users = computed(() => root.value ? trade.members(root.value, true) : [])
 const format = storefront.formatExact
+const tax = computed(() => storefront.channel.value.webStore?.tax)
+const decision = computed(() => root.value && trade.taxDecisionFor(root.value))
 const adding = ref(false)
 const removing = ref<TradeBuyer>()
 const form = ref({ name: '', email: '', company: '' })
@@ -70,6 +72,12 @@ function remove() {
         <MpListRow v-for="c in locations" :key="c.id" variant="divided" :title="c.name"
           :subtitle="c.address.line1 + ', ' + c.address.city" :meta="termsLabels[trade.creditFor(c).paymentTerms] + ' · ' + format(trade.creditFor(c).available) + ' available'" />
         <p class="sf-muted">Contact the store to change credit limits or payment terms.</p>
+      </section>
+      <section v-if="tax">
+        <h2>{{ tax.label }}</h2>
+        <p v-if="decision?.exempt">{{ root.name }} buys without it, by certificate {{ decision.number || decision.certificate.name }}.</p>
+        <p v-else-if="storefront.trade.taxChecking.value">We are checking the certificate you sent. Until then we add {{ tax.ratePct }}% to your orders.</p>
+        <p v-else>We add {{ tax.ratePct }}% to your orders. Send the store your resale or tax-exemption certificate to buy without it.</p>
       </section>
       <section>
         <div class="d-flex justify-space-between align-center flex-wrap ga-2 mb-3">

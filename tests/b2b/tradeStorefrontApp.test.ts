@@ -568,6 +568,50 @@ test('staff order for a shop in the name of whoever manages the business: on the
   browser.clear()
 })
 
+test('a store’s tax: added for a guest and for a company whose certificate nobody checked; none once staff accept it, for its shops too, and an order keeps its own', async () => {
+  const TQ = 'torqline-demo'
+  browser.clear()
+  let now = openTab()
+  await settle()
+  const goods = money(48740, 'USD')
+  const taxFor = (email: string) => {
+    if (email) now.shopper.signIn(TQ, email); else now.shopper.signOut(TQ)
+    const shown = storefrontTrade(() => TQ)
+    return [shown.taxOn(goods)?.amount, shown.taxChecking.value]
+  }
+  assert.deepEqual(taxFor(''), ['36.56', false])
+  assert.deepEqual(taxFor('nina.kowalski@example.com'), ['0.00', false])
+  assert.deepEqual(taxFor('luis.salgado@example.com'), ['0.00', false], 'a shop has its business’s decision')
+  assert.equal(storefrontTrade(() => VH).taxOn(goods), undefined, 'a store that charges none')
+
+  assert.equal(now.trade.approve('ta-4001', { group: 'Wholesale' }), true)
+  const vargas = now.trade.companyById('co-ta-4001')!
+  assert.deepEqual(taxFor('elena.vargas@example.com'), ['36.56', true])
+  const [certificate] = now.trade.certificatesOf(vargas)
+  now.trade.decideTax(vargas, { exempt: false, certificate: certificate!, reason: 'resale', number: '' })
+  assert.deepEqual(taxFor('elena.vargas@example.com'), ['36.56', false], 'looked at, and not accepted')
+  now.trade.decideTax(vargas, { exempt: true, certificate: certificate!, reason: 'resale', number: 'AZ-1' })
+  await settle()
+  now = openTab()
+  await settle()
+  assert.deepEqual(taxFor('elena.vargas@example.com'), ['0.00', false], 'kept in the browser')
+
+  // The order is rebuilt from the checkout on every load: its tax is not worked out again.
+  const shop = now.trade.companies.find(({ name }) => name === 'Northside Westerville')!
+  const admin = now.trade.adminFor(shop)!
+  const placed = await now.maropay.placeOnAccount({
+    channelId: TQ, methodId: 'on_account', flow: 'manual', amount: money(12685, 'USD'), trade: true, companyId: shop.id, placedBy: 'Dana Reyes', customer: { name: admin.name, email: admin.email },
+    lineItems: [{ product: 'Oil filter', sku: 'TQ-FLT-2105', qty: 20, price: '5.90', productId: 5 }], tax: { label: 'Sales tax', ratePct: 7.5, amount: '8.85' },
+  })
+  assert.ok(placed.ok)
+  await settle()
+  for (const one of [now, openTab()]) {
+    const order = one.commerce.getOrderById(placed.value.createdOrder!.id)!
+    assert.deepEqual([order.subtotal, order.tax?.amount, order.total], ['118.00', '8.85', '126.85'])
+  }
+  browser.clear()
+})
+
 test('a company’s draft keeps what its page needs: the products, a price set by hand, the PO number and how it is paid', async () => {
   browser.clear()
   const app = openTab()

@@ -3,6 +3,7 @@
 // note). Sample sales are made again on every start (src/business/storeSales.ts) and are never kept.
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:pos` runs them in Node.
 
+import { taxLabel } from '../b2b/tax.ts'
 import { amountRefunded } from './orderRules.ts'
 import { isOrderRefund } from './refunds.ts'
 import type { OrderRefund } from './refunds.ts'
@@ -37,7 +38,7 @@ export function byThisTime(order: Pick<Order, 'pos'>, now: Date): boolean {
   return minuteOf(new Date(order.pos.rungAt)) <= minuteOf(now)
 }
 
-type TotalledOrder = Pick<Order, 'subtotal' | 'shipping' | 'total' | 'pos'>
+type TotalledOrder = Pick<Order, 'subtotal' | 'shipping' | 'total' | 'pos' | 'tax'>
 
 /** What an order was for. A register sale's own total: refunding or voiding it changes `total`, not what was rung up. */
 export function orderTotal(order: TotalledOrder): number {
@@ -45,10 +46,10 @@ export function orderTotal(order: TotalledOrder): number {
   return totals ? (cents(totals.total) + cents(totals.rounding) + cents(totals.surcharge ?? 0)) / 100 : parseFloat(order.total)
 }
 
-/** The rows that add up to an order's total: a register sale's as on its receipt, any other's subtotal and shipping. */
+/** The rows that add up to an order's total: a register sale's as on its receipt, any other's subtotal, shipping and the store's tax. */
 export function totalRows(order: TotalledOrder): { label: string; amount: number }[] {
   const totals = order.pos?.totals
-  if (!totals) return [{ label: 'Subtotal', amount: parseFloat(order.subtotal) }, { label: 'Shipping', amount: parseFloat(order.shipping) }]
+  if (!totals) return [{ label: 'Subtotal', amount: parseFloat(order.subtotal) }, { label: 'Shipping', amount: parseFloat(order.shipping) }, ...(order.tax ? [{ label: taxLabel(order.tax), amount: parseFloat(order.tax.amount) }] : [])]
   return [
     { label: 'Subtotal', amount: totals.subtotal },
     ...totals.discounts.map(({ label, amount }) => ({ label, amount })),

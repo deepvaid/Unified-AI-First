@@ -16,6 +16,14 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
   const tradeOrders: Order[] = []
   const founder = tradeApplications.find(app => app.id === parent.applicationId)!.applicant
   const admin = founder.firstName + ' ' + founder.lastName
+  // The parts store charges sales tax. This business sells on what it buys, and sent its certificate when it applied.
+  const application = tradeApplications.find(app => app.id === parent.applicationId)!
+  const certificate = parts && application.documents?.find(({ kind }) => kind === 'resale-certificate')
+  if (certificate) {
+    const checked = { by: application.decision?.by ?? admin, at: application.decision?.at ?? parent.createdAt }
+    tradeCompanies.tax = { [parent.id]: { exempt: true, certificate, reason: 'resale', number: '25-118406', ...checked } }
+    tradeCompanies.history.push({ companyId: parent.id, ...checked, text: `Buys without tax, by ${certificate.name}` })
+  }
   tradeCompanies.terms[parent.id] = { paymentTerms: 'net30', creditLimit: parts ? 10000 : 3000 }
 
   function addUser(company: Company, name: string, email: string) {
