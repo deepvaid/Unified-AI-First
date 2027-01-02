@@ -125,6 +125,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/b2b/invoices', name: 'TradeInvoices', component: () => import('@/views/Commerce/TradeInvoices.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/companies', name: 'Companies', component: () => import('@/views/Contacts/Companies.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/companies/import', name: 'CompanyImport', component: () => import('@/views/Contacts/CompanyImport.vue'), meta: { ...commerceGate, builderShell: true } },
   { path: '/accounts/:accountId/companies/:id', name: 'CompanyDetail', component: () => import('@/views/Contacts/CompanyDetail.vue'), meta: commerceGate },
 
   // Commerce Cloud landing (shown when active account is not subscribed to commerce)

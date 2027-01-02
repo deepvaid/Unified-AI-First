@@ -3,12 +3,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
+import { useToast } from '@/composables/useToast'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { BUSINESS_TYPES, applicantName, applicationNumber, statusLabel } from '@/b2b/applications'
 import type { TradeApplication } from '@/b2b/applications'
+import { INVITE_DAYS } from '@/b2b/companyImport'
 import { companyDocuments, companyHistory, companyStatus, companyWaiting } from '@/b2b/companies'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
 import { placedOn } from '@/storefront/shopperOrders'
@@ -40,6 +42,7 @@ const contacts = useContactsStore()
 const commerce = useCommerceStore()
 const extras = useProductExtrasStore()
 const demoStores = useDemoStores()
+const toast = useToast()
 
 const param = (name: string): string => {
   const value = route.params[name]
@@ -78,6 +81,11 @@ const admin = computed(() => root.value && trade.adminFor(root.value))
 const candidates = computed(() => root.value ? trade.members(root.value, true).map(b => ({
   title: b.name + ' · ' + b.company.name, value: b.id,
 })) : [])
+const invited = (at: string) => `Emailed a link to sign in on ${placedOn(at)}, works until ${placedOn(new Date(Date.parse(at) + INVITE_DAYS * 86_400_000).toISOString())}`
+function inviteAgain(buyer: TradeBuyer) {
+  trade.invite(buyer)
+  toast.success(`${buyer.name} gets a new link. The one before stops working.`)
+}
 const shops = computed(() => trade.companies.filter(c => c.parentId && c.parentId === company.value?.id))
 const credit = computed(() => company.value && trade.creditFor(company.value))
 const bills = computed(() => company.value ? trade.invoicesFor(company.value).slice().reverse() : [])
@@ -256,6 +264,7 @@ const history = computed(() => {
               {{ buyer.email }} · {{ buyer.company.name }} · {{ buyer.isCompanyAdmin ? 'Company admin' : 'Buyer' }}
               <span class="d-block">
                 <template v-if="buyer.added">Added by {{ buyer.added.addedBy }} · {{ buyer.added.source }}</template>
+                <template v-if="buyer.added?.invitedAt"> · {{ invited(buyer.added.invitedAt) }} <v-btn variant="text" size="small" density="compact" @click="inviteAgain(buyer)">Send again</v-btn></template>
                 <RouterLink v-if="buyer.application" :to="applicationRoute(buyer.application)" class="mp-link">Application {{ applicationNumber(buyer.application) }}</RouterLink>
                 <template v-if="buyer.contact">
                   · <RouterLink :to="{ name: 'ContactDetail', params: { accountId, id: buyer.contact.id } }" class="mp-link">View contact</RouterLink>

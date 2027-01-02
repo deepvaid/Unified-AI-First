@@ -19,8 +19,8 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 /**
  * Commerce › B2B › Companies: the businesses a store approved for a business account,
  * one row each, with how many buyers each has. A company is made by approving an
- * application (Business Applications), never here, so the page has no Create
- * button; a rejected application makes none. The rules are in src/b2b/companies.ts.
+ * application (Business Applications) or by importing a file (CompanyImport.vue), never
+ * here, so the page has no Create button; a rejected application makes none. The rules are in src/b2b/companies.ts.
  */
 const route = useRoute()
 const router = useRouter()
@@ -131,8 +131,11 @@ function detailRoute(row: Row) {
   <div class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       title="Companies"
-      subtitle="The businesses you approved for a business account, each with its buyers. Approving an application adds one."
+      subtitle="The businesses you approved for a business account, each with its buyers. Approving an application adds one, and so does importing a file."
     >
+      <template #actions>
+        <v-btn variant="outlined" prepend-icon="upload" :to="{ name: 'CompanyImport', params: { accountId } }">Import companies</v-btn>
+      </template>
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Filter companies by status" />
       </template>
