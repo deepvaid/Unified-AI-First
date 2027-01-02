@@ -38,6 +38,7 @@ import { partnerSteps } from '@/partners/steps'
 import { itsApps, shownStatus } from '@/partners/suspension'
 import { monthOf } from '@/partners/terms'
 import { nextTierText } from '@/partners/tiers'
+import { searchBehind } from '@/partners/visitor'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -53,6 +54,8 @@ const portal = usePartnerPortal()
 const { xs } = useDisplay()
 
 const id = String(route.params.companyId)
+/** The tab it was opened from. */
+const back = searchBehind(window.history.state?.back, '/partner-admin/partners') ?? { name: 'PartnerAdminPartners' }
 const company = computed(() => network.companyById(id))
 if (!company.value) setPageTitle('Partner not found')
 const record = computed(() => network.recordOf(id))
@@ -69,7 +72,7 @@ const suspended = computed(() => record.value.suspended)
 const placeRequest = computed(() => admin.openRequest(partnerTopic(id)))
 const termsRequest = computed(() => admin.openRequest(termsTopic(id)))
 const wish = computed(() => admin.wishOf(id))
-const ready = computed(() => (suspended.value || wish.value ? undefined : admin.toRaise.find((one) => one.company.id === id)?.tier))
+const ready = computed(() => admin.toRaise.find((one) => one.company.id === id)?.tier)
 const requestRoute = (request: string) => ({ name: 'PartnerAdminApprovals', query: { open: request } })
 /** A request waits for a second person: what that means until then. */
 const notices = computed(() => {
@@ -218,7 +221,7 @@ const history = computed(() => [
   </v-card>
 
   <div v-else class="d-flex flex-column gap-5">
-    <MpPageHeader :title="company.name" :subtitle="`${typesText(company)} since ${company.since} · Tier: ${company.tier}`" :back-to="{ name: 'PartnerAdminPartners' }">
+    <MpPageHeader :title="company.name" :subtitle="`${typesText(company)} since ${company.since} · Tier: ${company.tier}`" :back-to="back">
       <template v-if="suspended" #title-append><MpStatusChip status="Suspended" type="partner" /></template>
       <template #actions>
         <template v-if="actions === 'fixed'">

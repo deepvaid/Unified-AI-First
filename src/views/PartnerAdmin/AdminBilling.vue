@@ -10,7 +10,7 @@ import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { monthsTo, payoutDay, sumOf } from '@/partners/earnings'
-import { payoutGaps } from '@/partners/office'
+import { whyHeld } from '@/partners/office'
 import { RATES_NOTE } from '@/partners/rates'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -25,7 +25,7 @@ const months = monthsTo(network.now).reverse()
 const month = ref(months[0]!.key)
 const rows = computed(() => admin.accounts.map(({ company, statements }) => {
   const statement = statements.find((one) => one.month.key === month.value)!
-  const why = [company.suspended && 'suspended', ...payoutGaps(network.recordOf(company.id).details).map((part) => `no ${part}`)].filter(Boolean).join(', ')
+  const why = whyHeld(network.recordOf(company.id).details, company.suspended)
   const late = statement.paidOn !== payoutDay(statement.month) && `${statement.status === 'Sent to bank' ? 'Went' : 'Goes'} out on ${calendarDay(statement.paidOn)}`
   const held = statement.status === 'On hold'
   return { id: company.id, company, held, note: held ? `On hold: ${why}` : late || (network.ownIn(company.id, month.value) ? 'Own terms' : ''), late: !held && !!late, ...statement }

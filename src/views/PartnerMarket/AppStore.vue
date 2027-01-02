@@ -103,17 +103,19 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
           </ul>
         </section>
 
-        <section v-if="nearby.length" class="store-goal store-near">
-          <header>
-            <div><h2>Top apps in {{ inWords(country) }}</h2><p>What stores there use most</p></div>
-            <v-select v-model="country" :items="[...STORE_COUNTRIES]" aria-label="Country" hide-details />
-          </header>
-          <ol class="store-tiles">
-            <li v-for="{ app, stores } in nearby" :key="app.id"><PartnerAppTile :app="app" shows="none" :stores="stores" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
-          </ol>
+        <section v-if="nearby.length" class="store-goal store-band">
+          <div class="store-near">
+            <header>
+              <div><h2>Top apps in {{ inWords(country) }}</h2><p>What stores there use most</p></div>
+              <v-select v-model="country" :items="[...STORE_COUNTRIES]" aria-label="Country" hide-details />
+            </header>
+            <ol class="store-tiles">
+              <li v-for="{ app, stores } in nearby" :key="app.id"><PartnerAppTile :app="app" shows="none" :stores="stores" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
+            </ol>
+          </div>
         </section>
 
-        <section v-for="goal in goals.slice(0, 2)" :key="goal.title" class="store-goal">
+        <section v-for="(goal, i) in goals.slice(0, 2)" :key="goal.title" class="store-goal" :class="{ 'store-band': i % 2 }">
           <header><h2>{{ goal.title }}</h2><p>{{ goal.line }}<RouterLink v-if="goal.apps.length > goal.shown.length" :to="inFull" class="mp-link">{{ goal.apps.length - goal.shown.length }} more</RouterLink></p></header>
           <ul class="store-tiles" :class="goal.shown.length < 3 ? 'store-tiles--two' : 'store-tiles--three'">
             <li v-for="{ app } in goal.shown" :key="app.id"><PartnerAppTile :app="app" :shows="onTop.has(app.id) ? 'inside' : 'store'" :density="goal.shown.length < 3 ? 'default' : 'compact'" :installed="app.id in market.installs" :to="pageOf(app)" /></li>
@@ -132,7 +134,7 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
 
       <div class="store-all"><v-btn variant="outlined" :active="false" :to="inFull">See all {{ total }} apps in one list</v-btn></div>
 
-      <section class="store-agency" aria-labelledby="store-agency">
+      <section class="store-agency store-band" aria-labelledby="store-agency">
         <img src="/partners/people/agency-visit.jpg" alt="A shop owner and a designer look at a laptop together on the shop's counter" width="1600" height="1073" loading="lazy">
         <div>
           <h2 id="store-agency">Rather have someone set it up with you?</h2>
@@ -170,8 +172,13 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
 @use '@/design-tokens/generated/variables' as *;
 @use './market';
 
+/* On white from the bar to the foot of the page, and from edge to edge, for the grey of every second section to show on. */
 .store {
   gap: var(--mp-space-32);
+  background: var(--surface-primary);
+  color: var(--on-surface);
+  box-shadow: 0 0 0 100vmax var(--surface-primary);
+  clip-path: inset(calc(-1 * var(--pm-main-start)) -100vmax calc(-1 * var(--pm-main-end)));
 }
 
 .store-head {
@@ -226,6 +233,15 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
   list-style: none;
 }
 
+/* Every second section stands on a soft grey, from edge to edge, so that one reads where the next begins. */
+.store-band {
+  padding-block: var(--mp-space-48);
+  background: var(--surface-canvas);
+  color: var(--on-surface);
+  box-shadow: 0 0 0 100vmax var(--surface-canvas);
+  clip-path: inset(0 -100vmax);
+}
+
 /* A list of names, in one frame with the country they are for. */
 .store-near {
   padding: var(--mp-space-24);
@@ -267,7 +283,8 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   align-items: center;
   gap: var(--mp-space-48);
-  margin-top: var(--mp-space-32);
+  /* Down to the foot of the page. */
+  margin-block: var(--mp-space-16) calc(-1 * var(--pm-main-end));
 
   img {
     display: block;
@@ -322,6 +339,14 @@ const agencyCount = computed(() => network.agencies.filter(({ profile }) => inDi
 }
 
 @media (max-width: $mp-layout-breakpointCompact) {
+  .store-goals {
+    gap: var(--mp-space-40);
+  }
+
+  .store-band {
+    padding-block: var(--mp-space-40);
+  }
+
   .store-tiles,
   .store-find {
     grid-template-columns: minmax(0, 1fr);

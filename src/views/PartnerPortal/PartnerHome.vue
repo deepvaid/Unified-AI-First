@@ -13,6 +13,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import type { Figure } from '@/components/partners/PartnerFigures.vue'
+import PartnerFirst from '@/components/partners/PartnerFirst.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import PartnerRating from '@/components/partners/PartnerRating.vue'
 import PartnerSayDialog from '@/components/partners/PartnerSayDialog.vue'
@@ -187,22 +188,7 @@ function tell(note: string) {
 
     <PartnerFigures v-if="figures.length" :figures="figures" />
 
-    <section v-if="first" class="home-first" :class="{ 'home-first--words': !first.picture }" aria-labelledby="home-first">
-      <div class="home-first__words">
-        <p class="home-first__why">{{ first.why }}</p>
-        <div class="home-first__name">
-          <PartnerMark :look="first.look ?? { hue: 'slate', icon: first.icon }" />
-          <h2 id="home-first">{{ first.title }}</h2>
-        </div>
-        <ul v-if="first.lines?.length" class="home-first__lines">
-          <li v-for="line in first.lines.slice(0, 2)" :key="line">{{ line }}</li>
-          <li v-if="first.lines.length > 2" class="text-medium-emphasis">And {{ first.lines.length - 2 }} more</li>
-        </ul>
-        <p v-else>{{ first.detail }}</p>
-        <v-btn color="primary" :to="first.to">{{ first.button }}</v-btn>
-      </div>
-      <img v-if="first.picture" :src="first.picture" alt="" width="640" height="400">
-    </section>
+    <PartnerFirst v-if="first" :why="first.why" :title="first.title" :look="first.look ?? { hue: 'slate', icon: first.icon }" :lines="first.lines" :detail="first.detail" :button="first.button" :to="first.to" :picture="first.picture" />
 
     <div class="pp-split">
       <div class="pp-split__main">
@@ -275,133 +261,7 @@ function tell(note: string) {
 </template>
 
 <style scoped lang="scss">
-@use '@/design-tokens/generated/variables' as *;
 @use './portal';
-
-/* The one thing to do first, as the app store's front shows one app: words beside a picture. */
-.home-first {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--border-default);
-  border-radius: var(--mp-component-card-radius);
-  background: var(--surface-primary);
-  color: var(--on-surface);
-  font-size: var(--mp-fontSize-14);
-
-  p {
-    margin: 0;
-  }
-
-  /* Never cut: the app's own screen can be anywhere in it. */
-  img {
-    display: block;
-    align-self: center;
-    justify-self: end;
-    width: calc(100% - 2 * var(--mp-space-20));
-    max-width: var(--mp-component-dialog-width-md);
-    height: auto;
-    margin: var(--mp-space-20);
-    border-radius: var(--mp-radius-12);
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
-  }
-}
-
-/* Nothing to picture: what it is, and its button at the end of the line. */
-.home-first--words {
-  grid-template-columns: minmax(0, 1fr);
-
-  .home-first__words {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--mp-space-8) var(--mp-space-24);
-
-    > :not(.v-btn) {
-      grid-column: 1;
-    }
-
-    > .v-btn {
-      grid-column: 2;
-      grid-row: 1 / span 3;
-      align-self: center;
-    }
-  }
-}
-
-.home-first__words {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--mp-space-14);
-  padding: var(--mp-space-28) var(--mp-space-32);
-
-  > .v-btn {
-    align-self: flex-start;
-  }
-}
-
-.home-first__why {
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-13);
-}
-
-.home-first__name {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-14);
-
-  h2 {
-    margin: 0;
-    font-size: var(--mp-fontSize-20);
-    font-weight: var(--mp-fontWeight-semibold);
-    letter-spacing: var(--mp-letterSpacing-snug);
-    line-height: 1.3;
-  }
-}
-
-/* What was asked, or said, word for word. */
-.home-first__lines {
-  display: grid;
-  gap: var(--mp-space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  text-wrap: pretty;
-
-  li + li {
-    padding-top: var(--mp-space-8);
-    border-top: 1px solid var(--border-subtle);
-  }
-}
-
-@media (max-width: $mp-layout-breakpointCompact) {
-  .home-first {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-first__words {
-    padding: var(--mp-space-20);
-  }
-
-  .home-first--words .home-first__words {
-    grid-template-columns: minmax(0, 1fr);
-
-    > .v-btn {
-      grid-column: 1;
-      grid-row: auto;
-      justify-self: start;
-      margin-top: var(--mp-space-8);
-    }
-  }
-
-  /* Under the words, from edge to edge. */
-  .home-first img {
-    width: 100%;
-    margin: 0;
-    border-radius: 0 0 var(--mp-component-card-radius) var(--mp-component-card-radius);
-  }
-}
 
 .home-said {
   display: grid;
@@ -444,17 +304,5 @@ function tell(note: string) {
   gap: 0 var(--mp-space-10);
   color: var(--on-surface-muted);
   font-size: var(--mp-fontSize-13);
-}
-
-.pp-tasks {
-  display: grid;
-  gap: var(--mp-space-20);
-}
-
-.pp-tasks__when {
-  margin-bottom: var(--mp-space-4);
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-13);
-  font-weight: var(--mp-fontWeight-medium);
 }
 </style>

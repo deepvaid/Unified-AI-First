@@ -51,13 +51,13 @@ const summary = computed(() => {
 
 const GROUPS: { key: string; label: string; stages?: ReferralStage[] }[] = [
   { key: 'all', label: 'All' },
-  { key: 'new', label: 'To call', stages: ['Submitted'] },
+  { key: 'new', label: 'To contact', stages: ['Submitted'] },
   { key: 'talks', label: 'In talks', stages: ['In talks'] },
   { key: 'customers', label: 'Customers', stages: ['Won', 'Live'] },
   { key: 'lost', label: 'Not won', stages: ['Not won'] },
 ]
 const inGroup = (stage: ReferralStage, key: string) => GROUPS.find((group) => group.key === key)?.stages?.includes(stage) ?? true
-/** `?tab=new` is who to call, the longest waiting first. */
+/** `?tab=new` is who to contact, the longest waiting first. */
 const tab = computed({
   get: () => String(route.query.tab ?? 'all'),
   set: (key) => void router.replace({ query: { ...(from.value !== 'all' && { from: from.value }), ...(key !== 'all' && { tab: key }) } }),
@@ -171,7 +171,7 @@ async function move(stage: ReferralStage) {
           <div><dt>Sent by</dt><dd><RouterLink :to="{ name: 'PartnerAdminPartner', params: { companyId: one.company.id } }" class="mp-link">{{ one.company.name }}</RouterLink></dd></div>
           <div><dt>Website</dt><dd>{{ one.referral.website }}</dd></div>
           <div><dt>Interested in</dt><dd>{{ one.referral.products.join(', ') || 'Not said yet' }}</dd></div>
-          <div><dt>Contact</dt><dd>{{ one.referral.contact }}<br>{{ one.referral.email }}</dd></div>
+          <div><dt>Contact</dt><dd>{{ one.referral.contact }}<br><a :href="`mailto:${one.referral.email}`" class="mp-link">{{ one.referral.email }}</a></dd></div>
           <div><dt>Came from</dt><dd>{{ !one.referral.via ? 'The partner' : one.referral.via === LINK ? LINK : `Campaign ${one.referral.via}` }}</dd></div>
           <div v-if="one.referral.note"><dt>{{ one.referral.via ? 'What it said' : 'Partner’s note' }}</dt><dd>{{ one.referral.note }}</dd></div>
           <div v-if="isCustomer(one.referral)"><dt>Pays</dt><dd>{{ formatCurrency(one.referral.monthly) }} a month</dd></div>

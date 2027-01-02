@@ -9,12 +9,13 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
+import PartnerMark from '@/components/partners/PartnerMark.vue'
 import PartnerSayDialog from '@/components/partners/PartnerSayDialog.vue'
 import { useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import type { PartnerApplication } from '@/partners/applications'
-import { applicantCompany, whyLooked } from '@/partners/applications'
+import { applicantCompany, problemOf, thingsToLookAt } from '@/partners/applications'
 import { TOO_LATE, termsTopic } from '@/partners/approvals'
 import { PARTNER_TYPE_LABELS, refersCustomers, sellsApps, siteHost } from '@/partners/model'
 import { commissionText, shareText, small, termsOf } from '@/partners/rates'
@@ -35,20 +36,31 @@ const checksOf = (one: PartnerApplication) => network.checksOf(one, one.id)
 /** The ones who wait, the oldest on top; then the rest, the newest on top. */
 const rows = computed(() => [...admin.applications]
   .sort((a, b) => Number(b.status === 'Waiting') - Number(a.status === 'Waiting') || (a.status === 'Waiting' ? a.applied.localeCompare(b.applied) : b.applied.localeCompare(a.applied)))
-  .map((application) => ({ ...application, wants: wants(application), why: admin.openRequest(termsTopic(application.id)) ? 'New terms to approve' : whyLooked(application, checksOf(application)) })))
+  .map((application) => {
+    const asked = admin.openRequest(termsTopic(application.id))
+    const look = thingsToLookAt(application, checksOf(application)).filter((one) => !(asked && one === 'Asks for other terms'))
+    if (asked) look.push(admin.work.some((one) => one.id === `approvals-${asked.id}`) ? 'New terms for you to decide' : 'New terms wait for a second person')
+    return { ...application, wants: wants(application), look: applicantCompany(application).look, why: look.join('. '), ...(asked ? admin.clockOf('approvals', asked.id) : admin.clockOf('applied', application.id)) }
+  }))
 type Row = (typeof rows.value)[number]
 const HEADERS = [
   { title: 'Company', key: 'business', sortable: false, minWidth: '200px' },
   { title: 'Wants to be', key: 'wants', sortable: false, hideBelow: 'lg' as const },
-  { title: 'Why a person looks', key: 'why', sortable: false, hideBelow: 'sm' as const },
-  { title: 'Status', key: 'status', sortable: false },
+  { title: 'What to look at', key: 'why', sortable: false, hideBelow: 'sm' as const },
+  { title: 'Answer', key: 'status', sortable: false },
   { title: 'Applied', key: 'applied', sortable: false, hideBelow: 'md' as const },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(HEADERS)
 
 const { record: opened, shown: one, drawer, open } = useOpenRecord((id) => admin.applications.find((application) => application.id === id))
-/** What does not fit comes first. */
-const checks = computed(() => (one.value ? [...checksOf(one.value)].sort((a, b) => Number(a.passed) - Number(b.passed)) : []))
+/** What does not fit comes first, by what is wrong with it. */
+const checks = computed(() => {
+  const all = one.value ? checksOf(one.value) : []
+  return [
+    { title: 'What does not fit', rows: all.filter((check) => !check.passed).map((check) => ({ ...check, label: problemOf(check) })) },
+    { title: 'What fits', rows: all.filter((check) => check.passed) },
+  ].filter((group) => group.rows.length)
+})
 const company = computed(() => one.value && applicantCompany(one.value))
 const request = computed(() => (one.value ? admin.openRequest(termsTopic(one.value.id)) : undefined))
 const refusedTerms = computed(() => (one.value?.status === 'Waiting' ? admin.refusedTerms(one.value.id) : undefined))
@@ -105,15 +117,23 @@ function keep(text: string) {
   <v-card flat border rounded="lg" class="overflow-hidden">
     <v-data-table :headers="visibleHeaders" :items="rows" item-value="id" hover density="comfortable" :items-per-page="25" :hide-default-footer="rows.length <= 25" @click:row="(_: Event, { item }: { item: Row }) => open(item.id)">
       <template #item.business="{ item }">
-        <button type="button" class="mp-link pp-open" @click.stop="open(item.id)">{{ item.business }}</button>
-        <div class="text-caption text-medium-emphasis">{{ isVisible('why') ? siteHost(item.website) : item.why || siteHost(item.website) }}</div>
+        <div class="d-flex align-center gap-3">
+          <PartnerMark :look="item.look" size="sm" />
+          <div class="min-width-0">
+            <button type="button" class="mp-link pp-open" @click.stop="open(item.id)">{{ item.business }}</button>
+            <div class="text-caption text-medium-emphasis">{{ [!isVisible('wants') && item.wants, (!isVisible('why') && item.why) || siteHost(item.website)].filter(Boolean).join(' · ') }}</div>
+          </div>
+        </div>
       </template>
       <template #item.wants="{ item }"><span class="text-medium-emphasis">{{ item.wants }}</span></template>
       <template #item.why="{ item }"><span :class="{ 'text-medium-emphasis': !item.why || item.status !== 'Waiting' }">{{ item.why || '—' }}</span></template>
       <template #item.status="{ item }">
-        <MpStatusChip :status="item.status" type="partner" size="sm" />
-        <div v-if="admin.lateText('applied', item.id)" class="is-late text-caption">{{ admin.lateText('applied', item.id) }}</div>
-        <div v-else-if="item.answeredBy === 'agent'" class="text-caption text-medium-emphasis">At once</div>
+        <!-- One that waits says by when; that it waits says nothing. -->
+        <span v-if="item.when" :class="item.late ? 'is-late' : 'text-medium-emphasis'">{{ item.when }}</span>
+        <template v-else>
+          <MpStatusChip :status="item.status" type="partner" size="sm" />
+          <div v-if="item.answeredBy === 'agent'" class="text-caption text-medium-emphasis">At once</div>
+        </template>
       </template>
       <template #item.applied="{ item }"><span class="text-medium-emphasis text-no-wrap">{{ calendarDay(item.applied) }}</span></template>
       <template #no-data><MpEmptyState icon="user-plus" title="No applications" description="Companies apply on the Become a partner page." /></template>
@@ -122,9 +142,9 @@ function keep(text: string) {
 
   <PartnerFormDrawer v-model="drawer" :typed="refusing && !!note.trim()" :title="one?.business ?? ''" :subtitle="one ? `Applied ${calendarDay(one.applied)}` : ''">
     <template v-if="one">
-      <section>
-        <h3 class="mp-section-title mb-2">What the review agent found</h3>
-        <MpListRow v-for="check in checks" :key="check.id" variant="divided" :title="check.label" :subtitle="check.detail">
+      <section v-for="group in checks" :key="group.title">
+        <h3 class="mp-section-title mb-2">{{ group.title }}</h3>
+        <MpListRow v-for="check in group.rows" :key="check.id" variant="divided" :title="check.label" :subtitle="check.detail">
           <template #lead><v-icon size="20" role="img" :class="check.passed ? 'text-success' : 'text-medium-emphasis'" :aria-label="check.passed ? 'Fits' : 'For a person'">{{ check.passed ? 'circle-check' : 'user-round-search' }}</v-icon></template>
         </MpListRow>
       </section>
