@@ -62,12 +62,12 @@ const groups = computed(() => {
   <div class="widget-library">
     <div class="widget-library__ways">
       <button type="button" class="widget-library__way" @click="emit('createWithAi')">
-        <span class="widget-library__picture widget-library__picture--ai"><MpIllustration name="ask-davinci" size="md" /></span>
+        <MpIllustration name="ask-davinci" plain class="widget-library__picture" />
         <span class="widget-library__way-title">Create with Da Vinci<v-icon size="16">arrow-right</v-icon></span>
         <span class="widget-library__way-text">Describe what you want to see, and it makes the widget.</span>
       </button>
       <button type="button" class="widget-library__way" @click="emit('build')">
-        <span class="widget-library__picture"><MpIllustration name="build-chart" size="md" /></span>
+        <MpIllustration name="build-chart" plain class="widget-library__picture" />
         <span class="widget-library__way-title">Build your own<v-icon size="16">arrow-right</v-icon></span>
         <span class="widget-library__way-text">Finish a sentence, then pick the chart by looking.</span>
       </button>
@@ -153,16 +153,8 @@ const groups = computed(() => {
 }
 
 .widget-library__picture {
-  display: flex;
-  justify-content: center;
-  margin-block-end: var(--mp-space-14);
-  padding-block: var(--mp-space-8);
-  background: var(--mp-canvas-bed);
-}
-
-/* Da Vinci's work has the tint; what you make yourself has the plain ground. */
-.widget-library__picture--ai {
-  background: linear-gradient(120deg, color-mix(in srgb, var(--accent-default) 14%, var(--surface-primary)), color-mix(in srgb, var(--accent-default) 4%, var(--surface-primary)));
+  align-self: center;
+  margin-block: var(--mp-space-8);
 }
 
 .widget-library__way-title {

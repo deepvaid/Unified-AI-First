@@ -85,7 +85,8 @@ One accent. Chart colours belong to the chart. Dark theme: the same tokens, noth
 ## 7. Where it starts: Add widget
 
 - Two ways to make a widget, side by side and equal: **Create with Da Vinci** and **Build your own**. Their pictures
-  are a pair: the same three bars, said on the left and drawn on the right. Only Da Vinci's has the tint.
+  are a pair: the same three bars, said on the left and drawn on the right. They stand on the card itself: no
+  ring of dots (`plain`) and no colour behind them, and no colour behind a ready-made widget's drawing either.
 - Then the ready-made widgets, each drawn with what it would show on this dashboard (`WidgetSketchView`): its own
   figures and names, in the accent and its lighter steps. No icon where the widget itself can be.
 - The recommended ones are a group of their own, not a badge on every card. The search and the filter stay at the top.

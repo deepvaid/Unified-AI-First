@@ -68,10 +68,7 @@ const sketch = computed(() => {
   align-items: center;
   justify-content: center;
   height: calc(var(--mp-space-80) + var(--mp-space-24));
-  margin-block-end: var(--mp-space-12);
   padding: var(--mp-space-16);
-  border-block-end: 1px solid var(--border-subtle);
-  background: var(--mp-canvas-bed);
 }
 
 .library-card__icon {

@@ -48,8 +48,11 @@ const props = withDefaults(defineProps<{
   name: IllustrationName
   /** Rendered width on `component.illustration.size` (120 / 160 / 180); height follows the 4:3 viewBox. */
   size?: 'sm' | 'md' | 'lg'
+  /** Without the ring of dots: a picture that stands beside others on a card. */
+  plain?: boolean
 }>(), {
   size: 'md',
+  plain: false,
 })
 
 const registry: Record<IllustrationName, string> = {
@@ -89,7 +92,7 @@ const halo = computed(() => haloPaths(CLEAR[props.name]))
 <template>
   <span v-if="markup" class="mp-illustration" :class="`mp-illustration--${size}`" aria-hidden="true">
     <!-- The ring of dots every drawing sits in: Da Vinci's mark, drawn here for the whole set. -->
-    <svg class="mp-illustration__halo" viewBox="0 0 160 120" fill="none">
+    <svg v-if="!plain" class="mp-illustration__halo" viewBox="0 0 160 120" fill="none">
       <path v-for="path in halo" :key="path.opacity" :d="path.d" :opacity="path.opacity" />
     </svg>
     <span class="mp-illustration__drawing" v-html="markup" />

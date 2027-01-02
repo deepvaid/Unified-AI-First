@@ -96,3 +96,9 @@ export const Sizes: Story = {
     { label: 'size="lg"', args: { size: 'lg' } },
   ]),
 }
+
+/** Without the ring of dots, for a picture that stands beside others on a card. */
+export const Plain: Story = {
+  args: { name: 'build-chart', plain: true },
+  render: grid({ MpIllustration }, (['ask-davinci', 'build-chart'] as const).map((name) => ({ label: name, args: { name, plain: true } }))),
+}
