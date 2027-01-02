@@ -35,8 +35,8 @@ const titles = (text: string, from = index()) => find(text, from).map((one) => o
 /* ── Search ── */
 
 test('before anything is typed, the search offers what the partner can start', () => {
-  assert.deepEqual(titles(''), ['Add an app', 'Send in a theme', 'Refer a customer', 'Create a sandbox account', 'Invite someone to your team'])
-  assert.deepEqual(titles('', index('pennant-rye')), ['Refer a customer', 'Create a sandbox account', 'Invite someone to your team'])
+  assert.deepEqual(titles(''), ['Add an app', 'Send in a theme', 'Refer a customer', 'Ask for access to an account', 'Create a sandbox account', 'Invite someone to your team'])
+  assert.deepEqual(titles('', index('pennant-rye')), ['Refer a customer', 'Ask for access to an account', 'Create a sandbox account', 'Invite someone to your team'])
   assert.deepEqual(titles('', index('dovetide', true)), ['Add an app', 'Invite someone to your team'], 'nothing is sent before the agreement is signed')
   assert.equal(titles('', maropost())[0], 'Overview', 'Maropost starts nothing there: its pages')
 })
@@ -112,7 +112,7 @@ test('every page has words to be found by, and every row leads somewhere that ex
 test('only Home, and Maropost’s Overview, are lit on their own page alone', () => {
   assert.deepEqual(partnerMenu(company('quillmark')).groups.filter((group) => group.exact).map((group) => group.title), ['Home'])
   assert.deepEqual(adminMenu({}).groups.filter((group) => group.exact).map((group) => group.title), ['Overview'])
-  assert.equal(pagesFor(company('quillmark')).length, 10)
+  assert.equal(pagesFor(company('quillmark')).length, 11)
 })
 
 /* ── The bell ── */

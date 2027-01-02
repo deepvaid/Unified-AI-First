@@ -5,6 +5,8 @@ import MpSectionRail from '@/components/MpSectionRail.vue'
 import { settingsRailGroups } from '@/components/settings/settingsMenu'
 import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
 import { pageKey } from '@/router/pageKey'
+import { useAccountAccess } from '@/stores/useAccountAccess'
+import { useAccountsStore } from '@/stores/useAccounts'
 
 const route = useRoute()
 
@@ -17,7 +19,10 @@ const accountId = computed(() => {
   return id ?? '2000290'
 })
 
-const groups = computed(() => settingsRailGroups(accountId.value))
+const accounts = useAccountsStore()
+const access = useAccountAccess()
+/** Only for who can answer them. */
+const groups = computed(() => settingsRailGroups(accountId.value, { 'partner-access': accounts.canManage ? access.waitingAt(accountId.value) : 0 }))
 </script>
 
 <template>

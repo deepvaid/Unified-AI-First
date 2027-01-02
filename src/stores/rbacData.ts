@@ -437,6 +437,7 @@ export type AuditAction =
   | 'user.invited' | 'user.invite_resent' | 'user.invite_revoked'
   | 'user.roles_changed' | 'user.deactivated' | 'user.reactivated' | 'user.removed'
   | 'role.created' | 'role.duplicated' | 'role.updated' | 'role.deleted'
+  | 'partner.let_in' | 'partner.changed' | 'partner.declined' | 'partner.ended' | 'partner.new_code'
 
 export interface AuditEvent {
   id: string
@@ -444,7 +445,7 @@ export interface AuditEvent {
   actorId: string
   actorName: string
   action: AuditAction
-  targetType: 'user' | 'role'
+  targetType: 'user' | 'role' | 'partner'
   targetId: string
   targetLabel: string
   summary: string
@@ -463,6 +464,11 @@ export const AUDIT_ACTION_META: Record<AuditAction, { label: string; color?: str
   'role.duplicated':     { label: 'Role duplicated', color: 'primary' },
   'role.updated':        { label: 'Role updated', color: 'primary' },
   'role.deleted':        { label: 'Role deleted', color: 'error' },
+  'partner.let_in':      { label: 'Partner let in', color: 'success' },
+  'partner.changed':     { label: 'Partner access changed', color: 'primary' },
+  'partner.declined':    { label: 'Partner declined', color: 'warning' },
+  'partner.ended':       { label: 'Partner access ended', color: 'error' },
+  'partner.new_code':    { label: 'New access code', color: 'primary' },
 }
 
 export const SEED_EVENTS: AuditEvent[] = [

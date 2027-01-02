@@ -112,9 +112,25 @@ const ROWS: AppNotification[] = [
   },
 ]
 
-/** Newest first: the alert is from yesterday afternoon, the first row from the last day. */
-const alertIsNewest = incidentAt(Date.now()) > shiftDays('2026-08-31T02:54:00', SEED_SHIFT)
-const SEED: AppNotification[] = alertIsNewest ? [SYNC_ALERT, ...ROWS] : [ROWS[0]!, SYNC_ALERT, ...ROWS.slice(1)]
+const askedAt = new Date()
+askedAt.setDate(askedAt.getDate() - 1)
+askedAt.setHours(9, 10, 0, 0)
+/** The sample request in Settings › Partner access (src/partners/seedsAccess.ts), which came the day before. */
+const PARTNER_ASKS: AppNotification = {
+  id: 'n-partner-asks',
+  title: 'Fennimoor Studio asks to work in Scooter Village',
+  time: formatNotificationTime(askedAt),
+  read: false,
+  to: { name: 'SettingsPartnerAccess', params: { accountId: '2000290' }, query: { open: 'fennimoor-2000290' } },
+}
+
+/** Newest first. The alert is from yesterday afternoon and the request from that morning; the first row is from the last day. */
+const RECENT: { at: Date; row: AppNotification }[] = [
+  { at: incidentAt(Date.now()), row: SYNC_ALERT },
+  { at: askedAt, row: PARTNER_ASKS },
+  { at: shiftDays('2026-08-31T02:54:00', SEED_SHIFT), row: ROWS[0]! },
+]
+const SEED: AppNotification[] = [...RECENT.sort((a, b) => b.at.getTime() - a.at.getTime()).map(({ row }) => row), ...ROWS.slice(1)]
 
 // ── What was read, kept per account ──────────────────────────────────────────
 

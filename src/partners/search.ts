@@ -43,6 +43,7 @@ const ABOUT: Record<string, [about: string, ...words: string[]]> = {
   '/partners/profile': ['How merchants see you in the directory', 'directory', 'agency reviews'],
   '/partners/referrals': ['The customers you sent, and your link', 'customers', 'leads', 'referral link', 'campaigns'],
   '/partners/earnings': ['What you earned, statements and payouts', 'payouts', 'statements', 'revenue', 'commission', 'money', 'paid'],
+  '/partners/merchants': ['Accounts of merchants who let you in, and asking for one', 'client accounts', 'customer accounts', 'store access', 'collaborator', 'access code', 'ask for access'],
   '/partners/accounts': ['Accounts to build in, and handing one over', 'test accounts', 'hand over', 'transfer ownership'],
   '/partners/team': ['Who works here, and what each person can do', 'users', 'people', 'invite', 'members'],
   '/partners/settings': ['Your address, and what a payout needs', 'company details', 'bank account', 'tax number', 'payout details', 'address'],
@@ -89,8 +90,8 @@ export function find(text: string, { pages, starts, records }: SearchIndex): Fou
   return [...named, ...doable, ...records.flatMap(({ label, rows }) => fitting(rows, asked, 3).map((row): Found => ({ ...row, kind: 'nav', sectionLabel: label })))]
 }
 
-/** What a partner can find: its own pages and records. `locked`: nothing is sent before the agreement is signed, nor while it is suspended. */
-export function partnerIndex(company: PartnerCompany, record: CompanyRecord, locked: boolean): SearchIndex {
+/** What a partner can find: its own pages and records. `locked`: nothing is sent before the agreement is signed, nor while it is suspended. `merchants`: whose accounts it is in, or asked for. */
+export function partnerIndex(company: PartnerCompany, record: CompanyRecord, locked: boolean, merchants: readonly { id: string; account: string; status: string }[] = []): SearchIndex {
   const start = (name: string, title: string, subtitle: string, icon: string, words: string) => ({ id: `start-${name}`, icon, title, subtitle, words: `new ${words}`, to: { name, query: { new: '1' } } })
   return {
     pages: [...pagesFor(company).map((one) => page(one.path, one.title, one.icon)), ...OTHER_PAGES],
@@ -98,6 +99,7 @@ export function partnerIndex(company: PartnerCompany, record: CompanyRecord, loc
       ...(sellsApps(company) ? [start('PartnerApps', 'Add an app', 'A name is enough to start', 'plus', 'create listing')] : []),
       ...(sellsApps(company) && !locked ? [start('PartnerThemes', 'Send in a theme', 'As a ZIP file', 'upload', 'add upload submit')] : []),
       ...(refersCustomers(company) && !locked ? [start('PartnerReferrals', 'Refer a customer', 'Tell us who to talk to', 'user-plus', 'add submit referral lead')] : []),
+      ...(locked ? [] : [start('PartnerMerchants', 'Ask for access to an account', 'One a merchant already has', 'key-round', 'merchant client store collaborator')]),
       ...(locked ? [] : [start('PartnerAccounts', 'Create a sandbox account', 'A Maropost account to build in', 'flask-conical', 'add test store')]),
       start('PartnerTeam', 'Invite someone to your team', 'They get an email with a link', 'users', 'add user member person people'),
     ],
@@ -105,6 +107,7 @@ export function partnerIndex(company: PartnerCompany, record: CompanyRecord, loc
       { label: 'Apps', rows: record.apps.map((app) => ({ id: `app-${app.id}`, icon: app.look.icon ?? 'blocks', title: app.name, subtitle: `App ${app.id} · ${shownStatus(app.status, !!record.suspended)}`, to: { name: 'PartnerApp', params: { appId: app.id } } })) },
       { label: 'Themes', rows: record.themes.map((theme) => ({ id: `theme-${theme.id}`, icon: 'palette', title: theme.name, subtitle: `Theme · ${shownStatus(theme.status, !!record.suspended)}`, to: { name: 'PartnerTheme', params: { themeId: theme.id } } })) },
       { label: 'Referrals', rows: record.referrals.map((referral) => ({ id: `referral-${referral.id}`, icon: 'handshake', title: referral.company, subtitle: `Referral ${referral.id} · ${referral.stage}`, to: { name: 'PartnerReferrals', query: { open: referral.id } } })) },
+      { label: 'Merchant accounts', rows: merchants.map((one) => ({ id: `merchant-${one.id}`, icon: 'key-round', title: one.account, subtitle: `Merchant account · ${one.status}`, to: { name: 'PartnerMerchants', query: { open: one.id } } })) },
       { label: 'Sandbox accounts', rows: record.accounts.map((account) => ({ id: `account-${account.id}`, icon: 'flask-conical', title: account.name, subtitle: `Sandbox account · ${account.status}`, to: { name: 'PartnerAccounts', query: { open: account.id } } })) },
     ],
   }

@@ -65,12 +65,12 @@ test('a name given, or forgotten, in another tab is taken over', () => {
 test('read notifications stay read after a refresh, in their own account', () => {
   memory.clear()
   const { bell, accounts } = startApp()
-  assert.equal(bell.unreadCount, 7)
+  assert.equal(bell.unreadCount, 8)
   bell.markRead('n-1')
-  assert.equal(startApp().bell.unreadCount, 6)
+  assert.equal(startApp().bell.unreadCount, 7)
   bell.markAllRead()
   assert.equal(startApp().bell.unreadCount, 0)
-  // The alert about a store is told to that store's account only.
+  // The alert about a store and a partner's request are told to their own account only.
   accounts.switchTo('2000293')
   assert.equal(bell.unreadCount, 6)
   accounts.switchTo('2000290')

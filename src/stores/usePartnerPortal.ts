@@ -25,6 +25,7 @@ import type { PartnerTheme, ThemeForm } from '@/partners/themes'
 import { newTheme, publishTheme, sendVersion, unpublishTheme, withdrawVersion } from '@/partners/themes'
 import { pathsTo, standing, tierAbove } from '@/partners/tiers'
 import { readStored, writeStored } from '@/utils/browserStorage'
+import { useAccountAccess } from './useAccountAccess'
 import { usePartnerNetwork } from './usePartnerNetwork'
 
 const COMPANY_KEY = 'mp.partner-portal.company'
@@ -32,7 +33,10 @@ const COMPANY_KEY = 'mp.partner-portal.company'
 /** The partner's own side (/partners): the open company, and its apps, profile, referrals and earnings (rules: src/partners/). */
 export const usePartnerPortal = defineStore('partnerPortal', () => {
   const network = usePartnerNetwork()
-  const { now, today, restore } = network
+  const access = useAccountAccess()
+  const { now, today } = network
+  /** The sample data again, on every side. */
+  const restore = () => { network.restore(); access.restore() }
 
   /** The ones to sign in as: the sample partners, and whoever Maropost approved since. */
   const companies = computed(() => [...PARTNER_COMPANIES, ...network.applications.filter((one) => one.status === 'Approved')].map((one) => network.companyById(one.id)!))
@@ -69,7 +73,7 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const payoutHeld = computed(() => tasks.value.find((task) => task.id === 'payouts'))
   const steps = computed(() => firstSteps(company.value, record.value).filter(inView))
   /** Today's portal cannot ask for other terms, so it does not speak of that. */
-  const activity = computed(() => network.activityAt(company.value.id).filter((one) => inView(one) && !(todayOnly.value && one.id.startsWith('wish-'))))
+  const activity = computed(() => [...network.activityAt(company.value.id), ...access.newsFor(company.value.id)].sort((a, b) => b.date.localeCompare(a.date)).filter((one) => inView(one) && !(todayOnly.value && one.id.startsWith('wish-'))))
   /** The bell: what somebody else did. */
   const news = computed(() => newsOf(activity.value, network.book.read?.[company.value.id] ?? [], today()))
   /** One of them was read, or all. */
