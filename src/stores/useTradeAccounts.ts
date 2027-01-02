@@ -22,6 +22,7 @@ import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
 import { companyDocuments, companyIdOf, matchCompany } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
 import type { ImportCompany } from '@/b2b/companyImport'
+import type { AccessRule } from '@/b2b/productAccess'
 import type { StoreTax, TaxDecision } from '@/b2b/tax'
 import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
 import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
@@ -211,6 +212,21 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const before = data.tax?.[root.id]
     data.tax = { ...data.tax, [root.id]: { ...decision, ...(taxOf(root.channelId) && { tax: taxOf(root.channelId)!.label }), by: merchant(), at: now() } }
     activity(root, decision.exempt ? `Buys without tax, by ${decision.certificate.name}` : before?.exempt ? 'Pays tax again' : `Pays tax: ${decision.certificate.name} was not accepted`)
+  }
+
+  // ── Which products a company sees (src/b2b/productAccess.ts) ──
+  const accessFor = (channelId: string): AccessRule[] => records.value[channelId]?.access ?? []
+  /** Keeps a rule in a store; a new one, without an id, gets the next. */
+  function saveAccess(channelId: string, rule: Omit<AccessRule, 'id'> & { id?: number }): void {
+    const data = records.value[channelId]
+    if (!data) return
+    const rules = accessFor(channelId)
+    const id = rule.id ?? rules.reduce((most, one) => Math.max(most, one.id), 0) + 1
+    data.access = rules.some((one) => one.id === id) ? rules.map((one) => (one.id === id ? { ...rule, id } : one)) : [{ ...rule, id }, ...rules]
+  }
+  function deleteAccess(channelId: string, id: number): void {
+    const data = records.value[channelId]
+    if (data) data.access = accessFor(channelId).filter((one) => one.id !== id)
   }
 
   // A vacancy is distinct from a company that has never changed its founding admin.
@@ -520,7 +536,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     settings, settingsFor, saveSettings,
     applications, applicationsFor, applicationById, applicationsOf, buyerFor, companiesOfBuyer, sampleBuyerFor, pendingCount,
     replayDraft: computed(() => preview.draft),
-    records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor, taxDecisionFor, certificatesOf, decideTax,
+    records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor, taxDecisionFor, certificatesOf, decideTax, accessFor, saveAccess, deleteAccess,
     addUser, importCompanies, invite, removeUser, appoint, addShop, setTerms, recordPayment,
     refreshTrade(id: string) {
       keptApplications.refresh(id)

@@ -13,6 +13,9 @@ import type { TradeApplication } from '@/b2b/applications'
 import { INVITE_DAYS } from '@/b2b/companyImport'
 import { companyDocuments, companyHistory, companyStatus, companyWaiting } from '@/b2b/companies'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
+import { visibleTo } from '@/b2b/productAccess'
+import { customersByNameIn } from '@/composables/useCommercePlan'
+import { catalogFor } from '@/storefront/catalog'
 import { placedOn } from '@/storefront/shopperOrders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
@@ -70,6 +73,17 @@ const addressLines = computed(() => {
 /** What the company's group gets on its store today. */
 const discount = computed(() =>
   (company.value && store.value ? tradeDiscountFor(extras.pricingConfigurations, store.value, company.value.customerGroup, localMinuteKey(Date.now())) : 0))
+
+/** How many of its store's products it sees, and how many of those a shopper does not (src/b2b/productAccess.ts). */
+const sees = computed(() => {
+  const c = company.value
+  if (!c) return null
+  const all = catalogFor(commerce.products, c.channelId, true)
+  const rules = trade.accessFor(c.channelId)
+  const theirs = visibleTo(all, rules, { group: c.customerGroup, email: trade.members(c)[0]?.email }, customersByNameIn(accountId.value))
+  const everybody = new Set(visibleTo(all, rules, {}).map(({ id }) => id))
+  return { all: all.length, theirs: theirs.length, own: theirs.filter(({ id }) => !everybody.has(id)).length }
+})
 
 const contactOf = (email: string) => contacts.contacts.find((contact) => contact.email.trim().toLowerCase() === email.trim().toLowerCase())
 const buyers = computed(() => (company.value ? trade.members(company.value) : []).map(b => ({
@@ -218,6 +232,10 @@ const history = computed(() => {
             <div>
               <dt>Prices</dt>
               <dd>{{ discount ? `${discount}% off, from the group’s price list` : 'The usual prices: no active price list targets this group' }}</dd>
+            </div>
+            <div v-if="sees">
+              <dt>Products</dt>
+              <dd><RouterLink class="mp-link" :to="{ name: 'ProductAccess', params: { accountId } }">{{ sees.theirs === sees.all ? `Sees all ${sees.all}` : `Sees ${sees.theirs} of ${sees.all}` }}</RouterLink>{{ sees.own ? `, ${sees.own} of them kept from other shoppers` : '' }}</dd>
             </div>
           </dl>
         </v-card>

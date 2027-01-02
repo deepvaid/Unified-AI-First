@@ -101,6 +101,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'SettingsPartnerAccess' },
   },
   {
+    id: 'b2b-release-1-companies',
+    date: '2027-01-02',
+    title: 'Import companies, and choose what each one sees',
+    body: 'Companies has “Import companies”: a file with a row for each buyer, where every row that fails says why and can be fixed on the page. Product access, new under Commerce › B2B, keeps products for some companies or shows a company only what was agreed. In the store, somebody who buys for several companies sees which one it is now and can switch: each has its own prices, tax, orders and cart.',
+    area: 'Commerce',
+    to: { name: 'CompanyImport' },
+  },
+  {
     id: 'prices-without-gst',
     date: '2027-01-02',
     title: 'Business buyers can see prices without GST',

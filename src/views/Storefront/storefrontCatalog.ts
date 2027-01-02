@@ -12,7 +12,7 @@ import { cardPrice, choiceSummary, isNewArrival, partNumber } from '@/storefront
 import { roundForDisplay } from '@/subscriptions/plans'
 import { withListPrices } from '@/b2b/pricing'
 import { atPricesWithoutTax } from '@/b2b/tax'
-import { priceListsOn, taxLeftOut } from './storefrontTrade'
+import { priceListsOn, productsSeenOn, taxLeftOut } from './storefrontTrade'
 
 // What a storefront sells. A store with products assigned to it (Vitaheal (demo)) sells
 // those. The others share the account's published Commerce products: a stand-in,
@@ -28,7 +28,7 @@ import { priceListsOn, taxLeftOut } from './storefrontTrade'
 export function storefrontProducts(products: Product[], channelId: string): Product[] {
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
   // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue, nor does a signed-up account's.
-  const sold = catalogFor(products, channelId, sellsOnlyItsOwn(channel))
+  const sold = productsSeenOn(channelId, catalogFor(products, channelId, sellsOnlyItsOwn(channel)))
   const currency = channel?.webStore?.currency ?? 'USD'
   const left = taxLeftOut(channelId)
   const shown = left ? sold.map((product) => atPricesWithoutTax(product, left.ratePct, currency)) : sold

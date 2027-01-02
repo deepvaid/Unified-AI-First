@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, priceListFor, priceListsFor } from '@/b2b/pricing'
 import type { PriceListMatch } from '@/b2b/pricing'
+import { visibleTo } from '@/b2b/productAccess'
 import { pricesShownTo } from '@/b2b/settings'
 import { exTax, listsWithoutTax, showsWithoutTax, taxAdded, taxLine, taxStanding } from '@/b2b/tax'
 import type { StoreTax } from '@/b2b/tax'
@@ -72,6 +73,15 @@ export function priceListsOn(channelId: string): PriceListMatch<PricingConfigura
   const left = taxLeftOut(channelId)
   const matches = priceListsFor(...args)
   return left ? listsWithoutTax(matches, left.ratePct, useSalesChannelsStore().channels.find((c) => c.id === channelId)?.webStore?.currency ?? 'USD') : matches
+}
+
+/** Of a store's products, those whoever is here now may see (src/b2b/productAccess.ts). */
+export function productsSeenOn<T extends { id: number; collections: string[] }>(channelId: string, products: T[]): T[] {
+  const rules = useTradeAccountsStore().accessFor(channelId)
+  if (!rules.some(({ status }) => status === 'Active')) return products
+  const email = useStorefrontShopperStore().emailFor(channelId)
+  const account = useSalesChannelsStore().channels.find((c) => c.id === channelId)?.accountId
+  return visibleTo(products, rules, { email, group: email ? tradeBuyerOn(channelId)?.customerGroup : null }, !!account && customersByNameIn(account))
 }
 
 /** The percentage a shopper's own price list takes off a store's prices; 0 without one, and for a guest. */

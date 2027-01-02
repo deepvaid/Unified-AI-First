@@ -202,6 +202,12 @@ const cart = useStorefrontCartStore()
 watch(() => [channelId.value, trade.pricedBy.value] as const, ([id, by]) => {
   cart.followTradeDiscount(id, by, storefrontProducts(commerce.products, id))
 }, { immediate: true })
+// A product this shopper may no longer see (they signed out, or buy for another company) leaves the cart, and the cart says so.
+watch(() => [channelId.value, trade.buyer.value?.id ?? '', tradeAccounts.accessFor(channelId.value)] as const, ([id, , rules]) => {
+  if (!rules.length || !cart.linesFor(id).length) return
+  const gone = cart.prune(id, storefrontProducts(commerce.products, id).map((product) => product.id))
+  if (gone.length) cart.noteUnavailable(id, gone.map((line) => line.name))
+}, { immediate: true })
 // An approved trade buyer is offered no plan (plansOfferedTo), whatever their discount: a subscription
 // put in the cart before they signed in, or before they were approved, is bought once instead; one sold
 // only on a plan (a starter kit) is taken out, and the cart page says why.

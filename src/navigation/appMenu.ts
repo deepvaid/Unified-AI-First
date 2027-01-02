@@ -144,6 +144,7 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
             { title: 'Invoices', route: `/accounts/${accountId}/b2b/invoices`, requires: 'commerce' },
             { title: 'Companies', route: `/accounts/${accountId}/companies`, requires: 'commerce' },
             { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
+            { title: 'Product Access', route: `/commerce/${accountId}/product-access` },
           ],
         },
         {

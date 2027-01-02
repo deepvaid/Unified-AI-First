@@ -19,6 +19,7 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import { minOrderAmount, minOrderShortfall, quickOrderRows, reorderLines } from '@/b2b/ordering'
 import { localMinuteKey, priceListsFor, termsOf } from '@/b2b/pricing'
+import { visibleTo } from '@/b2b/productAccess'
 import { startOf } from '@/b2b/quantity'
 import { addStaffLine, lineKeyOf, orderersOf, payableBy, payChoices, priceRecord, staffOrderGaps, staffPrice, totalOf } from '@/b2b/staffOrder'
 import { atPricesWithoutTax, exTax, listsWithoutTax, showsWithoutTax, taxAdded, taxAmount, taxLine, taxName } from '@/b2b/tax'
@@ -136,7 +137,8 @@ const left = computed(() => {
   return company.value && own && showsWithoutTax(own, settings.value, trade.taxDecisionFor(company.value)) ? own : undefined
 })
 const sold = computed(() => {
-  const all = company.value ? catalogFor(commerce.products, company.value.channelId, true) : []
+  // Staff sell a company what it sees in the store.
+  const all = company.value ? visibleTo(catalogFor(commerce.products, company.value.channelId, true), trade.accessFor(company.value.channelId), { email: buyer.value?.email, group: company.value.customerGroup }, customersByNameIn(accountId.value)) : []
   return left.value ? all.map((product) => atPricesWithoutTax(product, left.value!.ratePct, currency.value)) : all
 })
 const sellable = computed(() => quickOrderRows(sold.value).map((row) => ({ ...row, title: [row.name, row.variantTitle].filter(Boolean).join(', ') })))

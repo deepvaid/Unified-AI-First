@@ -76,6 +76,8 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(dublin, addUser(dublin, 'Luis Salgado', 'luis.salgado@example.com'), 64001, 22, 8, true)
     purchase(parent, { name: admin, email: founder.email }, 64002, 19, 15)
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
+    // Ready to switch on: the coated rotors, for workshops only.
+    tradeCompanies.access = [{ id: 1, title: 'Workshop range', mode: 'private', productIds: [4003, 4004], collections: [], status: 'Draft', audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: 'Wholesale', customers: [] }]
     // Avery buys for two businesses with one login: Northside, and this one, which pays the usual prices and sales tax.
     const own: Company = {
       id: 'co-clintonville', channelId, name: 'Clintonville Auto Care', legalName: 'Clintonville Auto Care LLC', tradingName: 'Clintonville Auto Care',

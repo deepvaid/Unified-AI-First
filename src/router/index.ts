@@ -157,6 +157,9 @@ const routes: RouteRecordRaw[] = [
   // Price lists and reservations sit on their UAT paths; the previous sandbox
   // paths redirect so older links and bookmarks keep working.
   { path: '/commerce/:accountId/price-lists', name: 'PriceLists', component: () => import('@/views/Products/PriceLists.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/product-access', name: 'ProductAccess', component: () => import('@/views/Products/ProductAccess.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/product-access/new', name: 'ProductAccessNew', component: () => import('@/views/Products/ProductAccessEditor.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/product-access/:channelId/:ruleId', name: 'ProductAccessEdit', component: () => import('@/views/Products/ProductAccessEditor.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/price-lists/new', name: 'PriceListNew', component: () => import('@/views/Products/PriceListEditor.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/price-lists/:priceListId', name: 'PriceListEdit', component: () => import('@/views/Products/PriceListEditor.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/products/price-lists', redirect: (to) => `/commerce/${to.params.accountId}/price-lists` },

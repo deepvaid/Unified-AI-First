@@ -27,7 +27,9 @@ const props = withDefaults(defineProps<{
   what?: string
   /** What stops it from being saved, once someone has tried. */
   error?: string
-}>(), { what: 'these prices', error: '' })
+  /** Whether it can be for everyone. Not where a choice for everyone is no choice, such as products kept for some. */
+  everyone?: boolean
+}>(), { what: 'these prices', error: '', everyone: true })
 
 const contacts = useContactsStore()
 const { contacts: people } = useAccountRecords(() => props.accountId)
@@ -103,7 +105,7 @@ const tickAll = (on: boolean | null) => { ticked.value = on ? found.value.map(({
 
 <template>
   <div class="who">
-    <div class="who__ways" role="group" :aria-label="`Who gets ${what}`">
+    <div v-if="everyone" class="who__ways" role="group" :aria-label="`Who gets ${what}`">
       <MpOptionCard :selected="!who.everyone" icon="users" title="Only people I choose" description="A contact list, customers by name, or both." @click="change({ everyone: false })" />
       <MpOptionCard :selected="who.everyone" icon="globe" title="Everyone" description="Every shopper, and guests who are not signed in." @click="change({ everyone: true })" />
     </div>

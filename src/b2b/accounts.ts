@@ -5,6 +5,8 @@ import type { Company } from './companies.ts'
 import { termsLabels, validInvoice } from './invoices.ts'
 import { areTaxDecisions } from './tax.ts'
 import type { TaxDecision } from './tax.ts'
+import { isAccessRules } from './productAccess.ts'
+import type { AccessRule } from './productAccess.ts'
 import type { Invoice, TradeTerms } from './invoices.ts'
 import { addressProblems, countryName } from '../storefront/addressRules.ts'
 
@@ -50,6 +52,8 @@ export interface CompanyRecords {
   history: CompanyActivity[]
   /** By company: whether it buys without tax, and by which certificate (tax.ts). Absent for one nobody has decided about. */
   tax?: Record<string, TaxDecision>
+  /** Which products only some companies see, or a company sees only (productAccess.ts). */
+  access?: AccessRule[]
 }
 
 export function emptyRecords(): CompanyRecords {
@@ -61,7 +65,7 @@ export function emptyRecords(): CompanyRecords {
  * (`seeded`): the orders are made again on every start, and their price was once another.
  */
 export function atSamplePrices(kept: CompanyRecords, seeded: CompanyRecords): CompanyRecords {
-  return { ...kept, tax: kept.tax ?? seeded.tax, invoices: kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })) }
+  return { ...kept, tax: kept.tax ?? seeded.tax, access: kept.access ?? seeded.access, invoices: kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })) }
 }
 
 export function companiesOn(channelId: string, apps: readonly TradeApplication[], records: CompanyRecords): Company[] {
@@ -176,4 +180,5 @@ export function isCompanyRecords(value: unknown): value is CompanyRecords {
     && Array.isArray(r.invoices) && r.invoices.every(validInvoice)
     && Array.isArray(r.history) && r.history.every(e => e && strings(e.companyId, e.at, e.by, e.text))
     && (r.tax === undefined || areTaxDecisions(r.tax))
+    && (r.access === undefined || isAccessRules(r.access))
 }
