@@ -39,7 +39,7 @@ import OwnFieldInputs from '@/components/b2b/OwnFieldInputs.vue'
 import TaxExemptionDrawer from '@/components/b2b/TaxExemptionDrawer.vue'
 import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
 import { regionRequired } from '@/storefront/addressRules'
-import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
+import { invoiceDate, isUnpaid, owedOn, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { fieldProblems, ownText } from '@/b2b/ownFields'
 import { quoteStanding, quoteSums, quotesInOrder } from '@/b2b/quotes'
 import { resume, rhythmTitle } from '@/b2b/repeatOrders'
@@ -390,7 +390,7 @@ const history = computed(() => {
           <MpSectionHeader title="Invoices">
             <template #actions><v-btn v-if="bills.length" variant="text" :to="{ name: 'Statement', params: { accountId, companyId: company.id } }">Statement</v-btn><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
           </MpSectionHeader>
-          <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
+          <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount) + (isUnpaid(bill) && bill.payments?.length ? `, ${formatMoney(owedOn(bill))} left` : '')"
             :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (['Refunded', 'Voided'].includes(statusOf(bill)) ? '' : ' · Due ' + invoiceDate(bill.due))">
             <template #trailing><MpStatusChip type="invoice" :status="statusOf(bill)" /></template>
             <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : isUnpaid(bill) ? 'Record payment' : 'View invoice' }}</v-btn></template>
