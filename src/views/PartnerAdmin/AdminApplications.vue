@@ -17,7 +17,7 @@ import type { PartnerApplication } from '@/partners/applications'
 import { applicantCompany, whyLooked } from '@/partners/applications'
 import { TOO_LATE, termsTopic } from '@/partners/approvals'
 import { PARTNER_TYPE_LABELS, refersCustomers, sellsApps, siteHost } from '@/partners/model'
-import { commissionText, percent, termsOf } from '@/partners/rates'
+import { commissionText, shareText, small, termsOf } from '@/partners/rates'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
@@ -55,7 +55,7 @@ const refusedTerms = computed(() => (one.value?.status === 'Waiting' ? admin.ref
 const standard = computed(() => {
   if (!company.value) return ''
   const terms = termsOf(company.value)
-  return [refersCustomers(company.value) && commissionText(terms), sellsApps(company.value) && `we keep ${percent(terms.share)} of app sales`].filter(Boolean).join(', ')
+  return [refersCustomers(company.value) && commissionText(terms), sellsApps(company.value) && `we keep ${small(shareText(terms))} of app sales`].filter(Boolean).join(', ')
 })
 const letIn = computed(() => {
   const { answered, answeredBy } = one.value ?? {}

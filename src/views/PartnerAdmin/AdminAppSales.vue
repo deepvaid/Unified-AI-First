@@ -7,8 +7,8 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { sumOf } from '@/partners/earnings'
-import { percent } from '@/partners/rates'
+import { monthsAfter, shareLine, sumOf } from '@/partners/earnings'
+import { APP_SHARE, percent } from '@/partners/rates'
 import { payText, salesByApp } from '@/partners/reports'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
@@ -25,7 +25,8 @@ const network = usePartnerNetwork()
 
 const rows = computed(() => salesByApp(admin.accounts.map((account) => ({ ...account, apps: network.recordOf(account.company.id).apps })), props.month).map(({ app, company, ...sums }) => {
   const own = network.ownIn(company.id, props.month)?.share !== undefined
-  return { id: app.id, app, name: app.name, partner: company.name, tier: network.tierIn(company.id, props.month), rate: percent(network.termsIn(company.id)(props.month).share), own, ...sums }
+  const rate = shareLine(network.recordOf(company.id), monthsAfter(props.month, network.today()), network.termsIn(company.id)(props.month))
+  return { id: app.id, app, name: app.name, partner: company.name, tier: network.tierIn(company.id, props.month), rate, own, ...sums }
 }))
 type Row = (typeof rows.value)[number]
 /** The month of every partner. */
@@ -89,7 +90,7 @@ defineExpose({ download, count: computed(() => shown.value.length) })
       <template #item.sales="{ item }"><span class="pp-number">{{ formatCurrencyCents(item.sales) }}</span></template>
       <template #item.share="{ item }">
         <span class="pp-number">{{ formatCurrencyCents(item.share) }}</span>
-        <div class="text-caption text-medium-emphasis">{{ item.rate }}{{ item.own ? ', own terms' : '' }}</div>
+        <div class="text-caption text-medium-emphasis">{{ item.rate }}{{ item.own && item.share ? ', own terms' : '' }}</div>
       </template>
       <template v-if="rows.length && !search" #body.append="{ columns }">
         <tr class="sales-total">
@@ -105,7 +106,7 @@ defineExpose({ download, count: computed(() => shown.value.length) })
         <MpEmptyState v-else icon="receipt" title="No sales in this month" description="Choose another month." />
       </template>
     </v-data-table>
-    <p class="mp-card-inset text-caption text-medium-emphasis mb-0">Our share is a proposal, from 20% at Select to 10% at Platinum, unless a partner has its own terms.</p>
+    <p class="mp-card-inset text-caption text-medium-emphasis mb-0">We keep nothing until all apps of a partner have sold for $1 million together, then {{ percent(APP_SHARE.rate) }}, unless it has its own terms.</p>
   </v-card>
 </template>
 

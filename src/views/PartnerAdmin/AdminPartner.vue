@@ -26,12 +26,12 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useToast } from '@/composables/useToast'
 import { TOO_LATE, approveBy, partnerTopic, termsTopic } from '@/partners/approvals'
 import { APP_STATUSES, payingAt, storesAt } from '@/partners/apps'
-import { dueFor, dueOf } from '@/partners/earnings'
+import { dueFor, dueOf, soldBy } from '@/partners/earnings'
 import { referralFunnel } from '@/partners/maropost'
 import type { PartnerTier } from '@/partners/model'
 import { isAgency, refersCustomers, sellsApps, typesText } from '@/partners/model'
 import { agreementToSign, newTerms, ownTermsSince, payoutGaps, versionSays } from '@/partners/office'
-import { commissionText, percent, termsOf } from '@/partners/rates'
+import { commissionText, percent, shareText, termsOf } from '@/partners/rates'
 import { activeCustomers } from '@/partners/referrals'
 import { customersSent, payText, salesOf, totalsOf } from '@/partners/reports'
 import { partnerSteps } from '@/partners/steps'
@@ -197,8 +197,8 @@ const terms = computed((): Fact[] => {
   return [
     { label: 'Next tier', text: nextTierText(one, record.value) },
     ...(refers.value ? [{ label: 'Commission', text: commissionText(now), note: own?.commission === undefined ? undefined : `${since} ${one.tier} has ${own.months === standard.months ? percent(standard.commission) : commissionText(standard)}.` }] : []),
-    ...(makes.value ? [{ label: 'Our share of app sales', text: percent(now.share), note: own?.share === undefined ? 'A proposal, not decided yet' : `${since} ${one.tier} has ${percent(standard.share)}.` }] : []),
-    ...(offer ? [{ label: signed ? 'New terms' : 'Terms to sign', text: waiting!.terms === null ? 'The standard terms again' : [waiting!.terms!.commission !== undefined && commissionText(offer), waiting!.terms!.share !== undefined && `${percent(offer.share)} of app sales for us`].filter(Boolean).join(', ') }] : []),
+    ...(makes.value ? [{ label: 'Our share of app sales', text: shareText(now), note: `${own?.share === undefined ? '' : `${since} The standard is ${percent(standard.share)}. `}Its apps have sold for ${formatCurrency(soldBy(record.value))} so far.` }] : []),
+    ...(offer ? [{ label: signed ? 'New terms' : 'Terms to sign', text: waiting!.terms === null ? 'The standard terms again' : [waiting!.terms!.commission !== undefined && commissionText(offer), waiting!.terms!.share !== undefined && `${percent(offer.share)} of app sales above $1 million for us`].filter(Boolean).join(', ') }] : []),
     { label: 'Agreement', text: waiting ? `Version ${waiting.version} waits for its signature since ${calendarDay(waiting.issued)}` : signed ? `Version ${signed.version}, signed ${calendarDay(signed.signedOn)}` : 'Not signed yet' },
   ]
 })
@@ -313,7 +313,7 @@ const history = computed(() => [
 
         <MpWidgetCard v-if="sent.sent" title="Customers it sent" :subtitle="won">
           <template #actions><v-btn variant="text" color="primary" class="text-none" :to="{ name: 'PartnerAdminSubmissions', query: { find: company.name } }">See submissions</v-btn></template>
-          <PartnerFunnel :steps="referralFunnel(record.referrals)" first="All it sent" />
+          <PartnerFunnel :steps="referralFunnel(record.referrals)" />
         </MpWidgetCard>
 
         <PartnerMonths v-if="totals.total" :company="company" :statements="statements" />

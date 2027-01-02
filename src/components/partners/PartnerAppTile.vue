@@ -2,14 +2,15 @@
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import PartnerMark from './PartnerMark.vue'
-import { storePicture } from '@/partners/pictures'
+import { appPictures } from '@/partners/pictures'
 import type { PartnerApp } from '@/partners/apps'
-import { priceFrom } from '@/partners/apps'
+import { priceFrom, storesText } from '@/partners/apps'
 import { ratingOf } from '@/partners/model'
 import { ratingLabel } from '@/storefront/productContent'
 
 // An app in the app store: its picture, then its logo, name, rating, price and one line, straight on the page with
 // no box around them. On a phone a `compact` one is its logo and its words, so that a long page stays short.
+// `shows`: the app at work in a store, what the merchant sees `inside` it where the first is on the page already, or none.
 
 const props = withDefaults(defineProps<{
   app: PartnerApp
@@ -17,22 +18,26 @@ const props = withDefaults(defineProps<{
   /** Who makes it, where apps are compared. */
   maker?: string
   density?: 'default' | 'compact'
+  shows?: 'store' | 'inside' | 'none'
+  /** How many stores use it, where apps are ranked by that. */
+  stores?: number
   /** The visiting store has it. */
   installed?: boolean
   headingLevel?: 2 | 3
 }>(), {
   density: 'default',
+  shows: 'store',
   headingLevel: 3,
 })
 
-const picture = computed(() => storePicture(props.app))
+const picture = computed(() => { const all = appPictures(props.app); return ((props.shows === 'inside' && all[1]) || all[0])?.src })
 const rating = computed(() => ratingOf(props.app.reviews))
 </script>
 
 <template>
   <RouterLink :to="to" class="app-tile" :class="`app-tile--${density}`">
-    <img v-if="picture" :src="picture" alt="" class="app-tile__picture" loading="lazy" width="640" height="400">
-    <span v-else class="app-tile__picture app-tile__picture--none" />
+    <img v-if="shows !== 'none' && picture" :src="picture" alt="" class="app-tile__picture" loading="lazy" width="640" height="400">
+    <span v-else-if="shows !== 'none'" class="app-tile__picture app-tile__picture--none" />
     <span class="app-tile__words">
       <PartnerMark :look="app.look" />
       <span class="min-width-0">
@@ -42,6 +47,7 @@ const rating = computed(() => ratingOf(props.app.reviews))
           <span v-if="rating" role="img" :aria-label="ratingLabel(rating.average, rating.count)" class="app-tile__rating">{{ rating.average.toFixed(1) }}<v-icon size="13" aria-hidden="true">star</v-icon><span class="app-tile__count">({{ rating.count }})</span></span>
           <span v-if="installed" class="app-tile__have"><v-icon size="14" aria-hidden="true">circle-check</v-icon>On your store</span>
           <span v-else>{{ priceFrom(app.plans) }}</span>
+          <span v-if="stores !== undefined">{{ storesText(stores) }}</span>
         </span>
         <span class="app-tile__line">{{ app.summary }}</span>
       </span>

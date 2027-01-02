@@ -37,4 +37,4 @@ export const Default: Story = {}
 export const OwnTerms: Story = { args: { rows: termsNow(partner('hearthside'), { commission: 0.15, months: null }, '2026-10-06') } }
 
 /** New terms to sign say what counts now. */
-export const ToSign: Story = { args: { rows: termsOffered(partner('hollowmere'), { share: 0.12 }, null, '2027-01-02', false).rows } }
+export const ToSign: Story = { args: { rows: termsOffered(partner('hollowmere'), { share: 0.05 }, null, '2027-01-02', false).rows } }

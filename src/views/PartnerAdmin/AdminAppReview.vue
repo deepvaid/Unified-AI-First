@@ -27,7 +27,8 @@ import { TOO_LATE, appTopic, approveBy, canFreeze, forStores } from '@/partners/
 import { agentChecks, appSlug, payingAt, payingText, storesText, storesWith } from '@/partners/apps'
 import { canApprove, checkState, reviewStart, suggestedRequests } from '@/partners/maropost'
 import { typesText } from '@/partners/model'
-import { percent } from '@/partners/rates'
+import { soldBy } from '@/partners/earnings'
+import { shareText, small } from '@/partners/rates'
 import { salesOf } from '@/partners/reports'
 import { appSteps } from '@/partners/steps'
 import { shownStatus } from '@/partners/suspension'
@@ -122,14 +123,15 @@ const sales = computed(() => {
   if (!one || !last || !company.value || !one.events.some((event) => event.status === 'Live')) return null
   const [now, year] = [salesOf(one.id, [last]), salesOf(one.id, statements.value)]
   const stores = storesWith(one)
-  const share = percent(network.termsIn(company.value.id)(last.month.key).share)
+  const terms = network.termsIn(company.value.id)(last.month.key)
+  const record = network.recordOf(company.value.id)
   return {
     value: formatCurrency(now.sales),
     caption: one.held ? `stopped for ${storesText(stores)}`
       : !stores ? 'no store has it yet'
         : payingAt(one) ? `paid by ${payingText(one)} in ${last.month.label}` : `from ${storesText(stores)}, ${stores === 1 ? '' : 'all '}on the free plan`,
     chart: year.sales ? statements.value.map((month) => ({ label: month.month.label, axis: month.month.short, value: salesOf(one.id, [month]).sales })) : [],
-    note: network.ownIn(company.value.id)?.share === undefined ? `Our share is ${share} at ${company.value.tier}: a proposal, not decided yet.` : `Our share is ${share}, by the partner’s own terms.`,
+    note: `We keep ${small(shareText(terms))}${network.ownIn(company.value.id)?.share === undefined ? '' : ', by the partner’s own terms'}. All apps of ${company.value.name} have sold for ${formatCurrency(soldBy(record))} so far.`,
     stats: year.sales ? [
       { label: 'Our share', value: formatCurrency(now.share) },
       { label: 'To the partner', value: formatCurrency(now.sales - now.share) },

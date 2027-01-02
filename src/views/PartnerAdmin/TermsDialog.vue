@@ -10,7 +10,7 @@ import PartnerLeaveQuestion from '@/components/partners/PartnerLeaveQuestion.vue
 import { useToast } from '@/composables/useToast'
 import { TOO_LATE } from '@/partners/approvals'
 import type { PartnerCompany } from '@/partners/model'
-import { refersCustomers, sellsApps } from '@/partners/model'
+import { isAgency, refersCustomers, sellsApps } from '@/partners/model'
 import { newTerms } from '@/partners/office'
 import type { Terms } from '@/partners/rates'
 import { ownPart, percent, sameTerms, termsOf } from '@/partners/rates'
@@ -94,13 +94,13 @@ function ask() {
         <v-text-field v-model="form.commission" type="number" min="0" max="100" step="0.5" suffix="%" label="Commission *" :hint="`Standard at ${company.tier}: ${percent(standard.commission)}`" persistent-hint :error-messages="problems.commission" @blur="tidy('commission')" />
         <v-select v-model="form.months" :items="LASTS" label="For how long? *" :hint="`Standard at ${company.tier}: ${standard.months ? `${standard.months} months` : 'as long as they stay'}`" persistent-hint />
       </template>
-      <v-text-field v-if="makes" v-model="form.share" type="number" min="0" max="100" step="0.5" suffix="%" label="Our share of app sales *" :hint="`Standard at ${company.tier}: ${percent(standard.share)}, a proposal`" persistent-hint :error-messages="problems.share" @blur="tidy('share')" />
+      <v-text-field v-if="makes" v-model="form.share" type="number" min="0" max="100" step="0.5" suffix="%" label="Our share of app sales above $1 million *" :hint="`The standard: ${percent(standard.share)}`" persistent-hint :error-messages="problems.share" @blur="tidy('share')" />
     </MpFormGrid>
     <p v-if="problems.same" class="terms-same mb-0" role="alert">{{ problems.same }}</p>
     <v-btn v-if="!filled || wanted" variant="text" color="primary" size="small" class="text-none align-self-start ms-n2" @click="form = inForm(standard)">Use the standard terms</v-btn>
     <div class="text-body-2 text-medium-emphasis">
       <p v-if="figures" class="mb-1">By {{ figures.month }}’s figures it would earn {{ formatCurrency(figures.would) }} a month, now {{ formatCurrency(figures.now) }}.</p>
-      <p class="mb-0">What stays at the standard goes on changing with the tier.</p>
+      <p v-if="isAgency(company)" class="mb-0">A commission that stays at the standard goes on changing with the tier.</p>
     </div>
     <v-textarea v-model="why" label="Why? *" rows="2" auto-grow placeholder="It brings two large customers this spring" :hint="`The second person reads this. ${company.name} does not.`" persistent-hint :error-messages="problems.why" />
     <template #footer>

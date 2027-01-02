@@ -94,7 +94,7 @@ function download() {
     { title: 'Kind', value: 'types' },
     { title: 'Tier', value: (row) => row.company.tier },
     { title: 'Commission', value: (row) => (refersCustomers(row.company) ? commissionText(terms(row)) : '') },
-    { title: 'Our share of app sales', value: (row) => (sellsApps(row.company) ? percent(terms(row).share) : '') },
+    { title: 'Our share of app sales above $1 million', value: (row) => (sellsApps(row.company) ? percent(terms(row).share) : '') },
     { title: 'Own terms', value: (row) => (network.ownIn(row.id) ? 'yes' : '') },
     { title: 'Suspended', value: (row) => (row.company.suspended ? 'yes' : '') },
     { title: 'Live apps', value: (row) => network.recordOf(row.id).apps.filter((app) => app.status === 'Live').length },
