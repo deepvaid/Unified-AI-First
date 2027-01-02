@@ -39,9 +39,8 @@ customer. A later change to the list does not change the order. Where one produc
 
 ## Limits of the prototype
 
-- The demo stores give prices by customer group and by customer. A contact list, a tag or "Everyone" can be chosen and saved,
-  but the stores do not show those prices yet.
-- A price list has one percentage for all its products. A price of its own for each product belongs with prices by quantity.
+- The demo stores give prices to everyone, by customer group and by customer. A contact list or a tag can be chosen and
+  saved, but the stores do not show those prices yet.
 
 ## Open questions
 

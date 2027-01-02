@@ -21,6 +21,7 @@ import widgetMissing from '@/assets/illustrations/widget-missing.svg?raw'
 import smallScreen from '@/assets/illustrations/small-screen.svg?raw'
 import buildChart from '@/assets/illustrations/build-chart.svg?raw'
 import askDaVinci from '@/assets/illustrations/ask-davinci.svg?raw'
+import moreForLess from '@/assets/illustrations/more-for-less.svg?raw'
 
 export type IllustrationName =
   | 'no-results'
@@ -43,6 +44,7 @@ export type IllustrationName =
   | 'small-screen'
   | 'build-chart'
   | 'ask-davinci'
+  | 'more-for-less'
 
 const props = withDefaults(defineProps<{
   name: IllustrationName
@@ -76,6 +78,7 @@ const registry: Record<IllustrationName, string> = {
   'small-screen': smallScreen,
   'build-chart': buildChart,
   'ask-davinci': askDaVinci,
+  'more-for-less': moreForLess,
 }
 
 /** Where a dot of the ring would read as dirt: under the pin's tip, behind the tag's string, in the key's ring. */

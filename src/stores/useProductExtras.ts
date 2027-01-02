@@ -5,6 +5,8 @@ import { canApplyTheme } from '@/storefront/demoStores'
 import type { StoreSnapshot } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { priceListIsFor } from '@/b2b/pricing'
+import { areItems } from '@/b2b/quantity'
+import type { ItemPricing } from '@/b2b/quantity'
 import { areCustomers, asCustomer } from '@/b2b/whoFor'
 import type { ChosenCustomer } from '@/b2b/whoFor'
 import { contactFact } from '@/business/contacts'
@@ -164,6 +166,8 @@ export interface PricingConfiguration {
   audienceValue: string
   /** Chosen by name, beside the audience: whoever fits either one gets the price (src/b2b/whoFor.ts). */
   customers?: ChosenCustomer[]
+  /** Products with prices by quantity or pack sizes of their own (src/b2b/quantity.ts). */
+  items?: ItemPricing[]
   startDate: string
   startTime: string
   endDate: string
@@ -182,6 +186,7 @@ export interface PricingInput {
   audienceOperator: string
   audienceValue: string
   customers?: ChosenCustomer[]
+  items?: ItemPricing[]
   startDate: string
   startTime: string
   endDate: string
@@ -294,7 +299,7 @@ function isPriceListArray(value: unknown): value is PricingConfiguration[] {
     !!p && typeof p.id === 'number' && typeof p.title === 'string' && typeof p.salesChannel === 'string'
     && typeof p.audienceAttribute === 'string' && typeof p.audienceOperator === 'string' && typeof p.audienceValue === 'string'
     && typeof p.startDate === 'string' && typeof p.endDate === 'string' && typeof p.adjustment === 'string'
-    && typeof p.percentage === 'number' && typeof p.status === 'string' && (p.customers === undefined || areCustomers(p.customers)))
+    && typeof p.percentage === 'number' && typeof p.status === 'string' && (p.customers === undefined || areCustomers(p.customers)) && (p.items === undefined || areItems(p.items)))
 }
 
 /** Customers of the demo shop, as somebody chose them by name (src/business/contacts.ts). */

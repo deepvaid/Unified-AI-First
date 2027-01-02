@@ -245,7 +245,10 @@ const { visibleHeaders: itemColumns, isVisible } = useResponsiveTableHeaders(com
 }))
 const discountText = (li: OrderLineItem): string => `${+li.discountPct.toFixed(1)}%`
 /** Which price list a product was sold by, as it was then. With one on the order, a line without says so too. */
-const priceListText = ({ title, pct, usualPrice, forCustomer }: LinePriceList): string => `Price list: ${title}${forCustomer ? ', for this customer' : ''} (${pct}% off ${money(usualPrice).formatted})`
+const priceListText = ({ title, pct, usualPrice, from, forCustomer }: LinePriceList): string => {
+  const usual = money(usualPrice).formatted
+  return `Price list: ${title}${forCustomer ? ', for this customer' : ''}${from ? `, the price from ${from}` : ''} (${pct > 0 ? `${pct}% off ${usual}` : `usually ${usual}`})`
+}
 const anyPriceList = computed(() => !!order.value?.lineItems.some((li) => li.priceList))
 function productRoute(li: OrderLineItem) {
   const product = linkedProduct(store.products, li)

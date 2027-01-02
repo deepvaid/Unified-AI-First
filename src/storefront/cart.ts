@@ -1,6 +1,8 @@
 // A storefront cart's lines. Pure rules: no Vue, no Pinia, no `@/` imports, so
 // `npm run test:storefront` runs them in Node.
 
+import { priceAt, qtyProblem } from '../b2b/quantity.ts'
+import type { ItemTerms } from '../b2b/quantity.ts'
 import type { LinePlan } from '../subscriptions/plans.ts'
 import { variantUnits } from './variants.ts'
 
@@ -77,8 +79,18 @@ export function pruneLines(lines: CartLine[], sellableIds: Iterable<number>): { 
 export interface PricedProduct {
   id: number
   price: string
-  detail?: { variantsList: { id: number; price: string }[] }
+  /** Prices by quantity, where a price list has them for this shopper. */
+  terms?: ItemTerms
+  detail?: { variantsList: { id: number; price: string; terms?: ItemTerms }[] }
   purchaseOption?: string
+}
+
+/** What one costs when `qty` are bought: by quantity where the price list says so. A quantity it does not sell keeps the price for the smallest order, and the cart says why it cannot be paid for. */
+export const priceForQty = ({ price, terms }: { price: string; terms?: ItemTerms }, qty: number): string => (terms && priceAt(terms, qty)?.price) || price
+/** What a line buys: its variant, else its product. */
+export const pricedOf = (products: readonly PricedProduct[], line: Pick<CartLine, 'productId' | 'variantId'>): { price: string; terms?: ItemTerms } | undefined => {
+  const product = products.find((p) => p.id === line.productId)
+  return line.variantId === undefined ? product : product?.detail?.variantsList.find((v) => v.id === line.variantId)
 }
 
 /**
@@ -91,9 +103,9 @@ export interface PricedProduct {
 export function repriceLines(lines: CartLine[], products: readonly PricedProduct[]): CartLine[] {
   return lines.map((line) => {
     if (line.plan) return line
-    const product = products.find((p) => p.id === line.productId)
-    const priced = line.variantId === undefined ? product : product?.detail?.variantsList.find((v) => v.id === line.variantId)
-    return priced && priced.price !== line.price ? { ...line, price: priced.price } : line
+    const priced = pricedOf(products, line)
+    const price = priced && priceForQty(priced, line.qty)
+    return price && price !== line.price ? { ...line, price } : line
   })
 }
 
@@ -190,14 +202,18 @@ export function quantityProblem(typed: unknown, room: CartRoom): string {
 
 /**
  * For each line, why it cannot be paid for as it is: together with the cart's other
- * lines of the same item it asks for more than can be sold now. Empty when it can.
+ * lines of the same item it asks for more than can be sold now, or its price list does
+ * not sell that quantity (packs, a smallest order). Empty when it can.
  */
-export function stockProblems(lines: readonly { productId?: number; variantId?: number; sku: string; qty: number; plan?: Pick<LinePlan, 'unitsPerDelivery'> }[], products: readonly StockedProduct[]): string[] {
+export function stockProblems(lines: readonly { productId?: number; variantId?: number; sku: string; qty: number; plan?: Pick<LinePlan, 'unitsPerDelivery'> }[], products: readonly (StockedProduct & Partial<PricedProduct>)[]): string[] {
   const items = lines.map((line) => ({ line, product: lineProduct(products, line) }))
   return items.map(({ line, product }) => {
     const units = unitsToSell(product, line.variantId)
     const asked = items.reduce((n, other) => (other.product === product && other.line.variantId === line.variantId ? n + other.line.qty * unitsEach(other.line) : n), 0)
-    if (asked <= units) return ''
+    if (asked <= units) {
+      const terms = line.variantId === undefined ? product?.terms : product?.detail?.variantsList.find((v): v is typeof v & { terms?: ItemTerms } => v.id === line.variantId)?.terms
+      return terms && !line.plan ? qtyProblem(terms, line.qty) : ''
+    }
     return units ? `Only ${units} in stock. You asked for ${asked}.` : 'Out of stock.'
   })
 }

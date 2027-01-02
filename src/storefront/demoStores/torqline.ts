@@ -90,6 +90,11 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
           endTime: '',
           adjustment: 'Decrease',
           percentage: TORQLINE_TRADE_DISCOUNT_PCT,
+          // What a workshop buys by the dozen: an oil filter that gets cheaper, and brake fluid by the case.
+          items: [
+            { productId: ctx.ids.product(5), steps: [{ from: 12, price: '6.20' }, { from: 48, price: '5.40' }], min: 1, pack: 1 },
+            { productId: ctx.ids.product(11), steps: [{ from: 24, price: '9.90' }], min: 12, pack: 12 },
+          ],
           productCount: products.length,
           status: 'Active',
         }],

@@ -8,7 +8,9 @@
 
 import { parseDecimal, toDecimal } from '../maropay/money.ts'
 import { pricePerDelivery } from '../subscriptions/plans.ts'
-import { isChosen } from './whoFor.ts'
+import { hasQuantityTerms, itemFor, lessPercent, percentUnder, priceAt, startOf } from './quantity.ts'
+import type { ItemPricing, ItemTerms, Offer, PriceNow } from './quantity.ts'
+import { isChosen, isForEveryone } from './whoFor.ts'
 import type { ChosenCustomer } from './whoFor.ts'
 
 /** The fields these rules read from a price list. A `PricingConfiguration` (src/stores/useProductExtras.ts) satisfies it. */
@@ -22,6 +24,8 @@ export interface TradePriceList {
   audienceValue: string
   /** Customers chosen by name, beside the audience above: whoever fits either one gets the price. */
   customers?: ChosenCustomer[]
+  /** Products with prices by quantity or pack sizes of their own (quantity.ts); the percentage is for the rest. */
+  items?: ItemPricing[]
   /** "YYYY-MM-DD", or empty for no start. */
   startDate: string
   /** "HH:mm" on the start date; empty: from its first minute. */
@@ -55,32 +59,43 @@ export interface PriceShopper {
   email?: string | null
 }
 
-/** The price list a shopper buys by, what it takes off, and whether it is because it names them. */
+/** A price list a shopper may buy by, what it takes off, and why it fits: it names them, or it is for everyone. */
 export interface PriceListMatch<T extends TradePriceList = TradePriceList> {
   list: T
   pct: number
   forCustomer: boolean
+  everyone: boolean
 }
 
 /**
- * The price list that gives a shopper the lowest price on a store at `now` ("YYYY-MM-DDTHH:mm",
- * local time; a day alone is read as its first minute), of those that are Active, a decrease, for
- * this store, and inside their dates and times (both ends included). A list fits when it names the
- * shopper's customer group or, where the plan has that (`byCustomer`), the shopper. Of two with one
- * price, the one that names the shopper wins, then the one that comes first. Null when none fits; a
- * list that raises prices, or is for everyone, never does.
+ * The price lists that fit a shopper on a store at `now` ("YYYY-MM-DDTHH:mm", local time; a day alone
+ * is read as its first minute): Active, a decrease or prices of their own (`items`), for this store, and
+ * inside their dates and times (both ends included). A list fits when it is for everyone, names the
+ * shopper's customer group or, where the plan has that (`byCustomer`), names the shopper.
  */
-export function priceListFor<T extends TradePriceList>(priceLists: readonly T[], channel: { id: string; name: string }, shopper: PriceShopper, now: string, byCustomer = true): PriceListMatch<T> | null {
+export function priceListsFor<T extends TradePriceList>(priceLists: readonly T[], channel: { id: string; name: string }, shopper: PriceShopper, now: string, byCustomer = true): PriceListMatch<T>[] {
   const at = now.length > 10 ? now.slice(0, 16) : `${now.slice(0, 10)}T00:00`
-  let best: PriceListMatch<T> | null = null
-  for (const list of priceLists) {
-    const runs = list.status === 'Active' && list.adjustment === 'Decrease' && list.percentage > 0 && list.percentage <= 100 && priceListIsFor(list, channel)
+  return priceLists.flatMap((list) => {
+    const runs = list.status === 'Active' && list.adjustment === 'Decrease' && (list.percentage > 0 || !!list.items?.length) && list.percentage <= 100 && priceListIsFor(list, channel)
       && (!list.startDate || `${list.startDate}T${list.startTime || '00:00'}` <= at) && (!list.endDate || `${list.endDate}T${list.endTime || '23:59'}` >= at)
-    if (!runs) continue
+    if (!runs) return []
+    const everyone = isForEveryone(list)
     const forCustomer = byCustomer && isChosen(list.customers ?? [], shopper.email)
     const forGroup = !!shopper.group && list.audienceAttribute === 'Customer Group' && list.audienceOperator === 'Equal' && list.audienceValue === shopper.group
-    if (!forCustomer && !forGroup) continue
-    if (!best || list.percentage > best.pct || (list.percentage === best.pct && forCustomer && !best.forCustomer)) best = { list, pct: list.percentage, forCustomer }
+    return everyone || forCustomer || forGroup ? [{ list, pct: list.percentage, forCustomer, everyone }] : []
+  })
+}
+
+/**
+ * Of the lists that fit because of who the shopper is, the one that takes off most: what their business
+ * or contract gives them on everything. Of two that take off the same, the one that names the shopper,
+ * then the first. Null when none does; a list for everyone is nobody's own.
+ */
+export function priceListFor<T extends TradePriceList>(priceLists: readonly T[], channel: { id: string; name: string }, shopper: PriceShopper, now: string, byCustomer = true): PriceListMatch<T> | null {
+  let best: PriceListMatch<T> | null = null
+  for (const match of priceListsFor(priceLists, channel, shopper, now, byCustomer)) {
+    if (match.everyone || !match.pct) continue
+    if (!best || match.pct > best.pct || (match.pct === best.pct && match.forCustomer && !best.forCustomer)) best = match
   }
   return best
 }
@@ -92,47 +107,72 @@ export const tradeDiscountFor = (priceLists: readonly TradePriceList[], channel:
 /** The price list a line was sold by, as it was then: a later change to the list does not change the order. */
 export interface LinePriceList {
   title: string
-  /** What it took off. */
+  /** What came off the usual price, in percent. */
   pct: number
-  /** The price without it. */
+  /** The store's own price for one. */
   usualPrice: string
+  /** The price was for this many or more. */
+  from?: number
   /** It named this customer. */
   forCustomer?: true
 }
-export const linePriceList = ({ list, pct, forCustomer }: PriceListMatch<TradePriceList & { title: string }>, usualPrice: string): LinePriceList => ({ title: list.title, pct, usualPrice, ...(forCustomer && { forCustomer: true as const }) })
+export const linePriceList = ({ offer, price, from }: PriceNow, usualPrice: string): LinePriceList => ({
+  title: offer.title, pct: from === undefined ? offer.pct : percentUnder(price, usualPrice), usualPrice, ...(from !== undefined && from > 1 && { from }), ...(offer.forCustomer && { forCustomer: true as const }),
+})
+
+/** What one thing costs a shopper by the lists that fit them; null when none says anything about it. */
+export function termsOf(matches: readonly PriceListMatch<TradePriceList & { title: string }>[], usual: string, currency: string, productId: number, variantId?: number): ItemTerms | null {
+  const offers = matches.flatMap(({ list, pct, forCustomer, everyone }): Offer[] => {
+    const item = itemFor(list.items, productId, variantId)
+    return pct || item ? [{ title: list.title, pct, ...(forCustomer && { forCustomer: true as const }), ...(everyone && { everyone: true as const }), ...(item && { item }) }] : []
+  })
+  return offers.length ? { usual, currency, offers } : null
+}
 
 /** The price fields these rules read and write. A commerce `Product` and its variants satisfy it. */
 export interface TradePriced {
   price: string
   /** The usual price, kept on a trade-priced copy so a page can show both. */
   retailPrice?: string
+  /** Prices by quantity and pack sizes, where a price list has them for this (quantity.ts). `price` is then the smallest order's. */
+  terms?: ItemTerms
 }
 
 /** What a store calls a price that is not the usual one: a group's, or this customer's own. */
 export const TRADE_PRICE = 'Trade price'
 export const YOUR_PRICE = 'Your price'
+/** A price for everyone needs no name: the usual one is struck through beside it. */
+const NO_NAME = ''
 export const priceNameOf = (product: TradePricedProduct): string => product.priceName ?? TRADE_PRICE
 
 export interface TradePricedProduct extends TradePriced {
   /** What to call the price; TRADE_PRICE when absent. */
   priceName?: string
-  detail?: { variantsList: TradePriced[] }
+  detail?: { variantsList: (TradePriced & { id?: number })[] }
 }
 
-/** `price` less `pct` percent, rounded to the currency's smallest unit as a plan's discount is. A price that is not a number stays as it is. */
-function discounted(price: string, pct: number, currency: string): string {
+/** What one delivery of a plan comes to at `price` for one, its own discount after it. */
+export function planPriceOf(price: string, currency: string, plan: { discountPct?: number; unitsPerDelivery: number }): string {
   const unit = parseDecimal(price, currency)
-  return unit ? toDecimal(pricePerDelivery(unit, { discountPct: pct, unitsPerDelivery: 1 })) : price
+  return unit ? toDecimal(pricePerDelivery(unit, { discountPct: plan.discountPct ?? 0, unitsPerDelivery: plan.unitsPerDelivery })) : price
 }
 
-/** What a line comes to by a price list, a plan's own discount after it: how an order knows that is where its price came from. */
-export function tradePriceOf(price: string, pct: number, currency: string, plan?: { discountPct?: number; unitsPerDelivery: number }): string {
-  const own = discounted(price, pct, currency)
-  const unit = plan && parseDecimal(own, currency)
-  return unit ? toDecimal(pricePerDelivery(unit, { discountPct: plan.discountPct ?? 0, unitsPerDelivery: plan.unitsPerDelivery })) : own
+/** A copy of a product at the prices of the lists that fit its shopper: each variant by its own, for the smallest order it is sold in. */
+export function withListPrices<T extends TradePricedProduct & { id: number }>(product: T, matches: readonly PriceListMatch<TradePriceList & { title: string }>[], currency: string): T {
+  let name: string | undefined
+  const priced = <I extends TradePriced>(item: I, variantId?: number): I => {
+    const terms = termsOf(matches, item.price, currency, product.id, variantId)
+    const now = terms && priceAt(terms, startOf(terms))
+    if (!terms || !now) return item
+    name ??= now.offer.forCustomer ? YOUR_PRICE : now.offer.everyone ? NO_NAME : TRADE_PRICE
+    return { ...item, price: now.price, ...(Number(now.price) < Number(item.price) && { retailPrice: item.price }), ...(hasQuantityTerms(terms) && { terms }) }
+  }
+  const copy = priced(product)
+  const detail = product.detail && { ...product.detail, variantsList: product.detail.variantsList.map((variant) => priced(variant, variant.id)) }
+  return name === undefined ? product : { ...copy, ...(detail && { detail }), ...(name !== TRADE_PRICE && { priceName: name }) }
 }
 
-const tradePriced = <T extends TradePriced>(item: T, pct: number, currency: string): T => ({ ...item, price: discounted(item.price, pct, currency), retailPrice: item.price })
+const tradePriced = <T extends TradePriced>(item: T, pct: number, currency: string): T => ({ ...item, price: lessPercent(item.price, pct, currency), retailPrice: item.price })
 
 /**
  * A copy of the product at a trade buyer's prices: its own price and every

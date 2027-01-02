@@ -47,6 +47,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'SettingsPartnerAccess' },
   },
   {
+    id: 'quantity-price',
+    date: '2027-01-02',
+    title: 'Prices by quantity, and pack sizes',
+    body: 'In a price list, a product can cost less from 12 or from 48, and be sold in packs. The editor shows the store’s own products at the prices you set. On the Torqline store, an approved workshop sees the steps on the oil filter, and brake fluid comes in packs of 12.',
+    area: 'Commerce',
+    to: { name: 'PriceListEdit', params: { priceListId: '4001' } },
+  },
+  {
     id: 'customer-price',
     date: '2027-01-02',
     title: 'A price for one customer',

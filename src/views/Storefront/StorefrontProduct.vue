@@ -7,6 +7,7 @@ import { toHandle } from '@/stores/useProductExtras'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import type { CartChoice } from '@/stores/useStorefrontCart'
 import { parseDecimal, toDecimal } from '@/maropay/money'
+import { priceForQty } from '@/storefront/cart'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
 import { cheapestSelection, pagePrice, priceFor, productRows } from '@/storefront/productPage'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
@@ -31,6 +32,7 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { recommendFor, recommendationHeading } from '@/storefront/search'
 import StorefrontProductPage from './product/StorefrontProductPage.vue'
+import StorefrontQuantityPrices from './product/StorefrontQuantityPrices.vue'
 import StorefrontProductRows from './product/StorefrontProductRows.vue'
 
 // A product page (/products/:handle). Everything below the price follows the
@@ -215,13 +217,28 @@ const buyBox = computed(() => purchaseOptionsSettings(storefront.theme.value))
 const optionsVariant = computed(() => (({ 'Radio buttons': 'radios', Dropdown: 'dropdown' } as const)[buyBox.value?.style as 'Radio buttons' | 'Dropdown'] ?? 'cards'))
 const firstOptionId = () => defaultOptionId(options.value, buyBox.value?.subscriptionFirst)
 
-const { qty, limit } = useQuantityBox(() => ({ product: product.value, variant: hasChoice.value ? variant.value : undefined, plan: option.value?.plan }))
+const { qty, limit, terms, start, problem, up, down } = useQuantityBox(() => ({ product: product.value, variant: hasChoice.value ? variant.value : undefined, plan: option.value?.plan }))
+/** What one costs at the quantity chosen, where a price list has prices by quantity. */
+const byQuantity = computed(() => {
+  if (!terms.value) return null
+  const price = priceForQty({ price: terms.value.usual, terms: terms.value }, problem.value ? start.value : qty.value)
+  return { price: asMoney(price), usual: Number(price) < Number(terms.value.usual) ? asMoney(terms.value.usual) : null }
+})
+const why = computed(() => problem.value || limit.value)
+const quantityField = ref<HTMLInputElement>()
+/** A quantity the price list does not sell says what it does sell, and the field takes the focus. */
+function countable(): boolean {
+  if (!problem.value) return true
+  storefront.announce(problem.value)
+  quantityField.value?.focus()
+  return false
+}
 const added = ref(false)
 /** Which of the product's pictures the gallery shows large. */
 const shown = ref(0)
 // A product page opens on its lowest-priced variant and its preselected plan, with one item and its first picture.
 watch(() => product.value?.id, () => {
-  qty.value = 1
+  qty.value = start.value
   added.value = false
   shown.value = 0
   selection.value = product.value ? cheapestSelection(product.value) : {}
@@ -241,7 +258,7 @@ function ready(): boolean {
 }
 
 function addToCart(): void {
-  if (!product.value || planOnly.value || !ready()) return
+  if (!product.value || planOnly.value || !ready() || !countable()) return
   const bought = option.value
   // A line on a plan keeps what later deliveries send and cost, worked out now.
   const choice: CartChoice = {
@@ -256,7 +273,7 @@ function addToCart(): void {
 
 /** Express buys just this item, in the variant chosen, without touching the cart. */
 function buyNow(methodId: string): void {
-  if (!product.value || planOnly.value || !ready()) return
+  if (!product.value || planOnly.value || !ready() || !countable()) return
   const sold = hasChoice.value ? variant.value : undefined
   void router.push({
     path: storefront.link('/checkout'),
@@ -310,10 +327,10 @@ function buyNow(methodId: string): void {
         <StorefrontRating v-if="rating" class="sf-pdp__rating" :average="rating.average" :count="rating.count" />
         <StorefrontClaimBadges v-if="badges.length" :badges="badges" :label="`${product.name} badges`" />
         <template v-if="pricesShown">
-          <p v-if="usual" class="sf-pdp__price">
+          <p v-if="byQuantity ? byQuantity.usual : usual" class="sf-pdp__price">
             <span class="sf-pdp__trade">{{ priceNameOf(product) }}</span>
-            {{ shownPrice?.from ? 'from ' : '' }}{{ formatMoney(unit) }}
-            <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(usual) }}</s>
+            {{ shownPrice?.from && !byQuantity ? 'from ' : '' }}{{ formatMoney(byQuantity?.price ?? unit) }}
+            <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney((byQuantity ? byQuantity.usual : usual) ?? unit) }}</s>
           </p>
           <p v-else-if="was" class="sf-pdp__price">
             <span class="sf-pdp__sr">Sale price </span>{{ formatMoney(unit) }}
@@ -368,13 +385,14 @@ function buyNow(methodId: string): void {
             <v-icon size="18" aria-hidden="true">info</v-icon>
             <span>{{ product.name }} {{ planOnlyText }}</span>
           </p>
-          <div v-else class="sf-pdp__buy">
+          <StorefrontQuantityPrices v-if="terms && available && !planOnly" :terms="terms" :qty="qty" :format-money="formatMoney" @pick="(from) => { qty = from }" />
+          <div v-if="!planOnly" class="sf-pdp__buy">
             <div class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
-              <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || !available" @click="qty--">
+              <button type="button" aria-label="Decrease quantity" :disabled="down === null || !available" @click="qty = down ?? qty">
                 <v-icon size="16">minus</v-icon>
               </button>
-              <input v-model.number="qty" type="number" inputmode="numeric" min="1" aria-label="Quantity" :aria-describedby="limit ? 'sf-pdp-limit' : undefined" :disabled="!available">
-              <button type="button" aria-label="Increase quantity" :disabled="!available" @click="qty++">
+              <input ref="quantityField" v-model.number="qty" type="number" inputmode="numeric" min="1" aria-label="Quantity" :aria-invalid="!!problem" :aria-describedby="why ? 'sf-pdp-limit' : undefined" :disabled="!available">
+              <button type="button" aria-label="Increase quantity" :disabled="up === null || !available" @click="qty = up ?? qty">
                 <v-icon size="16">plus</v-icon>
               </button>
             </div>
@@ -382,7 +400,7 @@ function buyNow(methodId: string): void {
               {{ !available ? 'Sold out' : option?.plan ? 'Add subscription to cart' : 'Add to cart' }}
             </button>
           </div>
-          <p v-if="limit" id="sf-pdp-limit" class="sf-field__error">{{ limit }}</p>
+          <p v-if="why" id="sf-pdp-limit" class="sf-field__error">{{ why }}</p>
           <p v-if="added" class="sf-pdp__added" role="status">
             <v-icon size="18">circle-check</v-icon>
             <span>Added to your cart.</span>

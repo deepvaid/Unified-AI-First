@@ -13,7 +13,7 @@ import type { CardInput, ShopperMethod } from '@/maropay/storefront'
 import type { SavedAddress } from '@/storefront/addressBook'
 import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 import { addressProblems, regionRequired } from '@/storefront/addressRules'
-import { lineProduct, stockProblems } from '@/storefront/cart'
+import { lineProduct, priceForQty, stockProblems } from '@/storefront/cart'
 import { checkoutDraftSlot, offeredDraft } from '@/storefront/checkoutDraft'
 import type { CheckoutDraft } from '@/storefront/checkoutDraft'
 import { CHECKOUT_STEPS, deliveryMethods, deliveryNote, deliveryPriceText, nextStep, shownMethods, stepOfError, stepOfPart } from '@/storefront/checkoutSettings'
@@ -50,8 +50,9 @@ import StorefrontAddressBook from './StorefrontAddressBook.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 import { useCheckoutSettings } from './storefrontCheckoutSettings'
-import { priceListOn } from './storefrontTrade'
-import { linePriceList, tradePriceOf } from '@/b2b/pricing'
+import { priceListsOn } from './storefrontTrade'
+import { linePriceList, planPriceOf, termsOf } from '@/b2b/pricing'
+import { priceAt, startOf } from '@/b2b/quantity'
 
 // The store's checkout (/checkout). One page in the real checkout's order —
 // express buttons, then Contact, Delivery and Payment — beside the order summary.
@@ -174,12 +175,13 @@ const previewLines = computed<CheckoutLineItem[]>(() => quickOrderRows(storefron
   })))
 
 /** The price list a line is sold by, for its order to keep: only when the line's price is the list's, a plan's own discount after it. */
-function soldBy({ productId, variantId, price, plan }: Pick<CheckoutLineItem, 'productId' | 'variantId' | 'price' | 'plan'>): Pick<CheckoutLineItem, 'priceList'> {
-  const match = priceListOn(channelId.value)
-  const product = match && commerce.products.find((p) => p.id === productId)
+function soldBy({ productId, variantId, qty, price, plan }: Pick<CheckoutLineItem, 'productId' | 'variantId' | 'qty' | 'price' | 'plan'>): Pick<CheckoutLineItem, 'priceList'> {
+  const product = commerce.products.find((p) => p.id === productId)
   const usual = product && ((variantId !== undefined && product.detail?.variantsList.find((v) => v.id === variantId)?.price) || product.price)
-  if (!match || !usual) return {}
-  return tradePriceOf(usual, match.pct, storefront.currency.value, plan) === price ? { priceList: linePriceList(match, usual) } : {}
+  const terms = usual ? termsOf(priceListsOn(channelId.value), usual, storefront.currency.value, product!.id, variantId) : null
+  // A plan starts from the price for the smallest order, as its product page does.
+  const now = terms && priceAt(terms, plan ? startOf(terms) : qty)
+  return now && (plan ? planPriceOf(now.price, terms!.currency, plan) : now.price) === price ? { priceList: linePriceList(now, usual!) } : {}
 }
 
 const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : unbuyable.value ? [] : buyNow.value
@@ -187,11 +189,11 @@ const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLin
       product: buyNow.value.product.name,
       sku: buyNow.value.variant?.sku || buyNow.value.product.sku,
       qty: buyNow.value.qty,
-      price: buyNow.value.variant?.price || buyNow.value.product.price,
+      price: priceForQty(buyNow.value.variant ?? buyNow.value.product, buyNow.value.qty),
       productId: buyNow.value.product.id,
       ...(buyNow.value.variant ? { variantId: buyNow.value.variant.id, variantTitle: buyNow.value.variant.title } : {}),
       ...(buyNowVehicle.value ? { vehicle: buyNowVehicle.value } : {}),
-      ...soldBy({ productId: buyNow.value.product.id, variantId: buyNow.value.variant?.id, price: buyNow.value.variant?.price || buyNow.value.product.price }),
+      ...soldBy({ productId: buyNow.value.product.id, variantId: buyNow.value.variant?.id, qty: buyNow.value.qty, price: priceForQty(buyNow.value.variant ?? buyNow.value.product, buyNow.value.qty) }),
     }]
   : cart.linesFor(channelId.value).map((l) => ({
       product: l.name,
@@ -256,7 +258,7 @@ function renewalCharge(line: CheckoutLineItem) {
 }
 const consent = ref(false)
 /** Why the order can't be placed for what is in stock now, a line for each item: "Unwind: Only 5 in stock. You asked for 8." */
-const outOfStock = computed(() => stockProblems(lineItems.value, commerce.products).flatMap((why, i) => {
+const outOfStock = computed(() => stockProblems(lineItems.value, storefrontProducts(commerce.products, channelId.value)).flatMap((why, i) => {
   const line = lineItems.value[i]!
   return why ? [`${[line.product, variantText(line)].filter(Boolean).join(', ')}: ${why}`] : []
 }))

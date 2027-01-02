@@ -208,7 +208,7 @@ function refuse(why: string): void {
 function addDirect(p: Product): string {
   const v = variantFor(p, initialSelection(p))
   if (v && !variantAvailable(v)) return ''
-  const { why } = cart.add(channelId.value, p, 1, { ...(v ? { variant: v } : {}), ...vehicleFor(p, v) })
+  const { why } = cart.add(channelId.value, p, undefined, { ...(v ? { variant: v } : {}), ...vehicleFor(p, v) })
   if (why) return why
   const what = v && p.detail?.options.length ? describeVariant(v, p.detail.options) : ''
   storefront.announce(`Added to your cart · ${p.name}${what ? ` · ${what}` : ''}`)
@@ -237,7 +237,7 @@ async function add(): Promise<void> {
     return
   }
   const chosen = option.value
-  const { why } = cart.add(channelId.value, p, 1, {
+  const { why } = cart.add(channelId.value, p, undefined, {
     variant: v,
     ...vehicleFor(p, v),
     // A line on a plan keeps what later deliveries send and cost (a starter kit, then refills), worked out now.

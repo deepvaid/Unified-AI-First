@@ -189,8 +189,8 @@ provide(STOREFRONT, {
 // changes (they sign in or out, the merchant approves or revokes them, or edits the price list, here
 // or in the admin's tab) the lines bought once are put at the prices this shopper is shown now.
 const cart = useStorefrontCartStore()
-watch(() => [channelId.value, trade.discount.value] as const, ([id, pct]) => {
-  cart.followTradeDiscount(id, pct, storefrontProducts(commerce.products, id))
+watch(() => [channelId.value, trade.pricedBy.value] as const, ([id, by]) => {
+  cart.followTradeDiscount(id, by, storefrontProducts(commerce.products, id))
 }, { immediate: true })
 // An approved trade buyer is offered no plan (plansOfferedTo), whatever their discount: a subscription
 // put in the cart before they signed in, or before they were approved, is bought once instead; one sold

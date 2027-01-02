@@ -13,6 +13,7 @@ import { lineProduct } from '../storefront/cart.ts'
 import { isAvailable } from '../storefront/catalog.ts'
 import { variantAvailable } from '../storefront/variants.ts'
 import type { TradePriced } from './pricing.ts'
+import type { ItemTerms } from './quantity.ts'
 
 /** The fields these rules read from a variant. A commerce `ProductVariant` satisfies it. */
 export interface OrderableVariant extends TradePriced {
@@ -59,6 +60,8 @@ export interface QuickOrderRow<P extends OrderableProduct = OrderableProduct> {
   /** The usual price, when `price` is a trade price. */
   retailPrice: string | null
   inStock: boolean
+  /** Its prices by quantity and pack sizes, where a price list has them for this buyer. */
+  terms?: ItemTerms
 }
 
 /** One row per thing a buyer can order, in the store's order: each variant of a product with a choice, else the product. */
@@ -68,12 +71,12 @@ export function quickOrderRows<P extends OrderableProduct>(products: readonly P[
     if (!variants.length) {
       return [{
         key: String(product.id), product, name: product.name, variantTitle: '', sku: product.sku,
-        price: product.price, retailPrice: product.retailPrice ?? null, inStock: isAvailable(product),
+        price: product.price, retailPrice: product.retailPrice ?? null, inStock: isAvailable(product), ...(product.terms && { terms: product.terms }),
       }]
     }
     return variants.map((variant) => ({
       key: `${product.id}/${variant.id}`, product, variant, name: product.name, variantTitle: variant.title, sku: variant.sku || product.sku,
-      price: variant.price, retailPrice: variant.retailPrice ?? null, inStock: variantAvailable(variant),
+      price: variant.price, retailPrice: variant.retailPrice ?? null, inStock: variantAvailable(variant), ...(variant.terms && { terms: variant.terms }),
     }))
   })
 }

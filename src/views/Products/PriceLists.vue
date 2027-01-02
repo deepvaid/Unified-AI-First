@@ -221,6 +221,7 @@ function doDelete() {
           <span class="text-body-2 font-weight-medium">
             {{ item.adjustment === 'Decrease' ? '−' : '+' }}{{ item.percentage }}%
           </span>
+          <div v-if="item.items?.length" class="text-caption text-medium-emphasis">{{ item.items.length }} by quantity</div>
         </template>
         <template #item.productCount="{ item }">
           <span class="text-body-2">{{ item.productCount }}</span>

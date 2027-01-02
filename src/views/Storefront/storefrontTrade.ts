@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import type { TradeBuyer } from '@/b2b/accounts'
-import { localMinuteKey, priceListFor } from '@/b2b/pricing'
+import { localMinuteKey, priceListFor, priceListsFor } from '@/b2b/pricing'
 import type { PriceListMatch } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
 import type { ProductRow } from '@/storefront/productPage'
@@ -27,19 +27,36 @@ export function tradeBuyerOn(channelId: string): TradeBuyer | undefined {
   return email ? useTradeAccountsStore().buyerFor(channelId, email) : undefined
 }
 
-/**
- * The price list whoever is signed in buys by now: the lowest price of those for their customer
- * group and, where the account's plan has that, those that name them (priceListFor). Null for a guest.
- */
-export function priceListOn(channelId: string): PriceListMatch<PricingConfiguration> | null {
+/** Who is shopping, and where, as a price list is matched (src/b2b/pricing.ts). */
+function shopping(channelId: string) {
+  const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
+  const lists = useProductExtrasStore().pricingConfigurations
+  if (!channel || !lists.length) return null
   const email = useStorefrontShopperStore().emailFor(channelId)
-  const channel = email ? useSalesChannelsStore().channels.find((c) => c.id === channelId) : undefined
-  if (!channel) return null
-  return priceListFor(useProductExtrasStore().pricingConfigurations, { id: channel.id, name: channel.name }, { email, group: tradeBuyerOn(channelId)?.customerGroup }, localMinuteKey(Date.now()), customersByNameIn(channel.accountId))
+  return [lists, { id: channel.id, name: channel.name }, { email, group: email ? tradeBuyerOn(channelId)?.customerGroup : null }, localMinuteKey(Date.now()), customersByNameIn(channel.accountId)] as const
 }
 
-/** The percentage it takes off a store's prices; 0 without one. */
-export const tradeDiscountOn = (channelId: string): number => priceListOn(channelId)?.pct ?? 0
+/**
+ * The price lists the store sells by to whoever is here now: those for everyone and, once signed in,
+ * those for their customer group and, where the account's plan has that, those that name them.
+ */
+export function priceListsOn(channelId: string): PriceListMatch<PricingConfiguration>[] {
+  const args = shopping(channelId)
+  return args ? priceListsFor(...args) : []
+}
+
+/** The percentage a shopper's own price list takes off a store's prices; 0 without one, and for a guest. */
+export function tradeDiscountOn(channelId: string): number {
+  const args = shopping(channelId)
+  return args?.[2].email ? priceListFor(...args)?.pct ?? 0 : 0
+}
+
+/** What the cart's prices hang on: the percentage alone where a list says no more, else all the lists say. */
+function pricedBy(channelId: string): number | string {
+  const matches = priceListsOn(channelId)
+  if (!matches.some(({ list, everyone }) => list.items?.length || everyone)) return tradeDiscountOn(channelId)
+  return JSON.stringify(matches.map(({ list, pct, forCustomer }) => [list.id, pct, forCustomer, list.items ?? []]))
+}
 
 /**
  * The subscription plans a product is offered on to whoever is signed in. An approved
@@ -74,6 +91,7 @@ export function storefrontTrade(channelId: () => string): StorefrontTrade {
     settings,
     buyer,
     discount: computed(() => tradeDiscountOn(channelId())),
+    pricedBy: computed(() => pricedBy(channelId())),
     bankTransfer: computed(() => !!buyer.value && settings.value.bankTransfer),
     pricesShown: computed(() => pricesShownOn(channelId())),
   }

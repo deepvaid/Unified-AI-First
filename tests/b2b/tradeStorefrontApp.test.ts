@@ -45,6 +45,7 @@ const { storefrontProducts } = await import('@/views/Storefront/storefrontCatalo
 const { plansOfferedTo, pricesShownOn, storefrontTrade, tradeDiscountOn } = await import('@/views/Storefront/storefrontTrade')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { retailPriceOf } = await import('@/b2b/pricing')
+const { lineKey, stockProblems } = await import('@/storefront/cart')
 const { minOrderShortfall, quickOrderRows } = await import('@/b2b/ordering')
 const { invoiceStatus } = await import('@/b2b/invoices')
 const { TRADE_ORDER_TAG } = await import('@/b2b/settings')
@@ -74,6 +75,39 @@ type Tab = ReturnType<typeof openTab>
 
 const sold = (app: Tab) => storefrontProducts(app.commerce.products, VH)
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+test('prices by quantity follow the cart: a step, packs, a quantity that is refused, and a guest when the list is for everyone', async () => {
+  browser.clear()
+  const admin = openTab()
+  const product = sold(admin).find((p) => !p.detail?.options.length && p.purchaseOption !== 'subscription')!
+  const { id: _id, productCount: _count, channelId: _channel, ...input } = admin.extras.pricingConfigurations.find((p) => p.channelId === VH)!
+  const items = [{ productId: product.id, steps: [{ from: 12, price: '9.00' }], min: 6, pack: 6 }]
+  const everyone = admin.extras.addPricingConfiguration({ ...input, title: 'By the box', audienceValue: '', percentage: 0, items })
+  await settle()
+
+  const store = openTab()
+  const one = () => sold(store).find((p) => p.id === product.id)!
+  const line = () => store.cart.linesFor(VH)[0]!
+  const problem = () => stockProblems(store.cart.linesFor(VH), sold(store))[0]
+  assert.ok(one().terms && sold(store).filter((p) => 'terms' in p).length === 1, 'the other products are as they were')
+  store.cart.add(VH, one())
+  assert.deepEqual([line().qty, line().price, problem()], [6, product.price, ''], 'no quantity asked for is the smallest order')
+  store.cart.add(VH, one(), 6)
+  assert.deepEqual([line().qty, line().price], [12, '9.00'], 'the line costs what all of it comes to')
+  store.cart.setQty(VH, lineKey(line()), 13, one())
+  assert.deepEqual([line().qty, problem()], [13, 'Sold in packs of 6: order 12 or 18.'], 'a wrong quantity is said, never changed')
+  store.cart.setQty(VH, lineKey(line()), 6, one())
+  assert.equal(line().price, product.price, 'fewer again cost more again')
+
+  // The merchant ends the list: the line goes back to the store's own price and any quantity.
+  store.cart.setQty(VH, lineKey(line()), 12, one())
+  const trade = storefrontTrade(() => VH)
+  store.cart.followTradeDiscount(VH, trade.pricedBy.value, sold(store))
+  store.extras.updatePricingConfiguration(everyone.id, { ...input, title: 'By the box', audienceValue: '', percentage: 0, items, status: 'Draft' })
+  store.cart.followTradeDiscount(VH, trade.pricedBy.value, sold(store))
+  assert.deepEqual([line().price, problem()], [product.price, ''])
+  browser.clear()
+})
 
 test('a customer a price list names sees their own price, after a reload too, and not on a plan without it', async () => {
   browser.clear()

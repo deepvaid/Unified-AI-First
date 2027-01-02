@@ -26,6 +26,8 @@ export interface StorefrontTrade {
   buyer: ComputedRef<TradeBuyer | undefined>
   /** The percentage the buyer gets off the store's prices today (their customer group's price list); 0 for everyone else. */
   discount: ComputedRef<number>
+  /** What the prices shown hang on: it changes whenever a price list changes what this shopper, or a guest, pays. */
+  pricedBy: ComputedRef<number | string>
   /** The buyer may pay by bank transfer: the store's setting is on. False for everyone else. */
   bankTransfer: ComputedRef<boolean>
   /**

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { priceNameOf, retailPriceFor } from '@/b2b/pricing'
+import type { TradePriced } from '@/b2b/pricing'
+import { soldIn } from '@/b2b/quantity'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { plansOfferedTo } from './storefrontTrade'
@@ -45,6 +47,8 @@ const usual = computed(() => {
   const retail = retailPriceFor(props.product, lowestPrice(props.product))
   return retail ? money(retail) : ''
 })
+/** "Packs of 12": a price list does not sell it one by one to this shopper. */
+const packs = computed(() => { const { terms }: TradePriced = props.product; return terms ? soldIn(terms) : '' })
 const image = computed(() => props.product.imageUrls?.[0])
 const secondImage = computed(() => props.product.imageUrls?.[1])
 const subtitle = computed(() => props.product.detail?.subtitle.trim())
@@ -81,6 +85,7 @@ const subscribable = computed(() => !!purchaseOptionsSettings(storefront.theme.v
           <span class="sf-card__trade">{{ priceNameOf(product) }}</span>
           {{ priceRange ? 'from ' : '' }}{{ price }}
           <s class="sf-card__was"><span class="sf-card__sr">Usual price </span>{{ usual }}</s>
+          <span v-if="packs" class="sf-card__trade">{{ packs }}</span>
         </span>
         <span v-else class="sf-card__price"><template v-if="priceRange">From </template>{{ price }}</span>
         <span v-if="kitSave" class="sf-card__kit-save">Save {{ kitSave }} as a kit</span>

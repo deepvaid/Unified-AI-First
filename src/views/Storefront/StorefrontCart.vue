@@ -3,7 +3,9 @@ import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { MAX_QTY, stockProblems } from '@/storefront/cart'
+import { cheaperFrom, nextQty, previousQty } from '@/b2b/quantity'
+import type { PriceStep } from '@/b2b/quantity'
+import { MAX_QTY, pricedOf, stockProblems, unitsToSell } from '@/storefront/cart'
 import { lineDetailText, lineImage, lineProductQuery, lineVariantText, withQuery } from '@/storefront/shopperOrders'
 import { lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { deliveryText } from '@/subscriptions/contracts'
@@ -17,7 +19,7 @@ import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import { useStorefrontDiscount } from './storefrontDiscount'
 import { STOREFRONT } from './storefrontContext'
-import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
+import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 
 // The storefront cart (/cart-page): its lines, the totals, and the ways to pay
 // the store offers — Checkout, plus express buttons when the merchant shows them
@@ -88,9 +90,19 @@ function iconFor(line: CartLine): string {
   return (category && CATEGORY_ICONS[category]) || 'package'
 }
 
+/** As this shopper is shown them: with the prices by quantity of a price list that fits them. */
+const sold = computed(() => storefrontProducts(commerce.products, channelId.value))
 function productOf(line: CartLine) {
-  return commerce.products.find((p) => p.id === line.productId)
+  return sold.value.find((p) => p.id === line.productId) ?? commerce.products.find((p) => p.id === line.productId)
 }
+const termsOf = (line: CartLine) => (line.plan ? undefined : pricedOf(sold.value, line)?.terms)
+/** "Buy 48 to pay $5.40 each": the next quantity that makes each one cheaper, while the cart can hold it. */
+function cheaper(line: CartLine): PriceStep | null {
+  const terms = termsOf(line)
+  const next = terms && cheaperFrom(terms, line.qty)
+  return next && next.from <= Math.min(MAX_QTY, unitsToSell(productOf(line), line.variantId)) ? next : null
+}
+const asMoney = (price: string) => lineTotal({ price, qty: 1 }, currency.value)
 
 function imageFor(line: CartLine): string | undefined {
   return lineImage(productOf(line), line)
@@ -144,8 +156,8 @@ async function removeLine(line: CartLine, index: number): Promise<void> {
 }
 
 // ── How many ─────────────────────────────────────────────────────────
-/** Why each line cannot be paid for as it is (it holds more than is in stock now); empty when it can. */
-const problems = computed(() => stockProblems(lines.value, commerce.products))
+/** Why each line cannot be paid for as it is (it holds more than is in stock now, or is not whole packs); empty when it can. */
+const problems = computed(() => stockProblems(lines.value, sold.value))
 const overStock = computed(() => problems.value.some(Boolean))
 /** Why the line changed last holds fewer than asked for. */
 const limited = ref<{ key: string; why: string } | null>(null)
@@ -159,6 +171,14 @@ function setQty(line: CartLine, index: number, value: number): void {
   const why = cart.setQty(channelId.value, lineKey(line), value, productOf(line))
   limited.value = why ? { key: lineKey(line), why } : null
   if (why) storefront.announce(`${nameOf(line)}: ${why}`)
+}
+
+/** One up or down: by whole packs where the line is sold in them. Nothing below the smallest order takes the line out. */
+function nudge(line: CartLine, index: number, way: 1 | -1): void {
+  const terms = termsOf(line)
+  const to = terms ? (way > 0 ? nextQty : previousQty)(terms, line.qty) : line.qty + way
+  if (to !== null) setQty(line, index, to)
+  else if (way < 0) void removeLine(line, index)
 }
 
 /** A typed quantity. A blank box goes back to what the line holds, and the box shows what was kept. */
@@ -223,10 +243,11 @@ function checkout(express?: string): void {
               <span v-if="line.plan" class="sf-cart__plan">{{ line.plan.name }} · {{ deliveryText({ qty: line.qty, plan: line.plan }) }}</span>
               <span v-if="line.plan?.renewsAs" class="sf-cart__plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney, line.qty) }}</span>
               <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? (line.plan.renewsAs ? 'first delivery' : 'per delivery') : 'each' }}</span>
+              <button v-if="cheaper(line)" type="button" class="sf-cart__cheaper" @click="setQty(line, index, cheaper(line)!.from)">Buy {{ cheaper(line)!.from }} to pay {{ formatMoney(asMoney(cheaper(line)!.price)) }} each</button>
               <span v-if="limitOf(line, index)" :id="`sf-cart-limit-${index}`" class="sf-field__error">{{ limitOf(line, index) }}</span>
             </div>
             <div class="sf-qty sf-qty--sm" role="group" :aria-label="`Quantity of ${nameOf(line)}`">
-              <button type="button" :aria-label="`Decrease quantity of ${nameOf(line)}`" @click="setQty(line, index, line.qty - 1)">
+              <button type="button" :aria-label="`Decrease quantity of ${nameOf(line)}`" @click="nudge(line, index, -1)">
                 <v-icon size="14">minus</v-icon>
               </button>
               <input
@@ -239,7 +260,7 @@ function checkout(express?: string): void {
                 :aria-describedby="limitOf(line, index) ? `sf-cart-limit-${index}` : undefined"
                 @change="typedQty(line, index, $event.target as HTMLInputElement)"
               >
-              <button type="button" :aria-label="`Increase quantity of ${nameOf(line)}`" @click="setQty(line, index, line.qty + 1)">
+              <button type="button" :aria-label="`Increase quantity of ${nameOf(line)}`" @click="nudge(line, index, 1)">
                 <v-icon size="14">plus</v-icon>
               </button>
             </div>
@@ -291,7 +312,7 @@ function checkout(express?: string): void {
         <!-- More than is in stock: the lines say which, and Checkout waits for them. -->
         <p v-if="overStock" id="sf-cart-stock" class="sf-cart__min" role="status">
           <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
-          <span>Some items aren’t in stock in the quantity you chose. Change them to check out.</span>
+          <span>Some items can’t be bought in the quantity you chose. Change them to check out.</span>
         </p>
         <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover these (StorefrontChat). -->
         <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall || overStock" :aria-describedby="overStock ? 'sf-cart-stock' : shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
@@ -403,6 +424,20 @@ function checkout(express?: string): void {
 .sf-cart__name {
   font-size: 15px;
   font-weight: 600;
+}
+
+.sf-cart__cheaper {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mp-fontSize-13);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .sf-cart__plan,

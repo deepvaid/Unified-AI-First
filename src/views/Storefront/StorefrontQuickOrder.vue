@@ -5,7 +5,8 @@ import { findQuickOrderRows, minOrderAmount, minOrderShortfall, quickOrderRows }
 import type { QuickOrderRow } from '@/b2b/ordering'
 import { parseDecimal, sum, zero } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { quantityProblem, roomFor, unitsToSell } from '@/storefront/cart'
+import { breaksOf, qtyProblem, soldIn } from '@/b2b/quantity'
+import { priceForQty, quantityProblem, roomFor, unitsToSell } from '@/storefront/cart'
 import { describeVariant } from '@/storefront/variants'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product } from '@/stores/useCommerce'
@@ -70,13 +71,23 @@ const quantities = ref<Record<string, number | ''>>({})
 const problems = computed(() => Object.fromEntries(rows.value.filter((row) => row.inStock).map((row) => {
   const variantId = row.variant?.id
   const item = { productId: row.product.id, ...(variantId === undefined ? {} : { variantId }) }
-  return [row.key, quantityProblem(quantities.value[row.key], roomFor(cart.linesFor(channelId.value), item, unitsToSell(row.product, variantId)))]
+  const typed = Number(quantities.value[row.key] ?? 0)
+  const wrong = quantityProblem(quantities.value[row.key], roomFor(cart.linesFor(channelId.value), item, unitsToSell(row.product, variantId)))
+  return [row.key, wrong || (typed && row.terms ? qtyProblem(row.terms, typed) : '')]
 })))
 function qtyOf(row: QuickOrderRow<Product>): number {
   return row.inStock && !problems.value[row.key] ? Number(quantities.value[row.key] ?? 0) : 0
 }
+/** What one costs in the quantity typed; before that, in the smallest order. */
+const unitOf = (row: QuickOrderRow<Product>): string => priceForQty(row, qtyOf(row))
+/** "12+ $6.20", and how it is sold: what a buyer needs to know before typing a number. */
+function factsOf({ terms }: QuickOrderRow<Product>): string[] {
+  if (!terms) return []
+  const steps = breaksOf(terms)
+  return [...(steps.length > 1 ? steps.slice(1).map(({ from, price }) => `${from}+ ${formatMoney(asMoney(price))}`) : []), soldIn(terms)].filter(Boolean)
+}
 const lineTotal = (row: QuickOrderRow<Product>): Money => {
-  const unit = asMoney(row.price)
+  const unit = asMoney(unitOf(row))
   return { ...unit, amount: unit.amount * qtyOf(row) }
 }
 const ordered = computed(() => rows.value.filter((row) => qtyOf(row) > 0))
@@ -101,7 +112,7 @@ watch(orderBar, (bar, _, cleanup) => {
 
 const inCart = computed(() => cart.subtotal(channelId.value, currency.value))
 const code = useStorefrontDiscount(
-  () => [...cart.linesFor(channelId.value), ...ordered.value.map((row) => ({ productId: row.product.id, sku: row.sku, price: row.price, qty: qtyOf(row) }))],
+  () => [...cart.linesFor(channelId.value), ...ordered.value.map((row) => ({ productId: row.product.id, sku: row.sku, price: unitOf(row), qty: qtyOf(row) }))],
   () => sum([total.value, inCart.value], currency.value),
 )
 const minOrder = computed(() => storefront.trade.settings.value.minOrder)
@@ -170,11 +181,12 @@ async function addAll(): Promise<void> {
               <tr v-for="row in shown" :key="row.key" :class="{ 'is-out': !row.inStock }">
                 <th scope="row" class="sf-qo__name">
                   <StorefrontAnchor :href="`/products/${productHandle(row.product)}`">{{ row.name }}</StorefrontAnchor>
+                  <span v-if="row.terms" class="sf-qo__facts"><span v-for="fact in factsOf(row)" :key="fact">{{ fact }}</span></span>
                 </th>
                 <td>{{ optionOf(row) || '—' }}</td>
                 <td class="sf-qo__sku">{{ row.sku }}</td>
                 <td class="sf-qo__num">
-                  {{ formatMoney(asMoney(row.price)) }}
+                  {{ formatMoney(asMoney(unitOf(row))) }}
                   <s v-if="row.retailPrice" class="sf-qo__was"><span class="sf-qo__sr">Usual price </span>{{ formatMoney(asMoney(row.retailPrice)) }}</s>
                 </td>
                 <td>
@@ -370,6 +382,16 @@ async function addAll(): Promise<void> {
 
 .sf-qo__table .sf-qo__num {
   text-align: right;
+}
+
+.sf-qo__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mp-space-12);
+  color: var(--sf-muted, #5f5f5f);
+  font-size: var(--mp-fontSize-13);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .sf-qo__was {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { priceNameOf, retailPriceFor } from '@/b2b/pricing'
+import type { TradePriced } from '@/b2b/pricing'
+import { soldIn } from '@/b2b/quantity'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
@@ -100,6 +102,8 @@ const price = computed(() => {
   const usual = retailPriceFor(props.product, card.price)
   return usual ? { price: card.price, compareAt: usual, salePercent: undefined, from: card.from, trade: true } : { ...card, trade: false }
 })
+/** "Packs of 12": a price list does not sell it one by one to this shopper. */
+const packs = computed(() => { const { terms }: TradePriced = props.product; return terms ? soldIn(terms) : '' })
 const money = (decimal: string) => storefront.formatMoney(parseDecimal(decimal, storefront.currency.value) ?? priceOf(props.product, storefront.currency.value))
 const colors = computed(() => colorsOf(props.product))
 const color = computed(() => chosenColor(props.product, props.colorKeys))
@@ -176,6 +180,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
     </p>
+    <p v-if="pricesShown && packs" class="sf-card-packs">{{ packs }}</p>
 
     <div class="sf-fcard__media">
       <img v-if="photo && !broken" :src="photo" alt="" class="sf-fcard__image" loading="lazy" @error="broken = true">
@@ -215,6 +220,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
     </p>
+    <p v-if="pricesShown && packs" class="sf-card-packs">{{ packs }}</p>
 
     <div class="sf-bcard__media">
       <img v-if="photo && !broken" :src="photo" alt="" class="sf-bcard__image" loading="lazy" @error="broken = true">
@@ -273,6 +279,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
     </p>
+    <p v-if="pricesShown && packs" class="sf-card-packs">{{ packs }}</p>
 
     <div class="sf-dcard__media">
       <img v-if="photo && !broken" :src="photo" alt="" class="sf-dcard__image" loading="lazy" @error="broken = true">
@@ -308,6 +315,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
     </p>
+    <p v-if="pricesShown && packs" class="sf-card-packs">{{ packs }}</p>
 
     <p v-if="colors.length > 1" class="sf-lcard__colors">
       <span class="sf-lcard__dots" aria-hidden="true">
@@ -563,6 +571,13 @@ const framed = computed(() => props.cardStyle === 'Framed')
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* How it is sold, where a price list sells it in packs. */
+.sf-card-packs {
+  margin: 0;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: var(--mp-fontSize-13);
 }
 
 /* An approved trade buyer's price, on every card style: "Trade price" in the muted

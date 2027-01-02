@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { money, sum, parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { MAX_QTY, addLine, boughtOnce, lineKey, pruneLines, repriceLines, roomFor, unitsToSell, wholeQty } from '@/storefront/cart'
+import { startOf } from '@/b2b/quantity'
+import { MAX_QTY, addLine, boughtOnce, lineKey, priceForQty, pricedOf, pruneLines, repriceLines, roomFor, unitsToSell, wholeQty } from '@/storefront/cart'
 import type { CartLine, PricedProduct } from '@/storefront/cart'
 import type { LinePlan } from '@/subscriptions/plans'
 import type { Product, ProductVariant } from './useCommerce'
@@ -29,10 +30,10 @@ function readCodes(): Record<string, string> {
   }
 }
 
-function readTrade(): Record<string, number> {
+function readTrade(): Record<string, number | string> {
   try {
     const parsed: unknown = JSON.parse(sessionStorage.getItem(TRADE_KEY) ?? '{}')
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {}
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number | string>) : {}
   } catch {
     return {}
   }
@@ -90,18 +91,21 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
    * per delivery. A chosen variant gives the line its id, title, SKU and price; it
    * is only kept where the product has options, so a product without a choice
    * stays one line however it was added. Never more than is in stock or MAX_QTY
-   * (roomFor): the caller says `why` when not all of them went in.
+   * (roomFor): the caller says `why` when not all of them went in. Without a quantity,
+   * the smallest order: one, unless a price list sells it in packs. Where a price list
+   * has prices by quantity, the line costs what all of it comes to.
    */
-  function add(channelId: string, product: Product, qty = 1, choice?: CartChoice): Added {
+  function add(channelId: string, product: Product & PricedProduct, asked?: number, choice?: CartChoice): Added {
     // Shopping again: the note about the emptied cart has done its job.
     dismissNotice(channelId)
     const variant = product.detail?.options.length ? choice?.variant : undefined
+    const sold = variant ? pricedOf([product], { productId: product.id, variantId: variant.id }) : product
     const line: CartLine = {
       productId: product.id,
       name: product.name,
       sku: variant?.sku || product.sku,
       price: choice?.price ?? variant?.price ?? product.price,
-      qty: wholeQty(qty),
+      qty: wholeQty(asked ?? (sold?.terms ? startOf(sold.terms) : 1)),
       ...(variant ? { variantId: variant.id, variantTitle: variant.title } : {}),
       ...(choice?.vehicle ? { vehicle: choice.vehicle } : {}),
       ...(choice?.plan ? { plan: choice.plan } : {}),
@@ -109,7 +113,14 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
     const room = roomFor(linesFor(channelId), line, unitsToSell(product, line.variantId))
     const added = Math.min(line.qty, room.left)
     if (added) carts.value[channelId] = addLine(linesFor(channelId), { ...line, qty: added })
+    if (!choice?.price) priceLine(channelId, lineKey(line), sold)
     return { qty: added, why: added < line.qty ? room.why : '' }
+  }
+
+  /** Where a price list has prices by quantity for a line bought once, it costs what its quantity comes to. */
+  function priceLine(channelId: string, key: string, sold: Pick<PricedProduct, 'price' | 'terms'> | undefined): void {
+    const line = linesFor(channelId).find((l) => lineKey(l) === key)
+    if (line && !line.plan && sold?.terms) line.price = priceForQty(sold, line.qty)
   }
 
   /** Takes out the lines whose product the store no longer sells, and returns them so the shopper can be told. */
@@ -123,12 +134,13 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
    * Sets a line's quantity, as far as `product`'s stock and MAX_QTY allow. `key` is the
    * line's `lineKey`. Returns why it holds fewer than asked for; empty when it holds them all.
    */
-  function setQty(channelId: string, key: string, qty: number, product: Product | undefined): string {
+  function setQty(channelId: string, key: string, qty: number, product: (Product & PricedProduct) | undefined): string {
     const lines = linesFor(channelId)
     const line = lines.find((l) => lineKey(l) === key)
     if (!line) return ''
     const room = roomFor(lines.filter((l) => l !== line), line, unitsToSell(product, line.variantId), 'on another line')
     line.qty = Math.max(1, Math.min(wholeQty(qty), room.left))
+    if (product) priceLine(channelId, key, pricedOf([product], line))
     return qty >= line.qty + 1 ? room.why : ''
   }
 
@@ -192,7 +204,7 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
   // are priced at is kept beside the cart, so a reload cannot leave trade prices
   // with a shopper who lost them. A shopper who never had a discount is never
   // re-priced: their lines stay as added.
-  const tradePricedAt = ref<Record<string, number>>(readTrade())
+  const tradePricedAt = ref<Record<string, number | string>>(readTrade())
   watch(tradePricedAt, (value) => {
     try {
       sessionStorage.setItem(TRADE_KEY, JSON.stringify(value))
@@ -201,8 +213,8 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
     }
   }, { deep: true })
 
-  /** `pct` is the shopper's trade discount on the store now (0: none); `products` the store's products as that shopper is shown them. */
-  function followTradeDiscount(channelId: string, pct: number, products: readonly PricedProduct[]): void {
+  /** `pct` is the shopper's discount on the store now (0: none), or the price lists they buy by where those have more to them; `products` the store's products as that shopper is shown them. */
+  function followTradeDiscount(channelId: string, pct: number | string, products: readonly PricedProduct[]): void {
     if ((tradePricedAt.value[channelId] ?? 0) === pct) return
     if (linesFor(channelId).length) carts.value[channelId] = repriceLines(linesFor(channelId), products)
     if (pct) tradePricedAt.value[channelId] = pct

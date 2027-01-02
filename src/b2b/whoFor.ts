@@ -115,13 +115,17 @@ export const waitingOnPlan = (kept: KeptAudience, allowed: boolean): WaitingOnPl
 
 export const countText = (count: number): string => `${count.toLocaleString('en-US')} ${count === 1 ? 'customer' : 'customers'}`
 const RULE_NAMES: Record<string, [is: string, not: string]> = { 'Contact Lists': ['contact list', 'anyone not on the list'], 'Contact Tags': ['tag', 'anyone without the tag'], 'Customer Group': ['group', 'anyone not in the group'] }
-/** "Everyone, guests too", "Contact list Business accounts, or 3 customers". */
-export function whoForText(kept: KeptAudience): string {
-  if (isForEveryone(kept)) return 'Everyone, guests too'
+/** As it reads inside a sentence: "everyone, guests too", "contact list Business accounts, or 3 customers". */
+export function whoForPhrase(kept: KeptAudience): string {
+  if (isForEveryone(kept)) return 'everyone, guests too'
   const { audienceAttribute: attribute, audienceOperator: operator, audienceValue: value, customers = [] } = kept
   const rule = value && `${(RULE_NAMES[attribute] ?? [attribute.toLowerCase(), `not ${attribute.toLowerCase()}`])[operator === 'Equal' ? 0 : 1]} ${value}`
   const people = customers.length && (customers.length === 1 ? customers[0]!.name : countText(customers.length))
-  const text = [rule, people].filter(Boolean).join(', or ')
+  return [rule, people].filter(Boolean).join(', or ')
+}
+/** The same, on its own. */
+export function whoForText(kept: KeptAudience): string {
+  const text = whoForPhrase(kept)
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 

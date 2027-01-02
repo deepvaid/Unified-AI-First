@@ -10,27 +10,27 @@ import { catalogFor, hasPriceRange, isAvailable, lowestPrice, storesWithOwnCatal
 import { formatStorePrice } from '@/storefront/price'
 import { cardPrice, choiceSummary, isNewArrival, partNumber } from '@/storefront/listing'
 import { roundForDisplay } from '@/subscriptions/plans'
-import { YOUR_PRICE, withTradePrices } from '@/b2b/pricing'
-import { priceListOn } from './storefrontTrade'
+import { withListPrices } from '@/b2b/pricing'
+import { priceListsOn } from './storefrontTrade'
 
 // What a storefront sells. A store with products assigned to it (Vitaheal (demo)) sells
 // those. The others share the account's published Commerce products: a stand-in,
 // because the real store's catalogue couldn't be crawled (its product search was
 // down), listed in docs/rebuild/neelam-store/GAPS.md. The rule is catalogFor.
 //
-// An approved trade buyer signed in on this tab sees every product at their trade
-// price (./storefrontTrade.ts, src/b2b/pricing.ts): each copy keeps its usual price
-// as `retailPrice`. Everyone else gets the products themselves, at the usual price.
+// A shopper some price list fits (./storefrontTrade.ts, src/b2b/pricing.ts) sees the
+// products at its prices: each copy keeps its usual price as `retailPrice`, and its
+// prices by quantity as `terms`. Everyone else gets the products themselves.
 // Every list, search, recommendation and product page reads its products here.
 
 export function storefrontProducts(products: Product[], channelId: string): Product[] {
   const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
   // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue, nor does a signed-up account's.
   const sold = catalogFor(products, channelId, sellsOnlyItsOwn(channel))
-  const priceList = priceListOn(channelId)
-  if (!priceList) return sold
+  const priceLists = priceListsOn(channelId)
+  if (!priceLists.length) return sold
   const currency = channel?.webStore?.currency ?? 'USD'
-  return sold.map((product) => withTradePrices(product, priceList.pct, currency, priceList.forCustomer ? YOUR_PRICE : undefined))
+  return sold.map((product) => withListPrices(product, priceLists, currency))
 }
 
 // A product's address; the rule lives in src/storefront/handles.ts and is still exported from here.

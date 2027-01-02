@@ -2,22 +2,28 @@
 import { computed, nextTick, ref, toRaw, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  useProductExtrasStore, PRICING_ADJUSTMENTS,
+  useProductExtrasStore,
   type PricingInput,
 } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useToast } from '@/composables/useToast'
-import { blankWhoFor, keptAudience, waitingOnPlan, whoForOf, whoForProblem, whoForText } from '@/b2b/whoFor'
+import { blankWhoFor, keptAudience, waitingOnPlan, whoForOf, whoForPhrase, whoForProblem } from '@/b2b/whoFor'
 import type { KeptAudience, WhoFor } from '@/b2b/whoFor'
+import type { ItemPricing } from '@/b2b/quantity'
 import { useCommercePlan } from '@/composables/useCommercePlan'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { catalogFor } from '@/storefront/catalog'
+import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import ItemPrices from '@/components/b2b/ItemPrices.vue'
+import PriceListPreview from '@/components/b2b/PriceListPreview.vue'
 import WhoForChooser from '@/components/b2b/WhoForChooser.vue'
-import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
-import MpFormField from '@/components/MpFormField.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 
@@ -40,25 +46,29 @@ const configId = computed(() => {
   return raw === undefined ? null : Number(raw)
 })
 const isEdit = computed(() => configId.value !== null)
+/** The list as it was saved last: the page is named after it. */
+const saved = computed(() => store.pricingConfigurations.find(({ id }) => id === configId.value))
 const notFound = computed(() => isEdit.value && !store.pricingConfigurations.some((x) => x.id === configId.value))
 
 /** Who it is for is chosen on its own (src/b2b/whoFor.ts), so that an empty choice is never everyone. */
-type PricingForm = Omit<PricingInput, keyof KeptAudience>
+type PricingForm = Omit<PricingInput, keyof KeptAudience | 'items'>
 const emptyForm = (): PricingForm => ({
   title: '', description: '', salesChannel: '',
   startDate: '', startTime: '', endDate: '', endTime: '',
-  adjustment: 'Increase', percentage: 0, status: 'Draft',
+  adjustment: 'Decrease', percentage: 0, status: 'Draft',
 })
 
 const form = ref<PricingForm>(emptyForm())
 const who = ref<WhoFor>(blankWhoFor())
+const items = ref<ItemPricing[]>([])
 const snapshot = ref('')
-const asText = () => JSON.stringify([form.value, who.value])
+const asText = () => JSON.stringify([form.value, who.value, items.value])
 
 function load() {
   if (configId.value === null) {
     form.value = emptyForm()
     who.value = blankWhoFor()
+    items.value = []
   } else {
     const config = store.pricingConfigurations.find((p) => p.id === configId.value)
     if (!config) {
@@ -79,6 +89,7 @@ function load() {
       status: config.status,
     }
     who.value = whoForOf(config)
+    items.value = [...(config.items ?? [])]
   }
   snapshot.value = asText()
 }
@@ -110,7 +121,7 @@ const left = ref({ title: false, salesChannel: false, percentage: false, who: fa
 const percentageError = computed(() => {
   const value = Number(form.value.percentage)
   if (Number.isNaN(value)) return ['Enter a percentage']
-  if (value <= 0) return ['Enter a percentage above 0']
+  if (value < 0 || (value === 0 && !items.value.length)) return ['Enter a percentage above 0']
   if (form.value.adjustment === 'Decrease' && value > 100) return ['A decrease cannot exceed 100%']
   return []
 })
@@ -135,13 +146,24 @@ const valid = computed(() =>
   && !whoError.value,
 )
 
-/** Worked example so the merchant can see what the adjustment does. */
-const example = computed(() => {
-  const base = 100
-  const pct = Number(form.value.percentage) || 0
-  const result = form.value.adjustment === 'Increase' ? base * (1 + pct / 100) : base * (1 - pct / 100)
-  return `$${base.toFixed(2)} becomes $${result.toFixed(2)}`
-})
+const DIRECTIONS = [{ value: 'Decrease', label: 'Lower by' }, { value: 'Increase', label: 'Raise by' }]
+
+/* ── What the list's store sells, and what they pay there ── */
+
+const commerce = useCommerceStore()
+const channel = computed(() => salesChannels.channelsForAccount(accountId.value).find(({ name }) => name === form.value.salesChannel))
+const sold = computed(() => (form.value.salesChannel ? catalogFor(commerce.products, channel.value?.id ?? '', sellsOnlyItsOwn(channel.value)) : []))
+const currency = computed(() => channel.value?.webStore?.currency ?? 'USD')
+const locale = computed(() => channel.value?.webStore?.locale)
+/** What the store does not sell goes with the save. */
+const keptItems = computed(() => items.value.filter(({ productId, variantId }) => sold.value.some(({ id, detail }) => id === productId && (variantId === undefined || detail?.variantsList.some((variant) => variant.id === variantId)))))
+
+const percent = computed(() => Math.max(0, Number(form.value.percentage) || 0))
+const signedPct = computed(() => (form.value.adjustment === 'Decrease' ? percent.value : -percent.value))
+const deal = computed(() => (percent.value ? `${percent.value}% ${form.value.adjustment === 'Decrease' ? 'off' : 'more'}`
+  : items.value.length ? `Own prices for ${items.value.length} ${items.value.length === 1 ? 'product' : 'products'}` : ''))
+const dayText = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const when = computed(() => [form.value.startDate && `from ${dayText(form.value.startDate)}`, form.value.endDate && `to ${dayText(form.value.endDate)}`].filter(Boolean).join(' '))
 
 const saving = ref(false)
 // One guard for the Cancel button and for every other way out — sidebar links and the header Back used to drop
@@ -174,6 +196,7 @@ async function save(status: 'Draft' | 'Active') {
     ...form.value,
     title: form.value.title.trim(),
     ...audience.value,
+    items: keptItems.value,
     percentage: Number(form.value.percentage),
     status,
   }
@@ -206,10 +229,11 @@ async function save(status: 'Draft' | 'Active') {
   <div v-else ref="page" class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="Commerce · Price lists"
-      :title="isEdit ? 'Edit price list' : 'New price list'"
-      subtitle="Adjust prices for one sales channel and audience over a scheduled window."
+      :title="saved?.title ?? 'New price list'"
+      :subtitle="isEdit ? undefined : 'What some customers, or everyone, pay in one of your stores.'"
       :back-to="listPath"
     >
+      <template v-if="saved" #title-append><MpStatusChip :status="saved.status" type="general" /></template>
       <template #actions>
         <v-btn variant="text" class="text-none" :disabled="saving" @click="requestCancel">Cancel</v-btn>
         <v-btn variant="outlined" class="text-none" :disabled="saving" @click="save('Draft')">Save as draft</v-btn>
@@ -239,6 +263,25 @@ async function save(status: 'Draft' | 'Active') {
             />
             <v-textarea v-model="form.description" label="Description" rows="3" class="mp-form-grid__full" />
           </MpFormGrid>
+        </v-card>
+
+        <v-card variant="flat" border rounded="lg" class="pe-card">
+          <MpFormSection :heading-level="2" title="Prices" required />
+          <div class="pe-deal">
+            <MpSegmentedControl v-model="form.adjustment" :items="DIRECTIONS" ariaLabel="Lower or raise the price" />
+            <v-text-field
+              v-model="form.percentage"
+              type="number"
+              suffix="%"
+              min="0"
+              aria-label="Percentage"
+              class="pe-deal__percent"
+              :error-messages="left.percentage || Number(form.percentage) > 0 ? percentageError : []"
+              @blur="left.percentage = true"
+            />
+            <span class="pe-deal__rest">on every {{ items.length ? 'other ' : '' }}product</span>
+          </div>
+          <ItemPrices v-model="items" :products="sold" :store="form.salesChannel" :pct="signedPct" :currency="currency" :locale="locale" />
         </v-card>
 
         <v-card id="who-gets-it" variant="flat" border rounded="lg" class="pe-card">
@@ -274,42 +317,15 @@ async function save(status: 'Draft' | 'Active') {
             />
           </MpFormGrid>
         </v-card>
-
-        <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection :heading-level="2" title="Pricing" description="Prices display in the currency of the market the customer shops from." />
-          <MpFormGrid :cols="2">
-            <v-select v-model="form.adjustment" :items="[...PRICING_ADJUSTMENTS]" label="Overall price adjustment" />
-            <v-text-field
-              v-model="form.percentage"
-              label="Percentage *"
-              type="number"
-              suffix="%"
-              min="0"
-              :error-messages="left.percentage || Number(form.percentage) > 0 ? percentageError : []"
-              @blur="left.percentage = true"
-            />
-          </MpFormGrid>
-          <MpAlert v-if="!(Number(form.percentage) > 0 && percentageError.length)" tone="info" live="polite">
-            {{ example }} on this channel for the people above.
-          </MpAlert>
-        </v-card>
       </v-col>
 
       <v-col cols="12" md="4" class="mt-4 mt-md-0">
-        <v-card variant="flat" border rounded="lg" class="pe-card">
-          <MpFormSection :heading-level="2" title="Summary" />
-          <MpFormField label="What this price list does">
-            <template #default="{ labelId }">
-              <ul class="pe-summary" :aria-labelledby="labelId">
-                <li><strong>Channel:</strong> {{ form.salesChannel || 'Not chosen yet' }}</li>
-                <li><strong>Who gets it:</strong> {{ whoError ? 'Nobody chosen yet' : whoForText(audience) }}</li>
-                <li v-if="waiting !== 'no'" class="pe-summary__waiting">{{ waiting === 'all' ? 'Nobody gets it' : 'The customers by name don’t get it' }} on {{ planName }}</li>
-                <li><strong>Adjustment:</strong> {{ form.adjustment }} of {{ Number(form.percentage) || 0 }}%</li>
-                <li><strong>Starts:</strong> {{ form.startDate || 'When activated' }}</li>
-                <li><strong>Ends:</strong> {{ form.endDate || 'No end date' }}</li>
-              </ul>
-            </template>
-          </MpFormField>
+        <v-card variant="flat" border rounded="lg" class="pe-card pe-says">
+          <PriceListPreview
+            :deal="deal" :store="form.salesChannel" :people="whoError ? '' : whoForPhrase(audience)" :when="when"
+            :waiting="waiting === 'no' ? '' : `${waiting === 'all' ? 'Nobody gets it' : 'The customers by name don’t get it'} on ${planName}.`"
+            :products="sold" :items="keptItems" :pct="signedPct" :currency="currency" :locale="locale"
+          />
         </v-card>
       </v-col>
     </v-row>
@@ -333,17 +349,26 @@ async function save(status: 'Draft' | 'Active') {
   gap: var(--mp-component-card-gap);
 }
 
-.pe-summary {
-  margin: 0;
-  padding-left: var(--mp-space-16);
+.pe-deal {
   display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-6);
-  font-size: var(--mp-fontSize-13);
-  color: rgb(var(--v-theme-on-surface-variant));
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mp-space-12);
 }
 
-.pe-summary__waiting {
-  color: var(--warn-ink);
+.pe-deal__percent {
+  flex: 0 0 120px;
+}
+
+.pe-deal__rest {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--mp-fontSize-14);
+}
+
+/* What the list does stays beside the fields that decide it. */
+.pe-says {
+  position: sticky;
+  top: calc(var(--mp-layout-appbarHeight) + var(--mp-space-16));
 }
 </style>

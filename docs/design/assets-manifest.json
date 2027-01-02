@@ -40,6 +40,13 @@
       "aspect": "4:3",
       "hero": true,
       "out": "docs/design/pictures/ask-davinci.png"
+    },
+    {
+      "id": "more-for-less",
+      "prompt": "Match exactly the flat geometric vector illustration style, the light from the top left, the colours and the soft grey ground ellipse of the reference pictures. Subject: three stacks of identical small shipping parcels standing side by side on one ground line, like a bar chart that grows to the right: on the left one single parcel, in the middle a neat stack of two parcels, on the right a tall neat pack of six parcels (two wide, three high) held together by one thin gold strap around it. A blue pencil lies on the ground in front, underlining the three stacks with one short straight blue line. Each parcel is a simple box with two or three flat planes: front plane blue #0071A8, right side plane deep blue #004B6E, lighter top plane #94C3DA, and a small pale #D6E8F1 label without any writing. The strap is gold #EBB672, used only there. All parcels are the same size and stand firmly on each other, nothing floats. Background: flat pure white #FFFFFF, about a fifth of the picture empty on every side. No words, no letters, no numbers, no arrows, no coins, no percent signs, no people, no hands, no gradients, no glow, no frame.",
+      "aspect": "4:3",
+      "hero": true,
+      "out": "docs/design/pictures/more-for-less.png"
     }
   ]
 }

@@ -7,7 +7,8 @@ import {
   addCustomers, areCustomers, asCustomer, blankWhoFor, canChooseCustomers, findCustomers, isChosen, isForEveryone, keptAudience, readEmails, removeCustomers, waitingOnPlan, whoForOf, whoForProblem, whoForText,
 } from '../../src/b2b/whoFor.ts'
 import type { TradePriceList } from '../../src/b2b/pricing.ts'
-import { linePriceList, priceListFor, tradeDiscountFor, tradePriceOf } from '../../src/b2b/pricing.ts'
+import { linePriceList, planPriceOf, priceListFor, priceListsFor, termsOf, tradeDiscountFor } from '../../src/b2b/pricing.ts'
+import { priceAt } from '../../src/b2b/quantity.ts'
 import { contactFacts } from '../../src/business/contacts.ts'
 
 const PEOPLE = contactFacts().slice(0, 4000)
@@ -130,16 +131,38 @@ test('a draft, another store, and a list outside its dates give nothing', () => 
   assert.equal(tradeDiscountFor([contract, wholesale], STORE, 'Wholesale', NOW), 25, 'a group’s discount is not a customer’s')
 })
 
+/** What one product costs a shopper when `qty` are bought. */
+function lineNow(lists: (TradePriceList & { title: string })[], shopper: { group?: string; email?: string }, usual: string, qty = 1) {
+  const terms = termsOf(priceListsFor(lists, STORE, shopper, NOW), usual, 'USD', 7)
+  return terms && priceAt(terms, qty)
+}
+
+test('a price list for everyone is a guest’s too, and nobody’s own discount', () => {
+  const sale = list('Sale', { percentage: 10 })
+  assert.equal(lineNow([sale], {}, '10.00')!.price, '9.00')
+  assert.equal(tradeDiscountFor([sale], STORE, 'Wholesale', NOW), 0)
+  assert.equal(priceListFor([sale], STORE, { email: olivia.email }, NOW), null)
+  assert.equal(lineNow([sale, contract], { email: olivia.email }, '10.00')!.offer.title, 'Contract')
+})
+
+test('a list with no percentage counts only for the products it has prices for', () => {
+  const items = [{ productId: 7, steps: [{ from: 12, price: '8.00' }], min: 1, pack: 1 }]
+  const volume = list('Volume', { percentage: 0, items })
+  assert.deepEqual([lineNow([volume], {}, '10.00', 1)!.price, lineNow([volume], {}, '10.00', 12)!.price], ['10.00', '8.00'])
+  assert.equal(termsOf(priceListsFor([volume], STORE, {}, NOW), '10.00', 'USD', 8), null)
+  assert.deepEqual(linePriceList(lineNow([volume], {}, '10.00', 12)!, '10.00'), { title: 'Volume', pct: 20, usualPrice: '10.00', from: 12 })
+})
+
 test('a line’s price is known by its list, and by its plan’s discount after it', () => {
-  assert.equal(tradePriceOf('39.99', 20, 'USD'), '31.99')
-  assert.equal(tradePriceOf('39.99', 20, 'USD', { discountPct: 10, unitsPerDelivery: 3 }), '86.37')
-  assert.notEqual(tradePriceOf('39.99', 0, 'USD', { discountPct: 10, unitsPerDelivery: 3 }), '86.37', 'one added before they signed in')
+  const now = lineNow([{ ...contract, percentage: 20 }], { email: olivia.email }, '39.99')!
+  assert.equal(now.price, '31.99')
+  assert.equal(planPriceOf(now.price, 'USD', { discountPct: 10, unitsPerDelivery: 3 }), '86.37')
+  assert.notEqual(planPriceOf('39.99', 'USD', { discountPct: 10, unitsPerDelivery: 3 }), '86.37', 'one added before they signed in')
 })
 
 test('an order line keeps the price list as it was', () => {
-  const match = priceListFor([contract], STORE, { email: olivia.email }, NOW)!
-  const line = linePriceList(match, '64.99')
+  const line = linePriceList(lineNow([contract], { email: olivia.email }, '64.99')!, '64.99')
   contract.title = 'Renamed'
   assert.deepEqual(line, { title: 'Contract', pct: 30, usualPrice: '64.99', forCustomer: true })
-  assert.deepEqual(linePriceList(priceListFor([wholesale], STORE, { group: 'Wholesale' }, NOW)!, '10.00'), { title: 'Wholesale', pct: 25, usualPrice: '10.00' })
+  assert.deepEqual(linePriceList(lineNow([wholesale], { group: 'Wholesale' }, '10.00')!, '10.00'), { title: 'Wholesale', pct: 25, usualPrice: '10.00' })
 })

@@ -10,6 +10,7 @@ import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { audienceOf } from '@/storefront/audience'
 import { isAvailable } from '@/storefront/catalog'
+import { priceForQty } from '@/storefront/cart'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
 import { soldOutText, stockLine } from '@/storefront/listing'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
@@ -35,6 +36,7 @@ import StorefrontVariantPicker from '../StorefrontVariantPicker.vue'
 import { chromeSettings, flag } from '../sections/sectionSettings'
 import { STOREFRONT } from '../storefrontContext'
 import { useQuantityBox } from '../storefrontQuantity'
+import StorefrontQuantityPrices from './StorefrontQuantityPrices.vue'
 import { plansOfferedTo, rowsAsOffered } from '../storefrontTrade'
 import StorefrontProductGallery from './StorefrontProductGallery.vue'
 import StorefrontProductPrice from './StorefrontProductPrice.vue'
@@ -335,10 +337,23 @@ function ready(): boolean {
 const chosenVariant = computed(() => (options.value.length ? variant.value : undefined))
 
 /** How many, with the section's `quantity` (else one). */
-const { qty, limit } = useQuantityBox(() => ({ product: props.product, variant: chosenVariant.value, plan: plan.value }))
+const { qty, limit, terms, problem, up, down } = useQuantityBox(() => ({ product: props.product, variant: chosenVariant.value, plan: plan.value }))
+
+/** What one costs at the quantity chosen, where a price list has prices by quantity; else the page's own price. */
+const unitPrice = computed(() => (terms.value ? priceForQty({ price: price.value.price, terms: terms.value }, qty.value) : price.value.price))
+const wasPrice = computed(() => (terms.value && Number(unitPrice.value) < Number(terms.value.usual) ? terms.value.usual : terms.value ? null : usualPrice.value))
+const why = computed(() => problem.value || limit.value)
+const quantityField = ref<HTMLInputElement>()
+/** A quantity the price list does not sell says what it does sell, and the field takes the focus. */
+function countable(): boolean {
+  if (!problem.value) return true
+  storefront.announce(problem.value)
+  quantityField.value?.focus()
+  return false
+}
 
 function addToCart(): void {
-  if (planOnly.value || !ready()) return
+  if (planOnly.value || !ready() || !countable()) return
   const chosen = chosenVariant.value
   // The vehicle goes on the line only while this choice of the part fits it.
   const vehicle = sellsParts.value ? lineVehicle(props.product, chosen, storefront.vehicle.value) : undefined
@@ -373,7 +388,7 @@ function toggleSaved(): void {
  * `?buy=` buys once, so the button is hidden while a plan is chosen.
  */
 function buyNow(): void {
-  if (plan.value || !ready()) return
+  if (plan.value || !ready() || !countable()) return
   const chosen = chosenVariant.value
   void router.push({
     path: storefront.link('/checkout'),
@@ -425,7 +440,7 @@ const barShown = computed(() => barWanted.value && pastActions.value)
 /** What the bar says is chosen: "Bag · 3-month supply". */
 const barChoice = computed(() => [chosenVariant.value ? describeVariant(chosenVariant.value, options.value) : '', plan.value ? option.value!.name : ''].filter(Boolean).join(' · '))
 /** The price one buys at now: a delivery's on a plan, else the choice's. */
-const barPrice = computed(() => (plan.value && option.value ? storefront.formatMoney(option.value.price) : storefront.formatMoney(asMoney(price.value.price))))
+const barPrice = computed(() => (plan.value && option.value ? storefront.formatMoney(option.value.price) : storefront.formatMoney(asMoney(unitPrice.value))))
 const barImage = computed(() => gallery.value.images[0] ?? '')
 /** The button's label on a phone: "Subscribe" for "Add subscription to cart"; the others are short already. */
 const barShortLabel = computed(() => (addLabel.value === 'Add subscription to cart' ? 'Subscribe' : addLabel.value === 'Added to cart' ? 'Added' : addLabel.value))
@@ -506,16 +521,16 @@ onBeforeUnmount(() => {
 
       <div v-if="pricesShown" class="sf-pm__price">
         <StorefrontProductPrice
-          v-if="usualPrice"
-          :price="storefront.formatMoney(asMoney(price.price))"
-          :compare-at="storefront.formatMoney(asMoney(usualPrice))"
-          :from="price.from"
+          v-if="wasPrice"
+          :price="storefront.formatMoney(asMoney(unitPrice))"
+          :compare-at="storefront.formatMoney(asMoney(wasPrice))"
+          :from="price.from && !terms"
           :trade-name="priceNameOf(product)"
           trade
         />
         <StorefrontProductPrice
           v-else
-          :price="storefront.formatMoney(asMoney(price.price))"
+          :price="storefront.formatMoney(asMoney(unitPrice))"
           :compare-at="price.compareAt ? storefront.formatMoney(asMoney(price.compareAt)) : ''"
           :percent-off="price.percentOff"
           :from="price.from"
@@ -575,16 +590,18 @@ onBeforeUnmount(() => {
         :account-href="buyBox ? '/account' : ''"
       />
 
+      <StorefrontQuantityPrices v-if="terms && pricesShown && !soldOut" :terms="terms" :qty="qty" :format-money="storefront.formatMoney" @pick="(from) => { qty = from }" />
+
       <div ref="actions" class="sf-pm__actions" data-sf-clear>
         <!-- Without Add to cart, the one place this buy box says the choice cannot be bought. -->
         <p v-if="!pricesShown && soldOut" class="sf-pm__soldout">Sold out</p>
-        <div class="sf-pm__buy" :class="{ 'sf-pm__buy--qty': settings.quantity === true && pricesShown }">
-          <div v-if="settings.quantity === true && pricesShown" class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
-            <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || soldOut" @click="qty--">
+        <div class="sf-pm__buy" :class="{ 'sf-pm__buy--qty': (settings.quantity === true || terms) && pricesShown }">
+          <div v-if="(settings.quantity === true || terms) && pricesShown" class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
+            <button type="button" aria-label="Decrease quantity" :disabled="down === null || soldOut" @click="qty = down ?? qty">
               <v-icon size="16" aria-hidden="true">minus</v-icon>
             </button>
-            <input v-model.number="qty" type="number" inputmode="numeric" min="1" aria-label="Quantity" :aria-describedby="limit ? 'sf-pm-limit' : undefined" :disabled="soldOut">
-            <button type="button" aria-label="Increase quantity" :disabled="soldOut" @click="qty++">
+            <input ref="quantityField" v-model.number="qty" type="number" inputmode="numeric" min="1" aria-label="Quantity" :aria-invalid="!!problem" :aria-describedby="why ? 'sf-pm-limit' : undefined" :disabled="soldOut">
+            <button type="button" aria-label="Increase quantity" :disabled="up === null || soldOut" @click="qty = up ?? qty">
               <v-icon size="16" aria-hidden="true">plus</v-icon>
             </button>
           </div>
@@ -616,7 +633,7 @@ onBeforeUnmount(() => {
             <v-icon size="20" aria-hidden="true">heart</v-icon>
           </button>
         </div>
-        <p v-if="limit" id="sf-pm-limit" class="sf-field__error">{{ limit }}</p>
+        <p v-if="why" id="sf-pm-limit" class="sf-field__error">{{ why }}</p>
         <!-- Buy now buys once: hidden while a plan is chosen, whose consent is in the checkout's form. -->
         <button v-if="!soldOut && !plan && pricesShown" type="button" class="sf-button sf-button--secondary sf-button--block" @click="buyNow">
           Buy now

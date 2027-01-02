@@ -120,11 +120,22 @@ is not there. Nowhere else has one: a page with a chart on it has its picture.
 | "Use a larger screen" | Only the middle of the chart fits the phone | `small-screen.png`, `small-screen` |
 | "Build your own" in Add widget | A bar half drawn, the pencil still on it | `build-your-own.png`, `build-chart` |
 | "Create with Da Vinci" in Add widget | Two lines are said, and the chart stands there | `ask-davinci.png`, `ask-davinci` |
+| A price list with no prices by quantity yet | One, two, and a strapped pack of six: more for less | `more-for-less.png`, `more-for-less` |
 
 Their briefs are in `assets-manifest.json`; `style-reference.png` is four of the system's own
 illustrations, given to the generator with the anchor.
 
-## 9. What was studied
+## 9. Also built this way: a price list
+
+The editor of a price list (Commerce › Price lists) takes three of the moves, in the same parts and tokens:
+
+- **The result leads.** Beside the form, and staying there, one sentence says what the list does ("25% off at Torqline
+  for group Wholesale"), in ink and muted words, and the store's own products stand under it at the prices it gives.
+- **Figures are drawn from themselves.** A product's prices by quantity are steps, each as tall as its price
+  (`PriceSteps`): with amounts where they are set, as a small mark in a row.
+- **Numbers are said as what they do.** A smallest order of 12 and packs of 12 read "They can order 12, 24, 36 and so on".
+
+## 10. What was studied
 
 Structure only, never a skin.
 
@@ -139,5 +150,7 @@ Structure only, never a skin.
 | The card shows the widget itself | [ClickUp](https://mobbin.com/screens/120afa81-27a8-42e6-997f-dda3dd26a96b) |
 | Equal cards for each way to start, one drawing each | [Typeform](https://mobbin.com/screens/cca8cb28-f54e-4ec3-85d5-9b45f8a96d74) |
 | What is recommended has a section | [Klaviyo](https://mobbin.com/screens/f5a5327a-5aee-47a8-b1c3-5d86a9bd0191) |
+| What the person on the other side pays, beside the field that decides it | [Booking.com](https://mobbin.com/screens/75b7e8f8-5d89-4783-b438-a865e73d7974) |
+| How a product is packed is said beside its quantity | [Faire](https://mobbin.com/screens/21bc409a-1d01-4003-8709-2bcb845a8199) |
 | An optional setting is a button until it is used | [Attio](https://mobbin.com/screens/82a2ce66-6a1a-403a-9390-edb80d166c1d) |
 | An empty page: one picture, one line, one action | [Typeform](https://mobbin.com/screens/12d883dc-d528-4003-8bed-12bab5a39af0) |

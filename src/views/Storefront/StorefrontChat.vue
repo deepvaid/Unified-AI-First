@@ -400,7 +400,7 @@ async function addToCart(product: Product): Promise<void> {
   const vehicle = storefront.sellsParts.value ? chatLineVehicle(product, storefront.vehicle.value) : undefined
   // The cheapest choice, as the product page opens on it, so the two add the same line ("Bag").
   const variant = opensOnCheapest.value && product.detail?.options.length ? variantFor(product, cheapestSelection(product)) : undefined
-  const { why } = cart.add(channelId.value, product, 1, vehicle || variant ? { vehicle, variant } : undefined)
+  const { why } = cart.add(channelId.value, product, undefined, vehicle || variant ? { vehicle, variant } : undefined)
   if (!why) added.value.push(product.id)
   say('bot', why ? `I can’t add another ${product.name}. ${why}` : `Added ${product.name} to your cart.`, { kind: 'text', text: '', link: { label: 'View cart', href: '/cart-page' } })
   record()
