@@ -52,7 +52,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     })
     if (paid) invoice.receipt = { date: shiftDay(issued, 7), method: 'Bank transfer' }
     // From before the others, and only partly paid.
-    if (older) Object.assign(invoice, { number: older.number, payments: [{ number: 'PAY-0996', date: shiftDay(issued, 21), method: 'Bank transfer', amount: money(older.part, 'USD'), by: 'Dana Whitlock', reference: 'NSD DEC' }] })
+    if (older) Object.assign(invoice, { number: older.number, payments: [{ number: 'PAY-0996', date: shiftDay(issued, 21), method: 'Bank transfer', amount: money(older.part, 'USD'), by: 'Dana Whitlock', reference: 'NTB DEC' }] })
     tradeCompanies.invoices.push(invoice)
     const address = { ...company.address, name: buyer.name }
     const product = parts ? 'Ceramic brake pads' : 'Sour raspberry hearts'
@@ -80,7 +80,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(dublin, addUser(dublin, 'Luis Salgado', 'luis.salgado@example.com'), 64001, 22, 8, true)
     purchase(parent, { name: admin, email: founder.email }, 64002, 19, 15)
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
-    purchase(dublin, { name: 'Luis Salgado', email: 'luis.salgado@example.com' }, 64000, 52, 6, false, { number: 'INV-0987', part: 15000 })
+    purchase(parent, { name: admin, email: founder.email }, 64000, 52, 7, false, { number: 'INV-0987', part: 20000 })
     tradeCompanies.reminders = { ...defaultReminders, on: true }
     // Luis may order up to an amount; above it, his order waits for the company's admin.
     const luis = tradeCompanies.users.find(({ companyId }) => companyId === dublin.id)!
