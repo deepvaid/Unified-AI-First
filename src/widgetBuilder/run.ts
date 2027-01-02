@@ -145,10 +145,11 @@ export function runQuery(query: WidgetQuery, read: ReadFacts, { window, grain, c
     const points = groups.map(emptyTally)
     each(end, length, measure, (fact, day) => {
       if (only && !only(fact)) return
-      // Everyone so far: a record counts at its own point and at every later one.
-      const place = measure.toDate ? groups.findIndex((group) => day < group.to) : groups.findIndex((group) => day >= group.from && day < group.to)
-      for (let at = place; at >= 0 && at < points.length; at += measure.toDate ? 1 : points.length) count(points[at]!, measure, fact)
+      const place = groups.findIndex((group) => day < group.to && (measure.toDate || day >= group.from))
+      if (place >= 0) count(points[place]!, measure, fact)
     })
+    // Everyone so far: each point has those of the points before it too.
+    if (measure.toDate) points.forEach((point, at) => { if (at) merge(point, points[at - 1]!) })
     return points.map((tally) => valueOf(tally, measure))
   }
 

@@ -28,7 +28,8 @@ const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { useRefundsStore } = await import('@/stores/useRefunds')
 const { getMetricDescriptor, getWidgetDescriptor } = await import('@/stores/dashboards/metricCatalog')
-const { CHARTS, newQuery, settle, TIME } = await import('@/widgetBuilder/query')
+const { BUILDER_SOURCES, CHARTS, SOURCE_IDS, newQuery, settle, TIME } = await import('@/widgetBuilder/query')
+const { figureText } = await import('@/widgetBuilder/run')
 const { MAPPED_METRICS, queryFromDraft } = await import('@/widgetBuilder/fromMetric')
 type Filters = import('@/stores/dashboards/types').DashboardFilterState
 type Widget = import('@/stores/dashboards/types').DashboardWidget
@@ -92,7 +93,29 @@ test('refunds by reason come to the Refunds report\'s total', () => {
   const built = ask({ source: 'refunds', measures: ['amount'], by: 'reason', chart: 'donut' })
   assert.ok(built.kind === 'donut')
   near(total(built.segments.map((segment) => segment.value)), report.totals.amount, 'refunded')
-  assert.deepEqual(facts.valuesOf('refunds', 'reason').length, 7)
+  const reasons = facts.valuesOf(newQuery('refunds'), 'reason', filters())
+  assert.equal(reasons.length, 7)
+  assert.equal(String(total(reasons.map(({ count }) => count))), facts.amountOf('refunds', newQuery('refunds'), filters()), 'each refund of the period is counted once')
+})
+
+test('a list shows the figure its choice gives, filters and dates included', () => {
+  const filtered = { filters: [{ field: 'channel', op: 'is' as const, values: ['Online Store'], amount: null }] }
+  const asked = [...SOURCE_IDS.map((source) => newQuery(source)), { ...newQuery('orders'), ...filtered }, { ...newQuery('orders'), range: 'yesterday' as const }]
+  for (const query of asked) {
+    const listed = facts.figuresFor(query, filters())
+    for (const { id, unit } of BUILDER_SOURCES[query.source].measures) {
+      const chosen = ask({ ...query, measures: [id], by: null })
+      assert.ok(chosen.kind === 'kpi')
+      assert.equal(listed[id]!.text, figureText(chosen.value, unit), `${query.source} ${id}`)
+    }
+  }
+})
+
+test('each order says which row it would put first, and how many rows there are', () => {
+  const query = { ...newQuery('orders'), by: 'channel', chart: 'bar' as const }
+  const { first, count } = facts.orderedFor(query, filters())
+  for (const sort of ['high', 'low', 'name'] as const) assert.equal(facts.tableFor({ ...query, sort }, filters()).rows[0]!.label, first[sort], sort)
+  assert.equal(count, facts.valuesOf(query, 'channel', filters()).filter((entry) => entry.count).length)
 })
 
 test('figures that no ready-made widget shows', () => {

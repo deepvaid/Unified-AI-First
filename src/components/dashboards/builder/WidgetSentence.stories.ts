@@ -20,7 +20,7 @@ say what the widget shows.
       },
     },
   },
-  args: { modelValue: query(), sources: [...SOURCE_IDS], dashboardDates: 'Last 30 days' },
+  args: { modelValue: query(), sources: [...SOURCE_IDS], dashboardDates: 'Last 30 days', filters: { rangePreset: 'last_30_days', grain: 'daily', comparison: 'previous_period' } },
   render: (args) => ({
     components: { WidgetSentence },
     setup() {

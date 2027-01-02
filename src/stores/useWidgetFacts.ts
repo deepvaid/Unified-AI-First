@@ -21,9 +21,9 @@ import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useTicketsStore } from '@/stores/useTickets'
 import { canCompare, comparedWith, daysAgo, getDateWindow } from '@/stores/dashboards/period'
 import type { DashboardFilterState, DashboardTableData, DashboardWidgetData } from '@/stores/dashboards/types'
-import { WEEKDAYS, fieldOf, settle, type BuilderSource, type Fact, type WidgetQuery } from '@/widgetBuilder/query'
+import { BUILDER_SOURCES, TIME, WEEKDAYS, fieldOf, measureOf, settle, type BuilderSort, type BuilderSource, type Fact, type WidgetQuery } from '@/widgetBuilder/query'
 import { findingOf, sideOf, sketchOf } from '@/widgetBuilder/finding'
-import { NOT_SET, runQuery, tableOf, widgetDataOf, type QueryResult, type ReadFacts } from '@/widgetBuilder/run'
+import { NOT_SET, figureText, runQuery, tableOf, widgetDataOf, type QueryResult, type ReadFacts } from '@/widgetBuilder/run'
 
 // What the widget builder's figures are made of: the account's own orders, products sold, refunds,
 // contacts, campaigns and tickets as flat records (src/widgetBuilder/query.ts names their fields). Each
@@ -69,7 +69,8 @@ export const useWidgetFactsStore = defineStore('widget-facts', () => {
       weekday: weekdayOf(day),
       status: orderStatusOf(order),
       payment: order.paymentStatus,
-      method: order.paymentMethod,
+      // The kind of card, not each card: "Visa", not "Visa •••• 4242".
+      method: order.paymentMethod.replace(/ •+ ?\d+$/, ''),
       fulfillment: order.fulfillmentStatus,
       gross: parseFloat(order.total),
       net: sale ? netOf(sale) : 0,
@@ -203,8 +204,8 @@ export const useWidgetFactsStore = defineStore('widget-facts', () => {
   const filtersFor = (query: WidgetQuery, filters: DashboardFilterState): DashboardFilterState =>
     (query.range ? { ...filters, rangePreset: query.range } : filters)
 
-  function run(asked: WidgetQuery, dashboard: DashboardFilterState): { query: WidgetQuery; result: QueryResult; filters: DashboardFilterState } {
-    const query = settle(asked)
+  const run = (asked: WidgetQuery, dashboard: DashboardFilterState) => runSettled(settle(asked), dashboard)
+  function runSettled(query: WidgetQuery, dashboard: DashboardFilterState): { query: WidgetQuery; result: QueryResult; filters: DashboardFilterState } {
     const filters = filtersFor(query, dashboard)
     const window = getDateWindow(filters)
     const read = readerOf(query.source)
@@ -238,18 +239,49 @@ export const useWidgetFactsStore = defineStore('widget-facts', () => {
     return tableOf(query, result)
   }
 
-  /** The values a field has in the account's records, the most common first: what a filter offers. */
-  function valuesOf(source: BuilderSource, field: string): string[] {
+  // ── What the sentence's lists show beside each choice ──────────────────────
+
+  /** What every figure of the data comes to, and its shape over the period. */
+  function figuresFor(asked: WidgetQuery, dashboard: DashboardFilterState): Record<string, { text: string; line: number[] }> {
+    const { measures } = BUILDER_SOURCES[asked.source]
+    const { result } = runSettled({ ...settle(asked), measures: measures.map((measure) => measure.id), by: TIME, breakdown: null, compare: false }, dashboard)
+    return Object.fromEntries(measures.map((measure, place) => [measure.id, {
+      text: figureText(result.total.values[place] ?? null, measure.unit),
+      line: result.rows.map((row) => row.values[place] ?? 0),
+    }]))
+  }
+
+  /** How much there is of some data in the period: 2,827 orders. */
+  function amountOf(source: BuilderSource, asked: WidgetQuery, dashboard: DashboardFilterState): string {
+    const { result } = run({ ...asked, source, measures: [BUILDER_SOURCES[source].amount], by: null, breakdown: null, filters: [], compare: false }, dashboard)
+    return figureText(result.total.values[0] ?? null, 'count')
+  }
+
+  /** The row that comes first in each order, and how many there are. */
+  function orderedFor(asked: WidgetQuery, dashboard: DashboardFilterState): { first: Record<BuilderSort, string>; count: number } {
+    const top = (sort: BuilderSort) => run({ ...asked, sort, limit: 1, rest: false }, dashboard).result
+    const [high, low, name] = [top('high'), top('low'), top('name')]
+    const label = (result: QueryResult) => result.rows[0]?.label ?? ''
+    return { first: { high: label(high), low: label(low), name: label(name) }, count: high.rows.length + high.others }
+  }
+
+  /** The values a field has in the account's records, with how many records of the period have each, the most common first. */
+  function valuesOf({ source, range }: Pick<WidgetQuery, 'source' | 'range'>, field: string, dashboard: DashboardFilterState): Array<{ value: string; count: number }> {
+    const window = getDateWindow(range ? { ...dashboard, rangePreset: range } : dashboard)
+    const [end, start] = [window.currentEnd, window.currentStart].map((date) => daysAgo(date, new Date())) as [number, number]
+    // Contacts are everyone so far, as in the list of data.
+    const soFar = measureOf(source, BUILDER_SOURCES[source].amount)?.toDate
     const counts = new Map<string, number>()
     const facts = source === 'products' ? lines.value.map((line) => line.fact) : held[source].value
     for (const fact of facts) {
       const value = fact[field]
       const name = value === null || value === undefined || value === '' ? NOT_SET : String(value)
-      counts.set(name, (counts.get(name) ?? 0) + 1)
+      counts.set(name, (counts.get(name) ?? 0) + (fact.day >= end && (soFar || fact.day <= start) ? 1 : 0))
     }
     const order = fieldOf(source, field)?.order
-    return [...counts.keys()].sort((a, b) => (order ? order.indexOf(a) - order.indexOf(b) : counts.get(b)! - counts.get(a)! || a.localeCompare(b)))
+    return [...counts].map(([value, count]) => ({ value, count }))
+      .sort((a, b) => (order ? order.indexOf(a.value) - order.indexOf(b.value) : b.count - a.count || a.value.localeCompare(b.value)))
   }
 
-  return { dataFor, tableFor, readingFor, valuesOf, filtersFor }
+  return { dataFor, tableFor, readingFor, figuresFor, amountOf, orderedFor, valuesOf, filtersFor }
 })

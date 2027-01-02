@@ -2,7 +2,7 @@
 // add up however they are split, filtered and compared.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUILDER_SOURCES, CHARTS, SOURCE_IDS, TIME, chartsFor, drawnAs, filterPhrase, filterText, finished, isWidgetQuery, newQuery, periodPhrase, settle, splitsOf, titleOf, withSource, type Fact, type WidgetQuery } from '../../src/widgetBuilder/query.ts'
+import { BUILDER_SOURCES, CHARTS, SOURCE_IDS, TIME, chartsFor, drawnAs, filterPhrase, filterText, finished, isWidgetQuery, newQuery, peekOf, periodPhrase, settle, splitsOf, titleOf, withSource, type Fact, type WidgetQuery } from '../../src/widgetBuilder/query.ts'
 import { ALL_OTHERS, NOT_SET, runQuery, tableOf, widgetDataOf } from '../../src/widgetBuilder/run.ts'
 import { MAPPED_METRICS, queryFromDraft } from '../../src/widgetBuilder/fromMetric.ts'
 import { getDateWindow } from '../../src/stores/dashboards/period.ts'
@@ -258,4 +258,22 @@ test('a ready-made widget opens in the builder drawn as it is', () => {
   for (const metricId of MAPPED_METRICS) assert.ok(isWidgetQuery(queryFromDraft({ metricId, type: 'kpi' })), metricId)
   assert.equal(queryFromDraft({ metricId: 'commerce_revenue_over_time', type: 'timeseries', chartVariant: 'line' })?.chart, 'line')
   assert.equal(queryFromDraft({ metricId: 'commerce_profit_breakeven', type: 'gauge' }), null)
+})
+
+test('what a field holds is said in a few words', () => {
+  assert.equal(peekOf(['United States']), 'United States')
+  assert.equal(peekOf(['New', 'Returning']), 'New, Returning')
+  assert.equal(peekOf(['United States', 'Not set']), 'United States +1', 'two long ones do not fit a row')
+  assert.equal(peekOf(['Online Store', 'eBay', 'Amazon']), 'Online Store +2')
+  assert.equal(peekOf(['Monday', 'Tuesday', 'Sunday'], true), 'Monday to Sunday')
+  assert.equal(peekOf([]), '')
+})
+
+test('the lists have what they show: an explanation that fits a line, a heading for all or none, and an amount', () => {
+  for (const source of SOURCE_IDS) {
+    const { amount, measures, fields } = BUILDER_SOURCES[source]
+    assert.ok(measures.some((measure) => measure.id === amount), source)
+    for (const { id, help } of measures) assert.ok(help && help.length <= 56, `${source} ${id}`)
+    for (const list of [measures, fields]) assert.ok([0, list.length].includes(list.filter((entry) => entry.group).length), `${source}: some have a heading and some do not`)
+  }
 })

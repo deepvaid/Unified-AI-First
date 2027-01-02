@@ -12,7 +12,7 @@ corner to Marobase: the character comes from how the page is put together, in th
 - **Useful first.** Nothing decorates. Each large thing on the page either is a control or says what was
   found. Nothing moves by itself.
 
-## 2. The five moves
+## 2. The six moves
 
 1. **The sentence is the control.** "Show *net revenue* from *orders* *by sales channel* for the
    *last 30 days* sorted *largest first*." It replaces the side panel. It has no commas: one would stand
@@ -26,6 +26,10 @@ corner to Marobase: the character comes from how the page is put together, in th
    it can be read on its own. It is worked out from them, and is left
    out when there is nothing true and useful to say.
 5. **The card does not change.** It is `DashboardWidgetCard`, exactly as the dashboard will draw it.
+6. **A list shows what you would get.** A row is one line: the name, and at its end what the choice gives, from the
+   account's own records: a figure with its shape over the period, how much data there is, what a field holds
+   ("Online Store +7"), which row would come first. What a choice means is said once, under the list, for the row
+   you are on. So a list is read down its two edges, and no row is taller than the next.
 
 ## 3. Colour (Marobase tokens only)
 
@@ -46,6 +50,7 @@ One accent. Chart colours belong to the chart. Dark theme: the same tokens, noth
 |---|---|
 | The sentence | `display.sm`: 32, 700, -0.01em; balanced, so no choice is left alone on a line |
 | The finding | 20, 700, -0.01em |
+| A list's names and figures | 14, 500 · 13, muted, tabular numerals |
 | "Show it as", "On your dashboard" | `text.sectionTitle`: 16, 650 |
 | Controls and figures | 14; figures in tabular numerals |
 | Captions | 12, muted |
@@ -60,6 +65,9 @@ One accent. Chart colours belong to the chart. Dark theme: the same tokens, noth
   is at the end of the page, never between the card and its figures. With nothing to show, the message
   takes both columns. Where the page is under 1180, or
   the card is a wide one, the figures go under it; under 860 the tiles stand in a row above; below the builder's own limit it asks for a larger screen, as the other builders do.
+- Lists: `component.menu.listWidth` (384) for every one, so a list does not change width while it is searched. The
+  chosen row has the tint of the word it opened from; the row you are on is grey. A heading has a hairline over it.
+  Where there is more, the last row fades; it is never cut.
 - Motion: `motion.duration.fast` on hover and when a list opens. Nothing on load.
 
 ## 6. Parts
@@ -68,7 +76,7 @@ One accent. Chart colours belong to the chart. Dark theme: the same tokens, noth
 |---|---|
 | Top bar, back, Cancel, Add to dashboard | `MpBuilderShell` |
 | The sentence, and a choice in it | `WidgetSentence`, `SentenceWord` (the data and the split are searched) |
-| Add filter, Add a figure, Break down by | `MpSplitButton` |
+| Every list, and what opens it: a word, or Add filter, Add a figure and Break down by | `ChoiceList` in `ChoiceMenu` |
 | Chart tiles | `ChartTiles` |
 | Size | `MpSegmentedControl`, `sm` |
 | The finding and the figures | `WidgetFigures`; the words are decided in `src/widgetBuilder/finding.ts` |
@@ -115,5 +123,8 @@ Structure only, never a skin.
 | Chart choices drawn with the person's own data | [Canva](https://mobbin.com/screens/4187b50a-349d-4852-bc78-a65079f2a964) |
 | Start from a question, not a field | [Mixpanel](https://mobbin.com/screens/5b32114e-8b17-4478-a525-5473b9509ed1) |
 | The work in the middle, tools at its edge | [Craft](https://mobbin.com/screens/05d29bce-8f1c-45d8-8a0f-251393ab6be1) |
+| Figures in small named groups | [Front](https://mobbin.com/screens/1e4063f1-19c0-4fc0-9209-dbdc301447e7) |
+| A count at the end of each choice | [Linear](https://mobbin.com/screens/9dab540b-f7d4-47d4-be77-5facc75f89fa) |
+| One explanation, for the choice you are on | [Amplitude](https://mobbin.com/screens/164aafbf-f9ed-4dbc-a93b-b9eeed39f240) |
 | An optional setting is a button until it is used | [Attio](https://mobbin.com/screens/82a2ce66-6a1a-403a-9390-edb80d166c1d) |
 | An empty page: one picture, one line, one action | [Typeform](https://mobbin.com/screens/12d883dc-d528-4003-8bed-12bab5a39af0) |

@@ -216,7 +216,7 @@ function save() {
     <div class="widget-builder" :style="{ '--widget-height': frame.height, '--stage-width': stageWidth }">
       <div class="widget-builder__band">
         <MpAlert v-if="blocker" tone="warning" title="This widget can’t be added">{{ addBlockerMessage(blocker) }}</MpAlert>
-        <WidgetSentence v-model="query" :sources="sources" :dashboard-dates="datesLabel" />
+        <WidgetSentence v-model="query" :sources="sources" :dashboard-dates="datesLabel" :filters="filters" />
       </div>
 
       <div class="widget-builder__desk" :class="{ 'widget-builder__desk--stacked': stacked }">

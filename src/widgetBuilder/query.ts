@@ -17,6 +17,8 @@ export interface BuilderField {
   /** The key it has on a Fact. */
   id: string
   label: string
+  /** The heading it is under in a long list. */
+  group?: string
   /** A number is filtered by more or less than; it does not split a widget. */
   number?: DashboardMetricUnit
   /** Its names are long: a ranked list has room for them, where a chart's axis cuts them. */
@@ -32,8 +34,10 @@ export interface BuilderMeasure {
   id: string
   label: string
   unit: DashboardMetricUnit
-  /** In the list of figures, when the label does not say it all. */
-  help?: string
+  /** What it counts, for the list of figures. */
+  help: string
+  /** The heading it is under in a long list. */
+  group?: string
   sum?: Amount
   /** Divided by this: a rate or an average. */
   over?: Amount
@@ -56,6 +60,8 @@ export interface BuilderSourceDef {
   dataSource: DashboardDataSource
   /** The page "View report" opens. */
   report: string
+  /** The measure that says how much of it there is, for the list of data. */
+  amount: string
   measures: readonly BuilderMeasure[]
   fields: readonly BuilderField[]
 }
@@ -63,13 +69,13 @@ export interface BuilderSourceDef {
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
 
 const SOLD_FIELDS: readonly BuilderField[] = [
-  { id: 'channelType', label: 'Type of channel' },
-  { id: 'channel', label: 'Sales channel' },
-  { id: 'store', label: 'Store' },
-  { id: 'source', label: 'Order source' },
-  { id: 'returning', label: 'New or returning customer' },
-  { id: 'country', label: 'Country' },
-  { id: 'state', label: 'State' },
+  { id: 'channelType', label: 'Type of channel', group: 'Where it sold' },
+  { id: 'channel', label: 'Sales channel', group: 'Where it sold' },
+  { id: 'store', label: 'Store', group: 'Where it sold' },
+  { id: 'source', label: 'Order source', group: 'Where it sold' },
+  { id: 'returning', label: 'New or returning customer', group: 'Who bought' },
+  { id: 'country', label: 'Country', group: 'Who bought' },
+  { id: 'state', label: 'State', group: 'Who bought' },
 ]
 
 export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
@@ -79,28 +85,29 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
     icon: 'shopping-cart',
     dataSource: 'commerce',
     report: 'SalesOrders',
+    amount: 'orders',
     measures: [
-      { id: 'net', label: 'Net revenue', unit: 'currency', help: 'After refunds and sales tax, as on the Profit report', sum: 'net' },
-      { id: 'gross', label: 'Gross order value', unit: 'currency', help: 'Every order placed, before refunds and cancellations', sum: 'gross' },
-      { id: 'orders', label: 'Orders', unit: 'count', help: 'Every order placed', sum: 'rows' },
-      { id: 'kept', label: 'Orders kept', unit: 'count', help: 'Paid for, and not canceled or refunded', sum: 'kept' },
-      { id: 'aov', label: 'Average order value', unit: 'currency', help: 'Gross order value for each order', sum: 'gross', over: 'rows' },
-      { id: 'items', label: 'Items ordered', unit: 'count', sum: 'items' },
-      { id: 'itemsPerOrder', label: 'Items per order', unit: 'count', sum: 'items', over: 'rows' },
-      { id: 'customers', label: 'Customers', unit: 'count', help: 'Different people who ordered', each: 'customer' },
-      { id: 'ordersPerCustomer', label: 'Orders per customer', unit: 'count', sum: 'rows', overEach: 'customer', where: 'customer' },
-      { id: 'refundRate', label: 'Refund rate', unit: 'percent', help: 'Orders refunded in full or in part', sum: 'refunded', over: 'rows', lowerIsBetter: true },
+      { id: 'net', label: 'Net revenue', group: 'Money', unit: 'currency', help: 'After refunds and sales tax, as on the Profit report', sum: 'net' },
+      { id: 'gross', label: 'Gross order value', group: 'Money', unit: 'currency', help: 'Every order placed, before refunds and cancellations', sum: 'gross' },
+      { id: 'orders', label: 'Orders', group: 'Orders', unit: 'count', help: 'Every order placed', sum: 'rows' },
+      { id: 'kept', label: 'Orders kept', group: 'Orders', unit: 'count', help: 'Paid for, and not canceled or refunded', sum: 'kept' },
+      { id: 'aov', label: 'Average order value', group: 'Money', unit: 'currency', help: 'Gross order value for each order', sum: 'gross', over: 'rows' },
+      { id: 'items', label: 'Items ordered', group: 'Orders', unit: 'count', help: 'Every item in every order', sum: 'items' },
+      { id: 'itemsPerOrder', label: 'Items per order', group: 'Orders', unit: 'count', help: 'Items ordered for each order', sum: 'items', over: 'rows' },
+      { id: 'customers', label: 'Customers', group: 'Customers', unit: 'count', help: 'Different people who ordered', each: 'customer' },
+      { id: 'ordersPerCustomer', label: 'Orders per customer', group: 'Customers', unit: 'count', help: 'How often each of them ordered', sum: 'rows', overEach: 'customer', where: 'customer' },
+      { id: 'refundRate', label: 'Refund rate', group: 'Orders', unit: 'percent', help: 'Orders refunded in full or in part', sum: 'refunded', over: 'rows', lowerIsBetter: true },
     ],
     fields: [
       ...SOLD_FIELDS,
-      { id: 'city', label: 'City' },
-      { id: 'weekday', label: 'Day of the week', order: WEEKDAYS },
-      { id: 'status', label: 'Order status' },
-      { id: 'payment', label: 'Payment status' },
-      { id: 'method', label: 'Payment method' },
-      { id: 'fulfillment', label: 'Fulfillment status' },
-      { id: 'gross', label: 'Order value', number: 'currency' },
-      { id: 'items', label: 'Items in the order', number: 'count' },
+      { id: 'city', label: 'City', group: 'Who bought' },
+      { id: 'weekday', label: 'Day of the week', group: 'The order', order: WEEKDAYS },
+      { id: 'status', label: 'Order status', group: 'The order' },
+      { id: 'payment', label: 'Payment status', group: 'The order' },
+      { id: 'method', label: 'Payment method', group: 'The order' },
+      { id: 'fulfillment', label: 'Fulfillment status', group: 'The order' },
+      { id: 'gross', label: 'Order value', group: 'The order', number: 'currency' },
+      { id: 'items', label: 'Items in the order', group: 'The order', number: 'count' },
     ],
   },
   products: {
@@ -109,19 +116,20 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
     icon: 'package',
     dataSource: 'commerce',
     report: 'Products',
+    amount: 'units',
     measures: [
       { id: 'revenue', label: 'Product revenue', unit: 'currency', help: 'After refunds and sales tax, without delivery', sum: 'revenue' },
-      { id: 'units', label: 'Units sold', unit: 'count', sum: 'units' },
+      { id: 'units', label: 'Units sold', unit: 'count', help: 'How many were sold', sum: 'units' },
       { id: 'profit', label: 'Gross profit', unit: 'currency', help: 'Product revenue less cost of goods', sum: 'profit' },
       { id: 'margin', label: 'Gross margin', unit: 'percent', help: 'Gross profit as a share of product revenue', sum: 'profit', over: 'revenue' },
       { id: 'cost', label: 'Cost of goods', unit: 'currency', help: 'Estimated where a product has no cost price', sum: 'cost', lowerIsBetter: true },
-      { id: 'orders', label: 'Orders with the product', unit: 'count', each: 'order' },
+      { id: 'orders', label: 'Orders with the product', unit: 'count', help: 'Orders it was in at least once', each: 'order' },
     ],
     fields: [
-      { id: 'product', label: 'Product', long: true },
-      { id: 'category', label: 'Category' },
-      { id: 'brand', label: 'Brand' },
-      { id: 'sku', label: 'SKU' },
+      { id: 'product', label: 'Product', group: 'The product', long: true },
+      { id: 'category', label: 'Category', group: 'The product' },
+      { id: 'brand', label: 'Brand', group: 'The product' },
+      { id: 'sku', label: 'SKU', group: 'The product' },
       ...SOLD_FIELDS,
     ],
   },
@@ -131,11 +139,12 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
     icon: 'undo-2',
     dataSource: 'commerce',
     report: 'RefundsReport',
+    amount: 'refunds',
     measures: [
-      { id: 'amount', label: 'Amount refunded', unit: 'currency', sum: 'amount', lowerIsBetter: true },
-      { id: 'refunds', label: 'Refunds', unit: 'count', sum: 'rows', lowerIsBetter: true },
-      { id: 'average', label: 'Average refund', unit: 'currency', sum: 'amount', over: 'rows', lowerIsBetter: true },
-      { id: 'units', label: 'Items brought back', unit: 'count', sum: 'units', lowerIsBetter: true },
+      { id: 'amount', label: 'Amount refunded', unit: 'currency', help: 'Money given back', sum: 'amount', lowerIsBetter: true },
+      { id: 'refunds', label: 'Refunds', unit: 'count', help: 'Every refund given', sum: 'rows', lowerIsBetter: true },
+      { id: 'average', label: 'Average refund', unit: 'currency', help: 'Amount refunded for each refund', sum: 'amount', over: 'rows', lowerIsBetter: true },
+      { id: 'units', label: 'Items brought back', unit: 'count', help: 'Units returned with a refund', sum: 'units', lowerIsBetter: true },
     ],
     fields: [
       { id: 'reason', label: 'Reason' },
@@ -151,12 +160,13 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
     icon: 'users',
     dataSource: 'contacts',
     report: 'AllContacts',
+    amount: 'total',
     measures: [
       { id: 'total', label: 'Contacts', unit: 'count', help: 'Everyone so far, at the end of the period', sum: 'rows', toDate: true },
       { id: 'joined', label: 'New contacts', unit: 'count', help: 'Who joined in the period', sum: 'rows' },
-      { id: 'subscribedShare', label: 'Subscribed share', unit: 'percent', sum: 'subscribed', over: 'rows', toDate: true },
+      { id: 'subscribedShare', label: 'Subscribed share', unit: 'percent', help: 'Of everyone so far, who can be emailed', sum: 'subscribed', over: 'rows', toDate: true },
       { id: 'lifetimeValue', label: 'Customer lifetime value', unit: 'currency', help: 'Spent to date, for each contact who has bought', sum: 'spent', over: 'rows', where: 'orders', toDate: true },
-      { id: 'lifetimeOrders', label: 'Lifetime orders per customer', unit: 'count', sum: 'orders', over: 'rows', where: 'orders', toDate: true },
+      { id: 'lifetimeOrders', label: 'Lifetime orders per customer', unit: 'count', help: 'Orders to date, for each contact who has bought', sum: 'orders', over: 'rows', where: 'orders', toDate: true },
     ],
     fields: [
       { id: 'status', label: 'Status' },
@@ -175,16 +185,17 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
     icon: 'mail',
     dataSource: 'marketing',
     report: 'CampaignReports',
+    amount: 'campaigns',
     measures: [
-      { id: 'sent', label: 'Emails sent', unit: 'count', sum: 'sent' },
-      { id: 'delivered', label: 'Emails delivered', unit: 'count', sum: 'delivered' },
-      { id: 'opens', label: 'Opens', unit: 'count', sum: 'opens' },
-      { id: 'clicks', label: 'Clicks', unit: 'count', sum: 'clicks' },
-      { id: 'openRate', label: 'Open rate', unit: 'percent', help: 'Average of the campaigns', sum: 'openShare', over: 'rows', where: 'sentAll' },
-      { id: 'clickRate', label: 'Click rate', unit: 'percent', help: 'Average of the campaigns', sum: 'clickShare', over: 'rows', where: 'sentAll' },
-      { id: 'unsubscribes', label: 'Unsubscribes', unit: 'count', sum: 'unsubscribes', lowerIsBetter: true },
-      { id: 'revenue', label: 'Campaign revenue', unit: 'currency', sum: 'revenue' },
-      { id: 'campaigns', label: 'Campaigns sent', unit: 'count', sum: 'rows' },
+      { id: 'sent', label: 'Emails sent', group: 'Sent', unit: 'count', help: 'One for each person on the lists', sum: 'sent' },
+      { id: 'delivered', label: 'Emails delivered', group: 'Sent', unit: 'count', help: 'Sent, and not bounced', sum: 'delivered' },
+      { id: 'opens', label: 'Opens', group: 'What came of them', unit: 'count', help: 'Emails that were opened', sum: 'opens' },
+      { id: 'clicks', label: 'Clicks', group: 'What came of them', unit: 'count', help: 'Clicks on a link in the emails', sum: 'clicks' },
+      { id: 'openRate', label: 'Open rate', group: 'What came of them', unit: 'percent', help: 'Average of the campaigns', sum: 'openShare', over: 'rows', where: 'sentAll' },
+      { id: 'clickRate', label: 'Click rate', group: 'What came of them', unit: 'percent', help: 'Average of the campaigns', sum: 'clickShare', over: 'rows', where: 'sentAll' },
+      { id: 'unsubscribes', label: 'Unsubscribes', group: 'What came of them', unit: 'count', help: 'Contacts who asked for no more emails', sum: 'unsubscribes', lowerIsBetter: true },
+      { id: 'revenue', label: 'Campaign revenue', group: 'What came of them', unit: 'currency', help: 'Orders that came from the emails', sum: 'revenue' },
+      { id: 'campaigns', label: 'Campaigns sent', group: 'Sent', unit: 'count', help: 'How many went out', sum: 'rows' },
     ],
     fields: [
       { id: 'campaign', label: 'Campaign', long: true },
@@ -200,6 +211,7 @@ export const BUILDER_SOURCES: Record<BuilderSource, BuilderSourceDef> = {
     icon: 'headset',
     dataSource: 'service',
     report: 'Tickets',
+    amount: 'tickets',
     measures: [
       { id: 'tickets', label: 'Tickets', unit: 'count', help: 'Created in the period', sum: 'rows' },
       { id: 'closedShare', label: 'Closed share', unit: 'percent', help: 'Of the tickets created in the period', sum: 'closed', over: 'rows' },
@@ -425,6 +437,13 @@ export function filterPhrase(source: BuilderSource, filter: BuilderFilter): stri
   const { values } = filter
   const shown = values.length > 2 ? `${values[0]} or ${values.length - 1} more` : joined(values, 'or')
   return `${label} is ${filter.op === 'not' ? 'not ' : ''}${shown || '…'}`
+}
+
+/** What a field holds, in a few words beside its name: "Online Store +7", "New, Returning", "Monday to Sunday". */
+export function peekOf(values: readonly string[], ordered = false): string {
+  const both = values.join(', ')
+  if (values.length < 2 || (values.length === 2 && both.length <= 16)) return both
+  return ordered ? `${values[0]} to ${values[values.length - 1]}` : `${values[0]} +${values.length - 1}`
 }
 
 /** A period as the sentence says it: "for the" "last 30 days", "for" "today". Dates and names keep their capitals. */
