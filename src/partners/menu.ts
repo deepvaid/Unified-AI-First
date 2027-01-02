@@ -92,6 +92,7 @@ export const adminMenu = (waiting: Record<string, number>): SidebarMenu => {
       page('Themes', 'palette', '/themes', waiting.themes),
       page('Agency partners', 'store', '/profiles', waiting.profiles),
       page('Submissions', 'handshake', '/submissions', waiting.submissions),
+      page('Approvals', 'check-check', '/approvals', waiting.approvals),
       page('App billing', 'receipt', '/billing'),
       page('Sandbox accounts', 'flask-conical', '/accounts'),
     ],

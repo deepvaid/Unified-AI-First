@@ -17,10 +17,12 @@ import PartnerMark from '@/components/partners/PartnerMark.vue'
 import { useNewForm } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
-import type { AppStatus, PartnerApp } from '@/partners/apps'
+import type { PartnerApp } from '@/partners/apps'
 import { APP_CATEGORIES, SUMMARY_MAX, installsText, storesAt } from '@/partners/apps'
+import { withMaropost } from '@/partners/maropost'
 import { ratesNote } from '@/partners/rates'
 import { ratingOf } from '@/partners/model'
+import { shownStatus } from '@/partners/suspension'
 import { appNext } from '@/partners/tasks'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -31,13 +33,13 @@ const router = useRouter()
 const toast = useToast()
 const portal = usePartnerPortal()
 
-const GROUPS: { key: string; label: string; statuses?: AppStatus[] }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'yours', label: 'With you', statuses: ['Draft', 'Changes requested', 'Approved'] },
-  { key: 'maropost', label: 'With Maropost', statuses: ['Submitted', 'In review'] },
-  { key: 'live', label: 'Live', statuses: ['Live'] },
+const GROUPS: { key: string; label: string; holds: (app: PartnerApp) => boolean }[] = [
+  { key: 'all', label: 'All', holds: () => true },
+  { key: 'yours', label: 'With you', holds: (app) => app.status !== 'Live' && !withMaropost(app) },
+  { key: 'maropost', label: 'With Maropost', holds: withMaropost },
+  { key: 'live', label: 'Live', holds: (app) => app.status === 'Live' },
 ]
-const inGroup = (app: PartnerApp, key: string) => GROUPS.find((group) => group.key === key)?.statuses?.includes(app.status) ?? true
+const inGroup = (app: PartnerApp, key: string) => GROUPS.find((group) => group.key === key)!.holds(app)
 const tab = ref('all')
 const tabs = computed(() => GROUPS.map(({ key, label }) => ({ key, label, count: portal.apps.filter((app) => inGroup(app, key)).length })))
 
@@ -47,11 +49,11 @@ const rows = computed(() => portal.apps.filter((app) => inGroup(app, tab.value))
   app,
   name: app.name,
   category: app.category,
-  status: app.status,
+  status: shownStatus(app.status, !!portal.suspended),
   stores: storesAt(app),
   rating: ratingOf(app.reviews)?.average ?? 0,
   revenue: revenue.value.get(app.id) ?? 0,
-  next: appNext(app),
+  next: appNext(app, !!portal.suspended),
 })))
 type Row = (typeof rows.value)[number]
 
@@ -181,7 +183,7 @@ function deleteDraft() {
         </template>
       </v-data-table>
     </v-card>
-    <p v-if="revenue.size" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'apps') }}</p>
+    <p v-if="revenue.size" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, portal.ownTerms, 'apps') }}</p>
 
     <PartnerFormDrawer v-model="adding" :typed="typed" title="Add app" subtitle="You can change all of this later">
       <MpFormGrid>

@@ -622,7 +622,7 @@ const routes: RouteRecordRaw[] = [
       { path: ':rest(.*)*', redirect: ({ params: { today } }) => ({ name: 'PartnerHome', params: { today } }) },
     ],
   },
-  // Maropost's side of it: what waits, partners and who applied, apps, themes, agency partners, submissions and billing.
+  // Maropost's side of it: what waits, partners and who applied, apps, themes, agency partners, submissions, what takes two people and billing.
   {
     path: '/partner-admin',
     component: () => import('@/views/PartnerAdmin/AdminLayout.vue'),
@@ -637,6 +637,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'profiles/:companyId', name: 'PartnerAdminProfile', component: () => import('@/views/PartnerAdmin/AdminProfileReview.vue') },
       { path: 'submissions', name: 'PartnerAdminSubmissions', component: () => import('@/views/PartnerAdmin/AdminSubmissions.vue') },
       { path: 'partners', name: 'PartnerAdminPartners', component: () => import('@/views/PartnerAdmin/AdminPartners.vue') },
+      { path: 'partners/:companyId', name: 'PartnerAdminPartner', component: () => import('@/views/PartnerAdmin/AdminPartner.vue') },
+      { path: 'approvals', name: 'PartnerAdminApprovals', component: () => import('@/views/PartnerAdmin/AdminApprovals.vue') },
       { path: 'billing', name: 'PartnerAdminBilling', component: () => import('@/views/PartnerAdmin/AdminBilling.vue') },
       { path: ':rest(.*)*', redirect: '/partner-admin' },
     ],

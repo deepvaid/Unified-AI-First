@@ -4,6 +4,8 @@ import type { AccountForm, SandboxAccount } from '@/partners/accounts'
 import { accountReady, cancelTransfer, newAccount, retryAccount, sendAgain, startTransfer } from '@/partners/accounts'
 import type { PortalPlace } from '@/partners/activity'
 import { newsOf } from '@/partners/activity'
+import type { Approval } from '@/partners/approvals'
+import { openFor, tellFixed as toldFixed, termsTopic } from '@/partners/approvals'
 import type { AppListing, PartnerApp } from '@/partners/apps'
 import { accessLocked, appNameProblem, listingLocked, newApp, nextAppId, publishApp, submitApp, withdrawApp } from '@/partners/apps'
 import { earnedThisYear, nextPayout, statementsFor } from '@/partners/earnings'
@@ -13,11 +15,11 @@ import { slugOf, withReply } from '@/partners/model'
 import { agreementSigned } from '@/partners/office'
 import type { AgencyProfile, ProfileFields } from '@/partners/profile'
 import { newProfile, saveProfile, submitProfile, withdrawProfile } from '@/partners/profile'
-import { termsOf } from '@/partners/rates'
 import type { ReferralForm } from '@/partners/referrals'
 import { activeCustomers, newReferral, nextReferralId } from '@/partners/referrals'
 import type { CompanyRecord } from '@/partners/seedKit'
 import { PARTNER_COMPANIES } from '@/partners/seeds'
+import { tellPartnerFixed } from '@/partners/suspension'
 import { firstSteps, partnerTasks } from '@/partners/tasks'
 import type { PartnerTheme, ThemeForm } from '@/partners/themes'
 import { newTheme, publishTheme, sendVersion, unpublishTheme, withdrawVersion } from '@/partners/themes'
@@ -41,16 +43,23 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const apps = computed(() => record.value.apps)
   const profile = computed(() => record.value.profile)
   const referrals = computed(() => record.value.referrals)
-  /** What it earns, by its tier. */
-  const terms = computed(() => termsOf(company.value))
+  /** What it earns now, by its tier or by terms of its own. */
+  const terms = computed(() => network.termsIn(company.value.id)(today().slice(0, 7)))
+  const ownTerms = computed(() => network.ownIn(company.value.id))
   const customers = computed(() => activeCustomers(record.value))
   const statements = computed(() => statementsFor(record.value, now, network.termsIn(company.value.id)))
   const payout = computed(() => nextPayout(statements.value))
   const thisYear = computed(() => earnedThisYear(statements.value, now))
   /** Only what today's portal has: the new pages, and what they ask for, are left out. The address says which portal it is (PartnerLayout). */
   const todayOnly = ref(false)
-  /** Nothing is sent to Maropost before a first agreement is signed. */
-  const locked = computed(() => !agreementSigned(record.value.agreement))
+  /** Why Maropost suspended it, while it is. */
+  const suspended = computed(() => record.value.suspended)
+  /** Nothing is sent to Maropost before a first agreement is signed, nor while it is suspended. */
+  const locked = computed(() => !!suspended.value || !agreementSigned(record.value.agreement))
+  /** The same where a form says what is left; '' while it can be sent. */
+  const sendNote = computed(() => (suspended.value ? 'You can send it once you are active again.' : locked.value ? 'Sign the partner agreement, then you can send it.' : ''))
+  /** What it would like its terms to be, until Maropost's answer is read. */
+  const wish = computed(() => record.value.wish)
   /** How far the next tier is, for each kind of partner this one is; none at the top. */
   const tierPaths = computed(() => { const next = tierAbove(company.value.tier); return next ? pathsTo(next, company.value, record.value) : [] })
   const tierStanding = computed(() => standing(company.value, record.value))
@@ -59,7 +68,8 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   /** What has to be added before Maropost can pay. */
   const payoutHeld = computed(() => tasks.value.find((task) => task.id === 'payouts'))
   const steps = computed(() => firstSteps(company.value, record.value).filter(inView))
-  const activity = computed(() => network.activityAt(company.value.id).filter(inView))
+  /** Today's portal cannot ask for other terms, so it does not speak of that. */
+  const activity = computed(() => network.activityAt(company.value.id).filter((one) => inView(one) && !(todayOnly.value && one.id.startsWith('wish-'))))
   /** The bell: what somebody else did. */
   const news = computed(() => newsOf(activity.value, network.book.read?.[company.value.id] ?? [], today()))
   /** One of them was read, or all. */
@@ -68,7 +78,9 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
     network.book = { ...network.book, read: { ...network.book.read, [company.value.id]: read } }
   }
 
+  /** Only one that is in: an ID kept for nobody would make the whole book unfit. */
   function openCompany(id: string) {
+    if (!companies.value.some((one) => one.id === id)) return
     companyId.value = id
     writeStored(COMPANY_KEY, id, 'sessionStorage')
     network.book = { ...network.book, companyId: id }
@@ -103,6 +115,29 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const setRequestDone = (id: string, requestId: string, done: boolean) =>
     changeApp(id, (app) => ({ ...app, requests: app.requests.map((request) => (request.id === requestId ? { ...request, done } : request)) }))
   const replaceSandboxKey = (id: string) => changeApp(id, (app) => ({ ...app, keyVersion: app.keyVersion + 1 }))
+  /** The partner fixed what its app was frozen for. */
+  const tellFixed = (id: string, note: string) => changeApp(id, (app) => toldFixed(app, note, today()))
+  /** The partner fixed what it was suspended for. */
+  const sayFixed = (note: string) => change(tellPartnerFixed(record.value, note, today()))
+  const askForTerms = (text: string) => { if (text.trim()) change({ wish: { on: today(), text: text.trim() } }) }
+  /** Maropost's no was read. */
+  const closeAnswer = () => change({ wish: undefined })
+  /** It no longer asks for other terms, and a request that came of it goes too. Gives back how to undo that. */
+  function takeWishBack(): () => void {
+    // Somebody may have switched partner by the time it is undone.
+    const { id } = company.value
+    const { wish } = record.value
+    const request = network.approvals.find((one) => one.what === 'terms' && one.companyId === id && !one.answer && one.wish)
+    const put = (to: Approval) => network.setApprovals(network.approvals.map((one) => (one.id === to.id ? to : one)))
+    change({ wish: undefined })
+    if (request) put({ ...request, answer: { as: 'Withdrawn', by: 'partner', on: today(), note: '' } })
+    // Not where it asked for something else since.
+    return () => {
+      if (network.recordOf(id).wish) return
+      network.change(id, { wish })
+      if (request && !openFor(network.approvals, termsTopic(id))) put(request)
+    }
+  }
   const replyOnApp = (id: string, reviewId: string, text: string) => changeApp(id, (app) => ({ ...app, reviews: withReply(app.reviews, reviewId, text, today()) }))
 
   const changeProfile = (to: (profile: AgencyProfile) => AgencyProfile) => change({ profile: to(profile.value ?? newProfile()) })
@@ -154,10 +189,10 @@ export const usePartnerPortal = defineStore('partnerPortal', () => {
   const removeCampaign = (name: string) => change({ campaigns: record.value.campaigns.filter((one) => one.name !== name) })
 
   return {
-    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, locked,
+    companies, company, apps, profile, referrals, customers, terms, statements, payout, payoutHeld, thisYear, tierPaths, tierStanding, tasks, steps, activity, news, readNews, todayOnly, suspended, locked, sendNote, sayFixed, ownTerms, wish, askForTerms, takeWishBack, closeAnswer,
     themes, themeById, addTheme, addThemeVersion, takeBackTheme, putThemeUp, takeThemeDown,
     accounts, accountNames, addAccount, finishAccount, tryAccountAgain, handOver, inviteMerchantAgain, stopHandOver, code, campaigns, addCampaign, removeCampaign,
-    openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, replaceSandboxKey, replyOnApp,
+    openCompany, restore, appById, nameProblem, addApp, deleteDraft, saveListing, sendApp, takeBackApp, goLive, setRequestDone, tellFixed, replaceSandboxKey, replyOnApp,
     saveFields, sendProfile, takeBackProfile, replyOnProfile, refer,
   }
 })

@@ -3,6 +3,7 @@
 // The stage and its day are shown, never the deal's notes or price.
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useMaySend } from './useMaySend'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
@@ -26,6 +27,7 @@ import { MAROPOST_PRODUCTS } from '@/partners/profile'
 import type { Referral, ReferralForm } from '@/partners/referrals'
 import { LINK, blankReferral, isCustomer, isOpen, referralProblems, stageDate } from '@/partners/referrals'
 import { referralSteps } from '@/partners/steps'
+import { LINK_WHILE_SUSPENDED } from '@/partners/suspension'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
@@ -36,6 +38,7 @@ import { matchingRows } from '@/utils/matchingCount'
 const toast = useToast()
 const router = useRouter()
 const portal = usePartnerPortal()
+const maySend = useMaySend()
 const { today } = usePartnerNetwork()
 
 const GROUPS: { key: string; label: string; holds: (referral: Referral) => boolean }[] = [
@@ -108,7 +111,7 @@ function openForm() {
 useNewForm(() => { if (!portal.locked) openForm() })
 function send() {
   tried.value = true
-  if (Object.keys(problems.value).length) return
+  if (Object.keys(problems.value).length || !maySend()) return
   tried.value = false
   const referral = portal.refer(form.value)
   adding.value = false
@@ -126,8 +129,12 @@ function send() {
       </template>
     </MpPageHeader>
 
-    <div v-if="!portal.locked" class="pp-two">
-      <PartnerReferralLinks :code="portal.code" :campaigns="portal.campaigns" :earns="portal.todayOnly ? undefined : earns" @add="portal.addCampaign" @remove="portal.removeCampaign" />
+    <div v-if="!portal.locked || portal.suspended || portal.referrals.length" class="pp-two">
+      <v-card v-if="portal.suspended" flat border rounded="lg" class="mp-card-inset">
+        <h2 class="mp-section-title mb-1">Your referral link</h2>
+        <p class="text-body-2 mb-0">{{ LINK_WHILE_SUSPENDED }}</p>
+      </v-card>
+      <PartnerReferralLinks v-else-if="!portal.locked" :code="portal.code" :campaigns="portal.campaigns" :earns="portal.todayOnly ? undefined : earns" @add="portal.addCampaign" @remove="portal.removeCampaign" />
       <MpWidgetCard v-if="portal.referrals.length" title="How far they get" :subtitle="lost ? `${lost} did not go ahead` : undefined">
         <PartnerFunnel :steps="referralFunnel(portal.referrals)" first="All you sent" />
       </MpWidgetCard>
@@ -172,7 +179,7 @@ function send() {
         </template>
       </v-data-table>
     </v-card>
-    <p v-if="portal.referrals.length && !portal.todayOnly" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'customers') }}</p>
+    <p v-if="portal.referrals.length && !portal.todayOnly" class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, portal.ownTerms, 'customers') }}</p>
 
     <MpDrawerWrapper v-model="drawer" :title="shownOne?.company ?? ''" :subtitle="shownOne ? `${shownOne.id} · ${shownOne.website}` : ''">
       <template v-if="shownOne">

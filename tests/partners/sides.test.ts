@@ -11,7 +11,7 @@ import { commissionOf, statementsFor, sumOf } from '../../src/partners/earnings.
 import { termsOf } from '../../src/partners/rates.ts'
 import {
   approveApp, approveProfile, approvedByAgent, askForChanges, askProfileChanges, canApprove, changedParts, checkState, daysBetween, daysText, daysToWin, moveReferral, personChecks,
-  pipeline, profileChanges, profileQueue, referralFunnel, rejectProfile, reviewFigures, sentOn, setHidden, setSeen, startTesting, suggestedRequests, waitsOf,
+  pipeline, profileChanges, profileQueue, referralFunnel, rejectProfile, reviewFigures, sentOn, setHidden, setSeen, startTesting, suggestedRequests, waitsOf, withMaropost,
 } from '../../src/partners/maropost.ts'
 import { ratingOf, slugOf } from '../../src/partners/model.ts'
 import { inDirectory, lastAnswer, profileState, saveProfile, submitProfile, withdrawProfile } from '../../src/partners/profile.ts'
@@ -84,9 +84,9 @@ test('installing and removing an app moves the store count and the bill', () => 
 test('the bill is the plans of the installed apps', () => {
   const installs = startingInstalls(TODAY)
   const apps = made.map((one) => one.app)
-  assert.equal(monthlyCharge(apps, installs), 24)
+  assert.equal(monthlyCharge(apps, installs), 33)
   for (const [id, install] of Object.entries(installs)) assert.ok(planOf(apps.find((one) => one.id === id)!, install), id)
-  assert.equal(monthlyCharge(apps, { ...installs, 1042: { planId: 'growth', since: DAY } }), 73)
+  assert.equal(monthlyCharge(apps, { ...installs, 1042: { planId: 'growth', since: DAY } }), 82)
 })
 
 test('a store writes one review, which can be changed, and a changed one waits for a new reply', () => {
@@ -248,17 +248,17 @@ test('asking for changes needs something to ask, and clears what a person had ti
 
 test('the pipeline holds every app but drafts, the longest waiting first', () => {
   const stages = pipeline(made, DAY)
-  assert.deepEqual(stages.map((stage) => stage.status), ['Submitted', 'In review', 'Changes requested', 'Approved', 'Live'])
+  assert.deepEqual(stages.map((stage) => stage.status), ['Submitted', 'In review', 'Changes requested', 'Approved', 'Frozen', 'Live'])
   assert.equal(stages.reduce((total, stage) => total + stage.cards.length, 0), made.filter((one) => one.app.status !== 'Draft').length)
   for (const stage of stages) {
     const days = stage.cards.map((card) => card.days)
     assert.deepEqual(days, [...days].sort((a, b) => (stage.status === 'Live' ? a - b : b - a)), stage.status)
   }
-  const { withUs, longest, daysToApprove } = reviewFigures(made, DAY)
+  const { withUs, longest, daysToApprove } = reviewFigures(made, made.filter(({ app }) => withMaropost(app)), DAY)
   assert.equal(withUs, 4)
   assert.equal(longest, 8, 'counted from the day it was sent, not from its last step')
   assert.ok(daysToApprove! > 0)
-  assert.equal(reviewFigures([], DAY).daysToApprove, null)
+  assert.equal(reviewFigures([], [], DAY).daysToApprove, null)
   assert.equal(daysBetween('2026-10-20', '2026-11-05'), 16, 'over a change of the clocks')
 })
 

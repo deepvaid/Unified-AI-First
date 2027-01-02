@@ -3,17 +3,19 @@
 // changes or says no; the partner chooses when an approved one goes into the theme store.
 import { computed, ref, watch } from 'vue'
 import { fileSizeLabel } from '@/b2b/applications'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import PartnerFormDrawer from '@/components/partners/PartnerFormDrawer.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import { useOpenRecord } from '@/composables/useOpenRecord'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
 import { themeSteps } from '@/partners/steps'
+import type { PartnerCompany } from '@/partners/model'
+import { shownStatus } from '@/partners/suspension'
 import type { PartnerTheme } from '@/partners/themes'
 import { newest } from '@/partners/themes'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
@@ -24,17 +26,18 @@ const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
 
-/** One with a newer version on its way is in the store too. */
-const GROUPS: { key: string; label: string; holds: (theme: PartnerTheme) => boolean }[] = [
+interface Entry { theme: PartnerTheme; company: PartnerCompany }
+/** One with a newer version on its way is in the store too, but nothing of a suspended partner is. */
+const GROUPS: { key: string; label: string; holds: (entry: Entry) => boolean }[] = [
   { key: 'all', label: 'All', holds: () => true },
-  { key: 'waiting', label: 'Waiting for us', holds: ({ status }) => status === 'Submitted' || status === 'In review' },
-  { key: 'partner', label: 'With the partner', holds: ({ status }) => ['Changes requested', 'Approved', 'Unpublished', 'Rejected'].includes(status) },
-  { key: 'store', label: 'In the theme store', holds: ({ live }) => !!live },
+  { key: 'waiting', label: 'Waiting for us', holds: ({ theme: { status } }) => status === 'Submitted' || status === 'In review' },
+  { key: 'partner', label: 'With the partner', holds: ({ theme: { status }, company }) => ['Changes requested', 'Approved', 'Unpublished', 'Rejected'].includes(status) || (status === 'Published' && !!company.suspended) },
+  { key: 'store', label: 'In the theme store', holds: ({ theme, company }) => !!theme.live && !company.suspended },
 ]
 const tab = ref('all')
-const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: admin.themeQueue.filter(({ theme }) => holds(theme)).length })))
-const rows = computed(() => admin.themeQueue.filter(({ theme }) => GROUPS.find((group) => group.key === tab.value)!.holds(theme))
-  .map(({ theme, company }) => ({ id: theme.id, theme, name: theme.name, partner: company.name, version: newest(theme).version, status: theme.status, sent: newest(theme).sent })))
+const tabs = computed(() => GROUPS.map(({ key, label, holds }) => ({ key, label, count: admin.themeQueue.filter(holds).length })))
+const rows = computed(() => admin.themeQueue.filter(GROUPS.find((group) => group.key === tab.value)!.holds)
+  .map(({ theme, company }) => ({ id: theme.id, theme, name: theme.name, partner: company.name, version: newest(theme).version, status: shownStatus(theme.status, company.suspended), sent: newest(theme).sent })))
 type Row = (typeof rows.value)[number]
 const HEADERS = [
   { title: 'Theme', key: 'name', sortable: false, minWidth: '220px' },
@@ -51,7 +54,7 @@ const { record: opened, shown: one, drawer, open } = useOpenRecord((id) => netwo
 /** Sending it back or saying no asks for the reason first. */
 const answer = ref<'Changes requested' | 'Rejected' | null>(null)
 const note = ref('')
-watch(() => [opened.value?.theme.id, opened.value?.theme.status], () => {
+watch([() => opened.value?.theme.id, () => opened.value?.theme.status], () => {
   answer.value = null
   note.value = ''
 })
@@ -96,17 +99,17 @@ function sendBack() {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :guarded="!!note.trim()" :title="one ? `${one.theme.name} ${newest(one.theme).version}` : ''" :subtitle="one ? `By ${one.company.name} · ${one.theme.industry}` : ''">
+    <PartnerFormDrawer v-model="drawer" :typed="!!answer && !!note.trim()" :title="one ? `${one.theme.name} ${newest(one.theme).version}` : ''" :subtitle="one ? `By ${one.company.name} · ${one.theme.industry}` : ''">
       <template v-if="one">
         <img :src="pictureSrc(one.theme.picture, one.theme.look.hue)" :alt="`${one.theme.name}, the home page`" class="theme-picture">
         <dl class="mp-label-value">
           <div><dt>What is new</dt><dd>{{ newest(one.theme).notes }}</dd></div>
           <div><dt>File</dt><dd>{{ newest(one.theme).file.name }}, {{ fileSizeLabel(newest(one.theme).file.size) }}</dd></div>
-          <div><dt>In the theme store now</dt><dd>{{ one.theme.live ? `Version ${one.theme.live}, in ${one.theme.stores} ${one.theme.stores === 1 ? 'store' : 'stores'}` : 'Not yet' }}</dd></div>
+          <div><dt>In the theme store now</dt><dd>{{ one.theme.live && one.company.suspended ? 'Not while its partner is suspended' : one.theme.live ? `Version ${one.theme.live}, in ${one.theme.stores} ${one.theme.stores === 1 ? 'store' : 'stores'}` : 'Not yet' }}</dd></div>
           <div v-if="one.theme.note"><dt>{{ one.theme.status === 'Rejected' ? 'Why we said no' : 'What we asked for' }}</dt><dd>{{ one.theme.note }}</dd></div>
         </dl>
         <v-divider />
-        <PartnerSteps :steps="themeSteps(one.theme, calendarDay, 'maropost')" />
+        <PartnerSteps :steps="themeSteps(one.theme, calendarDay, 'maropost', one.company.suspended)" />
         <v-textarea v-if="answer" v-model="note" :label="answer === 'Rejected' ? 'Why? *' : 'What should change? *'" rows="3" auto-grow autofocus placeholder="The menu cannot be opened with the keyboard" hint="The partner reads this" persistent-hint />
       </template>
       <template v-if="opened && (opened.theme.status === 'Submitted' || opened.theme.status === 'In review')" #footer>
@@ -121,7 +124,7 @@ function sendBack() {
           <v-btn color="primary" variant="flat" prepend-icon="check" class="text-none" @click="approve">Approve</v-btn>
         </template>
       </template>
-    </MpDrawerWrapper>
+    </PartnerFormDrawer>
   </div>
 </template>
 

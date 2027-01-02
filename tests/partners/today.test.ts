@@ -27,6 +27,7 @@ import {
   approveTheme, blankTheme, canSendVersion, isAfter, newTheme, newest, nextVersion, publishTheme, sendThemeBack, sendVersion, startThemeReview, themeFileProblem, themeProblems, unpublishTheme, withdrawVersion,
 } from '../../src/partners/themes.ts'
 import { localDateKey } from '../../src/utils/localDate.ts'
+import { suspend } from '../../src/partners/suspension.ts'
 
 const TODAY = new Date(2026, 11, 31, 10)
 const DAY = localDateKey(TODAY)
@@ -205,11 +206,13 @@ test('an application names every field it needs, and a business applies once', (
   assert.match(applicationProblems(first!, ['GABLE & MAIN']).business!, /already/)
 })
 
-test('an approved applicant starts at the first tier with its details filled in and an agreement to sign', () => {
+test('an approved applicant starts at the first tier with its details filled in and the agreement it accepted', () => {
   const application = { ...newApplication(seedApplications(TODAY)[2]!, DAY), status: 'Approved' as const }
   assert.deepEqual([applicantCompany(application).tier, applicantCompany(application).look.initials], ['Select', 'TC'])
   const record = applicantRecord(application)
-  assert.deepEqual([record.details.city, record.team[0]!.admin, agreementSigned(record.agreement), record.profile?.status], ['Brisbane QLD 4000', true, false, 'Draft'])
+  assert.deepEqual([record.details.city, record.team[0]!.admin, record.agreement, record.profile?.status], ['Brisbane QLD 4000', true, [{ version: 1, issued: DAY, signedOn: DAY, signedBy: 'Keira Tan' }], 'Draft'])
+  const own = applicantRecord({ ...application, ownTerms: { commission: 0.1, months: null } })
+  assert.deepEqual([agreementSigned(own.agreement), own.agreement[0]!.terms], [false, { commission: 0.1, months: null }], 'terms of its own wait for its yes')
   const book = { ...newBook(), applications: [application], companyId: application.id, changed: { [application.id]: record } }
   assert.equal(isPortalBook(JSON.parse(JSON.stringify(book))), true)
   assert.equal(isPortalBook({ ...book, applications: [{ ...application, status: 'Waiting' }] }), false, 'nobody signs in before they are approved')
@@ -321,7 +324,7 @@ test('the app funnel counts who got at least that far', () => {
   assert.deepEqual(steps.map((step) => step.stage), ['Sent', 'Tested', 'Approved', 'Live'])
   steps.slice(1).forEach((step, index) => assert.equal(step.count <= steps[index]!.count, true, step.stage))
   assert.equal(steps[0]!.count, apps.filter((one) => one.status !== 'Draft').length)
-  assert.equal(steps[3]!.count, apps.filter((one) => one.status === 'Live').length)
+  assert.equal(steps[3]!.count, apps.filter((one) => one.status === 'Live' || one.frozen?.from === 'Live').length)
 })
 
 /* ── Help ── */
@@ -339,6 +342,14 @@ test('help names the record a question is about', () => {
   assert.match(said('Any news on Northgate Cycles?').text, /in talks/)
   assert.match(said('did the merchant take the Juniper Row Florist account?').text, /invitation sent/)
   assert.equal(said('What does Fitline Sizes need?').links[0]!.to.params!.appId, '1046')
+})
+
+test('help says what a frozen app needs, also when the question does not name it', () => {
+  for (const question of ['Why is my app frozen?', 'How do I get my app back in the app store?', 'My app stopped working']) {
+    assert.match(said(question, 'ternbridge').text, /Maropost froze Askwell Chat[\s\S]*What has to change[\s\S]*Fix it, then tell Maropost/, question)
+    assert.doesNotMatch(said(question).text, /froze/, 'none of this partner’s apps is frozen')
+  }
+  assert.equal(said('Can I talk to a person about my frozen app?', 'ternbridge').person, true)
 })
 
 test('help answers from the partner’s own figures', () => {
@@ -370,4 +381,16 @@ test('an applicant never gets the ID of a partner that is there, whose name can 
   const form = { ...blankApplication(), business: ' Quillmark ' }
   assert.equal(newApplication(form, DAY).id, 'quillmark')
   assert.equal(newApplication(form, DAY, ['quillmark', 'quillmark-2']).id, 'quillmark-3')
+})
+
+test('the help chat says no more than the pages do', () => {
+  const tier = (own?: { share: number }) => helpAnswer('What does the next tier give me?', { ...context('quillmark'), own }).text
+  assert.match(tier(), /Your part of app sales: 90%/)
+  assert.doesNotMatch(tier({ share: 0.12 }), /Your part of app sales/, 'no tier changes what it agreed on for itself')
+  const waited = { ...seedRecord('quillmark', TODAY), paused: [{ from: '2000-01-01', until: localDateKey(TODAY) }] }
+  assert.match(helpAnswer('When is my next payout?', { ...context('quillmark'), record: waited, statements: statementsFor(waited, TODAY, () => termsOf(company('quillmark'))) }).text, /for 1\d months/, 'what waited goes out on one day')
+  const away = suspend(seedRecord('quillmark', TODAY), { why: 'It copied orders.', fix: 'Delete them.', stops: true, urgent: false }, localDateKey(TODAY))
+  const asked = (question: string) => helpAnswer(question, { ...context('quillmark'), record: away }).text
+  assert.match(asked('is slotwise live?'), /Slotwise Delivery has stopped for the 159 stores that have it, until you are active again/)
+  assert.match(asked('how many stores have my apps?'), /481 installs in all[\s\S]*Giftwell Notes: 322 stores, stopped/)
 })

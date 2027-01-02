@@ -110,7 +110,9 @@ const toneMap: Record<string, Record<string, Tone>> = {
   },
   // The partner portal (src/partners/): an app's and an agency profile's review, and how far a referral has got.
   partner: {
-    draft: 'neutral', submitted: 'brand', 'in review': 'warning', 'changes requested': 'danger', approved: 'success', live: 'success',
+    draft: 'neutral', submitted: 'brand', 'in review': 'warning', 'changes requested': 'danger', approved: 'success', live: 'success', frozen: 'danger', suspended: 'danger', stopped: 'danger',
+    // What one person at Maropost asked for and a second one decides.
+    'awaiting approval': 'warning', declined: 'neutral', withdrawn: 'neutral',
     'pending approval': 'warning', published: 'success', unpublished: 'neutral', rejected: 'danger',
     'in talks': 'warning', won: 'success', 'not won': 'neutral',
     // Sandbox accounts and handing one over, the team, the agreement, applications.

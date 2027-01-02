@@ -8,13 +8,15 @@ import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import PartnerTierSteps from '@/components/partners/PartnerTierSteps.vue'
 import PartnerTierTable from '@/components/partners/PartnerTierTable.vue'
 import { PARTNER_TIERS } from '@/partners/model'
-import { SAME_FOR_ALL, TIERS_NOTE, TIER_RULE, changesAt, tierAbove, tierTable } from '@/partners/tiers'
+import { SAME_FOR_ALL, TIERS_NOTE, TIER_RULE, changesAt, ownBenefits, tierAbove, tierTable } from '@/partners/tiers'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 
 const portal = usePartnerPortal()
 const company = computed(() => portal.company)
 const next = computed(() => tierAbove(company.value.tier))
-const added = computed(() => (next.value ? changesAt(company.value, next.value) : []))
+/** Its own terms: no tier adds to those. */
+const yours = computed(() => ownBenefits(company.value, portal.ownTerms))
+const added = computed(() => (next.value ? changesAt(company.value, next.value).filter((one) => !(one.title in yours.value)) : []))
 const ready = computed(() => portal.tierPaths.some((path) => path.met))
 </script>
 
@@ -26,7 +28,7 @@ const ready = computed(() => portal.tierPaths.some((path) => path.met))
     <v-card flat border rounded="lg" class="mp-card-inset">
       <PartnerTierSteps :tier="company.tier" />
       <p class="tier-standing">{{ portal.tierStanding }}</p>
-      <p class="text-body-2 text-medium-emphasis mb-0">Maropost sets your tier by hand. {{ TIER_RULE }}</p>
+      <p class="text-body-2 text-medium-emphasis mb-0">Maropost sets your tier by hand. {{ TIER_RULE }}{{ portal.ownTerms ? ' Your own terms stay the same at every tier.' : '' }}</p>
     </v-card>
 
     <div v-if="next" class="pp-two">
@@ -57,7 +59,7 @@ const ready = computed(() => portal.tierPaths.some((path) => path.met))
     </div>
 
     <MpWidgetCard title="All four tiers" :subtitle="next ? undefined : 'You are at the top: you have everything in the last column'">
-      <PartnerTierTable :groups="tierTable(company)" :tier="company.tier" />
+      <PartnerTierTable :groups="tierTable(company)" :tier="company.tier" :yours="yours" />
       <p class="text-body-2 text-medium-emphasis mt-5 mb-0">{{ SAME_FOR_ALL }}</p>
     </MpWidgetCard>
   </div>

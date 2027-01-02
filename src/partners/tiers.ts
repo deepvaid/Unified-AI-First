@@ -9,7 +9,8 @@ import type { PartnerCompany, PartnerTier, PartnerType } from './model.ts'
 import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, ratingOf } from './model.ts'
 import { storesAt } from './apps.ts'
 import { inDirectory } from './profile.ts'
-import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, commissionText, percent } from './rates.ts'
+import type { OwnTerms } from './rates.ts'
+import { ADVISOR_COMMISSION, AGENCY_COMMISSION, APP_SHARE, commissionText, percent, termsOf } from './rates.ts'
 import { activeCustomers } from './referrals.ts'
 import { needsReply } from './tasks.ts'
 import type { CompanyRecord } from './seedKit.ts'
@@ -46,13 +47,16 @@ const inDays = REVIEW_DAYS.map((days) => `${days} days`) as [string, string, str
 /** The same words in all four columns. */
 const everywhere = (value: BenefitValue): TierBenefit['values'] => [value, value, value, value]
 
+const COMMISSION = 'Commission on customers you bring'
+const APP_SALES = 'Your part of app sales'
+
 export const TIER_BENEFITS: BenefitGroup[] = [
   {
     title: 'What you earn',
     rows: [
-      { title: 'Commission on customers you bring', detail: 'Of what each one pays Maropost a month', values: AGENCY_COMMISSION.map(({ rate, months }) => commissionText({ commission: rate, months })) as TierBenefit['values'], types: ['agency'] },
-      { title: 'Commission on customers you bring', detail: 'You choose one when you join', values: everywhere(`$${ADVISOR_COMMISSION.once} once, or ${commissionText({ commission: ADVISOR_COMMISSION.rate, months: ADVISOR_COMMISSION.months })}`), types: ['advisor'], unless: 'agency' },
-      { title: 'Your part of app sales', detail: 'Maropost keeps the rest', values: APP_SHARE.map((share) => percent(1 - share)) as TierBenefit['values'], types: ['app'] },
+      { title: COMMISSION, detail: 'Of what each one pays Maropost a month', values: AGENCY_COMMISSION.map(({ rate, months }) => commissionText({ commission: rate, months })) as TierBenefit['values'], types: ['agency'] },
+      { title: COMMISSION, detail: 'You choose one when you join', values: everywhere(`$${ADVISOR_COMMISSION.once} once, or ${commissionText({ commission: ADVISOR_COMMISSION.rate, months: ADVISOR_COMMISSION.months })}`), types: ['advisor'], unless: 'agency' },
+      { title: APP_SALES, detail: 'Maropost keeps the rest', values: APP_SHARE.map((share) => percent(1 - share)) as TierBenefit['values'], types: ['app'] },
     ],
   },
   {
@@ -87,6 +91,12 @@ const isFor = (row: TierBenefit, company: PartnerCompany): boolean => (!row.type
 /** The benefits that concern this partner's kinds. */
 export const benefitsFor = (company: PartnerCompany, groups = TIER_BENEFITS): BenefitGroup[] =>
   groups.map((group) => ({ ...group, rows: group.rows.filter((row) => isFor(row, company)) })).filter((group) => group.rows.length)
+
+/** What a partner agreed on for itself, by the title of the row it takes the place of: no tier changes that. */
+export const ownBenefits = (company: PartnerCompany, own?: OwnTerms | null): Record<string, string> => ({
+  ...(own?.commission !== undefined && { [COMMISSION]: `${commissionText(termsOf(company, own))}, at every tier` }),
+  ...(own?.share !== undefined && { [APP_SALES]: `${percent(1 - own.share)}, at every tier` }),
+})
 
 export const tierAbove = (tier: PartnerTier): PartnerTier | undefined => PARTNER_TIERS[PARTNER_TIERS.indexOf(tier) + 1]
 
@@ -222,6 +232,18 @@ export function standing(company: PartnerCompany, record: CompanyRecord): string
   if (!next) return 'This is the highest tier.'
   const gaps = missingOf(pathsTo(next, company, record)[0]!).map((mark) => mark.gap)
   return gaps.length ? `For ${next} you still need ${gaps.length > 1 ? `${gaps.slice(0, -1).join(', ')} and ${gaps[gaps.length - 1]}` : gaps[0]}.` : `You have what ${next} takes. The partner team decides when it looks next.`
+}
+/** What a partner is still missing for a tier, as Maropost says it: "1 more customer"; '' when it has all of it. */
+export function missingFor(tier: PartnerTier, company: PartnerCompany, record: CompanyRecord): string {
+  const gaps = tier === 'Select' ? [] : missingOf(pathsTo(tier, company, record)[0]!).map((mark) => mark.gap.replace('your', 'its').replace(/^to answer (.*)$/, '$1 answered'))
+  return gaps.length > 1 ? `${gaps.slice(0, -1).join(', ')} and ${gaps[gaps.length - 1]}` : gaps[0] ?? ''
+}
+/** How far the next tier is, for the partner team. */
+export function nextTierText(company: PartnerCompany, record: CompanyRecord): string {
+  const next = tierAbove(company.tier)
+  if (!next) return 'This is the highest tier'
+  const missing = missingFor(next, company, record)
+  return missing ? `${next} takes ${missing}` : `It has what ${next} takes`
 }
 /** The tier above a partner's own, when it has what that takes. The partner team decides. */
 export function readyFor(company: PartnerCompany, record: CompanyRecord): PartnerTier | undefined {

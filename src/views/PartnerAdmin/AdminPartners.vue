@@ -1,35 +1,33 @@
 <script setup lang="ts">
-// Every partner, with its tier, which Maropost sets by hand here (MEI-581), and what it brings in.
+// Every partner with its tier, the customers it has and what came in over the last 12 months. A row opens the partner's
+// page. Who waits for an answer stands first; who applied has a tab of its own.
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
-import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
-import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
 import PartnerMark from '@/components/partners/PartnerMark.vue'
 import AdminApplications from './AdminApplications.vue'
-import { useFindInList } from '@/composables/useOpenRecord'
 import { useQuickFilter } from '@/composables/useQuickFilter'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { useToast } from '@/composables/useToast'
-import { earnedThisYear } from '@/partners/earnings'
-import type { PartnerCompany, PartnerTier, PartnerType } from '@/partners/model'
-import { PARTNER_TIERS, PARTNER_TYPE_LABELS, isAgency, typesText } from '@/partners/model'
+import { dueOf } from '@/partners/earnings'
+import type { PartnerCompany, PartnerType } from '@/partners/model'
+import { PARTNER_TIERS, PARTNER_TYPE_LABELS, refersCustomers, sellsApps, typesText } from '@/partners/model'
+import { commissionText, percent, termsOf } from '@/partners/rates'
 import { activeCustomers } from '@/partners/referrals'
+import { customersSent, totalsOf } from '@/partners/reports'
 import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerNetwork } from '@/stores/usePartnerNetwork'
-import { usePartnerPortal } from '@/stores/usePartnerPortal'
+import { downloadCsv } from '@/utils/exportCsv'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
-const toast = useToast()
 const admin = usePartnerAdmin()
 const network = usePartnerNetwork()
-const portal = usePartnerPortal()
 
 const TYPES: PartnerType[] = ['app', 'agency', 'advisor']
 /** `?tab=applied` is who asked to become a partner. */
@@ -38,99 +36,114 @@ const tab = computed({
   set: (key) => void router.replace({ query: key === 'all' ? {} : { tab: key } }),
 })
 const inTab = (company: PartnerCompany, key: string) => key === 'all' || company.types.includes(key as PartnerType)
+const appliedCount = computed(() => admin.queues.find((queue) => queue.key === 'applied')!.count)
 const tabs = computed(() => [{ key: 'all', label: 'All' }, ...TYPES.map((type) => ({ key: type, label: `${PARTNER_TYPE_LABELS[type]}s` }))]
   .map((one) => ({ ...one, count: network.companies.filter((company) => inTab(company, one.key)).length }))
-  .concat({ key: 'applied', label: 'Applied', count: admin.waiting.partners ?? 0 }))
+  .concat({ key: 'applied', label: 'Applied', count: appliedCount.value }))
 
-const raise = computed(() => new Map(admin.toRaise.map(({ company, tier }) => [company.id, tier])))
-const rows = computed(() => admin.accounts.filter(({ company }) => inTab(company, tab.value)).map(({ company, statements }) => {
-  const record = network.recordOf(company.id)
+/** Who says it is fixed, who asks for other terms, who is ready for the next tier, then the suspended ones. */
+const WAITS = ['fixed', 'wish', 'ready', 'suspended', ''] as const
+const all = computed(() => admin.accounts.map(({ company, statements }) => {
+  const { id } = company
+  const record = network.recordOf(id)
+  const money = totalsOf(statements)
+  const late = admin.lateText('answer', id)
+  const answers = admin.toAnswer.some((one) => one.id === id)
+  const fixed = answers && !!record.suspended?.told
+  const line = admin.termsLine(company)
+  const wish = line === 'Asks for other terms'
+  const waits: (typeof WAITS)[number] = fixed ? 'fixed' : wish ? 'wish' : line.startsWith('Ready') ? 'ready' : company.suspended ? 'suspended' : ''
   return {
-    id: company.id,
-    company,
-    name: company.name,
-    types: typesText(company),
-    tier: PARTNER_TIERS.indexOf(company.tier),
-    ready: raise.value.get(company.id),
-    apps: record.apps.filter((app) => app.status === 'Live').length,
-    customers: activeCustomers(record),
-    earned: earnedThisYear(statements, network.now),
-    since: company.since,
+    id, company, name: company.name, types: typesText(company), tier: PARTNER_TIERS.indexOf(company.tier), waits,
+    says: fixed ? ['Says it is fixed', late].filter(Boolean).join('. ') : '',
+    line: wish && late ? `${line}. ${late}` : line,
+    // To search by.
+    place: company.suspended ? 'Suspended' : '',
+    late: !!late,
+    customers: activeCustomers(record), sales: money.sales, commission: money.commission, money, due: dueOf(statements),
   }
-}).sort((a, b) => Number(!!b.ready) - Number(!!a.ready)))
+}).sort((a, b) => WAITS.indexOf(a.waits) - WAITS.indexOf(b.waits) || a.name.localeCompare(b.name)))
+const rows = computed(() => all.value.filter(({ company }) => inTab(company, tab.value)))
+type Row = (typeof rows.value)[number]
 
 const HEADERS = [
   { title: 'Partner', key: 'name', minWidth: '220px' },
-  { title: 'Tier', key: 'tier', width: '170px' },
-  { title: 'Live apps', key: 'apps', align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Customers', key: 'customers', align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Earned this year', key: 'earned', align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Since', key: 'since', align: 'end' as const, hideBelow: 'lg' as const },
-  { title: '', key: 'actions', sortable: false, align: 'end' as const, width: '56px' },
+  { title: 'Tier', key: 'tier', width: '190px' },
+  { title: 'Customers', key: 'customers', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Stores paid, 12 months', key: 'sales', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Commission, 12 months', key: 'commission', align: 'end' as const, hideBelow: 'md' as const },
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(HEADERS)
 const search = ref('')
 const { chosen: tiers, kept, toolbar, clear } = useQuickFilter('Tier', rows, (row) => [row.company.tier], PARTNER_TIERS)
-useFindInList((name) => {
-  clear()
-  search.value = name
-})
-const shown = computed(() => matchingRows(kept.value, [...HEADERS, { key: 'types' }], search.value))
+const shown = computed(() => matchingRows(kept.value, [...HEADERS, ...['types', 'company.tier', 'line', 'says', 'place'].map((key) => ({ key }))], search.value))
 
 const summary = computed(() => {
-  const applied = admin.waiting.partners
-  return [`${network.companies.length} partners`, raise.value.size && `${raise.value.size} ready for the next tier`, applied ? `${applied} applied and ${applied === 1 ? 'waits' : 'wait'} for an answer` : 'Nobody waits for an answer'].filter(Boolean).join(' · ')
+  const applied = appliedCount.value
+  if (tab.value === 'applied') return applied ? `${applied} ${applied === 1 ? 'company waits' : 'companies wait'} for an answer` : 'Companies that want to become a partner'
+  const waiting = all.value.filter(({ waits }) => waits && waits !== 'suspended').length
+  return [`${network.companies.length} partners`, waiting && `${waiting} ${waiting === 1 ? 'waits' : 'wait'} for us`].filter(Boolean).join(' · ')
 })
 
-function setTier(company: PartnerCompany, tier: PartnerTier) {
-  const before = company.tier
-  if (tier === before) return
-  admin.setTier(company.id, tier)
-  toast.success(`${company.name} is now ${tier}. It shows at the top of their portal.`, { action: { label: 'Undo', onClick: () => admin.setTier(company.id, before) } })
-}
-const canOpen = (id: string) => portal.companies.some((one) => one.id === id)
-function openAs(id: string) {
-  portal.openCompany(id)
-  void router.push({ name: 'PartnerHome' })
+const pageOf = (id: string) => ({ name: 'PartnerAdminPartner', params: { companyId: id } })
+function download() {
+  const terms = ({ company }: Row) => termsOf(company, network.ownIn(company.id))
+  const customers = ({ id }: Row) => customersSent(network.recordOf(id).referrals)
+  downloadCsv('maropost-partners', shown.value, [
+    { title: 'Partner', value: 'name' },
+    { title: 'Kind', value: 'types' },
+    { title: 'Tier', value: (row) => row.company.tier },
+    { title: 'Commission', value: (row) => (refersCustomers(row.company) ? commissionText(terms(row)) : '') },
+    { title: 'Our share of app sales', value: (row) => (sellsApps(row.company) ? percent(terms(row).share) : '') },
+    { title: 'Own terms', value: (row) => (network.ownIn(row.id) ? 'yes' : '') },
+    { title: 'Suspended', value: (row) => (row.company.suspended ? 'yes' : '') },
+    { title: 'Live apps', value: (row) => network.recordOf(row.id).apps.filter((app) => app.status === 'Live').length },
+    { title: 'Active customers', value: 'customers' },
+    { title: 'Sent', value: (row) => customers(row).sent },
+    { title: 'Won', value: (row) => customers(row).won },
+    { title: 'Stores paid, 12 months', value: (row) => row.money.sales.toFixed(2) },
+    { title: 'Our share, 12 months', value: (row) => row.money.share.toFixed(2) },
+    { title: 'Commission, 12 months', value: (row) => row.money.commission.toFixed(2) },
+    { title: 'Earned, 12 months', value: (row) => row.money.total.toFixed(2) },
+    { title: 'To pay out', value: (row) => row.due.toFixed(2) },
+  ])
 }
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
     <MpPageHeader title="Partners" :subtitle="summary">
-      <template #actions><v-btn variant="outlined" append-icon="external-link" class="text-none" :to="{ name: 'PartnerApply' }">See the application form</v-btn></template>
+      <template #actions>
+        <v-btn v-if="tab === 'applied'" variant="outlined" append-icon="external-link" class="text-none" :to="{ name: 'PartnerApply' }">See the application form</v-btn>
+        <v-btn v-else variant="outlined" prepend-icon="download" class="text-none" :disabled="!shown.length" @click="download">Download CSV</v-btn>
+      </template>
       <template #tabs><MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter partners by type" /></template>
     </MpPageHeader>
 
     <AdminApplications v-if="tab === 'applied'" />
     <v-card v-else flat border rounded="lg" class="overflow-hidden">
       <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="tiers" v-bind="toolbar" search-placeholder="Search partners" :total-count="shown.length" @remove-filter="clear" @clear-filters="clear" />
-      <v-data-table :key="tab" :headers="visibleHeaders" :items="shown" item-value="id" no-filter density="comfortable" :items-per-page="25" :hide-default-footer="shown.length <= 25">
+      <v-data-table :key="tab" :headers="visibleHeaders" :items="shown" item-value="id" no-filter hover density="comfortable" :items-per-page="25" :hide-default-footer="shown.length <= 25" @click:row="(_: Event, { item }: { item: Row }) => router.push(pageOf(item.id))">
         <template #item.name="{ item }">
           <div class="d-flex align-center gap-3">
             <!-- Not on a phone, where the names need its room. -->
             <PartnerMark :look="item.company.look" size="sm" class="d-none d-sm-flex justify-center" />
             <div class="min-width-0">
-              <div class="font-weight-medium">{{ item.name }}</div>
-              <div class="text-caption text-medium-emphasis">{{ item.types }}</div>
+              <div class="partner-name">
+                <RouterLink :to="pageOf(item.id)" class="mp-link" @click.stop>{{ item.name }}</RouterLink>
+                <MpStatusChip v-if="item.company.suspended" status="Suspended" type="partner" size="sm" />
+              </div>
+              <div class="text-caption" :class="item.says && item.late ? 'is-late' : 'text-medium-emphasis'">{{ item.says || item.types }}</div>
             </div>
           </div>
         </template>
         <template #item.tier="{ item }">
-          <!-- hide-details: a control in a table cell, with no message of its own. -->
-          <v-select :model-value="item.company.tier" :items="[...PARTNER_TIERS]" density="compact" hide-details :aria-label="`Tier of ${item.name}`" class="partner-tier" @update:model-value="(tier: PartnerTier) => setTier(item.company, tier)" />
-          <v-btn v-if="item.ready" variant="text" size="small" color="primary" class="text-none partner-raise" @click="setTier(item.company, item.ready)">Raise to {{ item.ready }}</v-btn>
+          {{ item.company.tier }}
+          <div v-if="item.line" class="text-caption" :class="item.waits === 'wish' && item.late ? 'is-late' : 'text-medium-emphasis'">{{ item.line }}</div>
         </template>
-        <template #item.apps="{ item }"><span class="pp-number">{{ item.apps || '—' }}</span></template>
         <template #item.customers="{ item }"><span class="pp-number">{{ item.customers || '—' }}</span></template>
-        <template #item.earned="{ item }"><span class="pp-number">{{ item.earned ? formatCurrency(item.earned) : '—' }}</span></template>
-        <template #item.since="{ item }"><span class="pp-number text-medium-emphasis">{{ item.since }}</span></template>
-        <template #item.actions="{ item }">
-          <MpRowActionsMenu v-if="canOpen(item.id) || isAgency(item.company)" ariaLabel="Partner actions" :itemLabel="item.name">
-            <MpMenuItem v-if="isAgency(item.company)" title="Agency profile" icon="store" :to="{ name: 'PartnerAdminProfile', params: { companyId: item.id } }" />
-            <MpMenuItem v-if="canOpen(item.id)" title="See their portal" icon="eye" @click="openAs(item.id)" />
-          </MpRowActionsMenu>
-        </template>
+        <template #item.sales="{ item }"><span class="pp-number">{{ item.sales ? formatCurrency(item.sales) : '—' }}</span></template>
+        <template #item.commission="{ item }"><span class="pp-number">{{ item.commission ? formatCurrency(item.commission) : '—' }}</span></template>
         <template #no-data><MpEmptyState icon="search" title="No partners here" description="Try another tab, filter or search." /></template>
       </v-data-table>
     </v-card>
@@ -140,12 +153,10 @@ function openAs(id: string) {
 <style scoped lang="scss">
 @use '../PartnerPortal/portal';
 
-.partner-raise {
-  margin-inline-start: calc(-1 * var(--mp-space-8));
-}
-
-.partner-tier {
-  min-width: 124px;
-  max-width: 160px;
+.partner-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-4) var(--mp-space-8);
 }
 </style>

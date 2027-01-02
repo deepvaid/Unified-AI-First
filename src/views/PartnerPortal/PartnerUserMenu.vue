@@ -6,6 +6,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useAppTheme, type ThemeChoice } from '@/composables/useAppTheme'
 import { useToast } from '@/composables/useToast'
+import { usePartnerAdmin } from '@/stores/usePartnerAdmin'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useGoHome } from './goHome'
@@ -17,6 +18,7 @@ defineProps<{
 
 const toast = useToast()
 const portal = usePartnerPortal()
+const admin = usePartnerAdmin()
 const profile = useUserProfile()
 const goHome = useGoHome()
 const { choice, setMode } = useAppTheme()
@@ -28,6 +30,7 @@ const initials = computed(() => profile.initials)
 async function restore() {
   if (!await goHome()) return
   portal.restore()
+  admin.actAs('you')
   toast.success('The sample data is as it was at first.')
 }
 </script>

@@ -19,7 +19,7 @@ const network = usePartnerNetwork()
 const portal = usePartnerPortal()
 
 const context = computed(() => ({
-  company: portal.company, record: network.recordOf(portal.company.id), statements: portal.statements, tasks: portal.tasks, now: network.now, day: calendarDay, money: formatCurrency,
+  company: portal.company, record: network.recordOf(portal.company.id), own: portal.ownTerms, statements: portal.statements, tasks: portal.tasks, now: network.now, day: calendarDay, money: formatCurrency,
 }))
 type Message = { id: number; from: 'you' } & { text: string } | { id: number; from: 'help'; text: string; links: HelpAnswer['links']; person?: boolean }
 const messages = ref<Message[]>([])

@@ -3,6 +3,8 @@
 // that use it with their reviews. The rules are src/partners/apps.ts.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
+import { useMaySend } from './useMaySend'
 import MpAlert from '@/components/MpAlert.vue'
 import MpColumnChart from '@/components/MpColumnChart.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -22,21 +24,24 @@ import PartnerFigures from '@/components/partners/PartnerFigures.vue'
 import PartnerFormProgress from '@/components/partners/PartnerFormProgress.vue'
 import PartnerReviews from '@/components/partners/PartnerReviews.vue'
 import PartnerSaveBar from '@/components/partners/PartnerSaveBar.vue'
+import PartnerSayDialog from '@/components/partners/PartnerSayDialog.vue'
 import PartnerSteps from '@/components/partners/PartnerSteps.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useCopyText } from '@/composables/useCopyText'
 import { useToast } from '@/composables/useToast'
 import { pictureSrc } from '@/partners/appArt'
+import { frozenMeans, isNotFixed } from '@/partners/approvals'
 import type { AccessLevel, AppListing } from '@/partners/apps'
 import {
   ACCESS_AREAS, APP_CATEGORIES, DESCRIPTION_MIN, FEATURES_MAX, FEATURES_MIN, LISTING_PARTS, SUMMARY_MAX, accessLocked, agentChecks, appSalesAt, appSlug,
-  canSubmit, listingGaps, listingLocked, listingOf, liveKey, maskedKey, sandboxKey, storesAt,
+  canSubmit, listingGaps, listingLocked, listingOf, liveKey, maskedKey, sandboxKey, storesAt, storesOn, storesText, storesWith,
 } from '@/partners/apps'
 import { ratesNote } from '@/partners/rates'
 import { checkState } from '@/partners/maropost'
 import { hasUnsentReply, ratingOf } from '@/partners/model'
 import { appSteps } from '@/partners/steps'
+import { shownStatus } from '@/partners/suspension'
 import { usePartnerPortal } from '@/stores/usePartnerPortal'
 import { calendarDay } from '@/utils/displayDate'
 import { formatCurrency } from '@/utils/formatCurrency'
@@ -45,12 +50,16 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const portal = usePartnerPortal()
+const maySend = useMaySend()
+const { xs } = useDisplay()
 
 const app = computed(() => portal.appById(String(route.params.appId)))
 
 /* ── Tabs ── */
+/** It is in the app store, or was until it was frozen: it has stores and reviews. */
+const wasLive = computed(() => app.value?.status === 'Live' || app.value?.frozen?.from === 'Live')
 const tabs = computed(() => [
-  ...(app.value?.status === 'Live' ? [{ key: 'reviews', label: 'Stores and reviews' }] : []),
+  ...(wasLive.value ? [{ key: 'reviews', label: 'Stores and reviews' }] : []),
   { key: 'listing', label: 'Listing' },
   { key: 'keys', label: 'Keys and access' },
   { key: 'review', label: 'Approval', count: app.value?.requests.filter((request) => !request.done).length },
@@ -97,11 +106,9 @@ const pictures = computed({
   },
 })
 
-const storesOn = (planId: string) => {
-  const months = app.value?.stores[planId] ?? []
-  return months[months.length - 1] ?? 0
-}
-const storesText = (count: number) => `${count.toLocaleString('en-US')} ${count === 1 ? 'store pays' : 'stores pay'}`
+const payingOn = (planId: string) => (app.value?.held || !app.value ? 0 : storesOn(app.value, planId))
+/** A plan that stores have keeps its price, also while the app is stopped for them: they come back to it. */
+const planLocked = (planId: string) => !!app.value && !!storesOn(app.value, planId)
 function addPlan() {
   form.value?.plans.push({ id: `plan-${Date.now()}`, name: form.value.plans.length ? '' : 'Standard', price: 0, includes: '' })
 }
@@ -113,7 +120,7 @@ function save(): boolean {
     return false
   }
   // Stores read this listing, or will as soon as it goes live.
-  if (gaps.value.length && (app.value.status === 'Live' || app.value.status === 'Approved')) {
+  if (gaps.value.length && ['Approved', 'Live', 'Frozen'].includes(app.value.status)) {
     void goTo(gaps.value[0]!.id)
     toast.warning(`${gaps.value[0]!.label}. Stores read this listing.`)
     return false
@@ -152,12 +159,28 @@ const LEVELS: { value: AccessLevel; label: string }[] = [{ value: 'none', label:
 const levelLabel = (level: AccessLevel) => ({ none: 'No access', view: 'Can view', edit: 'Can view and edit' })[level]
 
 /* ── Approval ── */
-const steps = computed(() => (app.value ? appSteps(app.value, calendarDay) : []))
+const steps = computed(() => (app.value ? appSteps(app.value, calendarDay, 'partner', !!portal.suspended) : []))
 const checks = computed(() => {
   const one = app.value
   return one && one.status !== 'Draft' ? agentChecks(one).map((check) => ({ ...check, state: checkState(one, check) })) : []
 })
 const CHECK_SAID = computed(() => ({ passed: 'Passed', seen: 'Seen by a person', waiting: app.value?.status === 'In review' ? 'With a person' : 'For a person' }))
+
+/* ── Frozen by Maropost ── */
+/** What the partner reads at the top: what happened to its app, or that the fix is being looked at. */
+const notice = computed(() => {
+  const frozen = app.value?.frozen
+  if (!frozen || !app.value) return null
+  if (frozen.told) return { tone: 'info' as const, title: 'Maropost is checking your fix', text: `You told us on ${calendarDay(frozen.told.on)}. The app stays frozen until we are done.` }
+  return { tone: 'error' as const, title: isNotFixed(app.value) ? 'Maropost checked it: it is not fixed yet' : `Maropost froze this app on ${calendarDay(frozen.on)}`, text: frozenMeans(app.value) }
+})
+const telling = ref(false)
+function tell(note: string) {
+  if (!app.value) return
+  portal.tellFixed(app.value.id, note)
+  tab.value = 'review'
+  toast.success('Sent to Maropost.')
+}
 
 /* ── What can be done with it ── */
 const asking = ref<'send' | 'live' | 'delete' | 'key' | null>(null)
@@ -176,6 +199,7 @@ function confirm() {
   const id = app.value?.id
   if (!id) return
   const name = app.value!.name
+  if ((asking.value === 'send' || asking.value === 'live') && !maySend()) return
   if (asking.value === 'send') {
     portal.sendApp(id, word.value)
     word.value = ''
@@ -210,7 +234,7 @@ const earned = computed(() => portal.statements[portal.statements.length - 1]?.l
 const rating = computed(() => ratingOf(app.value?.reviews ?? []))
 const figures = computed(() => (app.value
   ? [
-      { label: 'Stores', icon: 'store', value: storesAt(app.value).toLocaleString('en-US'), subStat: `${(storesAt(app.value) - storesAt(app.value, 1)).toLocaleString('en-US')} more than last month` },
+      { label: 'Stores', icon: 'store', value: storesAt(app.value).toLocaleString('en-US'), subStat: app.value.held ? `Stopped for ${storesText(storesWith(app.value))}` : storesAt(app.value, 1) ? `${(storesAt(app.value) - storesAt(app.value, 1)).toLocaleString('en-US')} more than last month` : undefined },
       { label: 'Your revenue this month', icon: 'wallet', value: formatCurrency(earned.value), subStat: `Of ${formatCurrency(appSalesAt(app.value))} stores paid` },
       { label: 'Rating', icon: 'star', value: rating.value ? rating.value.average.toFixed(1) : '—', subStat: rating.value ? `From ${rating.value.count} ${rating.value.count === 1 ? 'review' : 'reviews'}` : 'No reviews yet' },
     ]
@@ -224,12 +248,13 @@ const figures = computed(() => (app.value
 
   <div v-else ref="root" class="d-flex flex-column gap-5">
     <MpPageHeader :title="app.name" :subtitle="[`App ID ${app.id}`, app.category].filter(Boolean).join(' · ')" :back-to="{ name: 'PartnerApps' }">
-      <template #title-append><MpStatusChip :status="app.status" type="partner" /></template>
+      <template #title-append><MpStatusChip :status="shownStatus(app.status, !!portal.suspended)" type="partner" /></template>
       <template #actions>
         <v-btn v-if="inProgress" color="primary" variant="flat" prepend-icon="send" class="text-none" :disabled="dirty || !canSubmit(app) || portal.locked" @click="asking = 'send'">Send for review</v-btn>
         <v-btn v-else-if="app.status === 'Submitted'" variant="outlined" prepend-icon="undo-2" class="text-none" @click="takeBack">Take back</v-btn>
-        <v-btn v-else-if="app.status === 'Approved'" color="primary" variant="flat" prepend-icon="rocket" class="text-none" :disabled="dirty" @click="asking = 'live'">Go live</v-btn>
-        <v-btn v-else-if="app.status === 'Live'" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }">See it in the app store</v-btn>
+        <v-btn v-else-if="app.status === 'Approved'" color="primary" variant="flat" prepend-icon="rocket" class="text-none" :disabled="dirty || portal.locked" @click="asking = 'live'">Go live</v-btn>
+        <v-btn v-else-if="app.status === 'Live' && !portal.suspended" variant="outlined" prepend-icon="store" class="text-none" :to="{ name: 'PartnerAppPage', params: { slug: appSlug(app) } }">See it in the app store</v-btn>
+        <v-btn v-else-if="app.frozen && !app.frozen.told" color="primary" variant="flat" prepend-icon="send" class="text-none" @click="telling = true">Tell Maropost it is fixed</v-btn>
         <MpRowActionsMenu v-if="app.status === 'Draft'" ariaLabel="App actions" :itemLabel="app.name">
           <MpMenuItem title="Delete draft" icon="trash-2" danger @click="asking = 'delete'" />
         </MpRowActionsMenu>
@@ -275,13 +300,13 @@ const figures = computed(() => (app.value
                     type="number"
                     min="0"
                     prefix="$"
-                    :disabled="locked || !!storesOn(plan.id)"
-                    :hint="storesOn(plan.id) ? `${storesText(storesOn(plan.id))} this price` : '0 is free'"
+                    :disabled="locked || planLocked(plan.id)"
+                    :hint="planLocked(plan.id) ? `${storesText(storesOn(app, plan.id))} ${storesOn(app, plan.id) === 1 ? 'pays' : 'pay'} this price` : '0 is free'"
                     persistent-hint
                     @update:model-value="(price: string) => { plan.price = Math.max(0, Number(price) || 0) }"
                   />
                   <v-text-field v-model="plan.includes" label="What is included" placeholder="Any number of orders" />
-                  <v-btn icon="x" variant="text" class="mp-btn--icon pp-plan__remove" :disabled="locked || !!storesOn(plan.id)" :aria-label="`Remove plan ${plan.name || index + 1}`" @click="form.plans.splice(index, 1)" />
+                  <v-btn icon="x" variant="text" class="mp-btn--icon pp-plan__remove" :disabled="locked || planLocked(plan.id)" :aria-label="`Remove plan ${plan.name || index + 1}`" @click="form.plans.splice(index, 1)" />
                 </div>
                 <v-btn v-if="form.plans.length < 4 && !locked" variant="outlined" prepend-icon="plus" class="text-none align-self-start" @click="addPlan">Add a plan</v-btn>
               </div>
@@ -295,7 +320,7 @@ const figures = computed(() => (app.value
         </v-form>
       </div>
       <div class="pp-split__side">
-        <PartnerFormProgress v-if="inProgress" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.locked ? 'Sign the partner agreement, then you can send it.' : dirty ? 'Save it, then send it for review.' : app.requests.some((request) => !request.done) ? 'Tick off the requested changes under Approval, then send it back.' : 'You can send it for review.'" @go="goTo" />
+        <PartnerFormProgress v-if="inProgress" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.sendNote || (dirty ? 'Save it, then send it for review.' : app.requests.some((request) => !request.done) ? 'Tick off the requested changes under Approval, then send it back.' : 'You can send it for review.')" @go="goTo" />
         <div>
           <h2 class="mp-section-title mb-3">In the app store</h2>
           <PartnerAppCard :name="form.name" :maker="portal.company.name" :look="app.look" :summary="form.summary" :pictures="form.pictures" :plans="form.plans" :reviews="app.reviews" />
@@ -328,7 +353,7 @@ const figures = computed(() => (app.value
           <div class="pp-key__body">
             <div class="font-weight-medium">Live key</div>
             <code v-if="realKey" class="pp-key__value">{{ maskedKey(realKey) }}</code>
-            <div class="text-caption text-medium-emphasis">{{ realKey ? 'For real stores. Keep it on your server.' : 'You get it when Maropost approves the app.' }}</div>
+            <div class="text-caption text-medium-emphasis">{{ realKey ? 'For real stores. Keep it on your server.' : app.held ? 'It does not work while the app is stopped.' : 'You get it when Maropost approves the app.' }}</div>
           </div>
           <v-btn v-if="realKey" variant="outlined" size="small" prepend-icon="copy" class="text-none" @click="copy(realKey, 'Live key')">Copy</v-btn>
           <v-icon v-else size="18" class="text-medium-emphasis" aria-hidden="true">lock</v-icon>
@@ -352,7 +377,17 @@ const figures = computed(() => (app.value
     <!-- Approval -->
     <div v-else-if="tab === 'review'" class="pp-split">
       <div class="pp-split__main">
-        <MpAlert v-if="app.status === 'Approved'" tone="success" live="off" title="Approved">Put it in the app store when you are ready.</MpAlert>
+        <MpAlert v-if="app.status === 'Approved'" tone="success" live="off" title="Approved">{{ portal.suspended ? 'Put it live once you are active again.' : 'Put it in the app store when you are ready.' }}</MpAlert>
+        <template v-if="app.frozen && notice">
+          <MpAlert :tone="notice.tone" live="off" :title="notice.title">{{ notice.text }}</MpAlert>
+          <v-card flat border rounded="lg" class="mp-card-inset">
+            <dl class="mp-label-value" :class="{ 'mp-label-value--inline': !xs }">
+              <div><dt>Why</dt><dd>{{ app.frozen.why }}</dd></div>
+              <div><dt>What has to change</dt><dd>{{ app.frozen.fix }}</dd></div>
+              <div v-if="app.frozen.told"><dt>What you changed</dt><dd>{{ app.frozen.told.note }}</dd></div>
+            </dl>
+          </v-card>
+        </template>
         <v-card v-if="app.requests.length" flat border rounded="lg" class="mp-card-inset">
           <h2 class="mp-section-title">{{ inProgress ? 'Changes Maropost asked for' : 'What you changed' }}</h2>
           <template v-if="inProgress">
@@ -374,8 +409,8 @@ const figures = computed(() => (app.value
             <li v-for="request in app.requests" :key="request.id"><span>{{ request.text }}</span><v-icon size="18" class="text-success" aria-label="Done">check</v-icon></li>
           </ul>
         </v-card>
-        <PartnerFormProgress v-if="app.status === 'Draft'" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.locked ? 'Sign the partner agreement, then you can send it.' : dirty ? 'Save it, then send it for review.' : 'You can send it for review.'" @go="goTo" />
-        <v-card v-if="checks.length && app.status !== 'Changes requested'" flat border rounded="lg" class="mp-card-inset">
+        <PartnerFormProgress v-if="app.status === 'Draft'" :total="LISTING_PARTS" :gaps="gaps" :ready-text="portal.sendNote || (dirty ? 'Save it, then send it for review.' : 'You can send it for review.')" @go="goTo" />
+        <v-card v-if="checks.length && !app.frozen && app.status !== 'Changes requested'" flat border rounded="lg" class="mp-card-inset">
           <h2 class="mp-section-title">What the review agent checked</h2>
           <ul class="pp-checks">
             <li v-for="check in checks" :key="check.id">
@@ -422,18 +457,19 @@ const figures = computed(() => (app.value
           <MpWidgetCard title="By plan" subtitle="This month">
             <ul class="pp-history">
               <li v-for="plan in app.plans" :key="plan.id">
-                <span>{{ plan.name }}<span class="text-caption text-medium-emphasis d-block">{{ storesOn(plan.id).toLocaleString('en-US') }} {{ storesOn(plan.id) === 1 ? 'store' : 'stores' }} at {{ formatCurrency(plan.price) }}</span></span>
-                <span class="pp-number">{{ formatCurrency(plan.price * storesOn(plan.id)) }}</span>
+                <span>{{ plan.name }}<span class="text-caption text-medium-emphasis d-block">{{ payingOn(plan.id).toLocaleString('en-US') }} {{ payingOn(plan.id) === 1 ? 'store' : 'stores' }} at {{ formatCurrency(plan.price) }}</span></span>
+                <span class="pp-number">{{ formatCurrency(plan.price * payingOn(plan.id)) }}</span>
               </li>
             </ul>
-            <template #footer><p class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, 'apps') }}</p></template>
+            <template #footer><p class="text-caption text-medium-emphasis mb-0">{{ ratesNote(portal.company, portal.ownTerms, 'apps') }}</p></template>
           </MpWidgetCard>
         </div>
       </div>
     </template>
 
-    <PartnerSaveBar v-if="dirty" :note="app.status === 'Live' ? 'Stores see this as soon as you save' : 'Changes not saved'" @save="save" @discard="discard" />
+    <PartnerSaveBar v-if="dirty" :note="app.status === 'Live' ? (portal.suspended ? 'Stores see this once you are active again' : 'Stores see this as soon as you save') : app.frozen?.from === 'Live' ? 'Stores see this once it is back' : 'Changes not saved'" @save="save" @discard="discard" />
 
+    <PartnerSayDialog v-model="telling" title="Tell Maropost it is fixed" subtitle="We check it before it goes back" label="What did you change?" example="An order is marked once, since version 2.4" hint="A person at Maropost reads this" send="Send to Maropost" @say="tell" />
     <MpConfirmDialog v-model="askOpen" :title="ask.title" :message="ask.message" :confirm-label="ask.confirm" :danger="ask.danger" @confirm="confirm" />
     <MpConfirmDialog v-model="confirmLeave" :title="leaveTitle" :message="leaveMessage" :confirm-label="leaveConfirmLabel" cancel-label="Keep editing" danger @confirm="discardAndLeave" />
   </div>
