@@ -15,6 +15,8 @@ export interface AddedUser {
   email: string
   addedBy: string
   source: 'storefront' | 'merchant'
+  /** When they were emailed a link to sign in (ISO date-time). It works once, for INVITE_DAYS (companyImport.ts). */
+  invitedAt?: string
 }
 
 export interface TradeBuyer {
@@ -96,23 +98,30 @@ export function subCompanyProblems(name: string, address: TradeAddress): Partial
 export const emailKey = (email: string): string => email.trim().toLowerCase()
 export const validEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
-export function userProblem(buyers: readonly TradeBuyer[], name: string, email: string): string | undefined {
+/** The business a company is, or is a location of. */
+export const businessOf = (company: Pick<Company, 'id' | 'parentId'>): string => company.parentId ?? company.id
+
+/** What stops somebody from becoming a buyer of a company. */
+export function userProblem(buyers: readonly TradeBuyer[], company: Pick<Company, 'id' | 'parentId'>, name: string, email: string): string | undefined {
   if (!name.trim()) return 'Enter a name.'
   if (!validEmail(email)) return 'Enter an email address like name@example.com.'
-  const existing = buyers.find(user => emailKey(user.email) === emailKey(email))
-  if (existing) return 'This email already belongs to ' + existing.company.name + '.'
+  // One login can buy for several businesses, and has one place in each: the business itself, or one of its locations.
+  const existing = buyers.find(user => businessOf(user.company) === businessOf(company) && emailKey(user.email) === emailKey(email))
+  if (existing) return 'This email already buys for ' + existing.company.name + '.'
 }
 
+/** Everybody who buys for a company, once for each business they buy for: one person, one login, a role in each. */
 export function buyersOn(companies: readonly Company[], apps: readonly TradeApplication[], records: CompanyRecords): TradeBuyer[] {
   const buyers: TradeBuyer[] = []
-  const emails = new Set<string>()
+  const places = new Set<string>()
   for (const company of companies) {
     const root = company.parentId ?? company.id
     const adminId = records.admins[root]
     const add = (id: string, applicant: TradeBuyer['applicant'], application?: TradeApplication, added?: AddedUser) => {
       const email = emailKey(applicant.email)
-      if (emails.has(email)) return
-      emails.add(email)
+      const place = `${businessOf(company)} ${email}`
+      if (places.has(place)) return
+      places.add(place)
       const founder = application && !company.parentId && ownCompanyId(application) === root
       buyers.push({
         id, companyId: company.id, company, applicant, application, added, name: applicantName({ applicant }), email,

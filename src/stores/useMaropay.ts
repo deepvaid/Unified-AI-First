@@ -760,7 +760,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   }
 
   function startCheckout(input: CheckoutInput): Result<CheckoutSession> {
-    const buyer = input.trade && trade.buyerFor(input.channelId, input.customer.email)
+    const buyer = input.trade && trade.buyerFor(input.channelId, input.customer.email, input.companyId)
     const company = buyer && orderedFor(buyer, input)
     if (input.trade && !company) return fail('stale_state', 'Trade access changed. Review your order before paying.')
     return run((e) => adapter.createCheckoutSession(state.value, {
@@ -771,7 +771,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   function confirmCheckout(sessionId: string): Result<CheckoutStep> {
     const session = state.value.sessions.find(s => s.id === sessionId)
     if (session?.state === 'open' && session.companyId) {
-      const buyer = trade.buyerFor(session.channelId, session.customer.email)
+      const buyer = trade.buyerFor(session.channelId, session.customer.email, session.companyId)
       const company = buyer && orderedFor(buyer, session)
       if (!company || company.id !== session.companyId) return fail('stale_state', 'Your trade access has changed.')
       const credit = trade.creditFor(company)

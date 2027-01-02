@@ -21,6 +21,19 @@ const CODE_KEY = 'mp.storefront.code.v1'
 /** The trade discount each store's lines are priced at, per store. Beside the cart; absent for a store priced as usual. */
 const TRADE_KEY = 'mp.storefront.cart-trade.v1'
 
+/** The carts of the companies a business buyer is not buying for now. */
+const WAITING_KEY = 'mp.storefront.company-carts.v1'
+interface WaitingCart { lines: CartLine[]; code?: string }
+
+function readWaiting(): Record<string, WaitingCart> {
+  try {
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(WAITING_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, WaitingCart>) : {}
+  } catch {
+    return {}
+  }
+}
+
 function readCodes(): Record<string, string> {
   try {
     const parsed: unknown = JSON.parse(sessionStorage.getItem(CODE_KEY) ?? '{}')
@@ -256,6 +269,33 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
     delete cut.value[channelId]
   }
 
+  // ── A cart for each company ──────────────────────────────────────
+  // A buyer who buys for several companies has a cart for each. The one of the company they buy for now is the
+  // store's cart; the others wait here, in this tab like it.
+  const waiting = ref<Record<string, WaitingCart>>(readWaiting())
+  const waitingKey = (channelId: string, companyId: string): string => `${channelId}:${companyId}`
+
+  /** Puts the cart of the company being left aside, and brings back the one of the company being bought for. */
+  function changeCompany(channelId: string, from: string, to: string): void {
+    if (from === to) return
+    const code = codeFor(channelId)
+    waiting.value[waitingKey(channelId, from)] = { lines: linesFor(channelId), ...(code && { code }) }
+    const back = waiting.value[waitingKey(channelId, to)]
+    delete waiting.value[waitingKey(channelId, to)]
+    carts.value[channelId] = back?.lines ?? []
+    setCode(channelId, back?.code ?? '')
+    dismissBoughtOnce(channelId)
+    noteUnavailable(channelId, [])
+    try {
+      sessionStorage.setItem(WAITING_KEY, JSON.stringify(waiting.value))
+    } catch {
+      // Storage blocked: the other carts wait for this page view.
+    }
+  }
+  /** How many items wait in a company's cart. */
+  const waitingCount = (channelId: string, companyId: string): number =>
+    (waiting.value[waitingKey(channelId, companyId)]?.lines ?? []).reduce((n, line) => n + line.qty, 0)
+
   // ── Order again ──────────────────────────────────────────────────
   // What an "Order again" could not put back in the cart, for the cart page to
   // say once. Remembered for this page view only.
@@ -286,6 +326,6 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
 
   return {
     carts, linesFor, add, setQty, remove, prune, clear, storeChanged, noticeFor, dismissNotice, count, subtotal, codeFor, setCode,
-    followTradeDiscount, buyOnce, planOnlyFor, cutFor, dismissBoughtOnce, noteUnavailable, unavailableFor, loweredFor,
+    followTradeDiscount, buyOnce, planOnlyFor, cutFor, dismissBoughtOnce, noteUnavailable, unavailableFor, loweredFor, changeCompany, waitingCount,
   }
 })

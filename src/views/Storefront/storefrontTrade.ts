@@ -13,6 +13,7 @@ import { customersByNameIn } from '@/composables/useCommercePlan'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import type { PricingConfiguration } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -28,6 +29,17 @@ import type { StorefrontTrade } from './storefrontContext'
 export function tradeBuyerOn(channelId: string): TradeBuyer | undefined {
   const email = useStorefrontShopperStore().emailFor(channelId)
   return email ? useTradeAccountsStore().buyerFor(channelId, email) : undefined
+}
+
+/** Every company the login on this tab buys for on a store; empty for everyone who is not a business buyer. */
+export const companiesHere = (channelId: string): TradeBuyer[] => useTradeAccountsStore().companiesOfBuyer(channelId, useStorefrontShopperStore().emailFor(channelId))
+
+/** Buys for another of them: its prices, terms, tax and orders, and the cart it was left with. */
+export function buyFor(channelId: string, companyId: string): void {
+  const now = tradeBuyerOn(channelId)
+  if (!companiesHere(channelId).some((buyer) => buyer.companyId === companyId)) return
+  if (now) useStorefrontCartStore().changeCompany(channelId, now.companyId, companyId)
+  useStorefrontShopperStore().chooseCompany(channelId, companyId)
 }
 
 /**

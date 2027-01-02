@@ -2815,7 +2815,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
     // order, tagged Wholesale when it is for one of the store's approved trade buyers.
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
-    const buyer = store && trade.buyerFor(store.id, draft.email)
+    const buyer = store && trade.buyerFor(store.id, draft.email, draft.companyId)
     const order: Order = {
       id: orderId,
       orderNumber: `#${orderNumber}`,

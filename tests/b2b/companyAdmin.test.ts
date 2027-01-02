@@ -22,8 +22,9 @@ test('one location level, one admin, and membership independent of order ownersh
   const sam = buyers().find(b => b.id === 'sam')!
   assert.equal(sam.customerGroup, parent.customerGroup)
   assert.equal(companyStatus(shop, apps, records.users), 'Active')
-  assert.match(userProblem(buyers(), 'Sam', ' SAM@EXAMPLE.COM ')!, /Downtown/)
-  assert.ok(userProblem(buyers(), 'Sam', 'invalid'))
+  assert.match(userProblem(buyers(), parent, 'Sam', ' SAM@EXAMPLE.COM ')!, /Downtown/)
+  assert.equal(userProblem(buyers(), { id: 'another-company' }, 'Sam', 'sam@example.com'), undefined, 'one login can buy for several companies')
+  assert.ok(userProblem(buyers(), parent, 'Sam', 'invalid'))
   const order = { channelId, companyId: shop.id, date: '2026-12-18', id: 42 }
   assert.deepEqual(companyOrders([order], sam, companies), [])
   records.admins[parent.id] = null

@@ -122,6 +122,8 @@ const route = useRoute()
 const router = useRouter()
 const buyer = storefront.trade.buyer
 const admin = computed(() => buyer.value && tradeAccounts.adminFor(buyer.value.company))
+/** They buy for several companies: each order is one company's, and the list is that of the one they buy for now. */
+const several = computed(() => tradeAccounts.companiesOfBuyer(channelId.value, email.value).length > 1)
 const locations = computed(() => tradeAccounts.companies.filter(c => manages(buyer.value, c)))
 const companyView = computed(() => buyer.value?.isCompanyAdmin && route.query.orders === 'company')
 const po = ref(String(route.query.po ?? ''))
@@ -133,7 +135,7 @@ watch(filters, () => {
 const orders = computed(() => companyView.value
   ? companyOrders(commerce.orders, buyer.value, locations.value).filter(o => (!shop.value || shop.value === o.companyId)
     && (o.poNumber ?? '').toLowerCase().includes(po.value.trim().toLowerCase()))
-  : ordersOfShopper(commerce.orders, channelId.value, email.value))
+  : ordersOfShopper(commerce.orders, channelId.value, email.value).filter((order) => !several.value || order.companyId === buyer.value?.companyId))
 function invoiceText(order: Order) {
   const invoice = tradeAccounts.invoiceFor(channelId.value, order.id)
   return invoice ? invoice.number + ' · ' + invoiceStanding(invoice, today(), order.paymentStatus === 'Refunded') : ''

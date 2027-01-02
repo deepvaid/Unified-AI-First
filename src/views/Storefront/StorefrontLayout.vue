@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
+import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -34,6 +35,7 @@ import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import { useDemoStores } from '@/stores/useDemoStores'
+import StorefrontBuyingFor from './StorefrontBuyingFor.vue'
 import StorefrontHeader from './StorefrontHeader.vue'
 import StorefrontHome from './StorefrontHome.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
@@ -129,6 +131,14 @@ const demo = computed(() => found.value?.webStore?.demo === true)
 const trade = storefrontTrade(() => channelId.value)
 
 const { settings: checkoutSettings } = useCheckoutSettings(channelId)
+
+// A link that opens the store as one of its business buyers (`?as=avery.keene@example.com`), to show somebody their side. Sign-in is mocked.
+watch(() => [route.query.as, found.value?.id] as const, async ([as, id]) => {
+  if (typeof as !== 'string' || !id || !useTradeAccountsStore().companiesOfBuyer(id, as).length) return
+  useStorefrontShopperStore().signIn(id, as)
+  const { as: _as, ...query } = route.query
+  await router.replace({ query })
+}, { immediate: true })
 
 // An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.
 const tradeAccounts = useTradeAccountsStore()
@@ -239,6 +249,7 @@ const themeVars = computed(() => ({
       <StorefrontHome v-if="unopened" class="sf-body" />
       <template v-else>
         <StorefrontHeader :torqline="torqline" />
+        <StorefrontBuyingFor />
 
         <div class="sf-body">
           <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->

@@ -76,6 +76,16 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(dublin, addUser(dublin, 'Luis Salgado', 'luis.salgado@example.com'), 64001, 22, 8, true)
     purchase(parent, { name: admin, email: founder.email }, 64002, 19, 15)
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
+    // Avery buys for two businesses with one login: Northside, and this one, which pays the usual prices and sales tax.
+    const own: Company = {
+      id: 'co-clintonville', channelId, name: 'Clintonville Auto Care', legalName: 'Clintonville Auto Care LLC', tradingName: 'Clintonville Auto Care',
+      taxId: '31-5550476', type: 'company', industry: 'Repair shop', website: '', customerGroup: 'VIP', createdAt: shiftDay(today, -12) + 'T15:20:00Z',
+      address: { ...parent.address, line1: '3391 Indianola Avenue', postalCode: '43202' },
+    }
+    tradeCompanies.locations.push(own)
+    tradeCompanies.users.push({ id: 'user-' + own.id, companyId: own.id, name: 'Avery Keene', email: 'avery.keene@example.com', addedBy: application.decision?.by ?? admin, source: 'merchant' })
+    tradeCompanies.admins[own.id] = 'user-' + own.id
+    tradeCompanies.history.push({ companyId: own.id, by: application.decision?.by ?? admin, at: own.createdAt, text: 'Added in the admin' })
   } else {
     addUser(parent, 'Elsa Norberg', 'elsa.norberg@example.com')
     purchase(parent, { name: admin, email: founder.email }, 68001, 6, 20)

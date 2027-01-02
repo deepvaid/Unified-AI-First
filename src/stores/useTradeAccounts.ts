@@ -5,6 +5,7 @@ import { keepPerChannel } from '@/stores/demoKeep'
 import { useContactsStore } from '@/stores/useContacts'
 import { useNotifications } from '@/stores/useNotifications'
 import { usePlgStore } from '@/stores/usePlg'
+import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows, useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { localDateKey } from '@/maropay/model'
@@ -20,6 +21,7 @@ import { companyCredit, defaultTerms, isUnpaid, validReceipt } from '@/b2b/invoi
 import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
 import { companyDocuments, companyIdOf, matchCompany } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
+import type { ImportCompany } from '@/b2b/companyImport'
 import type { StoreTax, TaxDecision } from '@/b2b/tax'
 import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
 import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
@@ -112,6 +114,9 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     return buyers.value.find(b => manages(b, company))
   }
 
+  /** Whether this login is the admin of a company, whichever of its companies it is buying for now. */
+  const managedBy = (company: Company, email: string): boolean => companiesOfBuyer(company.channelId, email).some(b => manages(b, company))
+
   function invoicesFor(company: Company): Invoice[] {
     return invoices.value.filter(i => i.channelId === company.channelId && i.companyId === company.id)
   }
@@ -132,13 +137,40 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   function addUser(company: Company, name: string, email: string, actor?: TradeBuyer): string | undefined {
     const data = records.value[company.channelId]
     if (!data || !companyById(company.id)) return 'Choose an existing company.'
-    if (actor && !manages(buyerFor(company.channelId, actor.email), company)) return 'Only the company admin can add buyers.'
-    const problem = userProblem(buyers.value.filter(b => b.company.channelId === company.channelId), name, email)
+    if (actor && !managedBy(company, actor.email)) return 'Only the company admin can add buyers.'
+    const problem = userProblem(buyers.value, company, name, email)
     if (problem) return problem
     const addedBy = actor?.name ?? merchant()
     data.users.push({ id: crypto.randomUUID(), companyId: company.id, name: name.trim(), email: emailKey(email),
       addedBy, source: actor ? 'storefront' : 'merchant' })
     activity(company, 'Added ' + name.trim() + (actor ? ' on the storefront' : ' in the admin'), addedBy)
+  }
+
+  /** Puts the companies of a file in a store, each with its buyers (src/b2b/companyImport.ts). `invite` emails every buyer a link to sign in. */
+  function importCompanies(channelId: string, companies: readonly ImportCompany[], invite: boolean): void {
+    const data = records.value[channelId]
+    if (!data) return
+    const at = now()
+    for (const one of companies) {
+      const company: Company = one.existing ?? {
+        id: 'co-' + crypto.randomUUID(), channelId, name: one.name, legalName: one.name, tradingName: '', taxId: one.taxId, type: 'company', industry: '', website: '',
+        address: { ...one.address }, customerGroup: one.group, createdAt: at,
+      }
+      const added = one.buyers.map((buyer) => ({ id: crypto.randomUUID(), companyId: company.id, name: buyer.name, email: buyer.email, addedBy: merchant(), source: 'merchant' as const, ...(invite && { invitedAt: at }) }))
+      if (!one.existing) {
+        data.locations.push(company)
+        data.terms[company.id] = { ...one.terms }
+        const admin = one.buyers.findIndex((buyer) => buyer.admin)
+        data.admins[company.id] = added[Math.max(0, admin)]!.id
+      }
+      data.users.push(...added)
+      activity(company, `${one.existing ? 'Got' : 'Imported with'} ${added.length} ${added.length === 1 ? 'buyer' : 'buyers'} from a file`)
+    }
+  }
+  /** Emails a buyer another link to sign in; the one before stops working. */
+  function invite(user: TradeBuyer): void {
+    const added = records.value[user.company.channelId]?.users.find((one) => one.id === user.id)
+    if (added) added.invitedAt = now()
   }
 
   function addShop(parent: Company, name: string, address: Company['address'], taxId: string): Company | undefined {
@@ -195,9 +227,9 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
 
   function removeUser(user: TradeBuyer, replacement: string | null = null, actor?: TradeBuyer, reason = ''): boolean {
     const company = user.company
-    const current = buyerFor(company.channelId, user.email)
-    if (current?.id !== user.id) return false
-    if (actor && (current.isCompanyAdmin || !manages(buyerFor(company.channelId, actor.email), company))) return false
+    const current = buyers.value.find(b => b.id === user.id && b.companyId === company.id)
+    if (!current) return false
+    if (actor && (current.isCompanyAdmin || !managedBy(company, actor.email))) return false
     const data = records.value[company.channelId]!
     if (current.isCompanyAdmin && (replacement === user.id || !appoint(company, replacement))) return false
     if (current.application) {
@@ -298,7 +330,8 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     if (replay.value) return
     const contacts = useContactsStore()
     const contactOf = (email: string) => contacts.contacts.find((contact) => emailKey(contact.email) === email)
-    const active = new Map(buyers.value.map(b => [b.email, b]))
+    // Somebody who buys for several companies is a contact of the first.
+    const active = new Map([...buyers.value].reverse().map(b => [b.email, b]))
     for (const [email, app] of active) {
       const contact = contactOf(email)
       const company = app.company.name
@@ -335,9 +368,16 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     return rules.applicationsOf(applications.value, channelId, email)
   }
 
-  function buyerFor(channelId: string, email: string | null | undefined): TradeBuyer | undefined {
-    if (!email) return
-    return buyers.value.find(b => b.company.channelId === channelId && b.email === emailKey(email))
+  /** One login on a store, once for each company it buys for. */
+  function companiesOfBuyer(channelId: string, email: string | null | undefined): TradeBuyer[] {
+    return email ? buyers.value.filter(b => b.company.channelId === channelId && b.email === emailKey(email)) : []
+  }
+
+  /** The approved buyer a login is: for the company asked for, else the one it chose to buy for on this tab, else its first. */
+  function buyerFor(channelId: string, email: string | null | undefined, companyId?: string): TradeBuyer | undefined {
+    const mine = companiesOfBuyer(channelId, email)
+    const chosen = companyId ?? useStorefrontShopperStore().companyFor(channelId)
+    return mine.find(b => b.companyId === chosen) ?? mine[0]
   }
 
   /** The application of the store's sample account: the approved trade buyer it is seeded with, else the one approved last. */
@@ -478,10 +518,10 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
 
   return {
     settings, settingsFor, saveSettings,
-    applications, applicationsFor, applicationById, applicationsOf, buyerFor, sampleBuyerFor, pendingCount,
+    applications, applicationsFor, applicationById, applicationsOf, buyerFor, companiesOfBuyer, sampleBuyerFor, pendingCount,
     replayDraft: computed(() => preview.draft),
     records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor, taxDecisionFor, certificatesOf, decideTax,
-    addUser, removeUser, appoint, addShop, setTerms, recordPayment,
+    addUser, importCompanies, invite, removeUser, appoint, addShop, setTerms, recordPayment,
     refreshTrade(id: string) {
       keptApplications.refresh(id)
       keptCompanies.refresh(id)

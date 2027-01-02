@@ -8,19 +8,30 @@ import { ref, watch } from 'vue'
 
 const KEY = 'mp.storefront.shopper.v1'
 
-function read(): Record<string, string> {
+const COMPANY_KEY = 'mp.storefront.company.v1'
+const LAST_KEY = 'mp.storefront.last-company.v1'
+
+function readMap(storage: Storage | undefined, key: string): Record<string, string> {
   try {
-    const parsed: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? '{}')
+    const parsed: unknown = JSON.parse(storage?.getItem(key) ?? '{}')
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
   } catch {
     return {}
+  }
+}
+function keepMap(storage: Storage | undefined, key: string, value: Record<string, string>): void {
+  try {
+    storage?.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage blocked: the choice holds for this page view.
   }
 }
 
 export const useStorefrontShopperStore = defineStore('storefrontShopper', () => {
   const replay = useTradeReplay()
   const previewing = (id: string) => replay.apps && replay.channel === id
-  const emails = ref<Record<string, string>>(read())
+  const emails = ref<Record<string, string>>(readMap(globalThis.sessionStorage, KEY))
+  const last = ref<Record<string, string>>(readMap(globalThis.localStorage, LAST_KEY))
 
   watch(emails, (value) => {
     try {
@@ -41,7 +52,9 @@ export const useStorefrontShopperStore = defineStore('storefrontShopper', () => 
       replay.email = email
       return
     }
-    emails.value[channelId] = email.trim().toLowerCase()
+    const next = email.trim().toLowerCase()
+    if (emails.value[channelId] !== next) delete companies.value[channelId]
+    emails.value[channelId] = next
   }
 
   function signOut(channelId: string): void {
@@ -50,7 +63,26 @@ export const useStorefrontShopperStore = defineStore('storefrontShopper', () => 
       return
     }
     delete emails.value[channelId]
+    delete companies.value[channelId]
+    keepMap(globalThis.sessionStorage, COMPANY_KEY, companies.value)
   }
 
-  return { emailFor, signIn, signOut }
+  // ── Who a business buyer buys for ──
+  // One login can buy for several companies. The choice is this tab's, so two tabs can buy for two companies; the
+  // browser remembers the last one for the next sign-in.
+  const companies = ref<Record<string, string>>(readMap(globalThis.sessionStorage, COMPANY_KEY))
+  const lastKey = (channelId: string): string => `${channelId}:${emailFor(channelId) ?? ''}`
+
+  /** The company chosen on a store: here, else the last time. Undefined before the first choice. */
+  function companyFor(channelId: string): string | undefined {
+    return companies.value[channelId] ?? last.value[lastKey(channelId)]
+  }
+  function chooseCompany(channelId: string, companyId: string): void {
+    companies.value[channelId] = companyId
+    last.value[lastKey(channelId)] = companyId
+    keepMap(globalThis.sessionStorage, COMPANY_KEY, companies.value)
+    keepMap(globalThis.localStorage, LAST_KEY, last.value)
+  }
+
+  return { emailFor, signIn, signOut, companyFor, chooseCompany }
 })

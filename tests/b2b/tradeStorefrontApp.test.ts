@@ -42,7 +42,7 @@ const { useStorefrontCartStore } = await import('@/stores/useStorefrontCart')
 const { useStorefrontShopperStore } = await import('@/stores/useStorefrontShopper')
 const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { storefrontProducts } = await import('@/views/Storefront/storefrontCatalog')
-const { plansOfferedTo, pricesShownOn, storefrontTrade, tradeDiscountOn } = await import('@/views/Storefront/storefrontTrade')
+const { buyFor, companiesHere, plansOfferedTo, pricesShownOn, storefrontTrade, tradeBuyerOn, tradeDiscountOn } = await import('@/views/Storefront/storefrontTrade')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { retailPriceOf } = await import('@/b2b/pricing')
 const { lineKey, stockProblems } = await import('@/storefront/cart')
@@ -643,6 +643,46 @@ test('a store whose prices have GST in them: its business buyer sees them withou
   useSalesChannelsStore().restoreDemoHistory(TQ)
   await settle()
   assert.deepEqual(useSalesChannelsStore().channels.find(({ id }) => id === TQ)!.webStore!.tax, { label: 'Sales tax', ratePct: 7.5 })
+  browser.clear()
+})
+
+test('one login buys for two companies: each has its own prices, tax, credit and cart, and an order is the company’s it was placed for', async () => {
+  const TQ = 'torqline-demo', AVERY = 'avery.keene@example.com'
+  browser.clear()
+  let now = openTab()
+  await settle()
+  now.shopper.signIn(TQ, AVERY)
+  const pads = () => storefrontProducts(now.commerce.products, TQ).find(({ id }) => id === 4001)!
+  const here = () => tradeBuyerOn(TQ)!
+  const [northside, own] = ['Northside Tire & Brake', 'Clintonville Auto Care'].map((name) => companiesHere(TQ).find(({ company }) => company.name === name)!)
+  assert.deepEqual([companiesHere(TQ).length, northside!.isCompanyAdmin, own!.isCompanyAdmin], [2, false, true], 'a role in each')
+
+  buyFor(TQ, northside!.companyId)
+  now.cart.add(TQ, pads(), 10)
+  assert.deepEqual([here().company.name, pads().price, storefrontTrade(() => TQ).taxOn(money(48740, 'USD'))?.amount], ['Northside Tire & Brake', '48.74', '0.00'])
+  buyFor(TQ, own!.companyId)
+  assert.deepEqual([here().company.name, pads().price, storefrontTrade(() => TQ).taxOn(money(48740, 'USD'))?.amount, now.cart.count(TQ), now.cart.waitingCount(TQ, northside!.companyId)], ['Clintonville Auto Care', '64.99', '36.56', 0, 10])
+  buyFor(TQ, 'somebody-else')
+  assert.equal(here().companyId, own!.companyId)
+
+  // A reload keeps the company and both carts; the next sign-in on another tab starts with the last one.
+  await settle()
+  now = openTab(true)
+  await settle()
+  assert.deepEqual([here().companyId, now.cart.waitingCount(TQ, northside!.companyId)], [own!.companyId, 10])
+  buyFor(TQ, northside!.companyId)
+  assert.deepEqual([now.cart.count(TQ), now.cart.linesFor(TQ)[0]!.price], [10, '48.74'])
+  await settle()
+  now = openTab()
+  now.shopper.signIn(TQ, AVERY)
+  assert.equal(here().companyId, northside!.companyId)
+
+  const order = { channelId: TQ, methodId: 'on_account', flow: 'manual' as const, amount: money(48740, 'USD'), trade: true as const, customer: { name: 'Avery Keene', email: AVERY }, lineItems: [{ product: 'Pads', sku: 'TQ-BRK-4471', qty: 10, price: '48.74', productId: 4001 }] }
+  const placed = await now.maropay.placeOnAccount({ ...order, companyId: northside!.companyId })
+  assert.ok(placed.ok)
+  await settle()
+  assert.equal(now.commerce.getOrderById(placed.value.createdOrder!.id)?.companyId, northside!.companyId)
+  assert.equal((await now.maropay.placeOnAccount({ ...order, companyId: own!.companyId })).ok, false, 'this company has no account to pay on')
   browser.clear()
 })
 
