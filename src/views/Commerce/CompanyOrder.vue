@@ -153,15 +153,18 @@ const change = (line: StaffLine, part: Partial<StaffLine>) => { lines.value = li
 const remove = (line: StaffLine) => { lines.value = lines.value.filter((one) => one !== line) }
 
 const finder = ref<string | null>(null)
+const finding = ref('')
 const findsProduct = (_value: string, typed: string, item?: { raw: { title: string; sku: string } }) => typed.toLowerCase().split(/\s+/).every((word) => `${item?.raw.title} ${item?.raw.sku}`.toLowerCase().includes(word))
+/** Adds it, and empties the field for the next one: somebody is reading out a list. */
 function addProduct(key: string | null) {
+  finder.value = key
   const item = sellable.value.find((row) => row.key === key)
   if (item) {
     const bought = { productId: item.product.id, ...(item.variant && { variantId: item.variant.id }) }
     const terms = termsFor(bought, item.price)
     lines.value = addStaffLine(lines.value, bought, rows.value.some((row) => row.key === item.key) ? 1 : terms ? startOf(terms) : 1)
   }
-  void nextTick(() => { finder.value = null })
+  void nextTick(() => { finder.value = null; void nextTick(() => { finding.value = '' }) })
 }
 
 /** The company's last orders: most phone orders are one of them again. */
@@ -365,7 +368,7 @@ const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage,
               </ul>
             </div>
             <v-autocomplete
-              :model-value="finder" :items="sellable" item-title="title" item-value="key" :custom-filter="findsProduct" placeholder="Add by name or SKU" aria-label="Add a product" prepend-inner-icon="search" hide-details class="flex-grow-0"
+              v-model:search="finding" :model-value="finder" :items="sellable" item-title="title" item-value="key" :custom-filter="findsProduct" placeholder="Add by name or SKU" aria-label="Add a product" prepend-inner-icon="search" hide-details class="flex-grow-0"
               @update:model-value="addProduct"
             >
               <template #item="{ props: itemProps, item }"><v-list-item v-bind="itemProps" :disabled="!item.raw.inStock" :subtitle="`${item.raw.sku}${item.raw.inStock ? '' : ' · Out of stock'}`" /></template>
