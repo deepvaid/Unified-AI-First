@@ -52,7 +52,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     })
     if (paid) invoice.receipt = { date: shiftDay(issued, 7), method: 'Bank transfer' }
     // From before the others, and only partly paid.
-    if (older) Object.assign(invoice, { number: older.number, payments: [{ number: 'PAY-0996', date: shiftDay(issued, 21), method: 'Bank transfer', amount: money(older.part, 'USD'), by: 'Dana Whitlock', reference: 'NTB DEC' }] })
+    if (older) Object.assign(invoice, { number: older.number, payments: [{ number: 'PAY-0996', date: shiftDay(issued, 21), method: 'Bank transfer', amount: money(older.part, 'USD'), by: 'Dana Whitlock', reference: 'NSW DEC' }] })
     tradeCompanies.invoices.push(invoice)
     const address = { ...company.address, name: buyer.name }
     const product = parts ? 'Ceramic brake pads' : 'Sour raspberry hearts'
@@ -80,7 +80,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(dublin, addUser(dublin, 'Luis Salgado', 'luis.salgado@example.com'), 64001, 22, 8, true)
     purchase(parent, { name: admin, email: founder.email }, 64002, 19, 15)
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
-    purchase(parent, { name: admin, email: founder.email }, 64000, 52, 7, false, { number: 'INV-0987', part: 20000 })
+    purchase(westerville, { name: 'Eden Rowe', email: 'eden.rowe@example.com' }, 64000, 52, 7, false, { number: 'INV-0987', part: 20000 })
     tradeCompanies.reminders = { ...defaultReminders, on: true }
     // Ready to switch on: the coated rotors, for workshops only.
     tradeCompanies.access = [{ id: 1, title: 'Workshop range', mode: 'private', productIds: [4003, 4004], collections: [], status: 'Draft', audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: 'Wholesale', customers: [] }]
