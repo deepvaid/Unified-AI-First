@@ -147,7 +147,7 @@ function offerFor(amount: Money) {
   const company = trade.buyer.value?.company
   // The checkout builder says which express buttons show, on every page that has them.
   return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
-    hiddenWays: waysHidden(tradeAccounts.records[channelId.value]?.hiddenWays, trade.buyer.value?.customerGroup),
+    hiddenWays: [...waysHidden(tradeAccounts.records[channelId.value]?.hiddenWays, trade.buyer.value?.customerGroup), ...(trade.buyer.value && !trade.can('account') ? ['account' as const] : [])],
     tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name, order: checkoutSettings.value.payment.order, off: checkoutSettings.value.payment.off,
     shownExpress: (methods) => shownExpress(methods, checkoutSettings.value) })
 }

@@ -6,7 +6,9 @@ import { booksState } from '@/b2b/accounting'
 import { accountingName } from '@/profit/inputs'
 import { useTradeStore } from '@/composables/useTradeStore'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { fromDecimal } from '@/maropay/money'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import TradeStoreHeader from '@/components/b2b/TradeStoreHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
@@ -16,7 +18,7 @@ const route = useRoute()
 const desk = useTradeDeskStore()
 const trade = useTradeAccountsStore()
 const accountId = computed(() => String(route.params.accountId))
-const { store, storeId } = useTradeStore(accountId)
+const { store, storeId, currency, format } = useTradeStore(accountId)
 
 const rows = computed(() => {
   const id = storeId.value
@@ -26,9 +28,11 @@ const rows = computed(() => {
   const books = desk.booksOf(id)
   const stuck = books ? trade.invoices.filter((invoice) => invoice.channelId === id && booksState(invoice, books) === 'Needs a contact').length : 0
   const fields = desk.allFields(id).length
+  const deposit = useTradeTeamStore().depositOf(id)
   return [
     { icon: 'credit-card', title: 'Ways to pay', now: hidden.length ? `${hidden.join(' and ')} ${hidden.length === 1 ? 'sees' : 'see'} fewer ways than the rest` : 'Every customer group sees all of them', name: 'WaysToPay' },
     { icon: 'gauge', title: 'Over the credit limit', now: `${policy.overLimit === 'hold' ? 'The order waits for your team' : 'The order is stopped'}${policy.stopLate ? '. Late companies cannot order on account' : ''}`, name: 'CreditPolicy' },
+    { icon: 'hand-coins', title: 'Deposits', now: deposit.on ? `${deposit.percent}% up front${deposit.over ? ` from ${format(fromDecimal(deposit.over, currency.value)).replace(/\.00$/, '')}` : ' on every order'}` : 'None, except where a quote asks for one', name: 'Deposits' },
     { icon: 'bell-ring', title: 'Payment reminders', now: reminders.on ? `On, ${reminders.days.length} for each invoice` : 'Off', name: 'PaymentReminders' },
     { icon: 'book-open-check', title: 'Accounting', now: books ? `${accountingName(books.provider)} is connected${stuck ? `. ${stuck} ${stuck === 1 ? 'invoice waits' : 'invoices wait'} for a contact` : ''}` : 'Not connected', name: 'AccountingBooks' },
     { icon: 'list-plus', title: 'Custom fields', now: fields ? `${fields} of your own` : 'None yet', name: 'CustomFields' },

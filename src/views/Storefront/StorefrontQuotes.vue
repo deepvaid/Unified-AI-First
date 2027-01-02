@@ -8,6 +8,7 @@ import { placedOn } from '@/storefront/shopperOrders'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontAskAdmin from './StorefrontAskAdmin.vue'
 import StorefrontBusinessNav from './StorefrontBusinessNav.vue'
 import { useBuyerLines } from './buyerLines'
 import { quoteSays } from './quoteWords'
@@ -27,6 +28,7 @@ const about = (quote: Quote) => [`${quote.lines.length} ${quote.lines.length ===
     <StorefrontBusinessNav />
     <div class="sfb__head"><div><h1 class="sf-page-title">Quotes</h1><p v-if="buyer" class="sfb__sub sf-muted">Ask for a price on a bigger order, from your cart.</p></div></div>
     <div v-if="!buyer" class="sfb__empty"><p>Quotes are for business accounts. Sign in with the email your company buys with.</p><StorefrontAnchor href="/account" class="sf-button">Sign in</StorefrontAnchor></div>
+    <StorefrontAskAdmin v-else-if="!storefront.trade.can('quotes')" what="ask for quotes" />
     <ul v-else-if="quotes.length" class="sfb__list">
       <li v-for="quote in quotes" :key="quote.id" class="sfb__card">
         <div class="sfb__what">

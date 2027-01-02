@@ -44,6 +44,8 @@ export interface Quote {
   orderId?: number
   /** The store's own fields (ownFields.ts), by field. */
   own?: Record<string, string>
+  /** The part that is paid when it is ordered, in percent (deposits.ts); 0 for none, absent for the store's own rule. */
+  deposit?: number
 }
 
 /** Where a quote stands: a sent one whose last day is over has expired. */

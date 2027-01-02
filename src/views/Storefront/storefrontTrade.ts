@@ -19,6 +19,7 @@ import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import type { StorefrontTrade } from './storefrontContext'
 
 // Business accounts as a store's shopper pages read them. The rules are in src/b2b/;
@@ -149,6 +150,13 @@ export function storefrontTrade(channelId: () => string): StorefrontTrade {
       if (!left.value) return ''
       const added = taxAdded(taxLine(price, left.value, decision.value, true), price.currency)
       return [exTax(left.value), ...(added.amount ? [`${format(add(price, added))} with ${left.value.label}`] : [])].join(' · ')
+    },
+    can: (right) => !!buyer.value && useTradeTeamStore().can(buyer.value, right),
+    asks: (total, format) => {
+      const asked = buyer.value && useTradeTeamStore().asksFor(buyer.value, total)
+      if (!asked) return ''
+      if (asked.why === 'always') return 'Your orders are approved at your company first.'
+      return asked.why === 'order' ? `It comes to more than the ${format(asked.limit)} you can order at once.` : `With it you go over the ${format(asked.limit)} you can order in a month.`
     },
     taxChecking: computed(() => !!tax.value && !!buyer.value && taxStanding(useTradeAccountsStore().certificatesOf(buyer.value.company), decision.value) === 'check'),
     pricesShown: computed(() => pricesShownOn(channelId())),

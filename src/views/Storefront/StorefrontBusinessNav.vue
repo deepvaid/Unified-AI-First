@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
 
 // What a business buyer's account has, on top of each of its pages.
 const storefront = inject(STOREFRONT)!
 const route = useRoute()
+const team = useTradeTeamStore()
+const approvals = computed(() => (storefront.trade.buyer.value ? team.requestsOf(storefront.trade.buyer.value) : []))
+/** Those that wait for whoever is signed in. */
+const waiting = computed(() => approvals.value.filter(({ status, buyer }) => status === 'Waiting' && buyer.id !== storefront.trade.buyer.value?.id).length)
 const links = computed(() => [
   { href: '/account', text: 'Orders', on: ['StorefrontAccount', 'StorefrontOrder'] },
   { href: '/account/lists', text: 'Lists', on: ['StorefrontLists'] },
-  { href: '/account/quotes', text: 'Quotes', on: ['StorefrontQuotes', 'StorefrontQuote'] },
-  { href: '/account/invoices', text: 'Invoices', on: ['StorefrontInvoices'] },
-  { href: '/account/repeat-orders', text: 'Repeat orders', on: ['StorefrontRepeats'] },
+  ...(storefront.trade.can('quotes') ? [{ href: '/account/quotes', text: 'Quotes', on: ['StorefrontQuotes', 'StorefrontQuote'] }] : []),
+  ...(approvals.value.length || storefront.trade.can('approve') ? [{ href: '/account/approvals', text: waiting.value ? `Approvals (${waiting.value})` : 'Approvals', on: ['StorefrontApprovals'] }] : []),
+  ...(storefront.trade.can('invoices') ? [{ href: '/account/invoices', text: 'Invoices', on: ['StorefrontInvoices'] }] : []),
+  ...(storefront.trade.can('repeat') ? [{ href: '/account/repeat-orders', text: 'Repeat orders', on: ['StorefrontRepeats'] }] : []),
   ...(storefront.trade.buyer.value?.isCompanyAdmin ? [{ href: '/account/company', text: 'Company', on: ['StorefrontCompany'] }] : []),
 ])
 </script>

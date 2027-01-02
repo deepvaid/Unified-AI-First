@@ -25,6 +25,7 @@ import { placedOn } from '@/storefront/shopperOrders'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import { QUOTE_STATUS } from './deskStatus'
 
 const route = useRoute()
@@ -40,6 +41,8 @@ const { channel, currency, format } = useCompanyCatalog(accountId, company, () =
 const affix = computed(() => currencyAffix(currency.value, channel.value?.webStore?.locale))
 const today = localDateKey(Date.now())
 const stands = computed(() => (quote.value ? quoteStanding(quote.value, today) : 'Expired'))
+const ownRule = computed(() => useTradeTeamStore().depositOf(String(route.params.channelId)))
+const salesperson = computed(() => company.value && useTradeTeamStore().salespersonOf(company.value))
 const listRoute = computed(() => ({ name: 'Quotes', params: { accountId: accountId.value } }))
 const credit = computed(() => (company.value ? trade.creditFor(company.value) : null))
 const own = computed(() => fieldsOn(desk.allFields(String(route.params.channelId)), 'quote').flatMap((field) => (quote.value?.own?.[field.id] ? [{ label: field.label, value: ownText(field, quote.value.own[field.id]!) }] : [])))
@@ -51,13 +54,17 @@ const editing = ref(false)
 const lines = ref<(Omit<QuoteLine, 'qty' | 'offer'> & { qty: number | string; offer: string })[]>([])
 const validUntil = ref('')
 const reply = ref('')
+/** What they pay when they order, in percent; empty for the store's own rule. */
+const deposit = ref('')
+const depositWrong = computed(() => (deposit.value.trim() && !(Number.isInteger(Number(deposit.value)) && Number(deposit.value) >= 0 && Number(deposit.value) < 100) ? 'Enter 0 to 99.' : ''))
 const snapshot = ref('')
-const asText = () => JSON.stringify([lines.value.map(({ qty, offer }) => [Number(qty), Number(offer)]), validUntil.value, reply.value])
+const asText = () => JSON.stringify([lines.value.map(({ qty, offer }) => [Number(qty), Number(offer)]), validUntil.value, reply.value, deposit.value])
 function load() {
   const one = quote.value
   lines.value = (one?.lines ?? []).map((line) => ({ ...line, offer: line.offer ?? line.price }))
   validUntil.value = one?.validUntil && one.validUntil >= today ? one.validUntil : shiftDay(today, 14)
   reply.value = one?.reply ?? ''
+  deposit.value = one?.deposit === undefined ? '' : String(one.deposit)
   editing.value = one?.status === 'Requested'
   tried.value = false
   snapshot.value = asText()
@@ -89,8 +96,8 @@ const says = computed(() => [
 
 function send() {
   tried.value = true
-  if (!quote.value || problems.value.validUntil || problems.value.lines.some(Boolean)) return
-  desk.sendQuote(quote.value, { lines: asOffered.value.map((line) => ({ ...line, offer: Number(line.offer).toFixed(2) })), validUntil: validUntil.value, reply: reply.value.trim() })
+  if (!quote.value || problems.value.validUntil || problems.value.lines.some(Boolean) || depositWrong.value) return
+  desk.sendQuote(quote.value, { lines: asOffered.value.map((line) => ({ ...line, offer: Number(line.offer).toFixed(2) })), validUntil: validUntil.value, reply: reply.value.trim(), deposit: deposit.value.trim() ? Number(deposit.value) : undefined })
   toast.success(`${quote.value.number} is with ${quote.value.buyer.name}`)
   load()
 }
@@ -167,6 +174,7 @@ const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage,
           <h2 class="qd__sentence"><template v-for="(part, index) in says" :key="index">{{ index && !part.text.startsWith(',') ? ' ' : '' }}<span :class="{ 'is-ink': 'ink' in part && part.ink }">{{ part.text }}</span></template></h2>
           <template v-if="editing">
             <v-text-field v-model="validUntil" type="date" label="Last day it stands *" :min="today" :error-messages="tried ? problems.validUntil : ''" />
+            <v-text-field v-model="deposit" label="Deposit when they order" suffix="%" inputmode="numeric" :placeholder="ownRule.on ? `${ownRule.percent}, as for every order` : 'None'" :error-messages="depositWrong" />
             <v-textarea v-model="reply" label="What you write back" rows="3" auto-grow placeholder="This price holds if it goes out as one delivery." />
             <v-btn color="primary" variant="flat" block @click="send">{{ quote.status === 'Sent' ? 'Send the new price' : 'Send quote' }}</v-btn>
             <v-btn v-if="quote.status === 'Requested'" variant="text" block @click="declining = true">We cannot quote this</v-btn>
@@ -175,6 +183,7 @@ const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage,
           </template>
           <template v-else>
             <p v-if="quote.reply" class="qd__words">{{ quote.reply }}</p>
+            <p v-if="quote.deposit" class="qd__note">They pay {{ quote.deposit }}% when they order.</p>
             <p v-if="stands === 'Sent'" class="qd__note">Sent {{ placedOn(quote.sentAt!) }}{{ quote.sentBy ? ` by ${quote.sentBy}` : '' }}. It waits for {{ quote.buyer.name }}.</p>
             <p v-else-if="stands === 'Expired'" class="qd__note">Nobody ordered it in time. Send it again with a new last day.</p>
             <p v-else-if="stands === 'Declined'" class="qd__note">{{ quote.closedBy === 'buyer' ? `${quote.buyer.name} declined it` : 'You declined it' }} on {{ placedOn(quote.closedAt!) }}{{ quote.reason ? `: ${quote.reason}` : '.' }}</p>
@@ -187,6 +196,7 @@ const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage,
         <v-card v-if="company && credit" flat border rounded="lg" class="qd__card">
           <dl class="mp-label-value mp-label-value--inline">
             <div><dt>Company</dt><dd><RouterLink class="mp-link" :to="{ name: 'CompanyDetail', params: { accountId, id: company.id } }">{{ company.name }}</RouterLink></dd></div>
+            <div v-if="salesperson"><dt>Salesperson</dt><dd>{{ salesperson.name }}</dd></div>
             <div><dt>Prices</dt><dd>{{ company.customerGroup }}</dd></div>
             <div><dt>Pays</dt><dd>{{ credit.paymentTerms === 'none' ? 'At checkout' : termsLabels[credit.paymentTerms] }}</dd></div>
             <div v-if="credit.paymentTerms !== 'none'"><dt>Credit left</dt><dd>{{ format(credit.available) }}</dd></div>

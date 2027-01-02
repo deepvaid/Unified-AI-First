@@ -6,16 +6,13 @@ import { RHYTHMS, comingDays, placed, repeatProblems, resume, rhythmTitle, skipN
 import type { RepeatOrder, Rhythm } from '@/b2b/repeatOrders'
 import type { KeptLine } from '@/b2b/savedLists'
 import { localDateKey } from '@/maropay/model'
-import { add } from '@/maropay/money'
-import { storefrontOffer } from '@/maropay/storefront'
-import { taxAdded } from '@/b2b/tax'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { useMaropayStore } from '@/stores/useMaropay'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontAskAdmin from './StorefrontAskAdmin.vue'
 import StorefrontBusinessNav from './StorefrontBusinessNav.vue'
 import { useBuyerLines } from './buyerLines'
 
@@ -27,8 +24,7 @@ const router = useRouter()
 const desk = useTradeDeskStore()
 const trade = useTradeAccountsStore()
 const commerce = useCommerceStore()
-const maropay = useMaropayStore()
-const { storefront, channelId, resolve, totalOf, nameOf } = useBuyerLines()
+const { storefront, channelId, resolve, totalOf, nameOf, placeOnAccount } = useBuyerLines()
 const format = storefront.formatExact
 const buyer = storefront.trade.buyer
 const today = localDateKey(Date.now())
@@ -86,19 +82,8 @@ async function placeNow(one: RepeatOrder) {
   if (!buyer.value || !credit.value) return
   busy.value = one.id
   const lines = linesOf(one).filter(({ problem }) => !problem)
-  const goods = totalOf(lines)
-  const tax = storefront.trade.taxOn(goods)
-  const amount = add(goods, taxAdded(tax, goods.currency))
-  const method = storefrontOffer(maropay.state, channelId.value, amount, { tradeBankTransfer: storefront.trade.bankTransfer.value, tradeCredit: credit.value }).methods.find(({ id }) => id === 'on_account')
-  const { name: company, address } = buyer.value.company
-  const to = { name: company, line1: address.line1, city: address.city, region: address.region, postalCode: address.postalCode, country: address.country }
-  const result = !lines.length || !method || method.disabled ? null : await maropay.placeOnAccount({
-    channelId: channelId.value, methodId: method.id, flow: 'manual', amount, trade: true, companyId: buyer.value.companyId, ...(tax && { tax }), tradeBankTransfer: storefront.trade.bankTransfer.value,
-    customer: { name: buyer.value.name, email: buyer.value.email, address: to, billingAddress: to }, shippingMethod: 'Standard delivery', ...(one.poNumber && { poNumber: one.poNumber }),
-    lineItems: lines.map(({ line, row, unit }) => ({ product: row!.name, sku: row!.sku, qty: line.qty, price: (unit.amount / 100).toFixed(2), productId: line.productId, ...(line.variantId !== undefined && { variantId: line.variantId, variantTitle: row!.variantTitle }) })),
-  })
+  const order = await placeOnAccount(buyer.value, lines.map(({ line, row, unit }) => ({ product: row!.name, sku: row!.sku, qty: line.qty, price: (unit.amount / 100).toFixed(2), productId: line.productId, ...(line.variantId !== undefined && { variantId: line.variantId, variantTitle: row!.variantTitle }) })), totalOf(lines), { poNumber: one.poNumber })
   busy.value = ''
-  const order = result?.ok ? result.value.createdOrder : null
   if (!order) {
     failed.value = { ...failed.value, [one.id]: !lines.length ? 'Nothing on it can be bought now.' : 'It comes to more than the credit your company has left. Pay an invoice, or ask us for more.' }
     return
@@ -115,6 +100,7 @@ const lastOf = (one: RepeatOrder) => (one.orders[0] ? commerce.getOrderById(one.
     <StorefrontBusinessNav />
     <div class="sfb__head"><div><h1 class="sf-page-title">Repeat orders</h1><p v-if="buyer" class="sfb__sub sf-muted">The same order on a schedule, at the prices of that day.</p></div></div>
     <div v-if="!buyer" class="sfb__empty"><p>Repeat orders are for business accounts. Sign in with the email your company buys with.</p><StorefrontAnchor href="/account" class="sf-button">Sign in</StorefrontAnchor></div>
+    <StorefrontAskAdmin v-else-if="!storefront.trade.can('repeat')" what="set up repeat orders" />
     <div v-else-if="!onTerms" class="sfb__empty"><p><strong>{{ buyer.company.name }} pays at checkout</strong></p><p>A repeat order goes on your account, so your company needs payment terms. Ask us for them, and order from a list until then.</p><StorefrontAnchor href="/account/lists" class="sf-button">See your lists</StorefrontAnchor></div>
     <template v-else>
       <ul v-if="repeats.length" class="sfb__list">

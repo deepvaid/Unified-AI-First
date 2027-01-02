@@ -8,7 +8,9 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useRbacStore } from '@/stores/useRbac'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import { BUSINESS_TYPES, applicantName, applicationNumber, statusLabel } from '@/b2b/applications'
 import type { TradeApplication } from '@/b2b/applications'
 import { INVITE_DAYS } from '@/b2b/companyImport'
@@ -32,17 +34,20 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
 import CompanyTaxCard from '@/components/b2b/CompanyTaxCard.vue'
+import BuyerRuleDrawer from '@/components/b2b/BuyerRuleDrawer.vue'
 import OwnFieldInputs from '@/components/b2b/OwnFieldInputs.vue'
 import TaxExemptionDrawer from '@/components/b2b/TaxExemptionDrawer.vue'
 import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
 import { regionRequired } from '@/storefront/addressRules'
 import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { fieldProblems, ownText } from '@/b2b/ownFields'
-import { quoteStanding, quotesInOrder } from '@/b2b/quotes'
+import { quoteStanding, quoteSums, quotesInOrder } from '@/b2b/quotes'
 import { resume, rhythmTitle } from '@/b2b/repeatOrders'
 import type { RepeatOrder } from '@/b2b/repeatOrders'
 import { QUOTE_STATUS } from '@/views/Commerce/deskStatus'
-import { formatMoney } from '@/maropay/money'
+import type { ApprovalRequest } from '@/b2b/approvals'
+import { ruleText } from '@/b2b/buyerRules'
+import { formatMoney, fromDecimal } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 
 const route = useRoute()
@@ -148,6 +153,21 @@ function turnRepeat(one: RepeatOrder) {
 
 const selected = ref<Invoice>()
 const removing = ref<TradeBuyer>()
+/** Whose limits are open (src/b2b/buyerRules.ts). */
+const team = useTradeTeamStore()
+const ruling = ref<TradeBuyer>()
+const currency = computed(() => store.value?.webStore?.currency ?? 'USD')
+const units = (amount: number) => formatMoney(fromDecimal(amount, currency.value)).replace(/\.00$/, '')
+const approvals = computed(() => (company.value ? team.requestsOn(company.value.channelId).filter(({ companyId, status: now }) => companyId === company.value!.id && now === 'Waiting') : []))
+const totalOf = (request: ApprovalRequest) => formatMoney(quoteSums(request.lines, currency.value).total)
+/** Who of the team looks after it: people who can sign in to this account. */
+const people = computed(() => useRbacStore().users.filter(({ status: now }) => now === 'active').map(({ id, name }) => ({ id, name })))
+const salesperson = computed(() => company.value && team.salespersonOf(company.value))
+function assign(id: string | null) {
+  if (!company.value) return
+  team.assign([company.value], people.value.find((one) => one.id === id) ?? null)
+  toast.success(id ? `${people.value.find((one) => one.id === id)!.name} looks after ${company.value.name}` : `Nobody looks after ${company.value.name}`)
+}
 const editor = ref<'Add user' | 'Add sub-company' | 'Edit credit and payment terms' | 'Appoint admin' | ''>('')
 const form = ref({ name: '', email: '', taxId: '', adminId: '', limit: '', terms: 'none' as PaymentTerms })
 const blank = { line1: '', city: '', postalCode: '', region: '', country: '' }
@@ -264,6 +284,7 @@ const history = computed(() => {
               </dd>
             </div>
             <div><dt>Customer group</dt><dd>{{ company.customerGroup }}</dd></div>
+            <div><dt>Salesperson</dt><dd><v-select :model-value="salesperson?.id ?? null" :items="people" item-title="name" item-value="id" aria-label="Salesperson" placeholder="Nobody" density="compact" hide-details clearable @update:model-value="assign" /></dd></div>
             <div>
               <dt>Prices</dt>
               <dd>{{ discount ? `${discount}% off, from the group’s price list` : 'The usual prices: no active price list targets this group' }}</dd>
@@ -319,6 +340,7 @@ const history = computed(() => {
           <MpListRow v-for="buyer in buyers" :key="buyer.id" variant="divided" :title="buyer.name">
             <template #subtitle>
               {{ buyer.email }} · {{ buyer.company.name }} · {{ buyer.isCompanyAdmin ? 'Company admin' : 'Buyer' }}
+              <span v-if="!buyer.isCompanyAdmin" class="d-block">{{ ruleText(team.ruleFor(buyer), units) }}</span>
               <span class="d-block">
                 <template v-if="buyer.added">Added by {{ buyer.added.addedBy }} · {{ buyer.added.source }}</template>
                 <template v-if="buyer.added?.invitedAt"> · {{ invited(buyer.added.invitedAt) }} <v-btn variant="text" size="small" density="compact" @click="inviteAgain(buyer)">Send again</v-btn></template>
@@ -328,7 +350,7 @@ const history = computed(() => {
                 </template>
               </span>
             </template>
-            <template #actions><v-btn variant="text" color="error" @click="removing = buyer">Remove</v-btn></template>
+            <template #actions><v-btn v-if="!buyer.isCompanyAdmin" variant="text" :aria-label="`What ${buyer.name} can do`" @click="ruling = buyer">Limits</v-btn><v-btn variant="text" color="error" @click="removing = buyer">Remove</v-btn></template>
           </MpListRow>
           <MpEmptyState v-if="!buyers.length" title="No users at this location" icon="users" />
         </v-card>
@@ -341,6 +363,11 @@ const history = computed(() => {
             :subtitle="shop.address.line1 + ' · ' + trade.members(shop).length + (trade.members(shop).length === 1 ? ' user' : ' users')"
             :meta="formatMoney(trade.creditFor(shop).balance) + ' of ' + formatMoney(trade.creditFor(shop).limit) + ' used'" />
           <MpEmptyState v-if="!shops.length" title="No sub-companies" icon="building-2" />
+        </v-card>
+
+        <v-card v-if="approvals.length" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Waiting at the company" description="Over what the buyer may order alone. Somebody there approves it, and it becomes an order." />
+          <MpListRow v-for="request in approvals" :key="request.id" variant="divided" :title="`${totalOf(request)}, asked by ${request.buyer.name}`" :subtitle="`${request.number} · ${placedOn(request.askedAt)} · ${team.approvers(request).map(({ name }) => name).join(' or ') || 'Nobody'} decides`" />
         </v-card>
 
         <v-card v-if="quotes.length" flat border rounded="lg" class="mp-card-inset">
@@ -395,6 +422,7 @@ const history = computed(() => {
       <template #footer><v-btn variant="text" @click="ownOpen = false">Cancel</v-btn><v-btn color="primary" variant="flat" @click="saveOwn">Save</v-btn></template>
     </MpDrawerWrapper>
     <TradeUserRemoval v-model="removing" />
+    <BuyerRuleDrawer v-model="ruling" :currency="currency" />
     <TaxExemptionDrawer v-if="tax" v-model="taxOpen" :company="company" :tax="tax" :shops="shops.length" />
     <MpDrawerWrapper :model-value="!!editor" :title="editor" :subtitle="company.name" @update:model-value="!$event && (editor = '')">
       <MpFormGrid ref="fields">

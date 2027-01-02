@@ -4,6 +4,10 @@ import { manages, type TradeBuyer } from '@/b2b/accounts'
 import { termsLabels } from '@/b2b/invoices'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
+import { ruleText } from '@/b2b/buyerRules'
+import { fromDecimal } from '@/maropay/money'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
+import BuyerRuleDrawer from '@/components/b2b/BuyerRuleDrawer.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -27,6 +31,10 @@ const tax = computed(() => storefront.channel.value.webStore?.tax)
 const decision = computed(() => root.value && trade.taxDecisionFor(root.value))
 const adding = ref(false)
 const removing = ref<TradeBuyer>()
+const team = useTradeTeamStore()
+const ruling = ref<TradeBuyer>()
+const units = (amount: number) => format(fromDecimal(amount, storefront.currency.value)).replace(/\.00$/, '')
+const salesperson = computed(() => root.value && team.salespersonOf(root.value))
 const form = ref({ name: '', email: '', company: '' })
 const message = ref('')
 const error = ref('')
@@ -67,6 +75,7 @@ function remove() {
       <header>
         <h1 class="sf-page-title">{{ root.name }}</h1>
         <p>Company admin · {{ admin.name }}</p>
+        <p v-if="salesperson" class="sf-muted">{{ salesperson.name }} looks after you at {{ storefront.chrome.value.wordmark }}.</p>
       </header>
       <section>
         <h2>Locations and credit</h2>
@@ -88,8 +97,9 @@ function remove() {
         </div>
         <MpAlert v-if="message" tone="success">{{ message }}</MpAlert>
         <MpListRow v-for="user in users" :key="user.id" variant="divided" :title="user.name"
-          :subtitle="user.email + ' · ' + user.company.name + ' · ' + (user.isCompanyAdmin ? 'Company admin' : 'Buyer')">
+          :subtitle="[user.email, user.company.name, user.isCompanyAdmin ? 'Company admin' : ruleText(team.ruleFor(user), units)].join(' · ')">
           <template v-if="!user.isCompanyAdmin" #actions>
+            <button type="button" class="sf-button sf-button--secondary" :aria-label="`What ${user.name} can do`" @click="ruling = user">Limits</button>
             <button type="button" class="sf-button sf-button--secondary" :aria-label="'Remove ' + user.name" @click="removing = user">Remove</button>
           </template>
         </MpListRow>
@@ -108,6 +118,7 @@ function remove() {
           <v-btn color="primary" variant="flat" @click="add">Add user</v-btn>
         </template>
       </MpDrawerWrapper>
+      <BuyerRuleDrawer v-model="ruling" :currency="storefront.currency.value" />
       <MpConfirmDialog :model-value="!!removing" :title="'Remove ' + removing?.name + '?'"
         message="They will lose trade access. Past orders will stay with the company." danger confirm-label="Remove"
         @confirm="remove" @update:model-value="!$event && (removing = undefined)" />

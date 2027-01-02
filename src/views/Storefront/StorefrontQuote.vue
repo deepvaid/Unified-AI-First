@@ -69,6 +69,7 @@ async function askAgain() {
       <p v-if="stands === 'Sent'" class="sfq__says">{{ format(sums.total) }} <span>until {{ invoiceDate(quote.validUntil!) }}{{ sums.saved.amount > 0 ? `, ${format(sums.saved)} under your usual price` : '' }}</span></p>
       <p v-else-if="stands === 'Requested'">We usually answer within one working day, and email {{ quote.buyer.email }} when the price is here.</p>
       <p v-else-if="stands === 'Expired'">This price stood until {{ invoiceDate(quote.validUntil!) }}. Ask again, and we send a new one.</p>
+      <p v-if="stands === 'Sent' && quote.deposit">You pay {{ quote.deposit }}% when you order. The rest goes on your invoice.</p>
       <div v-if="quote.reply" class="sfb__note"><p><strong>{{ quote.sentBy ?? storefront.chrome.value.wordmark }} wrote:</strong> {{ quote.reply }}</p></div>
       <div v-if="stands === 'Declined' && quote.reason" class="sfb__note"><p>{{ quote.reason }}</p></div>
 

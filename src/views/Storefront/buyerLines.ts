@@ -3,8 +3,15 @@ import { quickOrderRows } from '@/b2b/ordering'
 import type { QuickOrderRow } from '@/b2b/ordering'
 import { qtyProblem } from '@/b2b/quantity'
 import type { KeptLine } from '@/b2b/savedLists'
-import { money, parseDecimal, sum, zero } from '@/maropay/money'
+import type { TradeBuyer } from '@/b2b/accounts'
+import type { OwnValue } from '@/b2b/ownFields'
+import { taxAdded } from '@/b2b/tax'
+import type { CheckoutLineItem } from '@/maropay/model'
+import { add, money, parseDecimal, sum, zero } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
+import { storefrontOffer } from '@/maropay/storefront'
+import { useMaropayStore } from '@/stores/useMaropay'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { priceForQty, quantityProblem, roomFor, unitsToSell } from '@/storefront/cart'
 import { describeVariant } from '@/storefront/variants'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -61,5 +68,21 @@ export function useBuyerLines() {
     }
     return { added, left }
   }
-  return { storefront, channelId, currency, rows, byKey, optionOf, nameOf, problemOf, resolve, totalOf, addToCart }
+  /** Places an order on a company's account, for the buyer it is for. Null when its credit does not allow it. */
+  async function placeOnAccount(buyer: TradeBuyer, lineItems: CheckoutLineItem[], goods: Money, more: { poNumber?: string; own?: OwnValue[] } = {}) {
+    const trade = useTradeAccountsStore()
+    const maropay = useMaropayStore()
+    const tax = storefront.trade.taxOn(goods)
+    const amount = add(goods, taxAdded(tax, goods.currency))
+    const method = storefrontOffer(maropay.state, channelId.value, amount, { tradeCredit: trade.creditFor(buyer.company) }).methods.find(({ id }) => id === 'on_account')
+    if (!lineItems.length || !method || method.disabled) return null
+    const { name, address } = buyer.company
+    const to = { name, line1: address.line1, city: address.city, region: address.region, postalCode: address.postalCode, country: address.country }
+    const result = await maropay.placeOnAccount({
+      channelId: channelId.value, methodId: method.id, flow: 'manual', amount, trade: true, companyId: buyer.companyId, ...(tax && { tax }),
+      customer: { name: buyer.name, email: buyer.email, address: to, billingAddress: to }, shippingMethod: 'Standard delivery', lineItems, ...(more.poNumber && { poNumber: more.poNumber }), ...(more.own?.length && { own: more.own }),
+    })
+    return result.ok ? result.value.createdOrder : null
+  }
+  return { placeOnAccount, storefront, channelId, currency, rows, byKey, optionOf, nameOf, problemOf, resolve, totalOf, addToCart }
 }

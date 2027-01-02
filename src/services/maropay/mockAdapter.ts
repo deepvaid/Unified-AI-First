@@ -1,4 +1,4 @@
-import { canCharge, type companyCredit } from '../../b2b/invoices.ts'
+import { canCharge, type companyCredit, type NetTerms } from '../../b2b/invoices.ts'
 /**
  * Deterministic mock of the processor side of Maropay.
  *
@@ -1002,6 +1002,8 @@ export interface CheckoutInput {
   own?: OwnValue[]
   /** How much it goes over the company's credit, on a store that lets those through to be looked at. */
   overCredit?: Money
+  /** A part is paid now, the rest by invoice: whatever the company's credit (src/b2b/deposits.ts). */
+  deposit?: { now: Money; terms: NetTerms }
 }
 
 export interface CheckoutStep {
@@ -1063,6 +1065,7 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     ...(input.tax ? { tax: input.tax } : {}),
     ...(input.own?.length ? { own: input.own } : {}),
     ...(input.overCredit ? { overCredit: input.overCredit } : {}),
+    ...(input.deposit ? { deposit: input.deposit } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)

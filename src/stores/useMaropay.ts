@@ -4,6 +4,7 @@ import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { manages } from '@/b2b/accounts'
 import type { TradeBuyer } from '@/b2b/accounts'
 import type { Company } from '@/b2b/companies'
+import { creditForDeposit } from '@/b2b/deposits'
 import { canCharge, isUnpaid, issueInvoice, nextPaymentNumber, overBy, owedOn, paymentProblem, termsLabels, validInvoice, validReceipt, withPayment, type Invoice, type InvoicePayment, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
@@ -766,7 +767,8 @@ export const useMaropayStore = defineStore('maropay', () => {
     const buyer = input.trade && trade.buyerFor(input.channelId, input.customer.email, input.companyId)
     const company = buyer && orderedFor(buyer, input)
     if (input.trade && !company) return fail('stale_state', 'Trade access changed. Review your order before paying.')
-    const tradeCredit = company && trade.creditFor(company)
+    const ownCredit = company && trade.creditFor(company)
+    const tradeCredit = ownCredit && input.deposit ? creditForDeposit(ownCredit, input.amount, input.deposit.terms) : ownCredit
     // Over its credit on a store that looks at those itself: the order is placed, and waits (src/b2b/invoices.ts).
     const over = tradeCredit && input.methodId === 'on_account' ? overBy(tradeCredit, input.amount) : null
     return run((e) => adapter.createCheckoutSession(state.value, {
@@ -781,7 +783,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       const company = buyer && orderedFor(buyer, session)
       if (!company || company.id !== session.companyId) return fail('stale_state', 'Your trade access has changed.')
       const credit = trade.creditFor(company)
-      if (session.methodId === 'on_account' && (!canCharge(credit, session.amount) || session.accountTerms !== credit.paymentTerms)) {
+      if (session.methodId === 'on_account' && !session.deposit && (!canCharge(credit, session.amount) || session.accountTerms !== credit.paymentTerms)) {
         return fail('stale_state', 'Your credit or terms have changed. Review the payment options.')
       }
     }

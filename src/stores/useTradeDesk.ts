@@ -68,7 +68,7 @@ export const useTradeDeskStore = defineStore('tradeDesk', () => {
     const mine = records(quote.channelId)?.quotes?.find(({ id }) => id === quote.id)
     if (mine) Object.assign(mine, change)
   }
-  const sendQuote = (quote: Quote, offer: Pick<Quote, 'lines' | 'validUntil' | 'reply'>): void => changeQuote(quote, { ...offer, status: 'Sent', sentAt: now(), sentBy: useUserProfile().isGuest ? undefined : useUserProfile().displayName })
+  const sendQuote = (quote: Quote, offer: Pick<Quote, 'lines' | 'validUntil' | 'reply' | 'deposit'>): void => changeQuote(quote, { ...offer, status: 'Sent', sentAt: now(), sentBy: useUserProfile().isGuest ? undefined : useUserProfile().displayName })
   const declineQuote = (quote: Quote, closedBy: 'store' | 'buyer', reason: string): void => changeQuote(quote, { status: 'Declined', closedBy, closedAt: now(), ...(reason.trim() && { reason: reason.trim() }) })
   const orderedQuote = (quote: Quote, orderId: number): void => changeQuote(quote, { status: 'Ordered', orderId, closedAt: now() })
 

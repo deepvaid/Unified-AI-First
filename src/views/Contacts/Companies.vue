@@ -4,7 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useToast } from '@/composables/useToast'
+import { useRbacStore } from '@/stores/useRbac'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import { companyStatus, companyWaiting } from '@/b2b/companies'
 import { taxStanding } from '@/b2b/tax'
 import type { Company } from '@/b2b/companies'
@@ -12,7 +15,9 @@ import { placedOn } from '@/storefront/shopperOrders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
+import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 
@@ -26,6 +31,9 @@ const route = useRoute()
 const router = useRouter()
 const trade = useTradeAccountsStore()
 const salesChannels = useSalesChannelsStore()
+const team = useTradeTeamStore()
+const rbac = useRbacStore()
+const toast = useToast()
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -50,6 +58,8 @@ interface Row {
   waiting: number
   /** Whether it pays its store's tax; '' where the store charges none. */
   tax: string
+  /** Who of the team looks after it. */
+  sales: string
   createdAt: string
   status: string
 }
@@ -72,17 +82,33 @@ const allRows = computed<Row[]>(() => tradeCompanies.value.map((company) => {
     adminName: trade.adminFor(company)?.name ?? 'Admin required',
     waiting: companyWaiting(company, trade.applications).length,
     tax: taxOf(company),
+    sales: team.salespersonOf(company)?.name ?? '',
     createdAt: company.createdAt,
     status: companyStatus(company, trade.applications, trade.buyers),
   }
 }))
 
+/* ── Who looks after them ── */
+const selected = ref<string[]>([])
+const assigning = ref(false)
+const person = ref<string | null>(null)
+const people = computed(() => rbac.users.filter(({ status }) => status === 'active').map(({ id, name }) => ({ id, name })))
+function assign() {
+  const chosen = people.value.find(({ id }) => id === person.value) ?? null
+  team.assign(tradeCompanies.value.filter(({ id }) => selected.value.includes(id)), chosen)
+  toast.success(`${chosen?.name ?? 'Nobody'} looks after ${selected.value.length} ${selected.value.length === 1 ? 'company' : 'companies'}`)
+  selected.value = []
+  assigning.value = false
+}
+
 const waitingCount = computed(() => tradeApplications.value.filter((app) => app.status === 'Pending').length)
 
 // ── Tabs ─────────────────────────────────────────────────────────────
 const activeTab = ref<string>('all')
+const mine = (row: Row) => team.salespersonOf(row.company)?.id === rbac.currentUserId
 const tabs = computed(() => [
   { label: 'All', key: 'all', count: allRows.value.length },
+  { label: 'Mine', key: 'mine', count: allRows.value.filter(mine).length },
   ...(['Active', 'Inactive'] as const).map((status) => ({ label: status, key: status, count: allRows.value.filter((row) => row.status === status).length })),
 ])
 
@@ -99,9 +125,9 @@ const activeFilters = computed(() =>
 const rows = computed(() => {
   const q = search.value.trim().toLowerCase()
   return allRows.value.filter((row) =>
-    (activeTab.value === 'all' || row.status === activeTab.value)
+    (activeTab.value === 'all' || (activeTab.value === 'mine' ? mine(row) : row.status === activeTab.value))
     && (!storeFilter.value.length || storeFilter.value.includes(row.company.channelId))
-    && (!q || [row.name, row.company.legalName, row.taxId, row.adminName, ...trade.members(row.company).map(b => b.name + ' ' + b.email)].some((text) => text.toLowerCase().includes(q))))
+    && (!q || [row.name, row.company.legalName, row.taxId, row.adminName, row.sales, ...trade.members(row.company).map(b => b.name + ' ' + b.email)].some((text) => text.toLowerCase().includes(q))))
 })
 const searching = computed(() => !!search.value.trim() || storeFilter.value.length > 0)
 
@@ -113,13 +139,14 @@ const headers = [
   { title: 'Customer group', key: 'group', sortable: true, hideBelow: 'md' as const },
   { title: 'Buyers', key: 'buyers', sortable: true, align: 'end' as const },
   { title: 'Tax', key: 'tax', sortable: true, hideBelow: 'md' as const },
+  { title: 'Salesperson', key: 'sales', sortable: true, hideBelow: 'lg' as const },
   { title: 'Approved', key: 'createdAt', sortable: true, hideBelow: 'lg' as const },
   { title: 'Status', key: 'status', sortable: true },
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
 /** Store, customer group and tax, read under the name where their columns have no room. One turned off by hand stays off. */
-const foldedLine = (row: Row) => (['store', 'group', 'tax'] as const)
+const foldedLine = (row: Row) => (['store', 'group', 'tax', 'sales'] as const)
   .filter((key) => !isVisible(key) && !hiddenColumns.value.includes(key)).map((key) => row[key]).filter(Boolean).join(' · ')
 
 function detailRoute(row: Row) {
@@ -164,9 +191,11 @@ function detailRoute(row: Row) {
       />
 
       <v-data-table
+        v-model="selected"
         :headers="visibleHeaders"
         :items="rows"
         item-value="id"
+        show-select
         hover
         density="comfortable"
         :items-per-page="15"
@@ -199,6 +228,7 @@ function detailRoute(row: Row) {
         <template #item.tax="{ item }">
           <span class="text-body-2 text-no-wrap" :class="item.tax === TAX.check ? 'font-weight-medium' : 'text-medium-emphasis'">{{ item.tax || '—' }}</span>
         </template>
+        <template #item.sales="{ item }"><span class="text-body-2 text-no-wrap">{{ item.sales || '—' }}</span></template>
         <template #item.createdAt="{ item }">
           <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ placedOn(item.createdAt) }}</span>
         </template>
@@ -226,11 +256,18 @@ function detailRoute(row: Row) {
           <MpEmptyState
             v-else
             icon="building-2"
-            :title="`No ${activeTab.toLowerCase()} companies`"
-            :description="activeTab === 'Inactive' ? 'A company is inactive once none of its buyers has trade access.' : 'Companies with a buyer who has trade access appear here.'"
+            :title="activeTab === 'mine' ? 'You look after no company yet' : `No ${activeTab.toLowerCase()} companies`"
+            :description="activeTab === 'mine' ? 'Tick companies in the list, and choose “Assign salesperson”.' : activeTab === 'Inactive' ? 'A company is inactive once none of its buyers has trade access.' : 'Companies with a buyer who has trade access appear here.'"
           />
         </template>
       </v-data-table>
     </v-card>
+    <MpFloatingBulkBar :count="selected.length" :total="rows.length" @clear="selected = []">
+      <v-btn variant="text" size="small" prepend-icon="user-check" @click="person = null; assigning = true">Assign salesperson</v-btn>
+    </MpFloatingBulkBar>
+    <MpDialog v-model="assigning" size="sm" title="Assign a salesperson" :subtitle="`For ${selected.length} ${selected.length === 1 ? 'company' : 'companies'}. Their locations follow.`">
+      <v-select v-model="person" :items="people" item-title="name" item-value="id" label="Salesperson" placeholder="Nobody" clearable hint="The company sees the name in the store." persistent-hint />
+      <template #footer><v-btn variant="text" @click="assigning = false">Cancel</v-btn><v-btn color="primary" variant="flat" @click="assign">Assign</v-btn></template>
+    </MpDialog>
   </div>
 </template>

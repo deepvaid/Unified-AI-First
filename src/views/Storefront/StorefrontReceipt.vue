@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { invoiceDate, onAccount } from '@/b2b/invoices'
+import { invoiceDate, onAccount, owedOn } from '@/b2b/invoices'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatMoney, moneyParts } from '@/maropay/money'
+import type { Money } from '@/maropay/money'
 import type { CheckoutSession, Payment } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { paidWithText, shopperReference } from '@/maropay/storefront'
@@ -49,9 +50,11 @@ const reference = computed(() => shopperReference(props.payment?.id ?? props.ses
 const DATE = new Intl.DateTimeFormat(storefront?.ownMoneyFormat.value ? 'en-GB' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 const when = computed(() => DATE.format(new Date(props.payment?.capturedAt ?? props.payment?.createdAt ?? props.session.createdAt)))
 
+const money = (amount: Money) => storefront?.formatExact(amount) ?? formatMoney(amount)
 const title = computed(() => (paid.value ? 'Payment received' : manual.value ? 'Order placed' : 'Payment processing'))
 const lead = computed(() => {
   if (paid.value) return `Thanks, ${firstName.value} — your order is confirmed.`
+  if (props.session.deposit) return `Thanks, ${firstName.value}. Your deposit of ${money(props.session.deposit.now)} is paid, and your order is confirmed.`
   if (props.session.invoice) return 'Thanks, ' + firstName.value + '. Your order is confirmed on account.'
   if (props.session.providerId === 'cod') return `Thanks, ${firstName.value} — your order is confirmed. Pay when it arrives.`
   if (manual.value) return `Thanks, ${firstName.value} — we’ll confirm it once your payment arrives.`
@@ -135,7 +138,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <div class="sf-receipt__tear" aria-hidden="true" />
 
       <dl class="sf-receipt__facts">
-        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : session.invoice.voidedOn ? 'Voided' : 'Due ' + invoiceDate(session.invoice.due) }}</dd></div>
+        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : session.invoice.voidedOn ? 'Voided' : (session.deposit ? money(owedOn(session.invoice)) + ' left, due ' : 'Due ') + invoiceDate(session.invoice.due) }}</dd></div>
         <div><dt>Order</dt><dd>{{ session.order?.orderNumber ?? '—' }}</dd></div>
         <div v-if="session.invoice"><dt>Payment</dt><dd>{{ onAccount(session.invoice) }}</dd></div>
         <div v-else><dt>{{ manual ? 'Pay by' : 'Paid with' }}</dt><dd>{{ paidWith }}</dd></div>

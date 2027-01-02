@@ -18,6 +18,7 @@ import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import type { QuoteLine } from '@/b2b/quotes'
+import StorefrontAskApproval from './StorefrontAskApproval.vue'
 import StorefrontAskQuote from './StorefrontAskQuote.vue'
 import StorefrontSaveList from './StorefrontSaveList.vue'
 import { taxAdded, taxAmount, taxLabel } from '@/b2b/tax'
@@ -80,6 +81,8 @@ const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
 // ── A business buyer's other two ways on: a quote for what is here, or a list of it ──
 const asking = ref(false)
 const saving = ref(false)
+const approving = ref(false)
+const askWhy = computed(() => storefront.trade.asks(total.value, formatMoney))
 const quoteLines = computed<QuoteLine[]>(() => lines.value.map((line) => ({ productId: line.productId, name: line.name, sku: line.sku, qty: line.qty, price: line.price, ...(line.variantId !== undefined && { variantId: line.variantId, option: line.variantTitle }) })))
 const keptLines = computed(() => lines.value.map(({ productId, variantId, qty }) => ({ productId, qty, ...(variantId !== undefined && { variantId }) })))
 
@@ -335,22 +338,28 @@ function checkout(express?: string): void {
           <span>Some items can’t be bought in the quantity you chose. Change them to check out.</span>
         </p>
         <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover these (StorefrontChat). -->
-        <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall || overStock" :aria-describedby="overStock ? 'sf-cart-stock' : shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
+        <!-- More than the buyer may order by themselves: somebody at their company approves it first. -->
+        <template v-if="askWhy">
+          <p class="sf-cart__min" role="status"><v-icon size="18" aria-hidden="true">user-check</v-icon><span>{{ askWhy }}</span></p>
+          <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall || overStock" @click="approving = true">Send for approval</button>
+        </template>
+        <button v-else type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall || overStock" :aria-describedby="overStock ? 'sf-cart-stock' : shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
           <v-icon size="16">lock</v-icon> Checkout
         </button>
         <!-- A business buyer may want a price on all of it first, or to keep it for the next time. -->
         <div v-if="storefront.trade.buyer.value && !recurring.length" class="sf-cart__business">
-          <button type="button" class="sf-button sf-button--secondary sf-button--block" @click="asking = true">Ask for a quote</button>
+          <button v-if="storefront.trade.can('quotes')" type="button" class="sf-button sf-button--secondary sf-button--block" @click="asking = true">Ask for a quote</button>
           <button type="button" class="sf-cart__keep" @click="saving = true">Save as a list</button>
         </div>
         <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
-        <template v-if="offer.express.length && !recurring.length && !shortfall && !overStock">
+        <template v-if="offer.express.length && !recurring.length && !shortfall && !overStock && !askWhy">
           <p class="sf-or">or</p>
           <StorefrontExpressButtons :methods="offer.express" data-sf-clear @pick="checkout" />
         </template>
       </aside>
     </div>
     <StorefrontAskQuote v-model="asking" :lines="quoteLines" @asked="cart.clear(channelId)" />
+    <StorefrontAskApproval v-model="approving" :lines="quoteLines" :why="askWhy" @asked="cart.clear(channelId)" />
     <StorefrontSaveList v-model="saving" :lines="keptLines" />
   </div>
 </template>

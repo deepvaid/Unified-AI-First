@@ -13,6 +13,7 @@ import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { downloadCsv } from '@/utils/exportCsv'
 import MpDialog from '@/components/MpDialog.vue'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontAskAdmin from './StorefrontAskAdmin.vue'
 import StorefrontBusinessNav from './StorefrontBusinessNav.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
 import { useBuyerLines } from './buyerLines'
@@ -109,6 +110,7 @@ const download = () => downloadCsv(`statement-${month.value.value}`, statementRo
     <StorefrontBusinessNav />
     <div class="sfb__head"><h1 class="sf-page-title">Invoices</h1></div>
     <div v-if="!buyer" class="sfb__empty"><p>Invoices are for business accounts. Sign in with the email your company buys with.</p><StorefrontAnchor href="/account" class="sf-button">Sign in</StorefrontAnchor></div>
+    <StorefrontAskAdmin v-else-if="!storefront.trade.can('invoices')" what="see invoices" />
     <div v-else-if="!invoices.length" class="sfb__empty"><p><strong>No invoices yet</strong></p><p>When {{ buyer.company.name }} orders on account, its invoice shows here.</p><StorefrontAnchor href="/quick-order" class="sf-button">Open Quick order</StorefrontAnchor></div>
     <template v-else>
       <p class="sfi__says">{{ unpaid.length ? format(total) : 'Nothing' }} <span>to pay{{ unpaid.length ? ` on ${unpaid.length} ${unpaid.length === 1 ? 'invoice' : 'invoices'}` : '' }}</span><template v-if="late.amount"><span>, </span><em>{{ format(late) }} late</em></template></p>

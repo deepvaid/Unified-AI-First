@@ -788,6 +788,8 @@ export interface CheckoutSession {
   own?: OwnValue[]
   /** How much it went over the company's credit: the order waits for the store's team. */
   overCredit?: Money
+  /** What was paid as it was placed; the rest is on its invoice. */
+  deposit?: { now: Money; terms: import('../b2b/invoices.ts').NetTerms }
   createdAt: string
 }
 

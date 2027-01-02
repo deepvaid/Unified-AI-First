@@ -18,6 +18,12 @@ import { isKeptLines } from './savedLists.ts'
 import type { SavedList } from './savedLists.ts'
 import type { CreditPolicy, Invoice, TradeTerms } from './invoices.ts'
 import { isAccountingLink } from './accounting.ts'
+import { isApprovals } from './approvals.ts'
+import type { ApprovalRequest } from './approvals.ts'
+import { isBuyerRules } from './buyerRules.ts'
+import type { BuyerRules } from './buyerRules.ts'
+import { isDepositRule } from './deposits.ts'
+import type { DepositRule } from './deposits.ts'
 import type { AccountingLink } from './accounting.ts'
 import { isHiddenWays } from './payWays.ts'
 import type { HiddenWays } from './payWays.ts'
@@ -83,7 +89,14 @@ export interface CompanyRecords {
   hiddenWays?: HiddenWays
   reminders?: ReminderRules
   books?: AccountingLink | null
+  /** What a buyer may do by themselves, by buyer (buyerRules.ts), the orders that wait for somebody at their company (approvals.ts), who looks after each company, and when part of an order is paid up front (deposits.ts). */
+  buyerRules?: BuyerRules
+  approvals?: ApprovalRequest[]
+  sales?: Record<string, Salesperson>
+  deposit?: DepositRule
 }
+/** Somebody of the store's team who looks after a company. */
+export interface Salesperson { id: string; name: string }
 /** An order that came by email, and what became of it: a draft staff made from it, then the order; or nothing. */
 export interface InboxOrder { email: EmailedOrder; draftId?: number; orderId?: number; setAside?: true }
 
@@ -98,6 +111,7 @@ export function emptyRecords(): CompanyRecords {
 export function atSamplePrices(kept: CompanyRecords, seeded: CompanyRecords): CompanyRecords {
   return { ...kept, tax: kept.tax ?? seeded.tax, access: kept.access ?? seeded.access, lists: kept.lists ?? seeded.lists, quotes: kept.quotes ?? seeded.quotes, repeats: kept.repeats ?? seeded.repeats,
     fields: kept.fields ?? seeded.fields, own: kept.own ?? seeded.own, inbox: kept.inbox ?? seeded.inbox, reminders: kept.reminders ?? seeded.reminders,
+    buyerRules: kept.buyerRules ?? seeded.buyerRules, approvals: kept.approvals ?? seeded.approvals, sales: kept.sales ?? seeded.sales,
     invoices: [...kept.invoices.map(i => ({ ...i, amount: seeded.invoices.find(s => s.orderId === i.orderId)?.amount ?? i.amount })), ...seeded.invoices.filter(s => !kept.invoices.some(i => i.orderId === s.orderId))] }
 }
 
@@ -223,5 +237,9 @@ export function isCompanyRecords(value: unknown): value is CompanyRecords {
     && (r.hiddenWays === undefined || isHiddenWays(r.hiddenWays))
     && (r.reminders === undefined || isReminders(r.reminders))
     && (!r.books || isAccountingLink(r.books))
+    && (r.buyerRules === undefined || isBuyerRules(r.buyerRules))
+    && (r.approvals === undefined || isApprovals(r.approvals))
+    && (r.sales === undefined || (record(r.sales) && Object.values(r.sales).every(one => one && strings(one.id, one.name))))
+    && (r.deposit === undefined || isDepositRule(r.deposit))
     && (r.inbox === undefined || (Array.isArray(r.inbox) && r.inbox.every(one => one && record(one.email) && strings(one.email.id, one.email.body))))
 }

@@ -31,6 +31,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'PartnerEarnings' },
   },
   {
+    id: 'b2b-team',
+    date: '2027-01-02',
+    title: 'Companies decide who can order what',
+    body: 'A company’s admin gives each buyer limits and says what they can do. An order above the limit waits under Approvals in the store until somebody approves it. In Commerce › B2B you choose a salesperson for each company, and B2B Settings › Deposits asks for a part of a big order up front, paid at checkout.',
+    area: 'Commerce',
+    to: { name: 'Companies' },
+  },
+  {
     id: 'b2b-money',
     date: '2027-01-02',
     title: 'Companies pay their invoices online, and you see who is late',

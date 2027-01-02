@@ -1,4 +1,5 @@
 import { inject } from 'vue'
+import type { BuyerRight } from '@/b2b/buyerRules'
 import type { ComputedRef, InjectionKey } from 'vue'
 import { formatMoney } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
@@ -39,6 +40,10 @@ export interface StorefrontTrade {
   exTaxNote: (price: Money, format: (amount: Money) => string) => string
   /** Their company sent a tax certificate that the store has not checked: until then it adds tax. */
   taxChecking: ComputedRef<boolean>
+  /** Whether the buyer may do this at their company (src/b2b/buyerRules.ts); false for everyone who is no business buyer. */
+  can: (right: BuyerRight) => boolean
+  /** Why an order of this much has to be approved at their company first; '' when they can place it. */
+  asks: (total: Money, format: (amount: Money) => string) => string
   /**
    * The shopper sees prices and can order (./storefrontTrade.ts pricesShownOn): true unless the
    * store shows them to approved trade buyers only and this shopper is not one. While false, no

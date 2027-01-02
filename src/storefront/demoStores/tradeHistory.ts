@@ -82,6 +82,15 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
     purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
     purchase(dublin, { name: 'Luis Salgado', email: 'luis.salgado@example.com' }, 64000, 52, 6, false, { number: 'INV-0987', part: 15000 })
     tradeCompanies.reminders = { ...defaultReminders, on: true }
+    // Luis may order up to an amount; above it, his order waits for the company's admin.
+    const luis = tradeCompanies.users.find(({ companyId }) => companyId === dublin.id)!
+    tradeCompanies.buyerRules = { [luis.id]: { asks: 'over', order: 1000, month: 4000, rights: ['account', 'quotes', 'repeat'] } }
+    tradeCompanies.approvals = [{
+      id: 'request-1', number: 'REQ-1001', channelId, companyId: dublin.id, buyer: { id: luis.id, name: luis.name, email: luis.email }, status: 'Waiting', askedAt: shiftDay(today, -1) + 'T13:25:00Z', poNumber: 'DUB-1051',
+      note: 'For the fleet contract, it starts on Monday.', why: 'It comes to more than the $1,000.00 you can order at once.',
+      lines: [{ productId: 4001, variantId: 400101, name: 'Ceramic Brake Pads, Truck & SUV', option: 'Front', sku: 'TQ-BRK-4471', qty: 16, price: '48.74' }, { productId: 4003, variantId: 400301, name: 'Coated Brake Rotor, Truck & SUV', option: 'Front', sku: 'TQ-BRK-5171', qty: 8, price: '59.99' }],
+    }]
+    tradeCompanies.sales = { [parent.id]: { id: 'user-7', name: 'James Okafor' } }
     // Ready to switch on: the coated rotors, for workshops only.
     tradeCompanies.access = [{ id: 1, title: 'Workshop range', mode: 'private', productIds: [4003, 4004], collections: [], status: 'Draft', audienceAttribute: 'Customer Group', audienceOperator: 'Equal', audienceValue: 'Wholesale', customers: [] }]
     Object.assign(tradeCompanies, fastOrderingSamples(parent, dublin, today))

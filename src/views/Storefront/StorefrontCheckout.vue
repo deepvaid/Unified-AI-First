@@ -5,9 +5,12 @@ import { businessName } from '@/b2b/applications'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import { fieldProblems, keptValues } from '@/b2b/ownFields'
+import { depositOn } from '@/b2b/deposits'
+import { invoiceDate } from '@/b2b/invoices'
 import { quoteStanding } from '@/b2b/quotes'
 import { localDateKey } from '@/maropay/model'
 import { useTradeDeskStore } from '@/stores/useTradeDesk'
+import { useTradeTeamStore } from '@/stores/useTradeTeam'
 import StorefrontOwnFields from './StorefrontOwnFields.vue'
 import { taxAdded, taxAmount, taxLabel } from '@/b2b/tax'
 import { add, sum } from '@/maropay/money'
@@ -198,7 +201,16 @@ const quote = computed(() => {
   return one && (one.status === 'Ordered' || quoteStanding(one, localDateKey(Date.now())) === 'Sent') ? one : undefined
 })
 
-const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : query('quote') ? (quote.value?.lines ?? []).map((line) => ({
+/** An order that was approved at the buyer's company, for them to pay (`?request=REQ-1001`). */
+const team = useTradeTeamStore()
+const request = computed(() => {
+  const now = storefront.trade.buyer.value
+  return now && query('request') ? team.requestsOf(now).find((one) => one.number === query('request') && one.status === 'Approved' && one.buyer.id === now.id) : undefined
+})
+/** Products and prices that are settled already: no cart, no code on top, no smallest order. */
+const settled = computed(() => !!(query('quote') || query('request')))
+
+const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : settled.value ? ((quote.value ?? request.value)?.lines ?? []).map((line) => ({
       product: line.name, sku: line.sku, qty: line.qty, price: line.offer ?? line.price, productId: line.productId,
       ...(line.variantId !== undefined ? { variantId: line.variantId, variantTitle: line.option ?? '' } : {}),
     })) : unbuyable.value ? [] : buyNow.value
@@ -242,7 +254,7 @@ const subtotal = computed(() => sum(shownLines.value.map((l) => lineTotal(l, cur
 // A campaign's code lowers this order: the total, the pay button and what is
 // charged. Each covered line carries the code, so the order in the admin shows it.
 // A quote's price is the price: no code goes on top of it.
-const code = useStorefrontDiscount(() => (query('quote') ? [] : lineItems.value), () => subtotal.value)
+const code = useStorefrontDiscount(() => (settled.value ? [] : lineItems.value), () => subtotal.value)
 /** What the goods come to after the code: what a trade minimum is measured against. */
 const goods = computed(() => code.payable.value)
 /** The store's tax on the goods, or that this company buys without it. An order that is placed keeps its own. */
@@ -504,7 +516,7 @@ const fromBook = (a: SavedAddress): CheckoutAddress => ({
 /** The countries the store delivers to, and the buyer's own when their application names another. */
 const countries = computed(() => (profile.countries.includes(address.country) ? profile.countries : [...profile.countries, address.country]))
 /** How much more a trade order needs before it reaches the store's minimum; null when it is there, or for any other shopper. */
-const shortfall = computed(() => (buyer.value && !quote.value && lineItems.value.length ? minOrderShortfall(goods.value, storefront.trade.settings.value.minOrder) : null))
+const shortfall = computed(() => (buyer.value && !settled.value && lineItems.value.length ? minOrderShortfall(goods.value, storefront.trade.settings.value.minOrder) : null))
 const shortText = computed(() => (shortfall.value
   ? `Trade orders start at ${formatMoney(minOrderAmount(storefront.trade.settings.value.minOrder, currency.value)!)}. Add ${formatMoney(shortfall.value)} more to check out.`
   : ''))
@@ -514,7 +526,16 @@ const card = ref<CardInput>({ number: '4242 4242 4242 4242', expiry: '12 / 30', 
  * Every provider's methods — Maropay's beside the merchant's own and the manual ones — in the
  * store's lineup order, or the order the checkout builder sets, without the ones it switches off.
  */
-const options = computed<ShopperMethod[]>(() => shownMethods(offer.value.methods, settings.value.payment))
+const shownToPay = computed<ShopperMethod[]>(() => shownMethods(offer.value.methods, settings.value.payment))
+/** More than this buyer may order by themselves, and nobody at their company approved it (src/b2b/buyerRules.ts). */
+const askWhy = computed(() => (buyer.value && !request.value && !done.value ? storefront.trade.asks(total.value, formatMoney) : ''))
+/** What a business pays now, by card, when the store asks for a part up front; the rest goes on its invoice (src/b2b/deposits.ts). */
+const deposit = computed(() => {
+  if (!buyer.value || preview.value || !shownToPay.value.some(({ category }) => category === 'cards')) return null
+  const collections = lineItems.value.flatMap((line) => commerce.products.find(({ id }) => id === line.productId)?.collections ?? [])
+  return depositOn(team.depositOf(channelId.value), total.value, collections, tradeAccounts.creditFor(buyer.value.company), localDateKey(Date.now()), quote.value?.deposit)
+})
+const options = computed<ShopperMethod[]>(() => (deposit.value ? shownToPay.value.filter(({ category }) => category === 'cards') : shownToPay.value))
 /** The store takes payments, but the checkout builder switches every way to pay off. */
 const allSwitchedOff = computed(() => !options.value.length && offer.value.methods.length > 0)
 
@@ -702,6 +723,7 @@ async function submit(): Promise<void> {
   previewNote.value = false
   // Below the store's minimum a trade order cannot be placed; the note above the button says how much is missing.
   if (shortfall.value) return void document.getElementById('sf-co-min')?.focus()
+  if (askWhy.value) return void document.getElementById('sf-co-ask')?.focus()
   // Nor can more than is in stock; the note says which items.
   if (outOfStock.value.length) return void document.getElementById('sf-co-stock')?.focus()
   // The earliest step's first: what the shopper would meet first going through the steps.
@@ -745,7 +767,7 @@ async function express(id: string): Promise<void> {
 }
 
 async function pay(chosen: ShopperMethod): Promise<void> {
-  if (shortfall.value || outOfStock.value.length) return
+  if (shortfall.value || askWhy.value || outOfStock.value.length) return
   busy.value = true
   await delay(700)
   // An express button has a list of its own: it can show while its method is hidden from the payment list.
@@ -772,6 +794,21 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     shipping: shippingCost.value,
     shippingMethod: chosenDelivery.value.name,
     ...(delivery.value === 'ship' ? { deliveryNote: deliveryNote(settings.value, signature.value, deliveryInstructions.value, viaExpress.value) } : {}),
+  }
+  if (deposit.value) {
+    const { now, terms } = deposit.value
+    if (input.flow === 'declined') {
+      busy.value = false
+      problem.value = 'The bank declined this card. Nothing was paid. Try another one.'
+      return refocusPay()
+    }
+    // The whole order goes on an invoice, and the deposit is the first payment on it.
+    const result = await maropay.placeOnAccount({ ...input, methodId: 'on_account', flow: 'manual', cardLabel: null, deposit: { now, terms } })
+    if (result.ok && result.value.session.invoice) await maropay.recordInvoicePayment(result.value.session.invoice, { date: localDateKey(Date.now()), method: 'Card' }, { amount: now, by: customer.value.name, reference: `Deposit, card ending ${card.value.number.replace(/\D/g, '').slice(-4)}` })
+    if (result.ok) await router.replace({ query: { ...route.query, session: result.value.session.id } })
+    else problem.value = result.error.message
+    busy.value = false
+    return refocusPay()
   }
   if (chosen.id === 'on_account') {
     const result = await maropay.placeOnAccount(input)
@@ -832,6 +869,7 @@ watch(done, async (isDone, wasDone) => {
   if (!isDone) return
   kept.clear()
   if (quote.value) { if (session.value?.order) desk.orderedQuote(quote.value, session.value.order.id) }
+  else if (request.value) { if (session.value?.order) team.placed(request.value, session.value.order.id) }
   else if (!buyNow.value) cart.clear(channelId.value)
   // The address the order went to moves to the top of the buyer's Recent addresses.
   if (wasDone === false && bookOwner.value && delivery.value === 'ship' && shipToSaved.value) {
@@ -1299,6 +1337,12 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <span>{{ shortText }} <StorefrontAnchor href="/quick-order">Add more with Quick order</StorefrontAnchor></span>
             </div>
 
+            <!-- More than the buyer may order alone: who can, and the button places nothing. -->
+            <div v-if="askWhy" id="sf-co-ask" class="sf-co__alert" role="alert" tabindex="-1">
+              <v-icon size="18" aria-hidden="true">user-check</v-icon>
+              <span>{{ askWhy }} <template v-if="quote">Your company’s admin can order it from the quote.</template><StorefrontAnchor v-else href="/cart-page">Send it for approval from your cart</StorefrontAnchor></span>
+            </div>
+
             <!-- More than is in stock: which items, and the button places nothing. -->
             <div v-if="outOfStock.length" id="sf-co-stock" class="sf-co__alert" role="alert" tabindex="-1">
               <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
@@ -1310,7 +1354,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               v-if="options.length"
               ref="payButton"
               data-sf-clear
-              :label="busy ? 'Processing…' : payButtonText(method, offer.payButton, total, formatMoney)"
+              :label="busy ? 'Processing…' : deposit ? `Pay ${formatMoney(deposit.now)} deposit` : payButtonText(method, offer.payButton, total, formatMoney)"
               :busy="busy"
               :secured="method?.providerId === 'maropay'"
             />
@@ -1350,6 +1394,10 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <dt>{{ taxLabel(tax) }}</dt><dd>{{ tax.exempt ? 'None' : formatMoney(taxAmount(tax, currency)) }}</dd>
             </div>
             <div class="sf-co__grand"><dt>Total</dt><dd><span v-if="!storefront.ownMoneyFormat.value" class="sf-muted sf-co__currency">{{ currency }}</span> {{ formatMoney(total) }}</dd></div>
+            <template v-if="deposit">
+              <div class="sf-co__grand"><dt>Deposit now, {{ deposit.percent }}%</dt><dd>{{ formatMoney(deposit.now) }}</dd></div>
+              <div><dt>On your invoice, due {{ invoiceDate(deposit.restDue) }}</dt><dd>{{ formatMoney(deposit.rest) }}</dd></div>
+            </template>
             <div v-for="charge in recurring" :key="charge.interval" class="sf-co__recurring">
               <dt>Then {{ charge.interval }}</dt><dd>{{ formatMoney(charge.amount) }}</dd>
             </div>
@@ -1358,7 +1406,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
           <p v-else-if="tax?.exempt" class="sf-co__code-note sf-muted">Your company buys without tax<template v-if="tax.exempt.number">, by certificate <span class="text-no-wrap">{{ tax.exempt.number }}</span></template>.</p>
           <p v-else-if="storefront.trade.taxChecking.value" class="sf-co__code-note sf-muted">We are checking your tax certificate. Until then we add tax.</p>
           <StorefrontDiscountCode
-            v-if="settings.summary.discountCode && !quote && (code.offered.value || code.applied.value)"
+            v-if="settings.summary.discountCode && !settled && (code.offered.value || code.applied.value)"
             v-model:typed="code.typed.value"
             id-prefix="sf-co"
             class="sf-co__code"
