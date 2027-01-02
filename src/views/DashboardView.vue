@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onErrorCaptured, ref, watch } from 'vue'
+import { computed, nextTick, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useProfitStore } from '@/stores/useProfit'
 import type { GoalPeriod } from '@/profit/goals'
@@ -422,8 +422,18 @@ function handleRefreshWidget(widgetId: string) {
   showDashboardNotice(`${widget?.title ?? 'Widget'} refreshed.`)
 }
 
+// Back from the widget builder: the widget it added is under all the others, so it is brought into view.
+onMounted(() => {
+  const added = window.history.state?.showWidget
+  if (typeof added === 'string') void nextTick(() => dashboardGrid.value?.focusCard(added))
+})
+
 function handleEditWidget(widgetId: string) {
   if (!activeDashboard.value) return
+  if (activeDashboard.value.widgets.find((widget) => widget.id === widgetId)?.query) {
+    router.push({ name: 'WidgetBuilderEdit', params: { accountId: accountId.value, dashboardId: activeDashboard.value.id, widgetId } })
+    return
+  }
   dashboardsStore.openWidgetEditorForWidget(accountId.value, activeDashboard.value.id, widgetId)
 }
 

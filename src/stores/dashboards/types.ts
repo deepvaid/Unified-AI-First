@@ -1,3 +1,5 @@
+import type { WidgetQuery } from '../../widgetBuilder/query'
+
 export type DashboardKind = 'system' | 'custom'
 export type DashboardWidgetType =
   | 'kpi'
@@ -140,6 +142,8 @@ export type DashboardMetricId =
   | 'commerce_profit_cost_shares'
   | 'commerce_profit_by_category'
   | 'commerce_profit_watch_list'
+  // Made in the widget builder: what it shows is in the widget's `query`.
+  | 'built'
 
 export interface DashboardLayout {
   x: number
@@ -177,6 +181,8 @@ export interface DashboardWidget {
   chartVariant?: DashboardChartVariant
   layout: DashboardLayout
   filters?: DashboardWidgetFilter[]
+  /** What a widget from the builder shows (metricId 'built'). */
+  query?: WidgetQuery
   drilldown: DashboardWidgetDrilldown
   aiProvenance?: DashboardAiProvenance
   lastRefreshedAt?: string
@@ -226,6 +232,7 @@ export interface DashboardWidgetDraft {
   dimension?: string
   chartVariant?: DashboardChartVariant
   filters?: DashboardWidgetFilter[]
+  query?: WidgetQuery
   drilldown: DashboardWidgetDrilldown
   layout?: Partial<DashboardLayout>
   aiProvenance?: DashboardAiProvenance
@@ -292,6 +299,8 @@ export interface DashboardSeriesData {
   labels: string[]
   /** `isComparison` marks a previous-period series (dashed Shopify-style stroke). */
   series: Array<{ name: string; data: number[]; isComparison?: boolean }>
+  /** No series leads: every line is drawn in full, where the ones after the first are dashed otherwise. */
+  peers?: boolean
   /** What one point stands for, when the series is a point per stretch of time. */
   grain?: DashboardDateGrain | 'hourly'
   /** What the comparison series covers: "previous 30 days". Absent = not compared. */

@@ -11,6 +11,7 @@ import type {
   DashboardWidgetDraft,
   DashboardWidgetType,
 } from '@/stores/dashboards/types'
+import { queryFromDraft } from '@/widgetBuilder/fromMetric'
 import { buildPreviewWidget } from './buildPreviewWidget'
 
 const props = defineProps<{
@@ -21,6 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:draft': [draft: DashboardWidgetDraft]
+  build: []
 }>()
 
 type ChartTypeKey = 'bar' | 'column' | 'area' | 'pie'
@@ -43,6 +45,9 @@ const currentChartType = computed<ChartTypeKey>(() => {
   // bar
   return props.draft.chartVariant === 'horizontal' ? 'bar' : 'column'
 })
+
+/** The builder can show the same figure, so its data, split and filters can be changed there. */
+const canBuild = computed(() => !!queryFromDraft(props.draft))
 
 const descriptor = computed(() => getMetricDescriptor(props.draft.metricId))
 
@@ -120,6 +125,10 @@ const subtitleModel = computed({
       </div>
     </MpFormField>
 
+    <v-btn v-if="canBuild" variant="outlined" prepend-icon="sliders-horizontal" class="text-none widget-edit__build" @click="emit('build')">
+      Change data and filters
+    </v-btn>
+
     <MpFormSection title="Preview" />
     <div class="widget-edit__preview-body">
       <div
@@ -140,6 +149,10 @@ const subtitleModel = computed({
 </template>
 
 <style scoped lang="scss">
+.widget-edit__build {
+  justify-self: start;
+}
+
 .widget-edit {
   width: 100%;
 }
