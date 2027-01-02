@@ -12,6 +12,7 @@ import { companyStatus, companyWaiting } from '@/b2b/companies'
 import { taxStanding } from '@/b2b/tax'
 import type { Company } from '@/b2b/companies'
 import { placedOn } from '@/storefront/shopperOrders'
+import { inControlCell } from '@/utils/rowClick'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -201,8 +202,24 @@ function detailRoute(row: Row) {
         :items-per-page="15"
         fixed-header
         class="flex-grow-1"
-        @click:row="(_: Event, row: { item: Row }) => router.push(detailRoute(row.item))"
+        @click:row="(event: Event, row: { item: Row }) => { if (!inControlCell(event)) router.push(detailRoute(row.item)) }"
       >
+        <template #header.data-table-select="{ allSelected, selectAll, someSelected }">
+          <v-checkbox-btn
+            :model-value="allSelected"
+            :indeterminate="someSelected && !allSelected"
+            :aria-checked="undefined"
+            aria-label="Select all companies"
+            @update:model-value="selectAll(!allSelected)"
+          />
+        </template>
+        <template #item.data-table-select="{ internalItem, isSelected, toggleSelect }">
+          <v-checkbox-btn
+            :model-value="isSelected(internalItem)"
+            :aria-label="`Select ${internalItem.raw.name}`"
+            @update:model-value="toggleSelect(internalItem)"
+          />
+        </template>
         <template #item.name="{ item }">
           <div class="py-2">
             <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.name }}</RouterLink>
