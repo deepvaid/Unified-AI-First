@@ -28,6 +28,9 @@ const PAYOUT_PARTS: [Exclude<keyof CompanyDetails, 'missingSince'>, string][] = 
 /** What is missing before Maropost can pay, by name. */
 export const payoutGaps = (details: CompanyDetails): string[] => PAYOUT_PARTS.filter(([key]) => !details[key].trim()).map(([, label]) => label)
 
+/** Why Maropost cannot pay a partner now: "suspended, no tax number". */
+export const whyHeld = (details: CompanyDetails, suspended?: boolean): string => [suspended && 'suspended', ...payoutGaps(details).map((part) => `no ${part}`)].filter(Boolean).join(', ')
+
 /** Saves them, with the day something went missing: what was paid before it was paid. */
 export const saveDetails = (before: CompanyDetails, next: CompanyDetails, today: string): CompanyDetails =>
   ({ ...next, missingSince: !payoutGaps(next).length ? undefined : payoutGaps(before).length ? before.missingSince : today })
