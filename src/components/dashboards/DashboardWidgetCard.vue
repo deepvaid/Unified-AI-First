@@ -6,10 +6,13 @@ import { useWidgetData } from '@/composables/useWidgetData'
 import { useStaggeredValue } from '@/composables/useStaggeredValue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useLiveAgo } from '@/composables/useRelativeTime'
+import { rowsOfWidget } from '@/stores/dashboards/widgetCsv'
+import { downloadCsv } from '@/utils/exportCsv'
+import { reportQueryOf } from '@/utils/reportDates'
 import { DASHBOARD_SOURCE_META, getWidgetDescriptor } from '@/stores/dashboards/metricCatalog'
 import { comparedWith, getDateWindow, rangeText } from '@/stores/dashboards/period'
 import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '@/stores/dashboards/rangeLabels'
-import { canPickColor } from '@/widgetBuilder/query'
+import { BUILDER_SOURCES, canPickColor, filterText, measuresOf } from '@/widgetBuilder/query'
 import type { DashboardAttentionItem, DashboardFilterState, DashboardInsightItem, DashboardWidget } from '@/stores/dashboards/types'
 import MpSourceCloudChip from '@/components/MpSourceCloudChip.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
@@ -32,6 +35,7 @@ import DashboardStackedBarWidget from './widgets/DashboardStackedBarWidget.vue'
 import DashboardBreakdownWidget from './widgets/DashboardBreakdownWidget.vue'
 import DashboardTabsWidget from './widgets/DashboardTabsWidget.vue'
 import DashboardHeatmapWidget from './widgets/DashboardHeatmapWidget.vue'
+import DashboardWidgetAbout from './DashboardWidgetAbout.vue'
 import DashboardWidgetActionMenu from './DashboardWidgetActionMenu.vue'
 
 const props = withDefaults(defineProps<{
@@ -171,12 +175,44 @@ const sourceMeta = computed(() => DASHBOARD_SOURCE_META[props.widget.dataSource]
 const lastRefreshedAt = toRef(() => props.widget.lastRefreshedAt)
 const updatedLabel = useLiveAgo(lastRefreshedAt)
 
+/** The report opens on the days the card shows, unless the card has days of its own that no report can be set to. */
 function openDrilldown() {
+  const { routeName } = props.widget.drilldown
+  const followsDates = !!props.widget.query || !metricDescriptor.value?.timeBasis
   router.push({
-    name: props.widget.drilldown.routeName,
+    name: routeName,
     params: { accountId: props.accountId },
+    query: followsDates ? reportQueryOf(routeName, filters.value) : undefined,
   })
 }
+
+const csv = computed(() => rowsOfWidget(props.widget.title, data.value))
+function download() {
+  if (!csv.value) return
+  const { columns, rows } = csv.value
+  downloadCsv(`${props.widget.title} - ${covered.value}`.replace(/[\\/:*?"<>|]+/g, ' '), rows, columns.map((title, at) => ({ title, value: (row) => row[at] })))
+}
+
+const aboutOpen = ref(false)
+const covered = computed(() => basisLabel.value || rangeLabel.value)
+/** What it counts: a built widget says each of its figures, a ready-made one has it in the catalogue. */
+const description = computed(() => {
+  const { query } = props.widget
+  if (!query) return metricDescriptor.value?.description ?? ''
+  return measuresOf(query).map((measure) => `${measure.label}: ${measure.help.charAt(0).toLowerCase()}${measure.help.slice(1)}.`).join(' ')
+})
+const aboutFacts = computed(() => {
+  const { query } = props.widget
+  const against = comparedWith(filters.value, getDateWindow(filters.value)).long
+  const compares = data.value.kind === 'kpi' ? data.value.delta !== null : 'comparedWith' in data.value && !!data.value.comparedWith
+  return [
+    { label: 'Comes from', value: query ? BUILDER_SOURCES[query.source].label : sourceMeta.value.label },
+    ...(query && filterText(query) ? [{ label: 'Only', value: filterText(query) }] : []),
+    { label: 'Covers', value: covered.value },
+    ...(compares && against ? [{ label: 'Compared with', value: against }] : []),
+    { label: 'Updated', value: updatedLabel.value || 'just now' },
+  ]
+})
 
 function handleItemAction(item: DashboardAttentionItem | DashboardInsightItem) {
   router.push({
@@ -267,13 +303,17 @@ function handleAttentionCollapse(collapsed: boolean) {
         :movable="movable"
         @expand="emit('expand', widget.id)"
         @edit="emit('edit', widget.id)"
+        :downloadable="!!csv"
         @view-report="openDrilldown"
+        @download="download"
+        @about="aboutOpen = true"
         @move="emit('move', $event)"
         @resize="chooseSize"
         @remove="emit('remove', widget.id)"
       />
     </template>
 
+    <DashboardWidgetAbout v-if="hasFloatingActions" v-model="aboutOpen" :title="widget.title" :description="description" :facts="aboutFacts" />
     <div
       ref="bodyEl"
       class="dashboard-widget-card__body"
@@ -311,7 +351,10 @@ function handleAttentionCollapse(collapsed: boolean) {
         :ai-generated="!!widget.aiProvenance"
         :data-source="widget.dataSource"
         :show-view-report="widget.dataSource === 'retail'"
+        :downloadable="!!csv"
         @view-report="openDrilldown"
+        @download="download"
+        @about="aboutOpen = true"
       />
       <DashboardPieWidget
         v-else-if="data.kind === 'series' && widget.type === 'pie'"

@@ -1070,7 +1070,7 @@ export function useWidgetData(
           pointLabels: windowPointLabels(dateWindow),
           metrics: [
             {
-              key: 'revenue', label: 'Revenue', sub: 'Daily net revenue', unit: 'currency',
+              key: 'revenue', label: 'Revenue', sub: 'Daily gross order value', unit: 'currency',
               value: revTotal, formattedValue: formatNumber(revTotal, 'currency'),
               ...(() => { const d = deltaOf(revTotal, revPrevTotal); return { delta: d.text, deltaPositive: d.positive } })(),
               cur: revenue.cur, prev: revenue.prev, zeroBased: true,

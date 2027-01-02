@@ -22,6 +22,7 @@ const names: IllustrationName[] = [
   'widget-missing',
   'small-screen',
   'build-chart',
+  'ask-davinci',
 ]
 
 const meta = {
@@ -49,6 +50,7 @@ A drawing never names a colour. It paints with the component's own set (\`--il-p
 - Not in the plan, or not for this person: \`no-access\`.
 - The widget builder's own, one story told four ways with a dotted outline for what is not there:
   \`no-matches\` (the filters leave nothing), \`widget-missing\`, \`small-screen\`, and \`build-chart\` on "Build your own".
+- \`ask-davinci\` beside it on "Create with Da Vinci": the same chart, said instead of drawn.
 - A search or a filter with no matches keeps its icon. \`no-results\` is for a whole page about a search; no page shows it today.
 
 ### Usage
@@ -93,4 +95,10 @@ export const Sizes: Story = {
     { label: 'size="md"', args: { size: 'md' } },
     { label: 'size="lg"', args: { size: 'lg' } },
   ]),
+}
+
+/** Without the ring of dots, for a picture that stands beside others on a card. */
+export const Plain: Story = {
+  args: { name: 'build-chart', plain: true },
+  render: grid({ MpIllustration }, (['ask-davinci', 'build-chart'] as const).map((name) => ({ label: name, args: { name, plain: true } }))),
 }

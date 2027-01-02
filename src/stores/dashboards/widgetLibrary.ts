@@ -1,6 +1,8 @@
-import type { DashboardWidgetLibraryEntry } from './types'
+import { BUILDER_SOURCES, CHARTS, TIME, drawnAs, newQuery, settle, type WidgetQuery } from '../../widgetBuilder/query.ts'
+import { allMetrics } from './metricCatalog.ts'
+import type { DashboardDataSource, DashboardWidgetLibraryEntry } from './types'
 
-export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
+const DRAWN: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-revenue',
     title: 'Gross order value',
@@ -152,12 +154,12 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
     drilldown: { routeName: 'ProfitReport', label: 'Open the Profit report' },
   },
   {
-    id: 'lib-top-products',
-    title: 'Top products',
-    description: 'Best performing products by revenue or units sold',
+    id: 'lib-recent-orders',
+    title: 'Recent orders',
+    description: 'The newest orders, with who placed them and where they stand',
     category: 'commerce',
     type: 'table',
-    icon: 'package',
+    icon: 'receipt',
     metricId: 'commerce_recent_orders',
     dataSource: 'commerce',
     drilldown: { routeName: 'SalesOrders', label: 'Open sales orders' },
@@ -749,3 +751,64 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
     drilldown: { routeName: 'CampaignReports', label: 'Open reports' },
   },
 ]
+
+// ── Made with the widget builder ─────────────────────────────────────────────
+
+/** Ready-made, but of the builder's own parts: "Change data and filters" opens it there as it is. */
+function built(id: string, title: string, description: string, query: Partial<WidgetQuery> & Pick<WidgetQuery, 'source' | 'measures'>): DashboardWidgetLibraryEntry {
+  const asked = settle({ ...newQuery(query.source), by: null, ...query })
+  const { dataSource, report } = BUILDER_SOURCES[asked.source]
+  return {
+    id: `lib-${id}`,
+    title,
+    description,
+    category: dataSource === 'service' ? 'service' : 'commerce',
+    icon: CHARTS[asked.chart].icon,
+    metricId: 'built',
+    dataSource,
+    drilldown: { routeName: report, label: 'Open the report' },
+    ...drawnAs(asked),
+    query: asked,
+  }
+}
+const customers = (returning: 'New' | 'Returning') => ({ source: 'orders' as const, measures: ['customers'], filters: [{ field: 'returning', op: 'is' as const, values: [returning], amount: null }] })
+
+const BUILT: DashboardWidgetLibraryEntry[] = [
+  built('sales-trend', 'Sales trend', 'Net revenue by day, against the period before', { source: 'orders', measures: ['net'], by: TIME, chart: 'line' }),
+  built('products-per-order', 'Products per order', 'How many items people buy at a time', { source: 'orders', measures: ['itemsPerOrder'] }),
+  built('orders-by-status', 'Orders by status', 'How many orders are processing, completed or on hold', { source: 'orders', measures: ['orders'], by: 'status', chart: 'donut' }),
+  built('top-products', 'Top products', 'What sold best, online and in store', { source: 'products', measures: ['revenue'], by: 'product', chart: 'list' }),
+  built('cost-of-goods', 'Cost of goods sold', 'What the products you sold cost you', { source: 'products', measures: ['cost'] }),
+  built('gross-profit', 'Gross profit', 'Product revenue less what the products cost', { source: 'products', measures: ['profit'] }),
+  built('new-customers', 'New customers', 'People who ordered for the first time', customers('New')),
+  built('returning-customers', 'Returning customers', 'People who had ordered before', customers('Returning')),
+  built('customers-back', 'Buyers who came back', 'New customers beside the ones who returned', { source: 'orders', measures: ['customers'], by: 'returning', chart: 'column' }),
+  built('order-frequency', 'Average order frequency', 'How often each customer ordered', { source: 'orders', measures: ['ordersPerCustomer'] }),
+  built('lifetime-value', 'Customer lifetime value', 'What a customer has spent with you to date', { source: 'contacts', measures: ['lifetimeValue'] }),
+  built('total-refunds', 'Total refunds', 'Money given back in the period', { source: 'refunds', measures: ['amount'] }),
+  built('return-rate', 'Return rate', 'Orders refunded in full or in part', { source: 'orders', measures: ['refundRate'] }),
+  built('revenue-by-category', 'Revenue by category', 'Product revenue for each category', { source: 'products', measures: ['revenue'], by: 'category', chart: 'bar' }),
+  built('revenue-by-brand', 'Revenue by brand', 'Product revenue for each brand', { source: 'products', measures: ['revenue'], by: 'brand', chart: 'bar' }),
+  built('revenue-by-state', 'Revenue by state', 'Where online orders are sent', { source: 'orders', measures: ['net'], by: 'state', chart: 'bar', filters: [{ field: 'state', op: 'not', values: ['In store'], amount: null }] }),
+  built('tickets-by-priority', 'Tickets by priority', 'How urgent the tickets of the period are', { source: 'tickets', measures: ['tickets'], by: 'priority', chart: 'column' }),
+]
+
+// ── What a ready-made dashboard shows and nothing above offers ───────────────
+
+const CATEGORY_OF: Partial<Record<DashboardDataSource, DashboardWidgetLibraryEntry['category']>> = { marketing: 'marketing', contacts: 'marketing', analytics: 'marketing', service: 'service', retail: 'retail', merchandising: 'merchandising' }
+const offered = new Set(DRAWN.map((entry) => entry.metricId))
+
+/** So a widget that was removed from a dashboard can always be added again. */
+const REST: DashboardWidgetLibraryEntry[] = allMetrics().filter((metric) => !offered.has(metric.id)).map((metric) => ({
+  id: `lib-${metric.id}`,
+  title: metric.defaultTitle,
+  description: metric.description.replace(/\.$/, ''),
+  category: CATEGORY_OF[metric.dataSource] ?? 'commerce',
+  type: metric.defaultWidgetType,
+  icon: metric.icon ?? 'chart-column',
+  metricId: metric.id,
+  dataSource: metric.dataSource,
+  drilldown: metric.drilldown,
+}))
+
+export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [...DRAWN, ...BUILT, ...REST]
