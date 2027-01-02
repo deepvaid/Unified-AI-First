@@ -130,6 +130,8 @@ export interface ApplicationInput {
   notes?: string
   /** One of each kind at most. */
   documents?: ApplicationDocument[]
+  /** The store's own fields for a company (ownFields.ts), by field. */
+  own?: Record<string, string>
   termsAccepted: boolean
   /** Never required, and never ticked for them. */
   marketingConsent: boolean
@@ -529,6 +531,7 @@ export function isApplicationList(value: unknown): value is SavedApplication[] {
     && typeof app.business?.legalName === 'string' && typeof app.address?.line1 === 'string'
     && typeof app.status === 'string' && SAVED_STATUSES.includes(app.status) && typeof app.submittedAt === 'string'
     && Array.isArray(app.internalNotes) && Array.isArray(app.timeline)
+    && (app.own === undefined || (!!app.own && typeof app.own === 'object' && Object.values(app.own).every((value) => typeof value === 'string')))
     && (app.documents === undefined || (Array.isArray(app.documents) && app.documents.every((document: Partial<ApplicationDocument> | null) =>
       !!document && typeof document.id === 'string' && typeof document.name === 'string' && typeof document.size === 'number'
       && TRADE_DOCUMENT_KINDS.some((entry) => entry.value === document.kind)))))

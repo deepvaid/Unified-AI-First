@@ -747,7 +747,12 @@ export interface DraftOrder {
   poNumber?: string
   /** How the company pays, as chosen on its draft. */
   payBy?: PayBy
+  /** The store's own fields on it (src/b2b/ownFields.ts), by field. */
+  own?: Record<string, string>
+  /** The quote or the email it was made from, which is settled when it becomes an order. */
+  from?: DraftSource
 }
+export interface DraftSource { kind: 'quote' | 'email'; id: string }
 
 /** Input accepted by createDraftOrder / updateDraftOrder (the full-page composer). */
 export interface DraftOrderInput {
@@ -764,6 +769,8 @@ export interface DraftOrderInput {
   companyId?: string
   poNumber?: string
   payBy?: PayBy
+  own?: Record<string, string>
+  from?: DraftSource
 }
 
 export interface FulfillmentQueueItem {
@@ -2730,6 +2737,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...(input.companyId ? { companyId: input.companyId } : {}),
       ...(input.poNumber ? { poNumber: input.poNumber } : {}),
       ...(input.payBy ? { payBy: input.payBy } : {}),
+      ...(input.own ? { own: { ...input.own } } : {}),
+      ...(input.from ? { from: input.from } : {}),
       ...(own ? { accountId: own } : { madeOn: localDateKey(new Date()) }),
     }
     draftOrders.value.unshift(draft)
@@ -2744,6 +2753,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     else if (input.email !== draft.email) delete draft.companyId
     draft.poNumber = input.poNumber
     draft.payBy = input.payBy
+    draft.own = input.own && { ...input.own }
     draft.customer = input.customer
     draft.email = input.email
     draft.phone = input.phone

@@ -7,6 +7,8 @@ import { useContactsStore } from '@/stores/useContacts'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useRbacStore } from '@/stores/useRbac'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { fieldsOn, ownText } from '@/b2b/ownFields'
+import { useTradeDeskStore } from '@/stores/useTradeDesk'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { BUSINESS_TYPES, REJECT_REASONS, allowedActions, applicantName, applicationNumber, businessName, duplicateHints, isOpen, standingApplication, statusLabel } from '@/b2b/applications'
 import type { ApplicationAction, DuplicateMatch, TradeAddress } from '@/b2b/applications'
@@ -70,6 +72,8 @@ const can = (action: ApplicationAction): boolean => !!application.value && allow
 const when = (at: string): string => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 // ── What the page shows ──────────────────────────────────────────────
+/** The store's own fields the applicant filled in (src/b2b/ownFields.ts). */
+const own = computed(() => (application.value ? fieldsOn(useTradeDeskStore().allFields(application.value.channelId), 'company').flatMap((field) => (application.value!.own?.[field.id] ? [{ label: field.label, value: ownText(field, application.value!.own[field.id]!) }] : [])) : []))
 const businessType = computed(() => BUSINESS_TYPES.find((type) => type.value === application.value?.business.type)?.label ?? '—')
 const addressLines = (address: TradeAddress): string[] =>
   [address.line1, [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', '), address.country].filter(Boolean)
@@ -283,6 +287,7 @@ function addNote(): void {
             </div>
             <div><dt>Tax ID</dt><dd>{{ application.business.taxId || '—' }}</dd></div>
             <div><dt>Expected monthly spend</dt><dd>{{ application.expectedMonthlySpend || '—' }}</dd></div>
+            <div v-for="value in own" :key="value.label"><dt>{{ value.label }}</dt><dd>{{ value.value }}</dd></div>
             <div v-if="application.notes"><dt>What they told us</dt><dd>{{ application.notes }}</dd></div>
           </dl>
         </v-card>

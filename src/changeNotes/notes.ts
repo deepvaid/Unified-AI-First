@@ -31,6 +31,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'PartnerEarnings' },
   },
   {
+    id: 'b2b-faster-ordering',
+    date: '2027-01-02',
+    title: 'Companies order faster: lists, quotes, repeat orders and email',
+    body: 'In a store, a business buyer can paste a list, save lists, ask for a quote and put an order on a schedule. Under Commerce › B2B your team answers quotes, checks orders that came by email with Da Vinci’s help, and adds its own fields to companies, orders and quotes.',
+    area: 'Commerce',
+    to: { name: 'Quotes' },
+  },
+  {
     id: 'partner-home-first-thing',
     date: '2027-01-02',
     title: 'The partner portal says what to do first',

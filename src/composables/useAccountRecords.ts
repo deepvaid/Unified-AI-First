@@ -82,6 +82,10 @@ export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
   const tradeApplications = computed(() => useTradeAccountsStore().applications.filter(onMyStores))
   const tradeCompanies = computed(() => useTradeAccountsStore().companies.filter(onMyStores))
   const tradeInvoices = computed(() => useTradeAccountsStore().invoices.filter(onMyStores))
+  /** What a company's buyers wait for: a price, or an order they emailed. */
+  const deskRecords = computed(() => Object.entries(useTradeAccountsStore().records).filter(([channelId]) => onMyStores({ channelId })).map(([, kept]) => kept))
+  const quotesWaiting = computed(() => deskRecords.value.reduce((count, { quotes }) => count + (quotes ?? []).filter(({ status }) => status === 'Requested').length, 0))
+  const emailsWaiting = computed(() => deskRecords.value.reduce((count, { inbox }) => count + (inbox ?? []).filter(({ draftId, orderId, setAside }) => !draftId && !orderId && !setAside).length, 0))
 
   /** The subscription plans of the account's stores, and the subscriptions shoppers hold there. */
   const subscriptionPlans = computed(() => useSubscriptionsStore().plans.filter(onMyStores))
@@ -99,6 +103,6 @@ export function useAccountRecords(accountId: MaybeRefOrGetter<string>) {
 
   return {
     own, products, categories, brands, orders, drafts, fulfillments, orderHolds, inventory, stocktakes, stockHistory, inventoryImports,
-    tradeApplications, tradeCompanies, tradeInvoices, subscriptionPlans, subscriptions, contacts,
+    tradeApplications, tradeCompanies, tradeInvoices, quotesWaiting, emailsWaiting, subscriptionPlans, subscriptions, contacts,
   }
 }

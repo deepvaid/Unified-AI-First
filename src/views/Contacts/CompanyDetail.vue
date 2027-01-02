@@ -8,6 +8,7 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeDeskStore } from '@/stores/useTradeDesk'
 import { BUSINESS_TYPES, applicantName, applicationNumber, statusLabel } from '@/b2b/applications'
 import type { TradeApplication } from '@/b2b/applications'
 import { INVITE_DAYS } from '@/b2b/companyImport'
@@ -30,10 +31,16 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
 import CompanyTaxCard from '@/components/b2b/CompanyTaxCard.vue'
+import OwnFieldInputs from '@/components/b2b/OwnFieldInputs.vue'
 import TaxExemptionDrawer from '@/components/b2b/TaxExemptionDrawer.vue'
 import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
 import { regionRequired } from '@/storefront/addressRules'
 import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
+import { fieldProblems, ownText } from '@/b2b/ownFields'
+import { quoteStanding, quotesInOrder } from '@/b2b/quotes'
+import { resume, rhythmTitle } from '@/b2b/repeatOrders'
+import type { RepeatOrder } from '@/b2b/repeatOrders'
+import { QUOTE_STATUS } from '@/views/Commerce/deskStatus'
 import { formatMoney } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 
@@ -110,6 +117,33 @@ const tax = computed(() => store.value?.webStore?.tax)
 const taxDecision = computed(() => company.value && trade.taxDecisionFor(company.value))
 const certificates = computed(() => (company.value ? trade.certificatesOf(company.value) : []))
 const taxOpen = ref(false)
+
+// What the store keeps about it beside that: its own fields, and what the company asked for or put on a schedule.
+const desk = useTradeDeskStore()
+const today = localDateKey(Date.now())
+const ownFields = computed(() => (company.value ? desk.fieldsFor(company.value.channelId, 'company') : []))
+const ownValues = computed(() => (company.value ? desk.companyValues(company.value.channelId, company.value.id) : {}))
+const ownOpen = ref(false)
+const ownTried = ref(false)
+const ownForm = ref<Record<string, string>>({})
+function openOwn() {
+  ownForm.value = { ...ownValues.value }
+  ownTried.value = false
+  ownOpen.value = true
+}
+function saveOwn() {
+  ownTried.value = true
+  if (!company.value || Object.keys(fieldProblems(ownFields.value, ownForm.value)).length) return
+  desk.saveCompanyValues(company.value.channelId, company.value.id, ownForm.value)
+  ownOpen.value = false
+}
+const quotes = computed(() => (company.value ? quotesInOrder(desk.quotesOn(company.value.channelId).filter(({ companyId }) => companyId === company.value!.id)).slice(0, 5) : []))
+const repeats = computed(() => (company.value ? desk.repeatsOn(company.value.channelId, company.value.id).filter(({ status: now }) => now !== 'Ended') : []))
+function turnRepeat(one: RepeatOrder) {
+  if (!company.value) return
+  desk.saveRepeat(company.value.channelId, one.status === 'Active' ? { ...one, status: 'Paused' } : resume(one, today))
+  toast.success(one.status === 'Active' ? `${one.name} is paused` : `${one.name} goes on`)
+}
 
 const selected = ref<Invoice>()
 const removing = ref<TradeBuyer>()
@@ -250,6 +284,10 @@ const history = computed(() => {
             <div><dt>Payment terms</dt><dd>{{ termsLabels[credit.paymentTerms] }}</dd></div>
           </dl>
         </v-card>
+        <v-card v-if="ownFields.length" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Your own fields"><template #actions><v-btn variant="text" aria-label="Edit your own fields" @click="openOwn">Edit</v-btn></template></MpSectionHeader>
+          <dl class="mp-label-value mp-label-value--inline"><div v-for="field in ownFields" :key="field.id"><dt>{{ field.label }}</dt><dd>{{ ownValues[field.id] ? ownText(field, ownValues[field.id]!) : '—' }}</dd></div></dl>
+        </v-card>
         <CompanyTaxCard v-if="tax" :tax="tax" :decision="taxDecision" :sent="certificates" :url-of="trade.documentUrl" :part-of="company.parentId ? root?.name : undefined"
           @review="taxOpen = true" />
       </div>
@@ -304,6 +342,22 @@ const history = computed(() => {
           <MpEmptyState v-if="!shops.length" title="No sub-companies" icon="building-2" />
         </v-card>
 
+        <v-card v-if="quotes.length" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Quotes"><template #actions><v-btn variant="text" :to="{ name: 'Quotes', params: { accountId } }">All quotes</v-btn></template></MpSectionHeader>
+          <MpListRow v-for="quote in quotes" :key="quote.id" variant="divided" :to="{ name: 'QuoteDetail', params: { accountId, channelId: quote.channelId, number: quote.number } }" :title="quote.number"
+            :subtitle="`${quote.lines.length} ${quote.lines.length === 1 ? 'product' : 'products'} · asked ${placedOn(quote.askedAt)} by ${quote.buyer.name}`">
+            <template #trailing><MpStatusChip type="quote" :status="QUOTE_STATUS[quoteStanding(quote, today)]" size="sm" /></template>
+          </MpListRow>
+        </v-card>
+
+        <v-card v-if="repeats.length" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Repeat orders" description="Orders this company put on a schedule. Each goes on its account at that day’s prices." />
+          <MpListRow v-for="one in repeats" :key="one.id" variant="divided" :title="one.name" :subtitle="`${rhythmTitle(one.rhythm)} · ${one.lines.length} ${one.lines.length === 1 ? 'product' : 'products'} · set up by ${one.byName}`" :meta="one.status === 'Active' ? `Next ${invoiceDate(one.next)}` : ''">
+            <template #trailing><MpStatusChip type="subscription" :status="one.status" size="sm" /></template>
+            <template #actions><v-btn variant="text" :aria-label="`${one.status === 'Active' ? 'Pause' : 'Resume'} ${one.name}`" @click="turnRepeat(one)">{{ one.status === 'Active' ? 'Pause' : 'Resume' }}</v-btn></template>
+          </MpListRow>
+        </v-card>
+
         <v-card flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader title="Invoices">
             <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
@@ -335,6 +389,10 @@ const history = computed(() => {
       </div>
     </div>
     <TradePaymentDrawer v-model="selected" />
+    <MpDrawerWrapper v-model="ownOpen" size="sm" title="Your own fields" :subtitle="company.name">
+      <MpFormGrid><OwnFieldInputs v-model="ownForm" :fields="ownFields" :problems="ownTried ? fieldProblems(ownFields, ownForm) : {}" /></MpFormGrid>
+      <template #footer><v-btn variant="text" @click="ownOpen = false">Cancel</v-btn><v-btn color="primary" variant="flat" @click="saveOwn">Save</v-btn></template>
+    </MpDrawerWrapper>
     <TradeUserRemoval v-model="removing" />
     <TaxExemptionDrawer v-if="tax" v-model="taxOpen" :company="company" :tax="tax" :shops="shops.length" />
     <MpDrawerWrapper :model-value="!!editor" :title="editor" :subtitle="company.name" @update:model-value="!$event && (editor = '')">

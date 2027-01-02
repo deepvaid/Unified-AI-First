@@ -213,11 +213,11 @@ const resolvedAccountId = computed(() => {
 // raises the bell's notification when a business applies in the storefront tab.
 useTradeAccountsStore()
 // An account without Commerce has no store to take applications: its item is locked, with no count.
-const { own: ownAccount, tradeApplications } = useAccountRecords(resolvedAccountId)
+const { own: ownAccount, tradeApplications, quotesWaiting, emailsWaiting } = useAccountRecords(resolvedAccountId)
 const navGroups = computed(() => {
   if (props.menu) return props.menu.groups
   const waiting = accountsStore.hasSubscription('commerce') ? tradeApplications.value.filter((app) => app.status === 'Pending').length : 0
-  const groups = buildNavGroups(resolvedAccountId.value, waiting)
+  const groups = buildNavGroups(resolvedAccountId.value, waiting, accountsStore.hasSubscription('commerce') ? { quotes: quotesWaiting.value, emails: emailsWaiting.value } : {})
   // An account someone signed up for has the one starter dashboard, so there are none to manage.
   return ownAccount.value ? groups.map((group) => ({ ...group, items: group.items?.filter((item) => !('route' in item) || item.route !== `/accounts/${resolvedAccountId.value}/dashboards`) })) : groups
 })

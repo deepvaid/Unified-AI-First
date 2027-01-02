@@ -2,15 +2,18 @@
 import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
 import { BUSINESS_TYPES, DOCUMENT_ACCEPT, applicationErrors, applicationNumber, applyProblem, businessName, documentProblem, fileSizeLabel, taxIdLabel } from '@/b2b/applications'
 import type { ApplicationDocument, ApplicationField, ApplicationInput, BusinessType, TradeAddress } from '@/b2b/applications'
+import { fieldProblems } from '@/b2b/ownFields'
 import { documentsAsked } from '@/b2b/settings'
 import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import type { OptionalTradeField, TradeDocumentKind } from '@/b2b/settings'
 import { localDateKey } from '@/maropay/model'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeDeskStore } from '@/stores/useTradeDesk'
 import { useTradeReplay } from '@/stores/useTradeReplay'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontFileField from './StorefrontFileField.vue'
+import StorefrontOwnFields from './StorefrontOwnFields.vue'
 import { STOREFRONT } from './storefrontContext'
 
 // A store's business account application (/trade/apply): who is applying, their
@@ -106,6 +109,7 @@ function input(): ApplicationInput {
     ...(form.expectedMonthlySpend.trim() ? { expectedMonthlySpend: form.expectedMonthlySpend.trim() } : {}),
     ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
     documents: documentKinds.value.flatMap((asked) => documents[asked.kind] ?? []),
+    ...(ownFields.value.length && { own: Object.fromEntries(ownFields.value.flatMap(({ id }) => (own.value[id]?.trim() ? [[id, own.value[id]!.trim()]] : []))) }),
     termsAccepted: form.termsAccepted,
     marketingConsent: form.marketingConsent,
   }
@@ -123,6 +127,10 @@ const FIELD_IDS: Record<ApplicationField, string> = {
   'resale-certificate': 'doc-resale-certificate', 'business-licence': 'doc-business-licence',
 }
 
+/** The store's own fields a buyer fills in about the company (src/b2b/ownFields.ts). */
+const desk = useTradeDeskStore()
+const ownFields = computed(() => desk.fieldsFor(channelId.value, 'company', true))
+const own = ref<Record<string, string>>({})
 const attempted = ref(false)
 const errors = computed<Record<string, string>>(() => {
   const found: Record<string, string> = {}
@@ -131,6 +139,7 @@ const errors = computed<Record<string, string>>(() => {
     if (!asked(key)) continue
     for (const [field, message] of Object.entries(addressProblems(form[key]))) found[`${key}-${field}`] = message
   }
+  for (const [field, message] of Object.entries(fieldProblems(ownFields.value, own.value))) found[`own-${field}`] = message
   return found
 })
 const errorFor = (id: string): string | null => (attempted.value ? errors.value[id] ?? null : null)
@@ -477,6 +486,11 @@ async function confirmEmail() {
               </div>
             </fieldset>
           </template>
+        </section>
+
+        <section v-if="ownFields.length" class="sf-ta__section" aria-labelledby="sf-ta-own">
+          <h2 id="sf-ta-own" class="sf-ta__section-title">About your business</h2>
+          <div class="sf-ta__grid"><StorefrontOwnFields v-model="own" :fields="ownFields" :problems="attempted ? fieldProblems(ownFields, own) : {}" id-prefix="sf-ta-own" /></div>
         </section>
 
         <section v-if="documentKinds.length" class="sf-ta__section" aria-labelledby="sf-ta-documents">

@@ -457,9 +457,15 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const candidate = applicationById(id)
     if (!candidate || (joinCompanyId && company?.channelId !== candidate.channelId)) return false
     if (buyerFor(candidate.channelId, candidate.applicant.email)) return false
-    return change(id, (app) => rules.approve(app, company
+    const done = change(id, (app) => rules.approve(app, company
       ? { ...rest, group: company.customerGroup || rest.group, company: { id: company.id, name: company.name } }
       : rest, merchant(), now()))
+    // What the applicant filled in of the store's own fields is the new company's.
+    const approved = applicationById(id)
+    const made = approved && companyIdOf(approved)
+    const data = records.value[candidate.channelId]
+    if (done && !company && made && data && approved.own) data.own = { ...data.own, [made]: { ...approved.own } }
+    return done
   }
   function revoke(id: string, reason = '', replacement: string | null = null): boolean {
     const user = buyers.value.find(b => b.application?.id === id)

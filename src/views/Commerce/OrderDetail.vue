@@ -519,6 +519,11 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <dt>PO number</dt>
               <dd>{{ order.poNumber }}</dd>
             </div>
+            <!-- The store's own fields, as they were filled in; the quote it was ordered from is one of them. -->
+            <div v-for="value in order.own" :key="value.label">
+              <dt>{{ value.label }}</dt>
+              <dd><RouterLink v-if="value.label === 'Quote' && order.channelId" class="mp-link" :to="{ name: 'QuoteDetail', params: { accountId, channelId: order.channelId, number: value.value } }">{{ value.value }}</RouterLink><template v-else>{{ value.value }}</template></dd>
+            </div>
             <div v-if="paymentBreakdown && isPositive(paymentBreakdown.refunded)">
               <dt>Refunded</dt>
               <dd>{{ formatMoney(paymentBreakdown.refunded) }} · {{ formatMoney(paymentBreakdown.remainingRefundable) }} left to refund</dd>

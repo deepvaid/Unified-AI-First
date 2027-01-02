@@ -123,6 +123,12 @@ const routes: RouteRecordRaw[] = [
   // Business account applications businesses send from a store's storefront: the queue, and one application.
   { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
+  // Quotes companies ask for, orders they email, and the store's own fields on both.
+  { path: '/accounts/:accountId/b2b/quotes', name: 'Quotes', component: () => import('@/views/Commerce/Quotes.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/b2b/quotes/:channelId/:number', name: 'QuoteDetail', component: () => import('@/views/Commerce/QuoteDetail.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/b2b/emailed-orders', name: 'EmailedOrders', component: () => import('@/views/Commerce/EmailedOrders.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/b2b/emailed-orders/:channelId/:id', name: 'EmailedOrder', component: () => import('@/views/Commerce/EmailedOrder.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/b2b/custom-fields', name: 'CustomFields', component: () => import('@/views/Commerce/CustomFields.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/b2b/invoices', name: 'TradeInvoices', component: () => import('@/views/Commerce/TradeInvoices.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/companies', name: 'Companies', component: () => import('@/views/Contacts/Companies.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/companies/import', name: 'CompanyImport', component: () => import('@/views/Contacts/CompanyImport.vue'), meta: { ...commerceGate, builderShell: true } },

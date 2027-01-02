@@ -73,7 +73,8 @@ export interface CompanyRecords {
   /** Orders that came by email (emailOrder.ts), and the draft each became. */
   inbox?: InboxOrder[]
 }
-export interface InboxOrder { email: EmailedOrder; draftId?: number; setAside?: true }
+/** An order that came by email, and what became of it: a draft staff made from it, then the order; or nothing. */
+export interface InboxOrder { email: EmailedOrder; draftId?: number; orderId?: number; setAside?: true }
 
 export function emptyRecords(): CompanyRecords {
   return { locations: [], terms: {}, admins: {}, users: [], invoices: [], history: [] }

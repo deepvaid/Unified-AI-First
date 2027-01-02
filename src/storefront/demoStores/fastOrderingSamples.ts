@@ -37,9 +37,9 @@ export function fastOrderingSamples(parent: Company, dublin: Company, today: str
     ],
     own: { [parent.id]: { 'field-territory': 'North', 'field-bays': '8' } },
     inbox: [
-      { email: { id: 'mail-1', from: luis, at: at(0, '07:42'), subject: 'Order for Dublin', body: 'Hi team,\n\nPlease send these to Dublin:\n\n10 x TQ-BRK-4471\n24 x TQ-FLT-2105\n6 x DOT 4 brake fluid\n\nPO DUB-1052\n\nThanks,\nLuis' } },
-      { email: { id: 'mail-2', from: nina, at: at(0, '06:15'), subject: 'Parts for this week', body: 'Morning! We’re low on front ceramic pads for trucks, can you send 8 sets, plus a dozen 22 inch wipers and 4 AGM batteries. And 2 truck rotors.\n\nPO number is NTB-778.\n\nNina' } },
-      { email: { id: 'mail-3', from: { name: 'Riverside Garage', email: 'orders@riverside-garage.example' }, at: at(1, '18:30'), subject: 'need parts asap', body: 'Need 5 cabin filters and 2 standard batteries asap. Same as last time.' } },
+      { email: { id: 'mail-1', from: luis, at: at(1, '14:42'), subject: 'Order for Dublin', body: 'Hi team,\n\nPlease send these to Dublin:\n\n10 x TQ-BRK-4471\n24 x TQ-FLT-2105\n6 x DOT 4 brake fluid\n\nPO DUB-1052\n\nThanks,\nLuis' } },
+      { email: { id: 'mail-2', from: nina, at: at(1, '12:15'), subject: 'Parts for this week', body: 'Morning! We’re low on front ceramic pads for trucks, can you send 8 sets, plus a dozen 22 inch wipers and 2 AGM batteries. And 2 truck rotors.\n\nPO number is NTB-778.\n\nNina' } },
+      { email: { id: 'mail-3', from: { name: 'Riverside Garage', email: 'orders@riverside-garage.example' }, at: at(2, '18:30'), subject: 'need parts asap', body: 'Need 5 cabin filters and 2 standard batteries asap. Same as last time.' } },
     ],
   }
 }

@@ -78,5 +78,19 @@ export function readEmailedOrder<R extends ListRow>(email: EmailedOrder, rows: r
   })
   return { ...(buyer && { buyer, company: shipTo ?? buyer.company }), ...(shipTo && { shipTo }), poNumber, lines }
 }
+/** The email in pieces, with what each line was read from marked by that line's place in `lines`. */
+export function markedEmail(body: string, lines: readonly Pick<ReadLine, 'from'>[]): { text: string; line?: number }[] {
+  const pieces: { text: string; line?: number }[] = []
+  let done = 0
+  lines.forEach(({ from }, line) => {
+    const words = body.indexOf(from, done) >= 0 ? from : from.split(', ').slice(-1)[0]!
+    const at = body.indexOf(words, done)
+    if (at < 0) return
+    if (at > done) pieces.push({ text: body.slice(done, at) })
+    pieces.push({ text: words, line })
+    done = at + words.length
+  })
+  return done < body.length ? [...pieces, { text: body.slice(done) }] : pieces
+}
 /** How many things staff still have to answer. */
 export const openQuestions = (order: ReadOrder): number => (order.company ? 0 : 1) + order.lines.filter((line) => !line.row || !line.qty).length

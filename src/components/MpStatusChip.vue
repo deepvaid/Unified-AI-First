@@ -5,7 +5,7 @@ type Tone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral'
 
 const props = withDefaults(defineProps<{
   status: string
-  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'invoice' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'partner' | 'general'
+  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'invoice' | 'quote' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'partner' | 'general'
   size?: 'sm' | 'md' | 'lg'
   variant?: 'flat' | 'tonal' | 'outlined'
   showIcon?: boolean
@@ -81,6 +81,11 @@ const toneMap: Record<string, Record<string, Tone>> = {
   },
   // A trade account application: pending waits on the merchant, info requested on the applicant.
   invoice: { open: 'brand', overdue: 'danger', paid: 'success', refunded: 'danger', voided: 'neutral' },
+  // A quote a company asked for, and an order that came by email: what waits for the store's team first.
+  quote: {
+    'to answer': 'warning', sent: 'brand', ordered: 'success', expired: 'neutral', declined: 'neutral',
+    'to check': 'warning', 'draft order': 'brand', 'set aside': 'neutral',
+  },
   application: {
     pending: 'warning', 'info requested': 'brand', approved: 'success', rejected: 'danger',
     withdrawn: 'neutral', revoked: 'neutral',

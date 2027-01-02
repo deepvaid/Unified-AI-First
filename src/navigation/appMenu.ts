@@ -38,7 +38,8 @@ export interface SidebarMenu {
   namesFit?: boolean
 }
 
-export function buildNavGroups(accountId: string, pendingApplications: number): NavGroup[] {
+/** `waiting`: what needs an answer from the team, for the numbers beside the names. */
+export function buildNavGroups(accountId: string, pendingApplications: number, waiting: { quotes?: number; emails?: number } = {}): NavGroup[] {
   const onlineSalesRoute = `/accounts/${accountId}/sales_channels?tab=web_store`
   const offlinePhysicalRoute = `/accounts/${accountId}/sales_channels?tab=offline_store`
 
@@ -141,10 +142,13 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
           isSubGroup: true,
           items: [
             { title: 'Business Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
-            { title: 'Invoices', route: `/accounts/${accountId}/b2b/invoices`, requires: 'commerce' },
             { title: 'Companies', route: `/accounts/${accountId}/companies`, requires: 'commerce' },
+            { title: 'Quotes', route: `/accounts/${accountId}/b2b/quotes`, requires: 'commerce', badge: waiting.quotes ? String(waiting.quotes) : undefined },
+            { title: 'Emailed Orders', route: `/accounts/${accountId}/b2b/emailed-orders`, requires: 'commerce', badge: waiting.emails ? String(waiting.emails) : undefined },
+            { title: 'Invoices', route: `/accounts/${accountId}/b2b/invoices`, requires: 'commerce' },
             { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
             { title: 'Product Access', route: `/commerce/${accountId}/product-access` },
+            { title: 'Custom Fields', route: `/accounts/${accountId}/b2b/custom-fields`, requires: 'commerce' },
           ],
         },
         {

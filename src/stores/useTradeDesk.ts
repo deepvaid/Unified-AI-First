@@ -62,7 +62,7 @@ export const useTradeDeskStore = defineStore('tradeDesk', () => {
     const mine = records(quote.channelId)?.quotes?.find(({ id }) => id === quote.id)
     if (mine) Object.assign(mine, change)
   }
-  const sendQuote = (quote: Quote, offer: Pick<Quote, 'lines' | 'validUntil' | 'reply'>): void => changeQuote(quote, { ...offer, status: 'Sent', sentAt: now(), sentBy: useUserProfile().displayName })
+  const sendQuote = (quote: Quote, offer: Pick<Quote, 'lines' | 'validUntil' | 'reply'>): void => changeQuote(quote, { ...offer, status: 'Sent', sentAt: now(), sentBy: useUserProfile().isGuest ? undefined : useUserProfile().displayName })
   const declineQuote = (quote: Quote, closedBy: 'store' | 'buyer', reason: string): void => changeQuote(quote, { status: 'Declined', closedBy, closedAt: now(), ...(reason.trim() && { reason: reason.trim() }) })
   const orderedQuote = (quote: Quote, orderId: number): void => changeQuote(quote, { status: 'Ordered', orderId, closedAt: now() })
 
@@ -106,7 +106,7 @@ export const useTradeDeskStore = defineStore('tradeDesk', () => {
     if (data) data.inbox = [{ email: { ...email, id, at: now() } }, ...(data.inbox ?? [])]
     return id
   }
-  function settleEmail(channelId: string, id: string, change: Pick<InboxOrder, 'draftId' | 'setAside'>): void {
+  function settleEmail(channelId: string, id: string, change: Omit<InboxOrder, 'email'>): void {
     const data = records(channelId)
     if (data) data.inbox = (data.inbox ?? []).map((one) => (one.email.id === id ? { email: one.email, ...change } : one))
   }
