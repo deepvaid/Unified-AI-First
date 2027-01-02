@@ -47,6 +47,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'SettingsPartnerAccess' },
   },
   {
+    id: 'staff-order',
+    date: '2027-01-02',
+    title: 'Staff can order for a company',
+    body: 'When a business calls or writes, staff place the order at its own prices: add its last order again or products by SKU, then put it on its account, ask for a bank transfer or send a payment link. The order says who placed it, and who set a price by hand. Start from “Create order” on a company’s page, or from Draft orders.',
+    area: 'Commerce',
+    to: { name: 'CompanyOrder' },
+  },
+  {
     id: 'quantity-price',
     date: '2027-01-02',
     title: 'Prices by quantity, and pack sizes',

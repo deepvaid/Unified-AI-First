@@ -59,6 +59,8 @@ const selectedInvoice = ref<Invoice>()
 const tradeAccounts = useTradeAccountsStore()
 const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.value.channelId ?? null, order.value.id))
 const order = computed(() => store.getOrderById(Number(route.params.orderId)))
+/** The business a trade order is for. */
+const company = computed(() => (order.value?.companyId ? tradeAccounts.companyById(order.value.companyId) : undefined))
 const ordersListRoute = computed(() => ({ name: 'SalesOrders', params: { accountId: accountId.value } }))
 
 
@@ -427,6 +429,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                       <div v-if="li.priceList" class="text-caption">
                         <v-icon size="12" class="mr-1">tag</v-icon>{{ priceListText(li.priceList) }}
                       </div>
+                      <div v-else-if="li.priceSet" class="text-caption"><v-icon size="12" class="mr-1">pencil</v-icon>{{ li.priceSet.by }} set this price. Theirs is {{ money(li.priceSet.instead).formatted }}</div>
                       <div v-else-if="anyPriceList" class="text-caption text-medium-emphasis">Usual price</div>
                       <!-- What has no room for its own column is said here. -->
                       <MpStatusChip v-if="showStatus && !isVisible('status')" :status="lineStatus(li)" type="fulfillment" size="sm" class="my-1" />
@@ -600,6 +603,13 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <div v-if="phone"><a :href="`tel:${phone}`" class="text-body-2 text-medium-emphasis od-link">{{ phone }}</a></div>
             </div>
           </div>
+          <template v-if="company || order.placedBy">
+            <v-divider class="my-4" />
+            <dl class="mp-label-value mp-label-value--inline">
+              <div v-if="company"><dt>Company</dt><dd><RouterLink :to="{ name: 'CompanyDetail', params: { accountId, id: company.id } }" class="mp-link">{{ company.name }}</RouterLink></dd></div>
+              <div v-if="order.placedBy"><dt>Placed by</dt><dd>{{ order.placedBy }}, your team</dd></div>
+            </dl>
+          </template>
           <template v-if="soldAt.length">
             <v-divider class="my-4" />
             <dl class="mp-label-value mp-label-value--inline">

@@ -1,5 +1,8 @@
 import { resetTradeJournal } from '@/b2b/restore'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { manages } from '@/b2b/accounts'
+import type { TradeBuyer } from '@/b2b/accounts'
+import type { Company } from '@/b2b/companies'
 import { canCharge, isUnpaid, issueInvoice, termsLabels, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
@@ -257,9 +260,10 @@ export const useMaropayStore = defineStore('maropay', () => {
       ...(session.renewalOf ? { renewalOf: session.renewalOf } : {}),
       ...(session.trade ? { trade: true as const, companyId: session.companyId } : {}),
       ...(session.poNumber ? { poNumber: session.poNumber } : {}),
+      ...(session.placedBy ? { placedBy: session.placedBy } : {}),
       ...(session.deliveryNote ? { notes: session.deliveryNote } : {}),
       timeline: [
-        { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
+        { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : session.placedBy ? `${session.placedBy} placed the order for ${session.customer.name}` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
         ...(session.shippingMethod ? [{ text: `Delivery: ${session.shippingMethod}`, date: session.order.date }] : []),
         ...paymentLines(payment, bill, session.order.date),
       ],
@@ -747,13 +751,19 @@ export const useMaropayStore = defineStore('maropay', () => {
     }
   }
 
+  /** The company an order is for: the buyer's own. Staff may also take one for a shop of the business the buyer manages. */
+  function orderedFor(buyer: TradeBuyer, { companyId, placedBy }: Pick<CheckoutInput, 'companyId' | 'placedBy'>): Company | undefined {
+    if (!companyId || companyId === buyer.companyId) return buyer.company
+    const company = placedBy ? trade.companyById(companyId) : undefined
+    return company && manages(buyer, company) ? company : undefined
+  }
+
   function startCheckout(input: CheckoutInput): Result<CheckoutSession> {
     const buyer = input.trade && trade.buyerFor(input.channelId, input.customer.email)
-    if (input.trade && (!buyer || (input.companyId && input.companyId !== buyer.companyId))) {
-      return fail('stale_state', 'Trade access changed. Review your order before paying.')
-    }
+    const company = buyer && orderedFor(buyer, input)
+    if (input.trade && !company) return fail('stale_state', 'Trade access changed. Review your order before paying.')
     return run((e) => adapter.createCheckoutSession(state.value, {
-      ...input, companyId: buyer?.companyId, tradeCredit: buyer && trade.creditFor(buyer.company),
+      ...input, companyId: company?.id, tradeCredit: company && trade.creditFor(company),
     }, e))
   }
 
@@ -761,8 +771,9 @@ export const useMaropayStore = defineStore('maropay', () => {
     const session = state.value.sessions.find(s => s.id === sessionId)
     if (session?.state === 'open' && session.companyId) {
       const buyer = trade.buyerFor(session.channelId, session.customer.email)
-      if (!buyer || buyer.companyId !== session.companyId) return fail('stale_state', 'Your trade access has changed.')
-      const credit = trade.creditFor(buyer.company)
+      const company = buyer && orderedFor(buyer, session)
+      if (!company || company.id !== session.companyId) return fail('stale_state', 'Your trade access has changed.')
+      const credit = trade.creditFor(company)
       if (session.methodId === 'on_account' && (!canCharge(credit, session.amount) || session.accountTerms !== credit.paymentTerms)) {
         return fail('stale_state', 'Your credit or terms have changed. Review the payment options.')
       }

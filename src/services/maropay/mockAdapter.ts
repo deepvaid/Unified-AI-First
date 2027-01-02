@@ -992,6 +992,8 @@ export interface CheckoutInput {
   shippingMethod?: string
   /** The signature choice and delivery instructions, for the order's notes (src/storefront/checkoutSettings.ts). */
   deliveryNote?: string
+  /** Staff took the order for a company, by phone or email: who. */
+  placedBy?: string
 }
 
 export interface CheckoutStep {
@@ -1049,6 +1051,7 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     ...(input.shipping && isPositive(input.shipping) ? { shipping: input.shipping } : {}),
     ...(input.shippingMethod ? { shippingMethod: input.shippingMethod } : {}),
     ...(input.deliveryNote?.trim() ? { deliveryNote: input.deliveryNote.trim() } : {}),
+    ...(input.placedBy ? { placedBy: input.placedBy } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)

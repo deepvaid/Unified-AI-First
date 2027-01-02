@@ -46,6 +46,7 @@ const { plansOfferedTo, pricesShownOn, storefrontTrade, tradeDiscountOn } = awai
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { retailPriceOf } = await import('@/b2b/pricing')
 const { lineKey, stockProblems } = await import('@/storefront/cart')
+const { isCompanyDraft } = await import('@/b2b/staffOrder')
 const { minOrderShortfall, quickOrderRows } = await import('@/b2b/ordering')
 const { invoiceStatus } = await import('@/b2b/invoices')
 const { TRADE_ORDER_TAG } = await import('@/b2b/settings')
@@ -536,6 +537,56 @@ test('two tabs compete for shop credit, one bill survives reload and one payment
   assert.deepEqual(fresh.trade.invoiceFor(channelId, bill.orderId)?.receipt, receipt)
   assert.equal(fresh.trade.creditFor(buyer.company).available.amount, 500000)
   assert.equal(fresh.commerce.getOrderById(bill.orderId)?.paymentStatus, 'Paid')
+})
+
+test('staff order for a shop in the name of whoever manages the business: on the shop’s credit, and the order keeps who took it and who set a price', async () => {
+  browser.clear()
+  const app = openTab()
+  const channelId = 'torqline-demo'
+  const shop = app.trade.companies.find(({ name }) => name === 'Northside Westerville')!
+  const admin = app.trade.adminFor(shop)!
+  assert.notEqual(admin.companyId, shop.id)
+  const before = app.trade.creditFor(shop).available.amount
+  const input = {
+    channelId, methodId: 'on_account', flow: 'manual' as const, amount: money(11800, 'USD'), trade: true as const, companyId: shop.id, poNumber: 'WES-7',
+    customer: { name: admin.name, email: admin.email },
+    lineItems: [{ product: 'Oil filter', sku: 'TQ-FLT-2105', qty: 20, price: '5.90', productId: 5, priceSet: { by: 'Dana Reyes', instead: '6.20' } }],
+  }
+  assert.equal(app.maropay.startCheckout(input).ok, false, 'in the store, a buyer orders for their own company only')
+  const placed = await app.maropay.placeOnAccount({ ...input, placedBy: 'Dana Reyes' })
+  assert.ok(placed.ok)
+  await settle()
+  const id = placed.value.createdOrder!.id
+  for (const one of [app, openTab()]) {
+    const order = one.commerce.getOrderById(id)!
+    assert.deepEqual([order.companyId, order.placedBy, order.poNumber, order.customer.name], [shop.id, 'Dana Reyes', 'WES-7', admin.name])
+    assert.deepEqual(order.lineItems[0]!.priceSet, { by: 'Dana Reyes', instead: '6.20' })
+    assert.equal(order.timeline.some(({ text }) => text === `Dana Reyes placed the order for ${admin.name}`), true)
+    assert.equal(one.trade.invoiceFor(channelId, id)?.companyId, shop.id)
+    assert.equal(one.trade.creditFor(shop).available.amount, before - 11800)
+  }
+  browser.clear()
+})
+
+test('a company’s draft keeps what its page needs: the products, a price set by hand, the PO number and how it is paid', async () => {
+  browser.clear()
+  const app = openTab()
+  const shop = app.trade.companies.find(({ name }) => name === 'Northside Dublin')!
+  const input = {
+    customer: 'Luis Salgado', email: 'luis.salgado@example.com', phone: '', salesChannel: 'Torqline Auto Parts (demo)', companyId: shop.id, poNumber: 'DUB-9', payBy: 'on_account' as const,
+    lineItems: [{ id: 1, name: 'Oil filter', sku: 'TQ-FLT-2105', price: 5.9, qty: 12, custom: false, productId: 5, priceSet: true as const }],
+    shippingAddress: null, billingAddress: null, shippingMethod: 'Free', discount: { type: 'None', value: 0 }, notes: '',
+  }
+  const { id } = app.commerce.createDraftOrder(input)
+  await settle()
+  const kept = openTab().commerce.draftOrders.find((draft) => draft.id === id)!
+  assert.deepEqual([kept.companyId, kept.poNumber, kept.payBy, kept.total], [shop.id, 'DUB-9', 'on_account', '70.80'])
+  assert.deepEqual([kept.lineItems[0]!.productId, kept.lineItems[0]!.priceSet, isCompanyDraft(kept)], [5, true, true])
+  assert.equal(isCompanyDraft({ ...kept, discount: { type: 'Percentage' } }), false, 'a discount on all of it stays on the other page')
+  // In the name of another buyer it is still the company's.
+  app.commerce.updateDraftOrder(id, { ...input, email: 'eden.rowe@example.com' })
+  assert.equal(app.commerce.draftOrders.find((draft) => draft.id === id)!.companyId, shop.id)
+  browser.clear()
 })
 
 test('cancelling an order on account voids its unpaid invoice and frees the credit; a paid invoice stays paid', async () => {

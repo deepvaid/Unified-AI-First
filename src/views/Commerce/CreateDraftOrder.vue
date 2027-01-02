@@ -23,6 +23,7 @@ import MpErrorState from '@/components/MpErrorState.vue'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
+import { isCompanyDraft } from '@/b2b/staffOrder'
 import { orderAddressProblems } from '@/commerce/orderEdits'
 import { regionRequired } from '@/storefront/addressRules'
 
@@ -42,7 +43,7 @@ const editingId = computed(() => {
   return value ? Number(value) : null
 })
 const isEdit = computed(() => editingId.value !== null)
-const { own, products, drafts, contacts } = useAccountRecords(accountId)
+const { own, products, drafts, contacts, tradeCompanies } = useAccountRecords(accountId)
 const editingDraft = computed(() => isEdit.value ? drafts.value.find(d => d.id === editingId.value) : undefined)
 // An unknown draft id used to open an empty editable builder that would create a new draft on save.
 const notFound = computed(() => isEdit.value && !editingDraft.value)
@@ -279,6 +280,8 @@ const {
 onMounted(() => {
   const draft = editingDraft.value
   if (!draft) return
+  // A company's draft has a page of its own, with the company's prices and terms.
+  if (isCompanyDraft(draft)) return void router.replace({ name: 'EditCompanyOrder', params: { accountId: accountId.value, draftId: String(draft.id) } })
   customer.value = draft.customer
   email.value = draft.email
   phone.value = draft.phone
@@ -329,6 +332,7 @@ onMounted(() => {
 
           <!-- Contact -->
           <v-card flat border rounded="lg" class="pa-6">
+            <p v-if="tradeCompanies.length && !isEdit" class="text-body-2 text-medium-emphasis mb-3">Is it for a business account? <RouterLink class="mp-link" :to="{ name: 'CompanyOrder', params: { accountId } }">Order for a company</RouterLink> uses its own prices and terms.</p>
             <MpSectionHeader title="Contact">
               <template #actions>
                 <v-btn

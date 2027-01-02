@@ -30,6 +30,7 @@ import { HOME_WAREHOUSE, locations } from '@/commerce/stockLocations'
 import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
 import type { LinePriceList } from '@/b2b/pricing'
+import type { PayBy, PriceSet } from '@/b2b/staffOrder'
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { joinList } from '@/maropay/readiness'
@@ -517,10 +518,12 @@ export interface OrderLineItem {
   vehicle?: string
   /** The price list that gave `price`, as it was when the order was placed. Absent: the usual price. */
   priceList?: LinePriceList
+  /** Staff set `price` by hand: who, and what the company's own price was. */
+  priceSet?: PriceSet
 }
 
 /** What a checkout line may carry beyond product, SKU, quantity and price. */
-type CheckoutLineRefs = Pick<OrderLineItem, 'productId' | 'variantId' | 'variantTitle' | 'vehicle' | 'priceList'>
+type CheckoutLineRefs = Pick<OrderLineItem, 'productId' | 'variantId' | 'variantTitle' | 'vehicle' | 'priceList' | 'priceSet'>
 
 export interface OrderTimelineEvent {
   id: number
@@ -635,6 +638,8 @@ export interface Order {
   /** The buyer's own purchase order number: an approved trade buyer's (the order is tagged Wholesale), or any shopper's where the store's checkout asks for one. */
   poNumber?: string
   companyId?: string
+  /** Staff took it for a company, by phone or email: who. */
+  placedBy?: string
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -677,6 +682,8 @@ export interface CheckoutOrderInput {
   poNumber?: string
   /** What the shopper asked of the delivery at checkout (signature, instructions): the order's notes. */
   notes?: string
+  /** Staff took it for a company: who. */
+  placedBy?: string
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -694,6 +701,11 @@ export interface DraftLineItem {
   price: number
   qty: number
   custom: boolean
+  /** On a company's draft: what the line buys, so that it is priced again when the draft is opened. */
+  productId?: number
+  variantId?: number
+  /** `price` was set by hand. */
+  priceSet?: true
 }
 
 export interface DraftOrder {
@@ -721,6 +733,10 @@ export interface DraftOrder {
   madeAt?: string
   /** The business it is for: a shop of a bigger business has no buyer of its own, so the email does not tell. */
   companyId?: string
+  /** The company's purchase order number. */
+  poNumber?: string
+  /** How the company pays, as chosen on its draft. */
+  payBy?: PayBy
 }
 
 /** Input accepted by createDraftOrder / updateDraftOrder (the full-page composer). */
@@ -736,6 +752,8 @@ export interface DraftOrderInput {
   discount: { type: string; value: number }
   notes: string
   companyId?: string
+  poNumber?: string
+  payBy?: PayBy
 }
 
 export interface FulfillmentQueueItem {
@@ -2177,6 +2195,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       channelId: input.channelId,
       ...madeHere(),
       ...(input.poNumber ? { poNumber: input.poNumber } : {}),
+      ...(input.placedBy ? { placedBy: input.placedBy } : {}),
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
@@ -2697,6 +2716,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       notes: input.notes,
       madeAt: new Date().toISOString(),
       ...(input.companyId ? { companyId: input.companyId } : {}),
+      ...(input.poNumber ? { poNumber: input.poNumber } : {}),
+      ...(input.payBy ? { payBy: input.payBy } : {}),
       ...(own ? { accountId: own } : { madeOn: localDateKey(new Date()) }),
     }
     draftOrders.value.unshift(draft)
@@ -2707,7 +2728,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     const draft = draftOrders.value.find((d) => d.id === id)
     if (!draft) return
     // For somebody else now: no longer that business's.
-    if (input.email !== draft.email) delete draft.companyId
+    if (input.companyId) draft.companyId = input.companyId
+    else if (input.email !== draft.email) delete draft.companyId
+    draft.poNumber = input.poNumber
+    draft.payBy = input.payBy
     draft.customer = input.customer
     draft.email = input.email
     draft.phone = input.phone

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isCompanyDraft } from '@/b2b/staffOrder'
 import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
@@ -24,7 +25,7 @@ const store = useCommerceStore()
 const route = useRoute()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
-const { drafts: accountDrafts } = useAccountRecords(accountId)
+const { drafts: accountDrafts, tradeCompanies } = useAccountRecords(accountId)
 const search = ref('')
 const selected = ref<number[]>([])
 const { loading } = useInitialLoad()
@@ -37,7 +38,7 @@ function goCreate() {
   router.push({ name: 'CreateDraftOrder', params: { accountId: accountId.value } })
 }
 function goEdit(draft: DraftOrder) {
-  router.push({ name: 'EditDraftOrder', params: { accountId: accountId.value, draftId: String(draft.id) } })
+  router.push({ name: isCompanyDraft(draft) ? 'EditCompanyOrder' : 'EditDraftOrder', params: { accountId: accountId.value, draftId: String(draft.id) } })
 }
 
 // ── Filters ──────────────────────────────────────────────────────
@@ -155,6 +156,7 @@ const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
     >
       <template #actions>
         <v-btn v-if="accountDrafts.length" variant="outlined" prepend-icon="download" class="text-none" @click="exportDrafts">Export</v-btn>
+        <v-btn v-if="tradeCompanies.length" variant="outlined" prepend-icon="building-2" :to="{ name: 'CompanyOrder', params: { accountId } }">Order for a company</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="plus" class="text-none" @click="goCreate">New Draft Order</v-btn>
       </template>
     </MpPageHeader>

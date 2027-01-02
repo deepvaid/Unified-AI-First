@@ -156,6 +156,9 @@ const history = computed(() => {
       <template #title-append>
         <MpStatusChip :status="status" />
       </template>
+      <template v-if="activeBuyers || admin" #actions>
+        <v-btn color="primary" variant="flat" prepend-icon="plus" :to="{ name: 'CompanyOrder', params: { accountId }, query: { company: company.id } }">Create order</v-btn>
+      </template>
     </MpPageHeader>
 
     <div class="d-flex ga-5 co-detail">

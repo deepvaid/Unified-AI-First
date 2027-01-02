@@ -167,6 +167,9 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/orders/drafts', name: 'DraftOrders', component: () => import('@/views/Commerce/DraftOrders.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/orders/drafts/new', name: 'CreateDraftOrder', component: () => import('@/views/Commerce/CreateDraftOrder.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
   { path: '/commerce/:accountId/orders/drafts/:draftId(\\d+)', name: 'EditDraftOrder', component: () => import('@/views/Commerce/CreateDraftOrder.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
+  // An order staff take for a company, at its own prices; and a draft of one.
+  { path: '/commerce/:accountId/orders/company', name: 'CompanyOrder', component: () => import('@/views/Commerce/CompanyOrder.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/orders/company/:draftId(\\d+)', name: 'EditCompanyOrder', component: () => import('@/views/Commerce/CompanyOrder.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/orders/:orderId(\\d+)', name: 'OrderDetail', component: () => import('@/views/Commerce/OrderDetail.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions/plans', name: 'SubscriptionPlans', component: () => import('@/views/Commerce/SubscriptionPlans.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions/plans/new', name: 'SubscriptionPlanNew', component: () => import('@/views/Commerce/SubscriptionPlanEditor.vue'), meta: sharedCommerceGate },

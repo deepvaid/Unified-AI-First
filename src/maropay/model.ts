@@ -15,6 +15,7 @@ import { DEFAULT_PROVIDERS_SINCE, PROVIDER_SPECS, cardGateway, isManualKind, isO
 import type { ManualMethodSettings, ProviderConnection, ProviderKind, ProviderMethod, StoreProviderSetup } from './providers.ts'
 import type { LinePlan } from '../subscriptions/plans.ts'
 import type { LinePriceList } from '../b2b/pricing.ts'
+import type { PriceSet } from '../b2b/staffOrder.ts'
 
 // ── Vocabulary ────────────────────────────────────────────────────────────
 
@@ -703,6 +704,8 @@ export interface CheckoutLineItem {
   discountPct?: number
   /** The price list that gave `price`, as it was then. Absent: the store's usual price. */
   priceList?: LinePriceList
+  /** Staff set `price` by hand: who, and what it would have been. */
+  priceSet?: PriceSet
 }
 
 /** Enough of a checkout-created order to rebuild it after reload (Commerce is not persisted). */
@@ -775,6 +778,8 @@ export interface CheckoutSession {
   shippingMethod?: string
   /** The signature choice and delivery instructions, for the order's notes. */
   deliveryNote?: string
+  /** Staff took the order for a company: who. Kept here because the order is rebuilt from the session after a reload. */
+  placedBy?: string
   createdAt: string
 }
 
