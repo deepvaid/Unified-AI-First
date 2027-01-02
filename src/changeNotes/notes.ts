@@ -23,20 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
-    id: 'partner-access',
-    date: '2027-01-02',
-    title: 'A partner can ask to work in a merchant’s account',
-    body: 'In Settings › Partner access, a merchant finds an account number and an access code to give to an agency. With both the agency asks, and the merchant chooses what it may do, changes it later or ends it. In the partner portal, the page Merchant accounts shows where each request stands.',
-    area: 'Platform',
-    to: { name: 'SettingsPartnerAccess' },
-  },
-  {
     id: 'widget-builder',
     date: '2027-01-02',
     title: 'Build your own widget',
     body: 'Add widget now has “Build your own”. Finish a sentence, such as “Show net revenue from orders by sales channel for the last 30 days”, and pick the chart by looking. Beside the card, a headline says what the figures show. Many ready-made widgets open in it too, from Edit.',
     area: 'Platform',
     to: { name: 'Dashboard' },
+  },
+  {
+    id: 'partner-access',
+    date: '2027-01-02',
+    title: 'A partner can ask to work in a merchant’s account',
+    body: 'In Settings › Partner access, a merchant finds an account number and an access code to give to an agency. With both the agency asks, and the merchant chooses what it may do, changes it later or ends it. In the partner portal, the page Merchant accounts shows where each request stands.',
+    area: 'Platform',
+    to: { name: 'SettingsPartnerAccess' },
   },
   {
     id: 'partner-approvals',
